@@ -10,6 +10,7 @@ import '../models/prompt_assistant_models.dart';
 import '../models/model_request_overrides.dart';
 import '../models/prompt_task_definitions.dart';
 import '../services/model_catalog_repository.dart';
+import '../services/opencode_routing.dart';
 import '../services/provider_model_list_cache.dart';
 import 'provider_connection_health_provider.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -87,7 +88,9 @@ class PromptAssistantConfigNotifier
     return _catalog?.enrich(
           model,
           provider?.preset,
-          protocol: provider?.protocol,
+          protocol: provider == null
+              ? null
+              : resolveOpenCodeRoute(provider, model.name).protocol,
         ) ??
         model;
   }

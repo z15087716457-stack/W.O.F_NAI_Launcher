@@ -154,4 +154,100 @@ void main() {
     expect(queries.single.token, 'bl');
     expect(controller.accept()!.text, 'masterpiece, 1.2::blue eyes::, ');
   });
+
+  testWidgets(
+    'split Chinese IME input preserves input start and keeps popup steady',
+    (t) async {
+      final pantyhose = [
+        const CompletionCandidate(
+          canonicalTag: 'black_pantyhose',
+          category: TagCategory.general,
+          postCount: 302200,
+          matchKind: CompletionMatchKind.chineseExact,
+          sources: {CompletionSourceKind.base},
+        ),
+      ];
+      final splitQueries = <CompletionQuery>[];
+      final splitController = PromptAutocompleteController(
+        enabled: true,
+        search: (query) async {
+          splitQueries.add(query);
+          return query.token == '黑色连裤袜' ? pantyhose : candidates;
+        },
+      );
+      addTearDown(splitController.dispose);
+
+      splitController.synchronize(editing(''));
+      // First word: compose heise -> commit 黑色.
+      splitController.update(
+        editing('heise').copyWith(composing: const TextRange(start: 0, end: 5)),
+        locale: 'zh',
+      );
+      await t.pump(const Duration(milliseconds: 150));
+      expect(splitQueries, isEmpty);
+      splitController.update(editing('黑色'), locale: 'zh');
+      await t.pump(const Duration(milliseconds: 150));
+      expect(splitQueries.last.token, '黑色');
+      expect(splitController.value.visible, true);
+      expect(splitController.value.anchorTextOffset, 0);
+
+      // Windows IME WM_IME_STARTCOMPOSITION emits a collapsed composing range
+      // at the caret without changing text; synchronize must keep the span and
+      // open popup intact.
+      splitController.synchronize(
+        editing('黑色').copyWith(composing: const TextRange.collapsed(2)),
+      );
+      expect(splitController.value.visible, true);
+
+      // Second word: compose liankuwa -> popup stays visible without searching
+      // pinyin -> commit 连裤袜 -> searches full '黑色连裤袜' anchored at 0.
+      splitController.update(
+        editing(
+          '黑色liankuwa',
+        ).copyWith(composing: const TextRange(start: 2, end: 10)),
+        locale: 'zh',
+      );
+      await t.pump(const Duration(milliseconds: 150));
+      expect(splitQueries.length, 1);
+      expect(splitController.value.visible, true);
+
+      splitController.update(editing('黑色连裤袜'), locale: 'zh');
+      // Popup stays visible while waiting on debounce.
+      expect(splitController.value.visible, true);
+      await t.pump(const Duration(milliseconds: 150));
+      expect(splitQueries.last.token, '黑色连裤袜');
+      expect(splitQueries.last.replacementRange.start, 0);
+      expect(splitQueries.last.replacementRange.end, 5);
+      expect(splitController.value.anchorTextOffset, 0);
+      expect(splitController.accept()!.text, 'black pantyhose, ');
+    },
+  );
+
+  testWidgets(
+    'Escape hides popup without dropping active span when continuing at same caret',
+    (t) async {
+      controller.synchronize(editing(''));
+      controller.update(editing('黑色'), locale: 'zh');
+      await t.pump(const Duration(milliseconds: 150));
+      expect(controller.value.visible, true);
+      expect(
+        controller.handleKeyEvent(
+          const KeyDownEvent(
+            logicalKey: LogicalKeyboardKey.escape,
+            physicalKey: PhysicalKeyboardKey.escape,
+            timeStamp: Duration.zero,
+          ),
+          onAccept: (_) {},
+        ),
+        true,
+      );
+      expect(controller.value.visible, false);
+
+      controller.update(editing('黑色连裤袜'), locale: 'zh');
+      await t.pump(const Duration(milliseconds: 150));
+      expect(queries.last.token, '黑色连裤袜');
+      expect(queries.last.replacementRange.start, 0);
+      expect(queries.last.replacementRange.end, 5);
+    },
+  );
 }

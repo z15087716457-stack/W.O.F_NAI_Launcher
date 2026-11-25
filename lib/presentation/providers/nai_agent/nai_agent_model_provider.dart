@@ -4,6 +4,7 @@ import '../../../core/nai_agent/vision_access.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/models/model_request_overrides.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../../prompt_assistant/services/opencode_routing.dart';
 import '../../prompt_assistant/services/provider_adapters/model_request_options.dart';
 import '../../prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
 
@@ -58,10 +59,13 @@ class NaiAgentModelConnection {
 List<String> naiAgentReasoningEfforts(
   ProviderConfig provider,
   ModelConfig model,
-) => [
-  for (final effort in model.availableReasoningEfforts)
-    if (provider.protocol.supportedReasoningEfforts.contains(effort)) effort,
-];
+) {
+  final protocol = resolveOpenCodeRoute(provider, model.name).protocol;
+  return [
+    for (final effort in model.availableReasoningEfforts)
+      if (protocol.supportedReasoningEfforts.contains(effort)) effort,
+  ];
+}
 
 ModelRequestOverrides? _reasoningRequestOverrides(ModelConfig model) {
   final overrides = model.requestOverrides;
@@ -106,19 +110,21 @@ NaiAgentModelConnection mapNaiAgentModel(
       false) {
     throw NaiAgentToolModelUnavailable();
   }
+  final nativeProvider = openCodeNativeProviderId(provider);
+  final effectiveProvider = resolveOpenCodeRoute(provider, model.name).provider;
   final error = RequestParameters.fromModel(
     model,
-  ).validateFor(provider.protocol);
+  ).validateFor(effectiveProvider.protocol);
   if (error != null) throw FormatException(error);
   final overrides = model.requestOverrides;
   if (overrides != null) {
     final error = overrides.validate(model.name);
     if (error != null) throw FormatException(error);
   }
-  final payload = switch (provider.protocol) {
+  final payload = switch (effectiveProvider.protocol) {
     ProviderProtocol.openaiChatCompletions ||
     ProviderProtocol.ollamaChatCompletions => {
-      ...chatReasoningOptions(provider, model),
+      ...chatReasoningOptions(effectiveProvider, model),
     },
     ProviderProtocol.openaiResponses => {
       if (model.reasoningEffort != null)
@@ -134,15 +140,16 @@ NaiAgentModelConnection mapNaiAgentModel(
   };
   return NaiAgentModelConnection(
     {
-      'providerId': provider.id,
+      'providerId': effectiveProvider.id,
       'modelId': model.name,
       'displayName': model.displayName,
-      'protocol': provider.protocol.name,
-      'baseUrl': provider.type == ProviderType.pollinations
+      'protocol': effectiveProvider.protocol.name,
+      if (nativeProvider != null) 'nativeProvider': nativeProvider,
+      'baseUrl': effectiveProvider.type == ProviderType.pollinations
           ? 'https://gen.pollinations.ai/v1'
-          : provider.baseUrl,
+          : effectiveProvider.baseUrl,
       'apiKey': apiKey,
-      'headers': promptAssistantHeaders(provider, {}, model: model),
+      'headers': promptAssistantHeaders(effectiveProvider, {}, model: model),
       'body': overrides?.body ?? const {},
       'payloadParameters': payload,
       'contextWindow': model.contextWindow ?? model.catalogEntry?.contextLimit,
@@ -157,13 +164,16 @@ NaiAgentModelConnection mapNaiAgentModel(
         'medium' ||
         'high' ||
         'xhigh' => model.reasoningEffort,
-        'max' => 'xhigh',
+        'max' => nativeProvider != null ? 'max' : 'xhigh',
         _ => 'off',
       },
-      'retryAttempts': provider.retryAttempts.clamp(0, 5),
-      'maxConcurrentRequests': provider.maxConcurrentRequests.clamp(1, 20),
+      'retryAttempts': effectiveProvider.retryAttempts.clamp(0, 5),
+      'maxConcurrentRequests': effectiveProvider.maxConcurrentRequests.clamp(
+        1,
+        20,
+      ),
     },
-    providerName: provider.name,
+    providerName: effectiveProvider.name,
     reasoningEfforts: naiAgentReasoningEfforts(provider, model),
     reasoningOverride: (effort) {
       if (!naiAgentReasoningEfforts(provider, model).contains(effort)) {

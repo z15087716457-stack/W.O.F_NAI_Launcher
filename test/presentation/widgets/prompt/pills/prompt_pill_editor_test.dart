@@ -1733,6 +1733,114 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
+
+    testWidgets(
+      'selection right click opens below cursor without Android toolbar shell and shows paste only when clipboard has text',
+      (tester) async {
+        mockClipboard(tester);
+        final container = await _pump(
+          tester,
+          editorWidth: 320,
+          libraryState: PromptBlockLibraryState(blocks: [], folders: []),
+        );
+        container
+            .read(pillWorkspaceNotifierProvider.notifier)
+            .setText('line one\nline two\nselected words\nline four');
+        await tester.pump();
+        final field = find
+            .descendant(
+              of: find.byType(PromptPillEditor),
+              matching: find.byType(EditableText),
+            )
+            .first;
+        final editable = tester.state<EditableTextState>(field);
+        editable.userUpdateTextEditingValue(
+          const TextEditingValue(
+            text: 'line one\nline two\nselected words\nline four',
+            selection: TextSelection(baseOffset: 18, extentOffset: 32),
+          ),
+          SelectionChangedCause.tap,
+        );
+        await tester.pump();
+
+        final clickPoint = tester.getCenter(field);
+        await tester.tapAt(clickPoint, buttons: kSecondaryMouseButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextSelectionToolbar), findsNothing);
+        final toolbar = find.byKey(const Key('block-selection-toolbar'));
+        expect(toolbar, findsOneWidget);
+        expect(find.byKey(const Key('block-sel-save')), findsOneWidget);
+        expect(find.byKey(const Key('block-sel-copy')), findsOneWidget);
+        expect(find.byKey(const Key('block-sel-paste')), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.byKey(const Key('block-sel-copy'))).dx,
+          lessThan(
+            tester.getTopLeft(find.byKey(const Key('block-sel-paste'))).dx,
+          ),
+        );
+        // Must open at/below the cursor rather than jumping ~50px upward.
+        expect(
+          tester.getTopLeft(toolbar).dy,
+          greaterThanOrEqualTo(clickPoint.dy),
+        );
+
+        await tester.tap(find.byKey(const Key('block-sel-paste')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('block-selection-toolbar')), findsNothing);
+        expect(
+          editable.textEditingValue.text,
+          'line one\nline two\nred hair, \nline four',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'selection right click stays anchored at pointer under UiScale 1.3',
+      (tester) async {
+        mockClipboard(tester);
+        final container = await _pump(
+          tester,
+          editorWidth: 320,
+          libraryState: PromptBlockLibraryState(blocks: [], folders: []),
+        );
+        await container.read(uiScaleProvider.notifier).setScale(1.3);
+        container
+            .read(pillWorkspaceNotifierProvider.notifier)
+            .setText('line one\nline two\nselected words\nline four');
+        await tester.pumpAndSettle();
+
+        final field = find
+            .descendant(
+              of: find.byType(PromptPillEditor),
+              matching: find.byType(EditableText),
+            )
+            .first;
+        final editable = tester.state<EditableTextState>(field);
+        editable.userUpdateTextEditingValue(
+          const TextEditingValue(
+            text: 'line one\nline two\nselected words\nline four',
+            selection: TextSelection(baseOffset: 18, extentOffset: 32),
+          ),
+          SelectionChangedCause.tap,
+        );
+        await tester.pump();
+
+        final clickPoint = tester.getRect(field).center;
+        await tester.tapAt(clickPoint, buttons: kSecondaryMouseButton);
+        await tester.pumpAndSettle();
+
+        final toolbar = find.byKey(const Key('block-selection-toolbar'));
+        expect(toolbar, findsOneWidget);
+        final rect = tester.getRect(toolbar);
+        // Right-click menu top-left sits right below the pointer in global
+        // coordinates (4 logical px * 1.3 = 5.2 px), not shifted up or away.
+        expect(rect.left, closeTo(clickPoint.dx, 2.0));
+        expect(rect.top, closeTo(clickPoint.dy + 4.0 * 1.3, 2.0));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
   });
 
   testWidgets(

@@ -122,6 +122,7 @@ enum ProviderPreset {
   antLing,
   stepfunPlan,
   qwenTokenPlanChina,
+  openCodeGo,
 }
 
 // Built-in connections; pinned references live in tool/branding/provider_catalog_sources.json.
@@ -414,6 +415,15 @@ const _vendorDefaults = <ProviderPreset, _VendorDefaults>{
     catalogKey: 'opencode',
     logoAsset: 'opencode',
   ),
+  ProviderPreset.openCodeGo: _VendorDefaults(
+    'OpenCode Go',
+    'https://opencode.ai/inference/go/openai/v1',
+    ProviderProtocol.openaiChatCompletions,
+    [],
+    '聚合平台',
+    catalogKey: 'opencode-go',
+    logoAsset: 'opencode',
+  ),
   ProviderPreset.zai: _VendorDefaults(
     'Z.AI · 国际',
     'https://api.z.ai/api/paas/v4',
@@ -569,6 +579,7 @@ extension ProviderPresetDefaults on ProviderPreset {
     ProviderPreset.huggingFace,
     ProviderPreset.nvidia,
     ProviderPreset.openCodeZen,
+    ProviderPreset.openCodeGo,
     ProviderPreset.vercel,
     ProviderPreset.pollinations,
     ProviderPreset.lmStudioChat,
@@ -647,7 +658,8 @@ extension ProviderPresetDefaults on ProviderPreset {
       ProviderPreset.zhipuCodingPlan ||
       ProviderPreset.kimiCoding ||
       ProviderPreset.stepfunPlan ||
-      ProviderPreset.qwenTokenPlanChina => l10n.modelProvider_hintPlanKey,
+      ProviderPreset.qwenTokenPlanChina ||
+      ProviderPreset.openCodeGo => l10n.modelProvider_hintPlanKey,
       ProviderPreset.moonshotInternational =>
         l10n.modelProvider_hintInternationalEndpoint,
       ProviderPreset.minimaxChinaChat => l10n.modelProvider_hintRegionOpenAi,

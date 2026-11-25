@@ -851,7 +851,7 @@ void main() {
       expect(rec.calls, ['quick.cancel']);
     });
 
-    testWidgets('选择工具条三个按钮', (t) async {
+    testWidgets('选择工具条四个按钮（含条件粘贴）', (t) async {
       final calls = <String>[];
       await pumpBlocks(
         t,
@@ -859,6 +859,7 @@ void main() {
           child: BlockSelectionToolbar(
             onSaveAsBlock: () => calls.add('save'),
             onCopy: () => calls.add('copy'),
+            onPaste: () => calls.add('paste'),
             onLookup: () => calls.add('lookup'),
           ),
         ),
@@ -866,10 +867,33 @@ void main() {
         height: 300,
         rail: false,
       );
+      expect(
+        t.getTopLeft(find.byKey(const Key('block-sel-copy'))).dx,
+        lessThan(t.getTopLeft(find.byKey(const Key('block-sel-paste'))).dx),
+      );
       await tapKey(t, 'block-sel-save');
       await tapKey(t, 'block-sel-copy');
+      await tapKey(t, 'block-sel-paste');
       await tapKey(t, 'block-sel-lookup');
-      expect(calls, ['save', 'copy', 'lookup']);
+      expect(calls, ['save', 'copy', 'paste', 'lookup']);
+    });
+
+    testWidgets('无剪贴板文本时不显示粘贴按钮', (t) async {
+      await pumpBlocks(
+        t,
+        Center(
+          child: BlockSelectionToolbar(
+            onSaveAsBlock: () {},
+            onCopy: () {},
+          ),
+        ),
+        window: 600,
+        height: 300,
+        rail: false,
+      );
+      expect(find.byKey(const Key('block-sel-save')), findsOneWidget);
+      expect(find.byKey(const Key('block-sel-copy')), findsOneWidget);
+      expect(find.byKey(const Key('block-sel-paste')), findsNothing);
     });
   });
 }

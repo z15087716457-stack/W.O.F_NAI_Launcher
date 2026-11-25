@@ -261,11 +261,36 @@ List<String> extractModelNames(dynamic raw) {
     }
   }
 
+  const nonChatTypes = {
+    'embedding',
+    'embeddings',
+    'image',
+    'video',
+    'audio',
+    'decision',
+    'live',
+  };
+  const nonChatApis = {'embeddings', 'systemone', 'images', 'videos', 'live'};
+
+  bool isNonChatModel(Map<String, dynamic> item) {
+    final type = item['type'];
+    if (type is String && nonChatTypes.contains(type.trim().toLowerCase())) {
+      return true;
+    }
+    final recommended = item['recommended_api'];
+    if (recommended is String &&
+        nonChatApis.contains(recommended.trim().toLowerCase())) {
+      return true;
+    }
+    return false;
+  }
+
   if (raw is Map<String, dynamic>) {
     final data = raw['data'];
     if (data is List) {
       for (final item in data) {
         if (item is Map<String, dynamic>) {
+          if (isNonChatModel(item)) continue;
           addName(item['id'] ?? item['name'] ?? item['model']);
         } else {
           addName(item);

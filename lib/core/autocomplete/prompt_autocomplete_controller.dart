@@ -147,7 +147,21 @@ class PromptAutocompleteController
   /// Mirror external text/selection writes without treating them as typing.
   void synchronize(TextEditingValue editing) {
     if (_editing == editing) return;
+    final previous = _editing;
     _editing = editing;
+    // IME composition boundary events (e.g. WM_IME_STARTCOMPOSITION moving
+    // composing from (-1,-1) to (cursor,cursor)) or selection affinity changes
+    // keep the same text and collapsed caret offset; preserve both the active
+    // typing span and any open popup.
+    if (previous != null &&
+        previous.text == editing.text &&
+        previous.selection.isValid &&
+        editing.selection.isValid &&
+        previous.selection.isCollapsed &&
+        editing.selection.isCollapsed &&
+        previous.selection.extentOffset == editing.selection.extentOffset) {
+      return;
+    }
     dismiss();
   }
 
@@ -167,11 +181,11 @@ class PromptAutocompleteController
     final previous = _editing ?? const TextEditingValue();
     final inputStart = _inputStart;
     _editing = editing;
-    dismiss();
     if (!_enabled ||
         _suppressedEdits > 0 ||
         !editing.selection.isValid ||
         !editing.selection.isCollapsed) {
+      dismiss();
       return;
     }
     final committed =
@@ -190,9 +204,18 @@ class PromptAutocompleteController
         inputStart != null && changedStart >= inputStart && cursor >= inputStart
         ? inputStart
         : changedStart;
-    if (cursor <= start) return;
+    if (cursor <= start) {
+      dismiss();
+      return;
+    }
     _inputStart = start;
-    if (editing.composing.isValid && !editing.composing.isCollapsed) return;
+    if (editing.composing.isValid && !editing.composing.isCollapsed) {
+      // Keep any open popup steady while composing the next word in this span,
+      // without searching uncommitted preedit text.
+      _cancelPendingSearch();
+      if (value.relatedFor != null) closeRelated();
+      return;
+    }
     final query = PromptTokenParser.parse(
       text: editing.text,
       cursorPosition: editing.selection.extentOffset,
@@ -209,11 +232,23 @@ class PromptAutocompleteController
         (afterToken &&
             editing.text.substring(query.replacementRange.end, cursor) !=
                 '::')) {
+      _hidePopup();
       return;
     }
+    _cancelPendingSearch();
+    if (value.relatedFor != null) closeRelated();
     final revision = _revision;
     _timer = Timer(debounce, () async {
-      value = PromptAutocompleteState(query: query, loading: true);
+      if (value.visible) {
+        value = PromptAutocompleteState(
+          query: value.query,
+          candidates: value.candidates,
+          selectedIndex: value.selectedIndex,
+          loading: true,
+        );
+      } else {
+        value = PromptAutocompleteState(query: query, loading: true);
+      }
       try {
         final candidates = await _search(query);
         if (_disposed || revision != _revision) return;
@@ -244,9 +279,25 @@ class PromptAutocompleteController
         selected >= state.candidates.length) {
       return null;
     }
+    var query = state.query!;
+    if (editing.text != query.fullText &&
+        editing.selection.isValid &&
+        editing.selection.isCollapsed &&
+        editing.selection.extentOffset >= query.replacementRange.start) {
+      query = PromptTokenParser.parse(
+        text: editing.text,
+        cursorPosition: editing.selection.extentOffset,
+        limit: limit,
+        locale: query.locale,
+        inputRange: TextReplacementRange(
+          start: query.replacementRange.start,
+          end: editing.selection.extentOffset,
+        ),
+      );
+    }
     final result = PromptTokenParser.apply(
       text: editing.text,
-      query: state.query!,
+      query: query,
       canonicalTag: state.candidates[selected].canonicalTag,
       autoInsertComma: autoInsertComma,
     );
@@ -385,14 +436,29 @@ class PromptAutocompleteController
     }
   }
 
-  void dismiss() {
-    _inputStart = null;
+  void _cancelPendingSearch() {
     _revision++;
-    _relatedRevision++;
-    _relatedInsertionOffset = null;
     _timer?.cancel();
     _timer = null;
-    if (!_disposed) value = const PromptAutocompleteState();
+  }
+
+  void _hidePopup() {
+    _cancelPendingSearch();
+    _relatedRevision++;
+    _relatedInsertionOffset = null;
+    if (!_disposed &&
+        (value.visible ||
+            value.loading ||
+            value.error != null ||
+            value.query != null ||
+            value.relatedFor != null)) {
+      value = const PromptAutocompleteState();
+    }
+  }
+
+  void dismiss() {
+    _inputStart = null;
+    _hidePopup();
   }
 
   /// Returns false when hidden, preserving normal editor shortcuts/newlines.
@@ -441,7 +507,7 @@ class PromptAutocompleteController
       if (value.relatedFor != null) {
         closeRelated();
       } else {
-        dismiss();
+        _hidePopup();
       }
     } else if (key == LogicalKeyboardKey.tab ||
         key == LogicalKeyboardKey.enter ||

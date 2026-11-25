@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../models/prompt_assistant_models.dart';
+import '../opencode_routing.dart';
 import 'prompt_assistant_adapter.dart';
 import 'model_request_options.dart';
 
@@ -39,6 +40,7 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
             receiveTimeout: promptAssistantTimeout(provider),
           ),
         );
+        rememberOpenCodeModelRoutes(provider, response.data);
         final names = extractModelNames(response.data);
         if (names.isNotEmpty) {
           return names;

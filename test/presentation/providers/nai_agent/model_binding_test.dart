@@ -209,4 +209,39 @@ void main() {
       );
     },
   );
+
+  test(
+    'OpenCode Go maps to native Pi provider with per-model protocol and preserves max thinking',
+    () {
+      final go = ProviderPreset.openCodeGo.createConfig(id: 'opencode_go');
+      const claude = ModelConfig(
+        providerId: 'opencode_go',
+        name: 'claude-haiku-5-5',
+        displayName: 'Claude Haiku 5.5',
+        supportsVision: true,
+        supportsTools: true,
+        reasoningEffort: 'max',
+        reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+      );
+      final mapped = mapNaiAgentModel(go, claude, apiKey: 'oc_sk_test');
+      final json = mapped.toPrivateJson();
+      expect(json['nativeProvider'], 'opencode-go');
+      expect(json['protocol'], ProviderProtocol.anthropicMessages.name);
+      expect(json['baseUrl'], 'https://opencode.ai/inference/go/anthropic/v1');
+      expect(json['thinkingLevel'], 'max');
+      expect(mapped.supportsReasoningEffort('max'), isTrue);
+
+      final customRelay = go.copyWith(
+        baseUrl: 'https://relay.example/custom/v1',
+      );
+      final relayJson = mapNaiAgentModel(
+        customRelay,
+        claude,
+        apiKey: 'oc_sk_test',
+      ).toPrivateJson();
+      expect(relayJson.containsKey('nativeProvider'), isFalse);
+      expect(relayJson['protocol'], ProviderProtocol.openaiChatCompletions.name);
+      expect(relayJson['baseUrl'], 'https://relay.example/custom/v1');
+    },
+  );
 }

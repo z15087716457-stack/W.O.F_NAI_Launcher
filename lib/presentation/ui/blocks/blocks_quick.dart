@@ -16,19 +16,23 @@ import 'blocks_contract.dart';
 import 'blocks_edit.dart';
 import 'blocks_parts.dart';
 
-/// 选中文字时浮在选区上方的工具条（原型 `#qtb`）：圆角 9、内边距 3、间距 2；存为块 · 复制 · 查词条。
+/// 选中文字时浮在选区附近的操作条（原型 `#qtb`）：圆角 9、内边距 3、间距 2；存为块 · 复制 · 粘贴（剪贴板有文本时）· 查词条。
 /// 接线方挂在提示词编辑器的选择工具栏里（替换 `contextMenuBuilder` 的那一条）。
 class BlockSelectionToolbar extends StatelessWidget {
   const BlockSelectionToolbar({
     super.key,
     required this.onSaveAsBlock,
     required this.onCopy,
+    this.onPaste,
     this.onLookup,
     this.onToggleTranslation,
   });
 
   final VoidCallback onSaveAsBlock;
   final VoidCallback onCopy;
+
+  /// 剪贴板有可粘贴文本时展示；null 不显示。
+  final VoidCallback? onPaste;
 
   /// 查词条（标签百科）；null 不显示。
   final VoidCallback? onLookup;
@@ -67,6 +71,13 @@ class BlockSelectionToolbar extends StatelessWidget {
             l10n.blocks_copy,
             onCopy,
           ),
+          if (onPaste case final paste?)
+            btn(
+              const Key('block-sel-paste'),
+              const UiGlyph(UiGlyphs.clipboard, size: 13),
+              l10n.common_paste,
+              paste,
+            ),
           if (onLookup != null)
             btn(
               const Key('block-sel-lookup'),

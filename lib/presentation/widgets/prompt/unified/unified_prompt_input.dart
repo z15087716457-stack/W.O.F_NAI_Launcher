@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nai_launcher/core/utils/primary_activator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
@@ -778,29 +780,40 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
     }
 
     if (selectedText.isNotEmpty && !widget.config.readOnly) {
-      final anchors = editableTextState.contextMenuAnchors;
-      return TextSelectionToolbar(
-        anchorAbove: anchors.primaryAnchor,
-        anchorBelow: anchors.secondaryAnchor ?? anchors.primaryAnchor,
-        children: [
-          BlockSelectionToolbar(
-            onSaveAsBlock: () {
-              editableTextState.hideToolbar();
-              _showSaveToLibraryDialog(context, selectedText);
-            },
-            onCopy: () {
-              view.copySource();
-              editableTextState.hideToolbar();
-            },
-            onToggleTranslation: toggle == null ? null : toggleTranslation,
-          ),
-        ],
+      return DesktopSelectionToolbarPositioner(
+        editableTextState: editableTextState,
+        child: BlockSelectionToolbar(
+          onSaveAsBlock: () {
+            editableTextState.hideToolbar();
+            _showSaveToLibraryDialog(context, selectedText);
+          },
+          onCopy: () {
+            unawaited(
+              view.copySource().then((_) {
+                if (editableTextState.mounted) {
+                  editableTextState.clipboardStatus.update();
+                }
+              }),
+            );
+            editableTextState.hideToolbar();
+          },
+          onPaste: editableTextState.pasteEnabled
+              ? () => unawaited(
+                  PromptAutocompleteBinding.paste(
+                    editableTextState,
+                    SelectionChangedCause.toolbar,
+                  ),
+                )
+              : null,
+          onToggleTranslation: toggle == null ? null : toggleTranslation,
+        ),
       );
     }
 
     return buildThemedTextSelectionToolbar(
       context,
       anchors: editableTextState.contextMenuAnchors,
+      editableTextState: editableTextState,
       buttonItems: [
         for (final item in editableTextState.contextMenuButtonItems)
           if (item.type == ContextMenuButtonType.copy ||
@@ -810,9 +823,18 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
               label: item.label,
               onPressed: () {
                 if (item.type == ContextMenuButtonType.copy) {
-                  view.copySource();
+                  unawaited(
+                    view.copySource().then((_) {
+                      if (editableTextState.mounted) {
+                        editableTextState.clipboardStatus.update();
+                      }
+                    }),
+                  );
                 } else {
                   view.cutSource();
+                  if (editableTextState.mounted) {
+                    editableTextState.clipboardStatus.update();
+                  }
                 }
                 editableTextState.hideToolbar();
               },

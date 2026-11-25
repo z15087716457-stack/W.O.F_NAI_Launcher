@@ -1,7 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { createProvider, createModels, getSupportedThinkingLevels, lazyStream } from '@earendil-works/pi-ai';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
+import { opencodeProvider } from '@earendil-works/pi-ai/providers/opencode';
+import { opencodeGoProvider } from '@earendil-works/pi-ai/providers/opencode-go';
+import { withOpenCodeSessionHeader } from '@earendil-works/pi-ai/providers/opencode-headers';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
+
+const nativeProviders = {
+  opencode: opencodeProvider,
+  'opencode-go': opencodeGoProvider,
+};
+const apiToProtocol = {
+  'openai-completions': 'openaiChatCompletions',
+  'openai-responses': 'openaiResponses',
+  'anthropic-messages': 'anthropicMessages',
+  'google-generative-ai': 'geminiGenerateContent',
+};
 
 const adapters = {
   openaiChatCompletions: ['openai-completions', async () =>
@@ -148,19 +163,41 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
     throw new Error('Missing model or unsupported protocol');
   if (config.tools === false) throw new Error('Selected model does not support tools');
   const subscription = config.chatGptSubscription === true ? openaiProvider() : null;
-  const nativeModel = subscription?.getModels().find(model => model.id === config.modelId);
+  const nativeFactory = !subscription && typeof config.nativeProvider === 'string'
+    ? nativeProviders[config.nativeProvider] ?? null : null;
+  const nativeProvider = nativeFactory?.() ?? null;
+  const nativeModel = (subscription ?? nativeProvider)
+    ?.getModels().find(model => model.id === config.modelId) ?? null;
   if (subscription && !nativeModel) throw new Error('Unavailable ChatGPT model');
-  const patch = subscription ? {} : requestPatch(config);
-  const id = subscription?.id ?? 'studio/' + config.providerId;
+  const effectiveProtocol = nativeModel ? (apiToProtocol[nativeModel.api] ?? config.protocol) : config.protocol;
+  // Shipped Pi native models (e.g. OpenCode Go/Zen) already declare exact per-model
+  // compat and thinkingLevelMap; let Pi drive thinking natively while still applying
+  // any explicit user body overrides.
+  const patch = subscription ? {} : requestPatch(nativeModel
+    ? { ...config, protocol: effectiveProtocol, payloadParameters: {} }
+    : config);
+  const id = subscription?.id ?? nativeProvider?.id ?? 'studio/' + config.providerId;
   const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
   const promptCache = { short: Number.isInteger(config.promptCacheSeconds) && config.promptCacheSeconds > 0
     ? config.promptCacheSeconds : 300 };
-  const model = nativeModel ? {
+  const fallbackSessionId = nativeProvider ? randomUUID() : undefined;
+  const model = nativeModel ? (subscription ? {
     ...nativeModel, cost, promptCache: nativeModel.promptCache ?? promptCache,
     // Subscription requests declare Studio tools as additional_tools, without tool_search.
     compat: { ...nativeModel.compat, supportsMidConvoSystemMessages: true,
       supportsAdditionalTools: true, supportsToolSearch: false },
   } : {
+    ...nativeModel,
+    name: config.displayName ?? nativeModel.name,
+    provider: id,
+    input: config.vision === true ? ['text', 'image']
+      : config.vision === false ? ['text'] : nativeModel.input,
+    contextWindow: config.contextWindow ?? nativeModel.contextWindow,
+    maxTokens: config.maxTokens ?? nativeModel.maxTokens,
+    cost,
+    promptCache: nativeModel.promptCache ?? promptCache,
+    headers: { ...nativeModel.headers, ...(config.headers ?? {}) },
+  }) : {
     id: config.modelId, name: config.displayName ?? config.modelId, provider: id,
     api: spec[0], baseUrl: endpointRoot(config.baseUrl, config.protocol),
     input: config.vision === true ? ['text', 'image'] : ['text'],
@@ -172,12 +209,15 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
     promptCache,
     headers: config.headers ?? {},
   };
+  const activeApi = model.api;
   const wrap = method => (current, context, options = {}) => lazyStream(current, async () => {
-    if (config.vision !== true && context.messages.some(message =>
+    const allowsVision = config.vision === true || (config.vision == null && current.input?.includes('image'));
+    if (!allowsVision && context.messages.some(message =>
       Array.isArray(message.content) && message.content.some(part => part.type === 'image'))) {
       throw new Error('Image input is not enabled for this model');
     }
-    const adapter = subscription ?? await spec[1]();
+    const adapter = subscription ?? (nativeModel ? nativeProvider
+      : nativeProvider ? withOpenCodeSessionHeader(await spec[1]()) : await spec[1]());
     const { studioSuggestion = false, ...providerOptions } = options;
     options = providerOptions;
     options.signal?.throwIfAborted();
@@ -190,7 +230,9 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
     try {
       if (subscription && !accessToken) throw new Error('Reconnect ChatGPT in Agent settings');
       const stream = adapter[method](current, requestContext, {
-        ...options, apiKey: subscription ? accessToken : config.apiKey || 'studio-header-auth',
+        ...options,
+        ...(fallbackSessionId ? { sessionId: options.sessionId ?? fallbackSessionId } : {}),
+        apiKey: subscription ? accessToken : config.apiKey || 'studio-header-auth',
         maxTokens: Math.min(options.maxTokens ?? model.maxTokens, model.maxTokens),
         ...(config.allowsSampling === false ? { temperature: undefined }
           : config.temperature == null ? {} : { temperature: config.temperature }),
@@ -201,7 +243,7 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
         onPayload: async payload => {
           const previous = await options.onPayload?.(payload, current) ?? payload;
           const result = mergeObjects(previous, patch);
-          if (spec[0].startsWith('openai') || spec[0] === 'anthropic-messages') result.stream = true;
+          if (activeApi.startsWith('openai') || activeApi === 'anthropic-messages') result.stream = true;
           // Explicit compaction budgets must survive saved general output overrides.
           if (options.maxTokens != null) {
             for (const key of ['max_tokens', 'max_completion_tokens', 'max_output_tokens']) {
@@ -212,14 +254,14 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
           }
           if (studioSuggestion) {
             // Keep the cached tool declarations in the prefix, but forbid calling them.
-            if (spec[0] === 'google-generative-ai') {
+            if (activeApi === 'google-generative-ai') {
               result.config ??= {};
               result.config.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
               if (result.config.thinkingConfig) result.config.thinkingConfig = 'thinkingLevel' in result.config.thinkingConfig
                 ? { thinkingLevel: 'MINIMAL' } : { thinkingBudget: 0 };
             } else {
-              result.tool_choice = spec[0] === 'anthropic-messages' ? { type: 'none' } : 'none';
-              if (spec[0] === 'anthropic-messages' || 'thinking' in result) result.thinking = { type: 'disabled' };
+              result.tool_choice = activeApi === 'anthropic-messages' ? { type: 'none' } : 'none';
+              if (activeApi === 'anthropic-messages' || 'thinking' in result) result.thinking = { type: 'disabled' };
               if (result.output_config?.effort) result.output_config = { ...result.output_config, effort: 'low' };
               if ('reasoning_effort' in result) result.reasoning_effort = 'low';
               if (result.reasoning?.effort) result.reasoning = { ...result.reasoning, effort: 'low' };

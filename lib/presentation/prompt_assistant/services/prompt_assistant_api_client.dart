@@ -7,6 +7,7 @@ import '../../../core/utils/app_logger.dart';
 import '../models/prompt_assistant_models.dart';
 import '../providers/model_request_history_provider.dart';
 import '../providers/provider_connection_health_provider.dart';
+import 'opencode_routing.dart';
 import 'provider_adapters/anthropic_messages_adapter.dart';
 import 'provider_adapters/gemini_generate_content_adapter.dart';
 import 'provider_adapters/openai_chat_completions_adapter.dart';
@@ -147,17 +148,35 @@ class PromptAssistantApiClient {
     var attempts = 0;
     var requested = false;
     String? output;
+    final routed = resolveOpenCodeRoute(
+      request.provider,
+      request.model,
+      sessionId: request.sessionId,
+    );
+    final effectiveRequest = identical(routed.provider, request.provider)
+        ? request
+        : PromptAssistantRequest(
+            sessionId: request.sessionId,
+            provider: routed.provider,
+            model: request.model,
+            systemPrompt: request.systemPrompt,
+            userParts: request.userParts,
+            apiKey: request.apiKey,
+            modelConfig: request.modelConfig,
+            taskName: request.taskName,
+            trackConnectionHealth: request.trackConnectionHealth,
+          );
     try {
-      final parameters = request.modelConfig;
+      final parameters = effectiveRequest.modelConfig;
       if (parameters != null) {
         final error = RequestParameters.fromModel(
           parameters,
-        ).validateFor(request.provider.protocol);
+        ).validateFor(effectiveRequest.provider.protocol);
         if (error != null) throw FormatException(error);
       }
       try {
         release = await gate.acquire(
-          limit: request.provider.maxConcurrentRequests.clamp(1, 20),
+          limit: effectiveRequest.provider.maxConcurrentRequests.clamp(1, 20),
           cancellation: cancelToken.whenCancel.then<void>((_) {}),
           isCancelled: () => cancelToken.isCancelled,
         );
@@ -167,7 +186,7 @@ class PromptAssistantApiClient {
       acquired = true;
       if (record != null) history?.update(record, ModelRequestStatus.running);
       final upload = await optimizePromptAssistantRequestImagesForUpload(
-        request,
+        effectiveRequest,
         maxBytes: imageUploadMaxBytes,
       );
       String content;
