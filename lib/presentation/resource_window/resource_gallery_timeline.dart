@@ -154,12 +154,18 @@ class _ResourceGalleryTimelineState extends State<ResourceGalleryTimeline> {
         }
         final layout = _layout;
         final indices = layout.indicesIn(_window.top, _window.bottom);
+        final seenPaths = <String>{};
+        final uniqueIndices = [
+          for (final index in indices)
+            if (index < entries.length && seenPaths.add(entries[index].path))
+              index,
+        ];
         final windowKey = (layout, _window.top, _window.bottom);
         if (_notifiedWindow != windowKey) {
           _notifiedWindow = windowKey;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && identical(entries, controller.galleryTimeline)) {
-              unawaited(controller.ensureGalleryItems(indices));
+              unawaited(controller.ensureGalleryItems(uniqueIndices));
             }
           });
         }
@@ -198,7 +204,7 @@ class _ResourceGalleryTimelineState extends State<ResourceGalleryTimeline> {
                               height: layout.headerHeight,
                               child: header(section),
                             ),
-                        for (final index in indices)
+                        for (final index in uniqueIndices)
                           Positioned(
                             key: ValueKey(entries[index].path),
                             left: layout.tiles[index].left,

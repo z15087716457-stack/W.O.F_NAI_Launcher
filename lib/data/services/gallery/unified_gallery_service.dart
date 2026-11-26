@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../../../core/database/datasources/gallery_data_source.dart';
 import '../../../core/database/database.dart';
@@ -310,6 +311,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
 
   // 状态
   bool _isInitialized = false;
+  final Lock _fileListLock = Lock();
   List<File> _allFiles = [];
   List<File> _filteredFiles = [];
   FilterCriteria _currentFilter = const FilterCriteria();
@@ -406,6 +408,12 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     if (_isTrackedFilePath(file.path)) return false;
     _allFiles.insert(0, file);
     return true;
+  }
+
+  /// 按归一化路径键原地去重（保留首次出现的顺序），避免并发刷新/增量变更引入重复路径。
+  void _dedupeFileListInPlace(List<File> files) {
+    final seenKeys = <String>{};
+    files.retainWhere((file) => seenKeys.add(galleryFilePathKey(file.path)));
   }
 
   /// 补齐缺失的 stat 缓存（排序需要）；面积需要 DB 尺寸，一并补上。
@@ -559,7 +567,8 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     _sortFileListByCache(files);
   }
 
-  Future<void> _syncTrackedFile(File file) async {
+  Future<void> _syncTrackedFile(File file) => _fileListLock.synchronized(() async {
+    if (!_isInitialized) return;
     final inserted = _trackFileIfMissing(file);
     // 与旧路径同口径补齐排序键（stat；尺寸排序时含 DB 面积补齐）
     await _ensureFileStats(_allFiles);
@@ -569,12 +578,13 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     } else if (inserted) {
       _moveFileToSortedPosition(file);
     }
+    _dedupeFileListInPlace(_allFiles);
     if (_currentFilter.hasFilters) {
       await applyFilter(_currentFilter);
     } else {
       _filteredFiles = _allFiles;
     }
-  }
+  });
 
   // ============================================================
   // 初始化
@@ -847,6 +857,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
 
     final files = List<File>.of(_effectiveFiles);
     if (files.isEmpty) return const [];
+    _dedupeFileListInPlace(files);
     await _ensureFileStats(files);
     await _ensureDimensions(files);
     return [
@@ -1329,14 +1340,16 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
 
     try {
       final result = await _filterService.applyFilters(
-        _allFiles,
+        List<File>.of(_allFiles),
         criteria,
         operationId: operationId,
       );
       if (generation != _filterGeneration || _currentFilter != criteria) {
         return;
       }
-      _filteredFiles = result.files;
+      final filtered = List<File>.of(result.files);
+      _dedupeFileListInPlace(filtered);
+      _filteredFiles = filtered;
       // 过滤管道（advancedSearch 结果 → allFiles 求交 → post 过滤）会打乱
       // 相对顺序，这里按当前排序再排一遍，保证与所选排序一致。
       await _sortFileList(_filteredFiles);
@@ -1373,7 +1386,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   }
 
   @override
-  Future<void> setSort(GallerySort sort) async {
+  Future<void> setSort(GallerySort sort) => _fileListLock.synchronized(() async {
     if (_sort == sort) return;
 
     _sort = sort;
@@ -1385,7 +1398,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     if (_currentFilter.hasFilters) {
       await _sortFileList(_filteredFiles);
     }
-  }
+  });
 
   @override
   Future<void> clearFilters() async {
@@ -1658,8 +1671,9 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
               ),
         )
         .toList();
+    final allFilesSnapshot = List<File>.of(_allFiles);
     for (final directory in directories) {
-      for (final file in _allFiles) {
+      for (final file in allFilesSnapshot) {
         if (galleryPathIsWithin(directory, file.path)) {
           candidates[galleryFilePathKey(file.path)] = file.path;
         }
@@ -1675,11 +1689,13 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         }
       }
     }
-    final tracked = {
-      for (final file in _allFiles) galleryFilePathKey(file.path): file.path,
+    final initialTracked = {
+      for (final file in allFilesSnapshot)
+        galleryFilePathKey(file.path): file.path,
     };
     final paths = [
-      for (final entry in candidates.entries) tracked[entry.key] ?? entry.value,
+      for (final entry in candidates.entries)
+        initialTracked[entry.key] ?? entry.value,
     ];
     final index = await GalleryStreamScanner.instance(dataSource: _dataSource)
         .indexChangedPaths(
@@ -1690,46 +1706,68 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
                 move.key: move.value,
           },
         );
-    final changed = index.changed.toSet();
-    for (final path in paths) {
-      if (tracked.containsKey(galleryFilePathKey(path)) !=
-          index.files.containsKey(path)) {
-        changed.add(path);
+    return _fileListLock.synchronized(() async {
+      if (!_isInitialized) return <String>{};
+      final tracked = {
+        for (final file in _allFiles) galleryFilePathKey(file.path): file.path,
+      };
+      final changed = index.changed.toSet();
+      for (final path in paths) {
+        if (tracked.containsKey(galleryFilePathKey(path)) !=
+            index.files.containsKey(path)) {
+          changed.add(path);
+        }
       }
-    }
-    if (changed.isEmpty) return changed;
-    removeImagesFromMemory(changed.toList());
-    for (final path in changed) {
-      _dimensions.remove(path);
-      _dimensionsChecked.remove(path);
-      await ThumbnailCacheService.instance.deleteThumbnail(path);
-    }
-    final added = <File>[];
-    for (final path in changed) {
-      final stat = index.files[path];
-      if (stat == null) continue;
-      final file = File(path);
-      _fileStats[path] = (
-        modified: stat.modified,
-        created: stat.modified,
-        size: stat.size,
-        area: 0,
-      );
-      added.add(file);
-    }
-    await _ensureFileStats(added);
-    if (_allFilesNeedsResort) {
-      _allFiles.addAll(added);
-      await _sortFileList(_allFiles);
-      _allFilesNeedsResort = false;
-    } else {
-      for (final file in added) {
-        _allFiles.add(file);
-        _moveFileToSortedPosition(file);
+      if (changed.isEmpty) return changed;
+      for (final path in changed) {
+        _dimensions.remove(path);
+        _dimensionsChecked.remove(path);
+        await ThumbnailCacheService.instance.deleteThumbnail(path);
       }
-    }
-    await applyFilter(_currentFilter);
-    return changed;
+      final added = <File>[];
+      final addedKeys = <String>{};
+      for (final path in changed) {
+        final stat = index.files[path];
+        if (stat == null) continue;
+        if (!addedKeys.add(galleryFilePathKey(path))) continue;
+        final file = File(path);
+        _fileStats[path] = (
+          modified: stat.modified,
+          created: stat.modified,
+          size: stat.size,
+          area: 0,
+        );
+        added.add(file);
+      }
+      await _ensureFileStats(added);
+      if (_allFilesNeedsResort) {
+        await _ensureFileStats(_allFiles);
+      }
+      final preparedStats =
+          <
+            String,
+            ({DateTime modified, DateTime created, int size, int area})
+          >{
+            for (final file in added)
+              if (_fileStats[file.path] case final stat?) file.path: stat,
+          };
+      removeImagesFromMemory(changed.toList());
+      _fileStats.addAll(preparedStats);
+      if (_allFilesNeedsResort) {
+        _allFiles.addAll(added);
+        _dedupeFileListInPlace(_allFiles);
+        _sortFileListByCache(_allFiles);
+        _allFilesNeedsResort = false;
+      } else {
+        for (final file in added) {
+          _allFiles.add(file);
+          _moveFileToSortedPosition(file);
+        }
+        _dedupeFileListInPlace(_allFiles);
+      }
+      await applyFilter(_currentFilter);
+      return changed;
+    });
   }
 
   @override
@@ -1740,16 +1778,20 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     _ensureInitialized();
 
     try {
-      final files = await _getAllImageFiles();
+      await _fileListLock.synchronized(() async {
+        if (!_isInitialized) return;
+        final files = await _getAllImageFiles();
+        if (!_isInitialized) return;
 
-      _allFiles = files;
-      _dimensions.clear();
-      _dimensionsChecked.clear();
-      // refresh 重建的列表只按「修改时间/大小/文件名」有序：与当前排序可能
-      // 不一致时，沿用旧的「下次收藏变更触发全量重排」可观察序列。
-      _allFilesNeedsResort = true;
-      _filterService.clearCache();
-      await applyFilter(_currentFilter);
+        _allFiles = files;
+        _dimensions.clear();
+        _dimensionsChecked.clear();
+        // refresh 重建的列表只按「修改时间/大小/文件名」有序：与当前排序可能
+        // 不一致时，沿用旧的「下次收藏变更触发全量重排」可观察序列。
+        _allFilesNeedsResort = true;
+        _filterService.clearCache();
+        await applyFilter(_currentFilter);
+      });
 
       if (onFilesRefreshed != null) {
         await onFilesRefreshed();

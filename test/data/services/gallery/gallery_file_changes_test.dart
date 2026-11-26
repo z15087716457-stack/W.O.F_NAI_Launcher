@@ -258,4 +258,98 @@ void main() {
       );
     },
   );
+
+  test(
+    'concurrent refresh(scan: false) and applyFileChanges after moving images never duplicate paths',
+    () async {
+      final keep = await write(p.join('src', 'keep.png'), 'keep');
+      final moved1 = await write(p.join('src', 'moved_1.png'), 'moved1');
+      final moved2 = await write(p.join('src', 'moved_2.png'), 'moved2');
+      final moved3 = await write(p.join('src', 'moved_3.png'), 'moved3');
+      final existing = await write(p.join('dst', 'existing.png'), 'existing');
+      final movedIds = <int>[];
+      await seed(keep);
+      for (final file in [moved1, moved2, moved3]) {
+        movedIds.add(await seed(file));
+      }
+      await seed(existing);
+      await service.initialize();
+      final srcDir = p.dirname(keep.path);
+      final dstDir = p.dirname(existing.path);
+      await service.applyFilter(FilterCriteria(categoryFolderPath: srcDir));
+      expect((await service.getTimelineEntries()).length, 4);
+
+      final movedSources = [moved1, moved2, moved3];
+      final movedDests = <File>[];
+      for (var i = 0; i < movedSources.length; i++) {
+        final srcFile = movedSources[i];
+        final destFile = await srcFile.rename(
+          p.join(dstDir, p.basename(srcFile.path)),
+        );
+        await db.updateFilePath(
+          movedIds[i],
+          destFile.path,
+          newFileName: p.basename(destFile.path),
+        );
+        movedDests.add(destFile);
+      }
+
+      final changes = GalleryFileChanges()
+        ..files.addAll([
+          for (final file in movedSources) file.path,
+          for (final file in movedDests) file.path,
+        ]);
+
+      await Future.wait([
+        service.applyFileChanges(changes),
+        service.refresh(scan: false),
+        service.applyFileChanges(changes),
+      ]);
+
+      final allPaths = service.allFilesForTesting.map((f) => f.path).toList();
+      expect(allPaths.length, allPaths.toSet().length);
+      expect(allPaths.toSet(), {
+        keep.path,
+        existing.path,
+        for (final file in movedDests) file.path,
+      });
+
+      await service.applyFilter(FilterCriteria(categoryFolderPath: dstDir));
+      final dstEntries = await service.getTimelineEntries();
+      expect(dstEntries.length, 4);
+      expect(dstEntries.map((e) => e.path).toSet(), {
+        existing.path,
+        for (final file in movedDests) file.path,
+      });
+
+      await service.applyFilter(FilterCriteria(categoryFolderPath: srcDir));
+      final srcEntries = await service.getTimelineEntries();
+      expect(srcEntries.map((e) => e.path), [keep.path]);
+    },
+  );
+
+  test(
+    'concurrent addNewImageImmediately and applyFileChanges never duplicate paths',
+    () async {
+      final initial = await write('initial.png', 'initial');
+      await seed(initial);
+      await service.initialize();
+
+      final created = await write('created.png', 'created');
+      final changes = GalleryFileChanges()..files.add(created.path);
+
+      await Future.wait([
+        service.addNewImageImmediately(created.path),
+        service.applyFileChanges(changes),
+        service.applyFileChanges(changes),
+      ]);
+
+      final allPaths = service.allFilesForTesting.map((f) => f.path).toList();
+      expect(allPaths.length, 2);
+      expect(allPaths.toSet(), {initial.path, created.path});
+      final timeline = await service.getTimelineEntries();
+      expect(timeline.length, 2);
+      expect(timeline.map((e) => e.path).toSet(), {initial.path, created.path});
+    },
+  );
 }

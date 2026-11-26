@@ -4,6 +4,7 @@ import 'package:irondash_message_channel/irondash_message_channel.dart';
 import 'package:super_native_extensions/src/native/context.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -560,4 +561,69 @@ void main() {
     );
     await dispose(tester);
   });
+
+  testWidgets(
+    'deduplicates tile keys and leaves no orphaned RenderStack children across folder switches',
+    (tester) async {
+      final base = DateTime(2026, 9, 20, 20);
+      final movedA = LocalImageRecord(
+        path: 'C:/gallery/dst/moved_0.png',
+        size: 1001,
+        modifiedAt: base,
+        metadata: const NaiImageMetadata(prompt: 'a', width: 1000, height: 800),
+      );
+      final movedB = LocalImageRecord(
+        path: 'C:/gallery/dst/moved_1.png',
+        size: 1002,
+        modifiedAt: base.subtract(const Duration(minutes: 1)),
+        metadata: const NaiImageMetadata(prompt: 'b', width: 1000, height: 800),
+      );
+      final srcStay = LocalImageRecord(
+        path: 'C:/gallery/src/stay_0.png',
+        size: 1003,
+        modifiedAt: base.subtract(const Duration(minutes: 2)),
+        metadata: const NaiImageMetadata(
+          prompt: 'c',
+          width: 1920,
+          height: 1088,
+        ),
+      );
+
+      // Deliberately inject duplicate paths for movedA/movedB to verify
+      // _TimelineTiles never feeds duplicate ValueKeys into Stack.
+      await pumpView(tester, images: [movedA, movedA, movedB, movedB, srcStay]);
+
+      final scrollFinder = find.byKey(const Key('gallery-timeline-scroll'));
+      final tilesStackFinder = find
+          .descendant(of: scrollFinder, matching: find.byType(Stack))
+          .first;
+
+      RenderStack tilesRenderStack() =>
+          tester.renderObject<RenderStack>(tilesStackFinder);
+
+      expect(find.byType(LocalImageCard), findsNWidgets(3));
+      expect(
+        tilesRenderStack().childCount,
+        tester.widget<Stack>(tilesStackFinder).children.length,
+      );
+
+      // Switch filter to only srcStay (analogous to returning to source folder).
+      await container
+          .read(localGalleryNotifierProvider.notifier)
+          .setSearchQuery('src/stay_0');
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(LocalImageCard), findsOneWidget);
+      expect(
+        tester.widget<LocalImageCard>(find.byType(LocalImageCard)).record.path,
+        srcStay.path,
+      );
+      expect(
+        tilesRenderStack().childCount,
+        tester.widget<Stack>(tilesStackFinder).children.length,
+      );
+      await dispose(tester);
+    },
+  );
 }

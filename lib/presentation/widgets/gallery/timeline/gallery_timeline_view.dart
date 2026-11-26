@@ -554,6 +554,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
                         height: extent,
                         width: constraints.maxWidth,
                         child: _TimelineTiles(
+                          entries: galleryState.timeline.entries,
                           layout: layout,
                           builtTop: _builtTop,
                           builtBottom: _builtBottom,
@@ -689,6 +690,7 @@ class _LayoutKey {
 /// 已构建窗口内的卡片与分组标题。
 class _TimelineTiles extends ConsumerStatefulWidget {
   const _TimelineTiles({
+    required this.entries,
     required this.layout,
     required this.builtTop,
     required this.builtBottom,
@@ -704,6 +706,7 @@ class _TimelineTiles extends ConsumerStatefulWidget {
     required this.onWindowBuilt,
   });
 
+  final List<GalleryTimelineEntry> entries;
   final GalleryTimelineLayout layout;
   final double builtTop;
   final double builtBottom;
@@ -736,9 +739,6 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
 
   @override
   Widget build(BuildContext context) {
-    final timeline = ref.watch(
-      localGalleryNotifierProvider.select((s) => s.timeline),
-    );
     ref.watch(localGalleryNotifierProvider.select((s) => s.recordsRevision));
     final notifier = ref.read(localGalleryNotifierProvider.notifier);
     final selection = ref.watch(localGallerySelectionNotifierProvider);
@@ -748,7 +748,7 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
         (s) => s.browseScope == GalleryBrowseScope.trash,
       ),
     );
-    final entries = timeline.entries;
+    final entries = widget.entries;
     final layout = widget.layout;
     final offset = widget.scrollController.hasClients
         ? widget.scrollController.offset
@@ -778,9 +778,14 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
       );
     }
 
+    // 兜底保证 Stack 子节点 ValueKey 唯一：Release 模式下重复 key 会导致
+    // MultiChildRenderObjectElement.updateChildren 覆盖旧 Element，使其
+    // RenderBox 永久滞留在 RenderStack 顶层。
+    final seenPaths = <String>{};
     for (final index in indices) {
       if (index >= entries.length) continue;
       final entry = entries[index];
+      if (!seenPaths.add(entry.path)) continue;
       final rect = layout.tiles[index];
       final record = notifier.recordFor(entry);
       final isSelected = selection.selectedIds.contains(entry.path);
