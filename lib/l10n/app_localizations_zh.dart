@@ -1871,13 +1871,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get localGallery_uncategorizedRoot => '未分类（图库根）';
+  String get localGallery_destinationRoot => '图库根目录';
 
   @override
-  String get localGallery_externalSourceChip => '外部';
+  String get localGallery_categoryFilterHint => '搜索文件夹名称或路径…';
 
   @override
-  String get localGallery_categoryFilterHint => '搜索分类…';
+  String get localGallery_chooseDestinationHint => '点击文件夹后立即执行';
 
   @override
   String localGallery_copySuccess(Object count) {
@@ -10050,6 +10050,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get blocks_noResults => '没有找到匹配的块';
+
+  @override
+  String blocks_expandRemaining(int count) {
+    return '展开剩余 $count 个';
+  }
+
+  @override
+  String get blocks_collapseMore => '收起更多';
 
   @override
   String get blocks_noFavorites => '还没有收藏的块。在块上右键 → 收藏。';
@@ -21381,13 +21389,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get localGallery_uncategorizedRoot => '未分類（圖庫根）';
+  String get localGallery_destinationRoot => '圖庫根目錄';
 
   @override
-  String get localGallery_externalSourceChip => '外部';
+  String get localGallery_categoryFilterHint => '搜尋資料夾名稱或路徑…';
 
   @override
-  String get localGallery_categoryFilterHint => '搜尋分類…';
+  String get localGallery_chooseDestinationHint => '點選資料夾後立即執行';
 
   @override
   String localGallery_copySuccess(Object count) {
@@ -29560,6 +29568,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get blocks_noResults => '沒有找到匹配的塊';
+
+  @override
+  String blocks_expandRemaining(int count) {
+    return '展開剩餘 $count 個';
+  }
+
+  @override
+  String get blocks_collapseMore => '收起更多';
 
   @override
   String get blocks_noFavorites => '還沒有收藏的塊。在塊上右鍵 → 收藏。';

@@ -888,9 +888,9 @@
       "targetName": {}
     }
   },
-  "localGallery_uncategorizedRoot": "未分類（ギャラリールート）",
-  "localGallery_externalSourceChip": "外部",
-  "localGallery_categoryFilterHint": "カテゴリーを検索…",
+  "localGallery_destinationRoot": "ギャラリーのルートフォルダー",
+  "localGallery_categoryFilterHint": "フォルダー名やパスを検索…",
+  "localGallery_chooseDestinationHint": "フォルダーを選ぶとすぐに実行されます",
   "localGallery_copySuccess": "{count} 枚の画像をコピーしました",
   "@localGallery_copySuccess": {
     "placeholders": {
@@ -5954,6 +5954,15 @@
   },
   "blocks_searchResults": "検索結果",
   "blocks_noResults": "一致するブロックはありません",
+  "blocks_expandRemaining": "残り{count}件を表示",
+  "@blocks_expandRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_collapseMore": "折りたたむ",
   "blocks_noFavorites": "お気に入りはまだありません。ブロックを右クリック → お気に入り。",
   "blocks_dockEmpty": "ブロックライブラリは空です。よく使うプロンプトをブロックとして保存すると、クリックひとつで挿入できます。",
   "blocks_dockHint": "クリックでカーソル位置に挿入 · プロンプトへドラッグで配置",

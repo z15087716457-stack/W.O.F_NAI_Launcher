@@ -1908,13 +1908,13 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get localGallery_uncategorizedRoot => '분류 안 됨(갤러리 루트)';
+  String get localGallery_destinationRoot => '갤러리 루트 폴더';
 
   @override
-  String get localGallery_externalSourceChip => '외부';
+  String get localGallery_categoryFilterHint => '폴더 이름 또는 경로 검색…';
 
   @override
-  String get localGallery_categoryFilterHint => '분류 검색…';
+  String get localGallery_chooseDestinationHint => '폴더를 선택하면 즉시 실행됩니다';
 
   @override
   String localGallery_copySuccess(Object count) {
@@ -10242,6 +10242,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get blocks_noResults => '일치하는 블록이 없습니다';
+
+  @override
+  String blocks_expandRemaining(int count) {
+    return '나머지 $count개 펼치기';
+  }
+
+  @override
+  String get blocks_collapseMore => '추가 블록 접기';
 
   @override
   String get blocks_noFavorites => '아직 즐겨찾기가 없습니다. 블록을 우클릭 → 즐겨찾기.';

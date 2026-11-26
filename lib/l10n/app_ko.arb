@@ -888,9 +888,9 @@
       "targetName": {}
     }
   },
-  "localGallery_uncategorizedRoot": "분류 안 됨(갤러리 루트)",
-  "localGallery_externalSourceChip": "외부",
-  "localGallery_categoryFilterHint": "분류 검색…",
+  "localGallery_destinationRoot": "갤러리 루트 폴더",
+  "localGallery_categoryFilterHint": "폴더 이름 또는 경로 검색…",
+  "localGallery_chooseDestinationHint": "폴더를 선택하면 즉시 실행됩니다",
   "localGallery_copySuccess": "이미지 {count}장을 복사했습니다",
   "@localGallery_copySuccess": {
     "placeholders": {
@@ -5954,6 +5954,15 @@
   },
   "blocks_searchResults": "검색 결과",
   "blocks_noResults": "일치하는 블록이 없습니다",
+  "blocks_expandRemaining": "나머지 {count}개 펼치기",
+  "@blocks_expandRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_collapseMore": "추가 블록 접기",
   "blocks_noFavorites": "아직 즐겨찾기가 없습니다. 블록을 우클릭 → 즐겨찾기.",
   "blocks_dockEmpty": "블록 라이브러리가 비어 있습니다. 자주 쓰는 프롬프트를 블록으로 저장하면 클릭 한 번으로 넣을 수 있습니다.",
   "blocks_dockHint": "클릭하면 커서 위치에 삽입 · 프롬프트로 드래그해 배치",

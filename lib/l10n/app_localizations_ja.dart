@@ -1913,13 +1913,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get localGallery_uncategorizedRoot => '未分類（ギャラリールート）';
+  String get localGallery_destinationRoot => 'ギャラリーのルートフォルダー';
 
   @override
-  String get localGallery_externalSourceChip => '外部';
+  String get localGallery_categoryFilterHint => 'フォルダー名やパスを検索…';
 
   @override
-  String get localGallery_categoryFilterHint => 'カテゴリーを検索…';
+  String get localGallery_chooseDestinationHint => 'フォルダーを選ぶとすぐに実行されます';
 
   @override
   String localGallery_copySuccess(Object count) {
@@ -10216,6 +10216,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get blocks_noResults => '一致するブロックはありません';
+
+  @override
+  String blocks_expandRemaining(int count) {
+    return '残り$count件を表示';
+  }
+
+  @override
+  String get blocks_collapseMore => '折りたたむ';
 
   @override
   String get blocks_noFavorites => 'お気に入りはまだありません。ブロックを右クリック → お気に入り。';

@@ -3606,23 +3606,23 @@ abstract class AppLocalizations {
     Object targetName,
   );
 
-  /// No description provided for @localGallery_uncategorizedRoot.
+  /// No description provided for @localGallery_destinationRoot.
   ///
   /// In en, this message translates to:
-  /// **'Uncategorized (Gallery Root)'**
-  String get localGallery_uncategorizedRoot;
-
-  /// No description provided for @localGallery_externalSourceChip.
-  ///
-  /// In en, this message translates to:
-  /// **'External'**
-  String get localGallery_externalSourceChip;
+  /// **'Gallery root'**
+  String get localGallery_destinationRoot;
 
   /// No description provided for @localGallery_categoryFilterHint.
   ///
   /// In en, this message translates to:
-  /// **'Search categories…'**
+  /// **'Search folder names or paths…'**
   String get localGallery_categoryFilterHint;
+
+  /// No description provided for @localGallery_chooseDestinationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click a folder to proceed immediately.'**
+  String get localGallery_chooseDestinationHint;
 
   /// No description provided for @localGallery_copySuccess.
   ///
@@ -18156,6 +18156,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching blocks'**
   String get blocks_noResults;
+
+  /// No description provided for @blocks_expandRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String blocks_expandRemaining(int count);
+
+  /// No description provided for @blocks_collapseMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get blocks_collapseMore;
 
   /// No description provided for @blocks_noFavorites.
   ///

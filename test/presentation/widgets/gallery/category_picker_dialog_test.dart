@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
@@ -74,10 +75,18 @@ void main() {
     ),
     GalleryCategory(
       id: 'cat-ext-1',
-      name: 'External Source',
+      name: 'Reference Library',
       folderPath: r'D:\External\Photos',
       sortOrder: 1,
       imageCount: 10,
+      createdAt: now,
+      updatedAt: now,
+    ),
+    GalleryCategory(
+      id: 'cat-ext-sub-1',
+      parentId: 'cat-ext-1',
+      name: 'Drafts',
+      folderPath: r'D:\External\Photos\Drafts',
       createdAt: now,
       updatedAt: now,
     ),
@@ -87,11 +96,14 @@ void main() {
     CategoryPickerDialog.debugClearSessionExpandedIds();
   });
 
-  Widget buildTestWidget({required Widget child}) {
+  Widget buildTestWidget({
+    required Widget child,
+    List<GalleryCategory>? categories,
+  }) {
     return ProviderScope(
       overrides: [
         galleryCategoryNotifierProvider.overrideWith(
-          () => _MockCategoryNotifier(testCategories),
+          () => _MockCategoryNotifier(categories ?? testCategories),
         ),
       ],
       child: MaterialApp(
@@ -113,15 +125,13 @@ void main() {
 
       // 标题
       expect(find.text('移动到…'), findsOneWidget);
-      // 未分类（图库根）
-      expect(find.text('未分类（图库根）'), findsOneWidget);
+      expect(find.text('图库根目录'), findsOneWidget);
       // 根分类可见
       expect(find.text('2026-09-09'), findsOneWidget);
       // 子分类默认收起不可见
       expect(find.text('Drafts'), findsNothing);
-      // 外部分类与外部徽章
-      expect(find.text('External Source'), findsOneWidget);
-      expect(find.text('外部'), findsOneWidget);
+      expect(find.text('Reference Library'), findsOneWidget);
+      expect(find.text('外部'), findsNothing);
     },
   );
 
@@ -151,7 +161,9 @@ void main() {
     },
   );
 
-  testWidgets('search filters categories by displayName', (tester) async {
+  testWidgets('search distinguishes identically named folders by parent path', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       buildTestWidget(child: const CategoryPickerDialog(title: '移动到…')),
     );
@@ -163,8 +175,21 @@ void main() {
     await tester.enterText(searchField, 'Drafts');
     await tester.pumpAndSettle();
 
+    final localDrafts = find.byKey(
+      const ValueKey('category_picker_item_cat-sub-1'),
+    );
+    final referenceDrafts = find.byKey(
+      const ValueKey('category_picker_item_cat-ext-sub-1'),
+    );
     expect(
-      find.byKey(const ValueKey('category_picker_item_cat-sub-1')),
+      find.descendant(of: localDrafts, matching: find.text('2026-09-09')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: referenceDrafts,
+        matching: find.text('Reference Library'),
+      ),
       findsOneWidget,
     );
     expect(
@@ -175,37 +200,102 @@ void main() {
       find.byKey(const ValueKey('category_picker_item_cat-ext-1')),
       findsNothing,
     );
+
+    await tester.enterText(searchField, r'reference library\drafts');
+    await tester.pumpAndSettle();
+    expect(referenceDrafts, findsOneWidget);
+    expect(localDrafts, findsNothing);
+
+    await tester.enterText(searchField, 'no matching folder');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('category_picker_root_item')),
+      findsNothing,
+    );
+    expect(find.byType(ListView), findsNothing);
+    await tester.tap(find.byTooltip('清除'));
+    await tester.pumpAndSettle();
+    expect(find.text('图库根目录'), findsOneWidget);
+    expect(find.text('Drafts'), findsNothing);
   });
 
-  testWidgets('three-state return: cancel returns null', (tester) async {
-    CategoryPickResult? result;
-    var completed = false;
+  testWidgets(
+    'a short window keeps search and cancel visible while folders scroll',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 380);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: const CategoryPickerDialog(title: '复制到…'),
+          categories: [
+            for (var i = 0; i < 50; i++)
+              testCategories.first.copyWith(
+                id: 'folder-$i',
+                name: 'Folder $i',
+                sortOrder: i,
+              ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final search = find.byType(TextField);
+      final cancel = find.text('取消');
+      final root = find.text('图库根目录');
+      final before = [
+        for (final finder in [search, cancel, root]) tester.getRect(finder),
+      ];
 
-    await tester.pumpWidget(
-      buildTestWidget(
-        child: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await CategoryPickerDialog.show(context, title: '选择分类');
-              completed = true;
-            },
-            child: const Text('Open'),
+      await tester.drag(find.byType(ListView), const Offset(0, -220));
+      await tester.pumpAndSettle();
+      expect(find.text('Folder 0').hitTestable(), findsNothing);
+      expect([
+        for (final finder in [search, cancel, root]) tester.getRect(finder),
+      ], before);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'three-state return: Escape cancels with desktop search focused',
+    (tester) async {
+      CategoryPickResult? result;
+      var completed = false;
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await CategoryPickerDialog.show(
+                  context,
+                  title: '选择分类',
+                );
+                completed = true;
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
 
-    // 点击取消按钮
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
-    expect(completed, isTrue);
-    expect(result, isNull);
-  });
+      expect(completed, isTrue);
+      expect(result, isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
 
   testWidgets('three-state return: root item returns category null', (
     tester,
@@ -231,7 +321,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    // 点击未分类（图库根）
+    // 点击图库根目录
     await tester.tap(find.byKey(const ValueKey('category_picker_root_item')));
     await tester.pumpAndSettle();
 

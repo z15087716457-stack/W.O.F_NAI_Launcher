@@ -65,15 +65,12 @@ class _PromptAutocompletePopupState
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   final _childKey = GlobalKey();
-  final _scroll = ScrollController();
-  final _relatedScroll = ScrollController();
   final _meaningScroll = ScrollController();
-  final _selectedRow = GlobalKey();
-  final _selectedRelatedRow = GlobalKey();
   late final String _surface = 'prompt-autocomplete-${identityHashCode(this)}';
   late final AutoTagTranslationController _translation;
   Set<String> _observed = const {};
   CompletionCandidate? _hoveredMeaning;
+  int _readingRevision = 0;
 
   @override
   void initState() {
@@ -97,8 +94,6 @@ class _PromptAutocompletePopupState
   void dispose() {
     widget.controller.removeListener(_changed);
     _translation.clearSurface(_surface);
-    _scroll.dispose();
-    _relatedScroll.dispose();
     _meaningScroll.dispose();
     super.dispose();
   }
@@ -160,26 +155,6 @@ class _PromptAutocompletePopupState
     if (_meaningScroll.hasClients) _meaningScroll.jumpTo(0);
   }
 
-  void _keepVisible(ScrollController scroll, GlobalKey selected) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final row = selected.currentContext?.findRenderObject() as RenderBox?;
-      if (!scroll.hasClients || row == null) return;
-      final viewport = RenderAbstractViewport.of(row);
-      final top = viewport.getOffsetToReveal(row, 0).offset;
-      // Column 已布局实际行高；下方保留一个完整候选再开始滚动。
-      final next = (row.parentData! as FlexParentData).nextSibling;
-      final bottom = viewport.getOffsetToReveal(next ?? row, 1).offset;
-      final pos = scroll.position;
-      final target = top < pos.pixels
-          ? top
-          : math.max(pos.pixels, math.min(top, bottom));
-      final clamped = target.clamp(pos.minScrollExtent, pos.maxScrollExtent);
-      if (clamped != pos.pixels) {
-        scroll.jumpTo(clamped);
-      }
-    });
-  }
-
   /// 在同一个 Overlay 坐标系里留出边距，空间不足时向上展开。
   ({Offset offset, bool above, double height}) _placement(
     RenderBox overlay,
@@ -238,7 +213,10 @@ class _PromptAutocompletePopupState
   @override
   Widget build(BuildContext context) {
     // 自动翻译回来的中文名也要刷新到弹层上。
-    if (widget.controller.value.visible) ref.watch(autoTagTranslationProvider);
+    if (widget.controller.value.visible) {
+      ref.listen(autoTagTranslationProvider, (_, _) => _readingRevision++);
+      ref.watch(autoTagTranslationProvider);
+    }
     return CompositedTransformTarget(
       link: _link,
       child: OverlayPortal(
@@ -293,10 +271,7 @@ class _PromptAutocompletePopupState
     );
     final stacked = related != null && width - 2 <= 420;
     final placement = _placement(overlay, viewport, width);
-    if (_hoveredMeaning == null) {
-      _keepVisible(_scroll, _selectedRow);
-      if (related != null) _keepVisible(_relatedScroll, _selectedRelatedRow);
-    }
+    final followSelection = _hoveredMeaning == null;
 
     Widget column({
       required Key key,
@@ -339,35 +314,38 @@ class _PromptAutocompletePopupState
       ],
     );
 
-    final main = _List(
+    final main = _CandidateList(
       key: const Key('prompt-autocomplete-list'),
-      controller: _scroll,
       count: state.candidates.length,
-      row: (i) {
+      selected: state.selectedIndex,
+      followSelection: followSelection,
+      rowInputs: (
+        state.candidates,
+        state.selectedIndex,
+        related,
+        _readingRevision,
+      ),
+      row: (context, i) {
         final cand = state.candidates[i];
-        final selected = i == state.selectedIndex;
-        return KeyedSubtree(
-          key: selected ? _selectedRow : null,
-          child: _Row(
-            key: Key('prompt-autocomplete-$i'),
-            tag: TagNormalizer.toDisplay(cand.canonicalTag),
-            zh: _zh(cand),
-            count: cand.postCount > 0 ? _count(cand.postCount) : null,
-            spelling: cand.matchKind == CompletionMatchKind.spelling,
-            matchedAlias: cand.matchedAlias,
-            leading: _Dot(TagCategoryVisuals.color(context, cand.category)),
-            selected: selected,
-            onHover: () => _previewMeaning(cand),
-            // 关联栏开着时主栏选中项退成描边：键盘焦点在右边。
-            dim: related != null && related.index != i,
-            source: related?.index == i,
-            // 鼠标：左键补全，右键开关联（键盘 → / ← 开关，见控制器）。
-            onTap: () {
-              widget.controller.closeRelated();
-              widget.onAccept(i);
-            },
-            onSecondaryTap: () => widget.controller.openRelated(i),
-          ),
+        return _Row(
+          key: Key('prompt-autocomplete-$i'),
+          tag: TagNormalizer.toDisplay(cand.canonicalTag),
+          zh: _zh(cand),
+          count: cand.postCount > 0 ? _count(cand.postCount) : null,
+          spelling: cand.matchKind == CompletionMatchKind.spelling,
+          matchedAlias: cand.matchedAlias,
+          leading: _Dot(TagCategoryVisuals.color(context, cand.category)),
+          selected: i == state.selectedIndex,
+          onHover: () => _previewMeaning(cand),
+          // 关联栏开着时主栏选中项退成描边：键盘焦点在右边。
+          dim: related != null && related.index != i,
+          source: related?.index == i,
+          // 鼠标：左键补全，右键开关联（键盘 → / ← 开关，见控制器）。
+          onTap: () {
+            widget.controller.closeRelated();
+            widget.onAccept(i);
+          },
+          onSecondaryTap: () => widget.controller.openRelated(i),
         );
       },
     );
@@ -389,33 +367,37 @@ class _PromptAutocompletePopupState
                 style: UiText.sans(11.5, color: c.faint),
               ),
             )
-          : _List(
+          : _CandidateList(
               key: const Key('prompt-autocomplete-related-list'),
-              controller: _relatedScroll,
               count: state.related.length,
-              row: (i) {
+              selected: state.relatedSelected,
+              followSelection: followSelection,
+              rowInputs: (
+                state.related,
+                state.relatedSelected,
+                state.relatedAdded,
+                _readingRevision,
+              ),
+              row: (context, i) {
                 final cand = state.related[i];
                 final added = state.relatedAdded.contains(cand.canonicalTag);
-                return KeyedSubtree(
-                  key: i == state.relatedSelected ? _selectedRelatedRow : null,
-                  child: _Row(
-                    key: Key('prompt-autocomplete-related-$i'),
-                    tag: TagNormalizer.toDisplay(cand.canonicalTag),
-                    zh: _zh(cand),
-                    count: cand.postCount > 0 ? _count(cand.postCount) : null,
-                    leading: SizedBox(
-                      width: 12,
-                      child: added
-                          ? UiGlyph(UiGlyphs.check, size: 12, color: c.ok)
-                          : _Dot(
-                              TagCategoryVisuals.color(context, cand.category),
-                            ),
-                    ),
-                    selected: i == state.relatedSelected,
-                    onHover: () => _previewMeaning(cand),
-                    muted: added,
-                    onTap: () => widget.onAccept(i),
+                return _Row(
+                  key: Key('prompt-autocomplete-related-$i'),
+                  tag: TagNormalizer.toDisplay(cand.canonicalTag),
+                  zh: _zh(cand),
+                  count: cand.postCount > 0 ? _count(cand.postCount) : null,
+                  leading: SizedBox(
+                    width: 12,
+                    child: added
+                        ? UiGlyph(UiGlyphs.check, size: 12, color: c.ok)
+                        : _Dot(
+                            TagCategoryVisuals.color(context, cand.category),
+                          ),
                   ),
+                  selected: i == state.relatedSelected,
+                  onHover: () => _previewMeaning(cand),
+                  muted: added,
+                  onTap: () => widget.onAccept(i),
                 );
               },
             );
@@ -444,12 +426,15 @@ class _PromptAutocompletePopupState
       constraints: const BoxConstraints(
         maxHeight: PromptAutocompletePopup.maxListHeight + 30,
       ),
-      child: _List(
+      child: _PopupScroll(
         controller: _meaningScroll,
-        count: 1,
-        row: (_) => TagMeaning(
-          key: ValueKey(activeCandidate.canonicalTag),
-          candidate: activeCandidate,
+        child: SingleChildScrollView(
+          controller: _meaningScroll,
+          physics: const ClampingScrollPhysics(),
+          child: TagMeaning(
+            key: ValueKey(activeCandidate.canonicalTag),
+            candidate: activeCandidate,
+          ),
         ),
       ),
     );
@@ -555,17 +540,170 @@ class _PromptAutocompletePopupState
   }
 }
 
-/// 候选按内容增高；数量有限，直接布局全部行以支持精确的键盘滚动。
-class _List extends StatelessWidget {
-  const _List({
+class _CandidateList extends StatefulWidget {
+  const _CandidateList({
     super.key,
-    required this.controller,
     required this.count,
+    required this.selected,
+    required this.followSelection,
+    required this.rowInputs,
     required this.row,
   });
-  final ScrollController controller;
+
   final int count;
-  final Widget Function(int) row;
+  final int selected;
+  final bool followSelection;
+  final Object rowInputs;
+  final IndexedWidgetBuilder row;
+
+  @override
+  State<_CandidateList> createState() => _CandidateListState();
+}
+
+class _CandidateListState extends State<_CandidateList> {
+  static const _center = ValueKey('candidate-list-center');
+  final _scroll = ScrollController(keepScrollOffset: false);
+  final _rows = <int, GlobalKey>{};
+  Key _viewportKey = UniqueKey();
+  Widget? _viewport;
+  int _pivot = 0;
+  bool _alignEnd = false;
+  bool _revealScheduled = false;
+
+  bool _fillsViewport(int count) =>
+      count * _Row.minHeight >= PromptAutocompletePopup.maxListHeight;
+
+  @override
+  void didUpdateWidget(covariant _CandidateList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rowInputs != widget.rowInputs) _viewport = null;
+    if (_pivot > widget.count ||
+        _fillsViewport(oldWidget.count) != _fillsViewport(widget.count)) {
+      _pivot = 0;
+      _alignEnd = false;
+      _rows.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Widget _row(BuildContext context, int index) => KeyedSubtree(
+    key: _rows.putIfAbsent(index, GlobalKey.new),
+    child: widget.row(context, index),
+  );
+
+  RenderBox? _renderedRow(int index) =>
+      _rows[index]?.currentContext?.findRenderObject() as RenderBox?;
+
+  void _scheduleReveal() {
+    if (_revealScheduled) return;
+    _revealScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealScheduled = false;
+      if (mounted && widget.followSelection && _scroll.hasClients) {
+        _revealSelection();
+      }
+    });
+  }
+
+  void _revealSelection() {
+    final pos = _scroll.position;
+    if (pos.viewportDimension == 0) return;
+    final index = widget.selected;
+    final row = _renderedRow(index);
+    if (row == null) {
+      // 首尾循环或滚轮移开选中行时，直接从目标附近布局。前后的 sliver
+      // 各自填充视口，跳转和后续滚动均使用真实行高。
+      final alignEnd = _rows.keys.any(
+        (i) => i < index && _renderedRow(i) != null,
+      );
+      final pivot = index + (alignEnd ? 1 : 0);
+      if (pivot == _pivot && alignEnd == _alignEnd && pos.pixels == 0) return;
+      setState(() {
+        _pivot = pivot;
+        _alignEnd = alignEnd;
+        _viewportKey = UniqueKey();
+        _rows.clear();
+        _viewport = null;
+      });
+      return;
+    }
+    final viewport = RenderAbstractViewport.of(row);
+    final top =
+        pos.pixels + row.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final next = _renderedRow(index + 1);
+    final following = next ?? row;
+    // 视口局部坐标同时涵盖向上展开的 sliver 和整窗缩放。
+    final bottom =
+        pos.pixels +
+        following
+            .localToGlobal(Offset(0, following.size.height), ancestor: viewport)
+            .dy -
+        pos.viewportDimension;
+    final target = top < pos.pixels
+        ? top
+        : math.max(pos.pixels, math.min(top, bottom));
+    final clamped = target.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if (clamped != pos.pixels) {
+      _scroll.jumpTo(clamped);
+      if (next == null && index + 1 < widget.count) _scheduleReveal();
+    }
+  }
+
+  Widget _buildViewport() {
+    if (!_fillsViewport(widget.count)) {
+      // 少量候选按内容收紧，保留极窄窗口里可滚动的完整行高。
+      return SingleChildScrollView(
+        controller: _scroll,
+        physics: const ClampingScrollPhysics(),
+        child: Builder(
+          builder: (context) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [for (var i = 0; i < widget.count; i++) _row(context, i)],
+          ),
+        ),
+      );
+    }
+    return CustomScrollView(
+      key: _viewportKey,
+      controller: _scroll,
+      physics: const ClampingScrollPhysics(),
+      scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+      center: _center,
+      anchor: _alignEnd ? 1 : 0,
+      slivers: [
+        if (_pivot > 0)
+          SliverList.builder(
+            itemCount: _pivot,
+            itemBuilder: (context, i) => _row(context, _pivot - 1 - i),
+          ),
+        SliverList.builder(
+          key: _center,
+          itemCount: widget.count - _pivot,
+          itemBuilder: (context, i) => _row(context, _pivot + i),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.followSelection) _scheduleReveal();
+    return _PopupScroll(
+      controller: _scroll,
+      child: _viewport ??= _buildViewport(),
+    );
+  }
+}
+
+class _PopupScroll extends StatelessWidget {
+  const _PopupScroll({required this.controller, required this.child});
+  final ScrollController controller;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => Listener(
@@ -587,19 +725,14 @@ class _List extends StatelessWidget {
     },
     child: ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: SingleChildScrollView(
-        controller: controller,
-        physics: const ClampingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(count, row),
-        ),
-      ),
+      child: child,
     ),
   );
 }
 
 class _Row extends StatelessWidget {
+  static const minHeight = 30.0;
+
   const _Row({
     super.key,
     required this.tag,
@@ -637,7 +770,7 @@ class _Row extends StatelessWidget {
         onTap: onTap,
         onSecondaryTap: onSecondaryTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 30),
+          constraints: const BoxConstraints(minHeight: minHeight),
           margin: const EdgeInsets.symmetric(horizontal: 3),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           decoration: BoxDecoration(

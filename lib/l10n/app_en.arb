@@ -836,9 +836,9 @@
       "targetName": {}
     }
   },
-  "localGallery_uncategorizedRoot": "Uncategorized (Gallery Root)",
-  "localGallery_externalSourceChip": "External",
-  "localGallery_categoryFilterHint": "Search categories…",
+  "localGallery_destinationRoot": "Gallery root",
+  "localGallery_categoryFilterHint": "Search folder names or paths…",
+  "localGallery_chooseDestinationHint": "Click a folder to proceed immediately.",
   "localGallery_copySuccess": "Copied {count} image(s)",
   "@localGallery_copySuccess": {
     "placeholders": {
@@ -5904,6 +5904,15 @@
   },
   "blocks_searchResults": "Results",
   "blocks_noResults": "No matching blocks",
+  "blocks_expandRemaining": "Show {count} more",
+  "@blocks_expandRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_collapseMore": "Show fewer",
   "blocks_noFavorites": "No favorites yet. Right-click a block → Favorite.",
   "blocks_dockEmpty": "Your block library is empty. Save a prompt snippet you use often as a block, then insert it with one click.",
   "blocks_dockHint": "Click to insert at cursor · drag into the prompt to place",

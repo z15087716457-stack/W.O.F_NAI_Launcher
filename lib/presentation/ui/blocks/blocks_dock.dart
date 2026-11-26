@@ -29,7 +29,7 @@ class BlocksDock extends StatefulWidget {
   final BlocksDockViewData data;
   final BlocksDockActions actions;
 
-  /// 每个分类先摆这么多颗，其余点“全部 N”。
+  /// 分组预览先显示这么多块。
   static const groupPreview = 12;
 
   @override
@@ -160,6 +160,12 @@ class _BlocksDockState extends State<BlocksDock> {
     },
   );
 
+  Widget _pills(Iterable<BlockData> blocks) => Wrap(
+    spacing: 4,
+    runSpacing: 5,
+    children: [for (final b in blocks) _pill(b)],
+  );
+
   Widget _section({
     required Widget icon,
     required String title,
@@ -169,12 +175,10 @@ class _BlocksDockState extends State<BlocksDock> {
     String? more,
     VoidCallback? onMore,
     bool expanded = true,
+    double? previewMaxHeight,
     Key? key,
   }) {
     final c = context.ui;
-    final shown = blocks.length > BlocksDock.groupPreview && more != null
-        ? blocks.take(BlocksDock.groupPreview).toList()
-        : blocks;
     return Padding(
       key: key,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -240,24 +244,28 @@ class _BlocksDockState extends State<BlocksDock> {
           ),
           if (expanded) ...[
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 4,
-              runSpacing: 5,
-              children: [for (final b in shown) _pill(b)],
-            ),
+            if (previewMaxHeight != null &&
+                blocks.length > BlocksDock.groupPreview)
+              _DockGroupPreview(
+                blocks: blocks,
+                maxHeight: previewMaxHeight,
+                buildPills: _pills,
+                onToggle: _exit,
+              )
+            else
+              _pills(blocks),
           ],
         ],
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _sections(double previewMaxHeight) {
     final c = context.ui;
     final l10n = context.l10n;
     final searching = d.query.trim().isNotEmpty;
 
-    final body = <Widget>[
+    return <Widget>[
       if (d.loading)
         const Padding(
           padding: EdgeInsets.all(24),
@@ -342,6 +350,9 @@ class _BlocksDockState extends State<BlocksDock> {
             onTitle: () => a.onToggleGroup(g.id, !g.expanded),
             more: d.filter.folderId == g.id ? null : l10n.blocks_allN(g.count),
             onMore: () => a.onFilterChanged(BlocksDockFilter.folder(g.id)),
+            previewMaxHeight: d.filter.folderId == g.id
+                ? null
+                : previewMaxHeight,
           ),
         if (d.filter.favorites && d.favorites.isEmpty)
           Padding(
@@ -354,7 +365,12 @@ class _BlocksDockState extends State<BlocksDock> {
       ],
       const SizedBox(height: 10),
     ];
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l10n = context.l10n;
     final dock = Container(
       key: _key,
       decoration: BoxDecoration(
@@ -425,16 +441,17 @@ class _BlocksDockState extends State<BlocksDock> {
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
-                if (notification.depth == 0 &&
-                    notification is ScrollUpdateNotification) {
-                  _exit();
-                }
+                if (notification is ScrollUpdateNotification) _exit();
                 return false;
               },
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: body,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _sections(
+                      math.min(360.0, constraints.maxHeight / 2),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -531,6 +548,110 @@ class _BlocksDockState extends State<BlocksDock> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DockGroupPreview extends StatefulWidget {
+  const _DockGroupPreview({
+    required this.blocks,
+    required this.maxHeight,
+    required this.buildPills,
+    required this.onToggle,
+  });
+
+  final List<BlockData> blocks;
+  final double maxHeight;
+  final Widget Function(Iterable<BlockData>) buildPills;
+  final VoidCallback onToggle;
+
+  @override
+  State<_DockGroupPreview> createState() => _DockGroupPreviewState();
+}
+
+class _DockGroupPreviewState extends State<_DockGroupPreview> {
+  final _scroll = ScrollController(keepScrollOffset: false);
+  bool _expanded = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final pills = widget.buildPills(
+      _expanded ? widget.blocks : widget.blocks.take(BlocksDock.groupPreview),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        if (_expanded)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: widget.maxHeight),
+            child: RawScrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              thumbColor: c.faint,
+              thickness: 3,
+              radius: const Radius.circular(2),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(
+                  context,
+                ).copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  primary: false,
+                  child: pills,
+                ),
+              ),
+            ),
+          )
+        else
+          pills,
+        Semantics(
+          expanded: _expanded,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              alignment: AlignmentDirectional.centerStart,
+              foregroundColor: c.muted,
+              overlayColor: c.ink,
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            onPressed: () {
+              widget.onToggle();
+              setState(() => _expanded = !_expanded);
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                Text(
+                  _expanded
+                      ? l10n.blocks_collapseMore
+                      : l10n.blocks_expandRemaining(
+                          widget.blocks.length - BlocksDock.groupPreview,
+                        ),
+                  style: UiText.sans(11.5, weight: FontWeight.w500),
+                ),
+                UiGlyph(
+                  _expanded ? UiGlyphs.chevronUp : UiGlyphs.chevronDown,
+                  size: 12,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

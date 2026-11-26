@@ -1957,13 +1957,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get localGallery_uncategorizedRoot => 'Uncategorized (Gallery Root)';
+  String get localGallery_destinationRoot => 'Gallery root';
 
   @override
-  String get localGallery_externalSourceChip => 'External';
+  String get localGallery_categoryFilterHint => 'Search folder names or paths…';
 
   @override
-  String get localGallery_categoryFilterHint => 'Search categories…';
+  String get localGallery_chooseDestinationHint =>
+      'Click a folder to proceed immediately.';
 
   @override
   String localGallery_copySuccess(Object count) {
@@ -10529,6 +10530,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blocks_noResults => 'No matching blocks';
+
+  @override
+  String blocks_expandRemaining(int count) {
+    return 'Show $count more';
+  }
+
+  @override
+  String get blocks_collapseMore => 'Show fewer';
 
   @override
   String get blocks_noFavorites =>

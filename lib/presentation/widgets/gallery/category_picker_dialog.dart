@@ -1,51 +1,59 @@
-import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
+
+import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/gallery/gallery_category.dart';
+import '../../providers/gallery_category_provider.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_dialog.dart';
+import '../../ui/kit/ui_glyph.dart';
+import '../../ui/kit/ui_lib_controls.dart';
+import '../../ui/kit/ui_popover.dart';
+import '../../ui/kit/ui_text.dart';
 import '../../utils/gallery_category_label.dart';
+import '../common/studio_icons.dart';
 
-/// 分类选择结果
-///
-/// 三态语义：
-/// - 对话框取消 / 关闭：返回 null；
-/// - 选中「未分类（图库根）」：返回 [CategoryPickResult(category: null)]；
-/// - 选中具体分类：返回 [CategoryPickResult(category: category)]。
+/// 取消返回 null，选中图库根目录返回 category 为 null 的结果。
 class CategoryPickResult {
-  final GalleryCategory? category;
-
   const CategoryPickResult({this.category});
+
+  final GalleryCategory? category;
 }
 
-class _FlattenedCategoryItem {
+class _CategoryEntry {
+  const _CategoryEntry({
+    required this.category,
+    required this.name,
+    required this.parentPath,
+    required this.depth,
+    required this.hasChildren,
+  });
+
   final GalleryCategory category;
+  final String name;
+  final String parentPath;
   final int depth;
-
-  const _FlattenedCategoryItem({required this.category, required this.depth});
+  final bool hasChildren;
 }
 
-/// 分类选择对话框
 class CategoryPickerDialog extends ConsumerStatefulWidget {
+  const CategoryPickerDialog({super.key, required this.title});
+
   final String title;
 
-  /// 会话级展开状态缓存（运行期间跨打开保持，重启启动器时重置）
+  /// 会话级展开状态缓存（运行期间跨打开保持）。
   static final Set<String> _sessionExpandedIds = {};
 
-  /// 测试用：清空会话展开缓存
   @visibleForTesting
   static void debugClearSessionExpandedIds() => _sessionExpandedIds.clear();
 
-  const CategoryPickerDialog({super.key, required this.title});
-
-  /// 弹出分类选择对话框
   static Future<CategoryPickResult?> show(
     BuildContext context, {
     required String title,
   }) {
-    return showDialog<CategoryPickResult?>(
+    return showDialog<CategoryPickResult>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: context.ui.dark ? .6 : .45),
       builder: (context) => CategoryPickerDialog(title: title),
     );
   }
@@ -56,319 +64,377 @@ class CategoryPickerDialog extends ConsumerStatefulWidget {
 }
 
 class _CategoryPickerDialogState extends ConsumerState<CategoryPickerDialog> {
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(() {
-      final query = _searchController.text.trim().toLowerCase();
-      if (_searchQuery != query) {
-        setState(() => _searchQuery = query);
-      }
-    });
-  }
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _treeScroll = ScrollController();
+  final _searchScroll = ScrollController();
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _search.dispose();
+    _searchFocus.dispose();
+    _treeScroll.dispose();
+    _searchScroll.dispose();
     super.dispose();
   }
 
-  /// 展开状态挂在 [CategoryPickerDialog._sessionExpandedIds]（会话级记忆）
-
-  /// 全量拍平（搜索模式用）
-  List<_FlattenedCategoryItem> _flattenCategories(
-    List<GalleryCategory> allCategories,
+  List<_CategoryEntry> _entries(
+    List<GalleryCategory> categories,
+    String query,
   ) {
-    final items = <_FlattenedCategoryItem>[];
+    final tree = categories.buildTree();
+    final searching = query.isNotEmpty;
+    final pathQuery = query.replaceAll(RegExp(r'\s*[/\\]\s*'), ' / ');
+    final searchPath = pathQuery.contains(' / ');
+    final entries = <_CategoryEntry>[];
 
-    void addBranch(List<GalleryCategory> nodes, int depth) {
-      for (final node in nodes.sortedByOrder()) {
-        items.add(_FlattenedCategoryItem(category: node, depth: depth));
-        final children = allCategories.getChildren(node.id);
-        if (children.isNotEmpty) {
-          addBranch(children, depth + 1);
+    void visit(String? parentId, int depth, String parentPath) {
+      for (final category in tree[parentId] ?? const <GalleryCategory>[]) {
+        final name = category.galleryLabel(context);
+        final path = parentPath.isEmpty ? name : '$parentPath / $name';
+        final hasChildren = tree.containsKey(category.id);
+        if (!searching ||
+            name.toLowerCase().contains(query) ||
+            category.displayName.toLowerCase().contains(query) ||
+            (searchPath && path.toLowerCase().contains(pathQuery))) {
+          entries.add(
+            _CategoryEntry(
+              category: category,
+              name: name,
+              parentPath: parentPath,
+              depth: depth,
+              hasChildren: hasChildren,
+            ),
+          );
+        }
+        if (hasChildren &&
+            (searching ||
+                CategoryPickerDialog._sessionExpandedIds.contains(
+                  category.id,
+                ))) {
+          visit(category.id, depth + 1, path);
         }
       }
     }
 
-    addBranch(allCategories.rootCategories, 0);
-    return items;
+    visit(null, 0, '');
+    return entries;
   }
 
-  /// 按折叠状态拍平（浏览模式用：未展开的子树不列出）
-  List<_FlattenedCategoryItem> _flattenVisible(
-    List<GalleryCategory> allCategories,
-  ) {
-    final items = <_FlattenedCategoryItem>[];
+  void _refreshSearch() {
+    if (_searchScroll.hasClients) _searchScroll.jumpTo(0);
+    setState(() {});
+  }
 
-    void addBranch(List<GalleryCategory> nodes, int depth) {
-      for (final node in nodes.sortedByOrder()) {
-        items.add(_FlattenedCategoryItem(category: node, depth: depth));
-        if (CategoryPickerDialog._sessionExpandedIds.contains(node.id)) {
-          final children = allCategories.getChildren(node.id);
-          if (children.isNotEmpty) {
-            addBranch(children, depth + 1);
-          }
-        }
-      }
-    }
-
-    addBranch(allCategories.rootCategories, 0);
-    return items;
+  void _pick(GalleryCategory? category) {
+    Navigator.of(context).pop(CategoryPickResult(category: category));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.ui;
     final l10n = context.l10n;
-    final categoryState = ref.watch(galleryCategoryNotifierProvider);
-    final allCategories = categoryState.categories;
+    final query = _search.text.trim().toLowerCase();
+    final searching = query.isNotEmpty;
+    final rootName = l10n.localGallery_destinationRoot;
+    final showRoot =
+        !searching ||
+        rootName.toLowerCase().contains(query) ||
+        'root'.contains(query);
+    final categories = ref.watch(galleryCategoryNotifierProvider).categories;
+    final entries = _entries(categories, query);
+    final scroll = searching ? _searchScroll : _treeScroll;
 
-    final isSearching = _searchQuery.isNotEmpty;
-    final visibleCategories = isSearching
-        ? _flattenCategories(allCategories)
-              .where(
-                (item) =>
-                    item.category
-                        .galleryLabel(context)
-                        .toLowerCase()
-                        .contains(_searchQuery) ||
-                    item.category.displayName.toLowerCase().contains(
-                      _searchQuery,
-                    ),
-              )
-              .toList()
-        : _flattenVisible(allCategories);
-
-    final showRootItem =
-        _searchQuery.isEmpty ||
-        l10n.localGallery_uncategorizedRoot.toLowerCase().contains(
-          _searchQuery,
-        ) ||
-        'root'.contains(_searchQuery);
-
-    return AlertDialog(
-      title: Text(widget.title),
-      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      content: SizedBox(
-        width: 560,
-        height: 700,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: l10n.localGallery_categoryFilterHint,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () => _searchController.clear(),
-                      )
-                    : null,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(16),
+      child: UiPopoverSurface(
+        key: const ValueKey('category-picker-panel'),
+        color: c.panel,
+        width: 500,
+        radius: 14,
+        child: SizedBox(
+          height: 540,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              UiDialogHeader(
                 children: [
-                  if (showRootItem) ...[
-                    _buildRootTile(context, theme, l10n),
-                    const Divider(height: 12),
-                  ],
-                  if (visibleCategories.isEmpty && !showRootItem)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.accent.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: SizedBox.square(
+                      dimension: 28,
                       child: Center(
+                        child: UiGlyph(
+                          UiGlyphs.folder,
+                          size: 16,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Semantics(header: true, child: Text(widget.title)),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                child: _searchField(),
+              ),
+              if (showRoot)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: SizedBox(
+                    height: 40,
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: _destination(
+                        key: const ValueKey('category_picker_root_item'),
+                        name: rootName,
+                        weight: FontWeight.w600,
+                        icon: Icon(
+                          StudioIcons.localGallery,
+                          size: 17,
+                          color: c.accent,
+                        ),
+                        trailing: UiGlyph(
+                          UiGlyphs.arrowRight,
+                          size: 14,
+                          color: c.muted,
+                        ),
+                        onTap: () => _pick(null),
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: entries.isEmpty && !showRoot
+                    ? Center(
                         child: Text(
                           l10n.localGallery_noMatchingResults,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.7),
+                          style: UiText.sans(13, color: c.muted),
+                        ),
+                      )
+                    : RawScrollbar(
+                        controller: scroll,
+                        thumbVisibility: true,
+                        thumbColor: c.faint,
+                        thickness: 4,
+                        radius: const Radius.circular(2),
+                        crossAxisMargin: 5,
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(
+                            context,
+                          ).copyWith(scrollbars: false),
+                          child: ListView.builder(
+                            key: PageStorageKey<bool>(searching),
+                            controller: scroll,
+                            primary: false,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            itemCount: entries.length,
+                            itemExtent: searching ? 49 : 36,
+                            itemBuilder: (context, index) => _categoryRow(
+                              entries[index],
+                              searching: searching,
+                            ),
                           ),
                         ),
                       ),
-                    )
-                  else
-                    ...visibleCategories.map(
-                      (item) => _buildCategoryTile(
-                        context,
-                        theme,
-                        l10n,
-                        item,
-                        showExpandControls: !isSearching,
-                        hasChildren: allCategories
-                            .getChildren(item.category.id)
-                            .isNotEmpty,
+              ),
+              UiDialogFooter(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.localGallery_chooseDestinationHint,
+                      style: UiText.sans(12, color: c.muted),
+                    ),
+                  ),
+                  UiBtn(
+                    size: UiBtnSize.small,
+                    onTap: () => Navigator.of(context).pop(),
+                    children: [Text(l10n.common_cancel)],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.line),
+    );
+    return TextField(
+      controller: _search,
+      focusNode: _searchFocus,
+      autofocus: switch (Theme.of(context).platform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => true,
+        _ => false,
+      },
+      style: UiText.sans(13, color: c.ink),
+      cursorColor: c.accent,
+      onChanged: (_) => _refreshSearch(),
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: c.control,
+        hintText: l10n.localGallery_categoryFilterHint,
+        hintStyle: UiText.sans(13, color: c.muted),
+        isDense: true,
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(borderSide: BorderSide(color: c.accent)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        prefixIconConstraints: const BoxConstraints.tightFor(width: 36),
+        prefixIcon: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: UiGlyph(UiGlyphs.search, size: 15, color: c.muted),
+        ),
+        suffixIconConstraints: const BoxConstraints.tightFor(
+          width: 34,
+          height: 34,
+        ),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: l10n.common_clear,
+                padding: EdgeInsets.zero,
+                icon: UiGlyph(UiGlyphs.close, size: 14, color: c.muted),
+                onPressed: () {
+                  _search.clear();
+                  _searchFocus.requestFocus();
+                  _refreshSearch();
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _categoryRow(_CategoryEntry entry, {required bool searching}) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final category = entry.category;
+    final expanded = CategoryPickerDialog._sessionExpandedIds;
+    final isExpanded = expanded.contains(category.id);
+    final row = _destination(
+      key: ValueKey('category_picker_item_${category.id}'),
+      name: entry.name,
+      parentPath: searching ? entry.parentPath : '',
+      icon: category.isUncategorizedFolder
+          ? Icon(StudioIcons.galleryArchive, size: 16, color: c.muted)
+          : UiGlyph(UiGlyphs.folder, size: 16, color: c.muted),
+      onTap: () => _pick(category),
+    );
+
+    if (searching) return row;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: entry.depth.clamp(0, 6) * 15.0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (entry.hasChildren)
+            Semantics(
+              expanded: isExpanded,
+              child: SizedBox(
+                width: 28,
+                child: IconButton(
+                  key: ValueKey('category_picker_expand_${category.id}'),
+                  tooltip: isExpanded
+                      ? l10n.common_collapse
+                      : l10n.common_expand,
+                  padding: EdgeInsets.zero,
+                  icon: UiGlyph(
+                    isExpanded ? UiGlyphs.chevronDown : UiGlyphs.chevronRight,
+                    size: 14,
+                    color: c.muted,
+                  ),
+                  onPressed: () => setState(() {
+                    if (isExpanded) {
+                      expanded.remove(category.id);
+                    } else {
+                      expanded.add(category.id);
+                    }
+                  }),
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 28),
+          Expanded(child: row),
+        ],
+      ),
+    );
+  }
+
+  Widget _destination({
+    required Key key,
+    required String name,
+    required Widget icon,
+    required VoidCallback onTap,
+    String parentPath = '',
+    Widget? trailing,
+    FontWeight weight = FontWeight.w400,
+  }) {
+    final c = context.ui;
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(8),
+      hoverColor: c.hover,
+      focusColor: c.accent.withValues(alpha: .12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          spacing: 9,
+          children: [
+            icon,
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    name,
+                    style: UiText.sans(13, color: c.ink, weight: weight),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (parentPath.isNotEmpty)
+                    Tooltip(
+                      message: parentPath,
+                      child: Text(
+                        parentPath,
+                        style: UiText.sans(11.5, color: c.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: Text(l10n.common_cancel),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRootTile(
-    BuildContext context,
-    ThemeData theme,
-    AppLocalizations l10n,
-  ) {
-    return InkWell(
-      key: const ValueKey('category_picker_root_item'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () =>
-          Navigator.of(context).pop(const CategoryPickResult(category: null)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(
-              StudioIcons.localGallery,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                l10n.localGallery_uncategorizedRoot,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryTile(
-    BuildContext context,
-    ThemeData theme,
-    AppLocalizations l10n,
-    _FlattenedCategoryItem item, {
-    required bool showExpandControls,
-    required bool hasChildren,
-  }) {
-    final category = item.category;
-    final isExternal = category.isExternal;
-
-    return InkWell(
-      key: ValueKey('category_picker_item_${category.id}'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () =>
-          Navigator.of(context).pop(CategoryPickResult(category: category)),
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 12.0 + item.depth * 16.0,
-          right: 12.0,
-          top: 8.0,
-          bottom: 8.0,
-        ),
-        child: Row(
-          children: [
-            if (showExpandControls && hasChildren)
-              GestureDetector(
-                key: ValueKey('category_picker_expand_${category.id}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() {
-                    if (CategoryPickerDialog._sessionExpandedIds.contains(
-                      category.id,
-                    )) {
-                      CategoryPickerDialog._sessionExpandedIds.remove(
-                        category.id,
-                      );
-                    } else {
-                      CategoryPickerDialog._sessionExpandedIds.add(category.id);
-                    }
-                  });
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(
-                    CategoryPickerDialog._sessionExpandedIds.contains(
-                          category.id,
-                        )
-                        ? Icons.expand_more
-                        : Icons.chevron_right,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              const SizedBox(width: 22),
-            Icon(
-              category.isUncategorizedFolder
-                  ? StudioIcons.galleryArchive
-                  : isExternal
-                  ? Icons.folder_shared_outlined
-                  : Icons.folder_outlined,
-              size: 20,
-              color: isExternal
-                  ? theme.colorScheme.tertiary
-                  : theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                category.galleryLabel(context),
-                style: theme.textTheme.bodyMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isExternal) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  l10n.localGallery_externalSourceChip,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer,
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(width: 8),
-            Text(
-              '${category.imageCount}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.7,
-                ),
-              ),
-            ),
+            if (trailing != null) trailing,
           ],
         ),
       ),

@@ -880,9 +880,9 @@
       "targetName": {}
     }
   },
-  "localGallery_uncategorizedRoot": "未分类（图库根）",
-  "localGallery_externalSourceChip": "外部",
-  "localGallery_categoryFilterHint": "搜索分类…",
+  "localGallery_destinationRoot": "图库根目录",
+  "localGallery_categoryFilterHint": "搜索文件夹名称或路径…",
+  "localGallery_chooseDestinationHint": "点击文件夹后立即执行",
   "localGallery_copySuccess": "已复制 {count} 张图片",
   "@localGallery_copySuccess": {
     "placeholders": {
@@ -5954,6 +5954,15 @@
   },
   "blocks_searchResults": "搜索结果",
   "blocks_noResults": "没有找到匹配的块",
+  "blocks_expandRemaining": "展开剩余 {count} 个",
+  "@blocks_expandRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_collapseMore": "收起更多",
   "blocks_noFavorites": "还没有收藏的块。在块上右键 → 收藏。",
   "blocks_dockEmpty": "块库还是空的。把常用的一串提示词存成块，点一下就能插进来。",
   "blocks_dockHint": "点击插到光标处 · 拖进提示词放到指定位置",

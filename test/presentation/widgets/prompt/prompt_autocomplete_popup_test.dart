@@ -179,8 +179,11 @@ Future<_Editor> _pumpEditor(
   return editor;
 }
 
-Finder _row(int index, {bool related = false}) =>
-    find.byKey(Key('prompt-autocomplete-${related ? 'related-' : ''}$index'));
+Finder _row(int index, {bool related = false, bool skipOffstage = true}) =>
+    find.byKey(
+      Key('prompt-autocomplete-${related ? 'related-' : ''}$index'),
+      skipOffstage: skipOffstage,
+    );
 
 void _checkRows(WidgetTester t) {
   for (final element
@@ -573,7 +576,9 @@ void main() {
             double? heldTop;
             for (var i = 1; i < candidates.length - 1; i++) {
               final viewport = t.getRect(list);
-              final nextBefore = t.getRect(_row(i + 1, related: related));
+              final nextBefore = t.getRect(
+                _row(i + 1, related: related, skipOffstage: false),
+              );
               final oldTop = t.getTopLeft(_row(i - 1, related: related)).dy;
               final before = offset();
               await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -651,6 +656,97 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  for (final related in [false, true]) {
+    testWidgets(
+      '80 mixed-height candidates stay lazy and wrap by keyboard related=$related',
+      (t) async {
+        final candidates = List.generate(
+          80,
+          (i) => _tag(
+            i.isEven
+                ? 'option_$i'
+                : 'long_reference_name_${i}_(alternate_costume)_(game)',
+            i.isEven ? '选项$i' : '完整的多行候选译名$i，需要保留全部内容',
+          ),
+        );
+        final editor = await _pumpEditor(
+          t,
+          candidates: candidates,
+          related: Completer<List<CompletionCandidate>>()..complete(candidates),
+        );
+        if (related) {
+          await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await t.pumpAndSettle();
+        }
+        final list = find.byKey(
+          Key('prompt-autocomplete-${related ? 'related-' : ''}list'),
+        );
+        Finder item(int index) => _row(index, related: related);
+        expect(item(0), findsOneWidget);
+        expect(_row(79, related: related, skipOffstage: false), findsNothing);
+
+        for (final (key, index) in [
+          (LogicalKeyboardKey.arrowUp, 79),
+          (LogicalKeyboardKey.arrowUp, 78),
+          (LogicalKeyboardKey.arrowDown, 79),
+          (LogicalKeyboardKey.arrowDown, 0),
+        ]) {
+          await t.sendKeyEvent(key);
+          await t.pumpAndSettle();
+          final state = editor.completion.value;
+          expect(related ? state.relatedSelected : state.selectedIndex, index);
+          final viewport = t.getRect(list);
+          final selected = t.getRect(item(index));
+          expect(selected.top, greaterThanOrEqualTo(viewport.top - 1));
+          expect(selected.bottom, lessThanOrEqualTo(viewport.bottom + 1));
+          expect(item(index == 0 ? 79 : 0), findsNothing);
+        }
+
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        await t.sendEventToBinding(pointer.hover(t.getCenter(list)));
+        final last = item(79).hitTestable();
+        for (var i = 0; i < 30 && last.evaluate().isEmpty; i++) {
+          await t.sendEventToBinding(pointer.scroll(const Offset(0, 180)));
+          await t.pump();
+        }
+        expect(last, findsOneWidget);
+        await t.tap(last);
+        await t.pumpAndSettle();
+        expect(
+          editor.text.text,
+          contains(TagNormalizer.toDisplay(candidates.last.canonicalTag)),
+        );
+        expect(editor.focus.hasPrimaryFocus, true);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('keyboard returns to the selection after scrolling far away', (
+    t,
+  ) async {
+    final editor = await _pumpEditor(
+      t,
+      candidates: List.generate(80, (i) => _tag('option_$i', '选项$i')),
+    );
+    final list = find.byKey(const Key('prompt-autocomplete-list'));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await t.sendEventToBinding(pointer.hover(t.getCenter(list)));
+    for (var i = 0; i < 7; i++) {
+      await t.sendEventToBinding(pointer.scroll(const Offset(0, 180)));
+      await t.pump();
+    }
+    expect(_row(0), findsNothing);
+    expect(editor.completion.value.selectedIndex, 0);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    expect(editor.completion.value.selectedIndex, 1);
+    expect(_row(1).hitTestable(), findsOneWidget);
+    expect(editor.focus.hasPrimaryFocus, true);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'bottom-right caret opens above, clamped under whole UI scaling',
     (t) async {
@@ -685,8 +781,8 @@ void main() {
       }
       await t.pump();
       await t.pump();
-      editor.readings.names[_samples[0].canonicalTag] =
-          '异步返回的非常完整的中文译名与角色服装解释，保持全部内容并自动增加候选高度。' * 3;
+      final reading = '异步返回的非常完整的中文译名与角色服装解释，保持全部内容并自动增加候选高度。' * 3;
+      editor.readings.names[_samples[0].canonicalTag] = reading;
       editor.readings.notifyListeners();
       await t.pump();
       await t.pump();
@@ -695,6 +791,9 @@ void main() {
       final list = t.getRect(find.byKey(const Key('prompt-autocomplete-list')));
       expect(selected.top, greaterThanOrEqualTo(list.top - 1));
       expect(selected.bottom, lessThanOrEqualTo(list.bottom + 1));
+      editor.completion.move(-7);
+      await t.pumpAndSettle();
+      expect(find.text(reading), findsOneWidget);
     },
   );
 

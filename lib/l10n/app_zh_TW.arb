@@ -880,9 +880,9 @@
       "targetName": {}
     }
   },
-  "localGallery_uncategorizedRoot": "未分類（圖庫根）",
-  "localGallery_externalSourceChip": "外部",
-  "localGallery_categoryFilterHint": "搜尋分類…",
+  "localGallery_destinationRoot": "圖庫根目錄",
+  "localGallery_categoryFilterHint": "搜尋資料夾名稱或路徑…",
+  "localGallery_chooseDestinationHint": "點選資料夾後立即執行",
   "localGallery_copySuccess": "已複製 {count} 張圖片",
   "@localGallery_copySuccess": {
     "placeholders": {
@@ -5954,6 +5954,15 @@
   },
   "blocks_searchResults": "搜尋結果",
   "blocks_noResults": "沒有找到匹配的塊",
+  "blocks_expandRemaining": "展開剩餘 {count} 個",
+  "@blocks_expandRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_collapseMore": "收起更多",
   "blocks_noFavorites": "還沒有收藏的塊。在塊上右鍵 → 收藏。",
   "blocks_dockEmpty": "塊庫還是空的。把常用的一串提示詞存成塊，點一下就能插進來。",
   "blocks_dockHint": "點選插到游標處 · 拖進提示詞放到指定位置",

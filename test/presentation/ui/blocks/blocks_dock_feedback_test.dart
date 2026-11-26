@@ -238,6 +238,133 @@ void main() {
   );
 
   testWidgets(
+    'large groups expand in place and hand off the wheel at both ends',
+    (tester) async {
+      await pump(
+        tester,
+        BlocksDockViewData(
+          total: 117,
+          groups: [
+            _group('画师集 / 画师集', [
+              for (var i = 0; i < 97; i++) _block('artist$i'),
+            ]),
+            for (var i = 0; i < 20; i++) _group('角色 $i', [_block('oc$i')]),
+          ],
+        ),
+        height: 900,
+        dark: true,
+      );
+      final expand = find.widgetWithText(TextButton, '展开剩余 85 个');
+      final collapse = find.widgetWithText(TextButton, '收起更多');
+      final first = find.byKey(const Key('dock-pill-artist0'));
+      final last = find.byKey(const Key('dock-pill-artist96'));
+      final verticalScrolls = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      final outer = tester
+          .state<ScrollableState>(verticalScrolls.first)
+          .position;
+      final firstPosition = tester.getTopLeft(first);
+      expect(last, findsNothing);
+      await capture(tester, 'group-preview');
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+
+      final inner = tester
+          .state<ScrollableState>(verticalScrolls.last)
+          .position;
+      final viewport = find.byType(RawScrollbar);
+      final point = tester.getCenter(viewport);
+      expect(inner.viewportDimension, 360);
+      expect(tester.getTopLeft(first), firstPosition);
+      expect(last.hitTestable(), findsNothing);
+      expect(
+        tester.getTopLeft(collapse).dy,
+        greaterThan(tester.getRect(viewport).bottom),
+      );
+      expect(rec.calls, isEmpty);
+      await capture(tester, 'group-expanded');
+
+      Future<void> wheel(double dy) async {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(position: point, scrollDelta: Offset(0, dy)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await hoverOver(tester, first);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('block-hover-card')), findsOneWidget);
+      await wheel(100);
+      expect(inner.pixels, 100);
+      expect(outer.pixels, 0);
+      expect(find.byKey(const Key('block-hover-card')), findsNothing);
+
+      await wheel(10000);
+      expect(inner.pixels, inner.maxScrollExtent);
+      expect(outer.pixels, 0);
+      await tester.tap(last.hitTestable());
+      expect(rec.calls.last, 'dock.insert:artist96');
+      await wheel(80);
+      expect(outer.pixels, 80);
+      await wheel(-10000);
+      expect(inner.pixels, 0);
+      expect(outer.pixels, 80);
+      await wheel(-80);
+      expect(outer.pixels, 0);
+
+      tester.view.physicalSize = const Size(1000, 600);
+      await tester.pumpAndSettle();
+      expect(
+        inner.viewportDimension,
+        closeTo(outer.viewportDimension / 2, .01),
+      );
+      await tester.tap(collapse);
+      await tester.pumpAndSettle();
+      expect(expand, findsOneWidget);
+      expect(last, findsNothing);
+      expect(viewport, findsNothing);
+      await tester.tap(find.text('全部 97'));
+      expect(rec.calls.last, 'dock.filter:false:画师集 / 画师集');
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'short groups fit naturally and a selected folder shows all blocks',
+    (tester) async {
+      final groups = [
+        _group('folder', [for (var i = 0; i < 13; i++) _block('f$i')]),
+        _group('small', [for (var i = 0; i < 12; i++) _block('s$i')]),
+      ];
+      await pump(tester, BlocksDockViewData(total: 25, groups: groups));
+      final expand = find.widgetWithText(TextButton, '展开剩余 1 个');
+      final last = find.byKey(const Key('dock-pill-f12'));
+      expect(find.byType(TextButton), findsOneWidget);
+      expect(find.byKey(const Key('dock-pill-s11')), findsOneWidget);
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      final scrollbar = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
+      expect(scrollbar.controller!.position.maxScrollExtent, 0);
+      expect(tester.getSize(find.byType(RawScrollbar)).height, lessThan(360));
+      expect(last.hitTestable(), findsOneWidget);
+
+      await pump(
+        tester,
+        BlocksDockViewData(
+          total: 13,
+          filter: const BlocksDockFilter.folder('folder'),
+          groups: [groups.first],
+        ),
+      );
+      expect(last.hitTestable(), findsOneWidget);
+      expect(find.text('全部 13'), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
+      expect(find.byType(RawScrollbar), findsNothing);
+    },
+  );
+
+  testWidgets(
     'vertical wheel slides chips both ways and never moves All or the body',
     (tester) async {
       await pump(
