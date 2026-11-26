@@ -1892,9 +1892,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localGallery_copyTo => 'コピー先…';
 
   @override
-  String get localGallery_externalSourceMoveConfirmTitle => '外部ギャラリーソースファイルの移動';
-
-  @override
   String localGallery_externalSourceMoveConfirmContent(Object count) {
     return '画像 $count 枚を移動します。ファイルは元のフォルダーから移動され、元の場所には残りません。続行しますか？';
   }
@@ -1941,24 +1938,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'このカテゴリを削除しますか?フォルダーとその内容は保持されます。';
 
   @override
-  String get localGallery_protectedDeleteCategoryTitle => '保護モード: カテゴリの削除の確認';
-
-  @override
-  String get localGallery_protectedDeleteCategoryContent =>
-      'これにより、カテゴリ レコードが削除されます。フォルダーとその内容は保持されます。もう一度確認してください。';
-
-  @override
-  String get localGallery_confirmDelete => '削除の確認';
-
-  @override
-  String get localGallery_confirmMoveImageTitle => '保護モード: 画像の移動を確認';
-
-  @override
   String get localGallery_confirmMoveImageContent =>
       'これにより、画像がターゲット カテゴリ フォルダーに移動されます。これが誤ってドラッグされたものではないことを確認します。';
-
-  @override
-  String get localGallery_confirmMove => '移動の確認';
 
   @override
   String get localGallery_imageMovedToCategory => '画像がカテゴリに移動されました';
@@ -1976,9 +1957,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String localGallery_openFolderFailed(Object error) {
     return 'フォルダーを開けませんでした: $error';
   }
-
-  @override
-  String get localGallery_protectedBulkMoveTitle => '保護モード: 一括移動の確認';
 
   @override
   String localGallery_protectedBulkMoveContent(Object count) {

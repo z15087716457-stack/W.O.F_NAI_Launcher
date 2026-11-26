@@ -7,8 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_parts.dart'
-    show GenIb, GenTokenBar;
+    show GenIb, GenNaiIcon, GenTokenBar;
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_preview_image.dart';
 import 'package:nai_launcher/presentation/utils/generation_error_presentation.dart';
 import 'package:nai_launcher/l10n/app_localizations_zh.dart';
@@ -677,6 +678,207 @@ void main() {
         ),
       );
       expect(wrapped.toSet(), GenDropTarget.values.toSet());
+    });
+
+    testWidgets('加入新参考图后自动展开精准参考、风格迁移和图生图，手动收起后不因改参数或切模型误展开', (t) async {
+      final base = GenFixture.empty().copyWith(
+        refs: const GenRefsData(
+          vibes: GenVibesData(),
+          precise: GenPreciseData(),
+        ),
+      );
+      await pump(t, base, 1600, 1400);
+      expect(find.byKey(const Key('gen-precise-body')), findsNothing);
+      expect(find.byKey(const Key('gen-vibe-body')), findsNothing);
+      expect(find.byKey(const Key('gen-img2img-body')), findsNothing);
+
+      // 1. 加入精准参考：自动展开
+      final p1 = GenPrecise(id: 'p1', thumb: GenFixture.images('g07'));
+      final withP1 = base.copyWith(
+        refs: GenRefsData(
+          vibes: const GenVibesData(),
+          precise: GenPreciseData(list: [p1]),
+        ),
+      );
+      await pump(t, withP1, 1600, 1400);
+      expect(find.byKey(const Key('gen-precise-body')), findsOneWidget);
+      expect(find.byKey(const Key('gen-vibe-body')), findsNothing);
+      expect(find.byKey(const Key('gen-img2img-body')), findsNothing);
+
+      // 手动收起后，仅修改强度不会误展开
+      await tapKey(t, 'gen-ref-precise-row');
+      expect(find.byKey(const Key('gen-precise-body')), findsNothing);
+      final p1Edited = base.copyWith(
+        refs: GenRefsData(
+          vibes: const GenVibesData(),
+          precise: GenPreciseData(
+            list: [
+              GenPrecise(
+                id: 'p1',
+                thumb: GenFixture.images('g07'),
+                strength: .5,
+              ),
+            ],
+          ),
+        ),
+      );
+      await pump(t, p1Edited, 1600, 1400);
+      expect(find.byKey(const Key('gen-precise-body')), findsNothing);
+
+      // 切到不支持精准参考的模型再切回，原有参考图不误展开
+      await pump(
+        t,
+        base.copyWith(refs: const GenRefsData(vibes: GenVibesData())),
+        1600,
+        1400,
+      );
+      await pump(t, p1Edited, 1600, 1400);
+      expect(find.byKey(const Key('gen-precise-body')), findsNothing);
+
+      // 再加入第二张精准参考：重新自动展开
+      final p2 = GenPrecise(id: 'p2', thumb: GenFixture.images('g46'));
+      await pump(
+        t,
+        base.copyWith(
+          refs: GenRefsData(
+            vibes: const GenVibesData(),
+            precise: GenPreciseData(list: [p1, p2]),
+          ),
+        ),
+        1600,
+        1400,
+      );
+      expect(find.byKey(const Key('gen-precise-body')), findsOneWidget);
+
+      // 2. 加入风格迁移（Vibe）：自动展开
+      final v1 = GenVibe(
+        id: 'v1',
+        thumb: GenFixture.images('g07'),
+        name: 'style-1',
+      );
+      await pump(
+        t,
+        base.copyWith(
+          refs: GenRefsData(
+            vibes: GenVibesData(list: [v1]),
+            precise: GenPreciseData(list: [p1, p2]),
+          ),
+        ),
+        1600,
+        1400,
+      );
+      expect(find.byKey(const Key('gen-vibe-body')), findsOneWidget);
+
+      // 3. 加入图生图：自动展开；手动收起后改强度不误展开；换新图重新展开
+      final img1 = GenFixture.images('canvas');
+      await pump(
+        t,
+        base.copyWith(
+          refs: GenRefsData(
+            img2img: GenImg2Img(image: img1, width: 832, height: 1216),
+            vibes: GenVibesData(list: [v1]),
+            precise: GenPreciseData(list: [p1, p2]),
+          ),
+        ),
+        1600,
+        1400,
+      );
+      expect(find.byKey(const Key('gen-img2img-body')), findsOneWidget);
+
+      await tapKey(t, 'gen-ref-img2img-row');
+      expect(find.byKey(const Key('gen-img2img-body')), findsNothing);
+
+      await pump(
+        t,
+        base.copyWith(
+          refs: GenRefsData(
+            img2img: GenImg2Img(
+              image: img1,
+              width: 832,
+              height: 1216,
+              strength: .4,
+            ),
+            vibes: GenVibesData(list: [v1]),
+            precise: GenPreciseData(list: [p1, p2]),
+          ),
+        ),
+        1600,
+        1400,
+      );
+      expect(find.byKey(const Key('gen-img2img-body')), findsNothing);
+
+      final img2 = GenFixture.images('h1');
+      await pump(
+        t,
+        base.copyWith(
+          refs: GenRefsData(
+            img2img: GenImg2Img(image: img2, width: 1024, height: 1024),
+            vibes: GenVibesData(list: [v1]),
+            precise: GenPreciseData(list: [p1, p2]),
+          ),
+        ),
+        1600,
+        1400,
+      );
+      expect(find.byKey(const Key('gen-img2img-body')), findsOneWidget);
+    });
+
+    testWidgets('精准参考和风格迁移费用提示使用深浅色官方 Anlas 图标', (t) async {
+      final full = GenFixture.refsFull();
+      final extraVibes = [
+        for (var i = 0; i < 5; i++)
+          GenVibe(
+            id: 'extra-$i',
+            thumb: GenFixture.images('g07'),
+            name: 'Vibe $i',
+          ),
+      ];
+      for (final dark in [false, true]) {
+        await pumpGen(
+          t,
+          data: full.copyWith(
+            refs: GenRefsData(
+              img2img: full.refs.img2img,
+              vibes: GenVibesData(list: extraVibes),
+              precise: const GenPreciseData(),
+            ),
+          ),
+          actions: r.actions,
+          window: 1600,
+          height: 1400,
+          dark: dark,
+        );
+        // 仅开启 Vibe 时出现额外费用提示图标
+        await tapKey(t, 'gen-ref-vibe-row');
+        final vibeSlot = find.byKey(const Key('gen-vibe-cost-icon'));
+        final vibeIcon = t.widget<GenNaiIcon>(
+          find.descendant(of: vibeSlot, matching: find.byType(GenNaiIcon)),
+        );
+        final colors = t.element(vibeSlot).ui;
+        expect(vibeIcon.name, 'anlas');
+        expect(vibeIcon.color, colors.ink);
+        expect(vibeIcon.color, isNot(colors.amber));
+
+        // 精准参考开启后自动展开并显示深浅色官方 Anlas 图标
+        await pumpGen(
+          t,
+          data: full,
+          actions: r.actions,
+          window: 1600,
+          height: 1400,
+          dark: dark,
+        );
+        expect(find.byKey(const Key('gen-precise-body')), findsOneWidget);
+        final preciseSlot = find.byKey(const Key('gen-precise-cost-icon'));
+        final preciseIcon = t.widget<GenNaiIcon>(
+          find.descendant(of: preciseSlot, matching: find.byType(GenNaiIcon)),
+        );
+        expect(preciseIcon.name, 'anlas');
+        expect(preciseIcon.color, colors.ink);
+        expect(preciseIcon.color, isNot(colors.amber));
+
+        await t.pumpWidget(const SizedBox());
+      }
     });
   });
 

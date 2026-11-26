@@ -28,6 +28,44 @@ class GenRefsModule extends StatefulWidget {
 
 class _GenRefsModuleState extends State<GenRefsModule> {
   final _open = <GenDropTarget>{};
+  bool _initialized = false;
+  ImageProvider? _lastImg2Img;
+  Set<String>? _lastVibeIds;
+  Set<String>? _lastPreciseIds;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final refs = GenScope.of(context, GenAspect.refs).data.refs;
+    final img = refs.img2img.image;
+    final vibes = refs.vibes == null
+        ? null
+        : {for (final v in refs.vibes!.list) v.id};
+    final precise = refs.precise == null
+        ? null
+        : {for (final p in refs.precise!.list) p.id};
+
+    if (_initialized) {
+      if (img != null && img != _lastImg2Img) {
+        _open.add(GenDropTarget.img2img);
+      }
+      if (vibes != null &&
+          _lastVibeIds != null &&
+          vibes.any((id) => !_lastVibeIds!.contains(id))) {
+        _open.add(GenDropTarget.vibe);
+      }
+      if (precise != null &&
+          _lastPreciseIds != null &&
+          precise.any((id) => !_lastPreciseIds!.contains(id))) {
+        _open.add(GenDropTarget.precise);
+      }
+    }
+
+    _initialized = true;
+    _lastImg2Img = img;
+    _lastVibeIds = vibes;
+    _lastPreciseIds = precise;
+  }
 
   void _toggle(GenDropTarget t) =>
       setState(() => _open.contains(t) ? _open.remove(t) : _open.add(t));
@@ -822,7 +860,13 @@ class _VibeSection extends StatelessWidget {
                 Row(
                   spacing: 6,
                   children: [
-                    UiGlyph(UiGlyphs.coin, size: 13, color: c.amber),
+                    SizedBox.square(
+                      key: const Key('gen-vibe-cost-icon'),
+                      dimension: 13,
+                      child: Center(
+                        child: GenNaiIcon('anlas', size: 12, color: c.ink),
+                      ),
+                    ),
                     Expanded(
                       child: Text(
                         l.gen_vibeExtraCost(
@@ -1170,7 +1214,13 @@ class _PreciseSection extends StatelessWidget {
                 Row(
                   spacing: 6,
                   children: [
-                    UiGlyph(UiGlyphs.coin, size: 13, color: c.amber),
+                    SizedBox.square(
+                      key: const Key('gen-precise-cost-icon'),
+                      dimension: 13,
+                      child: Center(
+                        child: GenNaiIcon('anlas', size: 12, color: c.ink),
+                      ),
+                    ),
                     Expanded(
                       child: Text(
                         l.gen_preciseCost(p.costEach, active * p.costEach),

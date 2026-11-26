@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_contract.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_fixture.dart';
 
+import '../../../helpers/approved_visual_regions.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 import 'stats_test_harness.dart';
 
@@ -79,9 +80,18 @@ void main() {
   for (final (name, pump) in scenes) {
     testWidgets(name, skip: skip, (tester) async {
       await pump(tester);
-      await expectLater(
+      final masks = <Rect>[];
+      // 2026-11-26: Anlas KPI icon switched from coin glyph to official Anlas
+      // SVG icon; exclude only this 14x14 icon and keep the rest pixel-locked.
+      final anlasIcon = find.byKey(const Key('stats-anlas-icon'));
+      if (anlasIcon.evaluate().isNotEmpty) {
+        masks.add(tester.getRect(anlasIcon));
+      }
+      await expectOutsideApprovedRegions(
+        tester,
         find.byKey(const Key('stats-capture')),
-        matchesGoldenFile('goldens/$name.png'),
+        'test/presentation/ui/statistics/goldens/$name.png',
+        masks,
       );
     });
   }

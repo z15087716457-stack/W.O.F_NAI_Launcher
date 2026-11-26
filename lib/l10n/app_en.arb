@@ -816,7 +816,6 @@
   "localGallery_favoriteMenuEmptyCollections": "No collections yet — create one with + on the left",
   "localGallery_moveTo": "Move to…",
   "localGallery_copyTo": "Copy to…",
-  "localGallery_externalSourceMoveConfirmTitle": "Move External Gallery File",
   "localGallery_externalSourceMoveConfirmContent": "This will move {count} image(s). Files will be removed from their source folder and will no longer remain in their original location. Continue?",
   "@localGallery_externalSourceMoveConfirmContent": {
     "placeholders": {
@@ -849,12 +848,7 @@
   "localGallery_copyFailed": "Failed to copy image",
   "localGallery_confirmCopyContent": "This will copy the image(s) to the target folder. Please confirm.",
   "localGallery_categoryDeleteContent": "Delete this category? The folder and its contents will be kept.",
-  "localGallery_protectedDeleteCategoryTitle": "Protected Mode: Confirm Category Deletion",
-  "localGallery_protectedDeleteCategoryContent": "This will delete the category record. The folder and its contents will be kept. Confirm again.",
-  "localGallery_confirmDelete": "Confirm Delete",
-  "localGallery_confirmMoveImageTitle": "Protected Mode: Confirm Image Move",
   "localGallery_confirmMoveImageContent": "This will move the image to the target category folder. Confirm this was not an accidental drag.",
-  "localGallery_confirmMove": "Confirm Move",
   "localGallery_imageMovedToCategory": "Image moved to category",
   "localGallery_categoriesSynced": "Categories synced with folders",
   "localGallery_saveDirectoryNotSet": "Save directory is not set",
@@ -865,7 +859,6 @@
       "error": {}
     }
   },
-  "localGallery_protectedBulkMoveTitle": "Protected Mode: Confirm Bulk Move",
   "localGallery_protectedBulkMoveContent": "This will move {count} local image files to the target folder. Confirm this is not a mistake.",
   "@localGallery_protectedBulkMoveContent": {
     "placeholders": {

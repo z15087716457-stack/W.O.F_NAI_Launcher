@@ -1936,10 +1936,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localGallery_copyTo => 'Copy to…';
 
   @override
-  String get localGallery_externalSourceMoveConfirmTitle =>
-      'Move External Gallery File';
-
-  @override
   String localGallery_externalSourceMoveConfirmContent(Object count) {
     return 'This will move $count image(s). Files will be removed from their source folder and will no longer remain in their original location. Continue?';
   }
@@ -1986,26 +1982,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delete this category? The folder and its contents will be kept.';
 
   @override
-  String get localGallery_protectedDeleteCategoryTitle =>
-      'Protected Mode: Confirm Category Deletion';
-
-  @override
-  String get localGallery_protectedDeleteCategoryContent =>
-      'This will delete the category record. The folder and its contents will be kept. Confirm again.';
-
-  @override
-  String get localGallery_confirmDelete => 'Confirm Delete';
-
-  @override
-  String get localGallery_confirmMoveImageTitle =>
-      'Protected Mode: Confirm Image Move';
-
-  @override
   String get localGallery_confirmMoveImageContent =>
       'This will move the image to the target category folder. Confirm this was not an accidental drag.';
-
-  @override
-  String get localGallery_confirmMove => 'Confirm Move';
 
   @override
   String get localGallery_imageMovedToCategory => 'Image moved to category';
@@ -2023,10 +2001,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String localGallery_openFolderFailed(Object error) {
     return 'Failed to open folder: $error';
   }
-
-  @override
-  String get localGallery_protectedBulkMoveTitle =>
-      'Protected Mode: Confirm Bulk Move';
 
   @override
   String localGallery_protectedBulkMoveContent(Object count) {

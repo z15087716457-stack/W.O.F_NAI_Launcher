@@ -265,6 +265,17 @@ void main() {
             t.getRect(canvasToolbar).inflate(22),
           ); // Includes its shadow.
         }
+        // 2026-11-26: Vibe / Precise Reference cost rows switched from coin
+        // glyph to official Anlas SVG icon; exclude only those 13x13 icons.
+        for (final key in const [
+          Key('gen-vibe-cost-icon'),
+          Key('gen-precise-cost-icon'),
+        ]) {
+          final icon = find.byKey(key);
+          if (icon.evaluate().isNotEmpty) {
+            masks.add(t.getRect(icon));
+          }
+        }
         masks.addAll(promptEditorSlotRegions(t));
         await expectOutsideApprovedRegions(
           t,

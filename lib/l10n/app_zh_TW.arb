@@ -860,7 +860,6 @@
   "localGallery_favoriteMenuEmptyCollections": "暫無收藏集，左側 + 建立",
   "localGallery_moveTo": "移動到…",
   "localGallery_copyTo": "複製到…",
-  "localGallery_externalSourceMoveConfirmTitle": "移動外部圖庫來源檔案",
   "localGallery_externalSourceMoveConfirmContent": "將移動 {count} 張圖片。檔案將從來源資料夾移走，原位置不再保留。是否繼續？",
   "@localGallery_externalSourceMoveConfirmContent": {
     "placeholders": {
@@ -893,12 +892,7 @@
   "localGallery_copyFailed": "複製圖片失敗",
   "localGallery_confirmCopyContent": "將把圖片複製到目標資料夾。請確認操作。",
   "localGallery_categoryDeleteContent": "確定要刪除此分類嗎？資料夾及其內容將被保留。",
-  "localGallery_protectedDeleteCategoryTitle": "保護模式：確認刪除分類",
-  "localGallery_protectedDeleteCategoryContent": "將刪除此分類記錄，資料夾及內容會保留。請再次確認。",
-  "localGallery_confirmDelete": "確認刪除",
-  "localGallery_confirmMoveImageTitle": "保護模式：確認移動圖片",
   "localGallery_confirmMoveImageContent": "將把圖片移動到目標分類資料夾。請確認不是誤拖曳。",
-  "localGallery_confirmMove": "確認移動",
   "localGallery_imageMovedToCategory": "圖片已移動到分類",
   "localGallery_categoriesSynced": "分類已與資料夾同步",
   "localGallery_saveDirectoryNotSet": "未設定儲存目錄",
@@ -909,7 +903,6 @@
       "error": {}
     }
   },
-  "localGallery_protectedBulkMoveTitle": "保護模式：確認批次移動",
   "localGallery_protectedBulkMoveContent": "將移動 {count} 張本地圖片檔案到目標資料夾。請確認不是誤操作。",
   "@localGallery_protectedBulkMoveContent": {
     "placeholders": {

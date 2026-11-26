@@ -11,7 +11,6 @@ import '../../core/utils/localization_extension.dart';
 import '../../core/utils/pill_roll_engine.dart';
 import '../../data/models/gallery/nai_image_metadata.dart';
 import '../../data/repositories/gallery_category_repository.dart';
-import '../../data/repositories/gallery_folder_repository.dart';
 import '../providers/gallery_category_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/local_gallery_provider.dart';
@@ -21,7 +20,6 @@ import '../ui/blocks/blocks_contract.dart';
 import '../ui/blocks/blocks_quick.dart';
 import '../ui/kit/ui_dialog.dart';
 import '../ui/viewer/viewer_contract.dart';
-import '../utils/asset_protection_guard.dart';
 import '../utils/krita_send_helper.dart';
 import '../utils/local_gallery_reference_factory.dart';
 import '../utils/metadata_import_coordinator.dart';
@@ -313,62 +311,6 @@ class ImageViewerActionHost {
       return;
     }
     final target = pick.category;
-    if (move) {
-      final sourceExternal = await GalleryFolderRepository.instance
-          .isExternalPath(path);
-      final targetExternal = target?.isExternal ?? false;
-      if (!alive() || !context.mounted) {
-        return;
-      }
-      if (sourceExternal || targetExternal) {
-        final content = sourceExternal && targetExternal
-            ? l10n.localGallery_externalBothMoveConfirmContent(
-                1,
-                target?.displayName ?? '',
-              )
-            : sourceExternal
-            ? l10n.localGallery_externalSourceMoveConfirmContent(1)
-            : l10n.localGallery_externalTargetMoveConfirmContent(
-                1,
-                target?.displayName ?? '',
-              );
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.localGallery_externalSourceMoveConfirmTitle),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(l10n.common_cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(l10n.common_confirm),
-              ),
-            ],
-          ),
-        );
-        if (confirmed != true || !alive() || !context.mounted) {
-          return;
-        }
-      }
-    }
-    final confirmed = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: move
-          ? l10n.localGallery_confirmMoveImageTitle
-          : l10n.localGallery_copyTo,
-      content: move
-          ? l10n.localGallery_confirmMoveImageContent
-          : l10n.localGallery_confirmCopyContent,
-      confirmText: move ? l10n.localGallery_confirmMove : l10n.common_confirm,
-      icon: move ? Icons.drive_file_move_outline : Icons.file_copy_outlined,
-    );
-    if (!confirmed || !alive() || !context.mounted) {
-      return;
-    }
     final result = move
         ? await GalleryCategoryRepository.instance.moveImageToCategory(
             path,

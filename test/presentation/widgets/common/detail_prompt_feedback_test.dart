@@ -360,6 +360,7 @@ void main() {
         );
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('anlas-cost-dialog-icon')), findsOneWidget);
         expect(find.text('60 Anlas'), findsOneWidget);
         expect(find.text('50 Anlas'), findsOneWidget);
         await tester.tap(find.text(confirm ? 'Continue Generation' : 'Cancel'));

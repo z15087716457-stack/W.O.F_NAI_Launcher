@@ -868,7 +868,6 @@
   "localGallery_favoriteMenuEmptyCollections": "コレクションがありません。左の + で作成",
   "localGallery_moveTo": "移動先…",
   "localGallery_copyTo": "コピー先…",
-  "localGallery_externalSourceMoveConfirmTitle": "外部ギャラリーソースファイルの移動",
   "localGallery_externalSourceMoveConfirmContent": "画像 {count} 枚を移動します。ファイルは元のフォルダーから移動され、元の場所には残りません。続行しますか？",
   "@localGallery_externalSourceMoveConfirmContent": {
     "placeholders": {
@@ -901,12 +900,7 @@
   "localGallery_copyFailed": "画像のコピーに失敗しました",
   "localGallery_confirmCopyContent": "画像をターゲットフォルダーにコピーします。確認してください。",
   "localGallery_categoryDeleteContent": "このカテゴリを削除しますか?フォルダーとその内容は保持されます。",
-  "localGallery_protectedDeleteCategoryTitle": "保護モード: カテゴリの削除の確認",
-  "localGallery_protectedDeleteCategoryContent": "これにより、カテゴリ レコードが削除されます。フォルダーとその内容は保持されます。もう一度確認してください。",
-  "localGallery_confirmDelete": "削除の確認",
-  "localGallery_confirmMoveImageTitle": "保護モード: 画像の移動を確認",
   "localGallery_confirmMoveImageContent": "これにより、画像がターゲット カテゴリ フォルダーに移動されます。これが誤ってドラッグされたものではないことを確認します。",
-  "localGallery_confirmMove": "移動の確認",
   "localGallery_imageMovedToCategory": "画像がカテゴリに移動されました",
   "localGallery_categoriesSynced": "カテゴリとフォルダーが同期されました",
   "localGallery_saveDirectoryNotSet": "保存ディレクトリが設定されていません",
@@ -917,7 +911,6 @@
       "error": {}
     }
   },
-  "localGallery_protectedBulkMoveTitle": "保護モード: 一括移動の確認",
   "localGallery_protectedBulkMoveContent": "これにより、{count} ローカル画像ファイルがターゲット フォルダに移動されます。これが間違いではないことを確認してください。",
   "@localGallery_protectedBulkMoveContent": {
     "placeholders": {

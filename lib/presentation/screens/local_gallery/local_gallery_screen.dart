@@ -926,17 +926,7 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       type: ThemedConfirmDialogType.danger,
       icon: Icons.delete_outline,
     );
-    if (confirmed) {
-      if (!mounted) return;
-      final protected = await AssetProtectionGuard.confirmDangerousAction(
-        context: context,
-        ref: ref,
-        title: context.l10n.localGallery_protectedDeleteCategoryTitle,
-        content: context.l10n.localGallery_protectedDeleteCategoryContent,
-        confirmText: context.l10n.localGallery_confirmDelete,
-        icon: Icons.delete_outline,
-      );
-      if (!protected || !mounted) return;
+    if (confirmed && mounted) {
       await ref
           .read(galleryCategoryNotifierProvider.notifier)
           .deleteCategory(id, deleteFolder: false);
@@ -969,33 +959,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
               .categories
               .findById(categoryId)
         : null;
-
-    final sourceExternal = await GalleryFolderRepository.instance
-        .isExternalPath(imagePath);
-    final targetExternal = targetCategory?.isExternal ?? false;
-
-    // 外部图库源文件移动：弹出不受保护模式开关影响的强制确认（双向风险）
-    if (sourceExternal || targetExternal) {
-      if (!mounted) return;
-      final confirmed = await _confirmExternalMoveRisk(
-        count: 1,
-        sourceExternal: sourceExternal,
-        targetExternal: targetExternal,
-        targetName: targetCategory?.galleryLabel(context),
-      );
-      if (!confirmed || !mounted) return;
-    }
-    if (!mounted) return;
-
-    final protected = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: l10n.localGallery_confirmMoveImageTitle,
-      content: l10n.localGallery_confirmMoveImageContent,
-      confirmText: l10n.localGallery_confirmMove,
-      icon: Icons.drive_file_move_outline,
-    );
-    if (!protected || !mounted) return;
 
     final newPath = await GalleryCategoryRepository.instance
         .moveImageToCategory(imagePath, targetCategory);
@@ -1261,67 +1224,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     showBulkMetadataEditDialog(context);
   }
 
-  /// 外部源移动强制确认对话框（不受保护模式开关影响，每次都弹）
-  ///
-  /// 支持三种情形：
-  /// - 源在外部（移出）：文案提示文件将从源文件夹移走；
-  /// - 目标在外部（写入）：文案提示文件将写入外部源文件夹；
-  /// - 源+目标都在外部：合并文案（两段都列）。
-  Future<bool> _confirmExternalMoveRisk({
-    required int count,
-    required bool sourceExternal,
-    required bool targetExternal,
-    String? targetName,
-  }) async {
-    if (!sourceExternal && !targetExternal) return true;
-
-    final l10n = context.l10n;
-    final String contentText;
-    final safeTargetName = targetName ?? '';
-
-    if (sourceExternal && targetExternal) {
-      contentText = l10n.localGallery_externalBothMoveConfirmContent(
-        count,
-        safeTargetName,
-      );
-    } else if (sourceExternal) {
-      contentText = l10n.localGallery_externalSourceMoveConfirmContent(count);
-    } else {
-      contentText = l10n.localGallery_externalTargetMoveConfirmContent(
-        count,
-        safeTargetName,
-      );
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            const SizedBox(width: 8),
-            Text(l10n.localGallery_externalSourceMoveConfirmTitle),
-          ],
-        ),
-        content: Text(contentText),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.common_cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.localGallery_confirmMove),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
-
   Future<void> _executeMoveToCategory(
     List<String> paths, {
     GalleryCategory? targetCategory,
@@ -1330,7 +1232,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (paths.isEmpty) return;
     if (!mounted) return;
 
-    final l10n = context.l10n;
     final resolvedTargetCategory =
         targetCategory ??
         (categoryId != null
@@ -1340,40 +1241,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
                   .findById(categoryId)
             : null);
 
-    // 1. （需要时）强制确认（双向外部源移动风险）
-    int extraRootCount = 0;
-    for (final path in paths) {
-      if (await GalleryFolderRepository.instance.isExternalPath(path)) {
-        extraRootCount++;
-      }
-    }
-    final sourceExternal = extraRootCount > 0;
-    final targetExternal = resolvedTargetCategory?.isExternal ?? false;
-
-    if (sourceExternal || targetExternal) {
-      if (!mounted) return;
-      final confirmed = await _confirmExternalMoveRisk(
-        count: paths.length,
-        sourceExternal: sourceExternal,
-        targetExternal: targetExternal,
-        targetName: resolvedTargetCategory?.galleryLabel(context),
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    // 2. 普通保护确认
-    if (!mounted) return;
-    final protected = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: l10n.localGallery_protectedBulkMoveTitle,
-      content: l10n.localGallery_protectedBulkMoveContent(paths.length),
-      confirmText: l10n.localGallery_confirmMove,
-      icon: Icons.drive_file_move_outline,
-    );
-    if (!protected || !mounted) return;
-
-    // 3. 执行批量移动
     final movedCount = await GalleryCategoryRepository.instance
         .moveImagesToCategory(paths, resolvedTargetCategory);
 
@@ -1416,7 +1283,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (selectedImages.isEmpty) return;
     if (!mounted) return;
 
-    // 1. 先弹分类选择
     final pickResult = await CategoryPickerDialog.show(
       context,
       title: l10n.localGallery_moveTo,
@@ -1444,7 +1310,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (selectedImages.isEmpty) return;
     if (!mounted) return;
 
-    // 1. 先弹分类选择
     final pickResult = await CategoryPickerDialog.show(
       context,
       title: l10n.localGallery_copyTo,
@@ -1452,21 +1317,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (pickResult == null || !mounted) return;
     final targetCategory = pickResult.category;
 
-    // 2. 复制路径不弹强制确认（非破坏）
-
-    // 3. 普通保护确认
-    if (!mounted) return;
-    final protected = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: l10n.localGallery_copyTo,
-      content: l10n.localGallery_confirmCopyContent,
-      confirmText: l10n.common_confirm,
-      icon: Icons.file_copy_outlined,
-    );
-    if (!protected || !mounted) return;
-
-    // 4. 执行批量复制
     final imagePaths = selectedImages.map((img) => img.path).toList();
     final copiedCount = await GalleryCategoryRepository.instance
         .copyImagesToCategory(imagePaths, targetCategory);
@@ -2032,7 +1882,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     final l10n = context.l10n;
     final imagePath = record.path;
 
-    // 1. 先弹分类选择
     final pickResult = await CategoryPickerDialog.show(
       context,
       title: l10n.localGallery_moveTo,
@@ -2040,35 +1889,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (pickResult == null || !mounted) return;
     final targetCategory = pickResult.category;
 
-    // 2. （需要时）强制确认（双向外部源移动风险）
-    final sourceExternal = await GalleryFolderRepository.instance
-        .isExternalPath(imagePath);
-    final targetExternal = targetCategory?.isExternal ?? false;
-
-    if (sourceExternal || targetExternal) {
-      if (!mounted) return;
-      final confirmed = await _confirmExternalMoveRisk(
-        count: 1,
-        sourceExternal: sourceExternal,
-        targetExternal: targetExternal,
-        targetName: targetCategory?.galleryLabel(context),
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    // 3. 走普通保护确认（与拖拽移动同款参数）
-    if (!mounted) return;
-    final protected = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: l10n.localGallery_confirmMoveImageTitle,
-      content: l10n.localGallery_confirmMoveImageContent,
-      confirmText: l10n.localGallery_confirmMove,
-      icon: Icons.drive_file_move_outline,
-    );
-    if (!protected || !mounted) return;
-
-    // 4. 执行移动
     final movedPath = await GalleryCategoryRepository.instance
         .moveImageToCategory(imagePath, targetCategory);
     if (movedPath != null) {
@@ -2090,7 +1910,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     final l10n = context.l10n;
     final imagePath = record.path;
 
-    // 1. 先弹分类选择
     final pickResult = await CategoryPickerDialog.show(
       context,
       title: l10n.localGallery_copyTo,
@@ -2098,21 +1917,6 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (pickResult == null || !mounted) return;
     final targetCategory = pickResult.category;
 
-    // 2. 复制路径不弹强制确认（非破坏）
-
-    // 3. 只走普通保护确认
-    if (!mounted) return;
-    final protected = await AssetProtectionGuard.confirmDangerousAction(
-      context: context,
-      ref: ref,
-      title: l10n.localGallery_copyTo,
-      content: l10n.localGallery_confirmCopyContent,
-      confirmText: l10n.common_confirm,
-      icon: Icons.file_copy_outlined,
-    );
-    if (!protected || !mounted) return;
-
-    // 4. 执行复制
     final copiedPath = await GalleryCategoryRepository.instance
         .copyImageToCategory(imagePath, targetCategory);
     if (copiedPath != null) {

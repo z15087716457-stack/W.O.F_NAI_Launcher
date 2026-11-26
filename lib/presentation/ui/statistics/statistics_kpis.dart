@@ -8,6 +8,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_card.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_glyph.dart';
+import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'statistics_contract.dart';
 import 'statistics_derive.dart';
@@ -101,11 +102,22 @@ class StatsKpiRow extends StatelessWidget {
     );
 
     // Anlas（记录只保留 90 天）
+    final anlasIcon = SizedBox.square(
+      key: const Key('stats-anlas-icon'),
+      dimension: 14,
+      child: Center(
+        child: UiSvgIcon.asset(
+          'assets/icons/nai-icon-anlas.svg',
+          size: 13,
+          colorFilter: ColorFilter.mode(c.muted, BlendMode.srcIn),
+        ),
+      ),
+    );
     final anlasDays = range.days;
     final _KpiCell anlas;
     if (anlasDays == null) {
       anlas = _KpiCell(
-        glyph: UiGlyphs.coin,
+        icon: anlasIcon,
         label: l10n.stats_kpiAnlas90,
         value: StatsFormat.count(anlasLast(s.dailyAnlas, today, 90)),
         sub: TextSpan(
@@ -121,7 +133,7 @@ class StatsKpiRow extends StatelessWidget {
     } else {
       final total = anlasLast(s.dailyAnlas, today, anlasDays);
       anlas = _KpiCell(
-        glyph: UiGlyphs.coin,
+        icon: anlasIcon,
         label: l10n.stats_kpiAnlasSpent,
         value: StatsFormat.count(total),
         sub: TextSpan(
@@ -206,15 +218,17 @@ class StatsKpiRow extends StatelessWidget {
 
 class _KpiCell extends StatelessWidget {
   const _KpiCell({
-    required this.glyph,
+    this.glyph,
+    this.icon,
     required this.label,
     required this.value,
     required this.sub,
     this.unit,
     this.spark,
-  });
+  }) : assert(glyph != null || icon != null);
 
-  final String glyph;
+  final String? glyph;
+  final Widget? icon;
   final String label;
   final String value;
   final String? unit;
@@ -234,7 +248,7 @@ class _KpiCell extends StatelessWidget {
               padding: EdgeInsets.only(right: spark == null ? 0 : 100),
               child: Row(
                 children: [
-                  UiGlyph(glyph, size: 14, color: c.muted),
+                  icon ?? UiGlyph(glyph!, size: 14, color: c.muted),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(

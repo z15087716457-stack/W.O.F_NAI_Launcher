@@ -24,30 +24,6 @@ class AssetProtectionGuard {
   static bool shouldPreventOverwrite(WidgetRef ref) =>
       ref.read(shareImageSettingsProvider).effectivePreventOverwrite;
 
-  static Future<bool> confirmDangerousAction({
-    required BuildContext context,
-    required WidgetRef ref,
-    required String title,
-    required String content,
-    String? confirmText,
-    IconData icon = Icons.shield_outlined,
-  }) async {
-    if (!ref
-        .read(shareImageSettingsProvider)
-        .effectiveConfirmDangerousActions) {
-      return true;
-    }
-    return ThemedConfirmDialog.show(
-      context: context,
-      title: title,
-      content: content,
-      confirmText: confirmText ?? context.l10n.common_continue,
-      cancelText: context.l10n.common_cancel,
-      type: ThemedConfirmDialogType.warning,
-      icon: icon,
-    );
-  }
-
   static Future<bool> confirmExternalImageSend({
     required BuildContext context,
     required WidgetRef ref,

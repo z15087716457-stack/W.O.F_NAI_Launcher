@@ -668,8 +668,7 @@ class GalleryCategoryRepository {
 
   /// 移动图片到分类
   ///
-  /// 源/目标均不再拦截外部源，确认由 UI 层负责；
-  /// 使用跨卷移动，成功后即时跟进更新 DB 记录
+  /// 源/目标均不拦截外部源；使用跨卷移动，成功后即时跟进更新 DB 记录
   Future<String?> moveImageToCategory(
     String imagePath,
     GalleryCategory? targetCategory,
@@ -696,7 +695,7 @@ class GalleryCategoryRepository {
 
   /// 复制图片到分类
   ///
-  /// 源/目标均不再拦截外部源，确认由 UI 层负责；同款重名后缀；使用 copyFileWithFreshMtime；不碰 DB
+  /// 源/目标均不拦截外部源；同款重名后缀；使用 copyFileWithFreshMtime；不碰 DB
   Future<String?> copyImageToCategory(
     String imagePath,
     GalleryCategory? targetCategory,

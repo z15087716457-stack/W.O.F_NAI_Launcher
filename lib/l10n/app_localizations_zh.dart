@@ -1850,9 +1850,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localGallery_copyTo => '复制到…';
 
   @override
-  String get localGallery_externalSourceMoveConfirmTitle => '移动外部图库源文件';
-
-  @override
   String localGallery_externalSourceMoveConfirmContent(Object count) {
     return '将移动 $count 张图片。文件将从源文件夹移走，原位置不再保留。是否继续？';
   }
@@ -1897,23 +1894,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localGallery_categoryDeleteContent => '确定要删除此分类吗？文件夹及其内容将被保留。';
 
   @override
-  String get localGallery_protectedDeleteCategoryTitle => '保护模式：确认删除分类';
-
-  @override
-  String get localGallery_protectedDeleteCategoryContent =>
-      '将删除此分类记录，文件夹及内容会保留。请再次确认。';
-
-  @override
-  String get localGallery_confirmDelete => '确认删除';
-
-  @override
-  String get localGallery_confirmMoveImageTitle => '保护模式：确认移动图片';
-
-  @override
   String get localGallery_confirmMoveImageContent => '将把图片移动到目标分类文件夹。请确认不是误拖拽。';
-
-  @override
-  String get localGallery_confirmMove => '确认移动';
 
   @override
   String get localGallery_imageMovedToCategory => '图片已移动到分类';
@@ -1931,9 +1912,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String localGallery_openFolderFailed(Object error) {
     return '打开文件夹失败: $error';
   }
-
-  @override
-  String get localGallery_protectedBulkMoveTitle => '保护模式：确认批量移动';
 
   @override
   String localGallery_protectedBulkMoveContent(Object count) {
@@ -21382,9 +21360,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get localGallery_copyTo => '複製到…';
 
   @override
-  String get localGallery_externalSourceMoveConfirmTitle => '移動外部圖庫來源檔案';
-
-  @override
   String localGallery_externalSourceMoveConfirmContent(Object count) {
     return '將移動 $count 張圖片。檔案將從來源資料夾移走，原位置不再保留。是否繼續？';
   }
@@ -21429,23 +21404,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get localGallery_categoryDeleteContent => '確定要刪除此分類嗎？資料夾及其內容將被保留。';
 
   @override
-  String get localGallery_protectedDeleteCategoryTitle => '保護模式：確認刪除分類';
-
-  @override
-  String get localGallery_protectedDeleteCategoryContent =>
-      '將刪除此分類記錄，資料夾及內容會保留。請再次確認。';
-
-  @override
-  String get localGallery_confirmDelete => '確認刪除';
-
-  @override
-  String get localGallery_confirmMoveImageTitle => '保護模式：確認移動圖片';
-
-  @override
   String get localGallery_confirmMoveImageContent => '將把圖片移動到目標分類資料夾。請確認不是誤拖曳。';
-
-  @override
-  String get localGallery_confirmMove => '確認移動';
 
   @override
   String get localGallery_imageMovedToCategory => '圖片已移動到分類';
@@ -21463,9 +21422,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String localGallery_openFolderFailed(Object error) {
     return '開啟資料夾失敗: $error';
   }
-
-  @override
-  String get localGallery_protectedBulkMoveTitle => '保護模式：確認批次移動';
 
   @override
   String localGallery_protectedBulkMoveContent(Object count) {

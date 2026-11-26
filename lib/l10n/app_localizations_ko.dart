@@ -1887,9 +1887,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localGallery_copyTo => '복사…';
 
   @override
-  String get localGallery_externalSourceMoveConfirmTitle => '외부 갤러리 파일 이동';
-
-  @override
   String localGallery_externalSourceMoveConfirmContent(Object count) {
     return '이미지 $count장을 이동합니다. 파일이 원래 폴더에서 빠져나가 원래 위치에는 남지 않습니다. 계속하시겠습니까?';
   }
@@ -1935,24 +1932,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 분류를 삭제하시겠습니까? 폴더와 그 안의 내용은 유지됩니다.';
 
   @override
-  String get localGallery_protectedDeleteCategoryTitle => '보호 모드: 분류 삭제 확인';
-
-  @override
-  String get localGallery_protectedDeleteCategoryContent =>
-      '분류 기록을 삭제합니다. 폴더와 그 안의 내용은 유지됩니다. 다시 한번 확인하세요.';
-
-  @override
-  String get localGallery_confirmDelete => '삭제 확인';
-
-  @override
-  String get localGallery_confirmMoveImageTitle => '보호 모드: 이미지 이동 확인';
-
-  @override
   String get localGallery_confirmMoveImageContent =>
       '이미지를 대상 분류 폴더로 이동합니다. 실수로 끈 것이 아닌지 확인하세요.';
-
-  @override
-  String get localGallery_confirmMove => '이동 확인';
 
   @override
   String get localGallery_imageMovedToCategory => '이미지를 분류로 이동했습니다';
@@ -1970,9 +1951,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String localGallery_openFolderFailed(Object error) {
     return '폴더를 열지 못했습니다: $error';
   }
-
-  @override
-  String get localGallery_protectedBulkMoveTitle => '보호 모드: 일괄 이동 확인';
 
   @override
   String localGallery_protectedBulkMoveContent(Object count) {

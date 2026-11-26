@@ -7,6 +7,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_new_badge.dart';
+import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'settings_contract.dart';
 import 'settings_controls.dart';
@@ -92,7 +93,20 @@ class SettingsGenerationPage extends StatelessWidget {
                   child: Row(
                     spacing: 10,
                     children: [
-                      UiGlyph(UiGlyphs.bolt, size: 14, color: c.accent),
+                      SizedBox.square(
+                        key: const Key('settings-cost-anlas-icon'),
+                        dimension: 14,
+                        child: Center(
+                          child: UiSvgIcon.asset(
+                            'assets/icons/nai-icon-anlas.svg',
+                            size: 13,
+                            colorFilter: ColorFilter.mode(
+                              c.ink,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        ),
+                      ),
                       Expanded(
                         child: Text(
                           l.set_gnEstimate(

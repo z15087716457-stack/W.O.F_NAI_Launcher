@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import '../../../core/utils/localization_extension.dart';
 
@@ -37,7 +38,15 @@ class AnlasCostDialog extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.toll_outlined, size: 22, color: colors.primary),
+                  SvgPicture.asset(
+                    'assets/icons/nai-icon-anlas.svg',
+                    key: const Key('anlas-cost-dialog-icon'),
+                    height: 18,
+                    colorFilter: ColorFilter.mode(
+                      colors.onSurface,
+                      BlendMode.srcIn,
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

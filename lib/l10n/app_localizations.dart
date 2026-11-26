@@ -3582,12 +3582,6 @@ abstract class AppLocalizations {
   /// **'Copy to…'**
   String get localGallery_copyTo;
 
-  /// No description provided for @localGallery_externalSourceMoveConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Move External Gallery File'**
-  String get localGallery_externalSourceMoveConfirmTitle;
-
   /// No description provided for @localGallery_externalSourceMoveConfirmContent.
   ///
   /// In en, this message translates to:
@@ -3654,41 +3648,11 @@ abstract class AppLocalizations {
   /// **'Delete this category? The folder and its contents will be kept.'**
   String get localGallery_categoryDeleteContent;
 
-  /// No description provided for @localGallery_protectedDeleteCategoryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Protected Mode: Confirm Category Deletion'**
-  String get localGallery_protectedDeleteCategoryTitle;
-
-  /// No description provided for @localGallery_protectedDeleteCategoryContent.
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete the category record. The folder and its contents will be kept. Confirm again.'**
-  String get localGallery_protectedDeleteCategoryContent;
-
-  /// No description provided for @localGallery_confirmDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Delete'**
-  String get localGallery_confirmDelete;
-
-  /// No description provided for @localGallery_confirmMoveImageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Protected Mode: Confirm Image Move'**
-  String get localGallery_confirmMoveImageTitle;
-
   /// No description provided for @localGallery_confirmMoveImageContent.
   ///
   /// In en, this message translates to:
   /// **'This will move the image to the target category folder. Confirm this was not an accidental drag.'**
   String get localGallery_confirmMoveImageContent;
-
-  /// No description provided for @localGallery_confirmMove.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Move'**
-  String get localGallery_confirmMove;
 
   /// No description provided for @localGallery_imageMovedToCategory.
   ///
@@ -3719,12 +3683,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to open folder: {error}'**
   String localGallery_openFolderFailed(Object error);
-
-  /// No description provided for @localGallery_protectedBulkMoveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Protected Mode: Confirm Bulk Move'**
-  String get localGallery_protectedBulkMoveTitle;
 
   /// No description provided for @localGallery_protectedBulkMoveContent.
   ///

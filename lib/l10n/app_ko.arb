@@ -868,7 +868,6 @@
   "localGallery_favoriteMenuEmptyCollections": "아직 컬렉션이 없습니다. 왼쪽의 +로 만드세요",
   "localGallery_moveTo": "이동…",
   "localGallery_copyTo": "복사…",
-  "localGallery_externalSourceMoveConfirmTitle": "외부 갤러리 파일 이동",
   "localGallery_externalSourceMoveConfirmContent": "이미지 {count}장을 이동합니다. 파일이 원래 폴더에서 빠져나가 원래 위치에는 남지 않습니다. 계속하시겠습니까?",
   "@localGallery_externalSourceMoveConfirmContent": {
     "placeholders": {
@@ -901,12 +900,7 @@
   "localGallery_copyFailed": "이미지를 복사하지 못했습니다",
   "localGallery_confirmCopyContent": "이미지를 대상 폴더로 복사합니다. 확인하세요.",
   "localGallery_categoryDeleteContent": "이 분류를 삭제하시겠습니까? 폴더와 그 안의 내용은 유지됩니다.",
-  "localGallery_protectedDeleteCategoryTitle": "보호 모드: 분류 삭제 확인",
-  "localGallery_protectedDeleteCategoryContent": "분류 기록을 삭제합니다. 폴더와 그 안의 내용은 유지됩니다. 다시 한번 확인하세요.",
-  "localGallery_confirmDelete": "삭제 확인",
-  "localGallery_confirmMoveImageTitle": "보호 모드: 이미지 이동 확인",
   "localGallery_confirmMoveImageContent": "이미지를 대상 분류 폴더로 이동합니다. 실수로 끈 것이 아닌지 확인하세요.",
-  "localGallery_confirmMove": "이동 확인",
   "localGallery_imageMovedToCategory": "이미지를 분류로 이동했습니다",
   "localGallery_categoriesSynced": "분류를 폴더와 동기화했습니다",
   "localGallery_saveDirectoryNotSet": "저장 폴더가 설정되지 않았습니다",
@@ -917,7 +911,6 @@
       "error": {}
     }
   },
-  "localGallery_protectedBulkMoveTitle": "보호 모드: 일괄 이동 확인",
   "localGallery_protectedBulkMoveContent": "로컬 이미지 파일 {count}개를 대상 폴더로 이동합니다. 실수가 아닌지 확인하세요.",
   "@localGallery_protectedBulkMoveContent": {
     "placeholders": {
