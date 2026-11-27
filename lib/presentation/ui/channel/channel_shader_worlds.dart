@@ -339,7 +339,7 @@ class ChannelShaderEngine extends ChangeNotifier {
   static const double defaultVirtH = 260.0;
   static const double defaultDitherAmt = 1.30;
   static const double defaultColorSteps = 14.0;
-  static const double maxAnimeFboH = 540.0;
+  static const double maxAnimeFboH = 640.0;
 
   static const _postAssets = <ChannelShaderPipeline, String>{
     ChannelShaderPipeline.ps1: 'shaders/channel/post_pixel.frag',
@@ -536,7 +536,7 @@ class ChannelShaderEngine extends ChangeNotifier {
       fboW = (fboH * aspect).round().clamp(96, 200);
     } else if (spec.pipeline == ChannelShaderPipeline.anime) {
       fboH = size.height.round().clamp(240, maxAnimeFboH.toInt());
-      fboW = (fboH * aspect).round().clamp(160, 1080);
+      fboW = (fboH * aspect).round().clamp(160, 1280);
     } else {
       fboH = defaultVirtH.round();
       fboW = (fboH * aspect).round().clamp(140, 760);

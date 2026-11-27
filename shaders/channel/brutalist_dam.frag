@@ -109,15 +109,12 @@ vec2 mapDam(vec3 p){
 }
 
 vec3 calcNorm(vec3 p){
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
-             (i == 1) ? vec3(-1.0, -1.0,  1.0) :
-             (i == 2) ? vec3(-1.0,  1.0, -1.0) :
-                        vec3( 1.0,  1.0,  1.0);
-    acc += k * mapDam(p + k * 0.028).x;
-  }
-  return normalize(acc);
+  vec2 e = vec2(0.035, 0.0);
+  return normalize(vec3(
+    mapDam(p + e.xyy).x - mapDam(p - e.xyy).x,
+    mapDam(p + e.yxy).x - mapDam(p - e.yxy).x,
+    mapDam(p + e.yyx).x - mapDam(p - e.yyx).x
+  ));
 }
 
 void main(){

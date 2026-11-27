@@ -38,35 +38,22 @@ out vec4 fragColor;
       vec2 i = floor(p);
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
-      vec4 v = vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1
-             + vec4(i.y, i.y, i.y + 1.0, i.y + 1.0) * 311.7;
-      vec4 h = fract(sin(v) * 43758.5453);
-      vec2 m = mix(h.xz, h.yw, f.x);
-      return mix(m.x, m.y, f.y);
-    }
-
-    float fbm2(vec2 p) {
-      float s = 0.0;
-      float a = 0.64;
-      mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-      for (int i = 0; i < 2; i++) {
-        if (uRes.x < 0.0) break;
-        s += a * vnoise(p);
-        p = m * p * 2.04 + vec2(11.3, 7.1);
-        a = 0.36;
-      }
-      return s;
+      float a = hash12(i);
+      float b = hash12(i + vec2(1.0, 0.0));
+      float c = hash12(i + vec2(0.0, 1.0));
+      float d = hash12(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
     }
 
     float fbm(vec2 p) {
       float s = 0.0;
-      float a = 0.56;
+      float a = 0.52;
       mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 4; i++) {
         if (uRes.x < 0.0) break;
         s += a * vnoise(p);
         p = m * p * 2.04 + vec2(11.3, 7.1);
-        a *= 0.48;
+        a *= 0.50;
       }
       return s;
     }
@@ -282,15 +269,15 @@ out vec4 fragColor;
       return 0.0;
     }
 
-    // Organic wind-swept cumulus billows (compact 2-octave warp + billow for fast FXC compile)
+    // Organic wind-swept cumulus billows
     float cloudField(float u, float theta, float t) {
       vec2 baseP = vec2(u * 0.058 - t * 0.022, theta * 2.35);
       vec2 warp = vec2(
-        vnoise(baseP + vec2(3.2, 1.4)) - 0.5,
-        vnoise(baseP + vec2(8.7, 5.1)) - 0.5
+        fbm(baseP + vec2(3.2, 1.4)) - 0.5,
+        fbm(baseP + vec2(8.7, 5.1)) - 0.5
       );
       vec2 wp = baseP + warp * 1.15;
-      float billow = fbm2(wp) * 0.68 + vnoise(wp * 2.35 - vec2(t * 0.012, 0.9)) * 0.32;
+      float billow = fbm(wp) * 0.68 + fbm(wp * 2.35 - vec2(t * 0.012, 0.9)) * 0.32;
 
       float wu = u + warp.x * 11.0;
       float wt = theta + warp.y * 0.32;
@@ -507,16 +494,25 @@ out vec4 fragColor;
     }
 
     vec3 calcAxisNormal(vec3 p) {
-      vec3 acc = vec3(0.0);
-      for (int i = 0; i < 4; i++) {
-        vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
-                 (i == 1) ? vec3(-1.0, -1.0,  1.0) :
-                 (i == 2) ? vec3(-1.0,  1.0, -1.0) :
-                            vec3( 1.0,  1.0,  1.0);
+      vec3 g = vec3(0.0);
+      for (int i = 0; i < 6; i++) {
+        if (uRes.x < 0.0) break;
+        vec3 off = (i == 0) ? vec3( 0.02, 0.0, 0.0) :
+                   (i == 1) ? vec3(-0.02, 0.0, 0.0) :
+                   (i == 2) ? vec3(0.0,  0.02, 0.0) :
+                   (i == 3) ? vec3(0.0, -0.02, 0.0) :
+                   (i == 4) ? vec3(0.0, 0.0,  0.02) :
+                              vec3(0.0, 0.0, -0.02);
         float dummy;
-        acc += k * sdAxisHub(p + k * 0.016, dummy);
+        float s = sdAxisHub(p + off, dummy);
+        if (i == 0) g.x += s;
+        else if (i == 1) g.x -= s;
+        else if (i == 2) g.y += s;
+        else if (i == 3) g.y -= s;
+        else if (i == 4) g.z += s;
+        else g.z -= s;
       }
-      return normalize(acc);
+      return normalize(g);
     }
 
     void traceAxisStructure(vec3 ro, vec3 rd, float maxT, float t, float pulseEnergy, inout vec3 col, inout float hitT) {
@@ -809,8 +805,7 @@ out vec4 fragColor;
         float discT = max(b * b - a * cT, 0.0);
         float tEnter = max((-b + sqrt(discT)) / a, 0.0);
 
-        // 2. FLAT SINGLE-PASS CURVED-SPACE 2D DDA + LIGHTWEIGHT SHADOW ORACLE
-        float tCur = tEnter;
+        // 2. UNIFIED 2-PASS CURVED-SPACE 2D DDA (PASS 0: PRIMARY, PASS 1: EXACT CITY SHADOW)
         bool hitBldg = false;
         vec3 hitLocP = vec3(0.0);
         vec3 hitLocN = vec3(0.0, 0.0, 1.0);
@@ -819,135 +814,153 @@ out vec4 fragColor;
         float hitHeight = 0.0;
         float hitGU = 0.0;
         float hitGV = 0.0;
+        float sh = 1.0;
 
-        for (int stepIdx = 0; stepIdx < 46; stepIdx++) {
-          if (tCur >= tGround - 0.002) break;
-          vec3 p = ro + rd * tCur;
-          float r = length(p.yz);
-          float h = R_CYL - r;
-          float theta = atan(p.y, p.z + 1e-6) + 1.5707963268;
-          float gu = p.x / CS_U;
-          float gv = theta * V_SCALE;
+        vec3 sunVel = normalize(vec3(-0.76, -0.22, 0.61));
+        vec3 vCellSun = vec3(sunVel.x / CS_U, sunVel.y / CS_U, sunVel.z);
 
-          float iu = floor(gu);
-          float iv = floor(gv);
-          float fu = gu - iu;
-          float fv = gv - iv;
+        for (int pass = 0; pass < 2; pass++) {
+          if (uRes.x < 0.0) break;
+          if (pass == 1 && hitT >= 62.0) break;
 
-          vec3 e_r = vec3(0.0, p.y, p.z) / r;
-          vec3 e_v = vec3(0.0, p.z, -p.y) / r;
-          float vgu = rd.x / CS_U;
-          float vgv = (dot(rd, e_v) / r) * V_SCALE;
-          float vh  = -dot(rd, e_r);
+          float tCur = tEnter;
+          float sGu = hitGU + vCellSun.x * 0.05;
+          float sGv = hitGV + vCellSun.y * 0.05;
+          float sH  = (hitBldg ? hitLocP.z : 0.0) + vCellSun.z * 0.05;
 
-          float dtu = (vgu > 1e-5) ? (1.0 - fu) / vgu : ((vgu < -1e-5) ? (-fu) / vgu : 1e5);
-          float dtv = (vgv > 1e-5) ? (1.0 - fv) / vgv : ((vgv < -1e-5) ? (-fv) / vgv : 1e5);
-          float dtCell = min(dtu, dtv);
-          float dtMax = min(dtCell, tGround - tCur);
+          for (int stepIdx = 0; stepIdx < 46; stepIdx++) {
+            if (uRes.x < 0.0) break;
+            float gu, gv, h, iu, iv, fu, fv, vgu, vgv, vh, dtCell, dtMax;
 
-          vec3 bMin, bMax, cMin, cMax;
-          float bType, bTone;
-          getCellBuilding(iu, iv, bMin, bMax, cMin, cMax, bType, bTone);
+            if (pass == 0) {
+              if (tCur >= tGround - 0.002) break;
+              vec3 p = ro + rd * tCur;
+              float r = length(p.yz);
+              h = R_CYL - r;
+              float theta = atan(p.y, p.z + 1e-6) + 1.5707963268;
+              gu = p.x / CS_U;
+              gv = theta * V_SCALE;
 
-          if (bType == 3.0) {
-            float dtS = dtMax * 0.14;
-            for (int ks = 0; ks < 7; ks++) {
-              if (uRes.x < 0.0) break;
-              float ts = dtS * (float(ks) + 0.5);
-              float guS = gu + vgu * ts;
-              float gvS = gv + vgv * ts;
-              float hS  = h  + vh  * ts;
-              float stPart;
-              float shSt = stadiumHeight(guS, gvS, stPart);
-              if (stPart == 1.0 && hS <= shSt) {
-                hitBldg = true;
-                hitT = tCur + ts;
-                hitGU = guS;
-                hitGV = gvS;
-                hitLocP = vec3(fract(guS), fract(gvS), hS);
-                float ivw2 = mod(gvS, N_V);
-                float vc = (ivw2 < 64.0) ? 38.0 : 102.0;
-                vec2 q = vec2((guS - 5.0) / 2.45, (ivw2 - vc) / 1.48);
-                hitLocN = (hS > shSt - 0.05) ? vec3(0.0, 0.0, 1.0) : normalize(vec3(q.x, q.y, 0.45));
-                hitType = 3.0;
-                hitTone = 0.95;
-                hitHeight = shSt;
+              iu = floor(gu);
+              iv = floor(gv);
+              fu = gu - iu;
+              fv = gv - iv;
+
+              vec3 e_r = vec3(0.0, p.y, p.z) / r;
+              vec3 e_v = vec3(0.0, p.z, -p.y) / r;
+              vgu = rd.x / CS_U;
+              vgv = (dot(rd, e_v) / r) * V_SCALE;
+              vh  = -dot(rd, e_r);
+
+              float dtu = (vgu > 1e-5) ? (1.0 - fu) / vgu : ((vgu < -1e-5) ? (-fu) / vgu : 1e5);
+              float dtv = (vgv > 1e-5) ? (1.0 - fv) / vgv : ((vgv < -1e-5) ? (-fv) / vgv : 1e5);
+              dtCell = min(dtu, dtv);
+              dtMax = min(dtCell, tGround - tCur);
+            } else {
+              if (stepIdx >= 12 || sH >= H_MAX - 0.04) break;
+              gu = sGu;
+              gv = sGv;
+              h  = sH;
+              iu = floor(gu);
+              iv = floor(gv);
+              fu = gu - iu;
+              fv = gv - iv;
+              vgu = vCellSun.x;
+              vgv = vCellSun.y;
+              vh  = vCellSun.z;
+              float dtu = (vgu > 1e-5) ? (1.0 - fu) / vgu : (-fu) / vgu;
+              float dtv = (vgv > 1e-5) ? (1.0 - fv) / vgv : (-fv) / vgv;
+              dtCell = min(dtu, dtv);
+              dtMax = dtCell;
+            }
+
+            vec3 bMin, bMax, cMin, cMax;
+            float bType, bTone;
+            getCellBuilding(iu, iv, bMin, bMax, cMin, cMax, bType, bTone);
+
+            if (pass == 0 && bType == 3.0) {
+              float dtS = dtMax * 0.14;
+              for (int ks = 0; ks < 7; ks++) {
+                if (uRes.x < 0.0) break;
+                float ts = dtS * (float(ks) + 0.5);
+                float guS = gu + vgu * ts;
+                float gvS = gv + vgv * ts;
+                float hS  = h  + vh  * ts;
+                float stPart;
+                float shSt = stadiumHeight(guS, gvS, stPart);
+                if (stPart == 1.0 && hS <= shSt) {
+                  hitBldg = true;
+                  hitT = tCur + ts;
+                  hitGU = guS;
+                  hitGV = gvS;
+                  hitLocP = vec3(fract(guS), fract(gvS), hS);
+                  float ivw2 = mod(gvS, N_V);
+                  float vc = (ivw2 < 64.0) ? 38.0 : 102.0;
+                  vec2 q = vec2((guS - 5.0) / 2.45, (ivw2 - vc) / 1.48);
+                  hitLocN = (hS > shSt - 0.05) ? vec3(0.0, 0.0, 1.0) : normalize(vec3(q.x, q.y, 0.45));
+                  hitType = 3.0;
+                  hitTone = 0.95;
+                  hitHeight = shSt;
+                  break;
+                }
+              }
+              if (hitBldg) break;
+            } else if (bType > 0.5 && (pass == 0 || bType != 3.0)) {
+              float bestDt = 1e6;
+              vec3 bestN = vec3(0.0, 0.0, 1.0);
+              float bestH = hitHeight;
+              float tH; vec3 nH;
+
+              if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), bMin, bMax, dtMax, tH, nH)) {
+                bestDt = tH;
+                bestN = nH;
+                bestH = bMax.z;
+              }
+              if (cMax.z > cMin.z + 1e-4) {
+                if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), cMin, cMax, dtMax, tH, nH)) {
+                  if (tH < bestDt) {
+                    bestDt = tH;
+                    bestN = nH;
+                    bestH = cMax.z;
+                  }
+                }
+              }
+
+              if (bestDt < 1e5) {
+                if (pass == 0) {
+                  hitBldg = true;
+                  hitT = tCur + bestDt;
+                  hitGU = gu + vgu * bestDt;
+                  hitGV = gv + vgv * bestDt;
+                  hitLocP = vec3(fu + vgu * bestDt, fv + vgv * bestDt, h + vh * bestDt);
+                  hitLocN = bestN;
+                  hitType = bType;
+                  hitTone = bTone;
+                  hitHeight = bestH;
+                } else {
+                  sh = 0.0;
+                }
                 break;
               }
             }
-            if (hitBldg) break;
-          } else if (bType > 0.5) {
-            float bestDt = 1e6;
-            vec3 bestN = vec3(0.0, 0.0, 1.0);
-            float bestH = bMax.z;
-            float tH; vec3 nH;
 
-            if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), bMin, bMax, dtMax, tH, nH)) {
-              bestDt = tH;
-              bestN = nH;
-              bestH = bMax.z;
-            }
-            if (cMax.z > cMin.z + 1e-4) {
-              if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), cMin, cMax, dtMax, tH, nH)) {
-                if (tH < bestDt) {
-                  bestDt = tH;
-                  bestN = nH;
-                  bestH = cMax.z;
-                }
-              }
-            }
-
-            if (bestDt < 1e5) {
-              hitBldg = true;
-              hitT = tCur + bestDt;
-              hitGU = gu + vgu * bestDt;
-              hitGV = gv + vgv * bestDt;
-              hitLocP = vec3(fu + vgu * bestDt, fv + vgv * bestDt, h + vh * bestDt);
-              hitLocN = bestN;
-              hitType = bType;
-              hitTone = bTone;
-              hitHeight = bestH;
-              break;
+            if (pass == 0) {
+              tCur += max(dtCell, 0.004) + 0.0025;
+            } else {
+              float stepT = max(dtCell, 0.002) + 0.002;
+              sGu += vCellSun.x * stepT;
+              sGv += vCellSun.y * stepT;
+              sH  += vCellSun.z * stepT;
             }
           }
 
-          tCur += max(dtCell, 0.004) + 0.0025;
-        }
-
-        if (!hitBldg) {
-          hitT = tGround;
-          vec3 pG = ro + rd * tGround;
-          float thG = atan(pG.y, pG.z + 1e-6) + 1.5707963268;
-          hitGU = pG.x / CS_U;
-          hitGV = thG * V_SCALE;
-          hitLocP = vec3(fract(hitGU), fract(hitGV), 0.0);
-        }
-
-        float sh = 1.0;
-        if (hitT < 62.0) {
-          vec3 sunVel = normalize(vec3(-0.76, -0.22, 0.61));
-          vec3 vCellSun = vec3(sunVel.x / CS_U, sunVel.y / CS_U, sunVel.z);
-          float sGu = hitGU + vCellSun.x * 0.12;
-          float sGv = hitGV + vCellSun.y * 0.12;
-          float sH  = (hitBldg ? hitLocP.z : 0.0) + vCellSun.z * 0.12;
-          for (int si = 0; si < 9; si++) {
-            if (uRes.x < 0.0 || sH >= H_MAX - 0.05) break;
-            float siu = floor(sGu);
-            float siv = floor(sGv);
-            float zn = getZone(siu, siv);
-            if (zn == 3.0 || zn == 5.0 || zn == 6.0) {
-              float ivwS = mod(siv, N_V);
-              float hEst = (zn == 6.0)
-                  ? mix(0.65, 1.95, hash12(vec2(siu, ivwS) * 1.3 + 7.1))
-                  : mix(0.32, 0.92, hash12(vec2(siu, ivwS) * 1.7 + 3.9));
-              if (sH < hEst && hash12(vec2(siu, ivwS) + 21.3) > 0.28) {
-                sh = 0.0;
-                break;
-              }
-            }
-            sGu += vCellSun.x * 0.42;
-            sGv += vCellSun.y * 0.42;
-            sH  += vCellSun.z * 0.42;
+          if (pass == 0 && !hitBldg) {
+            hitT = tGround;
+            vec3 pG = ro + rd * tGround;
+            float thG = atan(pG.y, pG.z + 1e-6) + 1.5707963268;
+            hitGU = pG.x / CS_U;
+            hitGV = thG * V_SCALE;
+            hitLocP = vec3(fract(hitGU), fract(hitGV), 0.0);
           }
         }
 

@@ -18,8 +18,8 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
 }
 float fbm(vec2 p){
-  float v=0.0, a=0.55; mat2 m=mat2(0.8,0.6,-0.6,0.8);
-  for(int i=0;i<3;i++){ v+=a*noise(p); p=m*p*2.02+vec2(4.1,-2.9); a*=0.48; }
+  float v=0.0, a=0.5; mat2 m=mat2(0.8,0.6,-0.6,0.8);
+  for(int i=0;i<4;i++){ v+=a*noise(p); p=m*p*2.02+vec2(4.1,-2.9); a*=0.5; }
   return v;
 }
 float sdBox(vec3 p, vec3 b){ vec3 q=abs(p)-b; return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0); }
@@ -88,15 +88,12 @@ vec2 mapWinter(vec3 p){
 }
 
 vec3 calcNorm(vec3 p){
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
-             (i == 1) ? vec3(-1.0, -1.0,  1.0) :
-             (i == 2) ? vec3(-1.0,  1.0, -1.0) :
-                        vec3( 1.0,  1.0,  1.0);
-    acc += k * mapWinter(p + k * 0.015).x;
-  }
-  return normalize(acc);
+  vec2 e = vec2(0.018, 0.0);
+  return normalize(vec3(
+    mapWinter(p+e.xyy).x - mapWinter(p-e.xyy).x,
+    mapWinter(p+e.yxy).x - mapWinter(p-e.yxy).x,
+    mapWinter(p+e.yyx).x - mapWinter(p-e.yyx).x
+  ));
 }
 
 void main(){
