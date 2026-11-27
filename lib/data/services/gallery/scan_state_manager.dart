@@ -367,7 +367,7 @@ class ScanStateManager {
   static const String _hiveBoxName = 'scan_state';
   static const String _checkpointKey = 'scan_checkpoint';
   static const String _logsKey = 'scan_logs';
-  static const int _maxLogEntries = 1000;
+  static const int _maxLogEntries = 200;
 
   static ScanStateManager? _instance;
   static ScanStateManager get instance => _instance ??= ScanStateManager._();
@@ -417,10 +417,12 @@ class ScanStateManager {
   int get metadataCacheCount => _metadataCacheCount;
 
   /// 增加元数据缓存计数
-  void incrementMetadataCacheCount() {
+  void incrementMetadataCacheCount({bool notify = true}) {
     _metadataCacheCount++;
-    // 触发进度流更新，让UI刷新元数据计数
-    _progressController.add(_progress);
+    if (notify) {
+      // 触发进度流更新，让UI刷新元数据计数
+      _progressController.add(_progress);
+    }
   }
 
   // 跳过的文件计数
@@ -428,9 +430,11 @@ class ScanStateManager {
   int get skippedCount => _skippedCount;
 
   /// 增加跳过计数
-  void incrementSkippedCount() {
+  void incrementSkippedCount({bool notify = true}) {
     _skippedCount++;
-    _progressController.add(_progress);
+    if (notify) {
+      _progressController.add(_progress);
+    }
   }
 
   /// 重置跳过计数
@@ -443,9 +447,11 @@ class ScanStateManager {
   int get failedCount => _failedCount;
 
   /// 增加失败计数
-  void incrementFailedCount() {
+  void incrementFailedCount({bool notify = true}) {
     _failedCount++;
-    _progressController.add(_progress);
+    if (notify) {
+      _progressController.add(_progress);
+    }
   }
 
   /// 重置失败计数
@@ -465,7 +471,10 @@ class ScanStateManager {
   /// 初始化
   Future<void> initialize() async {
     if (_box != null) return;
-    _box = await Hive.openBox<String>(_hiveBoxName);
+    _box = await Hive.openBox<String>(
+      _hiveBoxName,
+      compactionStrategy: (entries, deletedEntries) => deletedEntries > 20,
+    );
     _loadLogs();
     AppLogger.i('ScanStateManager initialized', 'ScanStateManager');
   }

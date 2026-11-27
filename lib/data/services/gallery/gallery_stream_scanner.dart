@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
@@ -379,16 +380,33 @@ class GalleryStreamScanner {
       );
 
       try {
-        // 1. 预加载数据库记录（只加载一次），获取已有元数据数量
+        // 1. 预加载数据库记录（分页读取轻量签名，避免 5 万+ 图库在主线程一次性反序列化）
         final existingMetadataCount = await _preloadExistingRecords();
 
-        // 2. 【关键修改】先遍历一遍统计总数（让用户看到固定的总进度），
-        //    同时收集磁盘文件全集，供一致性检查的孤儿差集使用
+        final retryPriorityPaths = buildRetryPriorityPaths(
+          _existingMap,
+          retryMissingMetadata: retryMissingMetadata,
+          retryFailedMetadata: retryFailedMetadata,
+        );
+
+        // 2. 在后台 Isolate 一次性完成目录遍历（剪枝跳过 .thumbs）、去重与文件 stat，
+        //    同时产出磁盘文件全集供一致性检查差集使用，消除重复扫盘和主线程逐文件 stat。
         AppLogger.i(
-          '[StreamScan] Counting total files...',
+          '[StreamScan] Discovering files in background isolate...',
           'GalleryStreamScanner',
         );
-        final diskFileKeys = await _countTotalFiles(rootDirs);
+        final rootPaths = rootDirs
+            .map((dir) => dir.path)
+            .toList(growable: false);
+        final discovery = await _runDiscoverScanFilesInIsolate(
+          rootPaths: rootPaths,
+          priorityPaths: retryPriorityPaths,
+        );
+        if (_shouldCancel) {
+          return false;
+        }
+        final diskFileKeys = discovery.diskFileKeys;
+        final discoveredFiles = discovery.files;
         final totalFiles = diskFileKeys.length;
         AppLogger.i(
           '[StreamScan] Total files to scan: $totalFiles',
@@ -402,12 +420,6 @@ class GalleryStreamScanner {
         if (checkConsistency) {
           await _fixDataConsistency(rootDirs, diskFileKeys);
         }
-
-        final retryPriorityPaths = buildRetryPriorityPaths(
-          _existingMap,
-          retryMissingMetadata: retryMissingMetadata,
-          retryFailedMetadata: retryFailedMetadata,
-        );
 
         // 4. 启动扫描状态管理器（使用固定的总文件数）
         // 使用异步版本确保与 ScanStateManager 的状态同步
@@ -427,22 +439,21 @@ class GalleryStreamScanner {
           return false;
         }
 
-        // 5. 流式处理：发现文件 → 立即处理
-        // 【修复】使用预统计的总数，让进度显示更直观（如 0/8751 → 8751/8751）
+        // 5. 流式处理：复用后台 Isolate 预取的 stat 签名，按帧时间片让出主线程
         var stats = StreamScanStats(totalDiscovered: totalFiles);
         var processedCount = 0;
         var skippedCount = 0; // 【调试】统计跳过的文件数
+        final frameSliceWatch = Stopwatch()..start();
 
-        await for (final file in _scanDirectory(
-          rootDirs,
-          priorityPaths: retryPriorityPaths,
-        )) {
+        for (final discovered in discoveredFiles) {
           if (_shouldCancel) break;
 
-          // 立即处理这个文件
+          // 立即处理这个文件（复用预取 stat，skip 路径零文件系统 I/O）
           final result = await _processSingleFile(
-            file,
+            File(discovered.path),
             stats,
+            precomputedSize: discovered.size,
+            precomputedModifiedMs: discovered.modifiedMs,
             retryMissingMetadata: retryMissingMetadata,
             retryFailedMetadata: retryFailedMetadata,
           );
@@ -464,7 +475,7 @@ class GalleryStreamScanner {
                 ? stats.withMetadata + 1
                 : stats.withMetadata,
             failed: isError ? stats.failed + 1 : stats.failed,
-            currentFile: p.basename(file.path),
+            currentFile: p.basename(discovered.path),
             // 【修复】不覆盖 currentStage，保留 _processSingleFile 内部设置的阶段
             progress: totalFiles > 0 ? processedCount / totalFiles : 0.0,
           );
@@ -489,17 +500,18 @@ class GalleryStreamScanner {
           _updateScanState(
             processed: processedCount,
             total: totalFiles,
-            currentFile: p.basename(file.path),
+            currentFile: p.basename(discovered.path),
             phase: _stageToPhase(result.stage),
           );
 
-          // 【批处理】缓冲满一批就事务刷盘，每批发一次真正的 yield
+          // 【批处理】缓冲满一批就事务刷盘，或单帧工作超过 6ms 时让出完整事件循环片
           if (_pendingImageRecords.length >= _flushBatchSize) {
             await _flushBatch();
             await Future.delayed(const Duration(milliseconds: 1));
-          } else if (processedCount % 100 == 0) {
-            // 批间低频率让出事件循环
-            await Future.delayed(Duration.zero);
+            frameSliceWatch.reset();
+          } else if (frameSliceWatch.elapsedMilliseconds >= 6) {
+            await Future.delayed(const Duration(milliseconds: 1));
+            frameSliceWatch.reset();
           }
         }
 
@@ -576,9 +588,8 @@ class GalleryStreamScanner {
   /// 路径到文件ID的映射（用于移动检测）
   final Map<String, int> _pathToId = {};
 
-  /// 预加载现有记录
+  /// 预加载现有记录（按主键 id 分页读取轻量签名，避免主线程长帧阻塞）
   Future<int> _preloadExistingRecords() async {
-    final existingRecords = await _dataSource.getAllImages();
     _existingMap.clear();
     _signatureToPath.clear();
     _pathToId.clear();
@@ -598,28 +609,41 @@ class GalleryStreamScanner {
       );
     }
 
-    for (final img in existingRecords) {
-      if (!img.isDeleted && img.id != null) {
+    const pageSize = 5000;
+    var lastId = 0;
+    while (true) {
+      if (_shouldCancel) break;
+      final page = await _dataSource.getScanSignaturesPage(
+        afterId: lastId,
+        limit: pageSize,
+      );
+      if (page.isEmpty) break;
+
+      for (final img in page) {
         _existingMap[img.filePath] = (
           img.fileSize,
-          img.modifiedAt.millisecondsSinceEpoch,
-          img.id!,
+          img.modifiedAtMs,
+          img.id,
           img.metadataStatus,
           img.lastScannedAt,
         );
-        _pathToId[img.filePath] = img.id!;
+        _pathToId[img.filePath] = img.id;
 
         // 建立签名映射（用于检测移动/重命名）
-        final signature =
-            '${img.fileSize}:${img.modifiedAt.millisecondsSinceEpoch}';
+        final signature = '${img.fileSize}:${img.modifiedAtMs}';
         _signatureToPath[signature] = img.filePath;
 
         // 统计已有元数据的记录
         if (img.metadataStatus == MetadataStatus.success) {
           metadataCount++;
         }
+        lastId = img.id;
       }
+
+      if (page.length < pageSize) break;
+      await Future<void>.delayed(const Duration(milliseconds: 1));
     }
+
     AppLogger.i(
       '[StreamScan] Preloaded ${_existingMap.length} existing records, '
           '$metadataCount with metadata',
@@ -647,17 +671,34 @@ class GalleryStreamScanner {
       'GalleryStreamScanner',
     );
 
+    final normalizedRootPrefixes = rootDirs
+        .map((dir) {
+          var key = galleryFilePathKey(dir.path);
+          while (key.endsWith('/') || key.endsWith(r'\')) {
+            key = key.substring(0, key.length - 1);
+          }
+          return (exact: key, prefix: '$key${Platform.pathSeparator}');
+        })
+        .toList(growable: false);
+
     final orphanedPaths = <String>[];
+    var checked = 0;
+    final frameSliceWatch = Stopwatch()..start();
 
     for (final entry in _existingMap.entries) {
       if (_shouldCancel) break;
 
       final path = entry.key;
+      final pathKey = galleryFilePathKey(path);
 
       // 只检查位于当前已配置源内的记录
-      final isWithinRoots = rootDirs.any(
-        (dir) => galleryPathIsWithin(dir.path, path),
-      );
+      var isWithinRoots = false;
+      for (final root in normalizedRootPrefixes) {
+        if (pathKey == root.exact || pathKey.startsWith(root.prefix)) {
+          isWithinRoots = true;
+          break;
+        }
+      }
       if (!isWithinRoots) {
         AppLogger.d(
           '[StreamScan] Skip orphan check (outside configured roots): $path',
@@ -669,14 +710,17 @@ class GalleryStreamScanner {
       // 目录遍历已见到的文件不可能是孤儿（同一库遍历期间文件存在即有效）；
       // 仅对「遍历未见」的少数候选做存在性确认——遍历截断时文件实际仍在
       // 盘上，此处 exists 命中即排除，不误标
-      if (diskFileKeys.contains(galleryFilePathKey(path))) {
-        continue;
+      if (!diskFileKeys.contains(pathKey)) {
+        final file = File(path);
+        if (!await file.exists()) {
+          orphanedPaths.add(path);
+        }
       }
 
-      final file = File(path);
-
-      if (!await file.exists()) {
-        orphanedPaths.add(path);
+      checked++;
+      if (checked % 2000 == 0 && frameSliceWatch.elapsedMilliseconds >= 6) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        frameSliceWatch.reset();
       }
     }
 
@@ -699,6 +743,8 @@ class GalleryStreamScanner {
   Future<FileProcessingResult> _processSingleFile(
     File file,
     StreamScanStats stats, {
+    int? precomputedSize,
+    int? precomputedModifiedMs,
     bool retryMissingMetadata = false,
     bool retryFailedMetadata = false,
   }) async {
@@ -708,7 +754,7 @@ class GalleryStreamScanner {
     // 软删文件跳过：文件仍在盘上（删除池），扫描不得重新索引，
     // 否则 upsert 会复位 is_deleted 导致「已删」图复活。
     if (_deletedPathKeys.contains(galleryFilePathKey(path))) {
-      _stateManager.incrementSkippedCount();
+      _stateManager.incrementSkippedCount(notify: false);
       return FileProcessingResult(
         path: path,
         stage: FileProcessingStage.skipped,
@@ -722,7 +768,16 @@ class GalleryStreamScanner {
       // 阶段1: 索引检查
       _updateStage(stats, FileProcessingStage.indexing, fileName);
 
-      final stat = await file.stat();
+      final int fileSize;
+      final int modifiedAtMs;
+      if (precomputedSize != null && precomputedModifiedMs != null) {
+        fileSize = precomputedSize;
+        modifiedAtMs = precomputedModifiedMs;
+      } else {
+        final stat = await file.stat();
+        fileSize = stat.size;
+        modifiedAtMs = stat.modified.millisecondsSinceEpoch;
+      }
 
       // 【调试日志】打印缓存命中情况
       if (existing != null) {
@@ -741,7 +796,7 @@ class GalleryStreamScanner {
 
       // 【新增】检测移动/重命名：检查是否有相同签名（size+mtime）的旧记录
       // 加固防劫持：仅当原路径文件已不存在时，才判定为移动；原文件仍在磁盘则按新文件入库
-      final signature = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      final signature = '$fileSize:$modifiedAtMs';
       final movedFromPath = _signatureToPath[signature];
       final bool isMoved =
           movedFromPath != null &&
@@ -756,8 +811,7 @@ class GalleryStreamScanner {
       } else if (existing != null) {
         final (existingSize, existingMtime, _, metadataStatus, lastScannedAt) =
             existing;
-        if (stat.size != existingSize ||
-            stat.modified.millisecondsSinceEpoch != existingMtime) {
+        if (fileSize != existingSize || modifiedAtMs != existingMtime) {
           needsUpdate = true; // 文件已变化
         } else if (lastScannedAt == null) {
           needsUpdate = true; // 从未扫描（迁移后的旧数据）
@@ -789,8 +843,8 @@ class GalleryStreamScanner {
       }
 
       if (!needsUpdate) {
-        // 【新增】增加跳过计数
-        _stateManager.incrementSkippedCount();
+        // 【新增】增加跳过计数（通知由外层 _updateScanState 统一 250ms 节流推送）
+        _stateManager.incrementSkippedCount(notify: false);
         return FileProcessingResult(
           path: path,
           stage: FileProcessingStage.skipped,
@@ -819,8 +873,8 @@ class GalleryStreamScanner {
           final oldRecord = _existingMap.remove(movedFromPath);
           if (oldRecord != null) {
             _existingMap[path] = (
-              stat.size,
-              stat.modified.millisecondsSinceEpoch,
+              fileSize,
+              modifiedAtMs,
               oldImageId,
               oldRecord.$4,
               DateTime.now(),
@@ -864,12 +918,12 @@ class GalleryStreamScanner {
           : MetadataStatus.none;
 
       // 入批处理缓冲（image_id 在批量刷盘后回填）
-      final modifiedAt = stat.modified;
+      final modifiedAt = DateTime.fromMillisecondsSinceEpoch(modifiedAtMs);
       _pendingImageRecords.add(
         GalleryImageRecord(
           filePath: path,
           fileName: fileName,
-          fileSize: stat.size,
+          fileSize: fileSize,
           width: metadata?.width,
           height: metadata?.height,
           aspectRatio: _calculateAspectRatio(metadata?.width, metadata?.height),
@@ -901,8 +955,8 @@ class GalleryStreamScanner {
         'GalleryStreamScanner',
       );
 
-      // 【修复】增加失败计数
-      _stateManager.incrementFailedCount();
+      // 【修复】增加失败计数（通知由外层 _updateScanState 节流推送）
+      _stateManager.incrementFailedCount(notify: false);
 
       // 【修复】即使处理失败，也更新缓存标记为已扫描
       // 避免每次扫描都重复处理有问题的文件
@@ -971,7 +1025,7 @@ class GalleryStreamScanner {
           metadataPaths[i],
           metadataEntries[i].value,
         );
-        _stateManager.incrementMetadataCacheCount();
+        _stateManager.incrementMetadataCacheCount(notify: false);
       }
     }
 
@@ -1035,73 +1089,6 @@ class GalleryStreamScanner {
     return null;
   }
 
-  /// 扫描目录（支持多图库源，串行遍历）
-  Stream<File> _scanDirectory(
-    List<Directory> rootDirs, {
-    List<String> priorityPaths = const [],
-  }) async* {
-    final emittedKeys = <String>{};
-
-    for (final path in priorityPaths) {
-      if (_shouldCancel) break;
-
-      if (!isGalleryIndexableImage(path)) {
-        continue;
-      }
-
-      final file = File(path);
-      if (!await file.exists()) {
-        continue;
-      }
-
-      emittedKeys.add(galleryFilePathKey(path));
-      yield file;
-    }
-
-    for (final rootDir in rootDirs) {
-      if (_shouldCancel) break;
-
-      await for (final entity in rootDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (_shouldCancel) break;
-
-        if (entity is File &&
-            isGalleryIndexableImage(entity.path) &&
-            emittedKeys.add(galleryFilePathKey(entity.path))) {
-          yield entity;
-        }
-      }
-    }
-  }
-
-  /// 预扫描目录：收集磁盘图片文件全集（多源累计，去重）
-  ///
-  /// 在开始处理前先遍历一遍目录，返回规范化路径键全集。
-  /// 其长度即总文件数——让用户看到固定的进度（如 0/8751 → 8751/8751）；
-  /// 全集同时供一致性检查做孤儿差集（磁盘全集 − DB 路径集）。
-  Future<Set<String>> _countTotalFiles(List<Directory> rootDirs) async {
-    final countedKeys = <String>{};
-
-    for (final rootDir in rootDirs) {
-      if (_shouldCancel) break;
-
-      await for (final entity in rootDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (_shouldCancel) break;
-
-        if (entity is File && isGalleryIndexableImage(entity.path)) {
-          countedKeys.add(galleryFilePathKey(entity.path));
-        }
-      }
-    }
-
-    return countedKeys;
-  }
-
   /// 转换阶段到 ScanPhase
   ScanPhase _stageToPhase(FileProcessingStage stage) {
     switch (stage) {
@@ -1119,6 +1106,90 @@ class GalleryStreamScanner {
         return ScanPhase.idle;
     }
   }
+}
+
+typedef _DiscoveredScanFile = ({String path, int size, int modifiedMs});
+
+Future<({List<_DiscoveredScanFile> files, Set<String> diskFileKeys})>
+_runDiscoverScanFilesInIsolate({
+  required List<String> rootPaths,
+  required List<String> priorityPaths,
+}) {
+  return Isolate.run(
+    () => _discoverScanFilesWorker(
+      rootPaths: rootPaths,
+      priorityPaths: priorityPaths,
+    ),
+  );
+}
+
+({List<_DiscoveredScanFile> files, Set<String> diskFileKeys})
+_discoverScanFilesWorker({
+  required List<String> rootPaths,
+  required List<String> priorityPaths,
+}) {
+  final files = <_DiscoveredScanFile>[];
+  final emittedKeys = <String>{};
+  final diskFileKeys = <String>{};
+
+  for (final path in priorityPaths) {
+    if (!isGalleryIndexableImage(path)) continue;
+    final file = File(path);
+    try {
+      final stat = file.statSync();
+      if (stat.type != FileSystemEntityType.file) continue;
+      final key = galleryFilePathKey(path);
+      if (emittedKeys.add(key)) {
+        files.add((
+          path: path,
+          size: stat.size,
+          modifiedMs: stat.modified.millisecondsSinceEpoch,
+        ));
+      }
+    } catch (_) {
+      // 忽略无法访问的文件
+    }
+  }
+
+  for (final rootPath in rootPaths) {
+    final rootDir = Directory(rootPath);
+    if (!rootDir.existsSync()) continue;
+
+    final dirsToVisit = <Directory>[rootDir];
+    while (dirsToVisit.isNotEmpty) {
+      final current = dirsToVisit.removeLast();
+      List<FileSystemEntity> entries;
+      try {
+        entries = current.listSync(recursive: false, followLinks: false);
+      } catch (_) {
+        continue;
+      }
+
+      for (final entity in entries) {
+        if (entity is Directory) {
+          if (p.basename(entity.path) == '.thumbs') continue;
+          dirsToVisit.add(entity);
+        } else if (entity is File && isGalleryIndexableImage(entity.path)) {
+          final key = galleryFilePathKey(entity.path);
+          diskFileKeys.add(key);
+          if (!emittedKeys.add(key)) continue;
+          try {
+            final stat = entity.statSync();
+            if (stat.type != FileSystemEntityType.file) continue;
+            files.add((
+              path: entity.path,
+              size: stat.size,
+              modifiedMs: stat.modified.millisecondsSinceEpoch,
+            ));
+          } catch (_) {
+            // 忽略无法访问的文件
+          }
+        }
+      }
+    }
+  }
+
+  return (files: files, diskFileKeys: diskFileKeys);
 }
 
 List<String> buildRetryPriorityPaths(

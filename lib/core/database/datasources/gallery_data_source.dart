@@ -922,6 +922,72 @@ class GalleryDataSource extends EnhancedBaseDataSource
     });
   }
 
+  /// 统计位于指定图库根目录内的图片数量（排除已移除源的历史保留记录）。
+  ///
+  /// 用于启动时与磁盘当前源图片数对齐，避免因已移除源仍保留在库中
+  /// 导致每次冷启动误判数量不一致而强制全量扫描。
+  Future<int> countImagesInRoots(
+    List<String> rootPaths, {
+    bool includeDeleted = false,
+  }) async {
+    final distinctRoots = galleryDistinctRoots(rootPaths);
+    if (distinctRoots.isEmpty) return 0;
+
+    return await execute('countImagesInRoots', (db) async {
+      try {
+        final conditions = <String>[];
+        final args = <Object>[];
+
+        for (final root in distinctRoots) {
+          var normalized = normalizeGalleryFilePath(root);
+          while (normalized.endsWith('/') || normalized.endsWith(r'\')) {
+            normalized = normalized.substring(0, normalized.length - 1);
+          }
+          if (normalized.isEmpty) continue;
+
+          if (Platform.isWindows) {
+            final lower = normalized.toLowerCase();
+            final escaped = _escapeLikeWithBang(lower);
+            conditions.add(
+              "(LOWER(REPLACE(file_path, '/', '\\')) = ? "
+              "OR LOWER(REPLACE(file_path, '/', '\\')) LIKE ? ESCAPE '!')",
+            );
+            args.add(lower);
+            args.add('$escaped\\%');
+          } else {
+            final escaped = _escapeLikeWithBang(normalized);
+            conditions.add(
+              "(file_path = ? OR file_path LIKE ? ESCAPE '!')",
+            );
+            args.add(normalized);
+            args.add('$escaped/%');
+          }
+        }
+
+        if (conditions.isEmpty) return 0;
+
+        final whereParts = <String>[
+          if (!includeDeleted) 'is_deleted = 0',
+          '(${conditions.join(' OR ')})',
+        ];
+        final sql =
+            'SELECT COUNT(*) as count FROM $_imagesTable WHERE ${whereParts.join(' AND ')}';
+        final result = await db.rawQuery(sql, args);
+        return (result.first['count'] as num?)?.toInt() ?? 0;
+      } catch (e, stack) {
+        AppLogger.e('Failed to count images in roots', e, stack, 'GalleryDS');
+        return 0;
+      }
+    });
+  }
+
+  String _escapeLikeWithBang(String input) {
+    return input
+        .replaceAll('!', '!!')
+        .replaceAll('%', '!%')
+        .replaceAll('_', '!_');
+  }
+
   /// 按元数据状态统计图片数量
   ///
   /// 返回一个 Map: {statusName: count}
@@ -2185,6 +2251,80 @@ class GalleryDataSource extends EnhancedBaseDataSource
   // ============================================================
   // 统计查询
   // ============================================================
+
+  /// 按主键 id 分页读取扫描器预载所需的轻量签名行（无 ORDER BY 全表排序、无大对象构造）。
+  ///
+  /// 每次只跨 Isolate 搬运 [limit] 行，避免 5 万+ 图库在主线程一次性反序列化卡顿半秒以上。
+  Future<
+    List<
+      ({
+        int id,
+        String filePath,
+        int fileSize,
+        int modifiedAtMs,
+        MetadataStatus metadataStatus,
+        DateTime? lastScannedAt,
+      })
+    >
+  >
+  getScanSignaturesPage({required int afterId, int limit = 5000}) async {
+    return await execute(
+      'getScanSignaturesPage',
+      (db) async {
+        final results = await db.rawQuery(
+          '''
+            SELECT id, file_path, file_size, modified_at, metadata_status,
+              CASE WHEN metadata_status = ?
+                AND file_name GLOB '[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9]*.png'
+                AND NOT EXISTS (
+                  SELECT 1 FROM $_metadataTable m WHERE m.image_id = i.id
+                ) THEN NULL ELSE last_scanned_at END AS last_scanned_at
+            FROM $_imagesTable i
+            WHERE is_deleted = 0 AND id > ?
+            ORDER BY id ASC
+            LIMIT ?
+          ''',
+          [MetadataStatus.none.index, afterId, limit],
+        );
+
+        final page =
+            <
+              ({
+                int id,
+                String filePath,
+                int fileSize,
+                int modifiedAtMs,
+                MetadataStatus metadataStatus,
+                DateTime? lastScannedAt,
+              })
+            >[];
+        for (final row in results) {
+          final id = (row['id'] as num?)?.toInt();
+          final filePath = row['file_path'] as String?;
+          if (id == null || filePath == null) continue;
+          final statusIndex = (row['metadata_status'] as num?)?.toInt() ?? 2;
+          final safeStatus =
+              statusIndex >= 0 && statusIndex < MetadataStatus.values.length
+              ? MetadataStatus.values[statusIndex]
+              : MetadataStatus.none;
+          final lastScannedMs = (row['last_scanned_at'] as num?)?.toInt();
+          page.add((
+            id: id,
+            filePath: filePath,
+            fileSize: (row['file_size'] as num?)?.toInt() ?? 0,
+            modifiedAtMs: (row['modified_at'] as num?)?.toInt() ?? 0,
+            metadataStatus: safeStatus,
+            lastScannedAt: lastScannedMs != null
+                ? DateTime.fromMillisecondsSinceEpoch(lastScannedMs)
+                : null,
+          ));
+        }
+        return page;
+      },
+      timeout: const Duration(seconds: 60),
+      maxRetries: 3,
+    );
+  }
 
   Future<List<GalleryImageRecord>> getAllImages() async {
     return _trackQuery('getAllImages', () async {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -645,92 +646,57 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   }
 
   /// 从已收录的图库来源获取所有图片文件
+  ///
+  /// 整个目录遍历（剪枝跳过缩略图目录）、批量 stat、软删过滤与初始排序全部在
+  /// 后台 Isolate 内完成，避免主 UI 线程被数万次文件流事件与 O(N log N) 排序阻塞。
   Future<List<File>> _getAllImageFiles() async {
     final rootDirs = await GalleryFolderRepository.instance.getAllRootDirs();
+    if (rootDirs.isEmpty) return <File>[];
 
-    var files = <File>[];
-    const supportedExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
+    // 软删排除（以 DB is_deleted 为准）：删除池的文件仍在盘上，
+    // 不排除的话 refresh 后「已删」图会复活。
+    var deletedPaths = const <String>{};
+    try {
+      deletedPaths = await _dataSource.getDeletedImagePaths();
+    } catch (e) {
+      AppLogger.w(
+        'Failed to load deleted paths for file list: $e',
+        'LocalGalleryService',
+      );
+    }
 
-    // 使用 ScanConfig 的缩略图检测配置
-    const scanConfig = ScanConfig();
-    final seenKeys = <String>{};
+    final rootPaths = rootDirs.map((dir) => dir.path).toList(growable: false);
+    final sortField = _sort.field;
+    final sortDirection = _sort.direction;
 
     try {
-      for (final root in rootDirs) {
-        await for (final entity in root.list(
-          recursive: true,
-          followLinks: false,
-        )) {
-          if (entity is File) {
-            // 排除缩略图目录和文件
-            if (scanConfig.isThumbnailPath(entity.path)) {
-              continue;
-            }
-
-            // 使用 path 包正确提取扩展名，避免多层扩展名问题
-            final ext = p.extension(entity.path).toLowerCase();
-            if (supportedExtensions.contains(ext) &&
-                seenKeys.add(galleryFilePathKey(entity.path))) {
-              files.add(entity);
-            }
-          }
-        }
-      }
-
-      // 按当前排序（默认修改时间新→旧）排序，并填充 stat 缓存
-      final fileStats = await Future.wait(
-        files.map((file) async {
-          try {
-            final stat = await file.stat();
-            if (stat.type != FileSystemEntityType.file) return null;
-            _fileStats[file.path] = (
-              modified: stat.modified,
-              created: stat.modified,
-              size: stat.size,
-              area: 0,
-            );
-            return (file: file, stat: stat);
-          } catch (_) {
-            return null;
-          }
-        }),
+      final enumerated = await _runEnumerateAndSortGalleryFilesInIsolate(
+        rootPaths: rootPaths,
+        deletedPaths: deletedPaths,
+        sortField: sortField,
+        sortDirection: sortDirection,
       );
 
-      final validStats = fileStats
-          .whereType<({File file, FileStat stat})>()
-          .toList();
-      _precomputeLowerBaseNames(validStats.map((entry) => entry.file));
-      validStats.sort(
-        (a, b) => _sort.compareFiles(
-          modifiedAtA: a.stat.modified,
-          modifiedAtB: b.stat.modified,
-          fileSizeA: a.stat.size,
-          fileSizeB: b.stat.size,
-          fileNameKeyA: _lowerBaseNameOf(a.file.path),
-          fileNameKeyB: _lowerBaseNameOf(b.file.path),
-        ),
-      );
-
-      files = validStats.map((e) => e.file).toList();
-
-      // 软删排除（以 DB is_deleted 为准）：删除池的文件仍在盘上，
-      // 不排除的话 refresh 后「已删」图会复活。
-      try {
-        final deletedPaths = await _dataSource.getDeletedImagePaths();
-        if (deletedPaths.isNotEmpty) {
-          final deletedKeys = deletedPaths.map(galleryFilePathKey).toSet();
-          files = files
-              .where(
-                (file) => !deletedKeys.contains(galleryFilePathKey(file.path)),
-              )
-              .toList();
-        }
-      } catch (e) {
-        AppLogger.w(
-          'Failed to load deleted paths for file list: $e',
-          'LocalGalleryService',
+      final files = <File>[];
+      const hydrateChunkSize = 5000;
+      for (var i = 0; i < enumerated.length; i++) {
+        final entry = enumerated[i];
+        final modified = DateTime.fromMicrosecondsSinceEpoch(entry.modifiedUs);
+        _fileStats[entry.path] = (
+          modified: modified,
+          created: modified,
+          size: entry.size,
+          area: 0,
         );
+        _lowerBaseNames[entry.path] = entry.lowerBaseName;
+        files.add(File(entry.path));
+
+        if ((i + 1) % hydrateChunkSize == 0 && i + 1 < enumerated.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
       }
+
+      return files;
     } catch (e) {
       AppLogger.e('Failed to get image files', e, null, 'LocalGalleryService');
       throw GalleryFileSystemException(
@@ -740,8 +706,6 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         cause: e,
       );
     }
-
-    return files;
   }
 
   /// 后台索引初始化
@@ -762,10 +726,15 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     );
 
     try {
-      // 检查是否需要完整扫描
-      final existingCount = await _dataSource.countImages();
+      // 按当前已配置图库源统计 DB 记录数，避免已移除源的历史保留记录
+      // 导致数量永不相等、每次启动都误触发全量扫描。
+      final rootDirs = await GalleryFolderRepository.instance.getAllRootDirs();
+      final rootPaths = rootDirs.map((dir) => dir.path).toList(growable: false);
+      final existingCount = rootPaths.isEmpty
+          ? 0
+          : await _dataSource.countImagesInRoots(rootPaths);
       AppLogger.i(
-        'Database has $existingCount images, file system has ${_allFiles.length} images',
+        'Database has $existingCount images in configured roots, file system has ${_allFiles.length} images',
         'LocalGalleryService',
       );
 
@@ -2176,4 +2145,108 @@ class _PlaceholderGalleryService implements LocalGalleryService {
 
   @override
   Future<List<String>> getFilteredImagePaths() => _throwNotInitialized();
+}
+
+typedef _EnumeratedGalleryFile = ({
+  String path,
+  int modifiedUs,
+  int size,
+  String lowerBaseName,
+});
+
+Future<List<_EnumeratedGalleryFile>> _runEnumerateAndSortGalleryFilesInIsolate({
+  required List<String> rootPaths,
+  required Set<String> deletedPaths,
+  required GallerySortField sortField,
+  required GallerySortDirection sortDirection,
+}) {
+  return Isolate.run(
+    () => _enumerateAndSortGalleryFilesWorker(
+      rootPaths: rootPaths,
+      deletedPaths: deletedPaths,
+      sortField: sortField,
+      sortDirection: sortDirection,
+    ),
+  );
+}
+
+List<_EnumeratedGalleryFile> _enumerateAndSortGalleryFilesWorker({
+  required List<String> rootPaths,
+  required Set<String> deletedPaths,
+  required GallerySortField sortField,
+  required GallerySortDirection sortDirection,
+}) {
+  const supportedExtensions = {'.png', '.jpg', '.jpeg', '.webp'};
+  const scanConfig = ScanConfig();
+  final excludedDirNames = scanConfig.thumbnailDirNames.toSet();
+  final seenKeys = <String>{};
+  final deletedKeys = deletedPaths.isEmpty
+      ? const <String>{}
+      : deletedPaths.map(galleryFilePathKey).toSet();
+  final entries = <_EnumeratedGalleryFile>[];
+
+  for (final rootPath in rootPaths) {
+    final rootDir = Directory(rootPath);
+    if (!rootDir.existsSync()) continue;
+
+    final dirsToVisit = <Directory>[rootDir];
+    while (dirsToVisit.isNotEmpty) {
+      final current = dirsToVisit.removeLast();
+      final List<FileSystemEntity> children;
+      if (identical(current, rootDir)) {
+        children = current.listSync(recursive: false, followLinks: false);
+      } else {
+        try {
+          children = current.listSync(recursive: false, followLinks: false);
+        } catch (_) {
+          continue;
+        }
+      }
+
+      for (final entity in children) {
+        if (entity is Directory) {
+          if (excludedDirNames.contains(p.basename(entity.path))) {
+            continue;
+          }
+          dirsToVisit.add(entity);
+        } else if (entity is File) {
+          final filePath = entity.path;
+          if (scanConfig.isThumbnailPath(filePath)) continue;
+          final ext = p.extension(filePath).toLowerCase();
+          if (!supportedExtensions.contains(ext)) continue;
+
+          final key = galleryFilePathKey(filePath);
+          if (!seenKeys.add(key)) continue;
+          if (deletedKeys.contains(key)) continue;
+
+          try {
+            final stat = entity.statSync();
+            if (stat.type != FileSystemEntityType.file) continue;
+            entries.add((
+              path: filePath,
+              modifiedUs: stat.modified.microsecondsSinceEpoch,
+              size: stat.size,
+              lowerBaseName: p.basename(filePath).toLowerCase(),
+            ));
+          } catch (_) {
+            // stat 失败跳过，保持与历史行为一致
+          }
+        }
+      }
+    }
+  }
+
+  final sort = GallerySort(field: sortField, direction: sortDirection);
+  entries.sort(
+    (a, b) => sort.compareFiles(
+      modifiedAtA: DateTime.fromMicrosecondsSinceEpoch(a.modifiedUs),
+      modifiedAtB: DateTime.fromMicrosecondsSinceEpoch(b.modifiedUs),
+      fileSizeA: a.size,
+      fileSizeB: b.size,
+      fileNameKeyA: a.lowerBaseName,
+      fileNameKeyB: b.lowerBaseName,
+    ),
+  );
+
+  return entries;
 }

@@ -417,9 +417,20 @@ class GalleryCacheManager {
     }
   }
 
+  /// 获取 Hive 缓存字节数（仅检查 L2 缓存文件，不触发 SQLite 查询）
+  Future<int> getL2HiveBytes() => _getHiveCacheBytes();
+
   /// 获取 Hive 缓存字节数
   Future<int> _getHiveCacheBytes() async {
     try {
+      final boxPath = ImageMetadataService().persistentBox?.path;
+      if (boxPath != null) {
+        final stat = await File(boxPath).stat();
+        if (stat.type == FileSystemEntityType.file) {
+          return stat.size;
+        }
+      }
+
       final appDir = await _getAppDirectory();
       if (appDir == null) return 0;
 
@@ -652,12 +663,10 @@ class L2CacheCleaner {
     }
   }
 
-  /// 获取缓存大小（MB）
+  /// 获取缓存大小（MB）——直接按 L2 Hive 文件体积计算，不附带跑全库 SQLite 统计
   Future<int> _getCacheSizeMB() async {
     try {
-      final bytes = await GalleryCacheManager().getStatistics().then(
-        (s) => s.l2HiveBytes,
-      );
+      final bytes = await GalleryCacheManager().getL2HiveBytes();
       return bytes ~/ (1024 * 1024);
     } catch (_) {
       return 0;

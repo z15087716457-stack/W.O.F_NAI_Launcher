@@ -952,47 +952,8 @@ class ThumbnailCacheService {
   /// [rootPath] 画廊根目录路径
   /// 返回清理的嵌套目录数量
   Future<int> cleanupNestedThumbs(String rootPath) async {
-    final rootDir = Directory(rootPath);
-    if (!await rootDir.exists()) return 0;
-
-    int cleanedCount = 0;
-
     try {
-      // 找到所有.thumbs目录
-      final thumbsDirs = <Directory>[];
-      await for (final entity in rootDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is Directory) {
-          final dirName = p.basename(entity.path);
-          if (dirName == thumbsDirName) {
-            thumbsDirs.add(entity);
-          }
-        }
-      }
-
-      // 检查每个.thumbs目录是否有嵌套的.thumbs子目录
-      for (final thumbsDir in thumbsDirs) {
-        await for (final entity in thumbsDir.list(
-          recursive: true,
-          followLinks: false,
-        )) {
-          if (entity is Directory) {
-            final dirName = p.basename(entity.path);
-            if (dirName == thumbsDirName) {
-              try {
-                await entity.delete(recursive: true);
-                cleanedCount++;
-              } catch (e) {
-                // AppLogger.w('Failed to delete nested thumbs: ${entity.path}', 'ThumbnailCache');
-              }
-            }
-          }
-        }
-      }
-
-      return cleanedCount;
+      return await _runCleanupNestedThumbsInIsolate(rootPath);
     } catch (e, stack) {
       AppLogger.e(
         'Failed to cleanup nested thumbs: $e',
@@ -1168,190 +1129,54 @@ class ThumbnailCacheService {
           ? targetSizeMB * bytesPerMB
           : (_maxCacheSizeMB * bytesPerMB * .8).floor();
       final targetFiles = targetFileCount ?? (_maxFileCount * 0.8).toInt();
-      final roots = <String>{};
-      final candidates = <String, ThumbnailInfo>{};
-      for (final root in rootPaths) {
-        if (!await Directory(root).exists()) continue;
-        final resolved = await Directory(root).resolveSymbolicLinks();
-        if (!roots.add(resolved)) continue;
-        // Keep the caller path spelling for in-process access/visibility keys
-        // (Windows TEMP may use a short-path alias). Canonicalize only dedup
-        // and deletion boundaries.
-        for (final info in await _getAllThumbnails(root)) {
-          // Enumeration does not follow child links; resolving the root once
-          // is sufficient for duplicate/overlapping source identity.
-          final path = p.join(resolved, p.relative(info.path, from: root));
-          candidates.putIfAbsent(galleryFilePathKey(path), () => info);
-        }
-      }
-      final allThumbnails = candidates.values.toList();
-
-      if (allThumbnails.isEmpty) {
+      final rootList = rootPaths.toList(growable: false);
+      if (rootList.isEmpty) {
         return ThumbnailEvictionResult.empty;
       }
 
-      // 计算当前缓存状态（按字节累计，避免逐文件按 MB 截断导致多删）
-      var currentBytes = 0;
-      for (final info in allThumbnails) {
-        try {
-          currentBytes += await File(info.path).length();
-        } catch (_) {
-          // 忽略无法访问的文件
-        }
+      final lastAccessSnapshot = <String, int>{
+        for (final entry in _lastAccessTimes.entries)
+          entry.key: entry.value.millisecondsSinceEpoch,
+      };
+      final visibilitySnapshot = <String, (bool, int)>{
+        for (final entry in _visibilityInfo.entries)
+          entry.key: (entry.value.isVisible, entry.value.priority),
+      };
+
+      final outcome = await _runEvictLRUGlobalInIsolate(
+        rootPaths: rootList,
+        targetBytes: targetBytes,
+        targetFiles: targetFiles,
+        lastAccessSnapshot: lastAccessSnapshot,
+        visibilitySnapshot: visibilitySnapshot,
+      );
+
+      if (outcome.totalFiles == 0) {
+        return ThumbnailEvictionResult.empty;
       }
 
-      // 检查是否需要淘汰
-      if (currentBytes <= targetBytes && allThumbnails.length <= targetFiles) {
+      if (outcome.evictedCount == 0) {
         AppLogger.d(
-          'LRU eviction skipped: size=${currentBytes ~/ bytesPerMB}/${targetBytes ~/ bytesPerMB}MB, '
-              'files=${allThumbnails.length}/$targetFiles',
+          'LRU eviction skipped: size=${outcome.currentBytes ~/ bytesPerMB}/${targetBytes ~/ bytesPerMB}MB, '
+              'files=${outcome.totalFiles}/$targetFiles',
           'ThumbnailCache',
         );
         return ThumbnailEvictionResult.empty;
       }
 
-      // 按优先级排序（可见性 > 最后访问时间）
-      allThumbnails.sort((a, b) {
-        // 首先比较可见性
-        if (a.isVisible != b.isVisible) {
-          return a.isVisible ? 1 : -1; // 不可见的先被淘汰
-        }
-
-        // 然后比较优先级
-        if (a.visibilityPriority != b.visibilityPriority) {
-          return b.visibilityPriority.compareTo(a.visibilityPriority);
-        }
-
-        // 最后比较访问时间
-        final aTime =
-            _lastAccessTimes[galleryFilePathKey(a.path)] ?? a.createdAt;
-        final bTime =
-            _lastAccessTimes[galleryFilePathKey(b.path)] ?? b.createdAt;
-        return aTime.compareTo(bTime);
-      });
-
-      var evictedCount = 0;
-      var evictedBytes = 0;
-
-      // 淘汰直到满足限制
-      for (final info in allThumbnails) {
-        if (currentBytes - evictedBytes <= targetBytes &&
-            allThumbnails.length - evictedCount <= targetFiles) {
-          break;
-        }
-
-        // 双重校验：只删 .thumbs 内的 .thumb.jpg，绝不触碰原图
-        if (!isDeletableThumbnailFile(info.path)) {
-          continue;
-        }
-
-        try {
-          final file = File(info.path);
-          final resolvedPath = await file.resolveSymbolicLinks();
-          if (!roots.any((root) => p.isWithin(root, resolvedPath)) ||
-              !isDeletableThumbnailFile(resolvedPath)) {
-            continue;
-          }
-          final fileSize = await file.length();
-          await file.delete();
-          evictedBytes += fileSize;
-          evictedCount++;
-          _lastAccessTimes.remove(galleryFilePathKey(info.path));
-        } catch (e) {
-          // AppLogger.w('Failed to evict thumbnail: ${info.path}', 'ThumbnailCache');
-        }
+      for (final key in outcome.evictedKeys) {
+        _lastAccessTimes.remove(key);
       }
-
-      _stats.recordEvicted(evictedCount);
+      _stats.recordEvicted(outcome.evictedCount);
 
       return ThumbnailEvictionResult(
-        evictedCount: evictedCount,
-        evictedBytes: evictedBytes,
+        evictedCount: outcome.evictedCount,
+        evictedBytes: outcome.evictedBytes,
       );
     } catch (e, stack) {
       AppLogger.e('LRU eviction failed: $e', e, stack, 'ThumbnailCache');
       return ThumbnailEvictionResult.empty;
     }
-  }
-
-  /// 获取所有缩略图信息
-  Future<List<ThumbnailInfo>> _getAllThumbnails(String rootPath) async {
-    final List<ThumbnailInfo> thumbnails = [];
-
-    try {
-      final rootDir = Directory(rootPath);
-      if (!await rootDir.exists()) {
-        return thumbnails;
-      }
-
-      await for (final entity in rootDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is Directory) {
-          final dirName = entity.path.split(Platform.pathSeparator).last;
-          if (dirName == thumbsDirName) {
-            await for (final file in entity.list(
-              recursive: true,
-              followLinks: false,
-            )) {
-              if (file is File && isDeletableThumbnailFile(file.path)) {
-                try {
-                  final stat = await file.stat();
-
-                  // 解析尺寸类型
-                  ThumbnailSize size = ThumbnailSize.small;
-                  for (final s in ThumbnailSize.values) {
-                    if (file.path.endsWith('${s.fileSuffix}$thumbnailExt')) {
-                      size = s;
-                      break;
-                    }
-                  }
-
-                  final suffix = '${size.fileSuffix}$thumbnailExt';
-                  final name = p.basename(file.path);
-                  final sourceName = name.endsWith(suffix)
-                      ? name.substring(0, name.length - suffix.length)
-                      : null;
-                  final visibility = sourceName == null
-                      ? null
-                      : _visibilityInfo[galleryFilePathKey(
-                          p.join(entity.parent.path, sourceName),
-                        )];
-
-                  thumbnails.add(
-                    ThumbnailInfo(
-                      path: file.path,
-                      width: 0, // 磁盘缓存不保存具体尺寸
-                      height: 0,
-                      createdAt: stat.modified,
-                      size: size,
-                      lastAccessedAt:
-                          _lastAccessTimes[galleryFilePathKey(file.path)] ??
-                          stat.accessed,
-                      accessCount: 1,
-                      isVisible: visibility?.isVisible ?? false,
-                      visibilityPriority: visibility?.priority ?? 5,
-                    ),
-                  );
-                } catch (_) {
-                  // 忽略无法访问的文件
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch (e, stack) {
-      AppLogger.e(
-        'Failed to get all thumbnails: $e',
-        e,
-        stack,
-        'ThumbnailCache',
-      );
-    }
-
-    return thumbnails;
   }
 
   /// 获取缩略图文件路径
@@ -1672,6 +1497,304 @@ Uint8List _encodeThumbnail(
     );
   }
   return img.encodeJpg(thumbnail, quality: request.quality);
+}
+
+Future<int> _runCleanupNestedThumbsInIsolate(String rootPath) {
+  return Isolate.run(() => _cleanupNestedThumbsWorker(rootPath));
+}
+
+int _cleanupNestedThumbsWorker(String rootPath) {
+  final rootDir = Directory(rootPath);
+  if (!rootDir.existsSync()) return 0;
+
+  final thumbsDirs = <Directory>[];
+  final dirsToVisit = <Directory>[rootDir];
+  while (dirsToVisit.isNotEmpty) {
+    final current = dirsToVisit.removeLast();
+    List<FileSystemEntity> entries;
+    try {
+      entries = current.listSync(recursive: false, followLinks: false);
+    } catch (_) {
+      continue;
+    }
+    for (final entity in entries) {
+      if (entity is! Directory) continue;
+      if (p.basename(entity.path) == ThumbnailCacheService.thumbsDirName) {
+        thumbsDirs.add(entity);
+      } else {
+        dirsToVisit.add(entity);
+      }
+    }
+  }
+
+  var cleanedCount = 0;
+  for (final thumbsDir in thumbsDirs) {
+    final nestedStack = <Directory>[thumbsDir];
+    while (nestedStack.isNotEmpty) {
+      final current = nestedStack.removeLast();
+      List<FileSystemEntity> entries;
+      try {
+        entries = current.listSync(recursive: false, followLinks: false);
+      } catch (_) {
+        continue;
+      }
+      for (final entity in entries) {
+        if (entity is! Directory) continue;
+        if (p.basename(entity.path) == ThumbnailCacheService.thumbsDirName) {
+          try {
+            entity.deleteSync(recursive: true);
+            cleanedCount++;
+          } catch (_) {
+            // 忽略删除失败的目录
+          }
+        } else {
+          nestedStack.add(entity);
+        }
+      }
+    }
+  }
+
+  return cleanedCount;
+}
+
+class _EvictionCandidate {
+  final String path;
+  final String pathKey;
+  final int sizeBytes;
+  final int lastAccessMs;
+  final bool isVisible;
+  final int visibilityPriority;
+
+  const _EvictionCandidate({
+    required this.path,
+    required this.pathKey,
+    required this.sizeBytes,
+    required this.lastAccessMs,
+    required this.isVisible,
+    required this.visibilityPriority,
+  });
+}
+
+Future<
+  ({
+    int evictedCount,
+    int evictedBytes,
+    List<String> evictedKeys,
+    int currentBytes,
+    int totalFiles,
+  })
+>
+_runEvictLRUGlobalInIsolate({
+  required List<String> rootPaths,
+  required int targetBytes,
+  required int targetFiles,
+  required Map<String, int> lastAccessSnapshot,
+  required Map<String, (bool, int)> visibilitySnapshot,
+}) {
+  return Isolate.run(
+    () => _evictLRUGlobalWorker(
+      rootPaths: rootPaths,
+      targetBytes: targetBytes,
+      targetFiles: targetFiles,
+      lastAccessSnapshot: lastAccessSnapshot,
+      visibilitySnapshot: visibilitySnapshot,
+    ),
+  );
+}
+
+({
+  int evictedCount,
+  int evictedBytes,
+  List<String> evictedKeys,
+  int currentBytes,
+  int totalFiles,
+})
+_evictLRUGlobalWorker({
+  required List<String> rootPaths,
+  required int targetBytes,
+  required int targetFiles,
+  required Map<String, int> lastAccessSnapshot,
+  required Map<String, (bool, int)> visibilitySnapshot,
+}) {
+  final resolvedRoots = <String>{};
+  final candidates = <String, _EvictionCandidate>{};
+
+  for (final root in rootPaths) {
+    final rootDir = Directory(root);
+    if (!rootDir.existsSync()) continue;
+    final String resolved;
+    try {
+      resolved = rootDir.resolveSymbolicLinksSync();
+    } catch (_) {
+      continue;
+    }
+    if (!resolvedRoots.add(resolved)) continue;
+
+    final dirsToVisit = <Directory>[rootDir];
+    while (dirsToVisit.isNotEmpty) {
+      final current = dirsToVisit.removeLast();
+      List<FileSystemEntity> entries;
+      try {
+        entries = current.listSync(recursive: false, followLinks: false);
+      } catch (_) {
+        continue;
+      }
+      for (final entity in entries) {
+        if (entity is! Directory) continue;
+        if (p.basename(entity.path) != ThumbnailCacheService.thumbsDirName) {
+          dirsToVisit.add(entity);
+          continue;
+        }
+
+        final thumbsParentPath = entity.parent.path;
+        final thumbStack = <Directory>[entity];
+        while (thumbStack.isNotEmpty) {
+          final thumbDir = thumbStack.removeLast();
+          List<FileSystemEntity> thumbEntries;
+          try {
+            thumbEntries = thumbDir.listSync(
+              recursive: false,
+              followLinks: false,
+            );
+          } catch (_) {
+            continue;
+          }
+          for (final item in thumbEntries) {
+            if (item is Directory) {
+              thumbStack.add(item);
+              continue;
+            }
+            if (item is! File ||
+                !ThumbnailCacheService.isDeletableThumbnailFile(item.path)) {
+              continue;
+            }
+            final canonicalPath = p.join(
+              resolved,
+              p.relative(item.path, from: root),
+            );
+            final dedupKey = galleryFilePathKey(canonicalPath);
+            if (candidates.containsKey(dedupKey)) continue;
+
+            try {
+              final stat = item.statSync();
+              if (stat.type != FileSystemEntityType.file) continue;
+
+              var size = ThumbnailSize.small;
+              for (final s in ThumbnailSize.values) {
+                if (item.path.endsWith(
+                  '${s.fileSuffix}${ThumbnailCacheService.thumbnailExt}',
+                )) {
+                  size = s;
+                  break;
+                }
+              }
+
+              final suffix =
+                  '${size.fileSuffix}${ThumbnailCacheService.thumbnailExt}';
+              final name = p.basename(item.path);
+              final sourceName = name.endsWith(suffix)
+                  ? name.substring(0, name.length - suffix.length)
+                  : null;
+              final visibility = sourceName == null
+                  ? null
+                  : visibilitySnapshot[galleryFilePathKey(
+                      p.join(thumbsParentPath, sourceName),
+                    )];
+
+              final fileKey = galleryFilePathKey(item.path);
+              candidates[dedupKey] = _EvictionCandidate(
+                path: item.path,
+                pathKey: fileKey,
+                sizeBytes: stat.size,
+                lastAccessMs:
+                    lastAccessSnapshot[fileKey] ??
+                    stat.modified.millisecondsSinceEpoch,
+                isVisible: visibility?.$1 ?? false,
+                visibilityPriority: visibility?.$2 ?? 5,
+              );
+            } catch (_) {
+              // 忽略无法访问的文件
+            }
+          }
+        }
+      }
+    }
+  }
+
+  final totalFiles = candidates.length;
+  if (totalFiles == 0) {
+    return (
+      evictedCount: 0,
+      evictedBytes: 0,
+      evictedKeys: const <String>[],
+      currentBytes: 0,
+      totalFiles: 0,
+    );
+  }
+
+  var currentBytes = 0;
+  for (final info in candidates.values) {
+    currentBytes += info.sizeBytes;
+  }
+
+  if (currentBytes <= targetBytes && totalFiles <= targetFiles) {
+    return (
+      evictedCount: 0,
+      evictedBytes: 0,
+      evictedKeys: const <String>[],
+      currentBytes: currentBytes,
+      totalFiles: totalFiles,
+    );
+  }
+
+  final allThumbnails = candidates.values.toList()
+    ..sort((a, b) {
+      if (a.isVisible != b.isVisible) {
+        return a.isVisible ? 1 : -1;
+      }
+      if (a.visibilityPriority != b.visibilityPriority) {
+        return b.visibilityPriority.compareTo(a.visibilityPriority);
+      }
+      return a.lastAccessMs.compareTo(b.lastAccessMs);
+    });
+
+  var evictedCount = 0;
+  var evictedBytes = 0;
+  final evictedKeys = <String>[];
+
+  for (final info in allThumbnails) {
+    if (currentBytes - evictedBytes <= targetBytes &&
+        totalFiles - evictedCount <= targetFiles) {
+      break;
+    }
+
+    if (!ThumbnailCacheService.isDeletableThumbnailFile(info.path)) {
+      continue;
+    }
+
+    try {
+      final file = File(info.path);
+      final resolvedPath = file.resolveSymbolicLinksSync();
+      if (!resolvedRoots.any((root) => p.isWithin(root, resolvedPath)) ||
+          !ThumbnailCacheService.isDeletableThumbnailFile(resolvedPath)) {
+        continue;
+      }
+      file.deleteSync();
+      evictedBytes += info.sizeBytes;
+      evictedCount++;
+      evictedKeys.add(info.pathKey);
+    } catch (_) {
+      // 忽略删除失败的文件
+    }
+  }
+
+  return (
+    evictedCount: evictedCount,
+    evictedBytes: evictedBytes,
+    evictedKeys: evictedKeys,
+    currentBytes: currentBytes,
+    totalFiles: totalFiles,
+  );
 }
 
 /// ThumbnailCacheService Provider

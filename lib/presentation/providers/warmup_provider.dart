@@ -412,10 +412,10 @@ class WarmupNotifier extends _$WarmupNotifier {
   /// 启动后台缩略图磁盘缓存清理（P7）
   ///
   /// 超过上限的 `.thumbs` 缩略图按最久未使用淘汰（只删 `.thumbs` 内的
-  /// `.thumb.jpg`，不触碰原图）。推迟到全局扫描推迟点（2.5s）之后再等 10s
-  /// 执行，把启动期磁盘 IO 让给首屏渲染；失败不影响主流程。
+  /// `.thumb.jpg`，不触碰原图）。推迟到启动静默期后在后台 Isolate
+  /// 执行，避免与首屏渲染和画廊初始化争抢磁盘 IO；失败不影响主流程。
   void _trimThumbnailCacheInBackground() {
-    Future.delayed(const Duration(seconds: 10), () async {
+    Future.delayed(const Duration(seconds: 25), () async {
       if (_stopping) return;
       try {
         final service = ThumbnailService.instance;

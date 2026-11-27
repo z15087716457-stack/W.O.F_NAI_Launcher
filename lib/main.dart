@@ -45,6 +45,7 @@ import 'core/utils/app_support_directory.dart';
 import 'core/utils/app_bundle_paths.dart';
 import 'core/utils/desktop_platform.dart';
 import 'core/utils/file_explorer_utils.dart';
+import 'core/utils/gallery_path_utils.dart';
 import 'presentation/utils/control_click.dart';
 import 'core/utils/studio_sandbox.dart';
 import 'core/utils/window_focus_tracker.dart';
@@ -56,12 +57,10 @@ import 'data/repositories/collection_repository.dart';
 import 'data/repositories/gallery_folder_repository.dart';
 import 'core/cache/gallery_cache_manager.dart';
 
-import 'core/cache/tag_cache_service.dart';
 import 'data/services/gallery/gallery_delete_pool_store.dart';
 import 'data/services/gallery/index.dart';
 import 'data/services/image_metadata_service.dart';
 import 'data/services/metadata/isolate_metadata_service.dart';
-import 'data/services/search_index_service.dart';
 import 'data/services/temp_image_service.dart';
 import 'data/services/thumbnail_service.dart';
 import 'presentation/providers/online_gallery_blacklist_provider.dart';
@@ -835,17 +834,23 @@ Future<void> _bootstrapPreparedApplication() async {
     }
   });
 
-  // 【修复】启动时清理嵌套缩略图（修复递归生成bug遗留问题）
+  // 【修复】启动时清理嵌套缩略图（修复递归生成bug遗留问题；按根目录只执行一次）
   _runDeferredStartupStep('Nested thumbnail cleanup', servicesReady, () async {
     try {
       final rootPath = await GalleryFolderRepository.instance.getRootPath();
-      if (rootPath != null) {
-        final cleanedCount = await ThumbnailService.instance
-            .cleanupNestedThumbs(rootPath);
-        if (cleanedCount > 0) {
-          AppLogger.i('启动清理完成: 删除了 $cleanedCount 个嵌套缩略图目录', 'Main');
-        }
+      if (rootPath == null) return;
+      final rootKey = galleryFilePathKey(rootPath);
+      final box = Hive.box(StorageKeys.settingsBox);
+      if (box.get(StorageKeys.nestedThumbsCleanedRoot) == rootKey) {
+        return;
       }
+      final cleanedCount = await ThumbnailService.instance.cleanupNestedThumbs(
+        rootPath,
+      );
+      if (cleanedCount > 0) {
+        AppLogger.i('启动清理完成: 删除了 $cleanedCount 个嵌套缩略图目录', 'Main');
+      }
+      await box.put(StorageKeys.nestedThumbsCleanedRoot, rootKey);
     } catch (e) {
       AppLogger.w('清理嵌套缩略图失败: $e', 'Main');
     }
@@ -892,26 +897,6 @@ Future<void> _bootstrapPreparedApplication() async {
       if (await removeRetiredZhDictionary()) {
         AppLogger.i('Removed the retired ffdkj dictionary folder', 'Main');
       }
-    },
-  );
-
-  final searchIndexService = SearchIndexService();
-  _runDeferredStartupStep(
-    'Search index service initialization',
-    servicesReady,
-    () async {
-      await searchIndexService.init();
-      AppLogger.i('搜索索引服务初始化完成', 'Main');
-    },
-  );
-
-  final tagCacheService = TagCacheService();
-  _runDeferredStartupStep(
-    'Tag cache service initialization',
-    servicesReady,
-    () async {
-      await tagCacheService.init();
-      AppLogger.i('Tag 缓存服务初始化完成', 'Main');
     },
   );
 
