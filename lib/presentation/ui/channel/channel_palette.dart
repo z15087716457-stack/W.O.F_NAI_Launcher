@@ -3,8 +3,8 @@ import 'package:flutter/painting.dart';
 import 'channel_contract.dart';
 import 'channel_geometry.dart';
 
-/// 每个字符艺术主题的配色基调（浅色 / 深色）：
-/// 底色用于段间渐变过渡与图片光台融合，[swatch] 是设置卡片、全局地图上的色块。
+/// 每个画布通道主题的配色基调（浅色 / 深色）：
+/// 用于设置卡片色块、着色器加载前平滑兜底底色与字符主题过渡融合。
 class ChannelPalette {
   const ChannelPalette({
     required this.swatch,
@@ -18,7 +18,7 @@ class ChannelPalette {
   final Color swatch;
   final (Color, Color) bg;
 
-  /// 段尾/深处的第二底色，null = 整段同一底色。
+  /// 第二底色，用于卡片占位渐变或背景过渡。
   final (Color, Color)? bg2;
   final (Color, Color) ink;
   final (Color, Color) accent;
@@ -31,6 +31,121 @@ class ChannelPalette {
   Color accentOf(bool dark) => dark ? accent.$2 : accent.$1;
 
   static ChannelPalette of(ChannelTheme t) => switch (t) {
+    // ── 14 景实时世界 ──
+    ChannelTheme.level0 => const ChannelPalette(
+      swatch: Color(0xFFE6C55C),
+      bg: (Color(0xFF473A19), Color(0xFF28200D)),
+      bg2: (Color(0xFF8C732C), Color(0xFF56471C)),
+      ink: (Color(0xFFFDE68A), Color(0xFFFDE68A)),
+      accent: (Color(0xFFE6C55C), Color(0xFFE6C55C)),
+      code: 'LEVEL 0',
+    ),
+    ChannelTheme.fogbound => const ChannelPalette(
+      swatch: Color(0xFFFBBF24),
+      bg: (Color(0xFF1A2836), Color(0xFF0C151F)),
+      bg2: (Color(0xFF394D5C), Color(0xFF22313F)),
+      ink: (Color(0xFFFDE68A), Color(0xFFFDE68A)),
+      accent: (Color(0xFFFBBF24), Color(0xFFFBBF24)),
+      code: 'BEACON',
+    ),
+    ChannelTheme.conservatory => const ChannelPalette(
+      swatch: Color(0xFFFB923C),
+      bg: (Color(0xFF2A261F), Color(0xFF161410)),
+      bg2: (Color(0xFF6B4C2C), Color(0xFF3E2D1A)),
+      ink: (Color(0xFFFED7AA), Color(0xFFFED7AA)),
+      accent: (Color(0xFFFB923C), Color(0xFFFB923C)),
+      code: 'GLASS',
+    ),
+    ChannelTheme.analog0333 => const ChannelPalette(
+      swatch: Color(0xFFE2E8F0),
+      bg: (Color(0xFF182028), Color(0xFF0B0F14)),
+      bg2: (Color(0xFF323E4C), Color(0xFF1B232C)),
+      ink: (Color(0xFFE2E8F0), Color(0xFFE2E8F0)),
+      accent: (Color(0xFFEF4444), Color(0xFFEF4444)),
+      code: '03:33',
+    ),
+    ChannelTheme.eldritchgaze => const ChannelPalette(
+      swatch: Color(0xFF34D399),
+      bg: (Color(0xFF0D2224), Color(0xFF061113)),
+      bg2: (Color(0xFF194943), Color(0xFF0F2D2A)),
+      ink: (Color(0xFF6EE7B7), Color(0xFF6EE7B7)),
+      accent: (Color(0xFF34D399), Color(0xFF34D399)),
+      code: 'RLYEH',
+    ),
+    ChannelTheme.leviathanWall => const ChannelPalette(
+      swatch: Color(0xFF22D3EE),
+      bg: (Color(0xFF071B26), Color(0xFF030D14)),
+      bg2: (Color(0xFF10374A), Color(0xFF08202E)),
+      ink: (Color(0xFF67E8F9), Color(0xFF67E8F9)),
+      accent: (Color(0xFF22D3EE), Color(0xFF22D3EE)),
+      code: 'TITAN',
+    ),
+    ChannelTheme.searail => const ChannelPalette(
+      swatch: Color(0xFFF9A8D4),
+      bg: (Color(0xFF3A5F9E), Color(0xFF1E3664)),
+      bg2: (Color(0xFFE7A2B6), Color(0xFF8C5A76)),
+      ink: (Color(0xFFFDF2F8), Color(0xFFFDF2F8)),
+      accent: (Color(0xFFF9A8D4), Color(0xFFF9A8D4)),
+      code: 'SEARAIL',
+    ),
+    ChannelTheme.lanterndrift => const ChannelPalette(
+      swatch: Color(0xFFFBBF24),
+      bg: (Color(0xFF111C34), Color(0xFF091020)),
+      bg2: (Color(0xFF3E2D24), Color(0xFF241A18)),
+      ink: (Color(0xFFFDE68A), Color(0xFFFDE68A)),
+      accent: (Color(0xFFFBBF24), Color(0xFFFBBF24)),
+      code: 'LANTERN',
+    ),
+    ChannelTheme.moonmeadow => const ChannelPalette(
+      swatch: Color(0xFFA5F3FC),
+      bg: (Color(0xFF14213A), Color(0xFF0B1324)),
+      bg2: (Color(0xFF2E4968), Color(0xFF1C3048)),
+      ink: (Color(0xFFE0F2FE), Color(0xFFE0F2FE)),
+      accent: (Color(0xFFA5F3FC), Color(0xFFA5F3FC)),
+      code: 'MEADOW',
+    ),
+    ChannelTheme.nuclearWinter => const ChannelPalette(
+      swatch: Color(0xFFF87171),
+      bg: (Color(0xFF2B3138), Color(0xFF181C21)),
+      bg2: (Color(0xFF4F5760), Color(0xFF30363D)),
+      ink: (Color(0xFFE2E8F0), Color(0xFFE2E8F0)),
+      accent: (Color(0xFFF87171), Color(0xFFF87171)),
+      code: 'WINTER',
+    ),
+    ChannelTheme.subterraneanCistern => const ChannelPalette(
+      swatch: Color(0xFF67E8F9),
+      bg: (Color(0xFF1C272E), Color(0xFF0E151A)),
+      bg2: (Color(0xFF394B54), Color(0xFF202D35)),
+      ink: (Color(0xFFCFFAFE), Color(0xFFCFFAFE)),
+      accent: (Color(0xFF67E8F9), Color(0xFF67E8F9)),
+      code: 'CISTERN',
+    ),
+    ChannelTheme.brutalistDam => const ChannelPalette(
+      swatch: Color(0xFF94A3B8),
+      bg: (Color(0xFF2F3740), Color(0xFF1A2026)),
+      bg2: (Color(0xFF5D6976), Color(0xFF39424B)),
+      ink: (Color(0xFFE2E8F0), Color(0xFFE2E8F0)),
+      accent: (Color(0xFF94A3B8), Color(0xFF94A3B8)),
+      code: 'MEGADAM',
+    ),
+    ChannelTheme.oneillColony => const ChannelPalette(
+      swatch: Color(0xFF60A5FA),
+      bg: (Color(0xFF2E77D0), Color(0xFF194B8E)),
+      bg2: (Color(0xFF9AC9F8), Color(0xFF4886C8)),
+      ink: (Color(0xFFFFFFFF), Color(0xFFEFF6FF)),
+      accent: (Color(0xFF60A5FA), Color(0xFF93C5FD)),
+      code: 'ISLAND 3',
+    ),
+    ChannelTheme.sunkenMegacity => const ChannelPalette(
+      swatch: Color(0xFF38BDF8),
+      bg: (Color(0xFF125A8B), Color(0xFF0A3759)),
+      bg2: (Color(0xFF289AD6), Color(0xFF166999)),
+      ink: (Color(0xFFE0F2FE), Color(0xFFE0F2FE)),
+      accent: (Color(0xFF38BDF8), Color(0xFF38BDF8)),
+      code: 'SUNKEN',
+    ),
+
+    // ── 5 景字符艺术 ──
     ChannelTheme.pelagic => const ChannelPalette(
       swatch: Color(0xFF38BDF8),
       bg: (Color(0xFFF3F8FD), Color(0xFF06101C)),
@@ -73,7 +188,7 @@ class ChannelPalette {
     ),
   };
 
-  /// 画布底色：段内按权重从“无主题”混到主题底色（[base] = 生图页画布原本的底色）。
+  /// 画布底色：按当前生效主题底色与生图页原底色平滑混合。
   static Color tint(
     ChannelEnv env,
     double y,

@@ -6944,19 +6944,19 @@ abstract class AppLocalizations {
   /// No description provided for @promptBlockLibrary_deleteFolderDescription.
   ///
   /// In en, this message translates to:
-  /// **'Choose what to do with blocks inside this folder and its subfolders.'**
+  /// **'This folder and its subfolders will be deleted. Choose what happens to the blocks inside.'**
   String get promptBlockLibrary_deleteFolderDescription;
 
   /// No description provided for @promptBlockLibrary_moveContentsToRoot.
   ///
   /// In en, this message translates to:
-  /// **'Move contents to root'**
+  /// **'Move blocks to the root'**
   String get promptBlockLibrary_moveContentsToRoot;
 
   /// No description provided for @promptBlockLibrary_moveContentsToFolder.
   ///
   /// In en, this message translates to:
-  /// **'Move contents to another folder'**
+  /// **'Move blocks to another folder'**
   String get promptBlockLibrary_moveContentsToFolder;
 
   /// No description provided for @promptBlockLibrary_destinationFolder.
@@ -6968,14 +6968,44 @@ abstract class AppLocalizations {
   /// No description provided for @promptBlockLibrary_deleteContents.
   ///
   /// In en, this message translates to:
-  /// **'Delete contents'**
+  /// **'Permanently delete blocks'**
   String get promptBlockLibrary_deleteContents;
 
   /// No description provided for @promptBlockLibrary_deleteContentsWarning.
   ///
   /// In en, this message translates to:
-  /// **'This also permanently deletes all blocks in the folder tree.'**
+  /// **'All blocks in this folder and its subfolders will be lost.'**
   String get promptBlockLibrary_deleteContentsWarning;
+
+  /// No description provided for @promptBlockLibrary_noDestinationFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No other folders available'**
+  String get promptBlockLibrary_noDestinationFolders;
+
+  /// No description provided for @promptBlockLibrary_searchDestinationFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or path…'**
+  String get promptBlockLibrary_searchDestinationFolders;
+
+  /// No description provided for @promptBlockLibrary_noMatchingDestinationFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching folders'**
+  String get promptBlockLibrary_noMatchingDestinationFolders;
+
+  /// No description provided for @promptBlockLibrary_moveBlocksAndDeleteFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Move blocks & delete'**
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder;
+
+  /// No description provided for @promptBlockLibrary_deleteFolderAndBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder and blocks'**
+  String get promptBlockLibrary_deleteFolderAndBlocks;
 
   /// No description provided for @promptBlockLibrary_exportLibraryBackup.
   ///
@@ -25001,6 +25031,210 @@ abstract class AppLocalizations {
   /// **'Added {added} images; {failed} failed.'**
   String naiAgent_importResult(int added, int failed);
 
+  /// No description provided for @channel_themeLevel0.
+  ///
+  /// In en, this message translates to:
+  /// **'Backrooms Lv.0'**
+  String get channel_themeLevel0;
+
+  /// No description provided for @channel_themeFogbound.
+  ///
+  /// In en, this message translates to:
+  /// **'Fogbound Beacon'**
+  String get channel_themeFogbound;
+
+  /// No description provided for @channel_themeConservatory.
+  ///
+  /// In en, this message translates to:
+  /// **'Conservatory'**
+  String get channel_themeConservatory;
+
+  /// No description provided for @channel_themeAnalog0333.
+  ///
+  /// In en, this message translates to:
+  /// **'03:33 Broadcast'**
+  String get channel_themeAnalog0333;
+
+  /// No description provided for @channel_themeEldritchgaze.
+  ///
+  /// In en, this message translates to:
+  /// **'Eldritch Gaze'**
+  String get channel_themeEldritchgaze;
+
+  /// No description provided for @channel_themeLeviathanWall.
+  ///
+  /// In en, this message translates to:
+  /// **'Unseen Titan'**
+  String get channel_themeLeviathanWall;
+
+  /// No description provided for @channel_themeSearail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sea Rail'**
+  String get channel_themeSearail;
+
+  /// No description provided for @channel_themeLanterndrift.
+  ///
+  /// In en, this message translates to:
+  /// **'Lantern Drift'**
+  String get channel_themeLanterndrift;
+
+  /// No description provided for @channel_themeMoonmeadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Giant Moon'**
+  String get channel_themeMoonmeadow;
+
+  /// No description provided for @channel_themeNuclearWinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nuclear Winter'**
+  String get channel_themeNuclearWinter;
+
+  /// No description provided for @channel_themeSubterraneanCistern.
+  ///
+  /// In en, this message translates to:
+  /// **'Cistern Hall'**
+  String get channel_themeSubterraneanCistern;
+
+  /// No description provided for @channel_themeBrutalistDam.
+  ///
+  /// In en, this message translates to:
+  /// **'Brutalist Dam'**
+  String get channel_themeBrutalistDam;
+
+  /// No description provided for @channel_themeOneillColony.
+  ///
+  /// In en, this message translates to:
+  /// **'O\'Neill Colony'**
+  String get channel_themeOneillColony;
+
+  /// No description provided for @channel_themeSunkenMegacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunken City'**
+  String get channel_themeSunkenMegacity;
+
+  /// No description provided for @channel_descLevel0.
+  ///
+  /// In en, this message translates to:
+  /// **'Damp yellow maze and buzzing fluorescent lamps. Move your cursor to aim the flashlight; click to trigger a power flicker.'**
+  String get channel_descLevel0;
+
+  /// No description provided for @channel_descFogbound.
+  ///
+  /// In en, this message translates to:
+  /// **'A rotating warm lighthouse beam cuts through sea fog toward a listing wreck. Click to launch a crimson flare.'**
+  String get channel_descFogbound;
+
+  /// No description provided for @channel_descConservatory.
+  ///
+  /// In en, this message translates to:
+  /// **'An overgrown Victorian glass dome filled with slanted golden sunbeams and drifting dust. Click to stir shimmering motes.'**
+  String get channel_descConservatory;
+
+  /// No description provided for @channel_descAnalog0333.
+  ///
+  /// In en, this message translates to:
+  /// **'Late-night 03:33 CRT test card bleeding into moonlit ridges and a red signal tower. Click to trigger a broadcast hijack.'**
+  String get channel_descAnalog0333;
+
+  /// No description provided for @channel_descEldritchgaze.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep within sunken R\'lyeh basalt gates, an ancient vertical pupil tracks your cursor. Click to trigger an eerie blink.'**
+  String get channel_descEldritchgaze;
+
+  /// No description provided for @channel_descLeviathanWall.
+  ///
+  /// In en, this message translates to:
+  /// **'Beyond an abyssal cliff tower, a colossal silhouette glides unseen through black water. Click to fire a sonar sweep.'**
+  String get channel_descLeviathanWall;
+
+  /// No description provided for @channel_descSearail.
+  ///
+  /// In en, this message translates to:
+  /// **'A retro sea train glides over mirror-flat dusk waters beneath towering clouds. Click to layer crystalline ripples.'**
+  String get channel_descSearail;
+
+  /// No description provided for @channel_descLanterndrift.
+  ///
+  /// In en, this message translates to:
+  /// **'Golden sky lanterns rise out of a misty rain-soaked ancient valley into starry night skies. Click to release new waves.'**
+  String get channel_descLanterndrift;
+
+  /// No description provided for @channel_descMoonmeadow.
+  ///
+  /// In en, this message translates to:
+  /// **'A towering silver moon hangs over a lone hill and wind-swept grass sea. Click to send luminous moonlit gusts across the field.'**
+  String get channel_descMoonmeadow;
+
+  /// No description provided for @channel_descNuclearWinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Ash-gray frost blankets ruined Brutalist blocks and distant cracked cooling towers. Click to whip up freezing gusts.'**
+  String get channel_descNuclearWinter;
+
+  /// No description provided for @channel_descSubterraneanCistern.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless raw concrete pillars stand in black mirror water beneath cold skylights. Click to send ripples across the hall.'**
+  String get channel_descSubterraneanCistern;
+
+  /// No description provided for @channel_descBrutalistDam.
+  ///
+  /// In en, this message translates to:
+  /// **'From a high canyon overlook, white spillways roar down a monolithic concrete dam into deep gorge mist. Click to surge the gates.'**
+  String get channel_descBrutalistDam;
+
+  /// No description provided for @channel_descOneillColony.
+  ///
+  /// In en, this message translates to:
+  /// **'An inward-curving Island Three cylinder city bathed in crisp atmospheric sunlight. Move to gaze up at the central axis ring; click for sky waves.'**
+  String get channel_descOneillColony;
+
+  /// No description provided for @channel_descSunkenMegacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-bit 260p pixel 3D aerial view of a sunlit flooded brutalist megacity, waterfalls, and pine canopy. Click for a crepuscular sunbeam and rising white birds.'**
+  String get channel_descSunkenMegacity;
+
+  /// No description provided for @channel_groupWorlds.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Worlds'**
+  String get channel_groupWorlds;
+
+  /// No description provided for @channel_groupAscii.
+  ///
+  /// In en, this message translates to:
+  /// **'ASCII Art'**
+  String get channel_groupAscii;
+
+  /// No description provided for @channel_viewOverlook.
+  ///
+  /// In en, this message translates to:
+  /// **'View: Overlook (click for Zenith)'**
+  String get channel_viewOverlook;
+
+  /// No description provided for @channel_viewZenith.
+  ///
+  /// In en, this message translates to:
+  /// **'View: Zenith Dome (click for Overlook)'**
+  String get channel_viewZenith;
+
+  /// No description provided for @channel_viewCruise.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode: Aerial Cruise (click to Hover)'**
+  String get channel_viewCruise;
+
+  /// No description provided for @channel_viewHover.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode: Hover Lock (click for Cruise)'**
+  String get channel_viewHover;
+
   /// No description provided for @channel_themePelagic.
   ///
   /// In en, this message translates to:
@@ -25070,7 +25304,7 @@ abstract class AppLocalizations {
   /// No description provided for @channel_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Decorations on both sides as you scroll — drawn only outside your images'**
+  /// **'Full-window live backdrop — Shuffle draws one world per launch'**
   String get channel_subtitle;
 
   /// No description provided for @channel_modeOff.
@@ -25100,7 +25334,7 @@ abstract class AppLocalizations {
   /// No description provided for @channel_reroll.
   ///
   /// In en, this message translates to:
-  /// **'Reshuffle'**
+  /// **'Next random'**
   String get channel_reroll;
 
   /// No description provided for @channel_offNote.

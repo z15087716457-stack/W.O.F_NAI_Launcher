@@ -1,7 +1,7 @@
 name: nai_launcher
 description: W.O.F NAI Studio - NovelAI Windows 与 macOS 桌面客户端（Aaalice_NAI_Launcher 分支）
 publish_to: "none"
-version: 2.5.2+142
+version: 2.5.3+143
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
@@ -177,6 +177,25 @@ flutter:
     - assets/model3d_editor/vendor/addons/controls/
     - assets/model3d_editor/vendor/addons/loaders/
     - assets/model3d_editor/vendor/addons/utils/
+
+  shaders:
+    - shaders/channel/level0.frag
+    - shaders/channel/fogbound.frag
+    - shaders/channel/conservatory.frag
+    - shaders/channel/analog0333.frag
+    - shaders/channel/eldritchgaze.frag
+    - shaders/channel/leviathan_wall.frag
+    - shaders/channel/searail.frag
+    - shaders/channel/lanterndrift.frag
+    - shaders/channel/moonmeadow.frag
+    - shaders/channel/nuclear_winter.frag
+    - shaders/channel/subterranean_cistern.frag
+    - shaders/channel/brutalist_dam.frag
+    - shaders/channel/oneill_colony.frag
+    - shaders/channel/sunken_megacity.frag
+    - shaders/channel/post_pixel.frag
+    - shaders/channel/post_anime.frag
+    - shaders/channel/post_pixel_vivid.frag
 
   fonts:
     - family: StudioIcons

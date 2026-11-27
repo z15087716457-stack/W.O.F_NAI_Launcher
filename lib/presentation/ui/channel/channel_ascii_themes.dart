@@ -86,6 +86,8 @@ void paintAsciiTheme(ChannelTheme theme, ChannelAsciiFrame f) {
       _paintAurora(f);
     case ChannelTheme.strata:
       _paintStrata(f);
+    default:
+      return;
   }
 }
 

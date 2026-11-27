@@ -7,6 +7,7 @@ import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_scene.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_shader_worlds.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
@@ -78,12 +79,18 @@ void main() {
   setUpAll(loadStudioCaptureFonts);
 
   for (final theme in ChannelTheme.values) {
-    test('welcome renders at 1:1 native glyph pitch across narrow and wide viewports for ${theme.name}', () async {
-      for (final (dark, viewport) in [
-        (false, const Size(380, 880)),
-        (true, const Size(691, 514)),
-        (true, const Size(1920, 1080)),
-      ]) {
+    test('welcome renders identically between direct scene and painter across viewports for ${theme.name}', () async {
+      if (theme.isShaderWorld) {
+        await ChannelShaderEngine.instance.ensureLoaded(theme);
+      }
+      final cases = theme.isShaderWorld
+          ? const [(false, Size(240, 420)), (true, Size(480, 270))]
+          : const [
+              (false, Size(380, 880)),
+              (true, Size(691, 514)),
+              (true, Size(1920, 1080)),
+            ];
+      for (final (dark, viewport) in cases) {
         final reference = await _welcomeFrame(
           theme,
           dark,

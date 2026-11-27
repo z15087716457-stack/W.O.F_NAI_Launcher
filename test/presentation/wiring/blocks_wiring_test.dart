@@ -1,4 +1,5 @@
 import '../../helpers/empty_tag_expansion.dart';
+import 'package:flutter/services.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block_palette_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -473,6 +474,123 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'folder deletion requires a path selection and moves blocks out of the subtree',
+    (tester) async {
+      final library = backend.notifier;
+      final (source, child, archiveTarget) = (await tester.runAsync(() async {
+        final source = await library.createFolder(name: 'V5');
+        final child = await library.createFolder(
+          name: '保留内容',
+          parentId: source.id,
+        );
+        final archive = await library.createFolder(name: '归档');
+        final archiveTarget = await library.createFolder(
+          name: '角色',
+          parentId: archive.id,
+        );
+        final other = await library.createFolder(name: '素材');
+        await library.createFolder(name: '角色', parentId: other.id);
+        await backend.patch(blockId, BlockPatch(folderId: child.id));
+        return (source, child, archiveTarget);
+      }))!;
+      await mount(tester, const BlocksLibraryWiring());
+
+      page(tester).actions.onDeleteFolder(source.id);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      Finder inDialog(Finder matching) =>
+          find.descendant(of: dialog, matching: matching);
+      final confirm = inDialog(find.widgetWithText(FilledButton, '移动块并删除文件夹'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(inDialog(find.text('将块移到其他文件夹')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+      final search = inDialog(find.byType(TextField));
+      await tester.enterText(search, '保留内容');
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('没有匹配的文件夹')), findsOneWidget);
+      await tester.enterText(search, '角色');
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('归档 / 角色')), findsOneWidget);
+      expect(inDialog(find.text('素材 / 角色')), findsOneWidget);
+      await tester.enterText(search, '归档/角色');
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('素材 / 角色')), findsNothing);
+      await tester.tap(inDialog(find.text('归档 / 角色')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await flush(tester);
+
+      expect(backend.library.folderById(source.id), isNull);
+      expect(backend.library.folderById(child.id), isNull);
+      expect(backend.requireBlock(blockId).folderId, archiveTarget.id);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'folder deletion defaults to moving blocks to root after cancellation',
+    (tester) async {
+      final library = backend.notifier;
+      final source = (await tester.runAsync(() async {
+        final folder = await library.createFolder(name: 'V5');
+        await backend.patch(blockId, BlockPatch(folderId: folder.id));
+        return folder;
+      }))!;
+      await mount(tester, const BlocksLibraryWiring());
+
+      Future<void> show(String id) async {
+        page(tester).actions.onDeleteFolder(id);
+        await tester.pumpAndSettle();
+      }
+
+      await show(source.id);
+      expect(find.text('没有可选的其他文件夹'), findsOneWidget);
+      await tester.tap(find.text('永久删除块'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, '删除文件夹和块'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await flush(tester);
+      expect(find.byType(Dialog), findsNothing);
+      expect(backend.requireBlock(blockId).folderId, source.id);
+
+      await show(source.id);
+      await tester.tap(find.widgetWithText(FilledButton, '移动块并删除文件夹'));
+      await flush(tester);
+      expect(backend.library.folderById(source.id), isNull);
+      expect(backend.requireBlock(blockId).folderId, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('folder deletion can explicitly delete its nested blocks', (
+    tester,
+  ) async {
+    final source = (await tester.runAsync(() async {
+      final library = backend.notifier;
+      final folder = await library.createFolder(name: 'V5');
+      final child = await library.createFolder(
+        name: '子文件夹',
+        parentId: folder.id,
+      );
+      await backend.patch(blockId, BlockPatch(folderId: child.id));
+      return folder;
+    }))!;
+    await mount(tester, const BlocksLibraryWiring());
+    page(tester).actions.onDeleteFolder(source.id);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('永久删除块'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '删除文件夹和块'));
+    await flush(tester);
+    expect(backend.library.folders, isEmpty);
+    expect(backend.library.blockById(blockId), isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'import/export/thumbnail cancellation routes through injected platform',

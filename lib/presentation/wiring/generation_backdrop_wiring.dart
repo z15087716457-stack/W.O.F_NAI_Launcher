@@ -32,6 +32,17 @@ class GenerationPanelBackdropWiring extends ConsumerStatefulWidget {
 class _GenerationPanelBackdropWiringState
     extends ConsumerState<GenerationPanelBackdropWiring> {
   bool _queued = false;
+  bool _rememberedLaunch = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _rememberedLaunch) return;
+      _rememberedLaunch = true;
+      ref.read(canvasChannelNotifierProvider.notifier).rememberActiveRandomTheme();
+    });
+  }
 
   void _refresh() {
     if (!mounted) return;
@@ -104,6 +115,7 @@ class _GenerationPanelBackdropWiringState
             now: feed.now,
             generating: feed.generating,
             stageCenterX: stageCenterX,
+            interactiveRect: center.isEmpty ? null : center,
           ),
         );
 

@@ -14,8 +14,10 @@ import 'channel_format.dart';
 import 'channel_geometry.dart';
 import 'channel_palette.dart';
 import 'channel_scene.dart';
+import 'channel_shader_worlds.dart';
 
-/// 显示设置弹层里的“视觉通道”一节：模式、主题卡片、本次顺序 / 换一组、浓淡、时间刻度、空闲微动。
+/// 显示设置弹层里的“视觉通道”一节：模式、分组主题卡片（14 实时世界 + 5 字符艺术）、
+/// 本次随机主题 / 换一个、专属视角切换、浓淡、侧栏透明度、空闲微动。
 /// 放在宽约 292 的内容区里（弹层宽 316、内边距 12）。
 class ChannelSettingsSection extends StatefulWidget {
   const ChannelSettingsSection({
@@ -30,13 +32,13 @@ class ChannelSettingsSection extends StatefulWidget {
   final ChannelSettings settings;
   final ValueChanged<ChannelSettings> onChanged;
 
-  /// 画布最新一批顶边的世界 y：“本次”从这里所在的段开始列。
+  /// 画布最新一批顶边的世界 y（保留给调用方兼容）。
   final double anchorY;
 
   /// 是否处于生成中（保留给外部调用方兼容）。
   final bool generating;
 
-  /// “换一组”的新种子；默认随机（测试里注入固定值）。
+  /// “换一个”的新种子；默认随机（测试里注入固定值）。
   final int Function()? newSeed;
 
   @override
@@ -58,7 +60,7 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
     final s = widget.settings;
     switch (s.mode) {
       case ChannelMode.fixed:
-        _set(s.copyWith(fixed: t));
+        _set(s.copyWith(fixed: t, altView: false));
       case ChannelMode.random:
         if (!s.pool.contains(t)) {
           _set(s.copyWith(pool: {...s.pool, t}));
@@ -76,6 +78,41 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
     }
   }
 
+  void _reroll() {
+    final s = widget.settings;
+    final current = ChannelEnv.of(s).activeTheme;
+    final candidate = (widget.newSeed ?? _randomSeed)();
+    final nextSeed = ChannelEnv.seedAvoiding(s.pool, current, candidate);
+    _set(s.copyWith(seed: nextSeed, altView: false));
+  }
+
+  Widget _themeGrid(BuildContext context, List<ChannelTheme> themes) {
+    final s = widget.settings;
+    return GridView(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        mainAxisExtent: 70,
+      ),
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final t in themes)
+          _Card(
+            theme: t,
+            seed: s.seed,
+            on: s.mode == ChannelMode.fixed
+                ? s.fixed == t
+                : s.pool.contains(t),
+            faded: s.mode == ChannelMode.random && !s.pool.contains(t),
+            onTap: () => _tapCard(t),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -84,6 +121,16 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
     final off = s.mode == ChannelMode.off;
     Widget dim(Widget child) =>
         off ? IgnorePointer(child: Opacity(opacity: .4, child: child)) : child;
+
+    final shaderThemes = [
+      for (final t in ChannelTheme.values)
+        if (t.isShaderWorld) t,
+    ];
+    final asciiThemes = [
+      for (final t in ChannelTheme.values)
+        if (!t.isShaderWorld) t,
+    ];
+
     return Column(
       key: const Key('channel-settings'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,29 +161,32 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
         ),
         const SizedBox(height: 10),
         dim(
-          GridView(
+          ConstrainedBox(
             key: const Key('channel-cards'),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              mainAxisExtent: 72,
+            constraints: const BoxConstraints(maxHeight: 246),
+            child: SingleChildScrollView(
+              key: const Key('channel-cards-scroll'),
+              padding: const EdgeInsets.only(right: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _GroupHeader(
+                    label: l.channel_groupWorlds,
+                    count: shaderThemes.length,
+                  ),
+                  const SizedBox(height: 5),
+                  _themeGrid(context, shaderThemes),
+                  const SizedBox(height: 10),
+                  _GroupHeader(
+                    label: l.channel_groupAscii,
+                    count: asciiThemes.length,
+                  ),
+                  const SizedBox(height: 5),
+                  _themeGrid(context, asciiThemes),
+                ],
+              ),
             ),
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              for (final t in ChannelTheme.values)
-                _Card(
-                  theme: t,
-                  seed: s.seed,
-                  on: s.mode == ChannelMode.fixed
-                      ? s.fixed == t
-                      : s.pool.contains(t),
-                  faded: s.mode == ChannelMode.random && !s.pool.contains(t),
-                  onTap: () => _tapCard(t),
-                ),
-            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -215,6 +265,33 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
     final c = context.ui;
     final l = context.l10n;
     final s = widget.settings;
+    final env = ChannelEnv.of(s);
+    final active = env.activeTheme;
+    final altLabel = s.mode == ChannelMode.off
+        ? null
+        : ChannelFormat.altViewLabel(context, active, altView: s.altView);
+
+    Widget buildAltToggle(String label) => UiPressable(
+      key: const Key('channel-alt-view'),
+      onTap: () => _set(s.copyWith(altView: !s.altView)),
+      builder: (context, hover) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: hover ? c.hover : c.control,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: c.border),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(
+            11,
+            weight: FontWeight.w500,
+            color: c.accent,
+          ),
+        ),
+      ),
+    );
+
     final Widget body;
     if (_flash != null) {
       body = Text(
@@ -224,55 +301,76 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
     } else {
       switch (s.mode) {
         case ChannelMode.random:
-          final env = ChannelEnv.of(s);
-          final seq = env.sequenceFrom(
-            widget.anchorY,
-            math.min(env.order.length, 6),
-          );
-          body = Row(
-            spacing: 8,
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
             children: [
-              Text(
-                l.channel_session,
-                style: UiText.sans(11.5, color: c.muted, height: 1.45),
-              ),
-              Expanded(
-                child: Text(
-                  [
-                    for (final t in seq) ChannelFormat.name(context, t),
-                  ].join(' → '),
-                  key: const Key('channel-sequence'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(11.5, color: c.ink, height: 1.45),
-                ),
-              ),
-              UiPressable(
-                key: const Key('channel-reroll'),
-                onTap: () =>
-                    _set(s.copyWith(seed: (widget.newSeed ?? _randomSeed)())),
-                builder: (context, hover) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 3,
-                  children: [
-                    UiGlyph(UiGlyphs.dice, size: 13, color: c.accent),
-                    Text(
-                      l.channel_reroll,
+              Row(
+                spacing: 8,
+                children: [
+                  Text(
+                    l.channel_session,
+                    style: UiText.sans(11.5, color: c.muted, height: 1.45),
+                  ),
+                  Expanded(
+                    child: Text(
+                      ChannelFormat.name(context, active),
+                      key: const Key('channel-sequence'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: UiText.sans(
                         11.5,
-                        color: c.accent,
-                        weight: hover ? FontWeight.w600 : FontWeight.w400,
+                        weight: FontWeight.w500,
+                        color: c.ink,
+                        height: 1.45,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  UiPressable(
+                    key: const Key('channel-reroll'),
+                    onTap: _reroll,
+                    builder: (context, hover) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 3,
+                      children: [
+                        UiGlyph(UiGlyphs.dice, size: 13, color: c.accent),
+                        Text(
+                          l.channel_reroll,
+                          style: UiText.sans(
+                            11.5,
+                            color: c.accent,
+                            weight: hover ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              if (altLabel != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: buildAltToggle(altLabel),
+                ),
             ],
           );
         case ChannelMode.fixed:
-          body = Text(
-            ChannelFormat.description(context, s.fixed),
-            style: UiText.sans(11.5, color: c.muted, height: 1.45),
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Text(
+                ChannelFormat.description(context, s.fixed),
+                style: UiText.sans(11.5, color: c.muted, height: 1.45),
+              ),
+              if (altLabel != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: buildAltToggle(altLabel),
+                ),
+            ],
           );
         case ChannelMode.off:
           body = Text(
@@ -295,6 +393,30 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
 
   static final _rng = math.Random();
   static int _randomSeed() => _rng.nextInt(1 << 31);
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.label, required this.count});
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Row(
+      spacing: 5,
+      children: [
+        Text(
+          label,
+          style: UiText.sans(11, weight: FontWeight.w600, color: c.muted),
+        ),
+        Text(
+          '$count',
+          style: UiText.mono(10.5, color: c.faint),
+        ),
+      ],
+    );
+  }
 }
 
 /// 等分的分段控件（原型 `.seg`）：控件底、内边距 2、圆角 7；选中项抬起。
@@ -463,7 +585,7 @@ class _Card extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      height: 24,
+                      height: 23,
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       decoration: BoxDecoration(
                         border: Border(top: BorderSide(color: c.border)),
@@ -479,16 +601,16 @@ class _Card extends StatelessWidget {
                     right: 5,
                     top: 5,
                     child: Container(
-                      width: 16,
-                      height: 16,
+                      width: 15,
+                      height: 15,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: c.accent,
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(4.5),
                       ),
                       child: UiGlyph(
                         UiGlyphs.check,
-                        size: 11,
+                        size: 10.5,
                         color: c.onAccent,
                         strokeWidth: 2.4,
                       ),
@@ -512,7 +634,7 @@ class ChannelSwatchName extends StatelessWidget {
   });
   final ChannelTheme theme;
 
-  /// 弹层里四列小卡：色块与字距收紧、字号 11。
+  /// 弹层里三列小卡：色块与字距收紧、字号 11。
   final bool compact;
 
   @override
@@ -546,14 +668,14 @@ class ChannelSwatchName extends StatelessWidget {
   }
 }
 
-/// 主题缩略图：以标志性全景构图渲染该字符艺术主题。
+/// 主题缩略图：实时世界走着色器引擎离屏缓存并监听就绪自动重绘，字符艺术直接绘制标志性全景。
 class ChannelThumbPainter extends CustomPainter {
   ChannelThumbPainter({
     required this.theme,
     required this.seed,
     required this.dark,
     required this.base,
-  });
+  }) : super(repaint: theme.isShaderWorld ? ChannelShaderEngine.instance : null);
 
   final ChannelTheme theme;
   final int seed;

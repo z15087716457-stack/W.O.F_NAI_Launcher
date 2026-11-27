@@ -569,14 +569,280 @@ class _DockGroupPreview extends StatefulWidget {
   State<_DockGroupPreview> createState() => _DockGroupPreviewState();
 }
 
-class _DockGroupPreviewState extends State<_DockGroupPreview> {
+class _DockGroupPreviewState extends State<_DockGroupPreview>
+    with SingleTickerProviderStateMixin {
+  /// 到顶／到底后在交接给外侧栏前吸收的滚轮缓冲量（约 2 格滚轮）。
+  static const _edgeBufferThreshold = 200.0;
+
+  /// 内部列表刚滚到边界后的最短惯性锁定时长。
+  static const _edgeLockDuration = Duration(milliseconds: 260);
+
+  /// 边界缓冲停顿超过此时长后重置累积量，避免稍后误触直接滚走外侧栏。
+  static const _bufferIdleReset = Duration(milliseconds: 900);
+
+  /// 交接给外侧栏后保持连续滚动的宽限期。
+  static const _handoffGrace = Duration(milliseconds: 400);
+
+  /// 外侧栏正在滚动时穿过本分组的直通宽限期。
+  static const _outerActiveGrace = Duration(milliseconds: 320);
+
+  /// 缓冲吸收时的轻柔视觉回弹最大位移（逻辑像素）。
+  static const _maxEdgeNudge = 7.0;
+
   final _scroll = ScrollController(keepScrollOffset: false);
+  late final AnimationController _nudgeController;
+  ScrollPosition? _outerPosition;
+  double _lastOuterPixels = 0;
+
   bool _expanded = false;
+  bool _canScrollUp = false;
+  bool _canScrollDown = false;
+  bool _refreshPending = false;
+
+  int _edgeBufferSign = 0;
+  double _absorbedDelta = 0;
+  int _handoffSign = 0;
+  int _outerActiveSign = 0;
+  bool _outerOwnsScroll = false;
+
+  Timer? _cooldownTimer;
+  Timer? _idleResetTimer;
+  Timer? _handoffTimer;
+  Timer? _outerActiveTimer;
+
+  double _nudgeStart = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onInnerScroll);
+    _nudgeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1.0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final outer = Scrollable.maybeOf(context)?.position;
+    if (outer != _outerPosition) {
+      _outerPosition?.removeListener(_onOuterScroll);
+      _outerPosition = outer;
+      _lastOuterPixels = outer?.hasPixels == true ? outer!.pixels : 0;
+      _outerPosition?.addListener(_onOuterScroll);
+    }
+  }
 
   @override
   void dispose() {
+    _resetEdgeBuffer();
+    _outerPosition?.removeListener(_onOuterScroll);
+    _scroll.removeListener(_onInnerScroll);
+    _nudgeController.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _resetEdgeBuffer() {
+    _cooldownTimer?.cancel();
+    _cooldownTimer = null;
+    _idleResetTimer?.cancel();
+    _idleResetTimer = null;
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
+    _outerActiveTimer?.cancel();
+    _outerActiveTimer = null;
+    _edgeBufferSign = 0;
+    _absorbedDelta = 0;
+    _handoffSign = 0;
+    _outerActiveSign = 0;
+    _outerOwnsScroll = false;
+    _clearNudge();
+  }
+
+  void _onOuterScroll() {
+    final outer = _outerPosition;
+    if (outer == null || !outer.hasPixels) return;
+    final pixels = outer.pixels;
+    final delta = pixels - _lastOuterPixels;
+    _lastOuterPixels = pixels;
+    if (delta.abs() < 0.01) return;
+    _outerActiveSign = delta > 0 ? 1 : -1;
+    _outerOwnsScroll = true;
+    _outerActiveTimer?.cancel();
+    _outerActiveTimer = Timer(_outerActiveGrace, () {
+      _outerActiveSign = 0;
+      _outerOwnsScroll = false;
+    });
+  }
+
+  void _onInnerScroll() {
+    _refreshEdges();
+    if (!_scroll.hasClients || !_scroll.position.hasContentDimensions) return;
+    _outerOwnsScroll = false;
+    _handoffSign = 0;
+    _handoffTimer?.cancel();
+    _edgeBufferSign = 0;
+    _absorbedDelta = 0;
+    _idleResetTimer?.cancel();
+  }
+
+  void _refreshEdges() {
+    if (!mounted ||
+        !_expanded ||
+        !_scroll.hasClients ||
+        !_scroll.position.hasContentDimensions) {
+      return;
+    }
+    final up = _scroll.position.extentBefore > 0.5;
+    final down = _scroll.position.extentAfter > 0.5;
+    if (up != _canScrollUp || down != _canScrollDown) {
+      setState(() {
+        _canScrollUp = up;
+        _canScrollDown = down;
+      });
+    }
+  }
+
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth == 0 && !_refreshPending) {
+      _refreshPending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshPending = false;
+        _refreshEdges();
+      });
+    }
+    return false;
+  }
+
+  void _refreshHandoffTimer(int sign) {
+    _handoffSign = sign;
+    _handoffTimer?.cancel();
+    _handoffTimer = Timer(_handoffGrace, () {
+      _handoffSign = 0;
+    });
+  }
+
+  void _onPointerExit() {
+    _edgeBufferSign = 0;
+    _absorbedDelta = 0;
+    _idleResetTimer?.cancel();
+  }
+
+  double get _currentNudgeOffset {
+    if (_nudgeStart == 0) return 0;
+    final t = Curves.easeOutCubic.transform(_nudgeController.value);
+    return _nudgeStart * (1 - t);
+  }
+
+  void _triggerNudge(int sign) {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    final ratio = (_absorbedDelta / _edgeBufferThreshold).clamp(0.0, 1.0);
+    final curved = Curves.easeOut.transform(ratio);
+    _nudgeStart = -sign * (_maxEdgeNudge * (0.35 + 0.65 * curved));
+    _nudgeController.forward(from: 0);
+  }
+
+  void _clearNudge() {
+    if (_nudgeStart == 0 && _nudgeController.value == 1.0) return;
+    _nudgeStart = 0;
+    _nudgeController.value = 1.0;
+  }
+
+  void _onWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || position.maxScrollExtent <= 0) return;
+
+    final delta = event.scrollDelta.dy;
+    if (delta == 0) return;
+    final sign = delta > 0 ? 1 : -1;
+
+    final target = (position.pixels + delta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target != position.pixels) {
+      // 内部滚动容器已注册此次事件并会消费它，同步武装触边惯性锁定。
+      _outerOwnsScroll = false;
+      _handoffSign = 0;
+      _handoffTimer?.cancel();
+      _edgeBufferSign = 0;
+      _absorbedDelta = 0;
+      _idleResetTimer?.cancel();
+      _cooldownTimer?.cancel();
+      _cooldownTimer = Timer(_edgeLockDuration, () {});
+      _clearNudge();
+      return;
+    }
+
+    // 内部滚动已到达当前方向的顶／底边界。
+    if (_handoffSign == sign && (_handoffTimer?.isActive ?? false)) {
+      _refreshHandoffTimer(sign);
+      return;
+    }
+
+    if (_outerOwnsScroll &&
+        _outerActiveSign == sign &&
+        (_outerActiveTimer?.isActive ?? false)) {
+      _refreshHandoffTimer(sign);
+      return;
+    }
+
+    if (_edgeBufferSign != sign) {
+      _edgeBufferSign = sign;
+      _absorbedDelta = 0;
+    }
+
+    final inCooldown = _cooldownTimer?.isActive ?? false;
+    if (inCooldown) {
+      _absorbedDelta = math.min(
+        _absorbedDelta + delta.abs(),
+        _edgeBufferThreshold,
+      );
+    } else {
+      _absorbedDelta += delta.abs();
+    }
+
+    if (!inCooldown && _absorbedDelta > _edgeBufferThreshold) {
+      _edgeBufferSign = 0;
+      _absorbedDelta = 0;
+      _idleResetTimer?.cancel();
+      _clearNudge();
+      _refreshHandoffTimer(sign);
+      return;
+    }
+
+    _idleResetTimer?.cancel();
+    _idleResetTimer = Timer(_bufferIdleReset, () {
+      _edgeBufferSign = 0;
+      _absorbedDelta = 0;
+    });
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      if (!mounted) return;
+      widget.onToggle();
+      _triggerNudge(sign);
+      (resolved as PointerScrollEvent).respond(allowPlatformDefault: false);
+    });
+  }
+
+  Shader _edgeFadeShader(Rect bounds) {
+    final fade = bounds.height > 0
+        ? (14.0 / bounds.height).clamp(0.0, 0.12)
+        : 0.0;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        _canScrollUp ? const Color(0x00000000) : const Color(0xFF000000),
+        const Color(0xFF000000),
+        const Color(0xFF000000),
+        _canScrollDown ? const Color(0x00000000) : const Color(0xFF000000),
+      ],
+      stops: [0.0, fade, 1.0 - fade, 1.0],
+    ).createShader(bounds);
   }
 
   @override
@@ -593,20 +859,46 @@ class _DockGroupPreviewState extends State<_DockGroupPreview> {
         if (_expanded)
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: widget.maxHeight),
-            child: RawScrollbar(
-              controller: _scroll,
-              thumbVisibility: true,
-              thumbColor: c.faint,
-              thickness: 3,
-              radius: const Radius.circular(2),
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(
-                  context,
-                ).copyWith(scrollbars: false),
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  primary: false,
-                  child: pills,
+            child: MouseRegion(
+              onExit: (_) => _onPointerExit(),
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerSignal: _onWheel,
+                child: NotificationListener<ScrollMetricsNotification>(
+                  onNotification: _onMetrics,
+                  child: RawScrollbar(
+                    controller: _scroll,
+                    thumbVisibility: true,
+                    thumbColor: c.faint,
+                    thickness: 3,
+                    radius: const Radius.circular(2),
+                    child: ShaderMask(
+                      key: const Key('dock-group-scroll-fade'),
+                      shaderCallback: _edgeFadeShader,
+                      blendMode: BlendMode.dstIn,
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(
+                          context,
+                        ).copyWith(scrollbars: false),
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          primary: false,
+                          child: AnimatedBuilder(
+                            animation: _nudgeController,
+                            builder: (context, child) {
+                              final dy = _currentNudgeOffset;
+                              if (dy == 0) return child!;
+                              return Transform.translate(
+                                offset: Offset(0, dy),
+                                child: child,
+                              );
+                            },
+                            child: pills,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -629,7 +921,20 @@ class _DockGroupPreviewState extends State<_DockGroupPreview> {
             ),
             onPressed: () {
               widget.onToggle();
-              setState(() => _expanded = !_expanded);
+              final nextExpanded = !_expanded;
+              _resetEdgeBuffer();
+              setState(() {
+                _expanded = nextExpanded;
+                if (!nextExpanded) {
+                  _canScrollUp = false;
+                  _canScrollDown = false;
+                }
+              });
+              if (nextExpanded) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _refreshEdges();
+                });
+              }
             },
             child: Row(
               mainAxisSize: MainAxisSize.min,

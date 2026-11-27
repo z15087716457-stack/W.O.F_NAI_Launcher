@@ -3843,23 +3843,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_deleteFolderDescription =>
-      '이 폴더와 하위 폴더에 있는 블록을 어떻게 처리할지 선택하세요.';
+      '이 폴더와 하위 폴더가 삭제됩니다. 안에 있는 블록을 어떻게 처리할지 선택하세요.';
 
   @override
-  String get promptBlockLibrary_moveContentsToRoot => '내용을 루트로 이동';
+  String get promptBlockLibrary_moveContentsToRoot => '블록을 루트로 이동';
 
   @override
-  String get promptBlockLibrary_moveContentsToFolder => '내용을 다른 폴더로 이동';
+  String get promptBlockLibrary_moveContentsToFolder => '블록을 다른 폴더로 이동';
 
   @override
   String get promptBlockLibrary_destinationFolder => '대상 폴더';
 
   @override
-  String get promptBlockLibrary_deleteContents => '내용 삭제';
+  String get promptBlockLibrary_deleteContents => '블록 영구 삭제';
 
   @override
   String get promptBlockLibrary_deleteContentsWarning =>
-      '폴더 트리 안의 모든 블록도 영구 삭제됩니다.';
+      '이 폴더와 하위 폴더의 모든 블록은 복구할 수 없습니다.';
+
+  @override
+  String get promptBlockLibrary_noDestinationFolders => '이동할 수 있는 다른 폴더가 없습니다';
+
+  @override
+  String get promptBlockLibrary_searchDestinationFolders => '이름이나 경로로 검색…';
+
+  @override
+  String get promptBlockLibrary_noMatchingDestinationFolders => '일치하는 폴더가 없습니다';
+
+  @override
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder => '이동 후 폴더 삭제';
+
+  @override
+  String get promptBlockLibrary_deleteFolderAndBlocks => '폴더와 블록 삭제';
 
   @override
   String get promptBlockLibrary_exportLibraryBackup => '라이브러리 백업 내보내기…';
@@ -13989,6 +14004,122 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get channel_themeLevel0 => '백룸 Lv.0';
+
+  @override
+  String get channel_themeFogbound => '안개바다 등대';
+
+  @override
+  String get channel_themeConservatory => '정지된 온실';
+
+  @override
+  String get channel_themeAnalog0333 => '03:33 방송';
+
+  @override
+  String get channel_themeEldritchgaze => '크툴루의 응시';
+
+  @override
+  String get channel_themeLeviathanWall => '안개 속 리바이어던';
+
+  @override
+  String get channel_themeSearail => '해상 철도';
+
+  @override
+  String get channel_themeLanterndrift => '등불 고성';
+
+  @override
+  String get channel_themeMoonmeadow => '거대 달 초원';
+
+  @override
+  String get channel_themeNuclearWinter => '핵겨울 황무지';
+
+  @override
+  String get channel_themeSubterraneanCistern => '지하 콘크리트홀';
+
+  @override
+  String get channel_themeBrutalistDam => '거대 콘크리트 댐';
+
+  @override
+  String get channel_themeOneillColony => '오닐 콜로니';
+
+  @override
+  String get channel_themeSunkenMegacity => '수몰 폐도시';
+
+  @override
+  String get channel_descLevel0 =>
+      '축축한 노란 벽지 미궁과 윙윙거리는 형광등. 마우스 손전등으로 어둠을 비추고 클릭하면 정전 점멸이 일어납니다.';
+
+  @override
+  String get channel_descFogbound =>
+      '짙은 바다 안개 속을 가르는 등대 불빛이 좌초된 거선을 비춥니다. 클릭하면 붉은 신호탄이 솟아오릅니다.';
+
+  @override
+  String get channel_descConservatory =>
+      '버려진 빅토리아 양식 유리 온실에 사선 햇빛과 먼지가 흩날립니다. 클릭하면 황금빛 먼지가 피어오릅니다.';
+
+  @override
+  String get channel_descAnalog0333 =>
+      '심야 03:33 정파 화면과 노이즈 사이로 달빛 산등성이와 붉은 송신탑이 스며듭니다. 클릭하면 전파 납치가 발동됩니다.';
+
+  @override
+  String get channel_descEldritchgaze =>
+      '가라앉은 르뤼에 현무암 문 너머 고대 신의 세로 동공이 시선을 쫓습니다. 클릭하면 기이한 깜빡임과 왜곡이 일어납니다.';
+
+  @override
+  String get channel_descLeviathanWall =>
+      '절벽 철탑 너머 검은 심해 속으로 전모를 드러내지 않는 거대한 그림자가 스쳐 갑니다. 클릭하면 저주파 소나를 쏩니다.';
+
+  @override
+  String get channel_descSearail =>
+      '노을빛 거울 바다 위를 레트로 해상 열차가 물보라를 일으키며 달립니다. 클릭하면 맑은 물결이 겹겹이 번집니다.';
+
+  @override
+  String get channel_descLanterndrift =>
+      '비 내리는 푸른 밤 고성 계곡에서 황금빛 풍등이 별하늘로 떠오릅니다. 클릭하면 새로운 풍등 물결을 띄웁니다.';
+
+  @override
+  String get channel_descMoonmeadow =>
+      '지평선에 걸린 거대한 은빛 달 아래 외로운 언덕과 풀바다가 출렁입니다. 클릭하면 달빛 바람과 반딧불이 일렁입니다.';
+
+  @override
+  String get channel_descNuclearWinter =>
+      '잿빛 눈보라에 잠긴 폐허 아파트와 냉각탑의 붉은 불빛. 클릭하면 매서운 눈보라가 몰아칩니다.';
+
+  @override
+  String get channel_descSubterraneanCistern =>
+      '끝없이 이어진 콘크리트 기둥이 검은 거울 수면에 비치고 천창에서 찬 빛이 쏟아집니다. 클릭하면 깊은 수면 파문이 퍼집니다.';
+
+  @override
+  String get channel_descBrutalistDam =>
+      '협곡 전망대에서 바라보는 거대 콘크리트 댐과 폭포 같은 방류. 클릭하면 수문 방류 파동과 붉은 경고등이 맥동합니다.';
+
+  @override
+  String get channel_descOneillColony =>
+      '안쪽으로 굽은 거대 원통 도시와 맑은 대기 원근감. 마우스를 올려 중앙 축 링을 바라보고 클릭하면 하늘 빛결이 번집니다.';
+
+  @override
+  String get channel_descSunkenMegacity =>
+      '260p 정밀 픽셀 3D로 내려다보는 수몰 거대 도시와 폭포, 깊은 숲. 클릭하면 구름 사이 햇살과 함께 흰 새들이 날아오릅니다.';
+
+  @override
+  String get channel_groupWorlds => '실시간 세계';
+
+  @override
+  String get channel_groupAscii => 'ASCII 아트';
+
+  @override
+  String get channel_viewOverlook => '시점: 전망대 (클릭하여 천정 전환)';
+
+  @override
+  String get channel_viewZenith => '시점: 천정 돔 (클릭하여 전망대 복귀)';
+
+  @override
+  String get channel_viewCruise => '모드: 항공 순항 (클릭하여 고정)';
+
+  @override
+  String get channel_viewHover => '모드: 호버 고정 (클릭하여 순항)';
+
+  @override
   String get channel_themePelagic => '심해 부유';
 
   @override
@@ -14027,7 +14158,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get channel_title => '비주얼 채널';
 
   @override
-  String get channel_subtitle => '스크롤할 때 양쪽에 보이는 장식. 이미지 바깥에만 그려집니다';
+  String get channel_subtitle => '전체 창 실시간 배경 — 무작위 모드는 실행마다 하나를 추첨합니다';
 
   @override
   String get channel_modeOff => '끄기';
@@ -14042,7 +14173,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get channel_session => '이번';
 
   @override
-  String get channel_reroll => '다시 섞기';
+  String get channel_reroll => '다른 테마';
 
   @override
   String get channel_offNote => '끄면 지금의 픽셀 무늬가 유지됩니다';

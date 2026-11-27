@@ -3780,22 +3780,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_deleteFolderDescription =>
-      '请选择如何处理此文件夹及其子文件夹中的块。';
+      '此文件夹及其子文件夹都会删除。请选择如何处理其中的块。';
 
   @override
-  String get promptBlockLibrary_moveContentsToRoot => '将内容移到根目录';
+  String get promptBlockLibrary_moveContentsToRoot => '将块移到根目录';
 
   @override
-  String get promptBlockLibrary_moveContentsToFolder => '将内容移到其他文件夹';
+  String get promptBlockLibrary_moveContentsToFolder => '将块移到其他文件夹';
 
   @override
   String get promptBlockLibrary_destinationFolder => '目标文件夹';
 
   @override
-  String get promptBlockLibrary_deleteContents => '删除内容';
+  String get promptBlockLibrary_deleteContents => '永久删除块';
 
   @override
-  String get promptBlockLibrary_deleteContentsWarning => '这会永久删除整个文件夹树中的所有块。';
+  String get promptBlockLibrary_deleteContentsWarning =>
+      '此文件夹及其子文件夹中的所有块都无法恢复。';
+
+  @override
+  String get promptBlockLibrary_noDestinationFolders => '没有可选的其他文件夹';
+
+  @override
+  String get promptBlockLibrary_searchDestinationFolders => '按名称或路径搜索…';
+
+  @override
+  String get promptBlockLibrary_noMatchingDestinationFolders => '没有匹配的文件夹';
+
+  @override
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder => '移动块并删除文件夹';
+
+  @override
+  String get promptBlockLibrary_deleteFolderAndBlocks => '删除文件夹和块';
 
   @override
   String get promptBlockLibrary_exportLibraryBackup => '导出库备份…';
@@ -13773,6 +13789,119 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get channel_themeLevel0 => '后室黄廊';
+
+  @override
+  String get channel_themeFogbound => '雾海灯塔';
+
+  @override
+  String get channel_themeConservatory => '静滞温室';
+
+  @override
+  String get channel_themeAnalog0333 => '03:33广播';
+
+  @override
+  String get channel_themeEldritchgaze => '克苏鲁凝视';
+
+  @override
+  String get channel_themeLeviathanWall => '隐雾利维坦';
+
+  @override
+  String get channel_themeSearail => '海上铁道';
+
+  @override
+  String get channel_themeLanterndrift => '浮灯古城';
+
+  @override
+  String get channel_themeMoonmeadow => '巨月草原';
+
+  @override
+  String get channel_themeNuclearWinter => '核冬荒原';
+
+  @override
+  String get channel_themeSubterraneanCistern => '地下砼渊';
+
+  @override
+  String get channel_themeBrutalistDam => '砼巨坝';
+
+  @override
+  String get channel_themeOneillColony => '奥尼尔殖民地';
+
+  @override
+  String get channel_themeSunkenMegacity => '水淹废都';
+
+  @override
+  String get channel_descLevel0 => '潮湿淡黄壁纸迷宫与嗡鸣荧光灯，鼠标手电扫向远角微影瞬间消散，点击触发断电闪断';
+
+  @override
+  String get channel_descFogbound => '浓雾荒海中缓缓旋转的暖黄灯塔光束，短暂照出雾里倾斜搁浅巨轮，点击发射绯红信号弹';
+
+  @override
+  String get channel_descConservatory =>
+      '荒废维多利亚铁艺玻璃拱顶温室，斜阳穿过碎窗切出暖金光柱与浮尘，点击吹起漫天微光';
+
+  @override
+  String get channel_descAnalog0333 =>
+      '停播检验图与雪花底噪间渗出月夜远山与红色信号塔，点击触发 03:33 深夜信号劫持';
+
+  @override
+  String get channel_descEldritchgaze =>
+      '沉没拉莱耶玄武岩巨门与蠕动触须深处，古老邪神竖瞳锁定目光，点击触发诡异眨眼与扭曲';
+
+  @override
+  String get channel_descLeviathanWall =>
+      '断崖铁塔外无边黑海深处，永不显露全貌的庞然暗影无声滑过，点击发射低频声呐扫描';
+
+  @override
+  String get channel_descSearail => '黄昏镜面浅海映着巨云天穹，复古海原电车踏着水花驶过天际，点击在浅海叠起多层涟漪';
+
+  @override
+  String get channel_descLanterndrift =>
+      '深蓝雨夜飞檐古城上空，暖金孔明灯自雾谷缓缓升入繁星夜空，点击放飞成片升空明灯';
+
+  @override
+  String get channel_descMoonmeadow =>
+      '地平线悬着硕大失真的银白巨月，夜风拂过孤树山丘与无尽草海，点击叠出月光风涌与流萤';
+
+  @override
+  String get channel_descNuclearWinter =>
+      '铅灰冻雪淹没破败苏式板楼大道，断桥外冷却塔与孤红灯在灰雾中隐现，点击卷起冻灰暴雪';
+
+  @override
+  String get channel_descSubterraneanCistern =>
+      '无尽延伸的清水混凝土巨柱浸在黑镜浅水中，冷白天井倾泻静谧光柱，点击荡开深邃水纹';
+
+  @override
+  String get channel_descBrutalistDam =>
+      '立于高峡观景台斜望万丈粗野巨坝，深嵌泄洪闸口白瀑轰落雾渊，点击触发泄洪涌浪脉冲';
+
+  @override
+  String get channel_descOneillColony =>
+      '径向朝内倒悬的巨型圆筒都市与阳光大气透视，抬头可见中轴环与浮云，点击唤起高空天光波纹';
+
+  @override
+  String get channel_descSunkenMegacity =>
+      '精绘 260p 像素高空斜俯瞰水淹粗野巨城：湛蓝河道、深松绿林、残破摩天塔与穹瀑，点击撒落云隙天光并惊起白鸟';
+
+  @override
+  String get channel_groupWorlds => '实时世界';
+
+  @override
+  String get channel_groupAscii => '字符艺术';
+
+  @override
+  String get channel_viewOverlook => '视角：展望台（点击切仰望穹顶）';
+
+  @override
+  String get channel_viewZenith => '视角：仰望穹顶（点击切回展望台）';
+
+  @override
+  String get channel_viewCruise => '模式：航拍缓巡（点击切悬停）';
+
+  @override
+  String get channel_viewHover => '模式：悬停定格（点击切航拍缓巡）';
+
+  @override
   String get channel_themePelagic => '深海浮游';
 
   @override
@@ -13806,7 +13935,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_title => '视觉通道';
 
   @override
-  String get channel_subtitle => '滚动时两侧的装饰，只画在图片之外，不挡图';
+  String get channel_subtitle => '全窗口实时动态背景，随机模式每次启动抽取一景';
 
   @override
   String get channel_modeOff => '关闭';
@@ -13821,7 +13950,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_session => '本次';
 
   @override
-  String get channel_reroll => '换一组';
+  String get channel_reroll => '换一个';
 
   @override
   String get channel_offNote => '关闭后保留现在的像素底纹';
@@ -23298,22 +23427,38 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get promptBlockLibrary_deleteFolderDescription =>
-      '請選擇如何處理此資料夾及其子資料夾中的塊。';
+      '此資料夾及其子資料夾都會刪除。請選擇如何處理其中的塊。';
 
   @override
-  String get promptBlockLibrary_moveContentsToRoot => '將內容移到根目錄';
+  String get promptBlockLibrary_moveContentsToRoot => '將塊移到根目錄';
 
   @override
-  String get promptBlockLibrary_moveContentsToFolder => '將內容移到其他資料夾';
+  String get promptBlockLibrary_moveContentsToFolder => '將塊移到其他資料夾';
 
   @override
   String get promptBlockLibrary_destinationFolder => '目標資料夾';
 
   @override
-  String get promptBlockLibrary_deleteContents => '刪除內容';
+  String get promptBlockLibrary_deleteContents => '永久刪除塊';
 
   @override
-  String get promptBlockLibrary_deleteContentsWarning => '這會永久刪除整個資料夾樹中的所有塊。';
+  String get promptBlockLibrary_deleteContentsWarning =>
+      '此資料夾及其子資料夾中的所有塊都無法恢復。';
+
+  @override
+  String get promptBlockLibrary_noDestinationFolders => '沒有可選的其他資料夾';
+
+  @override
+  String get promptBlockLibrary_searchDestinationFolders => '按名稱或路徑搜尋…';
+
+  @override
+  String get promptBlockLibrary_noMatchingDestinationFolders => '沒有匹配的資料夾';
+
+  @override
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder => '移動塊並刪除資料夾';
+
+  @override
+  String get promptBlockLibrary_deleteFolderAndBlocks => '刪除資料夾和塊';
 
   @override
   String get promptBlockLibrary_exportLibraryBackup => '匯出庫備份…';
@@ -33291,6 +33436,119 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get channel_themeLevel0 => '後室黃廊';
+
+  @override
+  String get channel_themeFogbound => '霧海燈塔';
+
+  @override
+  String get channel_themeConservatory => '靜滯溫室';
+
+  @override
+  String get channel_themeAnalog0333 => '03:33廣播';
+
+  @override
+  String get channel_themeEldritchgaze => '克蘇魯凝視';
+
+  @override
+  String get channel_themeLeviathanWall => '隱霧利維坦';
+
+  @override
+  String get channel_themeSearail => '海上鐵道';
+
+  @override
+  String get channel_themeLanterndrift => '浮燈古城';
+
+  @override
+  String get channel_themeMoonmeadow => '巨月草原';
+
+  @override
+  String get channel_themeNuclearWinter => '核冬荒原';
+
+  @override
+  String get channel_themeSubterraneanCistern => '地下砼淵';
+
+  @override
+  String get channel_themeBrutalistDam => '砼巨壩';
+
+  @override
+  String get channel_themeOneillColony => '奧尼爾殖民地';
+
+  @override
+  String get channel_themeSunkenMegacity => '水淹廢都';
+
+  @override
+  String get channel_descLevel0 => '潮溼淡黃桌布迷宮與嗡鳴熒光燈，滑鼠手電掃向遠角微影瞬間消散，點選觸發斷電閃斷';
+
+  @override
+  String get channel_descFogbound => '濃霧荒海中緩緩旋轉的暖黃燈塔光束，短暫照出霧裡傾斜擱淺巨輪，點擊發射緋紅訊號彈';
+
+  @override
+  String get channel_descConservatory =>
+      '荒廢維多利亞鐵藝玻璃拱頂溫室，斜陽穿過碎窗切出暖金光柱與浮塵，點選吹起漫天微光';
+
+  @override
+  String get channel_descAnalog0333 =>
+      '停播檢驗圖與雪花底噪間滲出月夜遠山與紅色訊號塔，點選觸發 03:33 深夜訊號劫持';
+
+  @override
+  String get channel_descEldritchgaze =>
+      '沉沒拉萊耶玄武岩巨門與蠕動觸鬚深處，古老邪神豎瞳鎖定目光，點選觸發詭異眨眼與扭曲';
+
+  @override
+  String get channel_descLeviathanWall =>
+      '斷崖鐵塔外無邊黑海深處，永不顯露全貌的龐然暗影無聲滑過，點擊發射低頻聲吶掃描';
+
+  @override
+  String get channel_descSearail => '黃昏鏡面淺海映著巨雲天穹，復古海原電車踏著水花駛過天際，點選在淺海疊起多層漣漪';
+
+  @override
+  String get channel_descLanterndrift =>
+      '深藍雨夜飛簷古城上空，暖金孔明燈自霧谷緩緩升入繁星夜空，點選放飛成片升空明燈';
+
+  @override
+  String get channel_descMoonmeadow =>
+      '地平線懸著碩大失真的銀白巨月，夜風拂過孤樹山丘與無盡草海，點選疊出月光風湧與流螢';
+
+  @override
+  String get channel_descNuclearWinter =>
+      '鉛灰凍雪淹沒破敗蘇式板樓大道，斷橋外冷卻塔與孤紅燈在灰霧中隱現，點選捲起凍灰暴雪';
+
+  @override
+  String get channel_descSubterraneanCistern =>
+      '無盡延伸的清水混凝土巨柱浸在黑鏡淺水中，冷白天井傾瀉靜謐光柱，點選盪開深邃水紋';
+
+  @override
+  String get channel_descBrutalistDam =>
+      '立於高峽觀景臺斜望萬丈粗野巨壩，深嵌洩洪閘口白瀑轟落霧淵，點選觸發洩洪湧浪脈衝';
+
+  @override
+  String get channel_descOneillColony =>
+      '徑向朝內倒懸的巨型圓筒都市與陽光大氣透視，抬頭可見中軸環與浮雲，點選喚起高空天光波紋';
+
+  @override
+  String get channel_descSunkenMegacity =>
+      '精繪 260p 像素高空斜俯瞰水淹粗野巨城：湛藍河道、深松綠林、殘破摩天塔與穹瀑，點選撒落雲隙天光並驚起白鳥';
+
+  @override
+  String get channel_groupWorlds => '即時世界';
+
+  @override
+  String get channel_groupAscii => '字元藝術';
+
+  @override
+  String get channel_viewOverlook => '視角：展望臺（點選切仰望穹頂）';
+
+  @override
+  String get channel_viewZenith => '視角：仰望穹頂（點選切回展望臺）';
+
+  @override
+  String get channel_viewCruise => '模式：航拍緩巡（點選切懸停）';
+
+  @override
+  String get channel_viewHover => '模式：懸停定格（點選切航拍緩巡）';
+
+  @override
   String get channel_themePelagic => '深海浮游';
 
   @override
@@ -33324,7 +33582,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get channel_title => '視覺通道';
 
   @override
-  String get channel_subtitle => '滾動時兩側的裝飾，只畫在圖片之外，不擋圖';
+  String get channel_subtitle => '全視窗即時動態背景，隨機模式每次啟動抽取一景';
 
   @override
   String get channel_modeOff => '關閉';
@@ -33339,7 +33597,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get channel_session => '本次';
 
   @override
-  String get channel_reroll => '換一組';
+  String get channel_reroll => '換一個';
 
   @override
   String get channel_offNote => '關閉後保留現在的像素底紋';

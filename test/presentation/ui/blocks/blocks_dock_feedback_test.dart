@@ -285,11 +285,15 @@ void main() {
       expect(rec.calls, isEmpty);
       await capture(tester, 'group-expanded');
 
-      Future<void> wheel(double dy) async {
+      Future<void> wheel(double dy, {Duration? settle}) async {
         await tester.sendEventToBinding(
           PointerScrollEvent(position: point, scrollDelta: Offset(0, dy)),
         );
-        await tester.pumpAndSettle();
+        if (settle != null) {
+          await tester.pump(settle);
+        } else {
+          await tester.pumpAndSettle();
+        }
       }
 
       await hoverOver(tester, first);
@@ -300,17 +304,46 @@ void main() {
       expect(outer.pixels, 0);
       expect(find.byKey(const Key('block-hover-card')), findsNothing);
 
-      await wheel(10000);
+      // 快速滑到底部时，短时间内的惯性余量全部被边缘缓冲吸收，不带走外侧栏。
+      await wheel(10000, settle: const Duration(milliseconds: 40));
       expect(inner.pixels, inner.maxScrollExtent);
       expect(outer.pixels, 0);
+      await wheel(100, settle: const Duration(milliseconds: 40));
+      await wheel(100, settle: const Duration(milliseconds: 40));
+      await wheel(100, settle: const Duration(milliseconds: 40));
+      expect(outer.pixels, 0);
+      await tester.pumpAndSettle();
       await tester.tap(last.hitTestable());
       expect(rec.calls.last, 'dock.insert:artist96');
+
+      // 停顿后若只是轻碰 1～2 格，仍会被缓冲挡住；继续滚才顺畅交接给外侧栏。
+      await tester.pump(const Duration(milliseconds: 1000));
+      await wheel(80);
+      expect(outer.pixels, 0);
+      await wheel(80);
+      expect(outer.pixels, 0);
       await wheel(80);
       expect(outer.pixels, 80);
-      await wheel(-10000);
+      // 交接后连续向下滚动保持直通，不再卡顿。
+      await wheel(80, settle: const Duration(milliseconds: 80));
+      expect(outer.pixels, 160);
+
+      // 反向滚回顶部时内部立即响应，触顶后的余量同样先被缓冲吸收。
+      await wheel(-10000, settle: const Duration(milliseconds: 40));
       expect(inner.pixels, 0);
-      expect(outer.pixels, 80);
+      expect(outer.pixels, 160);
+      await wheel(-100, settle: const Duration(milliseconds: 40));
+      await wheel(-100, settle: const Duration(milliseconds: 40));
+      expect(outer.pixels, 160);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1000));
       await wheel(-80);
+      expect(outer.pixels, 160);
+      await wheel(-80);
+      expect(outer.pixels, 160);
+      await wheel(-80);
+      expect(outer.pixels, 80);
+      await wheel(-80, settle: const Duration(milliseconds: 80));
       expect(outer.pixels, 0);
 
       tester.view.physicalSize = const Size(1000, 600);
@@ -326,6 +359,74 @@ void main() {
       expect(viewport, findsNothing);
       await tester.tap(find.text('全部 97'));
       expect(rec.calls.last, 'dock.filter:false:画师集 / 画师集');
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'active outer dock scrolling passes smoothly over an expanded group at edge',
+    (tester) async {
+      await pump(
+        tester,
+        BlocksDockViewData(
+          total: 117,
+          groups: [
+            _group('画师集 / 画师集', [
+              for (var i = 0; i < 97; i++) _block('artist$i'),
+            ]),
+            for (var i = 0; i < 20; i++) _group('角色 $i', [_block('oc$i')]),
+          ],
+        ),
+        height: 900,
+        dark: true,
+      );
+      await tester.tap(find.widgetWithText(TextButton, '展开剩余 85 个'));
+      await tester.pumpAndSettle();
+
+      final verticalScrolls = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      final outer = tester
+          .state<ScrollableState>(verticalScrolls.first)
+          .position;
+      final inner = tester
+          .state<ScrollableState>(verticalScrolls.last)
+          .position;
+      final viewport = find.byType(RawScrollbar);
+      final belowViewport = Offset(
+        tester.getCenter(viewport).dx,
+        tester.getRect(viewport).bottom + 60,
+      );
+
+      // 先在外侧栏区域向下滚动一段，再从外侧栏向上连续滚动，鼠标滑入停在顶部的展开分组时应直通不卡住。
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: belowViewport,
+          scrollDelta: const Offset(0, 240),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(outer.pixels, 240);
+      expect(inner.pixels, 0);
+
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: belowViewport,
+          scrollDelta: const Offset(0, -80),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(outer.pixels, 160);
+
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(viewport),
+          scrollDelta: const Offset(0, -80),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(outer.pixels, 80);
+      expect(inner.pixels, 0);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );

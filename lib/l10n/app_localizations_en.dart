@@ -3946,24 +3946,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_deleteFolderDescription =>
-      'Choose what to do with blocks inside this folder and its subfolders.';
+      'This folder and its subfolders will be deleted. Choose what happens to the blocks inside.';
 
   @override
-  String get promptBlockLibrary_moveContentsToRoot => 'Move contents to root';
+  String get promptBlockLibrary_moveContentsToRoot => 'Move blocks to the root';
 
   @override
   String get promptBlockLibrary_moveContentsToFolder =>
-      'Move contents to another folder';
+      'Move blocks to another folder';
 
   @override
   String get promptBlockLibrary_destinationFolder => 'Destination folder';
 
   @override
-  String get promptBlockLibrary_deleteContents => 'Delete contents';
+  String get promptBlockLibrary_deleteContents => 'Permanently delete blocks';
 
   @override
   String get promptBlockLibrary_deleteContentsWarning =>
-      'This also permanently deletes all blocks in the folder tree.';
+      'All blocks in this folder and its subfolders will be lost.';
+
+  @override
+  String get promptBlockLibrary_noDestinationFolders =>
+      'No other folders available';
+
+  @override
+  String get promptBlockLibrary_searchDestinationFolders =>
+      'Search by name or path…';
+
+  @override
+  String get promptBlockLibrary_noMatchingDestinationFolders =>
+      'No matching folders';
+
+  @override
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder =>
+      'Move blocks & delete';
+
+  @override
+  String get promptBlockLibrary_deleteFolderAndBlocks =>
+      'Delete folder and blocks';
 
   @override
   String get promptBlockLibrary_exportLibraryBackup => 'Export library backup…';
@@ -14373,6 +14393,122 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get channel_themeLevel0 => 'Backrooms Lv.0';
+
+  @override
+  String get channel_themeFogbound => 'Fogbound Beacon';
+
+  @override
+  String get channel_themeConservatory => 'Conservatory';
+
+  @override
+  String get channel_themeAnalog0333 => '03:33 Broadcast';
+
+  @override
+  String get channel_themeEldritchgaze => 'Eldritch Gaze';
+
+  @override
+  String get channel_themeLeviathanWall => 'Unseen Titan';
+
+  @override
+  String get channel_themeSearail => 'Sea Rail';
+
+  @override
+  String get channel_themeLanterndrift => 'Lantern Drift';
+
+  @override
+  String get channel_themeMoonmeadow => 'Giant Moon';
+
+  @override
+  String get channel_themeNuclearWinter => 'Nuclear Winter';
+
+  @override
+  String get channel_themeSubterraneanCistern => 'Cistern Hall';
+
+  @override
+  String get channel_themeBrutalistDam => 'Brutalist Dam';
+
+  @override
+  String get channel_themeOneillColony => 'O\'Neill Colony';
+
+  @override
+  String get channel_themeSunkenMegacity => 'Sunken City';
+
+  @override
+  String get channel_descLevel0 =>
+      'Damp yellow maze and buzzing fluorescent lamps. Move your cursor to aim the flashlight; click to trigger a power flicker.';
+
+  @override
+  String get channel_descFogbound =>
+      'A rotating warm lighthouse beam cuts through sea fog toward a listing wreck. Click to launch a crimson flare.';
+
+  @override
+  String get channel_descConservatory =>
+      'An overgrown Victorian glass dome filled with slanted golden sunbeams and drifting dust. Click to stir shimmering motes.';
+
+  @override
+  String get channel_descAnalog0333 =>
+      'Late-night 03:33 CRT test card bleeding into moonlit ridges and a red signal tower. Click to trigger a broadcast hijack.';
+
+  @override
+  String get channel_descEldritchgaze =>
+      'Deep within sunken R\'lyeh basalt gates, an ancient vertical pupil tracks your cursor. Click to trigger an eerie blink.';
+
+  @override
+  String get channel_descLeviathanWall =>
+      'Beyond an abyssal cliff tower, a colossal silhouette glides unseen through black water. Click to fire a sonar sweep.';
+
+  @override
+  String get channel_descSearail =>
+      'A retro sea train glides over mirror-flat dusk waters beneath towering clouds. Click to layer crystalline ripples.';
+
+  @override
+  String get channel_descLanterndrift =>
+      'Golden sky lanterns rise out of a misty rain-soaked ancient valley into starry night skies. Click to release new waves.';
+
+  @override
+  String get channel_descMoonmeadow =>
+      'A towering silver moon hangs over a lone hill and wind-swept grass sea. Click to send luminous moonlit gusts across the field.';
+
+  @override
+  String get channel_descNuclearWinter =>
+      'Ash-gray frost blankets ruined Brutalist blocks and distant cracked cooling towers. Click to whip up freezing gusts.';
+
+  @override
+  String get channel_descSubterraneanCistern =>
+      'Endless raw concrete pillars stand in black mirror water beneath cold skylights. Click to send ripples across the hall.';
+
+  @override
+  String get channel_descBrutalistDam =>
+      'From a high canyon overlook, white spillways roar down a monolithic concrete dam into deep gorge mist. Click to surge the gates.';
+
+  @override
+  String get channel_descOneillColony =>
+      'An inward-curving Island Three cylinder city bathed in crisp atmospheric sunlight. Move to gaze up at the central axis ring; click for sky waves.';
+
+  @override
+  String get channel_descSunkenMegacity =>
+      'Hi-bit 260p pixel 3D aerial view of a sunlit flooded brutalist megacity, waterfalls, and pine canopy. Click for a crepuscular sunbeam and rising white birds.';
+
+  @override
+  String get channel_groupWorlds => 'Live Worlds';
+
+  @override
+  String get channel_groupAscii => 'ASCII Art';
+
+  @override
+  String get channel_viewOverlook => 'View: Overlook (click for Zenith)';
+
+  @override
+  String get channel_viewZenith => 'View: Zenith Dome (click for Overlook)';
+
+  @override
+  String get channel_viewCruise => 'Mode: Aerial Cruise (click to Hover)';
+
+  @override
+  String get channel_viewHover => 'Mode: Hover Lock (click for Cruise)';
+
+  @override
   String get channel_themePelagic => 'Pelagic';
 
   @override
@@ -14412,7 +14548,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_subtitle =>
-      'Decorations on both sides as you scroll — drawn only outside your images';
+      'Full-window live backdrop — Shuffle draws one world per launch';
 
   @override
   String get channel_modeOff => 'Off';
@@ -14427,7 +14563,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channel_session => 'This time';
 
   @override
-  String get channel_reroll => 'Reshuffle';
+  String get channel_reroll => 'Next random';
 
   @override
   String get channel_offNote => 'When off, the current pixel pattern stays';

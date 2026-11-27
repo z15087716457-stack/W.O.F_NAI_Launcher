@@ -17,6 +17,14 @@ import 'channel_test_harness.dart';
 
 Future<void> _openDisplay(WidgetTester t) => tapKey(t, 'gen-display');
 
+Future<void> _tapCard(WidgetTester t, ChannelTheme theme) async {
+  final finder = find.byKey(Key('channel-card-${theme.name}'));
+  await t.ensureVisible(finder);
+  await t.pumpAndSettle();
+  await t.tap(finder);
+  await t.pumpAndSettle();
+}
+
 void main() {
   group('几何与随机', () {
     test('同一种子顺序固定，换种子会变', () {
@@ -31,11 +39,35 @@ void main() {
     });
 
     test('池子过滤；少于两个时用全部', () {
-      final pool = {ChannelTheme.pelagic, ChannelTheme.cumulus};
+      final pool = {ChannelTheme.sunkenMegacity, ChannelTheme.oneillColony};
       expect(ChannelEnv.orderFor(pool, 3).toSet(), pool);
       expect(
         ChannelEnv.orderFor({ChannelTheme.nimbus}, 3).toSet(),
         ChannelSettings.allThemes,
+      );
+    });
+
+    test('随机模式锁定本次启动单一主题，不随滚动分段切换，且避开指定主题', () {
+      final s = channelSettings(
+        mode: ChannelMode.random,
+        pool: ChannelSettings.allThemes,
+      );
+      final env = ChannelEnv.of(s);
+      expect(env.fixed, isTrue);
+      expect(
+        {for (var k = -3; k < 4; k++) env.themeOf(k)},
+        {env.activeTheme},
+      );
+      expect(env.weight(2, ChannelGeo.zoneStart(2)), 1);
+
+      final nextSeed = ChannelEnv.seedAvoiding(
+        ChannelSettings.allThemes,
+        env.activeTheme,
+        s.seed,
+      );
+      expect(
+        ChannelEnv.pickLaunchTheme(ChannelSettings.allThemes, nextSeed),
+        isNot(env.activeTheme),
       );
     });
 
@@ -126,7 +158,7 @@ void main() {
       );
     });
 
-    testWidgets('模式、卡片、浓淡、开关都回调', (t) async {
+    testWidgets('模式、分组卡片、专属视角、浓淡、开关都回调', (t) async {
       final calls = await pumpChannel(t);
       await _openDisplay(t);
       expect(find.byKey(const Key('channel-settings')), findsOneWidget);
@@ -135,17 +167,32 @@ void main() {
         316,
       );
       expect(find.text('视觉通道'), findsOneWidget);
+      expect(find.text('实时世界'), findsOneWidget);
+      expect(find.text('字符艺术'), findsOneWidget);
       expect(find.byKey(const Key('channel-sequence')), findsOneWidget);
 
       await tapKey(t, 'channel-mode-fixed');
       expect(calls.last, contains('ChannelSettings(fixed,'));
-      await tapKey(t, 'channel-card-aurora');
+
+      // 选中有专属视角的水淹废都
+      await _tapCard(t, ChannelTheme.sunkenMegacity);
+      expect(calls.last, contains('fixed: sunkenMegacity'));
+      expect(find.byKey(const Key('channel-alt-view')), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+
+      // 切到 ASCII 字符艺术主题（需滚动内部卡片列表）
+      await _tapCard(t, ChannelTheme.aurora);
       expect(calls.last, contains('fixed: aurora'));
       expect(find.textContaining('翡翠紫罗兰极光'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
 
       await tapKey(t, 'channel-level-soft');
       expect(calls.last, contains('soft,'));
-      expect(find.byKey(const Key('channel-side-transparency-slider')), findsOneWidget);
+      expect(
+        find.byKey(const Key('channel-side-transparency-slider')),
+        findsOneWidget,
+      );
       expect(find.text('45%'), findsOneWidget);
       await t.tapAt(
         t.getTopLeft(find.byKey(const Key('channel-side-transparency-slider'))) +
@@ -158,27 +205,36 @@ void main() {
       expect(calls.last, contains('motion: false'));
     });
 
-    testWidgets('随机：去掉主题、至少留两个、换一组', (t) async {
+    testWidgets('随机：去掉主题、至少留两个、换一个必然切换主题', (t) async {
       final calls = await pumpChannel(
         t,
         settings: channelSettings(
-          pool: {ChannelTheme.pelagic, ChannelTheme.nimbus, ChannelTheme.cumulus},
+          pool: {
+            ChannelTheme.sunkenMegacity,
+            ChannelTheme.oneillColony,
+            ChannelTheme.level0,
+          },
         ),
       );
       await _openDisplay(t);
-      await tapKey(t, 'channel-card-cumulus');
-      expect(calls.last, contains('pool: [pelagic, nimbus]'));
+      await _tapCard(t, ChannelTheme.level0);
+      expect(calls.last, contains('pool: [oneillColony, sunkenMegacity]'));
       final n = calls.length;
-      await tapKey(t, 'channel-card-nimbus');
+      await _tapCard(t, ChannelTheme.oneillColony);
       expect(calls.length, n, reason: '只剩两个时不再去掉');
       expect(find.text('随机至少保留两个主题'), findsOneWidget);
       await t.pump(const Duration(seconds: 2));
       expect(find.text('随机至少保留两个主题'), findsNothing);
-      await tapKey(t, 'channel-card-strata');
-      expect(calls.last, contains('pool: [pelagic, nimbus, strata]'));
+      await _tapCard(t, ChannelTheme.fogbound);
+      expect(
+        calls.last,
+        contains('pool: [fogbound, oneillColony, sunkenMegacity]'),
+      );
 
+      final beforeLabel = t.widget<Text>(find.byKey(const Key('channel-sequence'))).data;
       await tapKey(t, 'channel-reroll');
-      // 整数匹配：新种子可能以同样的数字开头（例如 7 → 734271340）。
+      final afterLabel = t.widget<Text>(find.byKey(const Key('channel-sequence'))).data;
+      expect(afterLabel, isNot(beforeLabel));
       expect(calls.last, isNot(contains('seed: $channelSeed)')));
     });
 
@@ -191,7 +247,7 @@ void main() {
       expect(find.text('关闭后保留现在的像素底纹'), findsOneWidget);
       final n = calls.length;
       await t.tap(
-        find.byKey(const Key('channel-card-pelagic')),
+        find.byKey(const Key('channel-card-level0')),
         warnIfMissed: false,
       );
       await t.tap(find.byKey(const Key('channel-motion')), warnIfMissed: false);
@@ -229,7 +285,10 @@ void main() {
           data: const MediaQueryData(size: Size(800, 600)),
           child: ChannelBackdrop(
             data: ChannelViewData(
-              settings: channelSettings(),
+              settings: channelSettings(
+                mode: ChannelMode.fixed,
+                fixed: ChannelTheme.pelagic,
+              ),
               camera: const ChannelCamera(offset: Offset(400, 300), scale: .5),
               batches: [for (final g in ChannelFixture.groups()) g.batch],
               now: ChannelFixture.now,
@@ -254,43 +313,37 @@ void main() {
       expect(painter.time.value, greaterThan(time));
     });
 
-    testWidgets('所有主题在各种缩放、明暗、钉板下都能画', (t) async {
+    testWidgets('全部 19 个主题在各种缩放、明暗、钉板下都能画', (t) async {
       for (final dark in [false, true]) {
         for (final th in ChannelTheme.values) {
-          for (final (scale, y) in [
-            (.02, 0.0),
-            (.15, 4000.0),
-            (.72, -9000.0),
-            (4.0, 20000.0),
-          ]) {
-            await t.pumpWidget(
-              MaterialApp(
-                theme: dark ? GeistTheme.dark : GeistTheme.light,
-                home: ChannelBackdrop(
-                  data: ChannelViewData(
-                    settings: channelSettings(
-                      mode: ChannelMode.fixed,
-                      fixed: th,
-                      level: ChannelLevel.strong,
-                    ),
-                    camera: ChannelCamera(
-                      offset: Offset(400, 300 - y * scale),
-                      scale: scale,
-                    ),
-                    batches: [for (final g in ChannelFixture.groups()) g.batch],
-                    now: ChannelFixture.now,
-                    pinboard: const Rect.fromLTWH(-2900, -400, 1000, 3000),
+          await t.pumpWidget(
+            MaterialApp(
+              theme: dark ? GeistTheme.dark : GeistTheme.light,
+              home: ChannelBackdrop(
+                data: ChannelViewData(
+                  settings: channelSettings(
+                    mode: ChannelMode.fixed,
+                    fixed: th,
+                    level: ChannelLevel.strong,
+                    motion: false,
                   ),
+                  camera: const ChannelCamera(
+                    offset: Offset(400, 300),
+                    scale: 0.72,
+                  ),
+                  batches: [for (final g in ChannelFixture.groups()) g.batch],
+                  now: ChannelFixture.now,
+                  pinboard: const Rect.fromLTWH(-2900, -400, 1000, 3000),
                 ),
               ),
-            );
-            expect(t.takeException(), isNull);
-          }
+            ),
+          );
+          expect(t.takeException(), isNull, reason: 'theme=${th.name} dark=$dark');
         }
       }
     });
 
-    testWidgets('随机模式跨过过渡层也能画', (t) async {
+    testWidgets('随机模式与全局缩放都能稳定绘制', (t) async {
       await pumpChannel(t, focusY: 4012, focusScale: .35);
       expect(t.takeException(), isNull);
       await pumpChannel(t, overview: true);

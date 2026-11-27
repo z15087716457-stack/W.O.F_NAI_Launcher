@@ -5,10 +5,6 @@ import 'package:flutter/painting.dart';
 import 'channel_contract.dart';
 
 /// 通道的几何与随机工具。
-///
-/// 装饰在“装饰坐标”里画：装饰坐标 = 世界坐标 ÷ [decorScale]。原型按每侧约 240px 留白设计；
-/// 真实生图页（左栏 420、历史 210）竖图默认聚焦时缩放约 0.72、每侧只剩约 160px，
-/// 所以整套装饰按 0.68 缩小，主带（图片边外 50–300 装饰单位）在默认聚焦时就看得见。
 abstract final class ChannelGeo {
   static const decorScale = 0.68;
 
@@ -20,7 +16,7 @@ abstract final class ChannelGeo {
   static const b1 = e + 360;
   static const b2 = e + 700;
 
-  /// 每段主题长度、过渡层长度（装饰单位；约合世界 6400 / 1770）。
+  /// 每段主题长度、过渡层长度（装饰单位；保留兼容旧几何换算）。
   static const zone = 9400.0;
   static const transition = 2600.0;
 
@@ -67,7 +63,7 @@ double modD(double a, double n) => ((a % n) + n) % n;
 const _m32 = 0xFFFFFFFF;
 int _imul(int a, int b) => (a * b) & _m32;
 
-/// FNV-1a + 末端混合（原型 `hash`）：数字取整后分高低 16 位喂进去，字符串逐字。
+/// FNV-1a + 末端混合：数字取整后分高低 16 位喂进去，字符串逐字。
 int channelHash(List<Object> parts) {
   var h = 0x811c9dc5;
   for (final p in parts) {
@@ -117,7 +113,10 @@ double vnoise(double x, double y, int s) {
   );
 }
 
-/// 本次会话的主题安排：哪一段是哪个主题、权重多少。
+/// 本次会话的主题安排：
+/// - 固定模式：始终使用 [ChannelSettings.fixed]；
+/// - 随机模式（v4）：每次启动从 [ChannelSettings.pool] 抽取**单一**主题贯穿本次会话，
+///   滚动画布不再中途切换，避免割裂感与过渡开销。
 class ChannelEnv {
   ChannelEnv._(this.order, {required this.fixed, required this.off});
 
@@ -125,9 +124,11 @@ class ChannelEnv {
     if (s.mode == ChannelMode.fixed) {
       return ChannelEnv._([s.fixed], fixed: true, off: false);
     }
+    final shuffled = orderFor(s.pool, s.seed);
+    // 随机模式锁定本次启动抽到的第一个主题，滚动全程保持一致
     return ChannelEnv._(
-      orderFor(s.pool, s.seed),
-      fixed: false,
+      shuffled,
+      fixed: true,
       off: s.mode == ChannelMode.off,
     );
   }
@@ -140,7 +141,10 @@ class ChannelEnv {
   final bool fixed;
   final bool off;
 
-  ChannelTheme themeOf(int k) => order[modI(k, order.length)];
+  /// 本次会话当前生效的单一主题。
+  ChannelTheme get activeTheme => order.first;
+
+  ChannelTheme themeOf(int k) => fixed ? order.first : order[modI(k, order.length)];
   double weight(int k, double y) => fixed ? 1 : ChannelGeo.zoneWeight(k, y);
 
   /// 种子洗牌（Fisher–Yates），按卡片顺序过滤后的池子；池子少于 2 个时用全部。
@@ -159,8 +163,39 @@ class ChannelEnv {
     return ids;
   }
 
-  /// 从世界 y 所在段起往下的主题顺序（设置里“本次”用）。
+  /// 本次启动随机抽取的主题。
+  static ChannelTheme pickLaunchTheme(Set<ChannelTheme> pool, int seed) =>
+      orderFor(pool, seed).first;
+
+  /// 寻找一个与 [avoid] 不同的随机种子（若 [prefer] 非空且池内有交集，则优先落在该集合内）。
+  /// 保证每次启动或点击“换一个”都能真正切换到不同的主题。
+  static int seedAvoiding(
+    Set<ChannelTheme> pool,
+    ChannelTheme? avoid,
+    int baseSeed, {
+    Set<ChannelTheme>? prefer,
+  }) {
+    final effectivePool = pool.length >= 2 ? pool : ChannelSettings.allThemes;
+    final hasPreferred =
+        prefer != null &&
+        effectivePool.any((t) => prefer.contains(t) && t != avoid);
+    for (var step = 0; step < 96; step++) {
+      final candidateSeed = (baseSeed + step * 7919) & 0x7FFFFFFF;
+      final picked = pickLaunchTheme(effectivePool, candidateSeed);
+      if (avoid != null && picked == avoid && effectivePool.length >= 2) {
+        continue;
+      }
+      if (hasPreferred && !prefer.contains(picked)) {
+        continue;
+      }
+      return candidateSeed;
+    }
+    return baseSeed;
+  }
+
+  /// 保留历史接口：固定/单景随机时返回当前生效主题。
   List<ChannelTheme> sequenceFrom(double worldY, int count) {
+    if (fixed) return [activeTheme];
     final k0 = ChannelGeo.zoneOf(worldY / ChannelGeo.decorScale);
     return [for (var i = 0; i < count; i++) themeOf(k0 + i)];
   }

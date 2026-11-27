@@ -9,6 +9,7 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/presentation/providers/canvas_channel_provider.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
 
 import '../../helpers/app_logger_test_isolation.dart';
 import 'krita/agent_bridge_draft_test.dart' show MemoryDraftSettings;
@@ -56,12 +57,13 @@ void main() {
           .read(canvasChannelNotifierProvider)
           .copyWith(
             mode: ChannelMode.fixed,
-            fixed: ChannelTheme.cumulus,
-            pool: {ChannelTheme.cumulus, ChannelTheme.nimbus},
+            fixed: ChannelTheme.sunkenMegacity,
+            pool: {ChannelTheme.sunkenMegacity, ChannelTheme.oneillColony},
             level: ChannelLevel.standard,
             sideTransparency: 0.25,
             ruler: false,
             motion: false,
+            altView: true,
             seed: 999,
           );
       await first.read(canvasChannelNotifierProvider.notifier).set(value);
@@ -69,8 +71,9 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 3);
+      expect(saved['version'], 4);
       expect(saved['sideTransparency'], 0.25);
+      expect(saved['altView'], isTrue);
       expect(saved.containsKey('seed'), isFalse);
       expect(box.get('unrelated'), 'preserved');
       first.dispose();
@@ -91,12 +94,54 @@ void main() {
     },
   );
 
+  test(
+    'launch-once random persists lastRandomTheme and avoids repeating next launch',
+    () async {
+      final storage = MemoryDraftSettings();
+      const pool = {ChannelTheme.oneillColony, ChannelTheme.sunkenMegacity};
+      final first = _container(storage, 42);
+      addTearDown(first.dispose);
+      await first
+          .read(canvasChannelNotifierProvider.notifier)
+          .set(
+            const ChannelSettings(
+              mode: ChannelMode.random,
+              pool: pool,
+              seed: 42,
+            ),
+          );
+      final firstActive = ChannelEnv.of(
+        first.read(canvasChannelNotifierProvider),
+      ).activeTheme;
+      expect(pool, contains(firstActive));
+
+      // Next launch with the exact same base seed must still pick the OTHER theme!
+      final second = _container(storage, 42);
+      addTearDown(second.dispose);
+      final secondSettings = second.read(canvasChannelNotifierProvider);
+      final secondActive = ChannelEnv.of(secondSettings).activeTheme;
+      expect(pool, contains(secondActive));
+      expect(secondActive, isNot(firstActive));
+
+      // rememberActiveRandomTheme persists the new draw so the 3rd launch alternates again
+      await second
+          .read(canvasChannelNotifierProvider.notifier)
+          .rememberActiveRandomTheme();
+      final third = _container(storage, 42);
+      addTearDown(third.dispose);
+      final thirdActive = ChannelEnv.of(
+        third.read(canvasChannelNotifierProvider),
+      ).activeTheme;
+      expect(thirdActive, firstActive);
+    },
+  );
+
   for (final raw in <Object?>[
     null,
     'broken-json',
     '[]',
     jsonEncode({
-      'version': 3,
+      'version': 4,
       'mode': 'future',
       'fixed': 9,
       'pool': ['pelagic', 'pelagic', 'removed'],
@@ -104,6 +149,7 @@ void main() {
       'sideTransparency': 'opaque',
       'ruler': 3,
       'motion': 'false',
+      'altView': 'yes',
       'seed': 99,
     }),
   ]) {
@@ -119,7 +165,7 @@ void main() {
     });
   }
 
-  test('v1 and v2 vector settings migrate cleanly to v3 ASCII themes', () {
+  test('v1, v2 and v3 settings migrate cleanly to v4 with 14 new worlds', () {
     final storage = MemoryDraftSettings();
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 1,
@@ -165,23 +211,28 @@ void main() {
       ),
     );
 
+    // v3 → v4 keeps user's fixed & selected ASCII themes, adds all 14 new GPU worlds to pool,
+    // and prefers drawing a brand-new GPU world on the first v4 upgrade launch!
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 3,
+      'mode': 'random',
       'fixed': 'singularity',
       'pool': ['pelagic', 'singularity', 'strata'],
       'level': 'standard',
     });
     final v3 = _container(storage, 9);
     addTearDown(v3.dispose);
-    expect(
-      v3.read(canvasChannelNotifierProvider),
-      const ChannelSettings(
-        fixed: ChannelTheme.aurora,
-        pool: {ChannelTheme.pelagic, ChannelTheme.aurora, ChannelTheme.strata},
-        level: ChannelLevel.standard,
-        seed: 9,
-      ),
-    );
+    final migrated = v3.read(canvasChannelNotifierProvider);
+    expect(migrated.mode, ChannelMode.random);
+    expect(migrated.fixed, ChannelTheme.aurora);
+    expect(migrated.level, ChannelLevel.standard);
+    expect(migrated.pool, {
+      ...ChannelSettings.shaderWorlds,
+      ChannelTheme.pelagic,
+      ChannelTheme.aurora,
+      ChannelTheme.strata,
+    });
+    expect(ChannelEnv.of(migrated).activeTheme.isShaderWorld, isTrue);
   });
 
   test(
@@ -194,7 +245,11 @@ void main() {
       final a = notifier.set(const ChannelSettings(mode: ChannelMode.off));
       final b = notifier.set(const ChannelSettings(level: ChannelLevel.soft));
       final c = notifier.set(
-        const ChannelSettings(fixed: ChannelTheme.pelagic, seed: 77),
+        const ChannelSettings(
+          mode: ChannelMode.fixed,
+          fixed: ChannelTheme.pelagic,
+          seed: 77,
+        ),
       );
       await Future<void>.delayed(Duration.zero);
       expect(storage.calls, 1);
@@ -206,7 +261,11 @@ void main() {
       addTearDown(restored.dispose);
       expect(
         restored.read(canvasChannelNotifierProvider),
-        const ChannelSettings(fixed: ChannelTheme.pelagic, seed: 2),
+        const ChannelSettings(
+          mode: ChannelMode.fixed,
+          fixed: ChannelTheme.pelagic,
+          seed: 2,
+        ),
       );
     },
   );

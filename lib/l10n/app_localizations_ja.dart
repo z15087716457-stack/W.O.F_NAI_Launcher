@@ -3841,23 +3841,39 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_deleteFolderDescription =>
-      'このフォルダーとサブフォルダー内のブロックをどうするか選択してください。';
+      'このフォルダーとサブフォルダーは削除されます。中にあるブロックの扱いを選んでください。';
 
   @override
-  String get promptBlockLibrary_moveContentsToRoot => '内容をルートへ移動';
+  String get promptBlockLibrary_moveContentsToRoot => 'ブロックをルートに移動';
 
   @override
-  String get promptBlockLibrary_moveContentsToFolder => '内容を別のフォルダーへ移動';
+  String get promptBlockLibrary_moveContentsToFolder => 'ブロックを別のフォルダーに移動';
 
   @override
   String get promptBlockLibrary_destinationFolder => '移動先フォルダー';
 
   @override
-  String get promptBlockLibrary_deleteContents => '内容を削除';
+  String get promptBlockLibrary_deleteContents => 'ブロックを完全に削除';
 
   @override
   String get promptBlockLibrary_deleteContentsWarning =>
-      'フォルダー内のすべてのブロックも完全に削除されます。';
+      'このフォルダーとサブフォルダー内のブロックは復元できません。';
+
+  @override
+  String get promptBlockLibrary_noDestinationFolders => '移動先にできる他のフォルダーがありません';
+
+  @override
+  String get promptBlockLibrary_searchDestinationFolders => '名前やパスで検索…';
+
+  @override
+  String get promptBlockLibrary_noMatchingDestinationFolders =>
+      '一致するフォルダーがありません';
+
+  @override
+  String get promptBlockLibrary_moveBlocksAndDeleteFolder => '移動してフォルダーを削除';
+
+  @override
+  String get promptBlockLibrary_deleteFolderAndBlocks => 'フォルダーとブロックを削除';
 
   @override
   String get promptBlockLibrary_exportLibraryBackup => 'ライブラリをバックアップ…';
@@ -13953,6 +13969,122 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get channel_themeLevel0 => 'バックルーム';
+
+  @override
+  String get channel_themeFogbound => '霧海の灯台';
+
+  @override
+  String get channel_themeConservatory => '静滞の温室';
+
+  @override
+  String get channel_themeAnalog0333 => '03:33 放送';
+
+  @override
+  String get channel_themeEldritchgaze => 'クトゥルフの凝視';
+
+  @override
+  String get channel_themeLeviathanWall => '霧中の巨獣';
+
+  @override
+  String get channel_themeSearail => '海上鉄道';
+
+  @override
+  String get channel_themeLanterndrift => '浮灯の古城';
+
+  @override
+  String get channel_themeMoonmeadow => '巨月の草原';
+
+  @override
+  String get channel_themeNuclearWinter => '核冬の荒野';
+
+  @override
+  String get channel_themeSubterraneanCistern => '地下貯水巨庁';
+
+  @override
+  String get channel_themeBrutalistDam => '巨構ダム';
+
+  @override
+  String get channel_themeOneillColony => 'オニール円筒';
+
+  @override
+  String get channel_themeSunkenMegacity => '水没廃都';
+
+  @override
+  String get channel_descLevel0 =>
+      '湿った黄色い壁紙の迷宮と唸る蛍光灯。カーソルで懐中電灯を照らし、クリックで停電点滅を起こします。';
+
+  @override
+  String get channel_descFogbound =>
+      '濃霧の荒海を巡る灯台の光が座礁した巨船を照らし出します。クリックで紅の信号弾を打ち上げます。';
+
+  @override
+  String get channel_descConservatory =>
+      '朽ちたヴィクトリア朝のガラス温室に斜陽と塵が舞います。クリックで黄金の微光を舞い上げます。';
+
+  @override
+  String get channel_descAnalog0333 =>
+      '深夜 03:33 の停波テストパターンに月夜の山稜と赤い電波塔が滲み出します。クリックで電波ジャックを発生させます。';
+
+  @override
+  String get channel_descEldritchgaze =>
+      '沈めるルルイエの玄武岩門の奥で古神の縦瞳が視線を追います。クリックで不気味な瞬きと歪みを引き起こします。';
+
+  @override
+  String get channel_descLeviathanWall =>
+      '断崖の鉄塔の外、暗黒の深海を全貌の見えない巨影が滑ります。クリックで低周波ソナーを放ちます。';
+
+  @override
+  String get channel_descSearail =>
+      '夕暮れの鏡面浅海をレトロな海原電車が水しぶきと共に駆けます。クリックで幾重もの波紋を広げます。';
+
+  @override
+  String get channel_descLanterndrift =>
+      '雨夜の古城の谷から無数の金色の天燈が星空へ昇ります。クリックで新たな灯りの波を放ちます。';
+
+  @override
+  String get channel_descMoonmeadow =>
+      '地平線に巨大な銀月が懸かり、孤樹の丘と草原が銀波のように揺れます。クリックで月光の風と蛍を呼びます。';
+
+  @override
+  String get channel_descNuclearWinter =>
+      '鉛色の雪に覆われた廃都と冷却塔の赤い灯火。クリックで凍灰の吹雪を巻き起こします。';
+
+  @override
+  String get channel_descSubterraneanCistern =>
+      '果てしないコンクリート巨柱が黒鏡の浅水に映り、天窓から冷光が注ぎます。クリックで静かな波紋が広がります。';
+
+  @override
+  String get channel_descBrutalistDam =>
+      '高峡の展望台から見上げる巨大コンクリートダムと轟く放水。クリックで放流パルスと赤色航空灯を揺らします。';
+
+  @override
+  String get channel_descOneillColony =>
+      '内壁に広がる円筒都市と清澄な大気遠近。マウスで中央軸リングを見上げ、クリックで高空の光の波を呼びます。';
+
+  @override
+  String get channel_descSunkenMegacity =>
+      '260p 精細ピクセル 3D で俯瞰する水没ブルータリズム巨都と滝・森。クリックで雲間の陽光と舞い上がる白鳥を呼びます。';
+
+  @override
+  String get channel_groupWorlds => 'リアルタイム世界';
+
+  @override
+  String get channel_groupAscii => 'ASCII アート';
+
+  @override
+  String get channel_viewOverlook => '視点：展望台（クリックで天頂へ）';
+
+  @override
+  String get channel_viewZenith => '視点：天頂ドーム（クリックで展望台へ）';
+
+  @override
+  String get channel_viewCruise => 'モード：空撮クルーズ（クリックで固定）';
+
+  @override
+  String get channel_viewHover => 'モード：ホバー固定（クリックで巡航）';
+
+  @override
   String get channel_themePelagic => '深海浮遊';
 
   @override
@@ -13988,7 +14120,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_title => 'ビジュアルチャンネル';
 
   @override
-  String get channel_subtitle => 'スクロールすると両側に現れる装飾。画像の外側だけに描かれます';
+  String get channel_subtitle => 'ウィンドウ全体のリアルタイム背景。ランダム時は起動ごとに 1 つ抽選';
 
   @override
   String get channel_modeOff => 'オフ';
@@ -14003,7 +14135,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_session => '今回';
 
   @override
-  String get channel_reroll => '入れ替え';
+  String get channel_reroll => '別の世界';
 
   @override
   String get channel_offNote => 'オフにすると今のピクセル模様のままです';

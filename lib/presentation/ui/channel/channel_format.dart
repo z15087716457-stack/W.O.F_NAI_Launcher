@@ -7,6 +7,20 @@ abstract final class ChannelFormat {
   static String name(BuildContext context, ChannelTheme t) {
     final l = context.l10n;
     return switch (t) {
+      ChannelTheme.level0 => l.channel_themeLevel0,
+      ChannelTheme.fogbound => l.channel_themeFogbound,
+      ChannelTheme.conservatory => l.channel_themeConservatory,
+      ChannelTheme.analog0333 => l.channel_themeAnalog0333,
+      ChannelTheme.eldritchgaze => l.channel_themeEldritchgaze,
+      ChannelTheme.leviathanWall => l.channel_themeLeviathanWall,
+      ChannelTheme.searail => l.channel_themeSearail,
+      ChannelTheme.lanterndrift => l.channel_themeLanterndrift,
+      ChannelTheme.moonmeadow => l.channel_themeMoonmeadow,
+      ChannelTheme.nuclearWinter => l.channel_themeNuclearWinter,
+      ChannelTheme.subterraneanCistern => l.channel_themeSubterraneanCistern,
+      ChannelTheme.brutalistDam => l.channel_themeBrutalistDam,
+      ChannelTheme.oneillColony => l.channel_themeOneillColony,
+      ChannelTheme.sunkenMegacity => l.channel_themeSunkenMegacity,
       ChannelTheme.pelagic => l.channel_themePelagic,
       ChannelTheme.nimbus => l.channel_themeNimbus,
       ChannelTheme.cumulus => l.channel_themeCumulus,
@@ -23,11 +37,41 @@ abstract final class ChannelFormat {
   static String description(BuildContext context, ChannelTheme t) {
     final l = context.l10n;
     return switch (t) {
+      ChannelTheme.level0 => l.channel_descLevel0,
+      ChannelTheme.fogbound => l.channel_descFogbound,
+      ChannelTheme.conservatory => l.channel_descConservatory,
+      ChannelTheme.analog0333 => l.channel_descAnalog0333,
+      ChannelTheme.eldritchgaze => l.channel_descEldritchgaze,
+      ChannelTheme.leviathanWall => l.channel_descLeviathanWall,
+      ChannelTheme.searail => l.channel_descSearail,
+      ChannelTheme.lanterndrift => l.channel_descLanterndrift,
+      ChannelTheme.moonmeadow => l.channel_descMoonmeadow,
+      ChannelTheme.nuclearWinter => l.channel_descNuclearWinter,
+      ChannelTheme.subterraneanCistern => l.channel_descSubterraneanCistern,
+      ChannelTheme.brutalistDam => l.channel_descBrutalistDam,
+      ChannelTheme.oneillColony => l.channel_descOneillColony,
+      ChannelTheme.sunkenMegacity => l.channel_descSunkenMegacity,
       ChannelTheme.pelagic => l.channel_descPelagic,
       ChannelTheme.nimbus => l.channel_descNimbus,
       ChannelTheme.cumulus => l.channel_descCumulus,
       ChannelTheme.aurora => l.channel_descAurora,
       ChannelTheme.strata => l.channel_descStrata,
+    };
+  }
+
+  /// 专属双视角/模式文案（奥尼尔殖民地 / 水淹废都）。
+  static String? altViewLabel(
+    BuildContext context,
+    ChannelTheme t, {
+    required bool altView,
+  }) {
+    final l = context.l10n;
+    return switch (t) {
+      ChannelTheme.oneillColony =>
+        altView ? l.channel_viewZenith : l.channel_viewOverlook,
+      ChannelTheme.sunkenMegacity =>
+        altView ? l.channel_viewHover : l.channel_viewCruise,
+      _ => null,
     };
   }
 

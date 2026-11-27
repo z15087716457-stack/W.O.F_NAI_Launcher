@@ -422,9 +422,13 @@ class BlocksActions {
     final decision = await PromptBlockFolderDeleteDialog.show(
       context: context,
       folder: folder,
-      destinationFolders: library.folders
-          .where((f) => f.id != id && !descendants.contains(f.id))
-          .toList(),
+      destinationPaths: {
+        for (final destination in library.folders)
+          if (destination.id != id && !descendants.contains(destination.id))
+            destination.id: destination.name.isEmpty
+                ? context.l10n.promptBlockLibrary_unnamedFolder
+                : library.folderPath(destination.id),
+      },
     );
     if (decision == null || (!alive() || !context.mounted)) return;
     await run(

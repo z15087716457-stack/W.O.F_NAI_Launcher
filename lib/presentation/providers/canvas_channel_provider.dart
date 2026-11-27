@@ -7,6 +7,7 @@ import '../../core/constants/storage_keys.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../ui/channel/channel_contract.dart';
+import '../ui/channel/channel_geometry.dart';
 
 /// One seed per provider scope/process, independent of page mount/unmount.
 final canvasChannelSeedProvider = Provider<int>(
@@ -20,34 +21,58 @@ final canvasChannelNotifierProvider =
 
 class CanvasChannelNotifier extends Notifier<ChannelSettings> {
   Future<void> _writes = Future.value();
+  ChannelTheme? _lastPersistedRandomTheme;
 
   @override
   ChannelSettings build() {
-    final seed = ref.read(canvasChannelSeedProvider);
+    final baseSeed = ref.read(canvasChannelSeedProvider);
     try {
       final raw = ref
           .read(localStorageServiceProvider)
           .getSetting<Object>(StorageKeys.canvasChannelPreferences);
       final value = raw is String ? jsonDecode(raw) : raw;
-      if (value is! Map) return ChannelSettings(seed: seed);
+      if (value is! Map) {
+        _lastPersistedRandomTheme = null;
+        return ChannelSettings(seed: baseSeed);
+      }
       final storedVersion = value['version'];
-      final isLegacy = storedVersion is! int || storedVersion < _version;
+      final ver = storedVersion is int ? storedVersion : 0;
 
       final ChannelTheme fixed;
       final Set<ChannelTheme> pool;
       final ChannelLevel level;
 
-      if (isLegacy) {
-        // v1 / v2 旧矢量主题平滑迁移到 v3 新 5 套字符艺术主题
+      if (ver < 3) {
+        // v1 / v2 旧矢量主题平滑迁移到 v4（固定主题映射到最接近的新主题，池子开启全 19 景）
         fixed = _migrateLegacyTheme(value['fixed']);
         pool = ChannelSettings.allThemes;
         final storedLevel = value['level'];
-        // 若用户显式调过「淡」则保留；旧默认「标准」或缺失值平滑升级为新默认「浓」
         level = storedLevel == ChannelLevel.soft.name
             ? ChannelLevel.soft
             : ChannelLevel.strong;
-      } else {
+      } else if (ver == 3) {
+        // v3 → v4 平滑升级：保留用户既有固定主题与已选 ASCII 主题，同时将 14 景新实时世界自动纳入随机池
         fixed = _parseTheme(value['fixed']) ?? ChannelTheme.pelagic;
+        final parsedAscii = <ChannelTheme>{};
+        if (value['pool'] is List) {
+          for (final item in value['pool'] as List) {
+            final parsed = _parseTheme(item);
+            if (parsed != null) parsedAscii.add(parsed);
+          }
+        }
+        pool = Set.unmodifiable({
+          ...ChannelSettings.shaderWorlds,
+          ...(parsedAscii.length >= 2
+              ? parsedAscii
+              : ChannelSettings.asciiThemes),
+        });
+        level = _named(
+          ChannelLevel.values,
+          value['level'],
+          ChannelLevel.strong,
+        );
+      } else {
+        fixed = _parseTheme(value['fixed']) ?? ChannelTheme.sunkenMegacity;
         final parsedPool = <ChannelTheme>{};
         if (value['pool'] is List) {
           for (final item in value['pool'] as List) {
@@ -70,15 +95,32 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
           ? (rawSide.toDouble().clamp(0.0, 1.0) * 100).round() / 100.0
           : ChannelSettings.defaultSideTransparency;
 
+      final mode = _named(ChannelMode.values, value['mode'], ChannelMode.random);
+      final lastRandom = _parseTheme(value['lastRandomTheme']);
+      _lastPersistedRandomTheme = lastRandom;
+
+      // 每次启动抽取时自动避开上次启动抽到的主题；从旧版首次升级至 v4 时优先展示 14 景新实时世界
+      final effectiveSeed = mode == ChannelMode.random
+          ? ChannelEnv.seedAvoiding(
+              pool,
+              lastRandom,
+              baseSeed,
+              prefer: ver < _version && lastRandom == null
+                  ? ChannelSettings.shaderWorlds
+                  : null,
+            )
+          : baseSeed;
+
       return ChannelSettings(
-        mode: _named(ChannelMode.values, value['mode'], ChannelMode.random),
+        mode: mode,
         fixed: fixed,
         pool: pool,
         level: level,
         sideTransparency: sideTransparency,
         ruler: value['ruler'] is bool ? value['ruler'] as bool : true,
         motion: value['motion'] is bool ? value['motion'] as bool : true,
-        seed: seed,
+        altView: value['altView'] is bool ? value['altView'] as bool : false,
+        seed: effectiveSeed,
       );
     } catch (error, stack) {
       AppLogger.e(
@@ -87,8 +129,18 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
         stack,
         'CanvasChannel',
       );
-      return ChannelSettings(seed: seed);
+      _lastPersistedRandomTheme = null;
+      return ChannelSettings(seed: baseSeed);
     }
+  }
+
+  /// 在生图页挂载后记录本次启动随机抽到的主题，保证下次重启自动避开连续重复。
+  Future<void> rememberActiveRandomTheme() {
+    final current = state;
+    if (current.mode != ChannelMode.random) return Future.value();
+    final active = ChannelEnv.of(current).activeTheme;
+    if (_lastPersistedRandomTheme == active) return Future.value();
+    return _persist(current, lastRandomTheme: active);
   }
 
   /// State changes synchronously; serial writes preserve the latest UI choice.
@@ -102,6 +154,17 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
           (value.sideTransparency.clamp(0.0, 1.0) * 100).round() / 100.0,
     );
     state = next;
+    final lastRandom = next.mode == ChannelMode.random
+        ? ChannelEnv.of(next).activeTheme
+        : _lastPersistedRandomTheme;
+    return _persist(next, lastRandomTheme: lastRandom);
+  }
+
+  Future<void> _persist(
+    ChannelSettings next, {
+    required ChannelTheme? lastRandomTheme,
+  }) {
+    _lastPersistedRandomTheme = lastRandomTheme;
     final payload = jsonEncode({
       'version': _version,
       'mode': next.mode.name,
@@ -114,6 +177,8 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
       'sideTransparency': next.sideTransparency,
       'ruler': next.ruler,
       'motion': next.motion,
+      'altView': next.altView,
+      if (lastRandomTheme != null) 'lastRandomTheme': lastRandomTheme.name,
     });
     final storage = ref.read(localStorageServiceProvider);
     return _writes = _writes.then((_) async {
@@ -131,9 +196,24 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
   }
 }
 
-const _version = 3;
+const _version = 4;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
+  'level0' => ChannelTheme.level0,
+  'fogbound' => ChannelTheme.fogbound,
+  'conservatory' => ChannelTheme.conservatory,
+  'analog0333' => ChannelTheme.analog0333,
+  'eldritchgaze' => ChannelTheme.eldritchgaze,
+  'leviathanWall' || 'leviathan_wall' => ChannelTheme.leviathanWall,
+  'searail' => ChannelTheme.searail,
+  'lanterndrift' => ChannelTheme.lanterndrift,
+  'moonmeadow' => ChannelTheme.moonmeadow,
+  'nuclearWinter' || 'nuclear_winter' => ChannelTheme.nuclearWinter,
+  'subterraneanCistern' ||
+  'subterranean_cistern' => ChannelTheme.subterraneanCistern,
+  'brutalistDam' || 'brutalist_dam' => ChannelTheme.brutalistDam,
+  'oneillColony' || 'oneill_colony' => ChannelTheme.oneillColony,
+  'sunkenMegacity' || 'sunken_megacity' => ChannelTheme.sunkenMegacity,
   'pelagic' => ChannelTheme.pelagic,
   'nimbus' => ChannelTheme.nimbus,
   'cumulus' => ChannelTheme.cumulus,
@@ -149,7 +229,7 @@ ChannelTheme _migrateLegacyTheme(Object? raw) => switch (raw) {
     ChannelTheme.cumulus,
   'aurora' || 'singularity' || 'stars' || 'luna' => ChannelTheme.aurora,
   'strata' => ChannelTheme.strata,
-  _ => ChannelTheme.pelagic,
+  _ => ChannelTheme.sunkenMegacity,
 };
 
 T _named<T extends Enum>(List<T> values, Object? name, T fallback) =>
