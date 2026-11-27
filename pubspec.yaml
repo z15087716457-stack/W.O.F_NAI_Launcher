@@ -165,6 +165,7 @@ flutter:
     - assets/local_upscale/models/
     - assets/local_upscale/seedvr2/
     - assets/images/
+    - assets/channel_thumbs/
     - assets/icons/
     - assets/icons/providers/
     - assets/licenses/

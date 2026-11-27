@@ -36,21 +36,35 @@ float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = hash12(i);
-  float b = hash12(i + vec2(1.0, 0.0));
-  float c = hash12(i + vec2(0.0, 1.0));
-  float d = hash12(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  vec4 v = vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1
+         + vec4(i.y, i.y, i.y + 1.0, i.y + 1.0) * 311.7;
+  vec4 h = fract(sin(v) * 43758.5453);
+  vec2 m = mix(h.xz, h.yw, f.x);
+  return mix(m.x, m.y, f.y);
+}
+
+float fbm2(vec2 p) {
+  float s = 0.0;
+  float a = 0.65;
+  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 2; i++) {
+    if (uRes.x < 0.0) break;
+    s += a * vnoise(p);
+    p = m * p * 2.03 + vec2(9.7, 5.3);
+    a = 0.35;
+  }
+  return s;
 }
 
 float fbm(vec2 p) {
   float s = 0.0;
-  float a = 0.52;
+  float a = 0.56;
   mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 3; i++) {
+    if (uRes.x < 0.0) break;
     s += a * vnoise(p);
     p = m * p * 2.03 + vec2(9.7, 5.3);
-    a *= 0.50;
+    a *= 0.48;
   }
   return s;
 }
@@ -67,16 +81,14 @@ float canalHalfWidth(float z) {
 }
 
 // Monumental Top-Right Angled White Ribbed Brutalist Sloped Megastructure Wall
-float megaWallHeight(vec2 xz, out float ribTop, out float tierBand) {
+float megaWallHeight(vec2 xz, out float ribTop, out float tierBand, out vec3 estN) {
   float d = 0.58 * xz.x + 0.45 * xz.y - 14.2;
   float u = -0.45 * xz.x + 0.58 * xz.y;
 
-  // Bold architectural buttress ribs climbing cleanly from city floor
   float ribP = fract(u * 0.48);
   float rib = smoothstep(0.10, 0.22, ribP) * smoothstep(0.90, 0.78, ribP);
   float subFin = smoothstep(0.43, 0.48, ribP) * smoothstep(0.57, 0.52, ribP) * 0.22;
 
-  // Stepped concrete expansion terraces running across the colossal ramp
   float tP = fract(d * 0.28);
   float stepLip = smoothstep(0.0, 0.09, tP) * smoothstep(1.0, 0.88, tP);
 
@@ -84,21 +96,31 @@ float megaWallHeight(vec2 xz, out float ribTop, out float tierBand) {
   ribTop = clamp((rib + subFin) * footRamp, 0.0, 1.0);
   tierBand = stepLip;
 
+  // Analytical surface normal from ramp slope + rib bevel (zero finite-difference calls!)
+  float ribSlope = (smoothstep(0.10, 0.22, ribP) - smoothstep(0.78, 0.90, ribP)) * 1.15;
+  float dhdd = 1.18;
+  float dhdu = (ribP < 0.5 ? ribSlope : -ribSlope) * footRamp;
+  float hx = dhdd * 0.58 - dhdu * 0.45;
+  float hz = dhdd * 0.45 + dhdu * 0.58;
+  estN = normalize(vec3(-hx, 1.0, -hz));
+
   if (d <= 0.0) return -1.0;
   return max(0.0, d * 1.18 + (rib * 0.92 + subFin * 0.28) * footRamp - (1.0 - stepLip) * 0.26 * footRamp);
 }
 
 // Wild, Sprawling, Deep Pine-Emerald Overgrown Forest Canopy (bold crowns for pixel clarity!)
-float foliageHeight(vec2 xz, out float crownLit) {
+float foliageHeight(vec2 xz, out float crownLit, out vec3 estN) {
   float cx = canalCenter(xz.y);
   float cw = canalHalfWidth(xz.y);
   float dx = xz.x - cx;
   float adx = abs(dx);
 
-  if (0.58 * xz.x + 0.45 * xz.y - 13.6 > 0.0 || xz.y > 21.5) { crownLit = 0.0; return -1.0; }
-  if (abs(xz.y - 11.4) < 1.20 && adx < cw + 1.2) { crownLit = 0.0; return -1.0; }
+  crownLit = 0.0;
+  estN = vec3(0.0, 1.0, 0.0);
+  if (0.58 * xz.x + 0.45 * xz.y - 13.6 > 0.0 || xz.y > 21.5) return -1.0;
+  if (abs(xz.y - 11.4) < 1.20 && adx < cw + 1.2) return -1.0;
 
-  vec2 wOff = vec2(fbm(xz * 0.22 + vec2(2.1, 5.4)) - 0.5, fbm(xz * 0.22 + vec2(8.3, 1.7)) - 0.5) * 3.8;
+  vec2 wOff = vec2(vnoise(xz * 0.22 + vec2(2.1, 5.4)) - 0.5, vnoise(xz * 0.22 + vec2(8.3, 1.7)) - 0.5) * 3.8;
   vec2 wxz = xz + wOff;
   float wdx = wxz.x - canalCenter(wxz.y);
   float wcw = canalHalfWidth(wxz.y);
@@ -109,7 +131,7 @@ float foliageHeight(vec2 xz, out float crownLit) {
                   * smoothstep(-13.5, -6.5, wxz.y) * smoothstep(6.2, 0.2, wxz.y);
   float upperLeft = smoothstep(wcw - 0.5, wcw + 0.8, -wdx) * smoothstep(10.5, 5.5, -wdx)
                   * smoothstep(13.0, 16.5, wxz.y) * smoothstep(22.0, 18.0, wxz.y) * 0.82;
-  float wildPockets = smoothstep(0.50, 0.78, fbm(xz * 0.18 + vec2(6.4, 3.2)))
+  float wildPockets = smoothstep(0.50, 0.78, fbm2(xz * 0.18 + vec2(6.4, 3.2)))
                     * smoothstep(wcw - 0.3, wcw + 1.1, abs(wdx)) * smoothstep(19.0, 11.0, abs(wdx))
                     * smoothstep(19.5, 13.0, xz.y);
 
@@ -121,35 +143,38 @@ float foliageHeight(vec2 xz, out float crownLit) {
   float mask = clamp(max(max(leftWood * 1.18, rightWood * 1.18), max(upperLeft, wildPockets * 0.85)), 0.0, 1.0);
   mask *= canalKeep * siloClearA * siloClearB * siloClearC;
 
-  float clN = fbm(xz * 0.38 + vec2(1.4, 6.2));
+  float clN = fbm2(xz * 0.38 + vec2(1.4, 6.2));
   mask *= smoothstep(0.22, 0.56, clN + mask * 0.36);
-  if (mask < 0.09) { crownLit = 0.0; return -1.0; }
+  if (mask < 0.09) return -1.0;
 
-  // Sculpted painterly multi-crown domes (slightly bolder scale so each crown clusters crisply at 260p!)
+  // Sculpted painterly multi-crown domes (single 3x3 Voronoi pass computes height + analytical dome normal!)
   vec2 g = xz * 0.84;
   vec2 gi = floor(g);
   vec2 gf = fract(g);
   float minD = 9.0;
   float bestH = 0.0;
   vec2 bestOff = vec2(0.0);
-  for (int oy = -1; oy <= 1; oy++) {
-    for (int ox = -1; ox <= 1; ox++) {
-      vec2 cell = gi + vec2(float(ox), float(oy));
-      vec2 j = hash22(cell + 17.3);
-      vec2 diff = vec2(float(ox), float(oy)) + (0.14 + 0.72 * j) - gf;
-      float d2 = dot(diff, diff);
-      if (d2 < minD) {
-        minD = d2;
-        bestOff = diff;
-        bestH = 0.70 + 0.65 * hash12(cell * 2.1 + 4.7);
-      }
+  for (int vk = 0; vk < 9; vk++) {
+    if (uRes.x < 0.0) break;
+    float fvk = float(vk);
+    float oy = floor(fvk / 3.0) - 1.0;
+    float ox = fvk - (oy + 1.0) * 3.0 - 1.0;
+    vec2 cell = gi + vec2(ox, oy);
+    vec2 j = hash22(cell + 17.3);
+    vec2 diff = vec2(ox, oy) + (0.14 + 0.72 * j) - gf;
+    float d2 = dot(diff, diff);
+    if (d2 < minD) {
+      minD = d2;
+      bestOff = diff;
+      bestH = 0.70 + 0.65 * hash12(cell * 2.1 + 4.7);
     }
   }
   float dome = sqrt(max(0.0, 0.58 - minD));
-  float leafCluster = fbm(xz * 3.4) * 0.38 + vnoise(xz * 7.5) * 0.16;
+  float leafCluster = fbm2(xz * 3.4) * 0.44 + vnoise(xz * 7.5) * 0.14;
   float h = (0.36 + dome * 1.52 * bestH + leafCluster) * smoothstep(0.09, 0.44, mask);
 
-  crownLit = clamp(dot(normalize(vec3(-bestOff.x, 0.60, -bestOff.y)), SUN_DIR) * 0.5 + 0.5, 0.0, 1.0);
+  estN = normalize(vec3(-bestOff.x * 1.35, 0.60, -bestOff.y * 1.35));
+  crownLit = clamp(dot(estN, SUN_DIR) * 0.5 + 0.5, 0.0, 1.0);
   return h;
 }
 
@@ -213,10 +238,8 @@ void getCellGeom(
     return;
   }
 
-  // Central flooded canal: crisp open water (submerged ruins & shoals live in shadeWater!)
-  if (adx < cw - 0.15) {
-    return;
-  }
+  // Central flooded canal: crisp open water
+  if (adx < cw - 0.15) return;
 
   // 3) HERO LANDMARK 1: Monumental Ruined Skeletal Skyscraper Monolith
   if (cid.x >= 4.0 && cid.x <= 7.0 && cid.y >= 3.0 && cid.y <= 6.0) {
@@ -230,7 +253,6 @@ void getCellGeom(
       float pT = (cid.y == 5.0) ? 0.94 : 1.0;
       bMin = vec3(pL, 0.0, pB);
       bMax = vec3(pR, crumble, pT);
-      // Jagged crumbled corner concrete fins & broken crown ribs (reads dramatically at 260p!)
       if (cid.x == 5.0 && cid.y == 4.0) {
         cMin = vec3(0.06, crumble, 0.06);
         cMax = vec3(0.92, crumble + 0.85, 0.32);
@@ -276,9 +298,7 @@ void getCellGeom(
   }
 
   // Flooded sunlit plaza right in front of the giant white megawall
-  if (cid.x >= 6.0 && cid.x <= 10.0 && cid.y >= 6.0 && cid.y <= 8.0) {
-    return;
-  }
+  if (cid.x >= 6.0 && cid.x <= 10.0 && cid.y >= 6.0 && cid.y <= 8.0) return;
 
   // 5) HERO LANDMARK 3: White Cylindrical Industrial Storage Silo Clusters
   bool siloA = (cid.x >= -8.0 && cid.x <= -6.0 && cid.y >= -1.0 && cid.y <= 0.0);
@@ -426,88 +446,7 @@ float hitCylinder(vec3 ro, vec3 rd, vec2 center, float rad, float height, float 
   return bestT;
 }
 
-bool traceBuildings(
-  vec3 ro, vec3 rd, float tStart, float tEnd, int maxSteps,
-  out float hitT, out vec3 hitN, out float hitType, out vec2 hitCid, out float hitSeed, out vec2 hitZone
-) {
-  hitT = -1.0;
-  hitN = vec3(0.0, 1.0, 0.0);
-  hitType = 0.0;
-  hitCid = vec2(0.0);
-  hitSeed = 0.0;
-  hitZone = vec2(0.0);
-
-  vec3 p0 = ro + rd * tStart;
-  vec2 mapPos = floor(p0.xz / CELL);
-  vec2 rdG = rd.xz / CELL;
-  vec2 stepDir = sign(rdG);
-  vec2 safeRdG = rdG + vec2(1e-6) * step(abs(rdG), vec2(1e-6));
-  vec2 deltaDist = abs(1.0 / safeRdG);
-  vec2 sideDist = ((mapPos + step(vec2(0.0), rdG)) - p0.xz / CELL) / safeRdG;
-
-  float tCur = tStart;
-  vec3 rdLoc = vec3(rd.x / CELL, rd.y, rd.z / CELL);
-  vec3 invRdLoc = 1.0 / (rdLoc + vec3(1e-6) * step(abs(rdLoc), vec3(1e-6)));
-
-  for (int i = 0; i < 76; i++) {
-    if (i >= maxSteps || tCur >= tEnd) break;
-    float tNextCell = tStart + min(sideDist.x, sideDist.y);
-    float segEnd = min(tNextCell, tEnd);
-
-    float yA = ro.y + rd.y * tCur;
-    float yB = ro.y + rd.y * segEnd;
-    if (min(yA, yB) <= 13.5 && max(yA, yB) >= -0.05) {
-      vec3 bMin, bMax, cMin, cMax;
-      float bType, bSeed;
-      vec2 bZone;
-      getCellGeom(mapPos, bMin, bMax, cMin, cMax, bType, bSeed, bZone);
-
-      if (bType > 0.5) {
-        vec3 roLoc = vec3(ro.x / CELL - mapPos.x, ro.y, ro.z / CELL - mapPos.y);
-        float bestCellT = -1.0;
-        vec3 bestCellN = vec3(0.0, 1.0, 0.0);
-
-        if (bType == 2.0) {
-          vec3 nCyl;
-          float tCyl = hitCylinder(roLoc, rdLoc, bMin.xy, bMin.z, bMax.y, tCur - 0.002, segEnd + 0.002, nCyl);
-          if (tCyl >= 0.0) { bestCellT = tCyl; bestCellN = nCyl; }
-        } else {
-          vec3 n1;
-          float t1 = hitBox(roLoc, rdLoc, invRdLoc, bMin, bMax, tCur - 0.002, segEnd + 0.002, n1);
-          if (t1 >= 0.0) { bestCellT = t1; bestCellN = n1; }
-          if (cMax.y > cMin.y + 0.01) {
-            vec3 n2;
-            float t2 = hitBox(roLoc, rdLoc, invRdLoc, cMin, cMax, tCur - 0.002, segEnd + 0.002, n2);
-            if (t2 >= 0.0 && (bestCellT < 0.0 || t2 < bestCellT)) {
-              bestCellT = t2; bestCellN = n2;
-            }
-          }
-        }
-
-        if (bestCellT >= 0.0) {
-          hitT = bestCellT;
-          hitN = bestCellN;
-          hitType = bType;
-          hitCid = mapPos;
-          hitSeed = bSeed;
-          hitZone = bZone;
-          return true;
-        }
-      }
-    }
-
-    if (sideDist.x < sideDist.y) {
-      sideDist.x += deltaDist.x;
-      mapPos.x += stepDir.x;
-    } else {
-      sideDist.y += deltaDist.y;
-      mapPos.y += stepDir.y;
-    }
-    tCur = tNextCell;
-  }
-  return false;
-}
-
+// Single-call-site MegaWall raymarch + in-loop bisection (zero duplicate FXC AST!)
 float traceMegaWall(vec3 ro, vec3 rd, float tMin, float tMax, out vec3 outN, out float outRib, out float outTier) {
   outN = vec3(0.0, 1.0, 0.0);
   outRib = 1.0;
@@ -528,36 +467,49 @@ float traceMegaWall(vec3 ro, vec3 rd, float tMin, float tMax, out vec3 outN, out
 
   float t = tEnter;
   float prevT = t;
+  bool refining = false;
+  float lo = tEnter;
+  float hi = tEnter;
+  int refSteps = 0;
+
   for (int i = 0; i < 44; i++) {
-    vec3 p = ro + rd * t;
+    float tEval = refining ? 0.5 * (lo + hi) : t;
+    vec3 p = ro + rd * tEval;
     float r1, r2;
-    float h = megaWallHeight(p.xz, r1, r2);
+    vec3 eN;
+    float h = megaWallHeight(p.xz, r1, r2, eN);
     float diff = p.y - h;
-    if (h >= 0.0 && diff <= 0.0) {
-      float lo = prevT, hi = t;
-      for (int k = 0; k < 6; k++) {
-        float mid = 0.5 * (lo + hi);
-        vec3 pm = ro + rd * mid;
-        float a1, a2;
-        if (pm.y - megaWallHeight(pm.xz, a1, a2) <= 0.0) hi = mid; else lo = mid;
+    if (refining) {
+      if (h >= 0.0 && diff <= 0.0) {
+        hi = tEval;
+        outN = eN;
+        outRib = r1;
+        outTier = r2;
+      } else {
+        lo = tEval;
       }
-      float th = 0.5 * (lo + hi);
-      vec3 ph = ro + rd * th;
-      float hh = megaWallHeight(ph.xz, outRib, outTier);
-      float eps = 0.06;
-      float d1, d2;
-      float hx = megaWallHeight(ph.xz + vec2(eps, 0.0), d1, d2) - hh;
-      float hz = megaWallHeight(ph.xz + vec2(0.0, eps), d1, d2) - hh;
-      outN = normalize(vec3(-hx, eps, -hz));
-      return th;
+      refSteps++;
+      if (refSteps >= 5) return 0.5 * (lo + hi);
+    } else {
+      if (h >= 0.0 && diff <= 0.0) {
+        refining = true;
+        lo = prevT;
+        hi = t;
+        outN = eN;
+        outRib = r1;
+        outTier = r2;
+        refSteps = 0;
+      } else {
+        prevT = t;
+        t += clamp(diff * 0.44, 0.14, 0.92);
+        if (t > tExit) break;
+      }
     }
-    prevT = t;
-    t += clamp(diff * 0.44, 0.14, 0.92);
-    if (t > tExit) break;
   }
-  return -1.0;
+  return refining ? 0.5 * (lo + hi) : -1.0;
 }
 
+// Single-call-site Foliage raymarch + in-loop bisection (eliminates 4 redundant inlined copies!)
 float traceFoliage(vec3 ro, vec3 rd, float tMin, float tMax, out vec3 outN, out float outCrownLit) {
   outN = vec3(0.0, 1.0, 0.0);
   outCrownLit = 0.5;
@@ -566,61 +518,54 @@ float traceFoliage(vec3 ro, vec3 rd, float tMin, float tMax, out vec3 outN, out 
   float tB = min(tMax, (0.0 - ro.y) / rd.y);
   if (tA >= tB) return -1.0;
 
+  float stepDt = (tB - tA) / 20.0;
   float t = tA;
   float prevT = t;
-  for (int i = 0; i < 24; i++) {
-    vec3 p = ro + rd * t;
-    float cl;
-    float h = foliageHeight(p.xz, cl);
-    if (h > 0.05 && p.y <= h) {
-      float lo = prevT, hi = t;
-      for (int k = 0; k < 4; k++) {
-        float mid = 0.5 * (lo + hi);
-        vec3 pm = ro + rd * mid;
-        float clm;
-        if (pm.y <= foliageHeight(pm.xz, clm)) hi = mid; else lo = mid;
-      }
-      float th = 0.5 * (lo + hi);
-      vec3 ph = ro + rd * th;
-      float hh = foliageHeight(ph.xz, outCrownLit);
-      float eps = 0.09;
-      float d1, d2;
-      float hx = foliageHeight(ph.xz + vec2(eps, 0.0), d1) - hh;
-      float hz = foliageHeight(ph.xz + vec2(0.0, eps), d2) - hh;
-      outN = normalize(vec3(-hx * 1.45, eps, -hz * 1.45));
-      return th;
-    }
-    prevT = t;
-    t += (tB - tA) / 22.0;
-    if (t > tB) break;
-  }
-  return -1.0;
-}
+  bool refining = false;
+  float lo = tA;
+  float hi = tA;
+  int refSteps = 0;
 
-float calcSunShadow(vec3 p) {
-  vec3 sRo = p + SUN_DIR * 0.10;
-  float sMax = max(0.5, (12.5 - sRo.y) / SUN_DIR.y);
-  float ht, hType, hSeed;
-  vec3 hN; vec2 hCid, hZ;
-  if (traceBuildings(sRo, SUN_DIR, 0.0, min(sMax, 20.0), 18, ht, hN, hType, hCid, hSeed, hZ)) {
-    return 0.0;
-  }
-  float dM = 0.58 * sRo.x + 0.45 * sRo.z - 13.0;
-  if (dM > -3.5) {
-    vec3 mn; float mr, mt;
-    if (traceMegaWall(sRo, SUN_DIR, 0.06, 9.0, mn, mr, mt) > 0.0) {
-      return 0.14;
+  for (int i = 0; i < 24; i++) {
+    float tEval = refining ? 0.5 * (lo + hi) : t;
+    vec3 p = ro + rd * tEval;
+    float cl;
+    vec3 eN;
+    float h = foliageHeight(p.xz, cl, eN);
+    if (refining) {
+      if (h > 0.05 && p.y <= h) {
+        hi = tEval;
+        outN = eN;
+        outCrownLit = cl;
+      } else {
+        lo = tEval;
+      }
+      refSteps++;
+      if (refSteps >= 3) return 0.5 * (lo + hi);
+    } else {
+      if (h > 0.05 && p.y <= h) {
+        refining = true;
+        lo = prevT;
+        hi = t;
+        outN = eN;
+        outCrownLit = cl;
+        refSteps = 0;
+      } else {
+        prevT = t;
+        t += stepDt;
+        if (t > tB) break;
+      }
     }
   }
-  return 1.0;
+  return refining ? 0.5 * (lo + hi) : -1.0;
 }
 
 float evalCloudLight(vec3 p, vec3 ro, vec3 fwd, vec3 right, vec3 up, float focal, float aspect, out float beamBoost) {
   vec2 cloudUV = (p.xz + SUN_DIR.xz * ((28.0 - p.y) / SUN_DIR.y)) * 0.036;
   vec2 wind = vec2(-0.020, 0.015) * uFlow;
-  float c1 = fbm(cloudUV + wind);
-  float c2 = fbm(cloudUV * 2.05 - wind * 1.3 + vec2(5.1, 2.3));
-  float cloud = smoothstep(0.42, 0.76, c1 * 0.68 + c2 * 0.32);
+  float c1 = fbm2(cloudUV + wind);
+  float c2 = vnoise(cloudUV * 2.05 - wind * 1.3 + vec2(5.1, 2.3));
+  float cloud = smoothstep(0.42, 0.76, c1 * 0.70 + c2 * 0.30);
   float sunLit = mix(1.0, 0.54, cloud);
 
   vec3 rel = p - ro;
@@ -655,15 +600,14 @@ vec3 shadeBuilding(
   float topFace = smoothstep(0.65, 0.92, n.y);
   float ndl = max(0.0, dot(n, SUN_DIR));
 
-  float macroRust = fbm(p.xz * 0.28 + vec2(3.1, 7.8));
-  float medRust   = fbm(p.xz * 0.82 + vec2(6.4, 2.2));
+  float macroRust = fbm2(p.xz * 0.28 + vec2(3.1, 7.8));
+  float medRust   = fbm2(p.xz * 0.82 + vec2(6.4, 2.2));
   float fineN     = vnoise(p.xz * 3.6 + p.y * 1.8);
 
   vec3 litCol;
   vec3 shdCol;
 
   if (bType == 2.0) {
-    // ── WHITE CYLINDRICAL STORAGE SILOS ──
     vec2 tc = localXZ - vec2(0.5);
     float rDist = length(tc);
     float rimRing = smoothstep(0.34, 0.42, rDist);
@@ -684,7 +628,6 @@ vec3 shadeBuilding(
     shdCol = baseA * vec3(0.16, 0.32, 0.54);
 
   } else if (bType == 3.0) {
-    // ── HERO RUINED SKELETAL SKYSCRAPER MONOLITH ──
     float flGrid  = smoothstep(0.16, 0.28, fract(p.y * 1.95));
     float colGrid = smoothstep(0.16, 0.28, fract((p.x + p.z) * 2.05));
     float winHole = flGrid * colGrid;
@@ -698,7 +641,6 @@ vec3 shadeBuilding(
     } else {
       vec3 conc = mix(vec3(0.66, 0.75, 0.84), vec3(0.82, 0.54, 0.26), rustPatch * 0.38);
       vec3 wallBase = mix(conc, vec3(0.06, 0.14, 0.26), winHole * 0.80);
-      // Bold pale steel vertical corner ribs & structural bracing
       float vertRib = smoothstep(0.09, 0.0, abs(fract((p.x - p.z) * 0.62) - 0.5)) * 0.30;
       wallBase += vec3(0.28, 0.36, 0.44) * vertRib;
       wallBase *= (0.68 + 0.36 * smoothstep(0.0, 9.8, p.y));
@@ -707,9 +649,8 @@ vec3 shadeBuilding(
     }
 
   } else if (bType == 4.0) {
-    // ── SLENDER WEATHERED STEEL TRUSS BRIDGE ──
     float edgeRail = smoothstep(0.16, 0.21, abs(localXZ.y - 0.5));
-    float deckRust = fbm(p.xz * 1.4);
+    float deckRust = vnoise(p.xz * 1.4);
     vec3 roadCol = mix(vec3(0.32, 0.40, 0.48), vec3(0.84, 0.54, 0.24), smoothstep(0.40, 0.78, deckRust) * 0.72);
     roadCol = mix(roadCol, vec3(0.10, 0.17, 0.26), edgeRail * 0.68);
     roadCol += vec3(0.20, 0.22, 0.22) * smoothstep(0.05, 0.015, abs(localXZ.y - 0.5));
@@ -717,7 +658,6 @@ vec3 shadeBuilding(
     shdCol = roadCol * vec3(0.16, 0.32, 0.54);
 
   } else if (bType == 5.0) {
-    // ── LONG RIBBED PALE CONCRETE INDUSTRIAL HALL ──
     float rib = sin(p.x * 11.5) * 0.5 + 0.5;
     float roofRust = smoothstep(0.54, 0.82, medRust);
     vec3 paleRoof = vec3(0.88, 0.93, 0.97) - fineN * 0.06;
@@ -746,7 +686,6 @@ vec3 shadeBuilding(
     shdCol = rub * vec3(0.16, 0.32, 0.52);
 
   } else {
-    // ── MONUMENTAL FUSED BRUTALIST SUPERBLOCKS (High-contrast bleached chalk + vivid rust gold!) ──
     if (topFace > 0.5) {
       float rustAmt = smoothstep(0.34, 0.72, macroRust * 0.62 + medRust * 0.38 + (bZone.x - 0.46) * 0.28);
       vec3 bleachedConc = vec3(0.86, 0.91, 0.96) - fineN * 0.12;
@@ -761,7 +700,6 @@ vec3 shadeBuilding(
       roofBase = mix(roofBase, rustOchre, rustAmt * 0.80);
       roofBase *= (1.0 - clamp(slabSeam, 0.0, 0.26));
 
-      // Slightly bolder rooftop HVAC clusters so each reads as a crisp pixel block!
       vec2 hvG = fract(p.xz * 1.75);
       vec2 hvId = floor(p.xz * 1.75);
       float hasHv = step(0.62, hash12(hvId + vec2(11.3, 5.7)));
@@ -770,7 +708,7 @@ vec3 shadeBuilding(
       roofBase *= (1.0 - hasHv * hvShd * (1.0 - hvBox) * 0.48);
       roofBase = mix(roofBase, vec3(0.94, 0.97, 1.00), hasHv * hvBox * 0.76);
 
-      float moss = smoothstep(0.62, 0.84, fbm(p.xz * 0.82 + 5.2)) * smoothstep(3.0, 1.4, p.y);
+      float moss = smoothstep(0.62, 0.84, medRust) * smoothstep(3.0, 1.4, p.y);
       roofBase = mix(roofBase, vec3(0.14, 0.31, 0.24), moss * 0.60);
 
       litCol = roofBase * vec3(1.14, 1.06, 0.96);
@@ -797,7 +735,7 @@ vec3 shadeBuilding(
 vec3 shadeMegaWall(vec3 p, vec3 n, float ribTop, float tierBand, float sunVis, float cloudLit, float beamBoost) {
   float ndl = max(0.0, dot(n, SUN_DIR));
   float panelN = vnoise(p.xz * 2.2 + p.y * 0.8);
-  float grime  = fbm(p.xz * 0.50 + vec2(2.1, 6.4));
+  float grime  = fbm2(p.xz * 0.50 + vec2(2.1, 6.4));
 
   vec3 chalkWhite  = vec3(0.98, 1.00, 1.04) - panelN * 0.04;
   vec3 grooveSlate = vec3(0.20, 0.38, 0.60);
@@ -815,10 +753,9 @@ vec3 shadeMegaWall(vec3 p, vec3 n, float ribTop, float tierBand, float sunVis, f
 
 vec3 shadeFoliage(vec3 p, vec3 n, float crownLit, float sunVis, float cloudLit, float beamBoost) {
   float ndl = max(0.0, dot(n, SUN_DIR));
-  float leafVar   = fbm(p.xz * 2.4 + vec2(4.2, 1.9));
+  float leafVar   = vnoise(p.xz * 2.4 + vec2(4.2, 1.9));
   float microLeaf = vnoise(p.xz * 8.5);
 
-  // Clean 3-tone painterly pine-emerald foliage (clusters crisply into artisanal pixel crowns!)
   vec3 abyssPine  = vec3(0.04, 0.12, 0.17);
   vec3 deepSpruce = vec3(0.11, 0.27, 0.24);
   vec3 sunSage    = vec3(0.39, 0.54, 0.38) + vec3(0.06, 0.05, -0.02) * leafVar;
@@ -845,15 +782,15 @@ vec3 shadeWater(vec3 p, vec3 rd, float sunVis, float cloudLit, float beamBoost) 
   float w2 = vnoise(flow2);
 
   float eps = 0.07;
-  float wx = (fbm(flow1 + vec2(eps, 0.0)) - w1) * 0.72 + (vnoise(flow2 + vec2(eps, 0.0)) - w2) * 0.52;
-  float wz = (fbm(flow1 + vec2(0.0, eps)) - w1) * 0.72 + (vnoise(flow2 + vec2(0.0, eps)) - w2) * 0.52;
+  float wx = (vnoise(flow1 + vec2(eps, 0.0)) - vnoise(flow1)) * 0.72 + (vnoise(flow2 + vec2(eps, 0.0)) - w2) * 0.52;
+  float wz = (vnoise(flow1 + vec2(0.0, eps)) - vnoise(flow1)) * 0.72 + (vnoise(flow2 + vec2(0.0, eps)) - w2) * 0.52;
   vec3 nw = normalize(vec3(-wx * 1.50, 1.0, -wz * 1.50));
 
   float subRoad = smoothstep(0.07, 0.02, abs(fract(p.x * 0.62) - 0.5)) * 0.22
                 + smoothstep(0.06, 0.02, abs(fract(p.z * 0.34) - 0.5)) * 0.16;
   float sunkenMedian = exp(-pow((p.x - cx + 0.35 * sin(p.z * 0.25)) * 1.60, 2.0))
-                     * smoothstep(0.46, 0.76, fbm(p.xz * 0.72 + vec2(3.3, 1.9)));
-  float rustBar = smoothstep(0.64, 0.86, fbm(p.xz * 1.02 + vec2(7.1, 3.2))) * (0.48 + 0.52 * bankProx);
+                     * smoothstep(0.46, 0.76, fbm2(p.xz * 0.72 + vec2(3.3, 1.9)));
+  float rustBar = smoothstep(0.64, 0.86, fbm2(p.xz * 1.02 + vec2(7.1, 3.2))) * (0.48 + 0.52 * bankProx);
 
   vec3 waterDeep   = vec3(0.05, 0.25, 0.48);
   vec3 waterMid    = vec3(0.13, 0.60, 0.88);
@@ -892,6 +829,7 @@ vec4 evalWaterfallsAndMist(vec3 ro, vec3 rd, float hitT) {
   float accA = 0.0;
 
   for (int i = 0; i < 3; i++) {
+    if (uRes.x < 0.0) break;
     float fi = float(i);
     float zPlane = 21.6 + fi * 2.0;
     if (abs(rd.z) > 1e-4) {
@@ -901,11 +839,12 @@ vec4 evalWaterfallsAndMist(vec3 ro, vec3 rd, float hitT) {
         if (pw.y > -0.4 && pw.y < 16.5 && pw.x > -8.5 && pw.x < 3.5) {
           float streams = 0.0;
           for (int k = 0; k < 6; k++) {
+            if (uRes.x < 0.0) break;
             float fk = float(k);
             float sx = -6.0 + fk * 1.48 + sin(fk * 2.9 + fi * 1.7) * 0.35;
             float sw = 0.44 + 0.26 * hash12(vec2(fk, fi + 4.1));
             float colMask = exp(-pow((pw.x - sx) / sw, 2.0));
-            float streak = fbm(vec2(pw.x * 4.0 + fk * 1.9, pw.y * 0.46 + uFlow * (2.8 + 0.4 * fi)));
+            float streak = fbm2(vec2(pw.x * 4.0 + fk * 1.9, pw.y * 0.46 + uFlow * (2.8 + 0.4 * fi)));
             float fineStr = vnoise(vec2(pw.x * 9.5, pw.y * 0.80 + uFlow * 4.0));
             float topFade = smoothstep(15.2 - fk * 0.5, 11.8 - fk * 0.4, pw.y);
             float botSplash = smoothstep(-0.2, 1.5, pw.y);
@@ -922,6 +861,7 @@ vec4 evalWaterfallsAndMist(vec3 ro, vec3 rd, float hitT) {
   }
 
   for (int m = 0; m < 3; m++) {
+    if (uRes.x < 0.0) break;
     float fm = float(m);
     float yMist = 1.2 + fm * 2.3;
     if (rd.y < -1e-4) {
@@ -931,7 +871,7 @@ vec4 evalWaterfallsAndMist(vec3 ro, vec3 rd, float hitT) {
         float distBasin = length((pm.xz - vec2(-2.6, 21.4)) * vec2(0.105, 0.088));
         if (distBasin < 1.45) {
           vec2 mp = pm.xz * 0.21 + vec2(uFlow * 0.05, -uFlow * 0.14 - fm * 2.3);
-          float puff = fbm(mp) * 0.65 + fbm(mp * 2.2 - vec2(0.0, uFlow * 0.11)) * 0.35;
+          float puff = fbm2(mp) * 0.65 + vnoise(mp * 2.2 - vec2(0.0, uFlow * 0.11)) * 0.35;
           float env = smoothstep(1.40, 0.08, distBasin);
           float ma = smoothstep(0.28, 0.74, puff) * env * (0.58 - fm * 0.10);
           vec3 mistCol = mix(vec3(0.54, 0.90, 1.00), vec3(1.00, 1.00, 1.00), puff);
@@ -947,7 +887,6 @@ vec4 evalWaterfallsAndMist(vec3 ro, vec3 rd, float hitT) {
 
 // =========================================================================
 // INDEPENDENT HIGH-ALTITUDE SOARING WHITE BIRDS (ZERO mouse tether!)
-// Crisp pixel-friendly gull-wing silhouettes gliding on their own paths!
 // =========================================================================
 float evalBirdShape(vec2 q, float flap, float scale) {
   q /= scale;
@@ -964,8 +903,8 @@ float evalBirdShape(vec2 q, float flap, float scale) {
 }
 
 vec3 addSoaringBirds(vec3 col, vec2 p, float aspect) {
-  // 4 serene ambient white birds gliding lazily on fixed independent paths (NO mouse shift!)
   for (int i = 0; i < 4; i++) {
+    if (uRes.x < 0.0) break;
     float fi = float(i);
     float speed = 0.020 + fi * 0.005;
     float prog = fract(uTime * speed + fi * 0.27 + 0.14);
@@ -995,12 +934,13 @@ vec3 addSoaringBirds(vec3 col, vec2 p, float aspect) {
     col = mix(col, birdCol, bird * fade * 0.97);
   }
 
-  // Click-startled white birds: 3 crisp radiant birds spiraling upward independently!
   for (int wIdx = 0; wIdx < 3; wIdx++) {
+    if (uRes.x < 0.0) break;
     vec4 w = (wIdx == 0) ? uW0 : (wIdx == 1 ? uW1 : uW2);
     if (w.w > 0.003) {
       vec2 origin = vec2(w.x * aspect * 0.5, -w.y * 0.5);
       for (int b = 0; b < 3; b++) {
+        if (uRes.x < 0.0) break;
         float fb = float(b);
         float a0 = fb * 2.15 + float(wIdx) * 1.4 + 0.4;
         float tAge = w.z;
@@ -1025,23 +965,83 @@ vec3 addSoaringBirds(vec3 col, vec2 p, float aspect) {
   return col;
 }
 
+// Fast height-only shadow oracle (keeps crisp building shadows without nesting a 2nd full DDA/box/cyl pass!)
+float approxBuildingTop(vec2 cid) {
+  vec2 wc = (cid + 0.5) * CELL;
+  if (0.58 * wc.x + 0.45 * wc.y - 14.2 > -0.30) return 0.0;
+  float cx = canalCenter(wc.y);
+  float cw = canalHalfWidth(wc.y);
+  float adx = abs(wc.x - cx);
+  if (wc.y > 22.8) {
+    if (abs(wc.x + 2.2) < 4.6 && wc.y < 26.8) return 2.6;
+    vec2 upId = floor((cid + 100.0) / 2.0);
+    float uH = hash12(upId + 17.9);
+    return 3.4 + 4.8 * uH + smoothstep(23.0, 32.0, wc.y) * 2.4;
+  }
+  if (abs(cid.y - 7.0) < 0.5 && adx < cw + 1.9) return 1.88;
+  if (adx < cw - 0.15) return 0.0;
+  if (max(abs(cid.x - 5.5) - 1.6, abs(cid.y - 4.5) - 1.6) < 0.0) {
+    if (max(abs(cid.x - 5.5) - 0.6, abs(cid.y - 4.5) - 0.6) < 0.0) return 10.4;
+    return (cid.x == 4.0 && cid.y == 3.0) ? 0.0 : 3.2;
+  }
+  if (max(abs(cid.x - 4.5) - 1.6, abs(cid.y - 9.5) - 1.6) < 0.0) {
+    if (cid.x == 4.0 && cid.y == 9.0) return 0.0;
+    return (cid.y >= 10.0 && cid.x >= 4.0) ? 5.25 : 4.1;
+  }
+  if (max(abs(cid.x - 8.0) - 2.1, abs(cid.y - 7.0) - 1.1) < 0.0) return 0.0;
+  if (max(abs(cid.x + 7.5) - 1.6, abs(cid.y - 3.5) - 1.6) < 0.0) {
+    return (cid.x == -6.0) ? 2.38 : (cid.y >= 3.0 ? 2.95 : 0.0);
+  }
+  float dx = wc.x - cx;
+  if (dx < 0.0 && adx < cw + 3.8 && wc.y > -4.5 && wc.y < 14.5) return 0.0;
+  if (dx > 0.0 && adx < cw + 3.6 && wc.y > -10.5 && wc.y < 2.8) return 0.0;
+  vec2 sbId = floor((cid + 400.0) / 4.0);
+  vec2 sbSub = mod(cid + 400.0, 4.0);
+  if (sbSub.x > 2.5 || sbSub.y > 2.5) return 0.0;
+  float sbH = hash12(sbId + 19.3);
+  float sbH2 = hash12(sbId * 1.9 + 73.1);
+  if (sbH > 0.52 && sbSub.x == 1.0 && sbSub.y == 1.0) return 0.0;
+  if (sbH2 < 0.28 && sbSub.x == 2.0 && sbSub.y == 0.0) return 0.0;
+  float wingStep = (sbSub.y > 1.5 && sbH2 > 0.48) ? 0.88 : 0.0;
+  float baseH = mix(1.65, 3.55, sbH) + wingStep;
+  float nearHero = smoothstep(10.0, 4.5, length(wc - vec2(9.2, 7.6)));
+  baseH = mix(baseH, min(baseH, 2.55), nearHero);
+  return baseH + smoothstep(13.0, 22.0, wc.y) * 1.15 * sbH2;
+}
+
+float calcFastSunShadow(vec3 hitPos) {
+  vec3 rRo = hitPos + SUN_DIR * 0.22;
+  float sMax = min(max(0.5, (11.5 - rRo.y) / SUN_DIR.y), 16.0);
+  float dt = sMax / 11.0;
+  for (int i = 0; i < 11; i++) {
+    if (uRes.x < 0.0) break;
+    vec3 sp = rRo + SUN_DIR * (dt * (float(i) + 0.5));
+    if (sp.y > 11.2) break;
+    float topH = approxBuildingTop(floor(sp.xz / CELL));
+    if (topH > sp.y + 0.04) return 0.0;
+  }
+  float dM = 0.58 * rRo.x + 0.45 * rRo.z - 14.2;
+  if (dM > -4.0) {
+    vec3 spM = rRo + SUN_DIR * clamp((-dM + 0.8) / 0.147, 0.15, 7.5);
+    float dChk = 0.58 * spM.x + 0.45 * spM.z - 14.2;
+    if (dChk > 0.0 && spM.y < dChk * 1.18 + 0.55) return 0.14;
+  }
+  return 1.0;
+}
+
 void main() {
   vec2 uv = vec2(FlutterFragCoord().x, uRes.y - FlutterFragCoord().y) / uRes;
   float aspect = uRes.x / max(1.0, uRes.y);
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
 
-  // Serene aerial hover micro-breath
   float hoverX = sin(uTime * 0.21) * 0.24;
   float hoverY = cos(uTime * 0.27) * 0.16;
   float hoverZ = sin(uTime * 0.17 + 1.1) * 0.20;
 
-  // Default Cinematic Aerial Slow Cruise (航拍缓巡):
-  // Sweeps gracefully along the flooded canyon & gently orbits for rich 3D architectural parallax!
   float roamX = sin(uTime * 0.12) * 2.85 * uRoam;
   float roamY = sin(uTime * 0.085 + 0.8) * 2.05 * uRoam;
   float roamZ = sin(uTime * 0.105) * 4.85 * uRoam;
 
-  // Gentle mouse gimbal tilt (only moves aerial camera subtly, NEVER pulls birds!)
   vec2 m = clamp(uMouse, vec2(-1.0), vec2(1.0));
   vec3 ro = vec3(-13.8 + hoverX + roamX - m.x * 2.15, 30.8 + hoverY + roamY + m.y * 1.35, -14.8 + hoverZ + roamZ + m.x * 1.25);
   vec3 target = vec3(0.4 + roamX * 0.42 + m.x * 1.55, 0.5, 8.2 + roamZ * 0.72 - m.y * 2.25);
@@ -1058,10 +1058,84 @@ void main() {
   float tWater = (rd.y < -1e-4) ? (0.0 - ro.y) / rd.y : 165.0;
   float tFar = min(tWater, 120.0);
 
-  // 1) Trace Fused Architecture
-  float bHitT, bType, bSeed;
-  vec3 bHitN; vec2 bCid, bZone;
-  bool hitB = traceBuildings(ro, rd, tCeil, tFar, 74, bHitT, bHitN, bType, bCid, bSeed, bZone);
+  // 1) Primary building DDA pass (flat single loop — zero outer rayPass nesting!)
+  bool hitB = false;
+  float bHitT = -1.0;
+  vec3 bHitN = vec3(0.0, 1.0, 0.0);
+  float bType = 0.0;
+  vec2 bCid = vec2(0.0);
+  float bSeed = 0.0;
+  vec2 bZone = vec2(0.0);
+
+  vec3 p0 = ro + rd * tCeil;
+  vec2 mapPos = floor(p0.xz / CELL);
+  vec2 rdG = rd.xz / CELL;
+  vec2 stepDir = sign(rdG);
+  vec2 safeRdG = rdG + vec2(1e-6) * step(abs(rdG), vec2(1e-6));
+  vec2 deltaDist = abs(1.0 / safeRdG);
+  vec2 sideDist = ((mapPos + step(vec2(0.0), rdG)) - p0.xz / CELL) / safeRdG;
+
+  float tCur = tCeil;
+  vec3 rdLoc = vec3(rd.x / CELL, rd.y, rd.z / CELL);
+  vec3 invRdLoc = 1.0 / (rdLoc + vec3(1e-6) * step(abs(rdLoc), vec3(1e-6)));
+
+  for (int i = 0; i < 74; i++) {
+    if (tCur >= tFar) break;
+    float tNextCell = tCeil + min(sideDist.x, sideDist.y);
+    float segEnd = min(tNextCell, tFar);
+
+    float yA = ro.y + rd.y * tCur;
+    float yB = ro.y + rd.y * segEnd;
+    if (min(yA, yB) <= 13.5 && max(yA, yB) >= -0.05) {
+      vec3 bMin, bMax, cMin, cMax;
+      float cType, cSeed;
+      vec2 cZone;
+      getCellGeom(mapPos, bMin, bMax, cMin, cMax, cType, cSeed, cZone);
+
+      if (cType > 0.5) {
+        vec3 roLoc = vec3(ro.x / CELL - mapPos.x, ro.y, ro.z / CELL - mapPos.y);
+        float bestCellT = -1.0;
+        vec3 bestCellN = vec3(0.0, 1.0, 0.0);
+
+        if (cType == 2.0) {
+          vec3 nCyl;
+          float tCyl = hitCylinder(roLoc, rdLoc, bMin.xy, bMin.z, bMax.y, tCur - 0.002, segEnd + 0.002, nCyl);
+          if (tCyl >= 0.0) { bestCellT = tCyl; bestCellN = nCyl; }
+        } else {
+          vec3 n1;
+          float t1 = hitBox(roLoc, rdLoc, invRdLoc, bMin, bMax, tCur - 0.002, segEnd + 0.002, n1);
+          if (t1 >= 0.0) { bestCellT = t1; bestCellN = n1; }
+          if (cMax.y > cMin.y + 0.01) {
+            vec3 n2;
+            float t2 = hitBox(roLoc, rdLoc, invRdLoc, cMin, cMax, tCur - 0.002, segEnd + 0.002, n2);
+            if (t2 >= 0.0 && (bestCellT < 0.0 || t2 < bestCellT)) {
+              bestCellT = t2; bestCellN = n2;
+            }
+          }
+        }
+
+        if (bestCellT >= 0.0) {
+          hitB = true;
+          bHitT = bestCellT;
+          bHitN = bestCellN;
+          bType = cType;
+          bCid = mapPos;
+          bSeed = cSeed;
+          bZone = cZone;
+          break;
+        }
+      }
+    }
+
+    if (sideDist.x < sideDist.y) {
+      sideDist.x += deltaDist.x;
+      mapPos.x += stepDir.x;
+    } else {
+      sideDist.y += deltaDist.y;
+      mapPos.y += stepDir.y;
+    }
+    tCur = tNextCell;
+  }
 
   // 2) Trace Giant Top-Right Sloped Ribbed Megastructure Wall
   vec3 mHitN; float mRib, mTier;
@@ -1081,10 +1155,10 @@ void main() {
   if (fHitT > 0.0 && fHitT < hitT) { hitT = fHitT; hitKind = 3; }
 
   vec3 hitPos = ro + rd * hitT;
+  float sunVis = calcFastSunShadow(hitPos);
 
   float beamBoost = 0.0;
   float cloudLit = evalCloudLight(hitPos, ro, fwd, right, up, focal, aspect, beamBoost);
-  float sunVis = calcSunShadow(hitPos);
 
   vec3 col;
   if (hitKind == 1) {
@@ -1101,8 +1175,8 @@ void main() {
     if (adx < cw + 0.55) {
       col = waterCol;
     } else {
-      float rubble = smoothstep(0.46, 0.78, fbm(hitPos.xz * 0.55 + vec2(2.3, 4.1)));
-      vec3 wetConc = mix(vec3(0.24, 0.36, 0.48), vec3(0.68, 0.48, 0.25), smoothstep(0.48, 0.80, fbm(hitPos.xz * 0.85)));
+      float rubble = smoothstep(0.46, 0.78, fbm2(hitPos.xz * 0.55 + vec2(2.3, 4.1)));
+      vec3 wetConc = mix(vec3(0.24, 0.36, 0.48), vec3(0.68, 0.48, 0.25), smoothstep(0.48, 0.80, vnoise(hitPos.xz * 0.85)));
       vec3 streetCol = mix(wetConc * vec3(0.16, 0.32, 0.54), wetConc * vec3(1.10, 1.05, 0.96), sunVis * cloudLit);
       col = mix(waterCol, streetCol, rubble * 0.42);
     }
@@ -1133,7 +1207,7 @@ void main() {
     }
   }
 
-  // 7) Independent High-Altitude Soaring White Birds (baked onto the pixel grid!)
+  // 7) Independent High-Altitude Soaring White Birds
   col = addSoaringBirds(col, p, aspect);
 
   float _uKeep = (uEnergy) * 0.0;

@@ -38,21 +38,35 @@ out vec4 fragColor;
       vec2 i = floor(p);
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
-      float a = hash12(i);
-      float b = hash12(i + vec2(1.0, 0.0));
-      float c = hash12(i + vec2(0.0, 1.0));
-      float d = hash12(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      vec4 v = vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1
+             + vec4(i.y, i.y, i.y + 1.0, i.y + 1.0) * 311.7;
+      vec4 h = fract(sin(v) * 43758.5453);
+      vec2 m = mix(h.xz, h.yw, f.x);
+      return mix(m.x, m.y, f.y);
+    }
+
+    float fbm2(vec2 p) {
+      float s = 0.0;
+      float a = 0.64;
+      mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+      for (int i = 0; i < 2; i++) {
+        if (uRes.x < 0.0) break;
+        s += a * vnoise(p);
+        p = m * p * 2.04 + vec2(11.3, 7.1);
+        a = 0.36;
+      }
+      return s;
     }
 
     float fbm(vec2 p) {
       float s = 0.0;
-      float a = 0.52;
+      float a = 0.56;
       mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 3; i++) {
+        if (uRes.x < 0.0) break;
         s += a * vnoise(p);
         p = m * p * 2.04 + vec2(11.3, 7.1);
-        a *= 0.50;
+        a *= 0.48;
       }
       return s;
     }
@@ -268,15 +282,15 @@ out vec4 fragColor;
       return 0.0;
     }
 
-    // Organic wind-swept cumulus billows
+    // Organic wind-swept cumulus billows (compact 2-octave warp + billow for fast FXC compile)
     float cloudField(float u, float theta, float t) {
       vec2 baseP = vec2(u * 0.058 - t * 0.022, theta * 2.35);
       vec2 warp = vec2(
-        fbm(baseP + vec2(3.2, 1.4)) - 0.5,
-        fbm(baseP + vec2(8.7, 5.1)) - 0.5
+        vnoise(baseP + vec2(3.2, 1.4)) - 0.5,
+        vnoise(baseP + vec2(8.7, 5.1)) - 0.5
       );
       vec2 wp = baseP + warp * 1.15;
-      float billow = fbm(wp) * 0.68 + fbm(wp * 2.35 - vec2(t * 0.012, 0.9)) * 0.32;
+      float billow = fbm2(wp) * 0.68 + vnoise(wp * 2.35 - vec2(t * 0.012, 0.9)) * 0.32;
 
       float wu = u + warp.x * 11.0;
       float wt = theta + warp.y * 0.32;
@@ -287,43 +301,6 @@ out vec4 fragColor;
 
       float region = clamp(max(max(bandRight * 1.15, bandZenR * 1.15), bandZenL * 0.90), 0.0, 1.0);
       return clamp(smoothstep(0.35, 0.70, billow) * region, 0.0, 1.0);
-    }
-
-    float traceCityShadow(float gu0, float gv0, float h0) {
-      vec3 sunVel = normalize(vec3(-0.76, -0.22, 0.61));
-      vec3 vCell = vec3(sunVel.x / CS_U, sunVel.y / CS_U, sunVel.z);
-      float gu = gu0 + vCell.x * 0.05;
-      float gv = gv0 + vCell.y * 0.05;
-      float h  = h0  + vCell.z * 0.05;
-
-      for (int i = 0; i < 12; i++) {
-        if (h >= H_MAX - 0.04) return 1.0;
-        float iu = floor(gu);
-        float iv = floor(gv);
-        float fu = gu - iu;
-        float fv = gv - iv;
-
-        float dtu = (vCell.x > 1e-5) ? (1.0 - fu) / vCell.x : (-fu) / vCell.x;
-        float dtv = (vCell.y > 1e-5) ? (1.0 - fv) / vCell.y : (-fv) / vCell.y;
-        float dtStep = min(dtu, dtv);
-
-        vec3 bMin, bMax, cMin, cMax;
-        float bType, bTone;
-        getCellBuilding(iu, iv, bMin, bMax, cMin, cMax, bType, bTone);
-
-        float tHit; vec3 nHit;
-        if (bType != 0.0 && bType != 3.0) {
-          if (intersectBox(vec3(fu, fv, h), vCell, bMin, bMax, dtStep, tHit, nHit)) return 0.0;
-          if (cMax.z > cMin.z + 1e-4) {
-            if (intersectBox(vec3(fu, fv, h), vCell, cMin, cMax, dtStep, tHit, nHit)) return 0.0;
-          }
-        }
-        float stepT = max(dtStep, 0.002) + 0.002;
-        gu += vCell.x * stepT;
-        gv += vCell.y * stepT;
-        h  += vCell.z * stepT;
-      }
-      return 1.0;
     }
 
     vec3 shadeCityGround(float gu, float gv, float tDist, float t, float sunSweep) {
@@ -530,13 +507,16 @@ out vec4 fragColor;
     }
 
     vec3 calcAxisNormal(vec3 p) {
-      float dummy;
-      vec2 e = vec2(0.02, 0.0);
-      return normalize(vec3(
-        sdAxisHub(p + e.xyy, dummy) - sdAxisHub(p - e.xyy, dummy),
-        sdAxisHub(p + e.yxy, dummy) - sdAxisHub(p - e.yxy, dummy),
-        sdAxisHub(p + e.yyx, dummy) - sdAxisHub(p - e.yyx, dummy)
-      ));
+      vec3 acc = vec3(0.0);
+      for (int i = 0; i < 4; i++) {
+        vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
+                 (i == 1) ? vec3(-1.0, -1.0,  1.0) :
+                 (i == 2) ? vec3(-1.0,  1.0, -1.0) :
+                            vec3( 1.0,  1.0,  1.0);
+        float dummy;
+        acc += k * sdAxisHub(p + k * 0.016, dummy);
+      }
+      return normalize(acc);
     }
 
     void traceAxisStructure(vec3 ro, vec3 rd, float maxT, float t, float pulseEnergy, inout vec3 col, inout float hitT) {
@@ -829,7 +809,7 @@ out vec4 fragColor;
         float discT = max(b * b - a * cT, 0.0);
         float tEnter = max((-b + sqrt(discT)) / a, 0.0);
 
-        // 2. CURVED-SPACE 2D DDA THROUGH RADIAL EXTRUDED MEGACITY
+        // 2. FLAT SINGLE-PASS CURVED-SPACE 2D DDA + LIGHTWEIGHT SHADOW ORACLE
         float tCur = tEnter;
         bool hitBldg = false;
         vec3 hitLocP = vec3(0.0);
@@ -872,13 +852,14 @@ out vec4 fragColor;
           if (bType == 3.0) {
             float dtS = dtMax * 0.14;
             for (int ks = 0; ks < 7; ks++) {
+              if (uRes.x < 0.0) break;
               float ts = dtS * (float(ks) + 0.5);
               float guS = gu + vgu * ts;
               float gvS = gv + vgv * ts;
               float hS  = h  + vh  * ts;
               float stPart;
-              float sh = stadiumHeight(guS, gvS, stPart);
-              if (stPart == 1.0 && hS <= sh) {
+              float shSt = stadiumHeight(guS, gvS, stPart);
+              if (stPart == 1.0 && hS <= shSt) {
                 hitBldg = true;
                 hitT = tCur + ts;
                 hitGU = guS;
@@ -887,10 +868,10 @@ out vec4 fragColor;
                 float ivw2 = mod(gvS, N_V);
                 float vc = (ivw2 < 64.0) ? 38.0 : 102.0;
                 vec2 q = vec2((guS - 5.0) / 2.45, (ivw2 - vc) / 1.48);
-                hitLocN = (hS > sh - 0.05) ? vec3(0.0, 0.0, 1.0) : normalize(vec3(q.x, q.y, 0.45));
+                hitLocN = (hS > shSt - 0.05) ? vec3(0.0, 0.0, 1.0) : normalize(vec3(q.x, q.y, 0.45));
                 hitType = 3.0;
                 hitTone = 0.95;
-                hitHeight = sh;
+                hitHeight = shSt;
                 break;
               }
             }
@@ -898,19 +879,20 @@ out vec4 fragColor;
           } else if (bType > 0.5) {
             float bestDt = 1e6;
             vec3 bestN = vec3(0.0, 0.0, 1.0);
+            float bestH = bMax.z;
             float tH; vec3 nH;
 
             if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), bMin, bMax, dtMax, tH, nH)) {
               bestDt = tH;
               bestN = nH;
-              hitHeight = bMax.z;
+              bestH = bMax.z;
             }
             if (cMax.z > cMin.z + 1e-4) {
               if (intersectBox(vec3(fu, fv, h), vec3(vgu, vgv, vh), cMin, cMax, dtMax, tH, nH)) {
                 if (tH < bestDt) {
                   bestDt = tH;
                   bestN = nH;
-                  hitHeight = cMax.z;
+                  bestH = cMax.z;
                 }
               }
             }
@@ -924,6 +906,7 @@ out vec4 fragColor;
               hitLocN = bestN;
               hitType = bType;
               hitTone = bTone;
+              hitHeight = bestH;
               break;
             }
           }
@@ -938,6 +921,34 @@ out vec4 fragColor;
           hitGU = pG.x / CS_U;
           hitGV = thG * V_SCALE;
           hitLocP = vec3(fract(hitGU), fract(hitGV), 0.0);
+        }
+
+        float sh = 1.0;
+        if (hitT < 62.0) {
+          vec3 sunVel = normalize(vec3(-0.76, -0.22, 0.61));
+          vec3 vCellSun = vec3(sunVel.x / CS_U, sunVel.y / CS_U, sunVel.z);
+          float sGu = hitGU + vCellSun.x * 0.12;
+          float sGv = hitGV + vCellSun.y * 0.12;
+          float sH  = (hitBldg ? hitLocP.z : 0.0) + vCellSun.z * 0.12;
+          for (int si = 0; si < 9; si++) {
+            if (uRes.x < 0.0 || sH >= H_MAX - 0.05) break;
+            float siu = floor(sGu);
+            float siv = floor(sGv);
+            float zn = getZone(siu, siv);
+            if (zn == 3.0 || zn == 5.0 || zn == 6.0) {
+              float ivwS = mod(siv, N_V);
+              float hEst = (zn == 6.0)
+                  ? mix(0.65, 1.95, hash12(vec2(siu, ivwS) * 1.3 + 7.1))
+                  : mix(0.32, 0.92, hash12(vec2(siu, ivwS) * 1.7 + 3.9));
+              if (sH < hEst && hash12(vec2(siu, ivwS) + 21.3) > 0.28) {
+                sh = 0.0;
+                break;
+              }
+            }
+            sGu += vCellSun.x * 0.42;
+            sGv += vCellSun.y * 0.42;
+            sH  += vCellSun.z * 0.42;
+          }
         }
 
         vec3 pHit = ro + rd * hitT;
@@ -958,11 +969,6 @@ out vec4 fragColor;
           sunSweep += e2 * exp(-pow((hitGV - wPos) * 0.14, 2.0));
         }
         sunSweep = clamp(sunSweep, 0.0, 1.2);
-
-        float sh = 1.0;
-        if (hitT < 62.0) {
-          sh = traceCityShadow(hitGU, hitGV, hitBldg ? hitLocP.z : 0.0);
-        }
 
         float cShadow = cloudField(pHit.x - 3.2, thHit - 0.07, uTime);
         float effShadow = mix(0.40, 1.0, sh) * (1.0 - cShadow * 0.25);
@@ -1000,6 +1006,7 @@ out vec4 fragColor;
 
         // 5. VOLUMETRIC MID-AIR CUMULUS CLOUDS
         for (int cl = 0; cl < 2; cl++) {
+          if (uRes.x < 0.0) break;
           float rCloud = (cl == 0) ? 20.6 : 17.8;
           float cC = r0sq - rCloud * rCloud;
           float discC = b * b - a * cC;

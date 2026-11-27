@@ -662,6 +662,7 @@
   "warmup_initUnifiedDatabase": "Initializing tag database...",
   "warmup_initTagSystem": "Initializing tag system...",
   "warmup_imageEditor": "Initializing image editor...",
+  "warmup_canvasChannel": "Warming up live canvas world...",
   "warmup_database": "Loading recent history...",
   "warmup_network": "Checking network connection...",
   "warmup_fonts": "Preloading fonts...",

@@ -52,12 +52,15 @@ vec2 mapCistern(vec3 p){
 }
 
 vec3 calcNorm(vec3 p){
-  vec2 e = vec2(0.015, 0.0);
-  return normalize(vec3(
-    mapCistern(p+e.xyy).x - mapCistern(p-e.xyy).x,
-    mapCistern(p+e.yxy).x - mapCistern(p-e.yxy).x,
-    mapCistern(p+e.yyx).x - mapCistern(p-e.yyx).x
-  ));
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
+             (i == 1) ? vec3(-1.0, -1.0,  1.0) :
+             (i == 2) ? vec3(-1.0,  1.0, -1.0) :
+                        vec3( 1.0,  1.0,  1.0);
+    acc += k * mapCistern(p + k * 0.012).x;
+  }
+  return normalize(acc);
 }
 
 vec3 shadeCistern(vec3 pos, vec3 n, float matId, float dist, float ao, float scanWave){

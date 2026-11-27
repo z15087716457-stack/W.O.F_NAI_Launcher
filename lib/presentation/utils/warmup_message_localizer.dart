@@ -61,6 +61,7 @@ class WarmupMessageLocalizer {
       'warmup_initUnifiedDatabase' => l10n.warmup_initUnifiedDatabase,
       'warmup_danbooruAuth' => l10n.warmup_danbooruAuth,
       'warmup_imageEditor' => l10n.warmup_imageEditor,
+      'warmup_canvasChannel' => l10n.warmup_canvasChannel,
       'warmup_database' => l10n.warmup_database,
       'warmup_network' => l10n.warmup_network,
       'warmup_fonts' => l10n.warmup_fonts,

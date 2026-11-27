@@ -575,13 +575,11 @@ class _Card extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: CustomPaint(
-                        painter: ChannelThumbPainter(
-                          theme: theme,
-                          seed: seed,
-                          dark: c.dark,
-                          base: c.bg,
-                        ),
+                      child: ChannelThemePreview(
+                        theme: theme,
+                        seed: seed,
+                        dark: c.dark,
+                        base: c.bg,
                       ),
                     ),
                     Container(
@@ -668,14 +666,63 @@ class ChannelSwatchName extends StatelessWidget {
   }
 }
 
-/// 主题缩略图：实时世界走着色器引擎离屏缓存并监听就绪自动重绘，字符艺术直接绘制标志性全景。
+/// 主题缩略图组件：14 景实时世界直接使用预烘焙静态 WebP 图（打开设置页/弹层零着色器编译），
+/// 5 景字符艺术走轻量 2D 标志性全景绘制。
+class ChannelThemePreview extends StatelessWidget {
+  const ChannelThemePreview({
+    super.key,
+    required this.theme,
+    required this.seed,
+    required this.dark,
+    required this.base,
+  });
+
+  final ChannelTheme theme;
+  final int seed;
+  final bool dark;
+  final Color base;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!theme.isShaderWorld) {
+      return CustomPaint(
+        painter: ChannelThumbPainter(
+          theme: theme,
+          seed: seed,
+          dark: dark,
+          base: base,
+        ),
+      );
+    }
+    final fallbackBg = ChannelPalette.of(theme).bgOf(dark);
+    return ColoredBox(
+      color: fallbackBg,
+      child: Image.asset(
+        ChannelShaderWorldSpec.thumbnailAsset(theme),
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => CustomPaint(
+          painter: ChannelThumbPainter(
+            theme: theme,
+            seed: seed,
+            dark: dark,
+            base: base,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 主题缩略图画家：字符艺术直接绘制标志性全景，实时世界仅作静态资源缺失时的纯渐变兜底（不触发着色器编译）。
 class ChannelThumbPainter extends CustomPainter {
   ChannelThumbPainter({
     required this.theme,
     required this.seed,
     required this.dark,
     required this.base,
-  }) : super(repaint: theme.isShaderWorld ? ChannelShaderEngine.instance : null);
+  });
 
   final ChannelTheme theme;
   final int seed;

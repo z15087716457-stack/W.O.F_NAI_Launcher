@@ -713,6 +713,7 @@
   "warmup_initUnifiedDatabase": "タグ データベースを初期化しています...",
   "warmup_initTagSystem": "タグ システムを初期化しています...",
   "warmup_imageEditor": "画像エディタを初期化しています...",
+  "warmup_canvasChannel": "ライブキャンバス背景を準備しています...",
   "warmup_database": "最近の履歴を読み込んでいます...",
   "warmup_network": "ネットワーク接続を確認しています...",
   "warmup_fonts": "フォントをプリロードしています...",
@@ -8458,7 +8459,7 @@
   "set_cvChannelSub": "キャンバスの通路をテーマで装飾し、履歴をたどると順にテーマが変わります。",
   "set_cvMode": "モード",
   "set_cvMinTwo": "ランダムでは 2 つ以上のテーマが必要です。",
-  "set_cvSession": "今回の順番：{order}",
+  "set_cvSession": "今回：{order}",
   "@set_cvSession": {
     "placeholders": {
       "order": {}

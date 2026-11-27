@@ -2874,6 +2874,12 @@ abstract class AppLocalizations {
   /// **'Initializing image editor...'**
   String get warmup_imageEditor;
 
+  /// No description provided for @warmup_canvasChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warming up live canvas world...'**
+  String get warmup_canvasChannel;
+
   /// No description provided for @warmup_database.
   ///
   /// In en, this message translates to:

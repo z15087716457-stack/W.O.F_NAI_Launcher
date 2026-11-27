@@ -1514,6 +1514,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get warmup_imageEditor => '이미지 편집기 초기화 중...';
 
   @override
+  String get warmup_canvasChannel => '라이브 캔버스 배경 준비 중...';
+
+  @override
   String get warmup_database => '최근 기록 불러오는 중...';
 
   @override
@@ -15063,7 +15066,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String set_cvSession(Object order) {
-    return '이번 순서: $order';
+    return '이번 실행: $order';
   }
 
   @override

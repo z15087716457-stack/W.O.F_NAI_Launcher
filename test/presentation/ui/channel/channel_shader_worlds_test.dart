@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_scene.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_settings.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_shader_worlds.dart';
 
 Future<ui.Image> _renderWorldOffscreen(
@@ -52,6 +54,74 @@ Future<ui.Image> _renderWorldOffscreen(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('ChannelThemePreview renders all 14 worlds via static assets with zero shader compile', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              for (final theme in ChannelSettings.shaderWorlds)
+                SizedBox(
+                  width: 96,
+                  height: 54,
+                  child: ChannelThemePreview(
+                    theme: theme,
+                    seed: 7,
+                    dark: true,
+                    base: const Color(0xFF0A0D12),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(find.byType(Image), findsNWidgets(ChannelSettings.shaderWorlds.length));
+    for (final theme in ChannelSettings.shaderWorlds) {
+      expect(
+        ChannelShaderEngine.instance.isReady(theme),
+        isFalse,
+        reason: 'Rendering ChannelThemePreview must never compile ${theme.name}',
+      );
+    }
+  });
+
+  test('all 14 pre-baked static thumbnails decode cleanly without loading shaders', () async {
+    for (final theme in ChannelSettings.shaderWorlds) {
+      final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
+      final data = await rootBundle.load(asset);
+      expect(
+        data.lengthInBytes,
+        greaterThan(1024),
+        reason: 'Static thumbnail missing or too small: $asset',
+      );
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, 320);
+      expect(frame.image.height, 180);
+      frame.image.dispose();
+      codec.dispose();
+    }
+    // Opening static preview cards must never load or compile any shaders!
+    for (final theme in ChannelSettings.shaderWorlds) {
+      expect(
+        ChannelShaderEngine.instance.isReady(theme),
+        isFalse,
+        reason: 'Thumbnail verification must not trigger shader load for ${theme.name}',
+      );
+    }
+  });
+
+  test('warmupWorld loads and warms only the single requested world', () async {
+    await ChannelShaderEngine.instance.warmupWorld(ChannelTheme.level0);
+    expect(ChannelShaderEngine.instance.isReady(ChannelTheme.level0), isTrue);
+    expect(
+      ChannelShaderEngine.instance.isReady(ChannelTheme.sunkenMegacity),
+      isFalse,
+    );
+  });
 
   test('all 14 GPU shader worlds load, bind uniforms, and render non-flat frames', () async {
     final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];

@@ -666,6 +666,7 @@
   "warmup_initUnifiedDatabase": "初始化標籤資料庫...",
   "warmup_initTagSystem": "初始化標籤系統...",
   "warmup_imageEditor": "初始化影像編輯器...",
+  "warmup_canvasChannel": "預熱畫布即時世界...",
   "warmup_database": "載入最近歷史記錄...",
   "warmup_network": "檢查網路連線...",
   "warmup_fonts": "預載入字型...",
@@ -8458,7 +8459,7 @@
   "set_cvChannelSub": "畫布中間留空的長廊，按主題繪製裝飾，翻歷史時會依次經過各個主題。",
   "set_cvMode": "模式",
   "set_cvMinTwo": "隨機時至少保留兩個主題。",
-  "set_cvSession": "本次順序：{order}",
+  "set_cvSession": "本次：{order}",
   "@set_cvSession": {
     "placeholders": {
       "order": {}

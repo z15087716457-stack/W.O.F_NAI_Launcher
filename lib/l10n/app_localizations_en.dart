@@ -1551,6 +1551,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get warmup_imageEditor => 'Initializing image editor...';
 
   @override
+  String get warmup_canvasChannel => 'Warming up live canvas world...';
+
+  @override
   String get warmup_database => 'Loading recent history...';
 
   @override

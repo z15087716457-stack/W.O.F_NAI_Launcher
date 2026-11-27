@@ -60,6 +60,10 @@ class ChannelShaderWorldSpec {
 
   static ChannelShaderWorldSpec? of(ChannelTheme theme) => _specs[theme];
 
+  /// 预烘焙静态缩略图资源路径（设置页与显示弹层零编译瞬时加载）。
+  static String thumbnailAsset(ChannelTheme theme) =>
+      'assets/channel_thumbs/${theme.name}.webp';
+
   static const Map<ChannelTheme, ChannelShaderWorldSpec> _specs = {
     ChannelTheme.level0: ChannelShaderWorldSpec(
       asset: 'shaders/channel/level0.frag',
@@ -320,10 +324,11 @@ class ChannelShaderInteractionState {
   }
 }
 
-/// 全局实时世界着色器注册表与离屏缩略图缓存（纯 dart:ui，零状态管理耦合）。
+/// 全局实时世界着色器注册表与 GPU 预热器（纯 dart:ui，零状态管理耦合）。
 ///
-/// - 实机默认只按需加载当前展示世界 + 对应后处理管线；
-/// - 设置弹层打开时按小批渐进生成 160×90 真实着色器缩略图并持久缓存，避免打开弹层卡顿；
+/// - 缩略图使用 `assets/channel_thumbs/*.webp` 预烘焙静态图，进入设置页/显示弹层零着色器编译；
+/// - 实机只按需加载当前展示的 1 个世界 + 对应后处理管线，并通过异步 16×9 预热完成
+///   Windows ANGLE/FXC 编译后再切入实绘，彻底避免首帧冻结或切换卡顿；
 /// - 帧渲染使用双通道 GPU 纹理（Pass 1 恒定低分辨率 FBO → Pass 2 全屏精绘像素/泛光后处理）。
 class ChannelShaderEngine extends ChangeNotifier {
   ChannelShaderEngine._();
@@ -334,7 +339,7 @@ class ChannelShaderEngine extends ChangeNotifier {
   static const double defaultVirtH = 260.0;
   static const double defaultDitherAmt = 1.30;
   static const double defaultColorSteps = 14.0;
-  static const double maxAnimeFboH = 640.0;
+  static const double maxAnimeFboH = 540.0;
 
   static const _postAssets = <ChannelShaderPipeline, String>{
     ChannelShaderPipeline.ps1: 'shaders/channel/post_pixel.frag',
@@ -346,36 +351,41 @@ class ChannelShaderEngine extends ChangeNotifier {
   final Map<ChannelShaderPipeline, Future<void>> _postLoading = {};
   final Map<ChannelTheme, ui.FragmentProgram> _scenePrograms = {};
   final Map<ChannelTheme, Future<void>> _sceneLoading = {};
-  final Map<ChannelTheme, ui.Image> _thumbs = {};
+  final Set<ChannelTheme> _warmedThemes = {};
+  final Map<ChannelTheme, Future<void>> _warming = {};
   final Set<ChannelTheme> _failedThemes = {};
   final Set<ChannelShaderPipeline> _failedPipelines = {};
-  bool _thumbQueueRunning = false;
-  final List<ChannelTheme> _thumbQueue = [];
 
   bool isReady(ChannelTheme theme) {
     final spec = ChannelShaderWorldSpec.of(theme);
     if (spec == null) return false;
     return _scenePrograms.containsKey(theme) &&
-        _postPrograms.containsKey(spec.pipeline);
+        _postPrograms.containsKey(spec.pipeline) &&
+        _warmedThemes.contains(theme);
   }
 
-  ui.Image? thumbnailFor(ChannelTheme theme) => _thumbs[theme];
+  /// 启动预热或按需切换入口：异步加载当前世界着色器并完成一次 16×9 GPU 管线预热。
+  Future<void> warmupWorld(ChannelTheme theme) => ensureLoaded(theme);
 
-  /// 异步确保该主题的场景与后处理着色器已就绪；就绪后通知监听者重绘。
-  Future<void> ensureLoaded(ChannelTheme theme) {
+  /// 异步确保该主题的场景与后处理着色器已加载并完成 GPU 编译预热；就绪后通知监听者重绘。
+  Future<void> ensureLoaded(ChannelTheme theme) async {
     final spec = ChannelShaderWorldSpec.of(theme);
-    if (spec == null) return Future.value();
-    if (isReady(theme)) return Future.value();
+    if (spec == null) return;
+    if (isReady(theme)) return;
     if (_failedThemes.contains(theme) ||
         _failedPipelines.contains(spec.pipeline)) {
-      return Future.value();
+      return;
     }
-    return Future.wait([
+    await Future.wait([
       _loadPost(spec.pipeline),
       _loadScene(theme, spec.asset),
-    ]).then((_) {
-      if (isReady(theme)) notifyListeners();
-    });
+    ]);
+    if (!_scenePrograms.containsKey(theme) ||
+        !_postPrograms.containsKey(spec.pipeline)) {
+      return;
+    }
+    await _warmGpuPipeline(theme, spec);
+    if (isReady(theme)) notifyListeners();
   }
 
   Future<void> _loadPost(ChannelShaderPipeline pipeline) {
@@ -415,86 +425,84 @@ class ChannelShaderEngine extends ChangeNotifier {
     });
   }
 
-  /// 为设置面板卡片按需排程生成 160×90 实时缩略图（逐张错峰避免卡顿）。
-  void requestThumbnail(ChannelTheme theme) {
-    if (!theme.isShaderWorld ||
-        _thumbs.containsKey(theme) ||
-        _failedThemes.contains(theme)) {
-      return;
+  /// 用极小 16×9 离屏图异步触发 Pass 1 + Pass 2 GPU 着色器编译与缓存。
+  ///
+  /// `uRes`/`uFboRes` 均为动态 uniform，16×9 编译出的 GPU 管线与全屏实绘完全共用，
+  /// 既能把 Windows ANGLE/FXC 编译安全消化在启动载入页或后台异步阶段，又不浪费像素着色时间。
+  Future<void> _warmGpuPipeline(
+    ChannelTheme theme,
+    ChannelShaderWorldSpec spec,
+  ) {
+    if (_warmedThemes.contains(theme) || _failedThemes.contains(theme)) {
+      return Future.value();
     }
-    if (!_thumbQueue.contains(theme)) {
-      _thumbQueue.add(theme);
-    }
-    if (!_thumbQueueRunning) {
-      _thumbQueueRunning = true;
-      _drainThumbQueue();
-    }
-  }
+    return _warming.putIfAbsent(theme, () async {
+      const w = 16;
+      const h = 9;
+      ui.Picture? p1;
+      ui.Picture? p2;
+      ui.Image? img1;
+      ui.Image? img2;
+      try {
+        final sceneProg = _scenePrograms[theme];
+        final postProg = _postPrograms[spec.pipeline];
+        if (sceneProg == null || postProg == null) return;
+        final state = ChannelShaderInteractionState()
+          ..resetForScene(altView: false);
 
-  Future<void> _drainThumbQueue() async {
-    try {
-      while (_thumbQueue.isNotEmpty) {
-        final theme = _thumbQueue.removeAt(0);
-        if (_thumbs.containsKey(theme) || _failedThemes.contains(theme)) {
-          continue;
-        }
-        await ensureLoaded(theme);
-        if (!isReady(theme)) continue;
-        final img = _renderThumbnailSync(theme);
-        if (img != null) {
-          _thumbs[theme] = img;
-          notifyListeners();
-        }
-        // 让出事件循环一拍，保证弹层展开与滚动全程丝滑
-        await Future<void>.delayed(const Duration(milliseconds: 8));
+        final sceneShader = sceneProg.fragmentShader();
+        _bindSceneUniforms(
+          sceneShader,
+          spec,
+          w.toDouble(),
+          h.toDouble(),
+          spec.heroTime,
+          state,
+        );
+        final r1 = ui.PictureRecorder();
+        Canvas(r1).drawRect(
+          const Rect.fromLTWH(0, 0, 16, 9),
+          Paint()..shader = sceneShader,
+        );
+        p1 = r1.endRecording();
+        img1 = await p1.toImage(w, h);
+
+        final postShader = postProg.fragmentShader();
+        postShader.setImageSampler(0, img1);
+        _bindPostUniforms(
+          postShader,
+          spec,
+          w.toDouble(),
+          h.toDouble(),
+          w.toDouble(),
+          h.toDouble(),
+          spec.heroTime,
+          state,
+          thumb: true,
+        );
+        final r2 = ui.PictureRecorder();
+        Canvas(r2).drawRect(
+          const Rect.fromLTWH(0, 0, 16, 9),
+          Paint()..shader = postShader,
+        );
+        p2 = r2.endRecording();
+        img2 = await p2.toImage(w, h);
+
+        _warmedThemes.add(theme);
+      } catch (e) {
+        _failedThemes.add(theme);
+        debugPrint('ChannelShaderEngine GPU warmup failed ($theme): $e');
+      } finally {
+        img2?.dispose();
+        p2?.dispose();
+        img1?.dispose();
+        p1?.dispose();
+        _warming.remove(theme);
       }
-    } finally {
-      _thumbQueueRunning = false;
-    }
+    });
   }
 
-  ui.Image? _renderThumbnailSync(ChannelTheme theme) {
-    const thumbW = 160;
-    const thumbH = 90;
-    final spec = ChannelShaderWorldSpec.of(theme);
-    if (spec == null || !isReady(theme)) return null;
-    ui.Image? tempFbo;
-    try {
-      final state = ChannelShaderInteractionState()
-        ..resetForScene(altView: false);
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      final ok = paintWorld(
-        canvas: canvas,
-        size: const Size(160, 90),
-        theme: theme,
-        t: spec.heroTime,
-        state: state,
-        dark: true,
-        base: const Color(0xFF0A0D12),
-        level: ChannelLevel.strong.factor,
-        altView: false,
-        thumb: true,
-        retainFboImage: (img) => tempFbo = img,
-      );
-      final pic = recorder.endRecording();
-      if (!ok) {
-        pic.dispose();
-        tempFbo?.dispose();
-        return null;
-      }
-      final result = pic.toImageSync(thumbW, thumbH);
-      pic.dispose();
-      tempFbo?.dispose();
-      return result;
-    } catch (e) {
-      tempFbo?.dispose();
-      debugPrint('ChannelShaderEngine thumb failed ($theme): $e');
-      return null;
-    }
-  }
-
-  /// 双通道绘制一帧实时世界；若着色器尚未就绪则回退到对应渐变底色并触发异步加载。
+  /// 双通道绘制一帧实时世界；若着色器尚未就绪或仍在 GPU 预热则回退到对应渐变底色并触发异步加载。
   bool paintWorld({
     required Canvas canvas,
     required Size size,
@@ -514,7 +522,7 @@ class ChannelShaderEngine extends ChangeNotifier {
 
     final sceneProg = _scenePrograms[theme];
     final postProg = _postPrograms[spec.pipeline];
-    if (sceneProg == null || postProg == null) {
+    if (sceneProg == null || postProg == null || !_warmedThemes.contains(theme)) {
       unawaited(ensureLoaded(theme));
       _paintFallbackGradient(canvas, size, theme, dark, base, level);
       return false;
@@ -528,7 +536,7 @@ class ChannelShaderEngine extends ChangeNotifier {
       fboW = (fboH * aspect).round().clamp(96, 200);
     } else if (spec.pipeline == ChannelShaderPipeline.anime) {
       fboH = size.height.round().clamp(240, maxAnimeFboH.toInt());
-      fboW = (fboH * aspect).round().clamp(160, 1280);
+      fboW = (fboH * aspect).round().clamp(160, 1080);
     } else {
       fboH = defaultVirtH.round();
       fboW = (fboH * aspect).round().clamp(140, 760);
@@ -584,7 +592,7 @@ class ChannelShaderEngine extends ChangeNotifier {
     return true;
   }
 
-  /// 绘制设置卡片缩略图：优先用缓存真实着色器图，未就绪时先画调色板渐变并入队渲染。
+  /// 兜底缩略图绘制（仅画调色板渐变，绝不触发实时着色器编译；界面卡片统一用预烘焙静态图）。
   void paintThumbnail(
     Canvas canvas,
     Size size,
@@ -592,24 +600,6 @@ class ChannelShaderEngine extends ChangeNotifier {
     required bool dark,
     required Color base,
   }) {
-    final img = _thumbs[theme];
-    if (img != null) {
-      final src = Rect.fromLTWH(
-        0,
-        0,
-        img.width.toDouble(),
-        img.height.toDouble(),
-      );
-      final dst = Offset.zero & size;
-      canvas.drawImageRect(
-        img,
-        src,
-        dst,
-        Paint()..filterQuality = FilterQuality.low,
-      );
-      return;
-    }
-    requestThumbnail(theme);
     _paintFallbackGradient(canvas, size, theme, dark, base, 1.36);
   }
 

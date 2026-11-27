@@ -1482,6 +1482,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get warmup_imageEditor => '初始化图像编辑器...';
 
   @override
+  String get warmup_canvasChannel => '预热画布实时世界...';
+
+  @override
   String get warmup_database => '加载最近历史记录...';
 
   @override
@@ -14834,7 +14837,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String set_cvSession(Object order) {
-    return '本次顺序：$order';
+    return '本次：$order';
   }
 
   @override
@@ -21127,6 +21130,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get warmup_imageEditor => '初始化影像編輯器...';
+
+  @override
+  String get warmup_canvasChannel => '預熱畫布即時世界...';
 
   @override
   String get warmup_database => '載入最近歷史記錄...';
@@ -34481,7 +34487,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String set_cvSession(Object order) {
-    return '本次順序：$order';
+    return '本次：$order';
   }
 
   @override

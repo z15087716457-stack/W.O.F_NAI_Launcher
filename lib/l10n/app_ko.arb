@@ -713,6 +713,7 @@
   "warmup_initUnifiedDatabase": "태그 데이터베이스 초기화 중...",
   "warmup_initTagSystem": "태그 시스템 초기화 중...",
   "warmup_imageEditor": "이미지 편집기 초기화 중...",
+  "warmup_canvasChannel": "라이브 캔버스 배경 준비 중...",
   "warmup_database": "최근 기록 불러오는 중...",
   "warmup_network": "네트워크 연결 확인 중...",
   "warmup_fonts": "글꼴 미리 불러오는 중...",
@@ -8458,7 +8459,7 @@
   "set_cvChannelSub": "캔버스 통로를 테마로 꾸미며, 기록을 넘기면 테마가 차례로 바뀝니다.",
   "set_cvMode": "모드",
   "set_cvMinTwo": "무작위 모드에는 테마가 두 개 이상 필요합니다.",
-  "set_cvSession": "이번 순서: {order}",
+  "set_cvSession": "이번 실행: {order}",
   "@set_cvSession": {
     "placeholders": {
       "order": {}

@@ -76,12 +76,15 @@ vec2 mapDeepA(vec3 p, float t){
 }
 
 vec3 calcNorm(vec3 p, float t){
-  vec2 e = vec2(0.08, 0.0);
-  return normalize(vec3(
-    mapDeepA(p+e.xyy,t).x - mapDeepA(p-e.xyy,t).x,
-    mapDeepA(p+e.yxy,t).x - mapDeepA(p-e.yxy,t).x,
-    mapDeepA(p+e.yyx,t).x - mapDeepA(p-e.yyx,t).x
-  ));
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 k = (i == 0) ? vec3( 1.0, -1.0, -1.0) :
+             (i == 1) ? vec3(-1.0, -1.0,  1.0) :
+             (i == 2) ? vec3(-1.0,  1.0, -1.0) :
+                        vec3( 1.0,  1.0,  1.0);
+    acc += k * mapDeepA(p + k * 0.065, t).x;
+  }
+  return normalize(acc);
 }
 
 void main(){

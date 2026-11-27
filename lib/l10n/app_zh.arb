@@ -666,6 +666,7 @@
   "warmup_initUnifiedDatabase": "初始化标签数据库...",
   "warmup_initTagSystem": "初始化标签系统...",
   "warmup_imageEditor": "初始化图像编辑器...",
+  "warmup_canvasChannel": "预热画布实时世界...",
   "warmup_database": "加载最近历史记录...",
   "warmup_network": "检查网络连接...",
   "warmup_fonts": "预加载字体...",
@@ -8458,7 +8459,7 @@
   "set_cvChannelSub": "画布中间留空的长廊，按主题绘制装饰，翻历史时会依次经过各个主题。",
   "set_cvMode": "模式",
   "set_cvMinTwo": "随机时至少保留两个主题。",
-  "set_cvSession": "本次顺序：{order}",
+  "set_cvSession": "本次：{order}",
   "@set_cvSession": {
     "placeholders": {
       "order": {}

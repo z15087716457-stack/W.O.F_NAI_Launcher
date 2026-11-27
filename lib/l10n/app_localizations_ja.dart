@@ -1516,6 +1516,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get warmup_imageEditor => '画像エディタを初期化しています...';
 
   @override
+  String get warmup_canvasChannel => 'ライブキャンバス背景を準備しています...';
+
+  @override
   String get warmup_database => '最近の履歴を読み込んでいます...';
 
   @override
@@ -15020,7 +15023,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String set_cvSession(Object order) {
-    return '今回の順番：$order';
+    return '今回：$order';
   }
 
   @override

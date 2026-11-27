@@ -15,10 +15,14 @@ import '../../data/repositories/gallery_folder_repository.dart';
 import '../../data/services/gallery/unified_gallery_service.dart';
 import '../../data/services/thumbnail_service.dart';
 import 'auth_provider.dart';
+import 'canvas_channel_provider.dart';
 import 'font_provider.dart';
 import 'subscription_provider.dart';
 import 'local_gallery_provider.dart';
 import 'thumbnail_cache_limit_provider.dart';
+import '../ui/channel/channel_contract.dart';
+import '../ui/channel/channel_geometry.dart';
+import '../ui/channel/channel_shader_worlds.dart';
 import '../../data/services/vibe_library_migration_service.dart';
 
 part 'warmup_provider.g.dart';
@@ -201,6 +205,28 @@ class WarmupNotifier extends _$WarmupNotifier {
     }
   }
 
+  /// 在启动载入页阶段完成当前活跃实时世界着色器的加载与 16×9 GPU 管线预热，
+  /// 保证进入主页首帧即可丝滑呈现，避免首次进入主页因 Windows FXC 编译而卡顿或闪渐变底。
+  Future<void> _warmupCanvasChannel() async {
+    if (_stopping) return;
+    try {
+      final settings = ref.read(canvasChannelNotifierProvider);
+      if (settings.mode == ChannelMode.off) return;
+      final active = ChannelEnv.of(settings).activeTheme;
+      if (!active.isShaderWorld) return;
+      final sw = Stopwatch()..start();
+      await ChannelShaderEngine.instance.warmupWorld(active);
+      sw.stop();
+      if (_stopping) return;
+      AppLogger.i(
+        'Canvas channel world warmed up (${active.name}, ${sw.elapsedMilliseconds}ms)',
+        'Warmup',
+      );
+    } catch (e) {
+      AppLogger.w('Canvas channel warmup failed (non-critical): $e', 'Warmup');
+    }
+  }
+
   /// 重试预加载
   void retry() {
     _scheduler.clear();
@@ -308,6 +334,18 @@ class WarmupNotifier extends _$WarmupNotifier {
             task: _warmupImageEditor,
           ),
         ],
+      ),
+    );
+
+    // 3. 预热本次启动生效的画布实时世界着色器（仅编译当前 1 景，未启用或字符艺术则立即跳过）
+    _scheduler.registerTask(
+      PhasedWarmupTask(
+        name: 'warmup_canvasChannel',
+        displayName: 'warmup_canvasChannel',
+        phase: WarmupPhase.critical,
+        weight: 1,
+        timeout: const Duration(seconds: 15),
+        task: _warmupCanvasChannel,
       ),
     );
   }

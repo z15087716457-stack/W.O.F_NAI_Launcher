@@ -957,7 +957,7 @@ class _ChannelSectionState extends State<_ChannelSection> {
     void tap(ChannelTheme t) {
       switch (ch.mode) {
         case ChannelMode.fixed:
-          set(ch.copyWith(fixed: t));
+          set(ch.copyWith(fixed: t, altView: false));
         case ChannelMode.random:
           if (!ch.pool.contains(t)) {
             set(ch.copyWith(pool: {...ch.pool, t}));
@@ -972,10 +972,55 @@ class _ChannelSectionState extends State<_ChannelSection> {
     }
 
     final env = ChannelEnv.of(ch);
-    final order = env
-        .sequenceFrom(0, math.min(env.order.length, 6))
-        .map((t) => ChannelFormat.name(context, t))
-        .join(' → ');
+    final active = env.activeTheme;
+    final activeName = ChannelFormat.name(context, active);
+    final altLabel = off
+        ? null
+        : ChannelFormat.altViewLabel(context, active, altView: ch.altView);
+    final shaderThemes = [
+      for (final t in ChannelTheme.values)
+        if (t.isShaderWorld) t,
+    ];
+    final asciiThemes = [
+      for (final t in ChannelTheme.values)
+        if (!t.isShaderWorld) t,
+    ];
+    Widget themeGroup(String title, List<ChannelTheme> list) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Row(
+          spacing: 5,
+          children: [
+            Text(
+              title,
+              style: UiText.sans(11.5, weight: FontWeight.w600, color: c.muted),
+            ),
+            Text(
+              '${list.length}',
+              style: UiText.mono(11, color: c.faint),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in list)
+              _ThemeCard(
+                theme: t,
+                seed: ch.seed,
+                on: ch.mode == ChannelMode.fixed
+                    ? ch.fixed == t
+                    : ch.pool.contains(t),
+                faded:
+                    ch.mode == ChannelMode.random && !ch.pool.contains(t),
+                onTap: () => tap(t),
+              ),
+          ],
+        ),
+      ],
+    );
     Widget dim(Widget w) =>
         off ? IgnorePointer(child: Opacity(opacity: .4, child: w)) : w;
     SettingsRow row(
@@ -1017,25 +1062,10 @@ class _ChannelSectionState extends State<_ChannelSection> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final t in ChannelTheme.values)
-                      _ThemeCard(
-                        theme: t,
-                        seed: ch.seed,
-                        on: ch.mode == ChannelMode.fixed
-                            ? ch.fixed == t
-                            : ch.pool.contains(t),
-                        faded:
-                            ch.mode == ChannelMode.random &&
-                            !ch.pool.contains(t),
-                        onTap: () => tap(t),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                themeGroup(l.channel_groupWorlds, shaderThemes),
+                const SizedBox(height: 12),
+                themeGroup(l.channel_groupAscii, asciiThemes),
+                const SizedBox(height: 12),
                 Row(
                   spacing: 8,
                   children: [
@@ -1048,7 +1078,7 @@ class _ChannelSectionState extends State<_ChannelSection> {
                       child: Text(
                         ch.mode == ChannelMode.fixed
                             ? ChannelFormat.description(context, ch.fixed)
-                            : '${l.set_cvMinTwo}${l.set_cvSession(order)}',
+                            : '${l.set_cvMinTwo}${l.set_cvSession(activeName)}',
                         key: const Key('channel-order'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -1058,15 +1088,27 @@ class _ChannelSectionState extends State<_ChannelSection> {
                         ),
                       ),
                     ),
+                    if (altLabel != null)
+                      SettingsBtn(
+                        key: const Key('channel-alt-view'),
+                        label: altLabel,
+                        small: true,
+                        onTap: () => set(ch.copyWith(altView: !ch.altView)),
+                      ),
                     if (ch.mode == ChannelMode.random)
                       SettingsBtn(
                         key: const Key('channel-reroll'),
                         label: l.channel_reroll,
                         glyph: UiGlyphs.refresh,
                         small: true,
-                        onTap: () => set(
-                          ch.copyWith(seed: math.Random().nextInt(1 << 31)),
-                        ),
+                        onTap: () {
+                          final nextSeed = ChannelEnv.seedAvoiding(
+                            ch.pool,
+                            active,
+                            math.Random().nextInt(1 << 31),
+                          );
+                          set(ch.copyWith(seed: nextSeed, altView: false));
+                        },
                       ),
                   ],
                 ),
@@ -1161,13 +1203,11 @@ class _ThemeCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    CustomPaint(
-                      painter: ChannelThumbPainter(
-                        theme: theme,
-                        seed: seed,
-                        dark: c.dark,
-                        base: c.sunk,
-                      ),
+                    ChannelThemePreview(
+                      theme: theme,
+                      seed: seed,
+                      dark: c.dark,
+                      base: c.sunk,
                     ),
                     Positioned(right: 6, top: 6, child: UiCheckBox(value: on)),
                   ],
