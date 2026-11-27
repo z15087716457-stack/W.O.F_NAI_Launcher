@@ -81,13 +81,34 @@ final pillActiveEditorTargetProvider =
 /// 块内容从块库 provider 实时解析，库编辑即时反映到投影。
 class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   late DraftHistory<PillDocument> _history;
+  late PillWorkspaceStorage _storage;
   int _historyBatchDepth = 0;
+  static const Duration _typingPersistDebounce = Duration(milliseconds: 300);
+  Timer? _persistTimer;
+  PillDocument? _pendingPersistDocument;
 
   bool get canUndo => _history.canUndo;
   bool get canRedo => _history.canRedo;
 
   /// Leaving an editor ends its typing burst without discarding lane history.
-  void closeTypingGroup() => _history.closeGroup();
+  void closeTypingGroup() {
+    _history.closeGroup();
+    flushPendingPersist();
+    if (arg == PillScopes.main || arg == PillScopes.negative) {
+      ref.read(pillRollCoordinatorProvider).flushPromptPersist();
+    }
+  }
+
+  /// Immediately persists any debounced typing draft for this lane.
+  void flushPendingPersist() {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    final pending = _pendingPersistDocument;
+    _pendingPersistDocument = null;
+    if (pending != null) {
+      _persistNow(pending);
+    }
+  }
 
   /// A compound document operation (for example selection → block) is one
   /// history step, even when existing insertion helpers perform several writes.
@@ -150,11 +171,15 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
         .addListener(refreshProjection);
     ref.onDispose(removeGuardListener);
     final storage = ref.read(pillWorkspaceStorageProvider);
+    _storage = storage;
     final restored = storage.tryLoadSync(scope);
     // 挂载即兜底物化：未锁定存档里的随机实例若缺 currentRoll 先 roll 再投影
     final document = _materializeRolls(restored ?? PillDocument.empty());
     _history = DraftHistory(document);
-    ref.onDispose(_history.dispose);
+    ref.onDispose(() {
+      flushPendingPersist();
+      _history.dispose();
+    });
     return PillWorkspaceState(
       document: document,
       projection: _project(document),
@@ -181,13 +206,15 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     ];
     document = _resurrectMarkers(document, text);
     final reconciled = PillDocumentEditor.reconcile(document, text);
+    final plainTyping =
+        userEdit && mapEquals(state.document.instances, reconciled.instances);
     _apply(
       reconciled,
       // Inserting/removing a marker is a structural edit, never part of the
       // adjacent typing burst. Its snapshot includes the complete instance map.
-      mergeHistory:
-          userEdit && mapEquals(state.document.instances, reconciled.instances),
+      mergeHistory: plainTyping,
       recordHistory: !composing,
+      debouncePersist: plainTyping,
     );
     for (final bundle in removed) {
       _removeBundlePeers(bundle);
@@ -1156,6 +1183,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     PillDocument document, {
     bool mergeHistory = false,
     bool recordHistory = true,
+    bool debouncePersist = false,
   }) {
     document = _materializeRolls(document);
     if (recordHistory && _historyBatchDepth == 0) {
@@ -1167,7 +1195,11 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
       projection: _project(document),
     );
     ref.read(pillWorkspaceRevisionProvider.notifier).state++;
-    _persist(document);
+    if (debouncePersist) {
+      _schedulePersist(document);
+    } else {
+      _persistNow(document);
+    }
   }
 
   /// 新旧文档间消失的实例进墓碑缓存（供剪切-粘贴复活）。
@@ -1183,9 +1215,25 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     }
   }
 
-  void _persist(PillDocument document) {
+  void _schedulePersist(PillDocument document) {
+    _pendingPersistDocument = document;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(_typingPersistDebounce, () {
+      _persistTimer = null;
+      final pending = _pendingPersistDocument;
+      _pendingPersistDocument = null;
+      if (pending != null) {
+        _persistNow(pending);
+      }
+    });
+  }
+
+  void _persistNow(PillDocument document) {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    _pendingPersistDocument = null;
     // fire-and-forget：持久化失败不打断编辑，Box 未打开时内部直接跳过。
-    ref.read(pillWorkspaceStorageProvider).persist(arg, document);
+    _storage.persist(arg, document);
   }
 }
 

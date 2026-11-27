@@ -235,7 +235,32 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   bool initialized = false, _disposed = false;
   Future<void>? _closeFuture;
   Timer? _streamNotification, _idleHostTimer;
+  static const Duration composerPersistDebounce = Duration(milliseconds: 300);
+  final Map<String, Timer> _composerPersistTimers = {};
   int _selectionRevision = 0;
+
+  void _cancelComposerPersistTimer(String chatId) {
+    _composerPersistTimers.remove(chatId)?.cancel();
+  }
+
+  Future<void> flushComposerPersist([AgentChatRuntime? target]) async {
+    if (target != null) {
+      final timer = _composerPersistTimers.remove(target.chat.id);
+      if (timer == null) return;
+      timer.cancel();
+      await _persist(target);
+      return;
+    }
+    if (_composerPersistTimers.isEmpty) return;
+    final pendingIds = _composerPersistTimers.keys.toList();
+    for (final id in pendingIds) {
+      _composerPersistTimers.remove(id)?.cancel();
+    }
+    await Future.wait([
+      for (final id in pendingIds)
+        if (_runtimes[id] case final runtime?) _persist(runtime),
+    ]);
+  }
 
   /// Read-only inventory for sidebar chat status; never creates a runtime.
   Iterable<AgentChatRuntime> get heldRuntimes => _runtimes.values;
@@ -464,6 +489,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   }) async {
     final previous = selected;
     if (previous != null && previous.chat.id != chat.id) {
+      await flushComposerPersist(previous);
       await _clearSuggestion(previous);
     }
     await _discardOtherDrafts(chat.id);
@@ -565,6 +591,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   }
 
   Future<void> _closeRuntime(AgentChatRuntime runtime) async {
+    _cancelComposerPersistTimer(runtime.chat.id);
     await runtime.disconnectExternal?.call();
     await _disconnectHost(runtime);
     _runtimes.remove(runtime.chat.id);
@@ -1132,6 +1159,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   Future<void> saveComposer(String text) async {
     final runtime = selected;
     if (runtime == null) return;
+    _cancelComposerPersistTimer(runtime.chat.id);
     // Clear synchronously before awaiting the transport; stale events cannot refill a draft.
     final cancelling = text != runtime.composer.text
         ? _clearSuggestion(runtime)
@@ -1139,6 +1167,39 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime._setComposerText(text);
     _notify();
     await _persist(runtime);
+    await cancelling;
+  }
+
+  /// High-frequency typing entry point for the composer text field.
+  ///
+  /// Updates in-memory draft text synchronously, skips full sidebar rebuilds
+  /// when send/command/suggestion state has not changed, and debounces disk
+  /// persistence (flushed immediately before send, chat switch, or shutdown).
+  Future<void> updateComposerDraft(String text) async {
+    final runtime = selected;
+    if (runtime == null) return;
+    final previous = runtime.composer.text;
+    final hadSuggestion = runtime.suggestion != null;
+    if (text == previous) return;
+    final cancelling = _clearSuggestion(runtime);
+    final shouldNotify =
+        hadSuggestion ||
+        previous.isEmpty != text.isEmpty ||
+        previous.trim().isEmpty != text.trim().isEmpty ||
+        isBuiltinSlashCommand(previous) != isBuiltinSlashCommand(text);
+    runtime._setComposerText(text);
+    if (shouldNotify) _notify();
+    if (!runtime.chat.isDraft &&
+        identical(_runtimes[runtime.chat.id], runtime)) {
+      final chatId = runtime.chat.id;
+      _cancelComposerPersistTimer(chatId);
+      _composerPersistTimers[chatId] = Timer(composerPersistDebounce, () {
+        _composerPersistTimers.remove(chatId);
+        if (_disposed || _closeFuture != null) return;
+        if (!identical(_runtimes[chatId], runtime)) return;
+        unawaited(_persist(runtime).catchError((Object _) {}));
+      });
+    }
     await cancelling;
   }
 
@@ -2164,20 +2225,22 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     );
   }
 
-  Future<void> _persist(AgentChatRuntime runtime) =>
-      runtime.chat.isDraft || !identical(_runtimes[runtime.chat.id], runtime)
-      ? Future.value()
-      : store.saveComposer(
-          runtime.workspace.id,
-          runtime.chat.id,
-          AgentComposerState(
-            text: runtime.composer.text,
-            attachments: runtime.composer.attachments,
-            pending: runtime.composer.pending,
-            interrupted: runtime.composer.interrupted,
-            wasRunning: runtime.running,
-          ),
-        );
+  Future<void> _persist(AgentChatRuntime runtime) {
+    _cancelComposerPersistTimer(runtime.chat.id);
+    return runtime.chat.isDraft || !identical(_runtimes[runtime.chat.id], runtime)
+        ? Future.value()
+        : store.saveComposer(
+            runtime.workspace.id,
+            runtime.chat.id,
+            AgentComposerState(
+              text: runtime.composer.text,
+              attachments: runtime.composer.attachments,
+              pending: runtime.composer.pending,
+              interrupted: runtime.composer.interrupted,
+              wasRunning: runtime.running,
+            ),
+          );
+  }
   // Pi can serialize this as an assistant error, or reject the prompt itself.
   // Match the host's stable phrase, allowing Pi's "Error: " prefix.
   static const _runLimitMarker = 'Run request limit reached';
@@ -2231,6 +2294,10 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   Future<void> close() => _closeFuture ??= _close();
   Future<void> _close() async {
     _disposed = true;
+    for (final timer in _composerPersistTimers.values) {
+      timer.cancel();
+    }
+    _composerPersistTimers.clear();
     _streamNotification?.cancel();
     _streamNotification = null;
     _idleHostTimer?.cancel();

@@ -590,6 +590,7 @@ void main() {
                                 ChannelTheme.strata => 's15.jpg',
                                 ChannelTheme.nimbus => 's16.jpg',
                                 ChannelTheme.aurora => 's17.jpg',
+                                _ => 's09.jpg',
                               })
                             : images.channel(key),
                         focusScale: .82,

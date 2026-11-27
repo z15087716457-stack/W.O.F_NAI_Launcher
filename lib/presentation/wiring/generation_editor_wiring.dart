@@ -60,44 +60,43 @@ class GenerationEditorWiring extends ConsumerWidget {
     if (target.negative && !ModelSpecs.of(model).customNegativePrompt) {
       return Text(context.l10n.gen_turboNegative);
     }
-    final input = ref.watch(
-      generationParamsNotifierProvider.select(
-        (params) => (
-          model: params.model,
-          text: target.isBase
-              ? (target.negative ? params.negativePrompt : params.prompt)
-              : null,
-        ),
-      ),
-    );
     final index = target.character;
-    final character = target.isBase
+    final characterMeta = target.isBase
         ? null
         : ref.watch(
-            characterPromptNotifierProvider.select(
-              (config) => characterId != null
+            characterPromptNotifierProvider.select((config) {
+              final c = characterId != null
                   ? config.findCharacterById(characterId!)
                   : index != null &&
                         index >= 0 &&
                         index < config.characters.length
                   ? config.characters[index]
-                  : null,
-            ),
+                  : null;
+              return c == null ? null : (id: c.id, enabled: c.enabled);
+            }),
           );
-    if (!target.isBase && character == null) return const SizedBox.shrink();
-    final scope = character == null
+    if (!target.isBase && characterMeta == null) return const SizedBox.shrink();
+    final scope = characterMeta == null
         ? target.negative
               ? PillScopes.negative
               : PillScopes.main
         : target.negative
-        ? PillScopes.charNeg(character.id)
-        : PillScopes.charPos(character.id);
-    final plain = character == null
-        ? input.text!
-        : target.negative
-        ? character.negativePrompt
-        : character.prompt;
-    final spec = ModelSpecs.of(input.model);
+        ? PillScopes.charNeg(characterMeta.id)
+        : PillScopes.charPos(characterMeta.id);
+    // initialPlainText is only consumed by PromptPillEditor on initState or
+    // scope change; reading it non-reactively avoids rebuilding on every keystroke.
+    final plain = characterMeta == null
+        ? (target.negative
+              ? ref.read(generationParamsNotifierProvider).negativePrompt
+              : ref.read(generationParamsNotifierProvider).prompt)
+        : () {
+            final c = ref
+                .read(characterPromptNotifierProvider)
+                .findCharacterById(characterMeta.id);
+            if (c == null) return '';
+            return target.negative ? c.negativePrompt : c.prompt;
+          }();
+    final spec = ModelSpecs.of(model);
     final explorePrompt = explore && target.isBase && !target.negative;
     final editorConfig = UnifiedPromptConfig(
       embedded: true,
@@ -125,7 +124,7 @@ class GenerationEditorWiring extends ConsumerWidget {
         key: ValueKey('generation-editor-$scope-${target.fullscreen}'),
         pillScope: scope,
         enableBlurredUndo: true,
-        enableAutomaticTranslation: character?.enabled ?? true,
+        enableAutomaticTranslation: characterMeta?.enabled ?? true,
         initialPlainText: plain,
         minLines: minLines,
         autoGrow: true,

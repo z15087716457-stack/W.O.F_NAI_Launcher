@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +19,34 @@ import 'quality_preset_provider.dart';
 import 'uc_preset_provider.dart';
 
 enum PromptTokenCountTarget { positive, negative }
+
+/// Debounce delay applied to subsequent token count recalculations while typing.
+/// Initial loads execute immediately so first paint has zero artificial delay.
+final promptTokenDebounceDurationProvider = Provider<Duration>(
+  (_) => const Duration(milliseconds: 180),
+);
+
+final _promptTokenWarmKeysProvider = Provider<Set<Object>>((_) => <Object>{});
+
+Future<bool> _awaitTokenDebounce(Ref ref, Object key) async {
+  final warmKeys = ref.read(_promptTokenWarmKeysProvider);
+  final firstLoad = warmKeys.add(key);
+  if (firstLoad) return true;
+  final delay = ref.read(promptTokenDebounceDurationProvider);
+  if (delay <= Duration.zero) return true;
+  var cancelled = false;
+  final completer = Completer<void>();
+  final timer = Timer(delay, () {
+    if (!completer.isCompleted) completer.complete();
+  });
+  ref.onDispose(() {
+    cancelled = true;
+    timer.cancel();
+    if (!completer.isCompleted) completer.complete();
+  });
+  await completer.future;
+  return !cancelled;
+}
 
 /// Per-character contribution. The main usage provider remains the shared total.
 final characterPromptTokenUsageProvider = FutureProvider.autoDispose
@@ -41,6 +71,7 @@ final characterPromptTokenUsageProvider = FutureProvider.autoDispose
         generationParamsNotifierProvider.select((p) => p.model),
       );
       ref.watch(promptBlockLibraryNotifierProvider);
+      if (!await _awaitTokenDebounce(ref, target)) return null;
       final resolver = ref.read(aliasResolverServiceProvider.notifier);
       final resolved = resolver.resolveAliases(text);
       final service = await ref.watch(promptTokenCounterServiceProvider.future);
@@ -198,6 +229,17 @@ final promptTokenUsageProvider =
         extraTexts: payload.extraTexts,
         breakdown: breakdown,
       );
+    });
+
+/// Auto-disposing debounced view of [promptTokenUsageProvider] for live editor UI.
+/// First load runs immediately; subsequent typing edits coalesce behind
+/// [promptTokenDebounceDurationProvider] and cancel cleanly on widget unmount.
+final debouncedPromptTokenUsageProvider = FutureProvider.autoDispose
+    .family<PromptTokenUsage?, PromptTokenCountTarget>((ref, target) async {
+      ref.watch(promptTokenPayloadProvider(target));
+      ref.watch(generationParamsNotifierProvider.select((p) => p.model));
+      if (!await _awaitTokenDebounce(ref, target)) return null;
+      return ref.watch(promptTokenUsageProvider(target).future);
     });
 
 PromptTokenCountPayload buildPromptTokenCountPayload({

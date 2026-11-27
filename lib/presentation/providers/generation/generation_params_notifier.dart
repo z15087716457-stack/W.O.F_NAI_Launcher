@@ -33,7 +33,7 @@ part 'generation_params_notifier.g.dart';
 /// 图像生成参数 Notifier
 @Riverpod(keepAlive: true)
 class GenerationParamsNotifier extends _$GenerationParamsNotifier {
-  LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+  late LocalStorageService _storage;
 
   /// Vibe 编码缓存 - 内存缓存，避免重复 API 调用
   /// Key: 图片数据的 SHA256 哈希值
@@ -42,6 +42,11 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   /// 最近使用的 Vibes (最多 20 个)
   List<VibeLibraryEntry> _recentVibes = [];
+
+  static const Duration _promptPersistDebounce = Duration(milliseconds: 300);
+  Timer? _promptPersistTimer;
+  String? _pendingLastPrompt;
+  String? _pendingLastNegativePrompt;
 
   Timer? _generationStateSaveDebounceTimer;
   Future<void>? _generationStateSaveInFlight;
@@ -141,15 +146,41 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     }
   }
 
+  void _schedulePromptPersist({String? prompt, String? negativePrompt}) {
+    if (prompt != null) _pendingLastPrompt = prompt;
+    if (negativePrompt != null) _pendingLastNegativePrompt = negativePrompt;
+    _promptPersistTimer?.cancel();
+    _promptPersistTimer = Timer(_promptPersistDebounce, flushPromptPersist);
+  }
+
+  /// Immediately persists any debounced prompt/negativePrompt edits.
+  void flushPromptPersist() {
+    _promptPersistTimer?.cancel();
+    _promptPersistTimer = null;
+    final prompt = _pendingLastPrompt;
+    final negativePrompt = _pendingLastNegativePrompt;
+    _pendingLastPrompt = null;
+    _pendingLastNegativePrompt = null;
+    if (prompt != null) {
+      unawaited(_storage.setLastPrompt(prompt));
+    }
+    if (negativePrompt != null) {
+      unawaited(_storage.setLastNegativePrompt(negativePrompt));
+    }
+  }
+
   @override
   ImageParams build() {
+    // Capture storage once during build so onDispose flushing never calls ref.read.
+    final storage = ref.read(localStorageServiceProvider);
+    _storage = storage;
     ref.onDispose(() {
       _isDisposed = true;
+      flushPromptPersist();
       _generationStateSaveDebounceTimer?.cancel();
     });
 
     // 从本地存储加载默认参数和上次使用的参数
-    final storage = ref.read(localStorageServiceProvider);
     final qualityPresetState = ref.read(qualityPresetNotifierProvider);
     final storedModel = storage.getDefaultModel();
     final storedSampler = storage.getDefaultSampler();
@@ -194,6 +225,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// reply and acknowledgement refer to the same committed document.
   void updatePromptImmediately(String prompt) {
     if (state.prompt == prompt) return;
+    _pendingLastPrompt = null;
     state = state.copyWith(prompt: prompt);
     _storage.setLastPrompt(prompt);
     // 外部写入与药丸工作区文档保持一致：
@@ -211,6 +243,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// Synchronous counterpart for transactions outside widget build.
   void updateNegativePromptImmediately(String negativePrompt) {
     if (state.negativePrompt == negativePrompt) return;
+    _pendingLastNegativePrompt = null;
     state = state.copyWith(negativePrompt: negativePrompt);
     _storage.setLastNegativePrompt(negativePrompt);
     // 药丸工作区负向 lane 对称同步（P3，与正向 updatePrompt 同规）。
@@ -223,24 +256,26 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// 先前排队的旧文本把已删除的 UC 块重新写成纯文本。
   void updatePromptFromPill(String prompt) {
     Future.microtask(() {
-      if (ref.read(pillWorkspaceNotifierProvider).projection != prompt ||
+      if (_isDisposed ||
+          ref.read(pillWorkspaceNotifierProvider).projection != prompt ||
           state.prompt == prompt) {
         return;
       }
       state = state.copyWith(prompt: prompt);
-      _storage.setLastPrompt(prompt);
+      _schedulePromptPersist(prompt: prompt);
     });
   }
 
   void updateNegativePromptFromPill(String negativePrompt) {
     Future.microtask(() {
-      if (ref.read(pillWorkspaceProvider(PillScopes.negative)).projection !=
+      if (_isDisposed ||
+          ref.read(pillWorkspaceProvider(PillScopes.negative)).projection !=
               negativePrompt ||
           state.negativePrompt == negativePrompt) {
         return;
       }
       state = state.copyWith(negativePrompt: negativePrompt);
-      _storage.setLastNegativePrompt(negativePrompt);
+      _schedulePromptPersist(negativePrompt: negativePrompt);
     });
   }
 
@@ -1324,6 +1359,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   /// 保存当前 Vibe 和精准参考状态
   Future<void> saveGenerationState() async {
+    flushPromptPersist();
     await restoreGenerationState();
     if (_isDisposed || !_hasRestoredGenerationState) {
       return;

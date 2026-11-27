@@ -230,10 +230,9 @@ final generationFavoriteImagesProvider = FutureProvider<Set<String>>((
   };
 });
 
-// Progress and camera updates reuse the draft; actual edits advance its version.
+// Progress and camera updates reuse the draft; actual edits advance the base snapshot.
 final _generationDraftViewProvider = Provider((ref) {
-  ref.watch(bridgeDraftVersionProvider);
-  return readBridgeDraft(ref);
+  return ref.watch(bridgeDraftBaseSnapshotProvider);
 });
 
 final generationViewDataProvider = Provider.autoDispose
@@ -331,14 +330,18 @@ final generationViewDataProvider = Provider.autoDispose
       final positive = spec.v4Prompts
           ? ref
                 .watch(
-                  promptTokenUsageProvider(PromptTokenCountTarget.positive),
+                  debouncedPromptTokenUsageProvider(
+                    PromptTokenCountTarget.positive,
+                  ),
                 )
                 .valueOrNull
           : null;
       final negativeUsage = spec.v4Prompts
           ? ref
                 .watch(
-                  promptTokenUsageProvider(PromptTokenCountTarget.negative),
+                  debouncedPromptTokenUsageProvider(
+                    PromptTokenCountTarget.negative,
+                  ),
                 )
                 .valueOrNull
           : null;
@@ -416,20 +419,24 @@ final generationViewDataProvider = Provider.autoDispose
         ];
       }
 
+      PillDocument laneDocument(String scope, Map<dynamic, dynamic> fallback) {
+        final direct = draft.laneDocuments[scope];
+        if (direct is PillDocument) return direct;
+        return PillDocument.fromJson(Map<String, dynamic>.from(fallback));
+      }
+
       final translationDocuments = [
-        PillDocument.fromJson(
-          Map<String, dynamic>.from(
-            draft.documents[negative ? 'negative_prompt' : 'prompt'] as Map,
-          ),
+        laneDocument(
+          negative ? PillScopes.negative : PillScopes.main,
+          draft.documents[negative ? 'negative_prompt' : 'prompt'] as Map,
         ),
         for (final role in projectedCharacters)
-          PillDocument.fromJson(
-            Map<String, dynamic>.from(
-              draft.documents['characters']['lanes'][role.id][negative
-                      ? 'negative'
-                      : 'positive']
-                  as Map,
-            ),
+          laneDocument(
+            negative ? PillScopes.charNeg(role.id) : PillScopes.charPos(role.id),
+            draft.documents['characters']['lanes'][role.id][negative
+                    ? 'negative'
+                    : 'positive']
+                as Map,
           ),
       ];
       final translations = [

@@ -35,7 +35,12 @@ class _PasteIntent extends Intent {
 }
 
 class AgentComposerState extends State<AgentComposer> {
+  static final _atMentionPattern = RegExp(r'(?:^|\s)@([^\s@]*)$');
+  static final _slashCommandPattern = RegExp(r'(?:^|\n)/([^\s/]*)$');
+
   final _text = TextEditingController();
+  final _isEmpty = ValueNotifier<bool>(true);
+  final _isBlank = ValueNotifier<bool>(true);
   final _focus = FocusNode(debugLabel: 'agent-composer');
   final _panelKey = GlobalKey();
 
@@ -78,6 +83,8 @@ class AgentComposerState extends State<AgentComposer> {
   @override
   void dispose() {
     _text.dispose();
+    _isEmpty.dispose();
+    _isBlank.dispose();
     _focus.dispose();
     _blockSearch.dispose();
     _blockSearchFocus.dispose();
@@ -93,13 +100,17 @@ class AgentComposerState extends State<AgentComposer> {
 
   void _detect() {
     final v = _text.value;
+    final empty = v.text.isEmpty;
+    if (_isEmpty.value != empty) _isEmpty.value = empty;
+    final blank = empty || v.text.trim().isEmpty;
+    if (_isBlank.value != blank) _isBlank.value = blank;
     if (!v.selection.isValid || !v.selection.isCollapsed) {
       _closeMention();
       return;
     }
     final before = v.text.substring(0, v.selection.baseOffset);
-    final at = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(before);
-    final slash = RegExp(r'(?:^|\n)/([^\s/]*)$').firstMatch(before);
+    final at = _atMentionPattern.firstMatch(before);
+    final slash = _slashCommandPattern.firstMatch(before);
     final m = at ?? slash;
     if (m == null) {
       _closeMention();
@@ -477,8 +488,8 @@ class AgentComposerState extends State<AgentComposer> {
                       ],
                     ),
                   ),
-                ValueListenableBuilder(
-                  valueListenable: _text,
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isEmpty,
                   builder: (context, _, _) {
                     final suggestion = _suggestion;
                     return Shortcuts(
@@ -786,30 +797,40 @@ class AgentComposerState extends State<AgentComposer> {
                     ],
                   ),
                 )
-              else if (running &&
-                  _text.text.trim().isEmpty &&
-                  comp.attachments.isEmpty)
-                AgentButton(
-                  key: const Key('agent-stop'),
-                  label: l.ag_stop,
-                  glyph: AgentGlyphs.stop,
-                  style: AgentButtonStyle.danger,
-                  height: 28,
-                  onPressed: () => s.run(s.actions.onStop),
+              else if (running)
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isBlank,
+                  builder: (context, isBlank, _) {
+                    if (isBlank && comp.attachments.isEmpty) {
+                      return AgentButton(
+                        key: const Key('agent-stop'),
+                        label: l.ag_stop,
+                        glyph: AgentGlyphs.stop,
+                        style: AgentButtonStyle.danger,
+                        height: 28,
+                        onPressed: () => s.run(s.actions.onStop),
+                      );
+                    }
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        AgentIconButton(
+                          key: const Key('agent-stop'),
+                          glyph: AgentGlyphs.stop,
+                          tooltip: l.ag_stop,
+                          color: c.error,
+                          onPressed: () => s.run(s.actions.onStop),
+                        ),
+                        _QueueSend(
+                          enabled: comp.canSend,
+                          onSend: (steer) => _send(steer: steer),
+                        ),
+                      ],
+                    );
+                  },
                 )
-              else if (running) ...[
-                AgentIconButton(
-                  key: const Key('agent-stop'),
-                  glyph: AgentGlyphs.stop,
-                  tooltip: l.ag_stop,
-                  color: c.error,
-                  onPressed: () => s.run(s.actions.onStop),
-                ),
-                _QueueSend(
-                  enabled: comp.canSend,
-                  onSend: (steer) => _send(steer: steer),
-                ),
-              ] else
+              else
                 AgentButton(
                   key: const Key('agent-send'),
                   label: l.ag_send,

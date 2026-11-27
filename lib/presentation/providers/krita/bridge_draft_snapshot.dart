@@ -20,13 +20,16 @@ import '../uc_preset_provider.dart';
 import '../prompt_block_library_provider.dart';
 import '../generation/image_workflow_snapshot.dart';
 
-final _bridgeDraftFingerprintProvider = Provider<String>((ref) {
+/// Shared reactive draft snapshot (without epoch). Consumers that only need
+/// prompt/lane projections avoid triggering SHA-256 hashing unless a version
+/// observer reads [acknowledgementVersion].
+final bridgeDraftBaseSnapshotProvider = Provider<BridgeDraftSnapshot>((ref) {
   ref.watch(pillWorkspaceRevisionProvider);
-  return readBridgeDraft(
-    ref,
-    reactive: true,
-    includeEpoch: false,
-  ).acknowledgementVersion;
+  return readBridgeDraft(ref, reactive: true, includeEpoch: false);
+});
+
+final _bridgeDraftFingerprintProvider = Provider<String>((ref) {
+  return ref.watch(bridgeDraftBaseSnapshotProvider).acknowledgementVersion;
 });
 
 // A content edit invalidates an acknowledgement even when it is later undone.
@@ -46,9 +49,9 @@ class _BridgeDraftEpoch extends Notifier<int> {
 }
 
 final bridgeDraftVersionProvider = Provider<String>((ref) {
-  ref.watch(_bridgeDraftFingerprintProvider);
-  ref.watch(_bridgeDraftEpochProvider);
-  return readBridgeDraft(ref).acknowledgementVersion;
+  final snapshot = ref.watch(bridgeDraftBaseSnapshotProvider);
+  final epoch = ref.watch(_bridgeDraftEpochProvider);
+  return snapshot.withEpoch(epoch).acknowledgementVersion;
 });
 
 BridgeDraftSnapshot readBridgeDraft(
@@ -121,6 +124,14 @@ BridgeDraftSnapshot readBridgeDraft(
       c.id: lane(PillScopes.charNeg(c.id), c.negativePrompt),
   };
   return BridgeDraftSnapshot(
+    laneDocuments: {
+      PillScopes.main: main.document,
+      PillScopes.negative: negative.document,
+      for (final c in config.characters) ...{
+        PillScopes.charPos(c.id): positives[c.id]!.document,
+        PillScopes.charNeg(c.id): negatives[c.id]!.document,
+      },
+    },
     acknowledgementContext: [
       // Includes reference images and other read-only generation parameters.
       // Structural Freezed hash avoids serializing image bytes on every edit.

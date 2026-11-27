@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:dart_sentencepiece_tokenizer/dart_sentencepiece_tokenizer.dart';
 import 'package:flutter/services.dart';
 
@@ -249,11 +252,18 @@ class PromptTokenCounterService {
 }
 
 class T5PromptTokenEncoder implements PromptTokenEncoder {
-  T5PromptTokenEncoder._(this._tokenizer);
+  T5PromptTokenEncoder._({
+    SentencePieceTokenizer? fallbackTokenizer,
+    SendPort? workerSendPort,
+  }) : _fallbackTokenizer = fallbackTokenizer,
+       _workerSendPort = workerSendPort;
 
   static Future<T5PromptTokenEncoder>? _instanceFuture;
 
-  final SentencePieceTokenizer _tokenizer;
+  final SentencePieceTokenizer? _fallbackTokenizer;
+  final SendPort? _workerSendPort;
+  final Map<int, Completer<int>> _pending = {};
+  int _nextRequestId = 0;
 
   static Future<T5PromptTokenEncoder> load({required String assetPath}) {
     return _instanceFuture ??= _loadFromAsset(assetPath);
@@ -261,11 +271,59 @@ class T5PromptTokenEncoder implements PromptTokenEncoder {
 
   static Future<T5PromptTokenEncoder> _loadFromAsset(String assetPath) async {
     final data = await rootBundle.load(assetPath);
-    final tokenizer = SentencePieceTokenizer.fromBytes(
-      data.buffer.asUint8List(),
-      config: const SentencePieceConfig(),
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
     );
-    return T5PromptTokenEncoder._(tokenizer);
+    ReceivePort? responsePort;
+    try {
+      responsePort = ReceivePort();
+      final readyCompleter = Completer<SendPort>();
+      final broadcast = responsePort.asBroadcastStream();
+      late final StreamSubscription<dynamic> handshakeSub;
+      handshakeSub = broadcast.listen((message) {
+        if (message is SendPort && !readyCompleter.isCompleted) {
+          readyCompleter.complete(message);
+          handshakeSub.cancel();
+        } else if (message is List &&
+            message.length == 2 &&
+            message[0] == 'init_error' &&
+            !readyCompleter.isCompleted) {
+          readyCompleter.completeError(StateError('${message[1]}'));
+          handshakeSub.cancel();
+        }
+      });
+      final transferable = TransferableTypedData.fromList([bytes]);
+      await Isolate.spawn<(SendPort, TransferableTypedData)>(
+        _t5TokenizerWorkerMain,
+        (responsePort.sendPort, transferable),
+        debugName: 'T5PromptTokenEncoder',
+      );
+      final workerSendPort = await readyCompleter.future;
+      final encoder = T5PromptTokenEncoder._(workerSendPort: workerSendPort);
+      broadcast.listen(encoder._handleWorkerMessage);
+      return encoder;
+    } catch (_) {
+      responsePort?.close();
+      final tokenizer = SentencePieceTokenizer.fromBytes(
+        bytes,
+        config: const SentencePieceConfig(),
+      );
+      return T5PromptTokenEncoder._(fallbackTokenizer: tokenizer);
+    }
+  }
+
+  void _handleWorkerMessage(dynamic message) {
+    if (message is! List || message.length < 2) return;
+    final id = message[0];
+    if (id is! int) return;
+    final completer = _pending.remove(id);
+    if (completer == null || completer.isCompleted) return;
+    if (message.length == 3 && message[1] == 'error') {
+      completer.completeError(StateError('${message[2]}'));
+      return;
+    }
+    completer.complete(message[1] as int);
   }
 
   @override
@@ -275,7 +333,48 @@ class T5PromptTokenEncoder implements PromptTokenEncoder {
       return 0;
     }
 
-    final encoding = _tokenizer.encode(normalized, addSpecialTokens: false);
+    final worker = _workerSendPort;
+    if (worker != null) {
+      final id = ++_nextRequestId;
+      final completer = Completer<int>();
+      _pending[id] = completer;
+      worker.send([id, normalized]);
+      return completer.future;
+    }
+
+    final encoding = _fallbackTokenizer!.encode(
+      normalized,
+      addSpecialTokens: false,
+    );
     return encoding.ids.length;
+  }
+}
+
+void _t5TokenizerWorkerMain((SendPort, TransferableTypedData) init) {
+  final (replyPort, transferable) = init;
+  try {
+    final bytes = transferable.materialize().asUint8List();
+    final tokenizer = SentencePieceTokenizer.fromBytes(
+      bytes,
+      config: const SentencePieceConfig(),
+    );
+    final inbox = ReceivePort();
+    replyPort.send(inbox.sendPort);
+    inbox.listen((message) {
+      if (message is! List || message.length != 2) return;
+      final id = message[0] as int;
+      final text = message[1] as String;
+      try {
+        final count = tokenizer
+            .encode(text, addSpecialTokens: false)
+            .ids
+            .length;
+        replyPort.send([id, count]);
+      } catch (error) {
+        replyPort.send([id, 'error', '$error']);
+      }
+    });
+  } catch (error) {
+    replyPort.send(['init_error', '$error']);
   }
 }

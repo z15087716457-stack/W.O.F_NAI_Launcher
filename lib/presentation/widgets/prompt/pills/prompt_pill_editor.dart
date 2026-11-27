@@ -1,5 +1,6 @@
 import '../comfyui_import_wrapper.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../../../utils/text_editing_projection.dart';
@@ -122,6 +123,8 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   PromptAutocompleteController? _ownedAutocomplete;
   TextEditingShortcutsState? _undoRouter;
   bool _applyingExternal = false;
+  bool _applyingUserEdit = false;
+  bool _caretSyncScheduled = false;
   PromptAutoTranslation? _autoTranslation;
   late TextEditingValue _lastAutoValue;
   bool _autoVisible = true;
@@ -354,28 +357,43 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
               (value) => value.autoInsertComma,
             ),
           );
-    final workspace = ref.watch(_workspace);
+    // Sync external document updates and emit projection changes via listener
+    // so plain text typing does not rebuild PromptPillEditor / UnifiedPromptInput.
+    ref.listen(_workspace, (_, next) {
+      if (!_applyingUserEdit &&
+          !_applyingExternal &&
+          _controller.text != next.document.text) {
+        final oldSelection = _controller.selection;
+        final offset = oldSelection.isValid
+            ? oldSelection.extentOffset.clamp(0, next.document.text.length)
+            : next.document.text.length;
+        _applyingExternal = true;
+        try {
+          _controller.value = TextEditingValue(
+            text: next.document.text,
+            selection: TextSelection.collapsed(offset: offset),
+          );
+        } finally {
+          _applyingExternal = false;
+        }
+        _lastValidOffset = offset;
+      }
+      _emitProjectionIfChanged(next);
+    });
+    final visuals = ref.watch(
+      _workspace.select(
+        (w) => _PillEditorVisuals(
+          instances: w.document.instances,
+          readings: w.document.readings,
+          readingsVisible: w.document.readingsVisible,
+        ),
+      ),
+    );
     final library = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
-
-    // provider 驱动的文本变化（插入/移动/外部重建）回写 controller
-    if (!_applyingExternal && _controller.text != workspace.document.text) {
-      final oldSelection = _controller.selection;
-      final offset = oldSelection.isValid
-          ? oldSelection.extentOffset.clamp(0, workspace.document.text.length)
-          : workspace.document.text.length;
-      _applyingExternal = true;
-      _controller.value = TextEditingValue(
-        text: workspace.document.text,
-        selection: TextSelection.collapsed(offset: offset),
-      );
-      _applyingExternal = false;
-      _lastValidOffset = offset;
-    }
-    _emitProjectionIfChanged(workspace);
 
     final effectiveConfig = widget.config.copyWith(
       pillBuilder: _buildPillSpan,
-      pillVisualsSignature: _pillSignature(workspace, library),
+      pillVisualsSignature: _pillSignature(visuals.instances, library),
     );
 
     return PromptAutocompleteBinding(
@@ -421,8 +439,8 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
                   readings:
                       ref.watch(promptTranslationModeProvider) !=
                               PromptTranslationMode.blocks &&
-                          workspace.document.readingsVisible
-                      ? workspace.document.readings
+                          visuals.readingsVisible
+                      ? visuals.readings
                       : const [],
                   pillScope: widget.pillScope,
                   focusNode: _focusNode,
@@ -431,15 +449,20 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
                       value,
                       locale: Localizations.localeOf(context).toLanguageTag(),
                     );
-                    ref
-                        .read(_workspace.notifier)
-                        .setText(
-                          value.text,
-                          userEdit: true,
-                          composing:
-                              value.composing.isValid &&
-                              !value.composing.isCollapsed,
-                        );
+                    _applyingUserEdit = true;
+                    try {
+                      ref
+                          .read(_workspace.notifier)
+                          .setText(
+                            value.text,
+                            userEdit: true,
+                            composing:
+                                value.composing.isValid &&
+                                !value.composing.isCollapsed,
+                          );
+                    } finally {
+                      _applyingUserEdit = false;
+                    }
                   },
                   onUndo: () => _restoreHistory(redo: false),
                   onRedo: () => _restoreHistory(redo: true),
@@ -469,11 +492,11 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   /// 药丸视觉签名：实例启用态、锁定态、遗传态、页面操作权限与被引用块的
   /// 标题/颜色/存亡都参与，文本本身的变化由 controller 文本缓存键覆盖。
   int _pillSignature(
-    PillWorkspaceState workspace,
+    Map<String, PillInstance> instances,
     PromptBlockLibraryState? library,
   ) {
     final parts = <Object>[];
-    workspace.document.instances.forEach((marker, instance) {
+    instances.forEach((marker, instance) {
       final block = library?.blockById(instance.blockId);
       parts.add(
         Object.hash(
@@ -998,11 +1021,14 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   /// 本回调可能在 build 期间由 `_applyingExternal` 回写触发，
   /// 写 provider 必须延后到帧末。
   void _syncCaretOffset(int offset) {
+    if (_caretSyncScheduled) return;
+    _caretSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _caretSyncScheduled = false;
       if (!mounted) return;
       ref.read(pillActiveEditorTargetProvider.notifier).state = (
         scope: widget.pillScope,
-        caret: offset,
+        caret: _lastValidOffset,
       );
     });
   }
@@ -1027,4 +1053,33 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     ref.read(_workspace.notifier).replaceWithPlainText(globalPrompt);
     widget.onComfyuiImport?.call(globalPrompt, chars);
   }
+}
+
+class _PillEditorVisuals {
+  const _PillEditorVisuals({
+    required this.instances,
+    required this.readings,
+    required this.readingsVisible,
+  });
+
+  final Map<String, PillInstance> instances;
+  final List<PromptReading> readings;
+  final bool readingsVisible;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _PillEditorVisuals &&
+          readingsVisible == other.readingsVisible &&
+          mapEquals(instances, other.instances) &&
+          listEquals(readings, other.readings);
+
+  @override
+  int get hashCode => Object.hash(
+    readingsVisible,
+    Object.hashAllUnordered(
+      instances.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAll(readings),
+  );
 }

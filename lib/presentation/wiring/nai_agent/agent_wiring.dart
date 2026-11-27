@@ -1124,7 +1124,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         return _run(() => c.saveComposer(command.insertion));
       },
       onAcceptSuggestion: () => _run(c.acceptSuggestion),
-      onComposerChanged: (text) => _background(() => c.saveComposer(text)),
+      onComposerChanged: (text) =>
+          _background(() => c.updateComposerDraft(text)),
       onSend: ({required steer}) async {
         if (!data.composer.canSend) return false;
         final text = c.selected?.composer.text ?? '';

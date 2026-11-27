@@ -30,24 +30,47 @@ class GenPromptModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = GenScope.of(context, GenAspect.prompt);
-    final p = scope.data.prompt;
-    final target = GenEditorTarget.base(negative: p.negative);
-    return GenModule(
-      key: const Key('gen-prompt'),
+    return const GenModule(
+      key: Key('gen-prompt'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(8, 8, 8, 2),
             child: _PromptHead(),
           ),
-          GenEditorArea(target: target),
-          const _PromptFoot(),
-          GenTokenBar(tokens: p.tokens),
+          _BaseEditorArea(),
+          _PromptFoot(),
+          _PromptTokenBar(),
         ],
       ),
     );
+  }
+}
+
+class _BaseEditorArea extends StatelessWidget {
+  const _BaseEditorArea();
+
+  @override
+  Widget build(BuildContext context) {
+    final negative = GenScope.of(
+      context,
+      GenAspect.promptEditor,
+    ).data.prompt.negative;
+    return GenEditorArea(target: GenEditorTarget.base(negative: negative));
+  }
+}
+
+class _PromptTokenBar extends StatelessWidget {
+  const _PromptTokenBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = GenScope.of(
+      context,
+      GenAspect.promptTokens,
+    ).data.prompt.tokens;
+    return GenTokenBar(tokens: tokens);
   }
 }
 
@@ -64,7 +87,7 @@ class GenEditorArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = GenScope.of(context, GenAspect.prompt);
+    final scope = GenScope.of(context, GenAspect.promptEditor);
     return Padding(
       key: Key('gen-editor-$target'),
       padding: padding,
@@ -79,7 +102,7 @@ class _PromptHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.prompt);
+    final scope = GenScope.of(context, GenAspect.promptHead);
     final data = scope.data;
     final p = data.prompt;
     final l = context.l10n;
@@ -134,10 +157,8 @@ class _PromptHead extends StatelessWidget {
       ),
     );
     final overflow = buttons.length >= 5;
-    final negativeTab = _PreviewTip(
-      sections: p.negativePreview,
-      title: p.negativeSupported ? l.gen_finalNegative : l.gen_turboNegative,
-      disabledHint: p.negativeSupported ? null : l.gen_turboNegative,
+    final negativeTab = _PromptTabPreviewTip(
+      negative: true,
       child: GenTab(
         key: const Key('gen-tab-negative'),
         label: l.gen_negative,
@@ -152,9 +173,8 @@ class _PromptHead extends StatelessWidget {
       spacing: 2,
       children: [
         Flexible(
-          child: _PreviewTip(
-            sections: p.positivePreview,
-            title: l.gen_finalPositive,
+          child: _PromptTabPreviewTip(
+            negative: false,
             child: GenTab(
               key: const Key('gen-tab-positive'),
               label: l.gen_basePrompt,
@@ -334,6 +354,32 @@ class _PromptToolsStripState extends State<_PromptToolsStrip> {
   }
 }
 
+/// 仅订阅预览文本变化，避免打字时连带重建整个标题栏与工具按钮。
+class _PromptTabPreviewTip extends StatelessWidget {
+  const _PromptTabPreviewTip({required this.negative, required this.child});
+  final bool negative;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GenScope.of(context, GenAspect.promptPreview).data.prompt;
+    final l = context.l10n;
+    if (negative) {
+      return _PreviewTip(
+        sections: p.negativePreview,
+        title: p.negativeSupported ? l.gen_finalNegative : l.gen_turboNegative,
+        disabledHint: p.negativeSupported ? null : l.gen_turboNegative,
+        child: child,
+      );
+    }
+    return _PreviewTip(
+      sections: p.positivePreview,
+      title: l.gen_finalPositive,
+      child: child,
+    );
+  }
+}
+
 /// 页签悬停：最终发出去的内容（主提示词 + 质量词 + 各角色……）。
 class _PreviewTip extends StatelessWidget {
   const _PreviewTip({
@@ -428,10 +474,8 @@ class _Bridge extends StatelessWidget {
         width: 24,
         color: color,
         tooltip: bridge.label,
-        onTap: () => GenScope.of(
-          context,
-          GenAspect.prompt,
-        ).actions.onOpenBridge(genRectOf(context)),
+        onTap: () =>
+            GenScope.read(context).actions.onOpenBridge(genRectOf(context)),
       ),
     );
   }
@@ -444,7 +488,7 @@ class _Translate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.prompt);
+    final scope = GenScope.of(context, GenAspect.promptHead);
     final t = scope.data.prompt.translate;
     final l = context.l10n;
     final open = scope.controller.popoverTag == #translate;
@@ -904,7 +948,7 @@ class _PromptFoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.prompt);
+    final scope = GenScope.of(context, GenAspect.promptFoot);
     final p = scope.data.prompt;
     final l = context.l10n;
     final presets = p.negative ? p.ucPresets : p.qualityPresets;
@@ -979,7 +1023,7 @@ class _Transparent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.prompt);
+    final scope = GenScope.of(context, GenAspect.promptFoot);
     final l = context.l10n;
     return Tooltip(
       message: on ? l.gen_transparentOn : l.gen_transparentOff,

@@ -19,6 +19,8 @@ import 'pill_workspace_provider.dart';
 class PillRollCoordinator {
   const PillRollCoordinator(this._ref);
 
+  static final RegExp _charScopePattern = RegExp(r'^char:(.+):(pos|neg)$');
+
   final Ref _ref;
 
   /// 抑制计数（>0 时 rollAllLanesAndSync 秒退）。
@@ -61,6 +63,13 @@ class PillRollCoordinator {
     return rolled;
   }
 
+  /// Immediately persists any debounced base/negative prompt edits.
+  void flushPromptPersist() {
+    if (_ref.exists(generationParamsNotifierProvider)) {
+      _ref.read(generationParamsNotifierProvider.notifier).flushPromptPersist();
+    }
+  }
+
   /// 块库编辑等非 roll 变更也可调用，确保未挂载编辑器的 lane 同步到生成状态。
   void syncLaneProjection(String scope, String projection) {
     if (scope == PillScopes.main) {
@@ -75,7 +84,7 @@ class PillRollCoordinator {
           .updateNegativePromptFromPill(projection);
       return;
     }
-    final charMatch = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
+    final charMatch = _charScopePattern.firstMatch(scope);
     if (charMatch == null) return;
     final id = charMatch.group(1)!;
     final isPositive = charMatch.group(2) == 'pos';

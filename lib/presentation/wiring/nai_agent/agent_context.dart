@@ -5,15 +5,12 @@ import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../providers/krita/bridge_draft_snapshot.dart';
-import '../../providers/pill_workspace_provider.dart';
 import '../../providers/prompt_block_library_provider.dart';
 import '../../ui/agent/agent_contract.dart';
 import 'agent_thread_mapper.dart';
 
 final agentDraftProvider = Provider<BridgeDraftSnapshot>((ref) {
-  ref.watch(bridgeDraftVersionProvider);
-  ref.watch(pillWorkspaceRevisionProvider);
-  return readBridgeDraft(ref, reactive: true);
+  return ref.watch(bridgeDraftBaseSnapshotProvider);
 });
 
 List<AgentMention> agentDraftMentions(

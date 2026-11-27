@@ -8,14 +8,21 @@ class BridgeDraftSnapshot {
     required this.fields,
     this.documents = const {},
     this.acknowledgementContext,
-  });
+    this.laneDocuments = const {},
+    Map<String, String>? cachedFieldVersions,
+  }) : _cachedFieldVersions = cachedFieldVersions;
   final Map<String, dynamic> fields;
   final Map<String, dynamic> documents;
 
   /// In-process visual acknowledgement; never used as a write authorization.
   final Object? acknowledgementContext;
 
-  String get acknowledgementVersion => sha256
+  /// In-memory lane document references for UI consumers (avoids JSON round-trips).
+  final Map<String, Object?> laneDocuments;
+
+  final Map<String, String>? _cachedFieldVersions;
+
+  late final String acknowledgementVersion = sha256
       .convert(
         utf8.encode(
           jsonEncode(_canonical([fieldVersions, acknowledgementContext])),
@@ -23,14 +30,31 @@ class BridgeDraftSnapshot {
       )
       .toString();
 
-  Map<String, String> get fieldVersions => {
-    for (final e in fields.entries)
-      e.key: sha256
-          .convert(
-            utf8.encode(jsonEncode(_canonical([e.value, documents[e.key]]))),
-          )
-          .toString(),
-  };
+  late final Map<String, String> fieldVersions =
+      _cachedFieldVersions ??
+      {
+        for (final e in fields.entries)
+          e.key: sha256
+              .convert(
+                utf8.encode(
+                  jsonEncode(_canonical([e.value, documents[e.key]])),
+                ),
+              )
+              .toString(),
+      };
+
+  /// Reuses computed [fieldVersions] and lane data while appending [epoch]
+  /// to [acknowledgementContext], avoiding repeated snapshot reads & hashing.
+  BridgeDraftSnapshot withEpoch(int epoch) {
+    final context = acknowledgementContext;
+    return BridgeDraftSnapshot(
+      fields: fields,
+      documents: documents,
+      laneDocuments: laneDocuments,
+      cachedFieldVersions: fieldVersions,
+      acknowledgementContext: context is List ? [...context, epoch] : [context, epoch],
+    );
+  }
   Map<String, dynamic> toJson() => {
     'fields': fields,
     'documents': documents,
