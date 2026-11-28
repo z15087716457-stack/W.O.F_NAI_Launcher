@@ -1191,6 +1191,8 @@ class GenCanvasData with _GenValue {
   /// 正在编辑角色位置：画布换成定位板。
   final bool positioning;
 
+  bool get showWelcome => !positioning && focus == null && error == null;
+
   /// 空画布上提示的快捷键（用户可能改过）。
   final String generateShortcut;
 
@@ -1490,7 +1492,11 @@ typedef GenCanvasBuilder =
 /// Extend the canvas decoration behind the side panels. The viewport is in
 /// page coordinates, after responsive panel widths have been resolved.
 typedef GenPanelBackdropBuilder =
-    Widget Function(BuildContext context, Rect canvasViewport);
+    Widget Function(
+      BuildContext context,
+      Rect canvasViewport,
+      bool showWelcome,
+    );
 
 /// 参考图某一行外面包一层投放区（`DropRegion`）：接线方读文件、判断是图还是 `.naiv4vibe`，
 /// 拖进拖出时更新 [GenRefsData.dropHover]。

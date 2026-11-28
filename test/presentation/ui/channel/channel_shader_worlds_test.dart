@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
@@ -235,6 +236,95 @@ void main() {
         }
         img.dispose();
       });
+    }
+  });
+
+  Future<void> pumpBackdrop(
+    WidgetTester tester, {
+    required ChannelTheme theme,
+    bool welcome = false,
+    double offsetY = 0,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: SizedBox(
+          width: 360,
+          height: 216,
+          child: ChannelBackdrop(
+            data: ChannelViewData(
+              settings: ChannelSettings(mode: ChannelMode.fixed, fixed: theme),
+              camera: ChannelCamera(offset: Offset(0, offsetY), scale: 1),
+              now: DateTime(2026, 11, 28),
+              welcome: welcome,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  ChannelBackdropPainter backdropPainter(WidgetTester tester) =>
+      tester
+              .widget<CustomPaint>(find.byKey(const Key('channel-backdrop')))
+              .painter!
+          as ChannelBackdropPainter;
+
+  testWidgets('mouse parallax returns to neutral as the welcome logo leaves', (
+    tester,
+  ) async {
+    const theme = ChannelTheme.level0;
+    await pumpBackdrop(tester, theme: theme, welcome: true);
+    final state = backdropPainter(tester).shaderState!;
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(180, 108));
+    await mouse.moveTo(const Offset(300, 48));
+    await tester.pump(const Duration(milliseconds: 198));
+    final before = state.mouseX;
+    expect(before, greaterThan(0.3));
+    expect(state.mouseY, lessThan(-0.2));
+
+    await pumpBackdrop(tester, theme: theme);
+    await mouse.moveTo(const Offset(80, 160));
+    expect(state.targetMouseX, 0);
+    expect(state.targetMouseY, 0);
+    await tester.pump(const Duration(milliseconds: 99));
+    expect(state.mouseX, allOf(greaterThan(0), lessThan(before)));
+    await tester.pump(const Duration(seconds: 2));
+    expect(state.mouseX, closeTo(0, 0.001));
+    expect(state.mouseY, closeTo(0, 0.001));
+
+    await mouse.down(const Offset(180, 108));
+    expect(state.pulseT, 0);
+    await mouse.up();
+    await pumpBackdrop(tester, theme: theme, welcome: true);
+    await mouse.moveTo(const Offset(60, 176));
+    await tester.pump(const Duration(milliseconds: 198));
+    expect(state.mouseX, lessThan(-0.3));
+    expect(state.mouseY, greaterThan(0.2));
+    await mouse.removePointer();
+  });
+
+  testWidgets('stationary worlds ignore canvas travel and keep animating', (
+    tester,
+  ) async {
+    for (final theme in [ChannelTheme.leviathanWall, ChannelTheme.fogbound]) {
+      await pumpBackdrop(tester, theme: ChannelTheme.level0, offsetY: 4200);
+      await tester.pump(const Duration(milliseconds: 198));
+      final state = backdropPainter(tester).shaderState!;
+      expect(state.scrollTarget, -3);
+      expect(state.scrollVal, lessThan(-1));
+
+      await pumpBackdrop(tester, theme: theme, offsetY: 4200);
+      expect(state.scrollTarget, 0);
+      expect(state.scrollVal, 0);
+      final before = backdropPainter(tester).time.value;
+      await pumpBackdrop(tester, theme: theme, offsetY: -4200);
+      await tester.pump(const Duration(milliseconds: 198));
+      expect(state.scrollTarget, 0);
+      expect(state.scrollVal, 0);
+      expect(backdropPainter(tester).time.value, greaterThan(before));
     }
   });
 

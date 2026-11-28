@@ -200,9 +200,13 @@ Future<void> main(List<String> args) async {
                 ),
                 canvas: (context, tile) =>
                     GenerationCanvasWiring(key: canvasKey, tileBuilder: tile),
-                panelBackdrop: (context, rect) => variant == 'no-sides'
+                panelBackdrop: (context, rect, showWelcome) =>
+                    variant == 'no-sides'
                     ? const SizedBox.expand()
-                    : GenerationPanelBackdropWiring(canvasViewport: rect),
+                    : GenerationPanelBackdropWiring(
+                        canvasViewport: rect,
+                        showWelcome: showWelcome,
+                      ),
               ),
             ),
           ),

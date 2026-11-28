@@ -20,9 +20,11 @@ class GenerationPanelBackdropWiring extends ConsumerStatefulWidget {
   const GenerationPanelBackdropWiring({
     super.key,
     required this.canvasViewport,
+    required this.showWelcome,
   });
 
   final Rect canvasViewport;
+  final bool showWelcome;
 
   @override
   ConsumerState<GenerationPanelBackdropWiring> createState() =>
@@ -110,6 +112,7 @@ class _GenerationPanelBackdropWiringState
             settings: effectiveSettings,
             camera: ChannelCamera(offset: offset, scale: camera.scale),
             welcome: empty,
+            mouseParallax: widget.showWelcome,
             batches: feed.batches,
             pinboard: feed.pinboard,
             now: feed.now,

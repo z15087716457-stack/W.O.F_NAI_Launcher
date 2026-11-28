@@ -32,7 +32,7 @@ void main() {
             ),
             canvas: (_, __) =>
                 DragCountProbe(canvas, key: const Key('count-canvas')),
-            panelBackdrop: (_, __) {
+            panelBackdrop: (_, __, ___) {
               rowBuilds++;
               return const SizedBox.expand();
             },
@@ -112,7 +112,7 @@ void main() {
         actions: rec.actions,
         slots: GenSlots(
           editor: (_, __) => const SizedBox(height: 50),
-          panelBackdrop: (_, __) {
+          panelBackdrop: (_, __, ___) {
             rowBuilds++;
             return const SizedBox.expand();
           },

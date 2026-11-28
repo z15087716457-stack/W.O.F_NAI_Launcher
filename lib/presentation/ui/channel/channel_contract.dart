@@ -322,9 +322,10 @@ class ChannelViewData {
     this.generating = false,
     this.pinboard,
     this.welcome = false,
+    bool? mouseParallax,
     this.stageCenterX,
     this.interactiveRect,
-  });
+  }) : mouseParallax = mouseParallax ?? welcome;
 
   final ChannelSettings settings;
   final ChannelCamera camera;
@@ -343,6 +344,9 @@ class ChannelViewData {
 
   /// 空态：关闭中央审图走廊退暗，完整呈现视觉舞台。
   final bool welcome;
+
+  /// 欢迎 Logo 可见时，实时世界响应鼠标移动。
+  final bool mouseParallax;
 
   /// 视觉主舞台中心横坐标（全窗口统一背景时对齐中央画布中轴，留空则取视口中线）。
   final double? stageCenterX;

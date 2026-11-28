@@ -47,6 +47,7 @@ class ChannelShaderWorldSpec {
     required this.pulseSpeed,
     this.glitchKick = 0.0,
     this.heroTime = 4.2,
+    this.followsCanvasScroll = true,
   });
 
   final String asset;
@@ -57,6 +58,7 @@ class ChannelShaderWorldSpec {
   final double pulseSpeed;
   final double glitchKick;
   final double heroTime;
+  final bool followsCanvasScroll;
 
   static ChannelShaderWorldSpec? of(ChannelTheme theme) => _specs[theme];
 
@@ -81,6 +83,7 @@ class ChannelShaderWorldSpec {
       crtAmt: 0.46,
       bloomGain: 0.52,
       pulseSpeed: 0.42,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.conservatory: ChannelShaderWorldSpec(
       asset: 'shaders/channel/conservatory.frag',
@@ -114,6 +117,7 @@ class ChannelShaderWorldSpec {
       crtAmt: 0.50,
       bloomGain: 0.42,
       pulseSpeed: 0.34,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.searail: ChannelShaderWorldSpec(
       asset: 'shaders/channel/searail.frag',
@@ -245,8 +249,9 @@ class ChannelShaderInteractionState {
     targetMouseY = ny.clamp(-1.0, 1.0);
   }
 
-  void setScrollTarget(double value) {
+  void setScrollTarget(double value, {bool immediate = false}) {
     scrollTarget = value.clamp(-4.0, 4.0);
+    if (immediate) scrollVal = scrollTarget;
   }
 
   void triggerPulse(double nx, double ny, int nowMs) {

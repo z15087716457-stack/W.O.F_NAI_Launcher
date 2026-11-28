@@ -281,8 +281,11 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
     if (_slots == null || _slotInputs != slotInputs) {
       _slotInputs = slotInputs;
       _slots = GenSlots(
-        panelBackdrop: (context, viewport) =>
-            GenerationPanelBackdropWiring(canvasViewport: viewport),
+        panelBackdrop: (context, viewport, showWelcome) =>
+            GenerationPanelBackdropWiring(
+              canvasViewport: viewport,
+              showWelcome: showWelcome,
+            ),
         emptyCanvas: (_) => const GenerationWelcome(),
         translationGuide: (_, onBack) => PromptTranslationGuide(onBack: onBack),
         agentToggle: agentAvailable ? const AgentToggleWiring() : null,

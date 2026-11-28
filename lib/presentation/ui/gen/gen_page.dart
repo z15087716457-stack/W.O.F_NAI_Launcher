@@ -78,6 +78,7 @@ enum GenAspect {
   params,
   generate,
   canvas,
+  canvasWelcome,
   canvasTile,
   history,
   selection,
@@ -169,6 +170,7 @@ class GenScope extends InheritedModel<GenAspect> {
       data.canvas.positioning ? data.characters : null,
       data.canvas.positioning ? data.image : null,
     ),
+    GenAspect.canvasWelcome => data.canvas.showWelcome,
     GenAspect.canvasTile => (
       data.canvas.info?.tileId,
       data.canvas.backdrop,
@@ -534,15 +536,22 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
           if (scope.slots.panelBackdrop case final backdrop?)
             Positioned.fill(
               child: IgnorePointer(
-                child: backdrop(
-                  context,
-                  Rect.fromLTWH(
-                    left + dock,
-                    0,
-                    keepHistory
-                        ? math.max(minimumCanvas, w - left - dock - history)
-                        : w - left - dock - history,
-                    size.height,
+                child: Builder(
+                  builder: (context) => backdrop(
+                    context,
+                    Rect.fromLTWH(
+                      left + dock,
+                      0,
+                      keepHistory
+                          ? math.max(minimumCanvas, w - left - dock - history)
+                          : w - left - dock - history,
+                      size.height,
+                    ),
+                    canvasVisible &&
+                        GenScope.of(
+                          context,
+                          GenAspect.canvasWelcome,
+                        ).data.canvas.showWelcome,
                   ),
                 ),
               ),

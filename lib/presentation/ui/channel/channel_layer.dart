@@ -40,7 +40,7 @@ class ChannelHostBackdropScope extends InheritedWidget {
 /// 画在图块**下面**的通道层：实时着色器世界或字符艺术舞台。
 ///
 /// 接线：放在画布引擎世界层（`CanvasWorldViewport`）的下面、铺满视口，传当前相机即可；
-/// 本层不拦截任何指针（通过全局只读指针观察为实时世界提供柔和鼠标视差与画布点击互动）。
+/// 本层通过全局只读指针观察提供欢迎页鼠标视差与画布点击互动。
 /// 空闲微动以约 30 帧节拍推进，系统“减少动态效果”、设置关掉微动、窗口收起或模式为“关闭”时自动暂停。
 class ChannelBackdrop extends StatefulWidget {
   const ChannelBackdrop({super.key, required this.data, this.pass});
@@ -146,7 +146,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
     final ny = (local.dy / size.height - 0.5) * 2.0;
 
     if (event is PointerHoverEvent || event is PointerMoveEvent) {
-      _shaderState.setMouseTarget(nx, ny);
+      if (widget.data.mouseParallax) _shaderState.setMouseTarget(nx, ny);
     } else if (event is PointerDownEvent && event.buttons == kPrimaryButton) {
       // 仅当指针落在开放画布区域且当前路由在顶层时触发互动脉冲，避免点击侧栏或弹窗误触
       final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
@@ -168,12 +168,15 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
       _lastTheme = theme;
       _shaderState.resetForScene(altView: altView);
     }
-    if (theme.isShaderWorld) {
-      final scroll = widget.data.welcome
-          ? 0.0
-          : (-widget.data.camera.offset.dy / 1400.0).clamp(-4.0, 4.0);
-      _shaderState.setScrollTarget(scroll);
-    }
+    final spec = ChannelShaderWorldSpec.of(theme);
+    if (spec == null) return;
+
+    if (!widget.data.mouseParallax) _shaderState.setMouseTarget(0, 0);
+    final followsScroll = spec.followsCanvasScroll;
+    final scroll = widget.data.welcome || !followsScroll
+        ? 0.0
+        : -widget.data.camera.offset.dy / 1400.0;
+    _shaderState.setScrollTarget(scroll, immediate: !followsScroll);
   }
 
   void _sync() {

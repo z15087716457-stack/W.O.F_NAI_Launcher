@@ -155,17 +155,15 @@ class _GenCanvasState extends State<GenCanvas> {
               Positioned.fill(child: CustomPaint(painter: _Ticks(c))),
             if (cv.positioning)
               const GenPositionBoard()
-            else ...[
-              if (scope.slots.canvas case final b?)
-                b(context, GenCanvas._tile)
-              else if (!empty)
-                const GenSimpleStage(),
-              if (empty && cv.error == null)
-                if (scope.slots.emptyCanvas case final welcome?)
-                  welcome(context)
-                else
-                  const _Empty(),
-            ],
+            else if (scope.slots.canvas case final b?)
+              b(context, GenCanvas._tile)
+            else if (!empty)
+              const GenSimpleStage(),
+            if (cv.showWelcome)
+              if (scope.slots.emptyCanvas case final welcome?)
+                welcome(context)
+              else
+                const _Empty(),
             if (!cv.positioning && WindowChromeScope.dragOf(context))
               Positioned(
                 top: 0,

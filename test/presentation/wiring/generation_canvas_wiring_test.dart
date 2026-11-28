@@ -115,6 +115,12 @@ void main() {
     matching: find.byType(ChannelBackdrop),
   );
 
+  ChannelViewData panelBackdrop(WidgetTester tester) => tester
+      .widget<ChannelBackdrop>(
+        find.byKey(const ValueKey('gen-panel-backdrop-stage')),
+      )
+      .data;
+
   void expectPanelBackdropAligned(WidgetTester tester) {
     final centerWidget = tester.widget<ChannelBackdrop>(canvasBackdrop());
     final center = centerWidget.data;
@@ -658,6 +664,7 @@ void main() {
     );
     await pump(tester, fullPage: true);
     final before = tester.widget<ChannelBackdrop>(canvasBackdrop()).data.camera;
+    expect(panelBackdrop(tester).mouseParallax, isTrue);
     publish(loading(71));
     await tester.pump();
     expect(find.byKey(const Key('tip-welcome-text')), findsNothing);
@@ -670,6 +677,7 @@ void main() {
     // The sibling panel rebuild is queued if layout changes during paint setup.
     await tester.pump();
     expectPanelBackdropAligned(tester);
+    expect(panelBackdrop(tester).mouseParallax, isFalse);
     publish(ImageGenerationState(history: [image(71)]));
     await tester.pumpAndSettle();
     expectVerticallyCentered(
@@ -682,6 +690,7 @@ void main() {
     publish(const ImageGenerationState());
     await tester.pumpAndSettle();
     expectWelcomeCentered(tester);
+    expect(panelBackdrop(tester).mouseParallax, isTrue);
   });
 
   testWidgets('主画布显式启用通道，开关不重挂图块，设置回调落到存储', (tester) async {
@@ -1766,7 +1775,8 @@ void main() {
   });
 
   testWidgets('空态、错误和恢复不卸载画布，错误仍由新页面展示', (tester) async {
-    await pump(tester);
+    await pump(tester, fullPage: true);
+    expect(panelBackdrop(tester).mouseParallax, isTrue);
     final engine = tester.state(find.byType(GenerationCanvasView));
     expect(find.byType(GenCanvasTile), findsNothing);
     publish(
@@ -1779,6 +1789,8 @@ void main() {
     expect(tester.state(find.byType(GenerationCanvasView)), same(engine));
     final error = find.byKey(const Key('gen-error'));
     expect(error, findsOneWidget);
+    expect(panelBackdrop(tester).welcome, isTrue);
+    expect(panelBackdrop(tester).mouseParallax, isFalse);
     expect(
       GenScope.of(tester.element(error)).data.canvas.error!.detail,
       'test error',
