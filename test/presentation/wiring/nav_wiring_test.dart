@@ -359,8 +359,9 @@ void main() {
     bool realCommands = false,
     bool desktop = false,
     List<Widget>? branches,
+    ValueNotifier<AppBranch>? selectedBranch,
   }) async {
-    branchIndex = AppBranch.statistics.index;
+    branchIndex = (selectedBranch?.value ?? AppBranch.statistics).index;
     shell = _Shell();
     when(() => shell.currentIndex).thenAnswer((_) => branchIndex);
     when(() => shell.goBranch(any())).thenAnswer((call) {
@@ -392,7 +393,18 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: branches != null
-              ? MainShell(navigationShell: shell, children: branches)
+              ? selectedBranch == null
+                    ? MainShell(navigationShell: shell, children: branches)
+                    : ValueListenableBuilder(
+                        valueListenable: selectedBranch,
+                        builder: (context, branch, child) {
+                          branchIndex = branch.index;
+                          return MainShell(
+                            navigationShell: shell,
+                            children: branches,
+                          );
+                        },
+                      )
               : desktop
               ? DesktopShell(
                   navigationShell: shell,
@@ -409,6 +421,44 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('returning canvas paints before exploration is unmounted', (
+    tester,
+  ) async {
+    final branch = ValueNotifier(AppBranch.styleExplore);
+    addTearDown(branch.dispose);
+    const explore = Key('explore-transition');
+    const home = Key('home-transition');
+    await mount(
+      tester,
+      selectedBranch: branch,
+      branches: [
+        for (final item in AppBranch.values)
+          ColoredBox(
+            key: item == AppBranch.styleExplore
+                ? explore
+                : item == AppBranch.generation
+                ? home
+                : null,
+            color: Colors.transparent,
+            child: const SizedBox.expand(),
+          ),
+      ],
+    );
+    expect(find.byKey(explore).hitTestable(), findsOneWidget);
+    branch.value = AppBranch.generation;
+    await tester.pump();
+    expect(find.byKey(home).hitTestable(), findsOneWidget);
+    expect(find.byKey(explore, skipOffstage: false), findsOneWidget);
+    expect(
+      TickerMode.valuesOf(
+        tester.element(find.byKey(explore, skipOffstage: false)),
+      ).enabled,
+      false,
+    );
+    await tester.pump();
+    expect(find.byKey(explore, skipOffstage: false), findsNothing);
+  });
 
   NavShell view(WidgetTester tester) =>
       tester.widget<NavShell>(find.byType(NavShell));

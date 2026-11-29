@@ -426,6 +426,7 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int? _previousIndex;
+  bool _releaseExploreAfterPaint = false;
 
   @override
   void initState() {
@@ -437,6 +438,13 @@ class _MainShellState extends ConsumerState<MainShell> {
   void didUpdateWidget(MainShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     final currentIndex = widget.navigationShell.currentIndex;
+    if (_previousIndex == AppBranch.styleExplore.index &&
+        currentIndex == AppBranch.generation.index) {
+      _releaseExploreAfterPaint = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _releaseExploreAfterPaint = false);
+      });
+    }
 
     // 页面切换检测（已移除互锁逻辑，不再需要重置标志）
     if (_previousIndex != null && _previousIndex != currentIndex) {
@@ -495,6 +503,11 @@ class _MainShellState extends ConsumerState<MainShell> {
         // IndexedStack 本身仍会布局隐藏分支，暂停 ticker 不足以隔离缩放。
         if (keepAliveBranches.any((branch) => branch.index == index)) {
           return RetainedBranchViewport(active: isActive, child: child);
+        }
+        // Paint the returning canvas before finalizing the exploration tree.
+        if (index == AppBranch.styleExplore.index &&
+            (isActive || _releaseExploreAfterPaint)) {
+          return TickerMode(enabled: isActive, child: child);
         }
 
         // 其他索引：非活动时显示空容器（不保活）

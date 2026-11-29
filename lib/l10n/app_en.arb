@@ -9906,6 +9906,42 @@
       }
     }
   },
+  "ag_galleryCalls": "{count} calls",
+  "@ag_galleryCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryProgress": "Processed {done} of {total} images",
+  "@ag_galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryFailed": "{count} failed",
+  "@ag_galleryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryRemaining": "{count} unprocessed",
+  "@ag_galleryRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryDetails": "Details",
   "ag_compacted": "Earlier conversation compacted",
   "ag_compactedAuto": "Context was nearly full; earlier conversation compacted automatically",
   "ag_compactedTokens": "was {tokens} tokens",

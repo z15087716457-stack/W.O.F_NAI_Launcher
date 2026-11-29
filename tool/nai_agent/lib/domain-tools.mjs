@@ -190,10 +190,11 @@ export const domainTools = [
     }, {additionalProperties:false}),
   },
   { name: 'gallery_query',
-    description: 'Find canvas/history images (default) or local gallery (scope=library). image_id returns full metadata; selected = current canvas selection. Library filters: text, tags, models, favorites, inclusive YYYY-MM-DD dates; newest first. Returns gallery:<ID> for image_read. Default limit 30.',
+    description: 'Find canvas/history images (default) or local gallery (scope=library). image_id returns full metadata; selected = current canvas selection. Library filters: folder_id from gallery_manage folders, text, tags, models, favorites, inclusive YYYY-MM-DD dates; newest first. Returns gallery:<ID>. For organizing, collect a list first, then use batch gallery_manage read and write. Default limit 30.',
     parameters: Type.Object({
       scope: Type.Optional(E(['history', 'library'])),
       image_id: Type.Optional(Type.String({minLength: 1})),
+      folder_id: Type.Optional(Type.String({minLength: 1, maxLength: 200})),
       query: Type.Optional(Type.String({maxLength: 200})),
       tags: Type.Optional(Type.Array(Type.String({minLength: 1, maxLength: 200}), {maxItems: 30})),
       models: Type.Optional(Type.Array(Type.String({minLength: 1, maxLength: 200}), {maxItems: 30})),
@@ -225,7 +226,7 @@ export const domainTools = [
     }),
   },
   { name: 'gallery_manage',
-    description: 'Manage gallery images, collections and physical folders. Use expected_image_version from read, expected_collection_version from collections and expected_folder_version from folders. move_file/copy_file accept one image or 1–50 image_ids with expected_image_versions and absolute target_folder; collection_add/remove take 1–20 image_ids. At most ONE Studio confirmation per call. Action fields, collection limits, batch reorganization and partial results: skills/nai-studio/references/gallery.md.',
+    description: 'Organize images, collections and folders. For library batches use 1–50 image_ids in read to get image_versions, then pass the same image_ids and expected_image_versions to delete (recycle), restore, move_file or copy_file. Group transfers by absolute target_folder from folders. Prefer batches over single-ID loops. Collections add/remove take 1–20 IDs. Versions protect writes. At most ONE Studio confirmation per call. See references/gallery.md.',
     parameters: Type.Object({
       action: E(['read', 'update', 'delete', 'restore', 'export', 'trash', 'collections', 'collection_members', 'collection_create', 'collection_update', 'collection_delete', 'collection_reorder', 'collection_add', 'collection_remove', 'folders', 'folder_create', 'folder_rename', 'folder_move', 'folder_delete_empty', 'folder_sync', 'move_file', 'copy_file']),
       scope: Type.Optional(E(['history', 'library'])),

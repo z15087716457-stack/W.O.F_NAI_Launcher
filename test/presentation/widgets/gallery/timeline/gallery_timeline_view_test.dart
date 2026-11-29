@@ -562,6 +562,59 @@ void main() {
     await dispose(tester);
   });
 
+  testWidgets('a previously empty folder shows arrivals after deep scrolling', (
+    tester,
+  ) async {
+    final base = DateTime(2026, 9, 20, 20);
+    await pumpView(
+      tester,
+      images: [
+        for (var i = 0; i < 160; i++)
+          LocalImageRecord(
+            path: 'C:/gallery/source/img_$i.png',
+            size: 1,
+            modifiedAt: base.subtract(Duration(minutes: i)),
+          ),
+      ],
+    );
+    final notifier = container.read(localGalleryNotifierProvider.notifier);
+    final scrollable = find.byKey(const Key('gallery-timeline-scroll'));
+    final controller = tester
+        .widget<SingleChildScrollView>(scrollable)
+        .controller!;
+    expect(controller.position.maxScrollExtent, greaterThan(2400));
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+
+    await notifier.setBrowseScope(
+      GalleryBrowseScope.library,
+      filterCriteria: const FilterCriteria(
+        categoryId: 'target',
+        categoryFolderPath: 'C:/gallery/target',
+        searchQuery: '/target/',
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(scrollable, findsNothing);
+
+    const paths = ['C:/gallery/target/one.png', 'C:/gallery/target/two.png'];
+    for (final path in paths) {
+      await service.addNewImageImmediately(path);
+    }
+    await notifier.reloadTimeline();
+    await tester.pump();
+    await tester.pump();
+    expect(container.read(localGalleryNotifierProvider).timeline.length, 2);
+    expect(
+      tester
+          .widgetList<LocalImageCard>(find.byType(LocalImageCard))
+          .map((card) => card.record.path),
+      unorderedEquals(paths),
+    );
+    await dispose(tester);
+  });
+
   testWidgets(
     'deduplicates tile keys and leaves no orphaned RenderStack children across folder switches',
     (tester) async {

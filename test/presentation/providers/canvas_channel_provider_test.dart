@@ -71,7 +71,7 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 4);
+      expect(saved['version'], 5);
       expect(saved['sideTransparency'], 0.25);
       expect(saved['altView'], isTrue);
       expect(saved.containsKey('seed'), isFalse);
@@ -141,7 +141,7 @@ void main() {
     'broken-json',
     '[]',
     jsonEncode({
-      'version': 4,
+      'version': 5,
       'mode': 'future',
       'fixed': 9,
       'pool': ['pelagic', 'pelagic', 'removed'],
@@ -165,7 +165,7 @@ void main() {
     });
   }
 
-  test('v1, v2 and v3 settings migrate cleanly to v4 with 14 new worlds', () {
+  test('legacy themes migrate and random mode includes the new worlds', () {
     final storage = MemoryDraftSettings();
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 1,
@@ -178,10 +178,12 @@ void main() {
     });
     final v1 = _container(storage, 5);
     addTearDown(v1.dispose);
+    final migratedV1 = v1.read(canvasChannelNotifierProvider);
+    expect(ChannelEnv.of(migratedV1).activeTheme.isShaderWorld, isTrue);
     expect(
-      v1.read(canvasChannelNotifierProvider),
+      migratedV1.copyWith(seed: 5),
       const ChannelSettings(
-        mode: ChannelMode.fixed,
+        mode: ChannelMode.random,
         fixed: ChannelTheme.aurora,
         pool: ChannelSettings.allThemes,
         level: ChannelLevel.strong,
@@ -200,10 +202,12 @@ void main() {
     });
     final v2 = _container(storage, 8);
     addTearDown(v2.dispose);
+    final migratedV2 = v2.read(canvasChannelNotifierProvider);
+    expect(ChannelEnv.of(migratedV2).activeTheme.isShaderWorld, isTrue);
     expect(
-      v2.read(canvasChannelNotifierProvider),
+      migratedV2.copyWith(seed: 8),
       const ChannelSettings(
-        mode: ChannelMode.off,
+        mode: ChannelMode.random,
         fixed: ChannelTheme.cumulus,
         pool: ChannelSettings.allThemes,
         level: ChannelLevel.soft,
@@ -234,6 +238,54 @@ void main() {
     });
     expect(ChannelEnv.of(migrated).activeTheme.isShaderWorld, isTrue);
   });
+
+  test('new installations start in random mode', () {
+    final container = _container(MemoryDraftSettings(), 12);
+    addTearDown(container.dispose);
+    final settings = container.read(canvasChannelNotifierProvider);
+    expect(settings.mode, ChannelMode.random);
+    expect(settings.pool, ChannelSettings.allThemes);
+  });
+
+  for (final previousMode in [ChannelMode.fixed, ChannelMode.off]) {
+    test('upgrades from ${previousMode.name} to random once', () async {
+      final storage = MemoryDraftSettings();
+      const pool = {ChannelTheme.oneillColony, ChannelTheme.pelagic};
+      storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+        'version': 4,
+        'mode': previousMode.name,
+        'fixed': 'pelagic',
+        'pool': pool.map((theme) => theme.name).toList(),
+        'motion': false,
+      });
+      final container = _container(storage, 12);
+      addTearDown(container.dispose);
+      final notifier = container.read(canvasChannelNotifierProvider.notifier);
+      final settings = container.read(canvasChannelNotifierProvider);
+      expect(settings.mode, ChannelMode.random);
+      expect(settings.fixed, ChannelTheme.pelagic);
+      expect(settings.pool, pool);
+      expect(settings.motion, isFalse);
+      expect(ChannelEnv.of(settings).activeTheme, ChannelTheme.oneillColony);
+      await notifier.rememberActiveRandomTheme();
+
+      final restarted = _container(storage, 12);
+      addTearDown(restarted.dispose);
+      final afterRestart = restarted.read(canvasChannelNotifierProvider);
+      expect(afterRestart.mode, ChannelMode.random);
+      expect(ChannelEnv.of(afterRestart).activeTheme, ChannelTheme.pelagic);
+      await restarted
+          .read(canvasChannelNotifierProvider.notifier)
+          .set(afterRestart.copyWith(mode: previousMode));
+
+      final afterUserChoice = _container(storage, 12);
+      addTearDown(afterUserChoice.dispose);
+      expect(
+        afterUserChoice.read(canvasChannelNotifierProvider).mode,
+        previousMode,
+      );
+    });
+  }
 
   test(
     'rapid changes write in order; a failed write does not break later saves',

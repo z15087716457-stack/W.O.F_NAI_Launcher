@@ -524,11 +524,17 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = _layoutFor(galleryState, constraints.maxWidth);
-        if (_viewportHeight != constraints.maxHeight) {
-          _viewportHeight = constraints.maxHeight;
-          _resetWindow(_scroll.hasClients ? _scroll.offset : 0);
+        final viewport = constraints.maxHeight;
+        final extent = math.max(layout.extent, viewport);
+        final offset = (_scroll.hasClients ? _scroll.offset : 0.0).clamp(
+          0.0,
+          extent - viewport,
+        );
+        if (_viewportHeight != viewport ||
+            _window.needsUpdate(offset, viewport)) {
+          _viewportHeight = viewport;
+          _resetWindow(offset);
         }
-        final extent = math.max(layout.extent, constraints.maxHeight);
         return Focus(
           focusNode: _focusNode,
           onKeyEvent: _handleKey,

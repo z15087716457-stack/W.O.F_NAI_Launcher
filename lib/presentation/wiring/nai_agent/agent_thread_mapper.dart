@@ -300,12 +300,109 @@ class AgentThreadMapper {
       steps = [];
     }
 
+    List<AgentBlock> consolidateGallery() {
+      final output = <AgentBlock?>[];
+      final batch = <AgentGalleryRestore>[];
+      final ids = <String>{};
+      var marker = 0;
+
+      void finishBatch() {
+        if (batch.isEmpty) return;
+        final restore = AgentGalleryRestore.join(batch);
+        gallery[restore.id] = restore;
+        final backups = restore.keyedField('image_backups', 'backup');
+        final paths = restore.keyedField('file_paths', 'file_path');
+        final previews = <AgentImage>[];
+        for (final imageId in restore.imageIds.take(8)) {
+          final backup = agentMap(backups[imageId]);
+          final provider =
+              resources.gallery(imageId) ??
+              (backup['file_missing'] != true && backup['path'] is String
+                  ? resources.image(runtime.workspace, backup['path'] as String)
+                  : null);
+          if (provider == null) continue;
+          final image = AgentImage(
+            id: '${restore.id}/$imageId',
+            image: provider,
+            label: imageId,
+            source: AgentImageSource.tool,
+          );
+          images[image.id] = image;
+          previews.add(image);
+        }
+        output[marker] = AgentGalleryBlock(
+          id: restore.id,
+          action: restore.action!,
+          images: previews,
+          count: restore.imageIds.length,
+          target: restore.target,
+          items: [
+            for (final id in restore.imageIds)
+              if (paths[id] case final String path) p.basename(path) else id,
+          ],
+          failures: restore.failures,
+          remaining: restore.remaining,
+          undoable: restore.undoable,
+          state: undone.contains(restore.id)
+              ? AgentDiffState.undone
+              : AgentDiffState.applied,
+        );
+        batch.clear();
+        ids.clear();
+      }
+
+      for (final block in blocks) {
+        if (block is AgentGalleryBlock) {
+          final restore = gallery[block.id]!;
+          final key = restore.batchKey;
+          if (batch.isNotEmpty &&
+              (key == null ||
+                  key != batch.first.batchKey ||
+                  undone.contains(restore.id) ||
+                  undone.contains(batch.first.id) ||
+                  restore.imageIds.any(ids.contains))) {
+            finishBatch();
+          }
+          marker = output.length;
+          output.add(null);
+          batch.add(restore);
+          ids.addAll(restore.imageIds);
+        } else {
+          if (block is! AgentStepsBlock &&
+              block is! AgentThinkingBlock &&
+              block is! AgentTextBlock) {
+            finishBatch();
+          }
+          output.add(block);
+        }
+      }
+      finishBatch();
+      final result = <AgentBlock>[];
+      final adjacent = <AgentStep>[];
+      for (final block in output.nonNulls) {
+        if (block is AgentStepsBlock) {
+          adjacent.addAll(block.steps);
+        } else {
+          if (adjacent.isNotEmpty) {
+            result.add(AgentStepsBlock(List.of(adjacent)));
+            adjacent.clear();
+          }
+          result.add(block);
+        }
+      }
+      if (adjacent.isNotEmpty) result.add(AgentStepsBlock(adjacent));
+      return result;
+    }
+
     void flushTurn({bool last = false}) {
       flushSteps();
       if (user == null && blocks.isEmpty) return;
       if (leadingCompactions.isNotEmpty) {
         blocks.insertAll(0, leadingCompactions);
         leadingCompactions.clear();
+      }
+      if (blocks.any((block) => block is AgentGalleryBlock)) {
+        blocks = consolidateGallery();
       }
       final took =
           userTimestamp != null &&
@@ -662,6 +759,7 @@ class AgentThreadMapper {
             }
 
             if (!isCodemode) {
+              final progress = _galleryProgress(tool, args, details, status);
               steps.add(
                 AgentStep(
                   id: id,
@@ -669,6 +767,8 @@ class AgentThreadMapper {
                   tool: tool,
                   status: status,
                   subject: _subject(args),
+                  galleryRequested: progress.$1,
+                  galleryCompleted: progress.$2,
                   duration: agentDuration(
                     value['durationMs'] ?? event['durationMs'],
                   ),
@@ -682,17 +782,27 @@ class AgentThreadMapper {
               );
             }
             for (final (ni, call) in nested.indexed) {
+              final name = agentToolName(call['name'] as String? ?? '');
+              final nestedStatus = switch (call['status']) {
+                'ok' => AgentStepStatus.done,
+                'error' => AgentStepStatus.failed,
+                _ => done ? AgentStepStatus.failed : status,
+              };
+              final progress = _galleryProgress(
+                name,
+                nestedArgs(call),
+                nestedDetails(call),
+                nestedStatus,
+              );
               steps.add(
                 AgentStep(
                   id: '$id/nested/$ni',
                   at: at,
-                  tool: agentToolName(call['name'] as String? ?? ''),
-                  status: switch (call['status']) {
-                    'ok' => AgentStepStatus.done,
-                    'error' => AgentStepStatus.failed,
-                    _ => done ? AgentStepStatus.failed : status,
-                  },
+                  tool: name,
+                  status: nestedStatus,
                   subject: _subject(nestedArgs(call)),
+                  galleryRequested: progress.$1,
+                  galleryCompleted: progress.$2,
                   duration: agentDuration(call['durationMs']),
                   arguments: agentPretty(
                     call['arguments'] ?? call['args'] ?? call['argumentsBytes'],
@@ -819,7 +929,13 @@ class AgentThreadMapper {
                 {'tool': tool, 'arguments': args, ...details},
                 ...projections,
               ].indexed) {
-                if ((index == 0 && failed) || projection['ok'] == false) {
+                final partial = agentMap(projection['completed']);
+                final galleryPartial =
+                    agentToolName(projection['tool'] as String? ?? '') ==
+                        'gallery_manage' &&
+                    (agentInt(partial['count']) ?? 0) > 0;
+                if (((index == 0 && failed) || projection['ok'] == false) &&
+                    !galleryPartial) {
                   continue;
                 }
                 final name = agentToolName(projection['tool'] as String? ?? '');
@@ -856,7 +972,7 @@ class AgentThreadMapper {
                     ),
                   );
                 } else if (name == 'gallery_manage' &&
-                    projection['ok'] == true) {
+                    (projection['ok'] == true || galleryPartial)) {
                   final restore = AgentGalleryRestore(
                     '$cardId/gallery',
                     index == 0
@@ -871,49 +987,15 @@ class AgentThreadMapper {
                                     .map(nestedArgs)
                                     .firstOrNull,
                           ),
-                    projection,
+                    {...projection, ...partial},
                   );
-                  if (restore.action == null) continue;
-                  gallery[restore.id] = restore;
-                  final previews = <AgentImage>[];
-                  for (final imageId in restore.imageIds.take(8)) {
-                    var provider = resources.gallery(imageId);
-                    // Deleted entries intentionally disappear from the active
-                    // native loader. Reuse the already-created guarded backup
-                    // (not another preview export) for delete/history cards.
-                    final backup = agentMap(projection['backup']);
-                    if (provider == null &&
-                        backup['file_missing'] != true &&
-                        backup['path'] is String &&
-                        restore.imageIds.length == 1) {
-                      provider = resources.image(
-                        runtime.workspace,
-                        backup['path'] as String,
-                      );
-                    }
-                    if (provider == null) continue;
-                    final image = AgentImage(
-                      id: '${restore.id}/$imageId',
-                      image: provider,
-                      label: imageId,
-                      source: AgentImageSource.tool,
-                    );
-                    images[image.id] = image;
-                    previews.add(image);
+                  if (restore.action == null || restore.imageIds.isEmpty) {
+                    continue;
                   }
+                  gallery[restore.id] = restore;
                   flushSteps();
                   blocks.add(
-                    AgentGalleryBlock(
-                      id: restore.id,
-                      action: restore.action!,
-                      images: previews,
-                      count: restore.imageIds.length,
-                      target: restore.target,
-                      undoable: restore.undoable,
-                      state: undone.contains(restore.id)
-                          ? AgentDiffState.undone
-                          : AgentDiffState.applied,
-                    ),
+                    AgentGalleryBlock(id: restore.id, action: restore.action!),
                   );
                 }
               }
@@ -1159,6 +1241,34 @@ String? _subject(Map<String, dynamic> args) {
     }
   }
   return null;
+}
+
+(int, int) _galleryProgress(
+  String tool,
+  Map<String, dynamic> args,
+  Map<String, dynamic> result,
+  AgentStepStatus status,
+) {
+  if (tool != 'gallery_manage' ||
+      !{
+        'move_file',
+        'copy_file',
+        'delete',
+        'restore',
+      }.contains(args['action'])) {
+    return (0, 0);
+  }
+  final requested = args['image_ids'] is List
+      ? (args['image_ids'] as List).length
+      : args['image_id'] is String
+      ? 1
+      : 0;
+  final completed = result['ok'] == false || status == AgentStepStatus.failed
+      ? agentInt(agentMap(result['completed'])['count']) ?? 0
+      : status == AgentStepStatus.done
+      ? agentInt(result['count']) ?? requested
+      : 0;
+  return (requested, completed);
 }
 
 /// 定位方式或角色位置有变化时给一张位置卡（带全部角色，供迷你定位板画上下文）。

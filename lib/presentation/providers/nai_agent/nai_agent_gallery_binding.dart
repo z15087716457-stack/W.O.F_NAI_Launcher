@@ -19,6 +19,7 @@ import '../../../data/models/gallery/gallery_category.dart';
 import '../../../data/services/gallery/unified_gallery_service.dart';
 import '../../../data/services/gallery/gallery_filter_service.dart';
 import '../../../data/services/gallery/gallery_delete_pool_store.dart';
+import '../../../data/services/gallery/gallery_stream_scanner.dart';
 import '../../../data/services/nai_agent/agent_workspace_files.dart';
 import '../canvas_settings_provider.dart';
 import '../local_gallery_provider.dart';
@@ -188,10 +189,10 @@ class NaiAgentGalleryBinding {
         return true;
       }
       if (action == 'move_file' && result['image_ids'] is List) {
-        final ids = _galleryBatchIds(result['image_ids']);
+        final ids = List<String>.from(result['image_ids'] as List);
         final versions = result['image_versions'];
         final originals = result['source_paths'];
-        if (versions is! Map || originals is! Map || result['ok'] == false) {
+        if (versions is! Map || originals is! Map) {
           return false;
         }
         final groups = <String, List<String>>{};
@@ -214,20 +215,39 @@ class NaiAgentGalleryBinding {
           groups.putIfAbsent(folder, () => []).add(imageId);
         }
         for (final group in groups.entries) {
-          final reversed = details(
-            await manage({
-              'action': 'move_file',
-              'scope': 'library',
-              'image_ids': group.value,
-              'expected_image_versions': {
-                for (final imageId in group.value) imageId: versions[imageId],
-              },
-              'target_folder': group.key,
-            }, token),
-          );
-          if (reversed['ok'] != true) return false;
+          for (var offset = 0; offset < group.value.length; offset += 50) {
+            final chunk = group.value.skip(offset).take(50).toList();
+            final reversed = details(
+              await manage({
+                'action': 'move_file',
+                'scope': 'library',
+                'image_ids': chunk,
+                'expected_image_versions': {
+                  for (final imageId in chunk) imageId: versions[imageId],
+                },
+                'target_folder': group.key,
+              }, token),
+            );
+            if (reversed['ok'] != true) return false;
+          }
         }
         return true;
+      }
+      if ((action == 'delete' || action == 'restore') &&
+          result['image_ids'] is List) {
+        final reversed = details(
+          await _manageImageBatch(
+            {
+              'action': action == 'delete' ? 'restore' : 'delete',
+              'scope': 'library',
+              'image_ids': result['image_ids'],
+              'expected_image_versions': result['image_versions'],
+            },
+            token,
+            undo: true,
+          ),
+        );
+        return reversed['ok'] == true;
       }
       if (id == null || result['image_version'] is! String) return false;
       final current = await _managed('library', id, token);
@@ -334,6 +354,7 @@ class NaiAgentGalleryBinding {
       'favorites',
       'date_start',
       'date_end',
+      'folder_id',
     };
     if (params.keys.any((key) => !keys.contains(key))) {
       throw const NaiAgentToolError(
@@ -352,8 +373,19 @@ class NaiAgentGalleryBinding {
     final limit = _number(params, 'limit', 30, 100);
     final query = _string(params, 'query');
     final imageId = params['image_id'];
+    final folderId = params['folder_id'];
     if (imageId != null && (imageId is! String || imageId.isEmpty)) {
       throw const NaiAgentToolError('invalid_query', 'Invalid image_id');
+    }
+    if (folderId != null &&
+        (scope != 'library' ||
+            imageId != null ||
+            folderId is! String ||
+            folderId.isEmpty)) {
+      throw const NaiAgentToolError(
+        'invalid_query',
+        'folder_id requires library listing and no image_id',
+      );
     }
     if (scope == 'history') {
       if (params.keys.any(
@@ -434,6 +466,19 @@ class NaiAgentGalleryBinding {
       total = records.length;
       records = records.skip(offset).take(limit).toList();
     } else {
+      String? folderPath;
+      if (folderId != null) {
+        final category = (await categoryRepository.loadCategories()).findById(
+          folderId as String,
+        );
+        if (category == null) {
+          throw const NaiAgentToolError(
+            'folder_missing',
+            'Read native folders to select a valid folder_id',
+          );
+        }
+        folderPath = await categoryRepository.getCategoryAbsolutePath(category);
+      }
       final page = await service.queryRecords(
         FilterCriteria(
           searchQuery: query,
@@ -442,6 +487,7 @@ class NaiAgentGalleryBinding {
           showFavoritesOnly: favorites,
           dateStart: start,
           dateEnd: end,
+          categoryFolderPath: folderPath,
         ),
         offset: offset,
         limit: limit,

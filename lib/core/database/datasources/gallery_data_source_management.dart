@@ -1,6 +1,32 @@
 part of 'gallery_data_source.dart';
 
 extension GalleryImageManagementQueries on GalleryDataSource {
+  Future<void> rebindMovedImages(
+    Map<int, ({String path, bool deleted})> images,
+  ) async {
+    if (images.isEmpty) return;
+    await executeWrite(
+      'rebindMovedImages',
+      (db) => db.transaction((txn) async {
+        final batch = txn.batch();
+        for (final entry in images.entries) {
+          batch.update(
+            GalleryDataSource._imagesTable,
+            {
+              'file_path': entry.value.path,
+              'is_deleted': entry.value.deleted ? 1 : 0,
+            },
+            where: 'id = ?',
+            whereArgs: [entry.key],
+          );
+        }
+        await batch.commit(noResult: true);
+      }),
+    );
+    _imageCache.clear();
+    _markDataChanged();
+  }
+
   /// Keep image IDs, metadata, favorites, memberships and soft deletion when
   /// an actual directory is renamed. Match path boundaries, not name prefixes.
   Future<int> relocateDirectoryRecords(

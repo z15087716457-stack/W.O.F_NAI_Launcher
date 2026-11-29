@@ -9954,6 +9954,42 @@
       }
     }
   },
+  "ag_galleryCalls": "{count} 回実行",
+  "@ag_galleryCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryProgress": "{total} 枚中 {done} 枚を処理",
+  "@ag_galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryFailed": "{count} 枚失敗",
+  "@ag_galleryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryRemaining": "{count} 枚未処理",
+  "@ag_galleryRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryDetails": "詳細",
   "ag_compacted": "これまでの会話を圧縮しました",
   "ag_compactedAuto": "コンテキストがいっぱいに近いため、これまでの会話を自動で圧縮しました",
   "ag_compactedTokens": "元 {tokens} トークン",

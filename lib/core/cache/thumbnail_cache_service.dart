@@ -278,6 +278,10 @@ class ThumbnailCacheService {
   /// 缩略图子目录名称
   static const String thumbsDirName = '.thumbs';
 
+  // 旧缓存可能在文件名和时间均匹配时仍返回错图。
+  @visibleForTesting
+  static const cacheVersionDirName = 'v2';
+
   /// 缩略图文件扩展名
   static const String thumbnailExt = '.thumb.jpg';
 
@@ -1209,8 +1213,11 @@ class ThumbnailCacheService {
       );
     }
 
-    final originalDir = File(originalPath).parent.path;
-    return '$originalDir${Platform.pathSeparator}$thumbsDirName';
+    return p.join(
+      File(originalPath).parent.path,
+      thumbsDirName,
+      cacheVersionDirName,
+    );
   }
 
   /// 规范化路径，解码 URL 编码字符

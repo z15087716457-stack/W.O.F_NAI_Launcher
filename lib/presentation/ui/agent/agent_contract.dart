@@ -689,6 +689,9 @@ final class AgentGalleryBlock extends AgentBlock {
     this.target,
     this.state = AgentDiffState.applied,
     this.undoable = false,
+    this.items = const [],
+    this.failures = const [],
+    this.remaining = 0,
   });
 
   /// 撤销 id（同 [AgentActions.onUndoDiff]）。
@@ -707,6 +710,9 @@ final class AgentGalleryBlock extends AgentBlock {
 
   /// 能不能撤销（收藏、取消收藏、移动、删除、恢复、加入 / 移出集合可以；复制、导出不行）。
   final bool undoable;
+  final List<String> items;
+  final List<String> failures;
+  final int remaining;
 }
 
 enum AgentGalleryAction {
@@ -791,6 +797,8 @@ class AgentStep {
     this.images = const [],
     this.at,
     this.tags = const [],
+    this.galleryRequested = 0,
+    this.galleryCompleted = 0,
   });
   final String id;
 
@@ -814,6 +822,7 @@ class AgentStep {
 
   /// 结果里的图片。
   final List<AgentImage> images;
+  final int galleryRequested, galleryCompleted;
 }
 
 /// 一栏提示词的改动。

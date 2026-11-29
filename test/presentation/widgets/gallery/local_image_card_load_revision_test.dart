@@ -87,8 +87,9 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('card_load_revision_');
       final originals = <String, File>{};
       final thumbs = Directory(
-        '${dir.path}/${ThumbnailCacheService.thumbsDirName}',
-      )..createSync();
+        '${dir.path}/${ThumbnailCacheService.thumbsDirName}/'
+        '${ThumbnailCacheService.cacheVersionDirName}',
+      )..createSync(recursive: true);
       final bytes = img.encodeJpg(img.Image(width: 180, height: 180));
       for (final name in ['first.png', 'latest.png']) {
         final original = File('${dir.path}/$name')

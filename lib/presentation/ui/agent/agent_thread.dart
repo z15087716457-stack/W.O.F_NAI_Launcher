@@ -1439,6 +1439,24 @@ final class _ReadGroup {
   List<AgentImage> get images => [for (final s in steps) ...s.images];
 }
 
+final class _GallerySteps {
+  _GallerySteps(this.steps);
+  final List<AgentStep> steps;
+  AgentStep get first => steps.first;
+  int get requested => steps.fold(0, (n, step) => n + step.galleryRequested);
+  int get completed => steps.fold(0, (n, step) => n + step.galleryCompleted);
+
+  AgentStepStatus get status {
+    final states = steps.map((step) => step.status).toSet();
+    return [
+      AgentStepStatus.waitingUser,
+      AgentStepStatus.running,
+      AgentStepStatus.failed,
+      AgentStepStatus.done,
+    ].firstWhere(states.contains);
+  }
+}
+
 List<_Seg> _segments(List<AgentBlock> blocks) {
   final out = <_Seg>[];
   _ProcSeg proc() {
@@ -1464,6 +1482,14 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
             } else {
               out.add(_OutSeg(_ReadGroup(st)));
             }
+          } else if (st.tool == 'gallery_manage' ||
+              st.tool == 'gallery_query') {
+            final items = proc().items;
+            if (items.lastOrNull case final _GallerySteps group) {
+              group.steps.add(st);
+            } else {
+              items.add(_GallerySteps([st]));
+            }
           } else {
             proc().items.add(st);
           }
@@ -1478,6 +1504,7 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
 bool _settled(Object item) => switch (item) {
   AgentThinkingBlock(:final live) => !live,
   AgentStep(:final status) => status == AgentStepStatus.done,
+  _GallerySteps(:final status) => status == AgentStepStatus.done,
   _ => true,
 };
 
@@ -1486,6 +1513,7 @@ DateTime? _at(Object item) => switch (item) {
   AgentTextBlock(:final at) => at,
   AgentStep(:final at) => at,
   _ReadGroup(:final steps) => steps.first.at,
+  _GallerySteps(:final first) => first.at,
   _ => null,
 };
 
@@ -1508,8 +1536,11 @@ Duration? _took(List<Object> items, Object? next) {
   return end.difference(start);
 }
 
-AgentActivityKind _kindOf(Object item) =>
-    item is AgentStep ? agentActivityKind(item.tool) : AgentActivityKind.think;
+AgentActivityKind _kindOf(Object item) => switch (item) {
+  AgentStep(:final tool) => agentActivityKind(tool),
+  _GallerySteps() => AgentActivityKind.write,
+  _ => AgentActivityKind.think,
+};
 
 /// 一段过程：时间线（图标之间细竖线串起来）；收起时只剩一行
 /// 「已处理 · 思考 13 次 · 运行命令 12 次 · 1m 20s」，点开看全部。
@@ -1540,6 +1571,7 @@ class _ProcessState extends State<_Process> {
   var _open = false;
   var _all = false;
   final _detail = <String>{};
+  final _allGallerySteps = <String>{};
 
   @override
   Widget build(BuildContext context) {
@@ -1622,10 +1654,8 @@ class _ProcessState extends State<_Process> {
           ),
         for (final (i, item) in shown.indexed)
           AgentAppear(
-            key: ValueKey(
-              item is AgentStep ? 'step-${item.id}' : 'think-${hidden + i}',
-            ),
-            id: '${widget.scope}/${item is AgentStep ? 'step-${item.id}' : 'think-${widget.index}-${hidden + i}'}',
+            key: ValueKey(_rowId(item, hidden + i)),
+            id: '${widget.scope}/${item is AgentThinkingBlock ? 'think-${widget.index}-${hidden + i}' : _rowId(item, hidden + i)}',
             enabled: widget.live,
             // 高度交给外层的 AnimatedSize 平滑，这里只淡入上浮。
             grow: false,
@@ -1635,8 +1665,84 @@ class _ProcessState extends State<_Process> {
                 rail: i < shown.length - 1,
               ),
               AgentStep() => _step(context, item, rail: i < shown.length - 1),
+              _GallerySteps() => _gallerySteps(
+                context,
+                item,
+                rail: i < shown.length - 1,
+              ),
               _ => const SizedBox.shrink(),
             },
+          ),
+      ],
+    );
+  }
+
+  String _rowId(Object item, int index) => switch (item) {
+    AgentStep(:final id) => 'step-$id',
+    _GallerySteps(:final first) => 'gallery-${first.id}',
+    _ => 'think-$index',
+  };
+
+  Widget _gallerySteps(
+    BuildContext context,
+    _GallerySteps group, {
+    required bool rail,
+  }) {
+    final first = group.first;
+    if (group.steps.length == 1 && group.requested < 2) {
+      return _step(context, first, rail: rail);
+    }
+    final l = context.l10n;
+    final id = 'gallery-${first.id}';
+    final open = _detail.contains(id);
+    final count = _allGallerySteps.contains(id) ? group.steps.length : 12;
+    final failed = group.steps
+        .where((step) => step.status == AgentStepStatus.failed)
+        .length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StepRow(
+          key: ValueKey(id),
+          dot: AgentActivityIcon(
+            kind: AgentActivityKind.write,
+            state: switch (group.status) {
+              AgentStepStatus.running => AgentActivityState.running,
+              AgentStepStatus.done => AgentActivityState.done,
+              AgentStepStatus.failed => AgentActivityState.failed,
+              AgentStepStatus.waitingUser => AgentActivityState.waiting,
+            },
+          ),
+          label: l.ag_tool_gallery_manage,
+          subject: group.requested > 0
+              ? l.ag_galleryProgress(group.completed, group.requested)
+              : l.ag_galleryCalls(group.steps.length),
+          trailing: failed == 0 ? null : l.ag_stepFailed,
+          shimmer: group.status == AgentStepStatus.running,
+          error: failed > 0,
+          strong: group.status == AgentStepStatus.waitingUser,
+          rail: rail && !open,
+          open: open,
+          onTap: () =>
+              setState(() => open ? _detail.remove(id) : _detail.add(id)),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final step in group.steps.take(count))
+                  _step(context, step, rail: false),
+                if (group.steps.length > count)
+                  _StepRow(
+                    dot: const SizedBox.square(dimension: 16),
+                    label: l.ag_stepsMore(group.steps.length - count),
+                    muted: true,
+                    onTap: () => setState(() => _allGallerySteps.add(id)),
+                  ),
+              ],
+            ),
           ),
       ],
     );
@@ -2806,14 +2912,20 @@ class AgentSettingsView extends StatelessWidget {
 }
 
 /// 画廊操作卡：一句话「已收藏 3 张」+ 缩略图；能撤销的带撤销。
-class AgentGalleryView extends StatelessWidget {
+class AgentGalleryView extends StatefulWidget {
   const AgentGalleryView({super.key, required this.block});
   final AgentGalleryBlock block;
 
-  static const _thumbs = 8;
+  @override
+  State<AgentGalleryView> createState() => _AgentGalleryViewState();
+}
+
+class _AgentGalleryViewState extends State<AgentGalleryView> {
+  bool _details = false;
 
   @override
   Widget build(BuildContext context) {
+    final block = widget.block;
     final s = AgentScope.controlsOf(context);
     final c = context.ui;
     final l = context.l10n;
@@ -2846,19 +2958,38 @@ class AgentGalleryView extends StatelessWidget {
       AgentGalleryAction.collectionAdd ||
       AgentGalleryAction.collectionRemove => AgentGlyphs.layers,
     };
-    final shown = block.images.take(_thumbs).toList();
+    final compact = block.items.length > 1 || block.failures.isNotEmpty;
+    final shown = block.images.take(compact ? 4 : 8).toList();
     final extra = n - shown.length;
-    return Column(
+    final hasDetails =
+        block.items.length > 1 ||
+        block.remaining > 0 ||
+        block.failures.isNotEmpty;
+    return Container(
       key: Key('agent-gallery-${block.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        SizedBox(
-          height: 24,
-          child: Row(
-            spacing: 6,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: agentSunk(c),
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            spacing: 8,
             children: [
-              AgentIcon(glyph, size: 14, color: c.muted),
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.control,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: AgentIcon(glyph, size: 14, color: c.muted),
+              ),
               Expanded(
                 child: AgentOverflowText(
                   text,
@@ -2871,44 +3002,100 @@ class AgentGalleryView extends StatelessWidget {
                   ),
                 ),
               ),
-              if (block.undoable || block.state == AgentDiffState.undone)
-                _DiffStatus(
-                  id: block.id,
-                  state: block.state,
-                  onUndo: () => s.actions.onUndoDiff(block.id),
-                ),
             ],
           ),
-        ),
-        if (shown.isNotEmpty)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final img in shown)
-                AgentThumb(
-                  image: img,
-                  width: 56,
-                  height: 56,
-                  group: block.images,
-                ),
-              if (extra > 0)
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: c.control,
-                    borderRadius: BorderRadius.circular(8),
+          if (shown.isNotEmpty)
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final img in shown)
+                  AgentThumb(
+                    image: img,
+                    width: 40,
+                    height: 40,
+                    group: block.images,
                   ),
-                  child: Text(
-                    l.ag_galleryMore(extra),
-                    style: UiText.mono(12, color: c.muted),
+                if (extra > 0)
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      l.ag_galleryMore(extra),
+                      style: UiText.mono(11, color: c.muted),
+                    ),
                   ),
-                ),
-            ],
-          ),
-      ],
+              ],
+            ),
+          if (hasDetails ||
+              block.undoable ||
+              block.state == AgentDiffState.undone)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (block.failures.isNotEmpty)
+                  Text(
+                    l.ag_galleryFailed(block.failures.length),
+                    style: UiText.sans(11, color: c.error),
+                  ),
+                if (block.remaining > 0)
+                  Text(
+                    l.ag_galleryRemaining(block.remaining),
+                    style: UiText.sans(11, color: c.muted),
+                  ),
+                if (hasDetails)
+                  AgentButton(
+                    label: l.ag_galleryDetails,
+                    glyph: _details
+                        ? AgentGlyphs.chevron
+                        : AgentGlyphs.chevronRight,
+                    style: AgentButtonStyle.ghost,
+                    height: 24,
+                    onPressed: () => setState(() => _details = !_details),
+                  ),
+                if (block.state == AgentDiffState.undone)
+                  Text(l.ag_diffUndone, style: UiText.sans(11, color: c.faint))
+                else if (block.undoable)
+                  AgentButton(
+                    key: Key('agent-diff-undo-${block.id}'),
+                    label: l.ag_diffUndo,
+                    glyph: AgentGlyphs.undo,
+                    style: AgentButtonStyle.ghost,
+                    height: 24,
+                    onPressed: () =>
+                        s.run(() => s.actions.onUndoDiff(block.id)),
+                  ),
+              ],
+            ),
+          if (_details)
+            SizedBox(
+              height:
+                  (block.failures.length + block.items.length).clamp(1, 8) *
+                  22.0,
+              child: ListView.builder(
+                primary: false,
+                itemExtent: 22,
+                itemCount: block.failures.length + block.items.length,
+                itemBuilder: (context, i) {
+                  final failed = i < block.failures.length;
+                  return AgentOverflowText(
+                    failed
+                        ? block.failures[i]
+                        : block.items[i - block.failures.length],
+                    style: UiText.mono(11, color: failed ? c.error : c.muted),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

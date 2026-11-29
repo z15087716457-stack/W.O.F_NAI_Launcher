@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -65,7 +64,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
   bool _engineListening = false;
   int _shaderRevision = 0;
   ChannelTheme? _lastTheme;
-  ui.Image? _retainedFboImage;
+  final _frameCache = ChannelShaderFrameCache();
 
   Object? _annotationKey;
   List<String?> _labels = const [];
@@ -87,12 +86,6 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
     return d.settings.motion &&
         d.settings.mode != ChannelMode.off &&
         !_reduceMotion;
-  }
-
-  void _retainFboImage(ui.Image next) {
-    final prev = _retainedFboImage;
-    _retainedFboImage = next;
-    prev?.dispose();
   }
 
   void _onEngineChanged() {
@@ -153,11 +146,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
       if (!routeCurrent) return;
       final hitZone = widget.data.interactiveRect;
       if (hitZone != null && !hitZone.contains(local)) return;
-      _shaderState.triggerPulse(
-        nx,
-        ny,
-        DateTime.now().millisecondsSinceEpoch,
-      );
+      _shaderState.triggerPulse(nx, ny, DateTime.now().millisecondsSinceEpoch);
     }
   }
 
@@ -239,8 +228,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
     _visibility?.removeListener(_sync);
     _timer?.cancel();
     _time.dispose();
-    _retainedFboImage?.dispose();
-    _retainedFboImage = null;
+    _frameCache.dispose();
     super.dispose();
   }
 
@@ -301,7 +289,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
           pass: pass,
           shaderState: _shaderState,
           shaderRevision: _shaderRevision,
-          retainFboImage: _retainFboImage,
+          frameCache: _frameCache,
         ),
       ),
     );
@@ -343,7 +331,7 @@ class ChannelBackdropPainter extends CustomPainter {
     this.pass = ChannelPaintPass.all,
     this.shaderState,
     this.shaderRevision = 0,
-    this.retainFboImage,
+    this.frameCache,
   }) : env = ChannelEnv.of(data.settings),
        super(
          repaint: motion && pass != ChannelPaintPass.annotations ? time : null,
@@ -362,7 +350,7 @@ class ChannelBackdropPainter extends CustomPainter {
   final ChannelPaintPass pass;
   final ChannelShaderInteractionState? shaderState;
   final int shaderRevision;
-  final void Function(ui.Image fboImage)? retainFboImage;
+  final ChannelShaderFrameCache? frameCache;
 
   /// 日期分隔线离组顶边的世界距离（组间距 340 的一半）。
   static const dayGap = 170.0;
@@ -389,7 +377,7 @@ class ChannelBackdropPainter extends CustomPainter {
       pinboard: data.pinboard,
       stageCenterX: data.stageCenterX,
       shaderState: shaderState,
-      retainFboImage: retainFboImage,
+      frameCache: frameCache,
     );
     if (pass != ChannelPaintPass.annotations) {
       paintChannelScene(canvas, size, spec);

@@ -18380,6 +18380,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String ag_galleryCalls(int count) {
+    return '$count calls';
+  }
+
+  @override
+  String ag_galleryProgress(int done, int total) {
+    return 'Processed $done of $total images';
+  }
+
+  @override
+  String ag_galleryFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String ag_galleryRemaining(int count) {
+    return '$count unprocessed';
+  }
+
+  @override
+  String get ag_galleryDetails => 'Details';
+
+  @override
   String get ag_compacted => 'Earlier conversation compacted';
 
   @override

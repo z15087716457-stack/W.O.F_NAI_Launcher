@@ -17809,6 +17809,29 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String ag_galleryCalls(int count) {
+    return '$count회 호출';
+  }
+
+  @override
+  String ag_galleryProgress(int done, int total) {
+    return '$total장 중 $done장 처리';
+  }
+
+  @override
+  String ag_galleryFailed(int count) {
+    return '$count장 실패';
+  }
+
+  @override
+  String ag_galleryRemaining(int count) {
+    return '$count장 미처리';
+  }
+
+  @override
+  String get ag_galleryDetails => '상세';
+
+  @override
   String get ag_compacted => '이전 대화를 압축했어요';
 
   @override

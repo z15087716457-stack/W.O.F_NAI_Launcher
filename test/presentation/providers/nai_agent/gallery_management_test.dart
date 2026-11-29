@@ -380,6 +380,106 @@ void main() {
   );
 
   test(
+    'batch read, recycle and undo uses one pool update and keeps IDs',
+    () async {
+      final ids = await batchImages(3);
+      final read = await run({'action': 'read', 'image_ids': ids});
+      final expected = read['image_versions'] as Map;
+      expect(expected.keys, unorderedEquals(ids));
+      final request = {
+        'action': 'delete',
+        'scope': 'library',
+        'image_ids': ids,
+        'expected_image_versions': expected,
+      };
+      await expectLater(
+        run({
+          ...request,
+          'expected_image_versions': {...expected, ids.last: 'stale'},
+        }),
+        error('image_conflict'),
+      );
+      expect(await const GalleryDeletePoolStore().load(), isEmpty);
+      final result = await run(request);
+      expect(result['image_ids'], ids);
+      expect(await const GalleryDeletePoolStore().load(), hasLength(3));
+      expect(await image.exists(), true);
+      expect(await binding.undoManage(request, result), true);
+      expect(await const GalleryDeletePoolStore().load(), isEmpty);
+      for (final id in ids) {
+        final row = await source.readImageForManagement(
+          int.parse(id.split(':').last),
+        );
+        expect(row?.isDeleted, false);
+        expect(await File(row!.filePath).exists(), true);
+      }
+      expect(await source.getImageTags(id), ['original']);
+    },
+  );
+
+  test(
+    'moved output archive restores scanner tombstones and keeps its category',
+    () async {
+      final repo = GalleryCategoryRepository.instance;
+      final prior = GalleryCategory.create(
+        name: 'Uncategorized',
+        folderPath: 'Uncategorized',
+      );
+      final old = await Directory(p.join(root.path, 'Uncategorized')).create();
+      final output = await Directory(p.join(temp.path, 'new-output')).create();
+      final moved = await Directory(
+        p.join(output.path, 'Uncategorized'),
+      ).create();
+      final path = p.join(old.path, 'moved.png');
+      final file = await image.copy(path);
+      final timestamp = DateTime(2026, 10, 20);
+      await file.setLastModified(timestamp);
+      final movedId = await source.upsertImage(
+        filePath: path,
+        fileName: 'moved.png',
+        fileSize: await file.length(),
+        width: 16,
+        height: 12,
+        createdAt: timestamp,
+        modifiedAt: timestamp,
+      );
+      await source.setImageTags(movedId, ['keep']);
+      await source.addFavorite(movedId);
+      expect(await repo.saveCategories([prior]), true);
+      await Hive.box(
+        StorageKeys.settingsBox,
+      ).put(StorageKeys.imageSavePath, output.path);
+      expect(await repo.recognizeMovedArchive(), false);
+      final destination = await file.rename(p.join(moved.path, 'moved.png'));
+      await source.batchMarkAsDeleted([path]);
+      expect(await repo.recognizeMovedArchive(), true);
+      expect(await repo.recognizeMovedArchive(), false);
+      final row = (await source.readImageForManagement(movedId))!;
+      expect(row.filePath, destination.path);
+      expect(row.isDeleted, false);
+      expect(await source.isFavorite(movedId), true);
+      expect(await source.getImageTags(movedId), ['keep']);
+      final current = (await repo.loadCategories()).singleWhere(
+        (category) => category.isUncategorizedFolder,
+      );
+      expect(current.id, prior.id);
+      expect(current.folderPath, moved.path);
+      expect(
+        await GalleryFolderRepository.instance.getSourcePaths(),
+        unorderedEquals([root.path, moved.path]),
+      );
+      await service.refresh(scan: false);
+      final query = await binding.query({
+        'scope': 'library',
+        'folder_id': prior.id,
+      }, NaiAgentCancellation());
+      expect((query['details'] as Map)['images'], [
+        containsPair('image_id', 'gallery:$movedId'),
+      ]);
+    },
+  );
+
+  test(
     'batch internal move confirms once, decline is inert, and preserves native data',
     () async {
       final ids = await batchImages(3);

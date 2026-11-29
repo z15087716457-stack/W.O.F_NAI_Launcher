@@ -3,7 +3,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/gallery_path_utils.dart';
-import '../../core/utils/gallery_storage_layout.dart';
 import '../../data/models/gallery/gallery_category.dart';
 import '../../data/repositories/gallery_category_repository.dart';
 import '../../data/services/gallery/gallery_file_changes.dart';
@@ -114,12 +113,7 @@ class GalleryCategoryNotifier extends _$GalleryCategoryNotifier {
       // 新安装或旧版尚未登记未分类目录时，在加载结束后同步一次。
       final hasConfigFile = await _repository.hasCategoriesConfigFile();
       if ((!hasConfigFile && categories.isEmpty) ||
-          !categories.any(
-            (category) =>
-                category.isRoot &&
-                !category.isExternal &&
-                isGalleryUncategorizedFolder(category.folderPath),
-          )) {
+          !categories.any((category) => category.isUncategorizedFolder)) {
         state = state.copyWith(categories: categories, isLoading: false);
         return true;
       }

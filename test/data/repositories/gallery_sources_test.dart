@@ -10,7 +10,6 @@ import 'package:nai_launcher/data/repositories/gallery_category_repository.dart'
 import 'package:nai_launcher/data/repositories/gallery_folder_repository.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_file_changes.dart';
 import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
-import 'package:nai_launcher/presentation/utils/gallery_category_label.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

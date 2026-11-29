@@ -17532,6 +17532,29 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String ag_galleryCalls(int count) {
+    return '$count 次调用';
+  }
+
+  @override
+  String ag_galleryProgress(int done, int total) {
+    return '已处理 $done / $total 张';
+  }
+
+  @override
+  String ag_galleryFailed(int count) {
+    return '$count 张失败';
+  }
+
+  @override
+  String ag_galleryRemaining(int count) {
+    return '$count 张未处理';
+  }
+
+  @override
+  String get ag_galleryDetails => '明细';
+
+  @override
   String get ag_compacted => '之前的对话已压缩';
 
   @override
@@ -37180,6 +37203,29 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String ag_galleryMore(int count) {
     return '+$count';
   }
+
+  @override
+  String ag_galleryCalls(int count) {
+    return '$count 次呼叫';
+  }
+
+  @override
+  String ag_galleryProgress(int done, int total) {
+    return '已處理 $done / $total 張';
+  }
+
+  @override
+  String ag_galleryFailed(int count) {
+    return '$count 張失敗';
+  }
+
+  @override
+  String ag_galleryRemaining(int count) {
+    return '$count 張未處理';
+  }
+
+  @override
+  String get ag_galleryDetails => '明細';
 
   @override
   String get ag_compacted => '之前的對話已壓縮';

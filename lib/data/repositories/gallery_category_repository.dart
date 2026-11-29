@@ -42,12 +42,129 @@ class GalleryCategoryRepository {
   bool _inSources(List<String> roots, String path) =>
       roots.any((root) => galleryPathIsWithin(root, path));
 
+  /// Recognize an archive already moved on disk. A save-path-only change
+  /// with an empty target, or with originals still in the old folder, is inert.
+  Future<bool> recognizeMovedArchive() async {
+    final data = _dataSource;
+    if (!data.isInitialized) return false;
+    final folders = GalleryFolderRepository.instance;
+    final base = (await getRootPath())!;
+    final output = (await folders.getRootPath())!;
+    final entries = await _readCategories();
+    final archive = _restoreDefaultEntry(
+      entries,
+      base,
+    ).firstWhereOrNull((category) => category.isUncategorizedFolder);
+    if (archive == null) return false;
+    final old = _categoryPath(base, archive);
+    final target = galleryUncategorizedPath(output);
+    if (galleryFilePathsEqual(old, target) ||
+        galleryPathIsWithin(old, target) ||
+        galleryPathIsWithin(target, old) ||
+        !await Directory(target).exists()) {
+      return false;
+    }
+    final roots = await folders.getSourcePaths();
+    if (!_inSources(roots, old)) return false;
+
+    return GalleryStreamScanner.instance(
+      dataSource: data,
+    ).withFilesystemMutation(() async {
+      final oldDirectory = Directory(old);
+      if (await oldDirectory.exists() &&
+          await oldDirectory
+              .list(recursive: true, followLinks: false)
+              .any(
+                (entity) =>
+                    entity is File && isGalleryIndexableImage(entity.path),
+              )) {
+        return false;
+      }
+      final targets = <String, String>{};
+      await for (final entity in Directory(
+        target,
+      ).list(recursive: true, followLinks: false)) {
+        if (entity is File && isGalleryIndexableImage(entity.path)) {
+          targets[p.join(old, p.relative(entity.path, from: target))] =
+              entity.path;
+        }
+      }
+      final oldRecords = await data.readImagesForPaths(targets.keys.toList());
+      final matches = <GalleryImageRecord, String>{};
+      for (final record in oldRecords) {
+        final path = targets[record.filePath]!;
+        final stat = await File(path).stat();
+        if (stat.type == FileSystemEntityType.file &&
+            stat.size == record.fileSize &&
+            stat.modified.millisecondsSinceEpoch ==
+                record.modifiedAt.millisecondsSinceEpoch) {
+          matches[record] = path;
+        }
+      }
+      if (matches.isEmpty ||
+          !galleryFilePathsEqual((await folders.getRootPath())!, output)) {
+        return false;
+      }
+
+      final indexed = {
+        for (final record in await data.readImagesForPaths(
+          matches.values.toList(),
+        ))
+          galleryFilePathKey(record.filePath),
+      };
+      const pool = GalleryDeletePoolStore();
+      final pending = {
+        for (final path in await pool.load()) galleryFilePathKey(path): path,
+      };
+      final moved = {
+        for (final entry in matches.entries)
+          if (!indexed.contains(galleryFilePathKey(entry.value)))
+            entry.key.id!: (
+              path: entry.value,
+              deleted: pending.containsKey(
+                galleryFilePathKey(entry.key.filePath),
+              ),
+            ),
+      };
+      await pool.addAll([
+        for (final item in moved.values)
+          if (item.deleted) item.path,
+      ]);
+      await data.rebindMovedImages(moved);
+      await pool.removeAll([
+        for (final record in matches.keys)
+          if (moved[record.id]?.deleted == true)
+            pending[galleryFilePathKey(record.filePath)]!,
+      ]);
+      final updated = archive.copyWith(
+        folderPath: target,
+        isDefaultArchive: true,
+        imageCount: await _countImagesInFolder(target, recursive: true),
+      );
+      if (!await saveCategories([
+        updated,
+        for (final entry in entries)
+          if (entry.id != archive.id) entry,
+      ])) {
+        throw StateError('Could not save the relocated gallery archive');
+      }
+      await folders.setSourcePaths([
+        ...roots.where((root) => !galleryFilePathsEqual(root, old)),
+        target,
+      ]);
+      return true;
+    });
+  }
+
   // Old overlapping sources can contain two records for this directory. Restore
   // the dedicated entry using an existing ID, never by inventing a replacement.
   List<GalleryCategory> _restoreDefaultEntry(
     List<GalleryCategory> categories,
     String base,
   ) {
+    if (categories.any((category) => category.isDefaultArchive)) {
+      return categories;
+    }
     final managed = categories
         .where(
           (c) => !c.isExternal && isGalleryUncategorizedFolder(c.folderPath),
@@ -133,10 +250,10 @@ class GalleryCategoryRepository {
   Future<List<GalleryCategory>> loadCategories() async {
     final base = (await getRootPath())!;
     final roots = await GalleryFolderRepository.instance.getSourcePaths();
-    final active = (await _readCategories())
-        .where((c) => _inSources(roots, _categoryPath(base, c)))
-        .toList();
-    return _restoreDefaultEntry(active, base);
+    return _restoreDefaultEntry(
+      await _readCategories(),
+      base,
+    ).where((c) => _inSources(roots, _categoryPath(base, c))).toList();
   }
 
   /// 保存所有分类
@@ -784,7 +901,8 @@ class GalleryCategoryRepository {
       for (final c in existingCategories) c.id: c,
     }.values.toList();
     final managedVisible = _inSources(roots, rootPath);
-    if (managedVisible) {
+    final movedArchive = existingCategories.any((c) => c.isDefaultArchive);
+    if (managedVisible && !movedArchive) {
       await Directory(
         galleryUncategorizedPath(rootPath),
       ).create(recursive: true);
@@ -814,14 +932,11 @@ class GalleryCategoryRepository {
 
     // 扫描主源文件系统中的新文件夹
     if (managedVisible) {
-      await _scanAndAddNewFolders(
-        rootPath,
-        rootPath,
-        null,
-        existingPaths,
-        suppressedPaths,
-        updatedCategories,
-      );
+      await _scanAndAddNewFolders(rootPath, rootPath, null, existingPaths, {
+        ...suppressedPaths,
+        if (movedArchive)
+          _normalizeCategoryPath(galleryUncategorizedFolderName),
+      }, updatedCategories);
     }
 
     // 扫描每个额外图库源：根节点 + 子文件夹（folderPath 为绝对路径）
@@ -833,9 +948,8 @@ class GalleryCategoryRepository {
       final normalizedRoot = _normalizeCategoryPath(extraRoot);
       var rootCategory = updatedCategories.firstWhereOrNull(
         (c) =>
-            c.isExternal &&
             c.parentId == null &&
-            _normalizeCategoryPath(c.folderPath) == normalizedRoot,
+            galleryFilePathsEqual(_categoryPath(rootPath, c), extraRoot),
       );
       if (rootCategory == null) {
         rootCategory = GalleryCategory.create(
@@ -873,7 +987,7 @@ class GalleryCategoryRepository {
   ) async {
     final root = (await getRootPath())!;
     final roots = await GalleryFolderRepository.instance.getSourcePaths();
-    if (_inSources(roots, root)) {
+    if (_inSources(roots, root) && !existing.any((c) => c.isDefaultArchive)) {
       await Directory(galleryUncategorizedPath(root)).create(recursive: true);
     }
     existing = _restoreDefaultEntry(existing, root);
@@ -996,8 +1110,9 @@ class GalleryCategoryRepository {
       for (final category in byId.values)
         category.copyWith(
           parentId:
-              !category.isExternal &&
-                  galleryFilePathsEqual(p.dirname(absolute(category)), root)
+              category.isDefaultArchive ||
+                  !category.isExternal &&
+                      galleryFilePathsEqual(p.dirname(absolute(category)), root)
               ? null
               : byId[category.parentId] != null &&
                     galleryFilePathsEqual(

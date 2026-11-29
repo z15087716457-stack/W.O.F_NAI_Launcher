@@ -55,6 +55,7 @@ import 'data/datasources/local/nai_tags_data_source.dart';
 import 'data/models/gallery/nai_image_metadata.dart';
 import 'data/repositories/collection_repository.dart';
 import 'data/repositories/gallery_folder_repository.dart';
+import 'data/repositories/gallery_category_repository.dart';
 import 'core/cache/gallery_cache_manager.dart';
 
 import 'data/services/gallery/gallery_delete_pool_store.dart';
@@ -461,8 +462,18 @@ Future<void> _prepareDataAndStart() => startWithPreparedAppData(
 );
 
 Future<void> _initializeMainServices() async {
+  try {
+    final manager = await DatabaseManager.initialize();
+    await manager.initialized;
+    AppLogger.i('数据库初始化完成', 'Main');
+  } catch (e, stack) {
+    AppLogger.e('数据库初始化失败', e, stack, 'Main');
+  }
+  await _runNonFatalStartupStep('Gallery archive relocation', () async {
+    await GalleryCategoryRepository.instance.recognizeMovedArchive();
+  });
   // 启动清理删除池：上次会话软删的文件逐条物理删除。
-  // Run alongside database preparation; finish before gallery actions are available.
+  // Recognize files moved to a new archive before draining pending deletes.
   final deletePoolCleanup = _runNonFatalStartupStep(
     'Delete pool cleanup',
     () async {
@@ -473,17 +484,6 @@ Future<void> _initializeMainServices() async {
       }
     },
   );
-
-  try {
-    // V2 架构：DatabaseManagerV2 自动处理热重启检测
-    final manager = await DatabaseManager.initialize();
-    await manager.initialized;
-
-    AppLogger.i('数据库初始化完成', 'Main');
-  } catch (e, stack) {
-    AppLogger.e('数据库初始化失败', e, stack, 'Main');
-    // 继续启动，应用内会显示错误',
-  }
 
   // 初始化图像元数据服务（包含持久化缓存，用于详情页快速加载）
   await _runNonFatalStartupStep(

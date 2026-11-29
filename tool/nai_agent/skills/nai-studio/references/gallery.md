@@ -5,11 +5,12 @@ Use `detail(image_id, page?)` for that page's tags and available generation para
 
 AI TAG page detail and online `image_read` expose `use_coords`, `positions` and `generation` in [prompt card format](prompt-sets.md). `positions[i]` belongs to `character_prompts[i]`. A null or missing mode is unrecorded. For cards with recorded presets, use `editable_prompt` and `editable_negative_prompt` when available to avoid applying preset text twice.
 
-`gallery_query(scope=history|library)` finds real pictures (default `limit=30`). Library queries reuse local filters and return `gallery:<ID>` for `image_read`. Unindexed items may have a null `image_id`.
+`gallery_query(scope=history|library)` finds real pictures (default `limit=30`). Library queries accept `folder_id` from `gallery_manage(action=folders)` together with the local filters, and return `gallery:<ID>`. Use `next_offset` to collect matching IDs before editing. Unindexed items may have a null `image_id`.
 
 ## Images and collections
 
 - `gallery_manage(action=read)` returns `image_version`; image writes/export need `expected_image_version`. Library `update` sets desired `changes.favorite`/replacement `changes.tags`; unfavorite removes all memberships. History `delete` removes pin/preview/history but keeps saved files. Library `delete` schedules startup cleanup; `trash`/`restore` use the native pool, and restore needs existing pixels.
+- For library organization, call `read` with 1..50 unique `image_ids` to get `image_versions` for the whole batch. Pass the returned map as `expected_image_versions` with the same IDs to batch `delete`, `restore`, `move_file` or `copy_file`. Keep separate batches for different destinations.
 - Collections default to `scope=library`. `collections` pages the tree and returns `collection_version`; `collection_members` pages leaf/folder descendant image IDs. Writes need `expected_collection_version`.
 - `collection_create` uses `changes.name/parent_id/is_folder`; `collection_update` uses `changes.name/parent_id`. `collection_delete` accepts a leaf or empty folder. `collection_reorder` needs `parent_id` and every sibling once in `ordered_collection_ids`. Collection type is fixed; folders are logical favorite groups.
 - `collection_add`/`collection_remove` take a leaf `collection_id` and 1..20 `image_ids`. Adding sets favorite; removing/deleting membership keeps favorite and originals.
@@ -24,7 +25,7 @@ AI TAG page detail and online `image_read` expose `use_coords`, `positions` and 
 
 ### Recommended reorganization workflow
 
-Read folders and affected image versions, group by destination, then issue one batch `move_file` per target folder (up to 50 images). Re-read folders afterward and call `folder_delete_empty(folder_ids=[...], expected_folder_version=...)` once for the emptied folders.
+Read folders, query matching IDs by `folder_id`, and group by destination. Use batch `read` followed by one batch `move_file` per target folder, splitting groups larger than 50. To recycle or recover images, use batch `read` then `delete` or `restore`. Re-read folders before deleting emptied directories in a single `folder_delete_empty(folder_ids=[...], expected_folder_version=...)` call.
 
 ## Backups and partial results
 

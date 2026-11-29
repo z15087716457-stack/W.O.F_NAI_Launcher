@@ -201,6 +201,28 @@ class _WaveSlot {
   }
 }
 
+/// Keeps the exact last scene texture across a paused branch or an unrelated
+/// repaint. The post pass still uses the live viewport and appearance.
+class ChannelShaderFrameCache {
+  Object? _key;
+  ui.Image? _image;
+
+  ui.Image imageFor(Object key, ui.Image Function() render) {
+    if (_key == key) return _image!;
+    final next = render();
+    _image?.dispose();
+    _image = next;
+    _key = key;
+    return next;
+  }
+
+  void dispose() {
+    _image?.dispose();
+    _image = null;
+    _key = null;
+  }
+}
+
 /// 单个实时画布实例的连续交互与平滑阻尼状态（零抽搐 3 槽波纹 + 鼠标云台 + 滚动平移）。
 class ChannelShaderInteractionState {
   double mouseX = 0.0;
@@ -228,6 +250,23 @@ class ChannelShaderInteractionState {
   double oneillPitch = 0.42;
   double oneillYaw = 0.0;
   double sunkenRoam = 1.0;
+
+  Object get _sceneInputs => (
+    mouseX,
+    mouseY,
+    scrollVal,
+    pulseT,
+    pulseX,
+    pulseY,
+    energy,
+    flow,
+    oneillPitch,
+    oneillYaw,
+    sunkenRoam,
+    (_waves[0].x, _waves[0].y, _waves[0].age),
+    (_waves[1].x, _waves[1].y, _waves[1].age),
+    (_waves[2].x, _waves[2].y, _waves[2].age),
+  );
 
   void resetForScene({required bool altView}) {
     pulseT = 1.0;
@@ -400,9 +439,7 @@ class ChannelShaderEngine extends ChangeNotifier {
     }
     return _postLoading.putIfAbsent(pipeline, () async {
       try {
-        final prog = await ui.FragmentProgram.fromAsset(
-          _postAssets[pipeline]!,
-        );
+        final prog = await ui.FragmentProgram.fromAsset(_postAssets[pipeline]!);
         _postPrograms[pipeline] = prog;
       } catch (e) {
         _failedPipelines.add(pipeline);
@@ -520,6 +557,7 @@ class ChannelShaderEngine extends ChangeNotifier {
     required bool altView,
     bool thumb = false,
     required void Function(ui.Image fboImage) retainFboImage,
+    ChannelShaderFrameCache? frameCache,
   }) {
     if (size.isEmpty) return false;
     final spec = ChannelShaderWorldSpec.of(theme);
@@ -527,7 +565,9 @@ class ChannelShaderEngine extends ChangeNotifier {
 
     final sceneProg = _scenePrograms[theme];
     final postProg = _postPrograms[spec.pipeline];
-    if (sceneProg == null || postProg == null || !_warmedThemes.contains(theme)) {
+    if (sceneProg == null ||
+        postProg == null ||
+        !_warmedThemes.contains(theme)) {
       unawaited(ensureLoaded(theme));
       _paintFallbackGradient(canvas, size, theme, dark, base, level);
       return false;
@@ -548,24 +588,37 @@ class ChannelShaderEngine extends ChangeNotifier {
     }
 
     // ── Pass 1：离屏渲染恒定低分辨率 3D 场景到 GPU 纹理 ──
-    final sceneShader = sceneProg.fragmentShader();
-    _bindSceneUniforms(
-      sceneShader,
-      spec,
-      fboW.toDouble(),
-      fboH.toDouble(),
-      t,
-      state,
-    );
+    ui.Image renderScene() {
+      final sceneShader = sceneProg.fragmentShader();
+      _bindSceneUniforms(
+        sceneShader,
+        spec,
+        fboW.toDouble(),
+        fboH.toDouble(),
+        t,
+        state,
+      );
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        Rect.fromLTWH(0, 0, fboW.toDouble(), fboH.toDouble()),
+        Paint()..shader = sceneShader,
+      );
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(fboW, fboH);
+      picture.dispose();
+      return image;
+    }
 
-    final fboRect = Rect.fromLTWH(0, 0, fboW.toDouble(), fboH.toDouble());
-    final recorder = ui.PictureRecorder();
-    final fboCanvas = Canvas(recorder);
-    fboCanvas.drawRect(fboRect, Paint()..shader = sceneShader);
-    final picture = recorder.endRecording();
-    final fboImage = picture.toImageSync(fboW, fboH);
-    picture.dispose();
-    retainFboImage(fboImage);
+    final fboImage = frameCache == null
+        ? renderScene()
+        : frameCache.imageFor((
+            theme,
+            fboW,
+            fboH,
+            t,
+            state._sceneInputs,
+          ), renderScene);
+    if (frameCache == null) retainFboImage(fboImage);
 
     // ── Pass 2：全屏后处理（真 PS1 像素格 + Bayer 抖动 / 清透光学泛光 / 精绘像素 3D）──
     final postShader = postProg.fragmentShader();

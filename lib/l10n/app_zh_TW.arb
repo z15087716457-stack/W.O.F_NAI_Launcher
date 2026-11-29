@@ -9954,6 +9954,42 @@
       }
     }
   },
+  "ag_galleryCalls": "{count} 次呼叫",
+  "@ag_galleryCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryProgress": "已處理 {done} / {total} 張",
+  "@ag_galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryFailed": "{count} 張失敗",
+  "@ag_galleryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryRemaining": "{count} 張未處理",
+  "@ag_galleryRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryDetails": "明細",
   "ag_compacted": "之前的對話已壓縮",
   "ag_compactedAuto": "上下文快滿了，之前的對話已自動壓縮",
   "ag_compactedTokens": "原 {tokens} token",

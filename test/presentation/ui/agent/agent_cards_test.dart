@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_activity.dart';
@@ -327,6 +331,88 @@ void main() {
     expect(find.byKey(const Key('agent-diff-undo-g')), findsOneWidget);
     expect(find.text('已复制 1 张到「风景」'), findsOneWidget);
     expect(find.byKey(const Key('agent-diff-undo-c')), findsNothing);
+  });
+
+  testWidgets('批量图库卡折叠文件明细，保留失败和整批撤销', (t) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    final rec = await pumpAgent(
+      t,
+      width: 340,
+      dark: true,
+      data: _view([
+        AgentGalleryBlock(
+          id: 'batch',
+          action: AgentGalleryAction.delete,
+          count: 118,
+          undoable: true,
+          items: List.generate(118, (i) => 'scene-$i.png'),
+          failures: const ['gallery:119 · image_conflict'],
+          remaining: 1,
+          images: [for (var i = 0; i < 6; i++) AgentFixture.img('batch-$i')],
+        ),
+      ]),
+    );
+    expect(find.text('已移到回收区 118 张'), findsOneWidget);
+    expect(find.text('1 张失败'), findsOneWidget);
+    expect(find.text('1 张未处理'), findsOneWidget);
+    expect(find.text('scene-0.png'), findsNothing);
+    expect(find.text('+114'), findsOneWidget);
+    final destination = Platform.environment['NAI_AGENT_GALLERY_CAPTURE'];
+    Future<void> capture(String name) async {
+      if (destination == null) return;
+      final boundary = t.renderObject<RenderRepaintBoundary>(
+        find.byKey(const Key('agent-capture')),
+      );
+      final pixels = await boundary.toImage();
+      final png = await pixels.toByteData(format: ui.ImageByteFormat.png);
+      pixels.dispose();
+      await File(
+        '$destination/$name.png',
+      ).writeAsBytes(png!.buffer.asUint8List());
+    }
+
+    await t.runAsync(() => capture('gallery-batch-collapsed'));
+    await t.tap(find.text('明细'));
+    await t.pump();
+    expect(find.text('scene-0.png'), findsOneWidget);
+    expect(find.text('gallery:119 · image_conflict'), findsOneWidget);
+    await t.runAsync(() => capture('gallery-batch-expanded'));
+    await t.tap(find.byKey(const Key('agent-diff-undo-batch')));
+    await t.pump();
+    expect(rec.last('undoDiff'), 'batch');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('图库分批调用在展开过程里仍共用一行进度', (t) async {
+    await pumpAgent(
+      t,
+      data: _view(const [
+        AgentStepsBlock([
+          AgentStep(
+            id: 'one',
+            tool: 'gallery_manage',
+            status: AgentStepStatus.done,
+            galleryRequested: 50,
+            galleryCompleted: 50,
+          ),
+          AgentStep(
+            id: 'two',
+            tool: 'gallery_manage',
+            status: AgentStepStatus.running,
+            galleryRequested: 50,
+          ),
+        ]),
+      ], live: true),
+    );
+    expect(
+      find.textContaining('已处理 50 / 100 张', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('agent-step-one')), findsNothing);
+    await t.tap(find.textContaining('已处理 50 / 100 张', findRichText: true));
+    await t.pump();
+    expect(find.byKey(const Key('agent-step-one')), findsOneWidget);
+    expect(find.byKey(const Key('agent-step-two')), findsOneWidget);
   });
 
   testWidgets('压缩分隔线：点开看摘要和原 token 数', (t) async {

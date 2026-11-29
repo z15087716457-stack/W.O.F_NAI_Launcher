@@ -76,6 +76,7 @@ bool galleryPathIsWithin(String rootPath, String childPath) {
 /// [path] 是否为绝对路径（Windows 盘符或 UNC 前缀）
 bool isAbsoluteGalleryPath(String path) {
   final normalized = normalizeGalleryFilePath(path);
-  return RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(normalized) ||
+  return p.isAbsolute(normalized) ||
+      RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(normalized) ||
       normalized.startsWith(r'\\');
 }

@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/gallery_path_utils.dart';
+import '../../../core/utils/gallery_storage_layout.dart';
 
 part 'gallery_category.freezed.dart';
 part 'gallery_category.g.dart';
@@ -23,6 +24,9 @@ class GalleryCategory with _$GalleryCategory {
 
     /// 文件夹路径 (相对于画廊根目录)
     required String folderPath,
+
+    /// Marks the built-in archive after it has moved outside the catalog base.
+    @Default(false) bool isDefaultArchive,
 
     /// 父分类ID (null 表示根级分类)
     String? parentId,
@@ -70,6 +74,11 @@ class GalleryCategory with _$GalleryCategory {
   ///
   /// 外部图库源只读：不允许重命名/移动/删除分类、移动图片进出
   bool get isExternal => isAbsoluteGalleryPath(folderPath);
+
+  bool get isUncategorizedFolder =>
+      isRoot &&
+      (isDefaultArchive ||
+          (!isExternal && isGalleryUncategorizedFolder(folderPath)));
 
   /// 显示名称
   String get displayName => name.isNotEmpty ? name : '未命名分类';

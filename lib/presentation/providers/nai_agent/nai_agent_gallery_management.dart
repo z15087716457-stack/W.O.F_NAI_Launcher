@@ -229,6 +229,10 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
     if (_collectionActions.contains(params['action'])) {
       return _collections(params, token);
     }
+    if (params.containsKey('image_ids') ||
+        params.containsKey('expected_image_versions')) {
+      return _manageImageBatch(params, token);
+    }
     const fields = {
       'action',
       'scope',
@@ -481,5 +485,120 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
             'Native changes may already be applied. Read current state before retrying.',
       });
     }
+  }
+
+  Future<Map<String, dynamic>> _manageImageBatch(
+    Map<String, dynamic> params,
+    NaiAgentCancellation token, {
+    bool undo = false,
+  }) async {
+    final action = params['action'];
+    final read = action == 'read';
+    final deleting = action == 'delete';
+    final allowed = {
+      'action',
+      'scope',
+      'image_ids',
+      if (!read) 'expected_image_versions',
+    };
+    if ((!read && !deleting && action != 'restore') ||
+        (params['scope'] ?? 'library') != 'library' ||
+        params.keys.any((key) => !allowed.contains(key))) {
+      throw const NaiAgentToolError(
+        'invalid_gallery',
+        'Batch image management supports library read, delete and restore',
+      );
+    }
+    final ids = undo
+        ? List<String>.from(params['image_ids'] as List)
+        : _galleryBatchIds(params['image_ids']);
+    final expected = params['expected_image_versions'];
+    if (!read &&
+        (expected is! Map ||
+            expected.length != ids.length ||
+            ids.any((id) => expected[id] is! String))) {
+      throw const NaiAgentToolError(
+        'invalid_gallery',
+        'Provide a version from read for every image ID',
+      );
+    }
+    final paths = <String, String>{};
+    final versions = <String, String>{};
+    final backups = <String, Map<String, dynamic>>{};
+    final service = await _service(token);
+    final source = ref.read(naiAgentGalleryDataSourceProvider);
+
+    for (final id in ids) {
+      final image = await _managed('library', id, token);
+      final version = image.version;
+      paths[id] = image.data['file_path'] as String;
+      versions[id] = version;
+      if (read) continue;
+      _admit(token);
+      if (version != (expected as Map)[id]) {
+        throw NaiAgentToolError('image_conflict', 'Read current version: $id');
+      }
+      if (image.data['deleted'] == deleting ||
+          (!deleting && image.bytes == null)) {
+        throw NaiAgentToolError(
+          'invalid_gallery',
+          'Image no longer qualifies for $action: $id',
+        );
+      }
+      backups[id] = await _imageBackup(image, token);
+    }
+
+    if (!read) {
+      final files = paths.values.toList();
+      const pool = GalleryDeletePoolStore();
+      await GalleryStreamScanner.instance(
+        dataSource: source,
+      ).withFilesystemMutation(() async {
+        for (final id in ids) {
+          if ((await _managed('library', id, token)).version != versions[id]) {
+            throw NaiAgentToolError('image_conflict', 'Image changed: $id');
+          }
+        }
+        _admit(token);
+        if (deleting) {
+          await source.batchMarkAsDeleted(files);
+          try {
+            await pool.addAll(files);
+          } catch (_) {
+            await source.batchRestoreDeleted(files);
+            rethrow;
+          }
+        } else {
+          await pool.restore(files, () => source.batchRestoreDeleted(files));
+        }
+      });
+
+      final notifier = isAlive() && ref.exists(localGalleryNotifierProvider)
+          ? ref.read(localGalleryNotifierProvider.notifier)
+          : null;
+      if (deleting) {
+        service.removeImagesFromMemory(files);
+        await notifier?.removeDeletedImagesFromMemory(files);
+      } else {
+        await notifier?.clearRecentlyDeleted(files);
+        await _refreshManagedLibrary(service, restore: true);
+      }
+      final completed = NaiAgentCancellation();
+      for (final id in ids) {
+        versions[id] = (await _managed('library', id, completed)).version;
+      }
+    }
+
+    return naiAgentTextResult({
+      'ok': true,
+      'action': action,
+      'scope': 'library',
+      'count': ids.length,
+      'image_ids': ids,
+      'image_versions': versions,
+      'file_paths': paths,
+      if (backups.isNotEmpty) 'image_backups': backups,
+      if (deleting) 'physical_cleanup': 'next_studio_startup',
+    });
   }
 }

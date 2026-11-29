@@ -1377,8 +1377,10 @@ Future<(List<LocalImageRecord>, Map<String, (int, int)>)> _prepareImages(
     }
   }
 
-  final thumbs = Directory('${dir.path}${Platform.pathSeparator}.thumbs')
-    ..createSync(recursive: true);
+  final thumbs = Directory(
+    '${dir.path}${Platform.pathSeparator}${ThumbnailCacheService.thumbsDirName}'
+    '${Platform.pathSeparator}${ThumbnailCacheService.cacheVersionDirName}',
+  )..createSync(recursive: true);
   final records = <LocalImageRecord>[];
   final dimensions = <String, (int, int)>{};
   for (var i = 0; i < samples.length && i < dates.length; i++) {

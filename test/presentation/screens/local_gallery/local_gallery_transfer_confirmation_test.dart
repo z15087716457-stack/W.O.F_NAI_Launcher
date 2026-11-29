@@ -213,8 +213,13 @@ void main() {
   Future<(List<LocalImageRecord>, Map<String, (int, int)>)> seedImages(
     List<String> names,
   ) async {
-    final thumbs = Directory(p.join(galleryRoot.path, '.thumbs'))
-      ..createSync(recursive: true);
+    final thumbs = Directory(
+      p.join(
+        galleryRoot.path,
+        ThumbnailCacheService.thumbsDirName,
+        ThumbnailCacheService.cacheVersionDirName,
+      ),
+    )..createSync(recursive: true);
     final records = <LocalImageRecord>[];
     final dimensions = <String, (int, int)>{};
     final now = DateTime(2026, 11, 26, 10);

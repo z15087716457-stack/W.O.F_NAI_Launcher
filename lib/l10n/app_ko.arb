@@ -9954,6 +9954,42 @@
       }
     }
   },
+  "ag_galleryCalls": "{count}회 호출",
+  "@ag_galleryCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryProgress": "{total}장 중 {done}장 처리",
+  "@ag_galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryFailed": "{count}장 실패",
+  "@ag_galleryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryRemaining": "{count}장 미처리",
+  "@ag_galleryRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryDetails": "상세",
   "ag_compacted": "이전 대화를 압축했어요",
   "ag_compactedAuto": "컨텍스트가 거의 가득 차서 이전 대화를 자동으로 압축했어요",
   "ag_compactedTokens": "원래 {tokens} 토큰",

@@ -9954,6 +9954,42 @@
       }
     }
   },
+  "ag_galleryCalls": "{count} 次调用",
+  "@ag_galleryCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryProgress": "已处理 {done} / {total} 张",
+  "@ag_galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryFailed": "{count} 张失败",
+  "@ag_galleryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryRemaining": "{count} 张未处理",
+  "@ag_galleryRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_galleryDetails": "明细",
   "ag_compacted": "之前的对话已压缩",
   "ag_compactedAuto": "上下文快满了，之前的对话已自动压缩",
   "ag_compactedTokens": "原 {tokens} token",

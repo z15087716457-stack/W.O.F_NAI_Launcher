@@ -108,9 +108,10 @@ void main() {
       original = File('${temp.path}/portrait.png');
       await original.writeAsString('original is not decoded');
       final thumbs = Directory(
-        '${temp.path}/${ThumbnailCacheService.thumbsDirName}',
+        '${temp.path}/${ThumbnailCacheService.thumbsDirName}/'
+        '${ThumbnailCacheService.cacheVersionDirName}',
       );
-      await thumbs.create();
+      await thumbs.create(recursive: true);
       for (final tier in ThumbnailSize.values) {
         await File(
           '${thumbs.path}/${ThumbnailCacheService.buildThumbnailFileNameForTest(original.path, size: tier)}',
@@ -154,8 +155,9 @@ void main() {
     late File original;
     Future<void> writeThumbs(img.Color color) async {
       final folder = await Directory(
-        '${temp.path}/${ThumbnailCacheService.thumbsDirName}',
-      ).create();
+        '${temp.path}/${ThumbnailCacheService.thumbsDirName}/'
+        '${ThumbnailCacheService.cacheVersionDirName}',
+      ).create(recursive: true);
       final image = img.Image(width: 300, height: 300);
       img.fill(image, color: color);
       for (final tier in ThumbnailSize.values) {
@@ -278,7 +280,8 @@ void main() {
 
       final thumbsDir =
           '${tempDir.path}${Platform.pathSeparator}'
-          '${ThumbnailCacheService.thumbsDirName}';
+          '${ThumbnailCacheService.thumbsDirName}${Platform.pathSeparator}'
+          '${ThumbnailCacheService.cacheVersionDirName}';
       await Directory(thumbsDir).create(recursive: true);
     });
 
@@ -301,8 +304,8 @@ void main() {
       for (final size in ThumbnailSize.values) {
         final target =
             '$dir${Platform.pathSeparator}${ThumbnailCacheService.thumbsDirName}'
-            '${Platform.pathSeparator}'
-            '${ThumbnailCacheService.buildThumbnailFileNameForTest(original.path, size: size)}';
+            '${Platform.pathSeparator}${ThumbnailCacheService.cacheVersionDirName}'
+            '${Platform.pathSeparator}${ThumbnailCacheService.buildThumbnailFileNameForTest(original.path, size: size)}';
         await File(target).writeAsBytes(bytes);
       }
       ThumbnailCacheService.instance.clearFailureRecordForTesting(
@@ -389,8 +392,9 @@ void main() {
       } else {
         await tester.runAsync(() async {
           final folder = await Directory(
-            '${temp.path}/${ThumbnailCacheService.thumbsDirName}',
-          ).create();
+            '${temp.path}/${ThumbnailCacheService.thumbsDirName}/'
+            '${ThumbnailCacheService.cacheVersionDirName}',
+          ).create(recursive: true);
           final bytes = img.encodeJpg(img.Image(width: 300, height: 300));
           for (final tier in ThumbnailSize.values.where(
             (tier) => tier != ThumbnailSize.micro,

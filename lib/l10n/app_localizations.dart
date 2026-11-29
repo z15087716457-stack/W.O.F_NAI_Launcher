@@ -31811,6 +31811,36 @@ abstract class AppLocalizations {
   /// **'+{count}'**
   String ag_galleryMore(int count);
 
+  /// No description provided for @ag_galleryCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} calls'**
+  String ag_galleryCalls(int count);
+
+  /// No description provided for @ag_galleryProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed {done} of {total} images'**
+  String ag_galleryProgress(int done, int total);
+
+  /// No description provided for @ag_galleryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String ag_galleryFailed(int count);
+
+  /// No description provided for @ag_galleryRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unprocessed'**
+  String ag_galleryRemaining(int count);
+
+  /// No description provided for @ag_galleryDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get ag_galleryDetails;
+
   /// No description provided for @ag_compacted.
   ///
   /// In en, this message translates to:

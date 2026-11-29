@@ -1,7 +1,11 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/storage/local_storage_service.dart';
+import '../../data/repositories/gallery_category_repository.dart';
 import '../../data/repositories/gallery_folder_repository.dart';
+import '../../data/services/gallery/unified_gallery_service.dart';
+import 'gallery_category_provider.dart';
+import 'local_gallery_provider.dart';
 
 part 'image_save_settings_provider.g.dart';
 
@@ -59,7 +63,19 @@ class ImageSaveSettingsNotifier extends _$ImageSaveSettingsNotifier {
       await storage.setImageSavePath('');
       state = state.copyWith(clearCustomPath: true);
     }
-    GalleryFolderRepository.instance.notifyRootsChanged();
+    if (!await GalleryCategoryRepository.instance.recognizeMovedArchive()) {
+      GalleryFolderRepository.instance.notifyRootsChanged();
+      return;
+    }
+    if (ref.exists(localGalleryNotifierProvider)) {
+      await ref.read(localGalleryNotifierProvider.notifier).refreshFromDisk();
+    } else if (ref.exists(galleryServiceProvider)) {
+      final gallery = ref.read(galleryServiceProvider);
+      if (gallery.isInitialized) await gallery.refresh();
+    }
+    if (ref.exists(galleryCategoryNotifierProvider)) {
+      await ref.read(galleryCategoryNotifierProvider.notifier).refresh();
+    }
   }
 
   /// 重置为默认路径

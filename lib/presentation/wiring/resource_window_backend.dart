@@ -45,7 +45,6 @@ import '../ui/blocks/blocks_contract.dart';
 import '../ui/refs/refs_contract.dart';
 import '../widgets/prompt/blocks/prompt_block_colors.dart';
 import '../widgets/gallery/gallery_nai_versions.dart';
-import '../utils/gallery_category_label.dart';
 import '../utils/local_gallery_metadata_resolver.dart';
 import '../ui/viewer/viewer_contract.dart';
 import '../widgets/common/image_detail/components/detail_prompt_translation.dart';

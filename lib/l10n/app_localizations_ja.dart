@@ -17744,6 +17744,29 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String ag_galleryCalls(int count) {
+    return '$count 回実行';
+  }
+
+  @override
+  String ag_galleryProgress(int done, int total) {
+    return '$total 枚中 $done 枚を処理';
+  }
+
+  @override
+  String ag_galleryFailed(int count) {
+    return '$count 枚失敗';
+  }
+
+  @override
+  String ag_galleryRemaining(int count) {
+    return '$count 枚未処理';
+  }
+
+  @override
+  String get ag_galleryDetails => '詳細';
+
+  @override
   String get ag_compacted => 'これまでの会話を圧縮しました';
 
   @override

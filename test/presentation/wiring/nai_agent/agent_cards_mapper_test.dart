@@ -365,6 +365,49 @@ void main() {
     }
   }
 
+  test('legacy single recycles and batch recycles share one undo card', () {
+    runtime.messages = [
+      assistant([
+        call('one', 'gallery_manage', {
+          'action': 'delete',
+          'image_id': 'gallery:1',
+        }),
+        call('batch', 'gallery_manage', {
+          'action': 'delete',
+          'image_ids': ['gallery:2', 'gallery:3'],
+        }),
+      ]),
+      result('one', {
+        'ok': true,
+        'scope': 'library',
+        'image_id': 'gallery:1',
+        'image_version': 'v1',
+      }),
+      result('batch', {
+        'ok': true,
+        'scope': 'library',
+        'image_ids': ['gallery:2', 'gallery:3'],
+        'image_versions': {'gallery:2': 'v2', 'gallery:3': 'v3'},
+      }),
+    ];
+    final mapped = mapper.map(runtime);
+    final results = mapped.turns.single.reply!.blocks;
+    final card = results.whereType<AgentGalleryBlock>().single;
+    expect(card.count, 3);
+    expect(card.undoable, true);
+    expect(mapped.gallery[card.id]!.details['image_versions'], {
+      'gallery:1': 'v1',
+      'gallery:2': 'v2',
+      'gallery:3': 'v3',
+    });
+    expect(results.whereType<AgentStepsBlock>().single.steps, hasLength(2));
+    mapper.undone.add(card.id);
+    expect(
+      blocks().whereType<AgentGalleryBlock>().single.state,
+      AgentDiffState.undone,
+    );
+  });
+
   test('gallery thumbnail loader caches and caps cards to eight', () async {
     var reads = 0;
     final bytes = Uint8List.fromList(

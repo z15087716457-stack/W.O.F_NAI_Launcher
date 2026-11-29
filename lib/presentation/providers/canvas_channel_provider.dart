@@ -95,17 +95,20 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
           ? (rawSide.toDouble().clamp(0.0, 1.0) * 100).round() / 100.0
           : ChannelSettings.defaultSideTransparency;
 
-      final mode = _named(ChannelMode.values, value['mode'], ChannelMode.random);
+      // Activate random once on upgrade. Later choices use the v5 settings.
+      final mode = ver < _randomDefaultVersion
+          ? ChannelMode.random
+          : _named(ChannelMode.values, value['mode'], ChannelMode.random);
       final lastRandom = _parseTheme(value['lastRandomTheme']);
       _lastPersistedRandomTheme = lastRandom;
 
-      // 每次启动抽取时自动避开上次启动抽到的主题；从旧版首次升级至 v4 时优先展示 14 景新实时世界
+      // 避开上次启动的主题。升级后首次抽取优先展示实时世界。
       final effectiveSeed = mode == ChannelMode.random
           ? ChannelEnv.seedAvoiding(
               pool,
               lastRandom,
               baseSeed,
-              prefer: ver < _version && lastRandom == null
+              prefer: ver < _randomDefaultVersion && lastRandom == null
                   ? ChannelSettings.shaderWorlds
                   : null,
             )
@@ -196,7 +199,8 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
   }
 }
 
-const _version = 4;
+const _randomDefaultVersion = 5;
+const _version = _randomDefaultVersion;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
@@ -225,8 +229,11 @@ ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
 ChannelTheme _migrateLegacyTheme(Object? raw) => switch (raw) {
   'pelagic' || 'abyss' || 'wave' => ChannelTheme.pelagic,
   'nimbus' || 'herb' || 'score' => ChannelTheme.nimbus,
-  'cumulus' || 'circuit' || 'arcade' || 'caliber' || 'metro' =>
-    ChannelTheme.cumulus,
+  'cumulus' ||
+  'circuit' ||
+  'arcade' ||
+  'caliber' ||
+  'metro' => ChannelTheme.cumulus,
   'aurora' || 'singularity' || 'stars' || 'luna' => ChannelTheme.aurora,
   'strata' => ChannelTheme.strata,
   _ => ChannelTheme.sunkenMegacity,

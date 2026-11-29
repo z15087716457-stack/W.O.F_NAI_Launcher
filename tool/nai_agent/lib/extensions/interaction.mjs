@@ -26,7 +26,9 @@ function studioProjection(event, native) {
   const tool = event.toolName.replace(/^mcp__nai_studio__/, '');
   const identity = { tool: event.toolName, tool_call_id: event.toolCallId };
   if (tool === 'prompt_set' && event.input?.action === 'read') return undefined;
-  if (native.ok === false || event.isError) return { ...identity, ok: false };
+  const partialTransfer = tool === 'gallery_manage' && isObject(native.completed) &&
+    typeof native.completed.count === 'number' && typeof native.failed_image_id === 'string';
+  if ((native.ok === false || event.isError) && !partialTransfer) return { ...identity, ok: false };
   let projection;
   if (tool === 'prompt_set') {
     if (event.input?.action === 'read' || !native.set_id || !native.count) return undefined;
@@ -44,9 +46,16 @@ function studioProjection(event, native) {
     projection = { ...pick(native, ['ok', 'version']), applied_fields: fields,
       before: pick(native.before, fields), values: pick(native.values, fields) };
   } else if (tool === 'gallery_manage') {
+    const action = event.input?.action ?? native.action;
+    if (action === 'read') return undefined;
     projection = pick(native, ['ok', 'action', 'scope', 'unchanged', 'image_id', 'image_ids',
       'image_version', 'image_versions', 'collection_id', 'collection_name', 'collection_version',
       'source_path', 'source_paths', 'target_folder', 'file_path', 'file_paths', 'unchanged_ids', 'target', 'count']);
+    if (partialTransfer) {
+      projection.completed = pick(native.completed, ['action', 'scope', 'target_folder',
+        'count', 'image_ids', 'source_image_ids', 'source_paths', 'file_paths', 'image_versions', 'unchanged_ids']);
+      Object.assign(projection, pick(native, ['error', 'failed_image_id', 'remaining_image_ids']));
+    }
     // Pi's calls[].args is only a truncated string preview, not safe undo input.
     projection.arguments = pick(event.input, ['action', 'changes', 'image_id', 'image_ids', 'target_folder']);
     const beforeFields = ['favorite', 'tags', 'collection_ids'];
@@ -55,6 +64,9 @@ function studioProjection(event, native) {
         ? Object.fromEntries(Object.entries(native.before).map(([id, before]) => [id, pick(before, beforeFields)]))
         : pick(native.before, beforeFields);
     if (isObject(native.backup)) projection.backup = pick(native.backup, ['path', 'file_missing']);
+    if (isObject(native.image_backups)) projection.image_backups = Object.fromEntries(
+      Object.entries(native.image_backups).slice(0, 8)
+        .map(([id, backup]) => [id, pick(backup, ['path', 'file_missing'])]));
   } else if (tool === 'prompt_update') projection = pick(native, ['ok', 'applied', 'backup_path', 'draft']);
   if (Array.isArray(native.artifacts)) projection = { ...projection,
     artifacts: native.artifacts.map(artifact => pick(artifact, ['type', 'path', 'image_id'])),

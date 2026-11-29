@@ -27,6 +27,7 @@ class ChannelSceneSpec {
     this.stageCenterX,
     this.shaderState,
     this.retainFboImage,
+    this.frameCache,
   });
 
   final ChannelEnv env;
@@ -63,6 +64,7 @@ class ChannelSceneSpec {
 
   /// 帧级 FBO 图像延迟释放回调（避免活跃纹理被过早销毁或泄露）。
   final void Function(ui.Image fboImage)? retainFboImage;
+  final ChannelShaderFrameCache? frameCache;
 
   double get decorScale => camera.scale * ChannelGeo.decorScale;
 
@@ -140,6 +142,7 @@ void paintChannelScene(Canvas canvas, Size size, ChannelSceneSpec o) {
       level: o.level,
       altView: o.altView,
       retainFboImage: o.retainFboImage ?? (img) => transientFbo = img,
+      frameCache: o.frameCache,
     );
     canvas.restore();
     transientFbo?.dispose();

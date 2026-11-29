@@ -105,6 +105,36 @@ void main() {
     expect(await old.readAsBytes(), legacyBytes);
   });
 
+  test('newer legacy cache with the full filename is regenerated', () async {
+    final current = await source('reused.png', red: 0, blue: 255);
+    await current.setLastModified(DateTime(2000));
+    final old = File(
+      p.join(directory.path, '.thumbs', 'reused.png.large.thumb.jpg'),
+    );
+    await old.parent.create();
+    final wrong = img.encodeJpg(
+      img.Image(width: 32, height: 32)..clear(img.ColorRgb8(255, 0, 0)),
+    );
+    await old.writeAsBytes(wrong);
+
+    expect(
+      await service.getThumbnailPath(current.path, size: ThumbnailSize.large),
+      isNull,
+    );
+    expect(
+      service.getThumbnailPathSync(current.path, size: ThumbnailSize.large),
+      isNull,
+    );
+    final path = await service.getOrGenerateThumbnail(
+      current.path,
+      size: ThumbnailSize.large,
+    );
+    expect(path, isNot(old.path));
+    final thumbnail = img.decodeJpg(await File(path!).readAsBytes())!;
+    expect(thumbnail.getPixel(0, 0).b, greaterThan(220));
+    expect(await old.readAsBytes(), wrong);
+  });
+
   test(
     'F20 a source change invalidates asynchronous and synchronous cache hits',
     () async {
