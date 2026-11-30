@@ -46,6 +46,7 @@ class _AgentThreadState extends State<AgentThread> {
   var _fresh = false;
   var _auto = false;
   var _jumpQueued = false;
+  var _visibleQueued = false;
   int? _revision;
   String? _chat;
   AgentThreadNavigation? _navigation;
@@ -53,28 +54,22 @@ class _AgentThreadState extends State<AgentThread> {
   final _turnViews = <String, (Object, bool, Widget)>{};
 
   void _reportVisible() {
-    final nav = _navigation;
-    if (nav == null) return;
+    if (_visibleQueued || _navigation == null) return;
+    _visibleQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !identical(_navigation, nav)) return;
+      _visibleQueued = false;
+      final nav = _navigation;
+      if (!mounted || nav == null) return;
       final viewport = context.findRenderObject() as RenderBox?;
       if (viewport == null || !viewport.hasSize) return;
       final rect = UiScale.globalRectOf(viewport);
       final visible = <String>{};
       for (final e in AgentScope.of(context).data.history) {
-        final turn = AgentScope.of(
-          context,
-        ).data.thread.where((t) => t.id == e.turnId).firstOrNull;
-        final block = e.blockIndex == null
-            ? null
-            : turn?.reply?.blocks.elementAtOrNull(e.blockIndex!);
-        final box =
-            (block == null
-                        ? nav.users[e.turnId]
-                        : nav.blocks[(e.turnId, e.blockIndex!)])
-                    ?.currentContext
-                    ?.findRenderObject()
-                as RenderBox?;
+        final index = e.blockIndex;
+        final anchor = index == null
+            ? nav.users[e.turnId]
+            : nav.blocks[(e.turnId, index)];
+        final box = anchor?.currentContext?.findRenderObject() as RenderBox?;
         if (box != null &&
             box.attached &&
             box.hasSize &&
@@ -283,15 +278,7 @@ class _AgentThreadState extends State<AgentThread> {
       return view;
     }
 
-    final items = <Widget>[
-      for (final (i, turn) in d.thread.indexed)
-        if (_navigation case final nav?)
-          KeyedSubtree(
-            key: nav.turns.putIfAbsent(turn.id, GlobalKey.new),
-            child: turnView(turn, i == d.thread.length - 1),
-          )
-        else
-          turnView(turn, i == d.thread.length - 1),
+    final tail = <Widget>[
       for (final p in d.composer.pending)
         AgentAppear(
           key: ValueKey('pending-${p.id}'),
@@ -333,11 +320,30 @@ class _AgentThreadState extends State<AgentThread> {
                     key: const Key('agent-thread'),
                     controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
-                    itemCount: items.length,
-                    itemBuilder: (_, i) => Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
-                      child: items[i],
-                    ),
+                    itemCount: d.thread.length + tail.length,
+                    itemBuilder: (_, i) {
+                      final Widget child;
+                      if (i < d.thread.length) {
+                        final turn = d.thread[i];
+                        final view = turnView(turn, i == d.thread.length - 1);
+                        final nav = _navigation;
+                        child = nav == null
+                            ? view
+                            : KeyedSubtree(
+                                key: nav.turns.putIfAbsent(
+                                  turn.id,
+                                  GlobalKey.new,
+                                ),
+                                child: view,
+                              );
+                      } else {
+                        child = tail[i - d.thread.length];
+                      }
+                      return Padding(
+                        padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
+                        child: child,
+                      );
+                    },
                   ),
                 ),
               ),

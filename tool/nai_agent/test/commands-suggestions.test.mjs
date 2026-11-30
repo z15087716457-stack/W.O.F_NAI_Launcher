@@ -17,6 +17,32 @@ test('streamed updates carry one cumulative message and retain text deltas', asy
   } finally { await f.close(); }
 });
 
+test('a burst of streaming text ships fewer cumulative snapshots and all deltas in order', async t => {
+  const chunks = Array.from({ length: 180 }, (_, i) => '[' + i + ']');
+  const sse = (delta, finish = null) => 'data: ' + JSON.stringify({
+    id: 'test', object: 'chat.completion.chunk', model: 'test',
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  }) + '\n\n';
+  const f = await hostFixture({ config: { nextSuggestion: false }, respond: res => {
+    res.end(sse({ role: 'assistant' }) +
+      chunks.map(content => sse({ content })).join('') +
+      sse({}, 'stop') + 'data: [DONE]\n\n');
+  } });
+  try {
+    const reply = await f.request('prompt', { text: 'synthetic burst' });
+    const events = f.events.filter(e => e.type === 'event').map(e => e.event);
+    const deltas = events.filter(e => e.assistantMessageEvent?.type === 'text_delta');
+    t.diagnostic(`${chunks.length} input fragments, ${deltas.length} snapshots`);
+    const text = chunks.join('');
+    assert.ok(deltas.length > 0 && deltas.length < chunks.length / 3,
+      'cumulative snapshots sent: ' + deltas.length);
+    assert.equal(deltas.map(e => e.assistantMessageEvent.delta).join(''), text);
+    assert.ok(events.indexOf(deltas.at(-1)) <
+      events.findIndex(e => e.type === 'message_end' && e.message.role === 'assistant'));
+    assert.equal(reply.messages.at(-1).content[0].text, text);
+  } finally { await f.close(); }
+});
+
 test('cache warming defaults to streaming; init and live changes reach Pi', async () => {
   const f = await hostFixture();
   try {

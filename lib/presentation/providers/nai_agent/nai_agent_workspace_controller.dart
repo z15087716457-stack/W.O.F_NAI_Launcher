@@ -1127,10 +1127,16 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> _clearSuggestion(AgentChatRuntime runtime) async {
+  Future<void> _clearSuggestion(
+    AgentChatRuntime runtime, {
+    bool onlyIfActive = false,
+  }) async {
+    final active = runtime.suggestionAllowed || runtime.suggestion != null;
     runtime.suggestion = null;
     runtime.suggestionAllowed = false;
+    // An edit also invalidates permission that a pending send has yet to grant.
     runtime._suggestionRevision++;
+    if (onlyIfActive && !active) return;
     final client = runtime.client;
     if (client != null && !client.isClosed) {
       runtime._suggestionCancels++;
@@ -1181,7 +1187,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     final previous = runtime.composer.text;
     final hadSuggestion = runtime.suggestion != null;
     if (text == previous) return;
-    final cancelling = _clearSuggestion(runtime);
+    final cancelling = _clearSuggestion(runtime, onlyIfActive: true);
     final shouldNotify =
         hadSuggestion ||
         previous.isEmpty != text.isEmpty ||
@@ -1998,25 +2004,30 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
 
   void _event(AgentChatRuntime runtime, Map<String, dynamic> envelope) {
     if (_disposed) return;
+    if (envelope['type'] == 'suggestion') {
+      final turn = envelope['forTurn'] as int;
+      if (turn < runtime.suggestionTurn) return;
+      runtime.suggestionTurn = turn;
+      final text = envelope['text'] as String;
+      final suggestion =
+          settings.nextSuggestion &&
+              runtime.suggestionAllowed &&
+              runtime._suggestionCancels == 0 &&
+              identical(selected, runtime) &&
+              runtime.composer.text.isEmpty &&
+              text.isNotEmpty
+          ? text
+          : null;
+      if (runtime.suggestion != suggestion) {
+        runtime.suggestion = suggestion;
+        runtime.uiRevision++;
+        _notify();
+      }
+      return;
+    }
     runtime.recordActivityEvent(envelope);
     runtime.uiRevision++;
     if (envelope['type'] == 'usage') _applyUsage(runtime, envelope);
-    if (envelope['type'] == 'suggestion') {
-      final turn = envelope['forTurn'] as int;
-      if (turn >= runtime.suggestionTurn) {
-        runtime.suggestionTurn = turn;
-        runtime.suggestion =
-            settings.nextSuggestion &&
-                runtime.suggestionAllowed &&
-                runtime._suggestionCancels == 0 &&
-                identical(selected, runtime) &&
-                runtime.composer.text.isEmpty
-            ? (envelope['text'] as String).isEmpty
-                  ? null
-                  : envelope['text'] as String
-            : null;
-      }
-    }
     if (envelope['type'] == 'extension_error') {
       runtime.runLimitHit = null;
       runtime.error =
@@ -2227,7 +2238,8 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
 
   Future<void> _persist(AgentChatRuntime runtime) {
     _cancelComposerPersistTimer(runtime.chat.id);
-    return runtime.chat.isDraft || !identical(_runtimes[runtime.chat.id], runtime)
+    return runtime.chat.isDraft ||
+            !identical(_runtimes[runtime.chat.id], runtime)
         ? Future.value()
         : store.saveComposer(
             runtime.workspace.id,
@@ -2241,6 +2253,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
             ),
           );
   }
+
   // Pi can serialize this as an assistant error, or reject the prompt itself.
   // Match the host's stable phrase, allowing Pi's "Error: " prefix.
   static const _runLimitMarker = 'Run request limit reached';

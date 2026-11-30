@@ -119,6 +119,48 @@ void main() {
   );
 
   test(
+    'connected typing cancels once and ignores empty and stale suggestion echoes',
+    () async {
+      await c.loadHistory();
+      clearInteractions(client);
+      int notifications = 0;
+      c.addListener(() => notifications++);
+      var epoch = 0;
+      when(client.cancelSuggestion).thenAnswer((_) async {
+        events.add({'type': 'suggestion', 'text': '', 'forTurn': ++epoch});
+        return {'forTurn': epoch};
+      });
+      await c.updateComposerDraft('idle typing');
+      verifyNever(client.cancelSuggestion);
+      expect(notifications, 1);
+      await c.updateComposerDraft('');
+      await c.sendText('first turn');
+      events.add({'type': 'suggestion', 'text': 'next', 'forTurn': ++epoch});
+      expect(c.selected!.suggestion, 'next');
+      clearInteractions(client);
+      notifications = 0;
+
+      for (var i = 1; i <= 40; i++) {
+        await c.updateComposerDraft('字' * i);
+      }
+      verify(client.cancelSuggestion).called(1);
+      expect(notifications, 1);
+      expect(c.selected!.composer.text, '字' * 40);
+      final revision = c.selected!.uiRevision;
+      events.add({'type': 'suggestion', 'text': 'stale', 'forTurn': epoch - 1});
+      events.add({'type': 'suggestion', 'text': '', 'forTurn': epoch});
+      events.add({
+        'type': 'suggestion',
+        'text': 'suppressed',
+        'forTurn': ++epoch,
+      });
+      expect(c.selected!.suggestion, isNull);
+      expect(c.selected!.uiRevision, revision);
+      expect(notifications, 1);
+    },
+  );
+
+  test(
     'pending cancellation acknowledgement blocks old suggestion during a new send',
     () async {
       await c.sendText('first');

@@ -24,9 +24,49 @@ function publishQueue(consumedQueueIds = []) {
   send({ type: 'queue', queue, consumedQueueIds });
 }
 let mcpStatus = '', readingMcpStatus = false;
-const send = value => process.stdout.write(JSON.stringify(redact({
+let pendingUpdate, updateTimer;
+const write = value => process.stdout.write(JSON.stringify(redact({
   protocol: 1, workspaceId, sessionId: session?.sessionId, costKnown: false, ...value,
 })) + '\n');
+function flushMessageUpdate() {
+  if (!pendingUpdate) return;
+  clearTimeout(updateTimer);
+  updateTimer = undefined;
+  const event = pendingUpdate;
+  pendingUpdate = undefined;
+  write({ type: 'event', event });
+}
+function send(value) {
+  flushMessageUpdate();
+  write(value);
+}
+
+const streamDeltas = new Set(['text_delta', 'thinking_delta', 'toolcall_delta']);
+function publishSessionEvent(event) {
+  if (event.type !== 'message_update') {
+    send({ type: 'event', event });
+    return;
+  }
+  // Pi embeds the full message twice. Send one snapshot and the delta metadata.
+  const { partial, ...delta } = event.assistantMessageEvent;
+  if (!streamDeltas.has(delta.type)) {
+    send({ type: 'event', event: { ...event, assistantMessageEvent: delta } });
+    return;
+  }
+  if (pendingUpdate) {
+    const previous = pendingUpdate.assistantMessageEvent;
+    if (pendingUpdate.message.timestamp === event.message.timestamp &&
+        previous.type === delta.type && previous.contentIndex === delta.contentIndex) {
+      delta.delta = previous.delta + delta.delta;
+    } else {
+      flushMessageUpdate();
+    }
+  }
+  // Pi can mutate the content parts as the stream advances.
+  const message = { ...event.message, content: event.message.content.map(part => ({ ...part })) };
+  pendingUpdate = { ...event, message, assistantMessageEvent: delta };
+  updateTimer ??= setTimeout(flushMessageUpdate, 32);
+}
 const fail = (id, code, message) => send({ type: 'error', id, code, message });
 
 async function acquireRequest(signal) {
@@ -128,14 +168,7 @@ async function handle(message) {
       onUsage: () => { if (!closing) send({ type: 'usage', ...usage() }); },
     });
     session.subscribe(event => {
-      // Pi includes the cumulative message in both fields of each streaming update.
-      // The Studio renderer uses event.message; keep the delta metadata on the wire.
-      if (event.type === 'message_update') {
-        const { partial, ...delta } = event.assistantMessageEvent;
-        send({ type: 'event', event: { ...event, assistantMessageEvent: delta } });
-      } else {
-        send({ type: 'event', event });
-      }
+      publishSessionEvent(event);
       if (event.type === 'agent_settled' && !event.aborted) {
         const epoch = suggestions?.epoch;
         queueMicrotask(() => { if (!closing && epoch === suggestions?.epoch) void suggestions?.generate(); });
