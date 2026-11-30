@@ -111,13 +111,24 @@ void main() {
             of: find.byKey(const Key('about-card')),
             matching: find.byKey(const Key('about-check-update')),
           );
-          expect(check, findsOneWidget);
-          expect(find.text(l.set_abCheck), findsOneWidget);
-          expect(find.text(l.set_abUnchecked), findsNothing);
+          final latest = status == UpdateStatus.upToDate;
+          expect(check, latest ? findsNothing : findsOneWidget);
           expect(
-            t.widget<SettingsBtn>(check).onTap == null,
-            status == UpdateStatus.checking,
+            find.text(l.set_abCheck),
+            latest ? findsNothing : findsOneWidget,
           );
+          expect(find.text(l.set_abUnchecked), findsNothing);
+          if (latest) {
+            expect(
+              find.text(l.set_abChecked(l.set_minutesAgo('2'))),
+              findsOneWidget,
+            );
+          } else {
+            expect(
+              t.widget<SettingsBtn>(check).onTap == null,
+              status == UpdateStatus.checking,
+            );
+          }
           if (status == UpdateStatus.idle) {
             await t.tap(check);
             expect(actions.calls, ['checkUpdate']);
@@ -152,7 +163,7 @@ void main() {
             await t.runAsync(
               () => precacheImage(
                 const AssetImage('assets/images/wof_logo_full.png'),
-                t.element(check),
+                t.element(find.byKey(const Key('about-card'))),
               ),
             );
             await t.pumpAndSettle();
@@ -201,7 +212,9 @@ SettingsViewData _data(UpdateStatus status, {VersionInfo? versionInfo}) {
     backup: d.backup,
     about: settingsAboutData(
       UpdateState(status: status, versionInfo: versionInfo),
-      null,
+      status == UpdateStatus.upToDate
+          ? d.now.subtract(const Duration(minutes: 2))
+          : null,
     ),
   );
 }

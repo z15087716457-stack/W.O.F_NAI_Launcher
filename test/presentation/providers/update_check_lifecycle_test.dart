@@ -248,6 +248,27 @@ void main() {
     expect(current().status, UpdateStatus.upToDate);
     expect(current().notificationVisible, isFalse);
   });
+  for (final checked in [false, true]) {
+    test(
+      'changing the release channel restores checking (checked=$checked)',
+      () async {
+        when(() => check.setIncludePrerelease(true)).thenAnswer((_) async {});
+        final task = start();
+        await automaticStarted.future;
+        if (checked) {
+          automatic.complete(null);
+          await task;
+          expect(current().status, UpdateStatus.upToDate);
+        }
+        await notifier.setIncludePrerelease(true);
+        if (!checked) {
+          automatic.complete(null);
+          await task;
+        }
+        expect(current().status, UpdateStatus.idle);
+      },
+    );
+  }
   test('后台失败保留失败状态且不弹提示', () async {
     final task = start();
     await automaticStarted.future;

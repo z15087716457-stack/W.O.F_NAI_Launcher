@@ -1181,14 +1181,15 @@ class SettingsAboutPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: 6,
                       children: [
-                        SettingsBtn(
-                          key: const Key('about-check-update'),
-                          label: l.set_abCheck,
-                          glyph: UiGlyphs.refresh,
-                          onTap: ab.update == SettingsUpdateState.checking
-                              ? null
-                              : a.onCheckUpdate,
-                        ),
+                        if (ab.update != SettingsUpdateState.upToDate)
+                          SettingsBtn(
+                            key: const Key('about-check-update'),
+                            label: l.set_abCheck,
+                            glyph: UiGlyphs.refresh,
+                            onTap: ab.update == SettingsUpdateState.checking
+                                ? null
+                                : a.onCheckUpdate,
+                          ),
                         if (updateStatus case (final text, final tone))
                           UiMini(text, tone: tone),
                         if (ab.checkedAt != null)

@@ -289,6 +289,11 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
   Future<void> setIncludePrerelease(bool value) async {
     final service = ref.read(updateCheckServiceProvider);
     await service.setIncludePrerelease(value);
+    if (!_disposed &&
+        (state.status == UpdateStatus.upToDate ||
+            state.status == UpdateStatus.checking)) {
+      reset();
+    }
   }
 
   bool getIncludePrerelease() {
