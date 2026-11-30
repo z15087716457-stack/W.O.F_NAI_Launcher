@@ -78,6 +78,7 @@ class PiHostClient {
     File? sessionFile,
     String? sessionName,
     String? sessionKind,
+    bool pagedHistory = false,
     String? seedSystemPrompt,
     List<Map<String, dynamic>> seedMessages = const [],
     List<String> extraToolNames = const [],
@@ -120,6 +121,7 @@ class PiHostClient {
             if (sessionFile != null) 'sessionFile': sessionFile.absolute.path,
             if (sessionName != null) 'sessionName': sessionName,
             if (sessionKind != null) 'sessionKind': sessionKind,
+            if (pagedHistory) 'pagedHistory': true,
             if (seedSystemPrompt != null) 'seedSystemPrompt': seedSystemPrompt,
             'seedMessages': seedMessages,
             'extraToolNames': extraToolNames,
@@ -158,6 +160,8 @@ class PiHostClient {
   Future<Map<String, dynamic>> cancelSuggestion() =>
       _request({'type': 'suggestion_cancel'});
   Future<Map<String, dynamic>> state() => _request({'type': 'state'});
+  Future<Map<String, dynamic>> historyPage(String before) =>
+      _request({'type': 'history_page', 'before': before});
   Future<Map<String, dynamic>> setPermissionMode(String mode) =>
       _request({'type': 'permission_mode', 'mode': mode});
   Future<Map<String, dynamic>> mcpCommand(String action, {String? name}) =>

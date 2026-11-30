@@ -54,6 +54,8 @@ class AgentViewData {
     this.bypassWarned = false,
     this.runLimit,
     this.history = const [],
+    this.hasEarlierHistory = false,
+    this.loadingEarlierHistory = false,
     this.slashCommands = const [],
     this.localAction,
     this.localActionRevision = 0,
@@ -139,6 +141,7 @@ class AgentViewData {
   /// 步数上限卡（继续 / 调整上限），不再把它当错误显示。发出新消息后清掉。
   final int? runLimit;
   final List<AgentHistoryEntry> history;
+  final bool hasEarlierHistory, loadingEarlierHistory;
 }
 
 enum AgentHistoryKind { user, card, questions, compaction }
@@ -1481,6 +1484,7 @@ class AgentActions {
     this.onAcceptSuggestion,
     this.onDisconnectExternal,
     this.onViewExternal,
+    this.onLoadEarlierHistory,
   });
 
   final Future<bool> Function(
@@ -1494,6 +1498,7 @@ class AgentActions {
   final Future<bool> Function(AgentSlashCommand command)? onSelectSlashCommand;
   final Future<bool> Function()? onAcceptSuggestion;
   final Future<bool> Function()? onDisconnectExternal, onViewExternal;
+  final Future<bool> Function()? onLoadEarlierHistory;
 
   /// 收起侧栏。
   final VoidCallback onClose;

@@ -19036,6 +19036,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_historyTitle => '会話履歴';
 
   @override
+  String get ag_loadEarlierHistory => '以前の履歴を読み込む';
+
+  @override
   String get ag_historySearch => '発言とカードを検索…';
 
   @override

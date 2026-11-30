@@ -19103,6 +19103,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ag_historyTitle => '대화 기록';
 
   @override
+  String get ag_loadEarlierHistory => '이전 기록 불러오기';
+
+  @override
   String get ag_historySearch => '메시지 및 카드 검색…';
 
   @override

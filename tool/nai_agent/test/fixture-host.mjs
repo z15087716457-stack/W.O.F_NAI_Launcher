@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { listenFetchTestServer } from './fixture-http.mjs';
 
-export async function hostFixture({ config = {}, setup = async () => {}, respond } = {}) {
+export async function hostFixture({ config = {}, setup = async () => {}, init = () => ({}), respond } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'studio-commands-'));
   const requests = [], responses = [], events = [], pending = new Map();
   const server = createServer(async (req, res) => {
@@ -47,7 +47,7 @@ export async function hostFixture({ config = {}, setup = async () => {}, respond
   };
   try {
     await setup(root, { mkdir, writeFile, join });
-    const ready = await request('init', { cwd: join(root, 'workspace'), agentDir: join(root, 'agent'),
+    const ready = await request('init', { cwd: join(root, 'workspace'), agentDir: join(root, 'agent'), ...init(root, join),
       systemPrompt: 'Synthetic Studio test; do not call real services.',
       config: { providerId: 'test', modelId: 'test', protocol: 'openaiChatCompletions', tools: true,
         baseUrl: 'http://127.0.0.1:' + server.address().port, ...config } });

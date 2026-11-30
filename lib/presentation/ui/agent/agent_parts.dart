@@ -788,3 +788,31 @@ String agentDuration(Duration d) {
   final s = d.inSeconds;
   return '${s ~/ 60}m ${(s % 60).toString().padLeft(2, '0')}s';
 }
+
+class AgentEarlierHistoryButton extends StatelessWidget {
+  const AgentEarlierHistoryButton({
+    super.key,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: loading ? null : onPressed,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (loading)
+          const SizedBox.square(
+            dimension: 12,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        Text(context.l10n.ag_loadEarlierHistory),
+      ],
+    ),
+  );
+}

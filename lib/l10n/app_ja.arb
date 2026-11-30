@@ -10783,6 +10783,7 @@
   "ag_answeredTitle": "あなたへの質問 · 回答済み",
   "ag_historyButton": "履歴",
   "ag_historyTitle": "会話履歴",
+  "ag_loadEarlierHistory": "以前の履歴を読み込む",
   "ag_historySearch": "発言とカードを検索…",
   "ag_historyAll": "すべて",
   "ag_historyMine": "自分の発言",

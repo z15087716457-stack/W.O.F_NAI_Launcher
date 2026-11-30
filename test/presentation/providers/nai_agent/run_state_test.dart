@@ -95,6 +95,46 @@ void main() {
     await root.delete(recursive: true);
   });
 
+  test('loading an older page keeps it across completion snapshots', () async {
+    Map<String, dynamic> message(int i) => {
+      'role': 'user',
+      'content': 'q$i',
+      'timestamp': i,
+    };
+    Map<String, dynamic> entry(int i) => {
+      'id': 'u$i',
+      'role': 'user',
+      'timestamp': i,
+      'historyIndex': i,
+    };
+    Map<String, dynamic> page(int from, int to) => {
+      'historyOffset': from,
+      'historyUserOffset': from,
+      'historyCursor': from == 0 ? null : 'u$from',
+      'historyMessages': [for (var i = from; i < to; i++) message(i)],
+      'entries': [for (var i = from; i < to; i++) entry(i)],
+      'messages': [],
+    };
+    initialState = page(24, 48);
+    reply = page(25, 49);
+    when(() => client.historyPage('u24')).thenAnswer((_) async => page(0, 24));
+
+    await c.loadHistory();
+    final runtime = c.selected!;
+    expect(runtime.displayMessages, hasLength(24));
+    expect(runtime.userMessageForEntry('u0'), isNull);
+    await c.loadEarlierHistory(runtime);
+    expect(runtime.displayMessages, hasLength(48));
+    expect(runtime.historyOffset, 0);
+    expect(runtime.historyCursor, isNull);
+    expect(runtime.userMessageForEntry('u0'), message(0));
+    await c.sendText('q48');
+    expect(runtime.displayMessages, hasLength(49));
+    expect(runtime.userMessageForEntry('u0'), message(0));
+    expect(runtime.userMessageForEntry('u48'), message(48));
+    verify(() => client.historyPage('u24')).called(1);
+  });
+
   test(
     'host suggestions are turn-scoped, suppressed by typing and selection, and accepted without a prompt',
     () async {

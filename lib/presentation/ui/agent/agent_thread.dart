@@ -41,6 +41,8 @@ class AgentThread extends StatefulWidget {
 
 class _AgentThreadState extends State<AgentThread> {
   final _scroll = ScrollController();
+  final _center = GlobalKey();
+  String? _centerTurn;
   var _follow = true;
   var _away = false;
   var _fresh = false;
@@ -102,7 +104,7 @@ class _AgentThreadState extends State<AgentThread> {
       final next =
           (_scroll.offset +
                   (forward ? 1 : -1) * position.viewportDimension * .85)
-              .clamp(0.0, position.maxScrollExtent);
+              .clamp(position.minScrollExtent, position.maxScrollExtent);
       if (next == _scroll.offset) return false;
       _auto = true;
       _scroll.jumpTo(next);
@@ -152,7 +154,7 @@ class _AgentThreadState extends State<AgentThread> {
           AgentThread.followSlack;
 
   void _syncAway() {
-    final away = !_atBottom;
+    final away = !_follow;
     if (away != _away || (!away && _fresh)) {
       setState(() {
         _away = away;
@@ -180,10 +182,33 @@ class _AgentThreadState extends State<AgentThread> {
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0) return false;
     // 用户自己滚（拖动、滚轮、拖滚动条）才改跟随状态；程序跳底不算。
-    if (n is ScrollUpdateNotification && !_auto) _follow = _atBottom;
+    if (!_auto) {
+      if (n is ScrollUpdateNotification) {
+        _follow = (n.scrollDelta ?? 0) > 0 && _atBottom;
+      }
+      if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) < 0 ||
+          n is OverscrollNotification && n.overscroll < 0) {
+        _loadAtHistoryEdge();
+      } else if (n is OverscrollNotification && n.overscroll > 0 && _atBottom) {
+        _follow = true;
+      }
+    }
     _syncAway();
     _reportVisible();
     return false;
+  }
+
+  void _loadAtHistoryEdge() {
+    if (_auto || !_scroll.hasClients || _scroll.position.extentBefore > 80) {
+      return;
+    }
+    final s = AgentScope.of(context);
+    final load = s.actions.onLoadEarlierHistory;
+    if (s.data.hasEarlierHistory &&
+        !s.data.loadingEarlierHistory &&
+        load != null) {
+      s.run(load);
+    }
   }
 
   bool _onMetrics(ScrollMetricsNotification n) {
@@ -230,10 +255,15 @@ class _AgentThreadState extends State<AgentThread> {
       _follow = true;
       _fresh = false;
       _armed = false;
+      _centerTurn = null;
       _queueJump();
     }
     if (!_armed) _arm();
     _chat = d.chat.id;
+    final start = _centerTurn;
+    if (start == null || !d.thread.any((turn) => turn.id == start)) {
+      _centerTurn = d.thread.firstOrNull?.id;
+    }
     if (_revision != null && r != _revision) {
       if (_follow) {
         _queueJump();
@@ -258,8 +288,9 @@ class _AgentThreadState extends State<AgentThread> {
     final s = AgentScope.of(context);
     final d = s.data;
     final c = context.ui;
-    final ids = d.thread.map((t) => t.id).toSet();
-    _turnViews.removeWhere((id, _) => !ids.contains(id));
+    final indexes = {for (final (i, turn) in d.thread.indexed) turn.id: i};
+    final split = indexes[_centerTurn] ?? 0;
+    _turnViews.removeWhere((id, _) => !indexes.containsKey(id));
     Widget turnView(AgentTurn turn, bool last) {
       final key = turn.renderKey;
       final cached = _turnViews[turn.id];
@@ -306,44 +337,108 @@ class _AgentThreadState extends State<AgentThread> {
           ),
         ),
     ];
+    Widget turnAt(int index) {
+      final turn = d.thread[index];
+      final view = turnView(turn, index == d.thread.length - 1);
+      final nav = _navigation;
+      return Padding(
+        key: ValueKey(turn.id),
+        padding: EdgeInsets.only(top: index == split ? 0 : 14),
+        child: nav == null
+            ? view
+            : KeyedSubtree(
+                key: nav.turns.putIfAbsent(turn.id, GlobalKey.new),
+                child: view,
+              ),
+      );
+    }
+
     return Stack(
       children: [
         Positioned.fill(
-          child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: _onMetrics,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _onScroll,
-              child: SelectionArea(
-                child: AgentAppearScope(
-                  armed: _armed,
-                  child: ListView.builder(
-                    key: const Key('agent-thread'),
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
-                    itemCount: d.thread.length + tail.length,
-                    itemBuilder: (_, i) {
-                      final Widget child;
-                      if (i < d.thread.length) {
-                        final turn = d.thread[i];
-                        final view = turnView(turn, i == d.thread.length - 1);
-                        final nav = _navigation;
-                        child = nav == null
-                            ? view
-                            : KeyedSubtree(
-                                key: nav.turns.putIfAbsent(
-                                  turn.id,
-                                  GlobalKey.new,
-                                ),
-                                child: view,
-                              );
-                      } else {
-                        child = tail[i - d.thread.length];
-                      }
-                      return Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
-                        child: child,
-                      );
-                    },
+          child: Listener(
+            onPointerSignal: (event) {
+              if (event is PointerScrollEvent &&
+                  event.scrollDelta.dy < 0 &&
+                  _scroll.hasClients &&
+                  _scroll.position.extentBefore == 0) {
+                _loadAtHistoryEdge();
+              }
+            },
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onMetrics,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: SelectionArea(
+                  child: AgentAppearScope(
+                    armed: _armed,
+                    following: _follow,
+                    child: CustomScrollView(
+                      key: const Key('agent-thread'),
+                      controller: _scroll,
+                      center: _center,
+                      slivers: [
+                        if (d.hasEarlierHistory)
+                          SliverToBoxAdapter(
+                            child: Center(
+                              child: AgentEarlierHistoryButton(
+                                loading: d.loadingEarlierHistory,
+                                onPressed:
+                                    s.actions.onLoadEarlierHistory == null
+                                    ? null
+                                    : () => s.run(
+                                        s.actions.onLoadEarlierHistory!,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        // Grow backwards before the original first turn. Its
+                        // coordinate stays fixed when an older page is inserted.
+                        if (split > 0)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                            sliver: SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (_, i) => turnAt(split - 1 - i),
+                                childCount: split,
+                                findChildIndexCallback: (key) {
+                                  final i = indexes[(key as ValueKey).value];
+                                  return i != null && i < split
+                                      ? split - 1 - i
+                                      : null;
+                                },
+                              ),
+                            ),
+                          ),
+                        SliverPadding(
+                          key: _center,
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (_, i) {
+                                final index = split + i;
+                                if (index < d.thread.length) {
+                                  return turnAt(index);
+                                }
+                                return Padding(
+                                  padding: EdgeInsets.only(
+                                    top: i == 0 ? 0 : 14,
+                                  ),
+                                  child: tail[index - d.thread.length],
+                                );
+                              },
+                              childCount: d.thread.length - split + tail.length,
+                              findChildIndexCallback: (key) {
+                                final i = indexes[(key as ValueKey).value];
+                                return i != null && i >= split
+                                    ? i - split
+                                    : null;
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1578,12 +1673,20 @@ class _ProcessState extends State<_Process> {
   var _all = false;
   final _detail = <String>{};
   final _allGallerySteps = <String>{};
+  bool? _foldable;
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final following = AgentAppearScope.followsLatest(context);
+    // Finishing a run may make the live timeline foldable. Leave its height
+    // alone while the reader is away from the latest content.
+    if (_foldable == null || following || !widget.foldable) {
+      _foldable = widget.foldable;
+    }
+    final foldable = _foldable!;
     final Widget content;
-    if (!widget.foldable) {
+    if (!foldable) {
       content = _timeline(context, all: _all);
     } else {
       content = Column(
@@ -1624,7 +1727,7 @@ class _ProcessState extends State<_Process> {
             ?current,
           ],
         ),
-        child: KeyedSubtree(key: ValueKey(widget.foldable), child: content),
+        child: KeyedSubtree(key: ValueKey(foldable), child: content),
       ),
     );
   }

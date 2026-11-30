@@ -9,6 +9,7 @@ import '../kit/ui_keycap.dart';
 import '../kit/ui_text.dart';
 import 'agent_contract.dart';
 import 'agent_glyphs.dart';
+import 'agent_parts.dart';
 import 'agent_thread_navigation.dart';
 
 /// 对话历史飞出栏（原型 `.devin/mockups/fix-batch-1024` 场景 agent，`.hist`）：
@@ -21,12 +22,16 @@ class AgentHistory extends StatefulWidget {
     required this.navigation,
     required this.onJump,
     required this.onClose,
+    this.onLoadEarlier,
+    this.loadingEarlier = false,
     this.edge = AxisDirection.left,
   });
   final List<AgentHistoryEntry> entries;
   final AgentThreadNavigation navigation;
   final ValueChanged<AgentHistoryEntry> onJump;
   final VoidCallback onClose;
+  final VoidCallback? onLoadEarlier;
+  final bool loadingEarlier;
 
   /// 朝外（背离 Agent 面板）的那一侧：画分隔线、阴影投向这边。栏在面板左边 = left。
   final AxisDirection edge;
@@ -73,6 +78,14 @@ class _AgentHistoryState extends State<AgentHistory> {
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entries.firstOrNull?.id != widget.entries.firstOrNull?.id) {
+      _index = -1;
+    }
   }
 
   void _move(List<AgentHistoryEntry> entries, int delta) {
@@ -256,6 +269,11 @@ class _AgentHistoryState extends State<AgentHistory> {
                   ),
                 ),
               ),
+              if (widget.onLoadEarlier != null)
+                AgentEarlierHistoryButton(
+                  loading: widget.loadingEarlier,
+                  onPressed: widget.onLoadEarlier,
+                ),
               // `.hl`
               Expanded(
                 child: entries.isEmpty

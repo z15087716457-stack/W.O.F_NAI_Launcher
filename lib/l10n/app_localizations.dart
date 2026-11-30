@@ -34151,6 +34151,12 @@ abstract class AppLocalizations {
   /// **'Conversation history'**
   String get ag_historyTitle;
 
+  /// No description provided for @ag_loadEarlierHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Load earlier history'**
+  String get ag_loadEarlierHistory;
+
   /// No description provided for @ag_historySearch.
   ///
   /// In en, this message translates to:

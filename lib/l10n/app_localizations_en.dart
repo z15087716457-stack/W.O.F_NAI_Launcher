@@ -19722,6 +19722,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ag_historyTitle => 'Conversation history';
 
   @override
+  String get ag_loadEarlierHistory => 'Load earlier history';
+
+  @override
   String get ag_historySearch => 'Search messages and cards…';
 
   @override

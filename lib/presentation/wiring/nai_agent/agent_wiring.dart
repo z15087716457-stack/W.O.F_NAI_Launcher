@@ -883,7 +883,12 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         enterSends: c.settings.enterToSend,
       ),
       thread: mapping?.turns ?? [],
-      history: agentHistoryEntries(mapping?.turns ?? []),
+      history: agentHistoryEntries(
+        mapping?.turns ?? [],
+        userOffset: r?.historyUserOffset ?? 0,
+      ),
+      hasEarlierHistory: r?.historyCursor != null,
+      loadingEarlierHistory: r?.loadingEarlierHistory ?? false,
       shelf: mapping?.shelf ?? const AgentShelfData(),
       memory: AgentMemoryData(
         globalInstructions: c.settings.globalInstructions,
@@ -904,7 +909,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         userMessages: agentInt(r?.stats['userMessages']),
         assistantMessages: agentInt(r?.stats['assistantMessages']),
         toolCalls: agentInt(r?.stats['toolCalls']),
-        anlas: mapping?.estimatedAnlas,
+        anlas: r?.historyCursor == null ? mapping?.estimatedAnlas : null,
         cacheWarming: AgentCacheWarmingData.fromJson(r?.cacheWarming ?? {}),
       ),
       models: [
@@ -1127,6 +1132,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         }
       },
       onCompact: () => _run(() => c.compact()),
+      onLoadEarlierHistory: r == null
+          ? null
+          : () => _run(() => c.loadEarlierHistory(r)),
       onExport: _export,
       onOpenSettings: _settings,
       onOpenSettingAt: (section, anchor) => context.go(

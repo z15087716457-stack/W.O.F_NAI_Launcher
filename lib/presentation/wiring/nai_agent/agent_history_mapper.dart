@@ -1,11 +1,14 @@
 import '../../../core/utils/localization_extension.dart';
 import '../../ui/agent/agent_contract.dart';
 
-/// The thread already includes the full current branch and its compaction markers.
-List<AgentHistoryEntry> agentHistoryEntries(List<AgentTurn> turns) {
+/// The loaded part of the current branch, including its compaction markers.
+List<AgentHistoryEntry> agentHistoryEntries(
+  List<AgentTurn> turns, {
+  int userOffset = 0,
+}) {
   final l = currentL10n;
   final entries = <AgentHistoryEntry>[];
-  var number = 0;
+  var number = userOffset;
   for (final t in turns) {
     void add(
       AgentHistoryKind kind,

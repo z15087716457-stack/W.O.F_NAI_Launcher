@@ -1149,7 +1149,7 @@ void main() {
                 find.byKey(const Key('agent-ps-position-preview')),
               );
               await tester.pumpAndSettle();
-              final thread = tester.widget<ListView>(
+              final thread = tester.widget<ScrollView>(
                 find.byKey(const Key('agent-thread')),
               );
               thread.controller!.jumpTo(0);

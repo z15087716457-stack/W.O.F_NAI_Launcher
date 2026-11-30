@@ -525,7 +525,7 @@ void main() {
         ),
       );
       await _frames(t, 12);
-      final list = t.widget<ListView>(find.byKey(const Key('agent-thread')));
+      final list = t.widget<ScrollView>(find.byKey(const Key('agent-thread')));
       list.controller!.jumpTo(0);
       await _frames(t, 12);
       await _capture(t, 'answered-${dark ? 'dark' : 'light'}');

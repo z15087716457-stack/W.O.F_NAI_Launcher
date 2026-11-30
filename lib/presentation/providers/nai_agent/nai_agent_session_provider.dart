@@ -147,6 +147,7 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
       sessionDirectory: sessionDirectory,
       sessionFile: sessionFile,
       sessionName: sessionName,
+      pagedHistory: true,
       extensionPaths: extensionPaths ?? const [],
       mcp: mcp ?? const {},
       skills: skills ?? const {},

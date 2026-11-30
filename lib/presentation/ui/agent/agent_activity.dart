@@ -408,16 +408,25 @@ class AgentAppearScope extends InheritedWidget {
   const AgentAppearScope({
     super.key,
     required this.armed,
+    this.following = true,
     required super.child,
   });
   final bool armed;
+  final bool following;
+
+  static bool followsLatest(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<AgentAppearScope>()
+          ?.following ??
+      true;
 
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AgentAppearScope>()?.armed ??
       true;
 
   @override
-  bool updateShouldNotify(AgentAppearScope old) => old.armed != armed;
+  bool updateShouldNotify(AgentAppearScope old) =>
+      old.armed != armed || old.following != following;
 }
 
 /// 新出现的内容：约 0.26 秒淡入、轻轻上浮，高度从 0 展开（下面的内容顺着让位）。

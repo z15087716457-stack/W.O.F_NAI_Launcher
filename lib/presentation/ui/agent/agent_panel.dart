@@ -166,6 +166,12 @@ class _AgentPanelState extends State<AgentPanel> {
         navigation: _navigation,
         onClose: _closeHistory,
         onJump: (entry) => unawaited(_jumpHistory(entry)),
+        loadingEarlier: widget.data.loadingEarlierHistory,
+        onLoadEarlier:
+            widget.data.hasEarlierHistory &&
+                widget.actions.onLoadEarlierHistory != null
+            ? () => _run(widget.actions.onLoadEarlierHistory!)
+            : null,
       ),
     );
   }

@@ -62,12 +62,15 @@ class AgentChatRuntime {
   StreamSubscription<Map<String, dynamic>>? subscription;
   List<Map<String, dynamic>> messages = [], queue = [];
   List<Map<String, dynamic>> historyMessages = [];
+  int historyOffset = 0, historyUserOffset = 0;
+  String? historyCursor;
+  bool loadingEarlierHistory = false;
 
   // Tool calls can finish in the same millisecond.
   static Object _messageKey(Map<String, dynamic> message) =>
       (message['role'], message['timestamp'], message['toolCallId']);
 
-  /// Full current-branch display, with live updates replacing persisted copies.
+  /// Loaded current-branch display, with live updates replacing persisted copies.
   /// This never changes the compacted messages sent to Pi/model providers.
   List<Map<String, dynamic>> get displayMessages {
     if (external case final value?) {
@@ -438,6 +441,41 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadEarlierHistory(AgentChatRuntime runtime) async {
+    final cursor = runtime.historyCursor;
+    if (!identical(runtime, selected) ||
+        cursor == null ||
+        runtime.loadingEarlierHistory) {
+      return;
+    }
+    runtime.loadingEarlierHistory = true;
+    _notify();
+    try {
+      final client = runtime.client;
+      if (client == null || client.isClosed) await _ensureClient(runtime);
+      final active = runtime.client!;
+      if (_disposed || runtime.historyCursor != cursor) return;
+      final page = await active.historyPage(cursor);
+      if (_disposed ||
+          !identical(runtime, selected) ||
+          !identical(runtime.client, active) ||
+          runtime.historyCursor != cursor) {
+        return;
+      }
+      runtime.historyMessages = [
+        ..._maps(page['historyMessages']),
+        ...runtime.historyMessages,
+      ];
+      runtime.entries = [..._maps(page['entries']), ...runtime.entries];
+      runtime.historyOffset = page['historyOffset'] as int;
+      runtime.historyUserOffset = page['historyUserOffset'] as int;
+      runtime.historyCursor = page['historyCursor'] as String?;
+    } finally {
+      runtime.loadingEarlierHistory = false;
+      _notify();
+    }
+  }
+
   Future<void> initialize({
     bool restoreHistory = true,
     bool connectMcp = true,
@@ -502,6 +540,8 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       await _disconnectHost(runtime);
       runtime.messages = [];
       runtime.historyMessages = [];
+      runtime.historyOffset = runtime.historyUserOffset = 0;
+      runtime.historyCursor = null;
       runtime.runLimitHit = null;
       runtime.tools.clear();
     }
@@ -1710,7 +1750,11 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
           return false;
         }
         final navigation = await client.navigate(resendEntryId);
-        _applyState(runtime, navigation);
+        _applyState(
+          runtime,
+          navigation,
+          resetHistory: navigation['cancelled'] != true,
+        );
         if (navigation['cancelled'] == true) return false;
       }
       if (fromComposer &&
@@ -2204,21 +2248,44 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime.context = Map<String, dynamic>.from(value['context'] as Map? ?? {});
   }
 
-  void _applyState(AgentChatRuntime runtime, Map<String, dynamic> value) {
+  void _applyState(
+    AgentChatRuntime runtime,
+    Map<String, dynamic> value, {
+    bool resetHistory = false,
+  }) {
     runtime.commands = _maps(value['commands']);
     runtime.mcpStatus = value['mcpStatus'] as String? ?? runtime.mcpStatus;
     runtime.uiRevision++;
     runtime.messages = _maps(value['messages']);
-    runtime.historyMessages = _maps(value['historyMessages']);
-    final lastAssistant = runtime.messages
-        .where((m) => m['role'] == 'assistant')
-        .lastOrNull;
+    final historyOffset = value['historyOffset'] as int? ?? 0;
+    final prefix = historyOffset - runtime.historyOffset;
+    // A fresh tail can advance past older pages the sidebar has already read.
+    final keepPrefix =
+        !resetHistory && prefix > 0 && prefix <= runtime.historyMessages.length;
+    runtime.historyMessages = [
+      if (keepPrefix) ...runtime.historyMessages.take(prefix),
+      ..._maps(value['historyMessages']),
+    ];
+    runtime.entries = [
+      if (keepPrefix)
+        ...runtime.entries.takeWhile(
+          (e) => (e['historyIndex'] as int) < historyOffset,
+        ),
+      ..._maps(value['entries']),
+    ];
+    if (!keepPrefix) {
+      runtime.historyOffset = historyOffset;
+      runtime.historyUserOffset = value['historyUserOffset'] as int? ?? 0;
+      runtime.historyCursor = value['historyCursor'] as String?;
+    }
+    final lastAssistant = value.containsKey('historyOffset')
+        ? value['lastAssistantError'] as Map<String, dynamic>?
+        : runtime.messages.where((m) => m['role'] == 'assistant').lastOrNull;
     if (lastAssistant?['stopReason'] == 'error') {
       _applyAssistantError(runtime, lastAssistant!);
     }
     if (!runtime._resending) runtime.queue = _maps(value['queue']);
     _applyUsage(runtime, value);
-    runtime.entries = _maps(value['entries']);
     runtime.userEntries = _maps(value['userMessages']);
     if (runtime._resending) return;
     final pendingIds = runtime.queue.map((item) => item['queueId']).toSet();

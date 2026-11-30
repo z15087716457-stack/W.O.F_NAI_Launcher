@@ -373,6 +373,13 @@ class _AgentShelfState extends State<AgentShelf> {
     final shelf = s.data.shelf;
     final c = context.ui;
     final l = context.l10n;
+    final load = s.actions.onLoadEarlierHistory;
+    final earlier = s.data.hasEarlierHistory && load != null
+        ? AgentEarlierHistoryButton(
+            loading: s.data.loadingEarlierHistory,
+            onPressed: () => s.run(load),
+          )
+        : null;
     if (shelf.count == 0) {
       return Center(
         key: const Key('agent-shelf-empty'),
@@ -383,15 +390,19 @@ class _AgentShelfState extends State<AgentShelf> {
             spacing: 8,
             children: [
               AgentIcon(AgentGlyphs.image, size: 22, color: c.faint),
-              Text(
-                l.ag_shelfEmpty,
-                style: UiText.sans(13, weight: FontWeight.w500, color: c.ink),
-              ),
-              Text(
-                l.ag_shelfEmptyHint,
-                textAlign: TextAlign.center,
-                style: UiText.sans(12, color: c.muted),
-              ),
+              if (earlier != null)
+                earlier
+              else ...[
+                Text(
+                  l.ag_shelfEmpty,
+                  style: UiText.sans(13, weight: FontWeight.w500, color: c.ink),
+                ),
+                Text(
+                  l.ag_shelfEmptyHint,
+                  textAlign: TextAlign.center,
+                  style: UiText.sans(12, color: c.muted),
+                ),
+              ],
             ],
           ),
         ),
@@ -502,6 +513,7 @@ class _AgentShelfState extends State<AgentShelf> {
               child: _FileRow(file: f),
             ),
         ],
+        if (earlier != null) Center(child: earlier),
       ],
     );
   }

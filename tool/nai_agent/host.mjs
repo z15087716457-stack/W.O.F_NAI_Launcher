@@ -14,6 +14,7 @@ let session, workspaceId, redact = value => value, closing = false;
 let initializing = false, suggestions;
 let extensionsReady = Promise.resolve(), stopEpoch = 0;
 let created, requestCount = 0, requestLimit = 32, permitSequence = 0;
+let pagedHistory = false, lastSnapshotTurn;
 const pending = new Map();
 const permits = new Map();
 let queued = [], activePromptId;
@@ -104,15 +105,61 @@ function usage() {
   return { cacheWarming: created.cacheWarming?.status ?? { mode: session.settingsManager.getCacheWarmingMode(), ...session.cacheWarmingStatus },
     stats: session.getSessionStats(), context: context ? { ...context, windowKnown: created.contextWindowKnown } : null };
 }
-function state() {
+function transcript() {
+  return created.manager.getBranch().filter(entry => entry.type === 'message' || entry.type === 'compaction');
+}
+function turnPageStart(rows, end) {
+  let users = 0, start = 0;
+  for (let i = end - 1; i >= 0; i--) {
+    if (rows[i].message?.role !== 'user') continue;
+    if (users === 24) return start;
+    start = i;
+    users++;
+  }
+  return 0;
+}
+function historyPage(rows, start, end = rows.length) {
+  const page = rows.slice(start, end);
+  return {
+    historyOffset: start,
+    historyUserOffset: rows.slice(0, start).filter(entry => entry.message?.role === 'user').length,
+    historyCursor: start > 0 ? rows[start].id : null,
+    historyMessages: page.map(entry => entry.type === 'message' ? entry.message
+      : { role: 'compactionSummary', summary: entry.summary, tokensBefore: entry.tokensBefore, timestamp: Date.parse(entry.timestamp) }),
+    entries: page.flatMap((entry, i) => entry.type === 'message'
+      ? [{ id: entry.id, parentId: entry.parentId, role: entry.message.role, timestamp: entry.message.timestamp, historyIndex: start + i }] : []),
+  };
+}
+const messageKey = message => JSON.stringify([message.role, message.timestamp, message.toolCallId]);
+function state(advanceHistory = false) {
+  if (pagedHistory) {
+    const rows = transcript();
+    const recent = turnPageStart(rows, rows.length);
+    const overlap = rows.findIndex(entry => entry.id === lastSnapshotTurn);
+    // Keep a common turn if a single run appended more than one page.
+    const start = overlap < 0 ? recent : Math.min(recent, overlap);
+    if (advanceHistory) lastSnapshotTurn = rows.findLast(entry => entry.message?.role === 'user')?.id;
+    const lastAssistant = session.messages.findLast(message => message.role === 'assistant');
+    // Pi keeps its own compacted context. Only send messages absent from the
+    // persisted transcript (such as an in-flight reply or an injected message).
+    const saved = new Set(rows.flatMap(entry => entry.message ? [messageKey(entry.message)] : []));
+    return { ...historyPage(rows, start),
+      messages: session.messages.filter(message => !saved.has(messageKey(message)) && message.role !== 'compactionSummary'),
+      lastAssistantError: lastAssistant?.stopReason === 'error'
+        ? { stopReason: 'error', errorMessage: lastAssistant.errorMessage } : null,
+      ...sessionState() };
+  }
   const branch = created.manager.getBranch();
-  return { messages: session.messages, sessionFile: session.sessionFile,
+  return { messages: session.messages,
     historyMessages: branch.flatMap(entry => entry.type === 'message'
       ? [entry.message] : entry.type === 'compaction'
         ? [{role:'compactionSummary', summary:entry.summary, tokensBefore:entry.tokensBefore, timestamp:Date.parse(entry.timestamp)}] : []),
     entries: branch.filter(entry => entry.type === 'message')
       .map(entry => ({ id: entry.id, parentId: entry.parentId, role: entry.message.role, timestamp: entry.message.timestamp })),
-    userMessages: session.getUserMessagesForForking(), queue: queueState(),
+    userMessages: session.getUserMessagesForForking(), ...sessionState() };
+}
+function sessionState() {
+  return { sessionFile: session.sessionFile, queue: queueState(),
     streaming: session.isStreaming, permissionMode: created.getPermissionMode(), ...usage(),
     extensions: created.extensions, skills: created.skills, commands: created.commands ?? [], mcpStatus };
 }
@@ -142,6 +189,7 @@ async function handle(message) {
     if (session || initializing || !message.workspaceId) throw new Error('Invalid initialization');
     initializing = true;
     workspaceId = message.workspaceId;
+    pagedHistory = message.pagedHistory === true && message.sessionKind !== 'translation';
     redact = mcpRedactor(message.config, message.mcp);
     requestLimit = Math.max(1, Math.min(200, message.config.maxRequestsPerRun ?? 32));
     const create = message.sessionKind === 'translation' ? createTranslationSession : createStudioSession;
@@ -184,7 +232,7 @@ async function handle(message) {
           if (!closing) send({ type: 'usage', ...usage() });
         });
     });
-    send({ type: 'ready', id, model: publicModel(message.config), ...state() });
+    send({ type: 'ready', id, model: publicModel(message.config), ...state(true) });
     extensionsReady = created.bind();
     void extensionsReady.catch(error => send({ type: 'extension_error', message: error.message }));
     return;
@@ -264,11 +312,18 @@ async function handle(message) {
         streamingBehavior: message.behavior === 'steer' ? 'steer' : 'followUp',
         expandPromptTemplates: true,
       });
-      send({ type: 'response', id, ...state() });
+      send({ type: 'response', id, ...state(true) });
       break;
     }
     case 'commands': send({ type: 'response', id, commands: created.commands ?? [] }); break;
     case 'state': send({ type: 'response', id, ...state() }); break;
+    case 'history_page': {
+      const rows = transcript();
+      const end = rows.findIndex(entry => entry.id === message.before);
+      if (end <= 0) throw new Error('History page is no longer on the current branch');
+      send({ type: 'response', id, ...historyPage(rows, turnPageStart(rows, end), end) });
+      break;
+    }
     case 'session_list': {
       const sessions = await SessionManager.list(created.manager.getCwd(), created.sessionDirectory);
       send({ type: 'response', id, sessions: sessions.map(({ allMessagesText, ...item }) => item) });
@@ -313,7 +368,8 @@ async function handle(message) {
         navigation.editorText = typeof entry.message.content === 'string' ? entry.message.content
           : entry.message.content.filter(part => part.type === 'text').map(part => part.text).join('');
       }
-      send({ type: 'response', id, ...navigation, editorImages, ...state() });
+      if (!navigation.cancelled) lastSnapshotTurn = undefined;
+      send({ type: 'response', id, ...navigation, editorImages, ...state(true) });
       break; }
     case 'compact':
       suggestions?.invalidate();

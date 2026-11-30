@@ -10783,6 +10783,7 @@
   "ag_answeredTitle": "向你提问 · 已回答",
   "ag_historyButton": "历史",
   "ag_historyTitle": "对话历史",
+  "ag_loadEarlierHistory": "加载更早记录",
   "ag_historySearch": "搜索发言和卡片…",
   "ag_historyAll": "全部",
   "ag_historyMine": "我的发言",

@@ -18822,6 +18822,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_historyTitle => '对话历史';
 
   @override
+  String get ag_loadEarlierHistory => '加载更早记录';
+
+  @override
   String get ag_historySearch => '搜索发言和卡片…';
 
   @override
@@ -38493,6 +38496,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get ag_historyTitle => '對話歷史';
+
+  @override
+  String get ag_loadEarlierHistory => '載入更早記錄';
 
   @override
   String get ag_historySearch => '搜尋發言和卡片…';

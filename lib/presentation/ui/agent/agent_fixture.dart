@@ -614,6 +614,7 @@ abstract final class AgentFixture {
   /// 不做事的回调（预览 / 测试里再按需覆盖）。
   static AgentActions actions({
     VoidCallback? onClose,
+    Future<bool> Function()? onLoadEarlierHistory,
     void Function(String name, [Object? arg])? record,
   }) {
     Future<bool> ok(String name, [Object? arg]) async {
@@ -624,6 +625,7 @@ abstract final class AgentFixture {
     void note(String name, [Object? arg]) => record?.call(name, arg);
     return AgentActions(
       onClose: onClose ?? () => note('close'),
+      onLoadEarlierHistory: onLoadEarlierHistory,
       onNewChat: () => ok('newChat'),
       onSelectChat: (id) => ok('selectChat', id),
       onRenameChat: (id, t) => ok('renameChat', (id, t)),

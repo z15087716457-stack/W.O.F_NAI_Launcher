@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +18,13 @@ AgentTurn _turn(int i, {int lines = 1}) => AgentTurn(
   ),
 );
 
-AgentViewData _view(List<AgentTurn> thread, int revision, {String text = ''}) {
+AgentViewData _view(
+  List<AgentTurn> thread,
+  int revision, {
+  String text = '',
+  bool hasEarlierHistory = false,
+  AgentRunStatus status = AgentRunStatus.idle,
+}) {
   final d = AgentFixture.view(AgentScene.chat);
   return AgentViewData(
     now: d.now,
@@ -31,6 +38,8 @@ AgentViewData _view(List<AgentTurn> thread, int revision, {String text = ''}) {
       pending: const [],
     ),
     thread: thread,
+    hasEarlierHistory: hasEarlierHistory,
+    status: status,
     shelf: d.shelf,
     memory: d.memory,
     usage: d.usage,
@@ -43,7 +52,11 @@ AgentViewData _view(List<AgentTurn> thread, int revision, {String text = ''}) {
   );
 }
 
-Future<void> _pump(WidgetTester tester, AgentViewData data) async {
+Future<void> _pump(
+  WidgetTester tester,
+  AgentViewData data, {
+  Future<bool> Function()? onLoadEarlier,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(420, 700);
   addTearDown(tester.view.resetPhysicalSize);
@@ -58,7 +71,7 @@ Future<void> _pump(WidgetTester tester, AgentViewData data) async {
         body: WindowChromeScope(
           child: AgentPanel(
             data: data,
-            actions: AgentFixture.actions(),
+            actions: AgentFixture.actions(onLoadEarlierHistory: onLoadEarlier),
             initialTab: AgentTab.chat,
           ),
         ),
@@ -81,6 +94,122 @@ ScrollPosition _position(WidgetTester tester) => tester
     .position;
 
 void main() {
+  testWidgets('scrolling up loads a page without moving the reading anchor', (
+    tester,
+  ) async {
+    final recent = [for (var i = 48; i < 72; i++) _turn(i, lines: 3)];
+    var requested = 0;
+    Future<bool> load() async {
+      requested++;
+      return true;
+    }
+
+    await _pump(
+      tester,
+      _view(recent, 1, hasEarlierHistory: true),
+      onLoadEarlier: load,
+    );
+    final thread = find.byKey(const Key('agent-thread'));
+    _position(tester).jumpTo(_position(tester).minScrollExtent + 90);
+    await tester.pump();
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(thread),
+        scrollDelta: const Offset(0, -80),
+      ),
+    );
+    await tester.pump();
+    expect(requested, 1);
+    final anchor = find.text('Q48');
+    final before = tester.getTopLeft(anchor);
+    final held = _position(tester).pixels;
+    final loaded = [
+      for (var i = 24; i < 48; i++) _turn(i, lines: i % 5 + 1),
+      ...recent,
+    ];
+    await _pump(
+      tester,
+      _view(loaded, 1, hasEarlierHistory: true),
+      onLoadEarlier: load,
+    );
+    expect(_position(tester).pixels, held);
+    expect(tester.getTopLeft(anchor), before);
+    expect(_position(tester).minScrollExtent, lessThan(held - 500));
+    await tester.tap(find.byKey(const Key('agent-history-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('agent-history')),
+        matching: find.text('加载更早记录'),
+      ),
+    );
+    await tester.pump();
+    expect(requested, 2);
+    await _pump(
+      tester,
+      _view([
+        for (var i = 0; i < 24; i++) _turn(i, lines: i % 4 + 1),
+        ...loaded,
+      ], 1),
+    );
+    expect(_position(tester).pixels, held);
+    expect(tester.getTopLeft(anchor), before);
+    expect(find.text('加载更早记录'), findsNothing);
+  });
+
+  testWidgets(
+    'finishing a long run keeps the viewport while reading above the bottom',
+    (tester) async {
+      final earlier = [for (var i = 0; i < 7; i++) _turn(i, lines: 7)];
+      AgentTurn last({required bool live}) => AgentTurn(
+        id: 't7',
+        user: AgentUserMessage(text: 'running question', at: DateTime(2026)),
+        reply: AgentReply(
+          live: live,
+          canRegenerate: !live,
+          blocks: [
+            AgentStepsBlock([
+              for (var i = 0; i < 20; i++)
+                AgentStep(
+                  id: 'step$i',
+                  tool: 'write',
+                  status: AgentStepStatus.done,
+                ),
+            ]),
+          ],
+        ),
+      );
+      await _pump(
+        tester,
+        _view(
+          [...earlier, last(live: true)],
+          1,
+          status: AgentRunStatus.working,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final more = find.byKey(const Key('agent-steps-more'));
+      await tester.ensureVisible(more);
+      await tester.pump();
+      expect(more.hitTestable(), findsOneWidget);
+      await tester.tap(more);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(more, findsNothing);
+      _position(tester).jumpTo(_position(tester).maxScrollExtent - 80);
+      await tester.pump();
+      final held = _position(tester).pixels;
+      expect(find.byKey(const Key('agent-jump-latest')), findsOneWidget);
+      await _pump(tester, _view([...earlier, last(live: false)], 2));
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, held);
+      expect(find.byKey(const Key('agent-fold-0')), findsNothing);
+      await tester.tap(find.byKey(const Key('agent-jump-latest')));
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+      expect(find.byKey(const Key('agent-fold-0')), findsOneWidget);
+    },
+  );
+
   testWidgets('first message sits at the top, not the bottom', (tester) async {
     await _pump(tester, _view([_turn(1)], 1));
     final list = tester.getRect(find.byKey(const Key('agent-thread')));

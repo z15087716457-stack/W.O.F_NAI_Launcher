@@ -10783,6 +10783,7 @@
   "ag_answeredTitle": "사용자에게 질문 · 답변 완료",
   "ag_historyButton": "기록",
   "ag_historyTitle": "대화 기록",
+  "ag_loadEarlierHistory": "이전 기록 불러오기",
   "ag_historySearch": "메시지 및 카드 검색…",
   "ag_historyAll": "전체",
   "ag_historyMine": "내 메시지",

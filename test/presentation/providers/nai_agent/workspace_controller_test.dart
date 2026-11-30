@@ -108,6 +108,7 @@ void main() {
             sessionDirectory: workspace.sessions,
             sessionFile: resume,
             sessionName: chat.title,
+            pagedHistory: true,
             systemPrompt: prompt,
             visionAccess: visionAccess,
             extensionPaths: settings.enabledExtensionPaths,
@@ -274,7 +275,10 @@ createInterface({input:process.stdin}).on('line', line=>{
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       expect(c.selected!.suggestion, '完成');
-      expect(c.selected!.messages.where((m) => m['role'] == 'user').length, 1);
+      expect(
+        c.selected!.displayMessages.where((m) => m['role'] == 'user').length,
+        1,
+      );
       await c.acceptSuggestion();
       expect(c.selected!.composer.text, '完成');
       expect(c.selected!.suggestion, isNull);
@@ -310,7 +314,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       await run;
       await c.updateSettings({'cacheWarming': 'off'});
       expect(requests.length, 1);
-      expect(c.selected!.messages.where((m) => m['role'] == 'user').length, 1);
+      expect(
+        c.selected!.displayMessages.where((m) => m['role'] == 'user').length,
+        1,
+      );
     },
   );
 
@@ -337,7 +344,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(runtime.cacheWarming['decision'], isNull);
       expect(runtime.usageRevision, greaterThan(revision));
       expect((runtime.stats['tokens'] as Map)['input'], 32);
-      expect(runtime.messages.where((m) => m['role'] == 'assistant').length, 1);
+      expect(
+        runtime.displayMessages.where((m) => m['role'] == 'assistant').length,
+        1,
+      );
       await c.updateSettings({'cacheWarming': 'off'});
       expect(runtime.cacheWarming['state'], 'inactive');
     },
@@ -356,7 +366,9 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(calls, 1);
       expect(runtime.runLimitHit, 1);
       expect(runtime.error, isNull);
-      final error = runtime.messages.lastWhere((m) => m['role'] == 'assistant');
+      final error = runtime.displayMessages.lastWhere(
+        (m) => m['role'] == 'assistant',
+      );
       expect(error['stopReason'], 'error');
       expect(error['errorMessage'], contains('Run request limit reached'));
       final raw = utf8.decode(await c.exportSession(runtime));
@@ -375,7 +387,7 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(reopened.selected!.runLimitHit, isNull);
       expect(reopened.selected!.error, isNull);
       expect(reopened.selected!.composer.text, 'keep this draft');
-      final user = reopened.selected!.messages.lastWhere(
+      final user = reopened.selected!.displayMessages.lastWhere(
         (m) => m['role'] == 'user',
       );
       expect((user['content'] as List).single['text'], 'Continue');
@@ -571,7 +583,9 @@ createInterface({input:process.stdin}).on('line', line=>{
       await c.undoDeleteChat(trash);
       expect(c.selected!.chat.id, second.chat.id);
       expect(
-        c.selected!.messages.where((message) => message['role'] == 'user'),
+        c.selected!.displayMessages.where(
+          (message) => message['role'] == 'user',
+        ),
         hasLength(1),
       );
       expect(
@@ -745,7 +759,9 @@ createInterface({input:process.stdin}).on('line', line=>{
         jsonEncode(requests.single['messages']),
         isNot(contains('image_url')),
       );
-      final user = runtime.messages.singleWhere((m) => m['role'] == 'user');
+      final user = runtime.displayMessages.singleWhere(
+        (m) => m['role'] == 'user',
+      );
       expect(
         (user['content'] as List).where((p) => p['type'] == 'image'),
         isEmpty,
@@ -1148,7 +1164,10 @@ createInterface({input:process.stdin}).on('line', line=>{
         expect(prompt, contains('PREFIX_IDENTITY'));
         expect(prompt, contains('SHARED_RULE'));
       }
-      expect(first.messages.where((m) => m['role'] == 'user'), hasLength(2));
+      expect(
+        first.displayMessages.where((m) => m['role'] == 'user'),
+        hasLength(2),
+      );
       await c.updateSettings({'globalInstructions': ''});
       final cleared = (await first.client!.getSystemPrompt())['text'] as String;
       expect(cleared, isNot(contains('SHARED_RULE')));
@@ -1159,7 +1178,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(reopened, isNot(contains('SHARED_RULE')));
       expect(reopened, contains('PREFIX_IDENTITY'));
       expect(reopened, contains('PROJECT_BASE'));
-      expect(second.messages.where((m) => m['role'] == 'user'), hasLength(2));
+      expect(
+        second.displayMessages.where((m) => m['role'] == 'user'),
+        hasLength(2),
+      );
       expect(calls, 4);
     },
   );
@@ -1202,7 +1224,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(first.chat.id, chatId);
       expect(first.chat.sessionFile, sessionFile);
       expect(await marker.readAsString(), 'started');
-      expect(first.messages.where((m) => m['role'] == 'user'), hasLength(2));
+      expect(
+        first.displayMessages.where((m) => m['role'] == 'user'),
+        hasLength(2),
+      );
       await c.createWorkspace('another');
       final other = c.selected!;
       final otherMarker = File(
@@ -1213,7 +1238,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       await c.send();
       expect(other.error, isNull);
       expect(await otherMarker.readAsString(), 'started');
-      expect(other.messages.where((m) => m['role'] == 'user'), hasLength(1));
+      expect(
+        other.displayMessages.where((m) => m['role'] == 'user'),
+        hasLength(1),
+      );
       expect(calls, 3);
     },
   );
@@ -1239,12 +1267,12 @@ createInterface({input:process.stdin}).on('line', line=>{
       c.selected!.chat = await c.store.saveDraftChat(c.selected!.chat);
       await c.saveComposer('第二个项目的草稿');
       expect(c.runningChats.single.chat.id, first.chat.id);
-      expect(c.selected!.messages, isEmpty);
+      expect(c.selected!.displayMessages, isEmpty);
       release.complete();
       await running;
       expect(c.selected!.composer.text, '第二个项目的草稿');
       expect(
-        first.messages.where((m) => m['role'] == 'assistant'),
+        first.displayMessages.where((m) => m['role'] == 'assistant'),
         hasLength(1),
       );
       await c.selectWorkspace(firstWorkspace);
@@ -1271,7 +1299,10 @@ createInterface({input:process.stdin}).on('line', line=>{
       expect(before.isClosed, true);
       expect(runtime.client, isNot(same(before)));
       expect(runtime.chat.sessionFile, sessionFile);
-      expect(runtime.messages.where((m) => m['role'] == 'user'), hasLength(2));
+      expect(
+        runtime.displayMessages.where((m) => m['role'] == 'user'),
+        hasLength(2),
+      );
       expect(runtime.error, isNull);
       final status = await runtime.client!.mcpCommand('status');
       expect(status['mcpStatus'], contains('disabled'));
@@ -1305,7 +1336,7 @@ createInterface({input:process.stdin}).on('line', line=>{
       await reopened.initialize();
       expect(calls, 1);
       expect(
-        reopened.selected!.messages.where((m) => m['role'] == 'user'),
+        reopened.selected!.displayMessages.where((m) => m['role'] == 'user'),
         hasLength(1),
       );
       expect(reopened.selected!.composer.text, '尚未发送');

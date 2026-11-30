@@ -201,7 +201,7 @@ List<int>? agentUserImagePartIndexes(
   if (message == null || keepImages.toSet().length != keepImages.length) {
     return null;
   }
-  final mi = runtime.displayMessages.indexOf(message);
+  final mi = runtime.historyOffset + runtime.displayMessages.indexOf(message);
   final ids = <String, int>{
     for (final (pi, part) in agentMaps(message['content']).indexed)
       if (part['type'] == 'image') '${runtime.chat.id}/turn/$mi/user/$pi': pi,
@@ -228,6 +228,7 @@ class AgentThreadMapper {
     promptSetView,
   }) {
     final messages = runtime.displayMessages;
+    final offset = runtime.historyOffset;
     final entryIds = runtime.userEntryIdsByTimestamp;
     final responding = runtime.running && !runtime.compacting;
     final opening = runtime.starting && !runtime.compacting;
@@ -493,7 +494,7 @@ class AgentThreadMapper {
       } else if (message['role'] == 'user') {
         flushTurn();
         userTimestamp = agentInt(message['timestamp']);
-        turnId = '${runtime.chat.id}/turn/$mi';
+        turnId = '${runtime.chat.id}/turn/${offset + mi}';
         final entryId = entryIds[message['timestamp']];
         final attachmentPaths = _attachmentPaths(message);
         var attachmentIndex = 0;
@@ -531,7 +532,7 @@ class AgentThreadMapper {
         if (usage['output'] is num) {
           outputTokens = (outputTokens ?? 0) + agentInt(usage['output'])!;
         }
-        if (turnId.isEmpty) turnId = '${runtime.chat.id}/turn/$mi';
+        if (turnId.isEmpty) turnId = '${runtime.chat.id}/turn/${offset + mi}';
         final at = message['timestamp'] is num
             ? DateTime.fromMillisecondsSinceEpoch(
                 (message['timestamp'] as num).toInt(),
@@ -571,7 +572,7 @@ class AgentThreadMapper {
             if (image != null) blocks.add(AgentImagesBlock(images: [image]));
           } else if (part['type'] == 'toolCall') {
             toolCalls++;
-            final id = part['id'] as String? ?? '$mi/$pi';
+            final id = part['id'] as String? ?? '${offset + mi}/$pi';
             final event = runtime.tools[id] ?? {};
             final value = agentMap(
               results[id] ?? event['result'] ?? event['partialResult'],

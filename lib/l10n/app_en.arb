@@ -10735,6 +10735,7 @@
   "ag_answeredTitle": "Asked you · Answered",
   "ag_historyButton": "History",
   "ag_historyTitle": "Conversation history",
+  "ag_loadEarlierHistory": "Load earlier history",
   "ag_historySearch": "Search messages and cards…",
   "ag_historyAll": "All",
   "ag_historyMine": "My messages",
