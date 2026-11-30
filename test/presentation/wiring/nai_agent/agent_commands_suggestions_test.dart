@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/nai_agent/pi_host_client.dart';
+import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_skills_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart' as view;
+import '../../providers/krita/agent_bridge_draft_test.dart' show EmptyBlocks;
 import 'agent_wiring_harness.dart';
 
 class _Client extends Mock implements PiHostClient {}
@@ -16,6 +22,9 @@ void main() {
   setUp(() async {
     h = AgentWiringHarness();
     await h.init(
+      overrides: [
+        promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
+      ],
       skills: const NaiAgentSkillInventory(
         [
           NaiAgentSkill(
@@ -33,6 +42,56 @@ void main() {
     c = h.c;
   });
   tearDown(() async => h.dispose());
+
+  testWidgets('draft card and mentions update without rebuilding the sidebar', (
+    tester,
+  ) async {
+    final hiveDirectory = await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp(
+        'agent-draft-ui-',
+      );
+      Hive.init(directory.path);
+      await Hive.openBox(StorageKeys.settingsBox);
+      return directory;
+    });
+    addTearDown(() async {
+      await Hive.close();
+      await hiveDirectory!.delete(recursive: true);
+    });
+    final params = h.container.read(generationParamsNotifierProvider.notifier);
+    params.updatePromptImmediately('first');
+    await h.pump(tester);
+    final panel = h.panel(tester);
+    expect(find.text('first'), findsOneWidget);
+
+    params.updatePromptImmediately('first, second');
+    await tester.pump();
+    expect(h.panel(tester), same(panel));
+    expect(find.text('first, second'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('agent-input')), '@');
+    await tester.pump();
+    final mention = find.byKey(const Key('agent-mention-draft/prompt'));
+    expect(mention, findsOneWidget);
+    final openPanel = h.panel(tester);
+    final previous = tester
+        .widgetList<Text>(
+          find.descendant(of: mention, matching: find.byType(Text)),
+        )
+        .map((text) => text.data)
+        .toList();
+    params.updatePromptImmediately('first, second, third');
+    await tester.pump();
+    expect(h.panel(tester), same(openPanel));
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(of: mention, matching: find.byType(Text)),
+          )
+          .map((text) => text.data),
+      isNot(previous),
+    );
+  });
 
   testWidgets('/compact clears the input and shows its own busy state', (
     tester,

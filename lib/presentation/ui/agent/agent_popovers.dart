@@ -1407,7 +1407,22 @@ class AgentMentionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = AgentScope.of(context).data;
+    final scope = AgentScope.composerOf(context);
+    final d = scope.data;
+    final draftMentions = scope.slots.draftMentions;
+    if (!slash && draftMentions != null) {
+      return draftMentions(
+        (draft) => _buildRows(context, d, [...draft, ...d.mentions]),
+      );
+    }
+    return _buildRows(context, d, d.mentions);
+  }
+
+  Widget _buildRows(
+    BuildContext context,
+    AgentViewData d,
+    List<AgentMention> mentions,
+  ) {
     final c = context.ui;
     final l = context.l10n;
     final rows = <Widget>[];
@@ -1435,7 +1450,7 @@ class AgentMentionPanel extends StatelessWidget {
       }
       if (list.isEmpty) rows.add(_empty(context));
     } else {
-      final list = filter(d.mentions, query, category, search: searchText);
+      final list = filter(mentions, query, category, search: searchText);
       var group = -1;
       for (final (i, m) in list.indexed) {
         final g = _group(m.kind);

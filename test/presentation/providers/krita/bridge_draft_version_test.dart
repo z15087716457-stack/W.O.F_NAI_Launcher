@@ -6,8 +6,11 @@ import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/constants/api_constants.dart';
+import 'package:nai_launcher/core/enums/precise_ref_type.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
+import 'package:nai_launcher/data/models/image/image_params.dart';
+import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/core/storage/pill_workspace_storage.dart';
@@ -20,6 +23,10 @@ import 'package:nai_launcher/presentation/providers/prompt_block_library_provide
 import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.dart';
 import 'agent_bridge_draft_test.dart'
     show MemoryCharacters, MemoryDraftSettings;
+
+class TestImageParams extends GenerationParamsNotifier {
+  void edit(ImageParams Function(ImageParams) update) => state = update(state);
+}
 
 class TestBlocks extends PromptBlockLibraryNotifier {
   @override
@@ -103,6 +110,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
+        generationParamsNotifierProvider.overrideWith(TestImageParams.new),
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
         promptBlockLibraryNotifierProvider.overrideWith(TestBlocks.new),
       ],
@@ -127,7 +135,9 @@ void main() {
         previous = next;
       }
 
-      final params = container.read(generationParamsNotifierProvider.notifier);
+      final params =
+          container.read(generationParamsNotifierProvider.notifier)
+              as TestImageParams;
       final originalSteps = container
           .read(generationParamsNotifierProvider)
           .steps;
@@ -141,6 +151,63 @@ void main() {
       changed(() => params.updatePromptImmediately('scenery'));
       changed(() => params.updateNegativePromptImmediately('text'));
       changed(() => params.setSourceImage(Uint8List.fromList([1, 2, 3])));
+      final image = Uint8List.fromList([4, 5, 6]);
+      final changedImage = Uint8List.fromList([4, 5, 7]);
+      final precise = PreciseReference(
+        image: image,
+        type: PreciseRefType.character,
+      );
+      final vibe = VibeReference(
+        displayName: 'Vibe',
+        vibeEncoding: '',
+        thumbnail: image,
+        rawImageData: image,
+      );
+      changed(() => params.setMaskImage(image));
+      changed(() => params.setMaskImage(changedImage));
+      changed(
+        () => params.edit((p) => p.copyWith(preciseReferences: [precise])),
+      );
+      params.edit(
+        (p) => p.copyWith(
+          preciseReferences: [
+            precise.copyWith(image: Uint8List.fromList(image)),
+          ],
+        ),
+      );
+      expect(version(), previous);
+      changed(
+        () => params.edit(
+          (p) =>
+              p.copyWith(preciseReferences: [precise.copyWith(strength: 0.5)]),
+        ),
+      );
+      changed(
+        () => params.edit(
+          (p) => p.copyWith(
+            preciseReferences: [
+              precise.copyWith(strength: 0.5, image: changedImage),
+            ],
+          ),
+        ),
+      );
+      changed(() => params.edit((p) => p.copyWith(vibeReferencesV4: [vibe])));
+      changed(
+        () => params.edit(
+          (p) => p.copyWith(
+            vibeReferencesV4: [vibe.copyWith(rawImageData: changedImage)],
+          ),
+        ),
+      );
+      changed(
+        () => params.edit(
+          (p) => p.copyWith(
+            vibeReferencesV4: [
+              vibe.copyWith(rawImageData: changedImage, enabled: false),
+            ],
+          ),
+        ),
+      );
       changed(
         () =>
             container.read(autoFormatPromptSettingsProvider.notifier).toggle(),

@@ -161,8 +161,9 @@ class AgentComposerState extends State<AgentComposer> {
 
   List<AgentMention> _mentions() {
     final t = _trigger!;
+    final scope = AgentScope.composerOf(context);
     return AgentMentionPanel.filter(
-      AgentScope.composerOf(context).data.mentions,
+      [...?scope.slots.readDraftMentions?.call(), ...scope.data.mentions],
       t.query,
       _category,
       search: _category == AgentMentionKind.block ? _blockSearch.text : '',

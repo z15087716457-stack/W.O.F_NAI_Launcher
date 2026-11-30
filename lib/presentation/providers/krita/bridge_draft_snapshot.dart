@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../core/services/anlas_calculator.dart';
@@ -53,6 +55,42 @@ final bridgeDraftVersionProvider = Provider<String>((ref) {
   final epoch = ref.watch(_bridgeDraftEpochProvider);
   return snapshot.withEpoch(epoch).acknowledgementVersion;
 });
+
+final _imageContentHashes = Expando<int>();
+final _emptyReferenceImage = Uint8List(0);
+
+int? _imageContentHash(Uint8List? bytes) => bytes == null
+    ? null
+    : _imageContentHashes[bytes] ??= const ListEquality<int>().hash(bytes);
+
+int _draftParamHash(ImageParams params) => Object.hash(
+  params.copyWith(
+    advancedOptionsExpanded: false,
+    sourceImage: null,
+    maskImage: null,
+    preciseReferences: const [],
+    vibeReferencesV4: const [],
+  ),
+  _imageContentHash(params.sourceImage),
+  _imageContentHash(params.maskImage),
+  Object.hashAll(
+    params.preciseReferences.map(
+      (reference) => (
+        reference.copyWith(image: _emptyReferenceImage),
+        _imageContentHash(reference.image),
+      ),
+    ),
+  ),
+  Object.hashAll(
+    params.vibeReferencesV4.map(
+      (reference) => (
+        reference.copyWith(thumbnail: null, rawImageData: null),
+        _imageContentHash(reference.thumbnail),
+        _imageContentHash(reference.rawImageData),
+      ),
+    ),
+  ),
+);
 
 BridgeDraftSnapshot readBridgeDraft(
   Ref ref, {
@@ -133,9 +171,9 @@ BridgeDraftSnapshot readBridgeDraft(
       },
     },
     acknowledgementContext: [
-      // Includes reference images and other read-only generation parameters.
-      // Structural Freezed hash avoids serializing image bytes on every edit.
-      p.copyWith(advancedOptionsExpanded: false).hashCode,
+      // Draft image buffers are replaced on edit. Reuse their content hashes
+      // while the text or reference settings change.
+      _draftParamHash(p),
       read(generationImg2ImgEnabledProvider),
       // Local upscaler settings can change without changing ImageParams. UI
       // expansion and active jobs are excluded from this content version.

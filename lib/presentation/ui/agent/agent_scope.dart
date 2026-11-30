@@ -107,6 +107,7 @@ class AgentScope extends InheritedModel<String> {
     data.thinking.selected,
     data.thinking.followsModel,
     for (final m in data.mentions) [m.id, m.kind, m.label, m.detail, m.image],
+    slots.draftMentions != null,
     for (final s in data.skills) [s.name, s.description],
     for (final c in data.slashCommands)
       [c.kind, c.name, c.description, c.argumentHint, c.source],

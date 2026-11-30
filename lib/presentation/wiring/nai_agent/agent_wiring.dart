@@ -47,6 +47,7 @@ import '../../providers/subscription_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/agent/agent_contract.dart';
 import '../../ui/agent/agent_panel.dart';
+import '../../ui/agent/agent_pages.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../utils/dropped_file_reader.dart';
 import '../../utils/nai_agent_file_link.dart';
@@ -378,9 +379,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     if (!ref.exists(imageGenerationNotifierProvider)) return null;
     final state = ref.read(imageGenerationNotifierProvider);
     final id = ref.read(generationPreviewSelectionProvider);
-    return id == null
-        ? state.mergedPanelImages.firstOrNull
-        : state.findImageById(id);
+    return _agentSelectedImage(state, id);
   }
 
   Future<bool> _attachCanvas() async {
@@ -563,8 +562,22 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     final c = ref.watch(naiAgentControllerProvider), r = c.selected;
     final l = context.l10n;
     final promptBusy = ref.watch(agentPromptSetBusyProvider);
-    int? promptPrice;
-    if (r != null && ref.exists(generationParamsNotifierProvider)) {
+    final hasDraft = ref.exists(generationParamsNotifierProvider);
+    late final pricingParams = ref.watch(
+      generationParamsNotifierProvider.select(
+        (p) => p.copyWith(
+          prompt: '',
+          negativePrompt: '',
+          advancedOptionsExpanded: false,
+        ),
+      ),
+    );
+    int? readPromptPrice() {
+      if (r == null || !hasDraft) return null;
+      if (ref.exists(authNotifierProvider)) ref.watch(authNotifierProvider);
+      if (ref.exists(subscriptionNotifierProvider)) {
+        ref.watch(subscriptionNotifierProvider);
+      }
       final generation = ref.watch(
         agentPromptSetGenerationProvider((
           r.workspace.directory.path,
@@ -573,14 +586,16 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         )),
       );
       try {
-        promptPrice = generation.readInput({
+        return generation.readInput({
           'requests': 1,
           'images_per_request': 1,
         }).estimate;
       } catch (_) {
-        /* Unknown quote: no price pill. */
+        return null;
       }
     }
+
+    late final promptPrice = readPromptPrice();
     final questions = ref.watch(naiAgentQuestionsProvider);
     final generations = ref.watch(naiAgentGenerationApprovalsProvider);
     final imageApprovals = ref.watch(naiAgentImageApprovalsProvider);
@@ -590,14 +605,20 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     ref.listen(naiAgentImageApprovalsProvider, (_, _) => _revision++);
     final config = ref.watch(promptAssistantConfigProvider);
     final chatGpt = ref.watch(naiAgentChatGptProvider);
-    _watchQuoteInputs();
+    final generationGates = r == null
+        ? const <AgentGenerationApproval>[]
+        : generations.forChat(r.chat.id);
+    final imageGates = r == null
+        ? const <AgentImageApproval>[]
+        : imageApprovals.forChat(r.chat.id);
+    if (generationGates.isNotEmpty || imageGates.isNotEmpty) {
+      _watchQuoteInputs();
+    }
     final pending = <AgentPending>[
-      if (r != null) ...[
+      if (r != null)
         for (final q in questions.forChat(r.chat.id)) agentQuestionData(q),
-        for (final g in generations.forChat(r.chat.id))
-          agentGenerationGate(g, l),
-        for (final g in imageApprovals.forChat(r.chat.id)) agentImageGate(g, l),
-      ],
+      for (final g in generationGates) agentGenerationGate(g, l),
+      for (final g in imageGates) agentImageGate(g, l),
     ];
     final provider = config.providers
         .where((p) => p.enabled && p.id == c.settings.providerId)
@@ -629,20 +650,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         : (r?.importingImages ?? 0) > 0
         ? AgentSendBlock.importing
         : null;
-    String? version;
+    final version = hasDraft ? ref.read(bridgeDraftVersionProvider) : null;
     final mentions = <AgentMention>[];
-    AgentDraftSummary? draft;
-    if (ref.exists(generationParamsNotifierProvider)) {
-      final snapshot = ref.watch(agentDraftProvider);
-      version = ref.watch(bridgeDraftVersionProvider);
-      mentions.addAll(agentDraftMentions(snapshot, l));
-      final selected = _selectedImage();
-      draft = agentDraftSummary(
-        snapshot,
-        ref.watch(generationParamsNotifierProvider),
-        selected == null ? null : MemoryImage(selected.bytes),
-      );
-    }
     _resources.galleryLoader = r == null
         ? null
         : (id) async =>
@@ -664,6 +673,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
             waitingUser: pending.isNotEmpty,
             preferences: ref.watch(agentPreferencesProvider),
             promptSetView: (value, images) {
+              final params = hasDraft ? pricingParams : null;
               final id = value['set_id'] as String;
               final key = _promptKey(r, id);
               final imported = _promptImports[key];
@@ -681,11 +691,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
                 estimateCard: promptPrice == null
                     ? null
                     : ref.read(agentPromptSetActionsProvider).estimateCard,
-                aspect:
-                    draft?.width != null &&
-                        draft?.height != null &&
-                        draft!.height! > 0
-                    ? draft.width! / draft.height!
+                aspect: params != null && params.height > 0
+                    ? params.width / params.height
                     : null,
                 importedIndex: cardIndex(imported?.cardId) ?? imported?.index,
                 canUndoImport: imported != null && imported.version == version,
@@ -694,6 +701,24 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
             },
           );
     _mapping = mapping;
+    if (hasDraft && r != null) {
+      final prefix = _promptKey(r, '');
+      final undoVersions = {
+        for (final diff in mapping!.diffs.values)
+          if (diff.version.isNotEmpty && !_mapper.undone.contains(diff.id))
+            diff.version,
+        for (final entry in _promptImports.entries)
+          if (entry.key.startsWith(prefix)) entry.value.version,
+      };
+      // Only an actual change in undo availability affects existing cards.
+      if (undoVersions.isNotEmpty) {
+        ref.watch(
+          bridgeDraftVersionProvider.select(
+            (current) => undoVersions.contains(current) ? current : null,
+          ),
+        );
+      }
+    }
     final recent = <String, AgentImage>{};
     for (final image
         in mapping?.shelf.groups.firstOrNull?.images ?? <AgentImage>[]) {
@@ -989,7 +1014,6 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           description: l.ag_commandExport,
         ),
       ],
-      draft: draft,
       status: r?.compacting == true
           ? AgentRunStatus.compacting
           : r?.starting == true
@@ -1366,6 +1390,20 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         actions: actions,
         slots: AgentSlots(
           headerMark: const AgentStatusMarkWiring(),
+          draftCard: hasDraft ? const _AgentDraftCardWiring() : null,
+          draftMentions: hasDraft
+              ? (builder) => Consumer(
+                  builder: (context, ref, _) => builder(
+                    agentDraftMentions(
+                      ref.watch(agentDraftProvider),
+                      context.l10n,
+                    ),
+                  ),
+                )
+              : null,
+          readDraftMentions: hasDraft
+              ? () => agentDraftMentions(ref.read(agentDraftProvider), l)
+              : null,
           dropTarget: (_, hover, child) => r == null
               ? child
               : NaiAgentDropTarget(
@@ -1393,3 +1431,29 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     );
   }
 }
+
+class _AgentDraftCardWiring extends ConsumerWidget {
+  const _AgentDraftCardWiring();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(agentDraftProvider);
+    final params = ref.watch(generationParamsNotifierProvider);
+    GeneratedImage? selected;
+    if (ref.exists(imageGenerationNotifierProvider)) {
+      final state = ref.watch(imageGenerationNotifierProvider);
+      final id = ref.watch(generationPreviewSelectionProvider);
+      selected = _agentSelectedImage(state, id);
+    }
+    return AgentDraftCard(
+      draft: agentDraftSummary(
+        snapshot,
+        params,
+        selected == null ? null : MemoryImage(selected.bytes),
+      ),
+    );
+  }
+}
+
+GeneratedImage? _agentSelectedImage(ImageGenerationState state, String? id) =>
+    id == null ? state.mergedPanelImages.firstOrNull : state.findImageById(id);

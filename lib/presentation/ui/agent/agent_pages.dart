@@ -46,9 +46,12 @@ class AgentWelcome extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(l.ag_greetHint, style: UiText.sans(12, color: c.muted)),
-          if (d.draft != null) ...[
+          if (s.slots.draftCard case final card?) ...[
             const SizedBox(height: 18),
-            _DraftCard(draft: d.draft!),
+            card,
+          ] else if (d.draft case final draft?) ...[
+            const SizedBox(height: 18),
+            AgentDraftCard(draft: draft),
           ],
           if (tasks.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -110,8 +113,8 @@ class AgentWelcome extends StatelessWidget {
   }
 }
 
-class _DraftCard extends StatelessWidget {
-  const _DraftCard({required this.draft});
+class AgentDraftCard extends StatelessWidget {
+  const AgentDraftCard({super.key, required this.draft});
   final AgentDraftSummary draft;
 
   @override
