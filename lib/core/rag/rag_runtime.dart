@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import '../network/proxy_service.dart';
 import 'rag_client.dart';
 import 'rag_platform.dart';
 import 'rag_process.dart';
@@ -31,17 +32,22 @@ class RagRuntimeInstaller {
   RagRuntimeInstaller(
     this.root, {
     Dio? dio,
+    this.proxyAddress,
     RagRuntimeProbe? probe,
     RagPlatform? platform,
     RagUvRelease? uv,
     RagProcessStarter start = Process.start,
   }) : platform = platform ?? RagPlatform.host,
-       _dio = dio ?? Dio(),
+       _dio =
+           dio ??
+           (Dio(BaseOptions(connectTimeout: const Duration(seconds: 20)))
+             ..httpClientAdapter = ProxyService.httpAdapter(proxyAddress)),
        _probe = probe ?? RagRuntimeProbe(platform: platform),
        _uv = uv,
        _start = start;
   final Directory root;
   final RagPlatform platform;
+  final String? proxyAddress;
   final Dio _dio;
   final RagRuntimeProbe _probe;
   final RagUvRelease? _uv;
@@ -85,8 +91,15 @@ class RagRuntimeInstaller {
     if (_cancelled) throw const RagException('cancelled');
   }
 
-  Future<void> _run(String exe, List<String> args) async {
+  Future<void> _run(
+    String exe,
+    List<String> args, {
+    bool downloads = false,
+  }) async {
     _check();
+    final proxy = proxyAddress;
+    final proxyUrl = proxy == null || proxy.isEmpty ? '' : 'http://$proxy';
+    final noProxy = proxyUrl.isEmpty ? '*' : 'localhost,127.0.0.1,::1';
     final process = _process = await startRagProcess(
       directory: root,
       executable: exe,
@@ -96,6 +109,19 @@ class RagRuntimeInstaller {
         'UV_CACHE_DIR': p.join(root.path, 'download-cache'),
         'NO_COLOR': '1',
         'PYTHONUTF8': '1',
+        if (downloads) ...{
+          'HTTP_PROXY': proxyUrl,
+          'HTTPS_PROXY': proxyUrl,
+          'NO_PROXY': noProxy,
+          if (platform != RagPlatform.windows) ...{
+            'http_proxy': proxyUrl,
+            'https_proxy': proxyUrl,
+            'no_proxy': noProxy,
+          },
+          'UV_HTTP_CONNECT_TIMEOUT': '20',
+          'UV_HTTP_TIMEOUT': '90',
+          'UV_HTTP_RETRIES': '2',
+        },
       },
       platform: platform,
       start: _start,
@@ -116,7 +142,12 @@ class RagRuntimeInstaller {
     final out = process.stdout.listen(output);
     final err = process.stderr.listen(output);
     try {
-      final code = await process.exitCode.timeout(const Duration(minutes: 30));
+      _check();
+      // uv times out stalled network reads and retries them. The elapsed time
+      // of a large wheel download is not a measure of whether it has stalled.
+      final code = await (downloads
+          ? process.exitCode
+          : process.exitCode.timeout(const Duration(minutes: 30)));
       _check();
       if (code != 0) throw const RagException('runtime_install_failed');
     } on TimeoutException {
@@ -200,29 +231,41 @@ class RagRuntimeInstaller {
           '--python',
           '3.12.11',
           p.join(root.path, 'runtime'),
-        ]);
+        ], downloads: true);
       }
       phase(useCuda ? 'cuda' : 'packages');
-      await _run(uv.path, [
-        '-v',
-        'pip',
-        'install',
-        '--python',
-        python,
-        '--index-url',
-        if (platform == RagPlatform.windows) ...[
-          useCuda
-              ? 'https://download.pytorch.org/whl/cu128'
-              : 'https://download.pytorch.org/whl/cpu',
-          useCuda ? 'torch==2.10.0+cu128' : 'torch==2.10.0+cpu',
-          useCuda ? 'torchvision==0.25.0+cu128' : 'torchvision==0.25.0+cpu',
-        ] else ...[
-          // PyPI's macOS build is the one with MPS (Apple GPU) support.
+      final pip = ['pip', 'install', '--python', python];
+      if (platform == RagPlatform.windows) {
+        final variant = useCuda ? 'cu128' : 'cpu';
+        try {
+          await _run(uv.path, [
+            ...pip,
+            '--index-url',
+            'https://download.pytorch.org/whl/$variant',
+            'torch==2.10.0+$variant',
+            'torchvision==0.25.0+$variant',
+          ], downloads: true);
+        } on RagException catch (error) {
+          if (error.code != 'runtime_install_failed') rethrow;
+          _check();
+          phase('mirror');
+          await _run(uv.path, [
+            ...pip,
+            '--index-url',
+            'https://pypi.org/simple',
+            ..._mirroredTorchWheels(variant),
+          ], downloads: true);
+        }
+      } else {
+        // PyPI's macOS build is the one with MPS (Apple GPU) support.
+        await _run(uv.path, [
+          ...pip,
+          '--index-url',
           'https://pypi.org/simple',
           'torch==2.10.0',
           'torchvision==0.25.0',
-        ],
-      ]);
+        ], downloads: true);
+      }
       final requirements = File(p.join(root.path, 'requirements-v1.txt'));
       await requirements.writeAsString(
         await rootBundle.loadString('tool/rag/requirements.txt'),
@@ -237,7 +280,7 @@ class RagRuntimeInstaller {
         python,
         '-r',
         requirements.path,
-      ]);
+      ], downloads: true);
       phase('check');
       await _run(python, [
         '-c',
@@ -263,6 +306,27 @@ class RagRuntimeInstaller {
     } finally {
       ticker.cancel();
     }
+  }
+
+  // SHA-256 fragments are pinned from the official PyTorch index. Only these
+  // Windows CPython 3.12 wheels use the fallback; other packages use PyPI.
+  static List<String> _mirroredTorchWheels(String variant) {
+    final (torch, vision) = switch (variant) {
+      'cu128' => (
+        'fbde8f6a9ec8c76979a0d14df21c10b9e5cab6f0d106a73ca73e2179bc597cae',
+        '068e519838b4a8b32a09521244b170edd8c2ac9eeb6538b7bf492cd70e57ebf5',
+      ),
+      _ => (
+        '21cb5436978ef47c823b7a813ff0f8c2892e266cfe0f1d944879b5fba81bf4e1',
+        '2d444009c0956669ada149f61ed78f257c1cc96d259efa6acf3929ca96ceb3f0',
+      ),
+    };
+    final base = 'https://mirrors.nju.edu.cn/pytorch/whl/$variant';
+    final suffix = '%2B$variant-cp312-cp312-win_amd64.whl';
+    return [
+      '$base/torch-2.10.0$suffix#sha256=$torch',
+      '$base/torchvision-0.25.0$suffix#sha256=$vision',
+    ];
   }
 
   void dispose() {

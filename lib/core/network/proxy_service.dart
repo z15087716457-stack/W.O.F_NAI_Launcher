@@ -141,6 +141,12 @@ class ProxyService {
     return 'PROXY $proxyAddress';
   }
 
+  static IOHttpClientAdapter httpAdapter(String? proxyAddress) =>
+      IOHttpClientAdapter(
+        createHttpClient: () =>
+            HttpClient()..findProxy = (_) => getProxyString(proxyAddress),
+      );
+
   /// 测试代理连接
   static Future<ProxyTestResult> testProxyConnection(
     String proxyAddress,

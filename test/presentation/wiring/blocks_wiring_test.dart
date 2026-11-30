@@ -73,6 +73,7 @@ class MemoryRag extends RagController {
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
+    bool throwOnError = false,
   }) async {
     requests.add(query);
     return [

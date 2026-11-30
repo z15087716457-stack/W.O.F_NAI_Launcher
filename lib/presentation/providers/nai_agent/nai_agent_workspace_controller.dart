@@ -119,10 +119,15 @@ class AgentChatRuntime {
       streamPhase = AgentStreamPhase.thinking;
       executingTools.clear();
     }
+    if (!value) {
+      retrying = false;
+      _pendingAssistantError = null;
+    }
     _running = value;
   }
 
-  bool starting = false, waitingForSlot = false;
+  bool starting = false, waitingForSlot = false, retrying = false;
+  Map<String, dynamic>? _pendingAssistantError;
   AgentStreamPhase streamPhase = AgentStreamPhase.thinking;
   final Map<String, Map<String, dynamic>> executingTools = {};
 
@@ -2146,6 +2151,20 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     final event = envelope['event'] as Map?;
     if (event != null) {
       final type = event['type'];
+      switch (type) {
+        case 'auto_retry_start':
+          runtime.retrying = true;
+          runtime._pendingAssistantError = null;
+        case 'auto_retry_end':
+          runtime.retrying = false;
+        case 'agent_settled':
+          final error = runtime._pendingAssistantError;
+          if (event['aborted'] != true && error != null) {
+            _applyAssistantError(runtime, error);
+          }
+          runtime._pendingAssistantError = null;
+          runtime.retrying = false;
+      }
       if (type == 'compaction_start') {
         runtime.compactionReason = event['reason'] as String?;
       }
@@ -2164,9 +2183,17 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       }
       if (type == 'message_update' || type == 'message_end') {
         final message = Map<String, dynamic>.from(event['message'] as Map);
-        if (message['role'] == 'assistant' &&
-            message['stopReason'] == 'error') {
-          _applyAssistantError(runtime, message);
+        if (message['role'] == 'assistant') {
+          if (message['stopReason'] == 'error') {
+            if (runtime.running) {
+              // Pi reports the attempt before deciding whether to retry it.
+              runtime._pendingAssistantError = message;
+            } else {
+              _applyAssistantError(runtime, message);
+            }
+          } else if (type == 'message_end') {
+            runtime._pendingAssistantError = null;
+          }
         }
         final key = AgentChatRuntime._messageKey(message);
         final index = runtime.messages.lastIndexWhere(
@@ -2281,7 +2308,9 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     final lastAssistant = value.containsKey('historyOffset')
         ? value['lastAssistantError'] as Map<String, dynamic>?
         : runtime.messages.where((m) => m['role'] == 'assistant').lastOrNull;
-    if (lastAssistant?['stopReason'] == 'error') {
+    if (!runtime.retrying &&
+        value['streaming'] != true &&
+        lastAssistant?['stopReason'] == 'error') {
       _applyAssistantError(runtime, lastAssistant!);
     }
     if (!runtime._resending) runtime.queue = _maps(value['queue']);

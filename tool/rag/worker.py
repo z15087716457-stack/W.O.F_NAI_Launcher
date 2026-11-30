@@ -21,6 +21,7 @@ protocol_stdout = sys.stdout
 IDLE_UNLOAD_SECONDS = 120
 CHECKPOINT_QUIET_SECONDS = 120
 CHECKPOINT_MAX_CHANGES = 32768
+SEARCH_OPERATIONS = {'search', 'text_search', 'gallery_search'}
 
 
 def emit(value):
@@ -328,6 +329,8 @@ class Worker:
             request_id = request['id']; token = self.tokens.get(request_id,threading.Event())
             try:
                 if token.is_set(): raise ValueError('cancelled')
+                if request['op'] in SEARCH_OPERATIONS:
+                    emit({'event': 'search_start', 'request_id': request_id})
                 def progress(phase, processed, total):
                     emit({'event':'initialization','request_id':request_id,
                           'phase':phase,'processed':processed,'total':total})
@@ -353,7 +356,7 @@ class Worker:
         import sentence_transformers
         import usearch.index
         thread = threading.Thread(target=self.run,daemon=True); thread.start()
-        emit({'event':'ready','protocol':1,'versions':{name:importlib.metadata.version(name)
+        emit({'event':'ready','protocol':1,'search_start':True,'versions':{name:importlib.metadata.version(name)
              for name in ('torch','transformers','sentence-transformers','numpy','usearch')}})
         for line in sys.stdin:
             if len(line) > 4*1024*1024: continue

@@ -12,7 +12,7 @@ import '../../../helpers/agent_test_node.dart';
 import '../../../helpers/fetch_test_server.dart';
 
 void main() {
-  for (final scenario in ['buffered', 'empty', 'stop', 'credential']) {
+  for (final scenario in ['buffered', 'empty', 'stop', 'credential', 'retry']) {
     test('real host exposes $scenario correctly and can send again', () async {
       final root = await Directory.systemTemp.createTemp('agent-failure-');
       final server = await bindFetchTestServer();
@@ -21,6 +21,18 @@ void main() {
       server.listen((request) async {
         await utf8.decoder.bind(request).join();
         requests++;
+        if (requests == 1 && scenario == 'retry') {
+          request.response.statusCode = 503;
+          request.response.headers.contentType = ContentType.json;
+          request.response.headers.set('x-should-retry', 'false');
+          request.response.write(
+            jsonEncode({
+              'error': {'message': 'Connection error: ECONNRESET'},
+            }),
+          );
+          await request.response.close();
+          return;
+        }
         request.response.headers.set('content-type', 'text/event-stream');
         if (requests == 1 && scenario == 'stop') {
           await request.response.flush();
@@ -55,6 +67,7 @@ void main() {
               agentDirectory: workspace.agentDirectory,
               sessionDirectory: workspace.sessions,
               sessionFile: resume,
+              pagedHistory: scenario == 'retry',
               systemPrompt: prompt,
               privateModelConfig: {
                 'providerId': 'synthetic',
@@ -63,6 +76,7 @@ void main() {
                 'baseUrl': 'http://127.0.0.1:${server.port}',
                 'tools': true,
                 'timeoutSeconds': .1,
+                'retryAttempts': scenario == 'retry' ? 1 : 0,
                 'cacheWarming': 'off',
                 'nextSuggestion': false,
               },
@@ -82,6 +96,14 @@ void main() {
         await root.delete(recursive: true);
       });
       await controller.initialize();
+      var noticedRetry = false;
+      var showedErrorWhileRunning = false;
+      controller.addListener(() {
+        final runtime = controller.selected;
+        noticedRetry |= runtime?.retrying == true;
+        showedErrorWhileRunning |=
+            runtime?.running == true && runtime?.error != null;
+      });
       final run = controller.sendText('Synthetic test');
       if (scenario == 'stop') {
         await entered.future.timeout(const Duration(seconds: 10));
@@ -102,12 +124,20 @@ void main() {
         expect(runtime.messages.last['stopReason'], 'error');
       } else {
         expect(runtime.error, isNull);
-        expect(runtime.messages.last['stopReason'], 'stop');
+        expect(runtime.displayMessages.last['stopReason'], 'stop');
+      }
+      if (scenario == 'retry') {
+        expect(noticedRetry, isTrue);
+        expect(showedErrorWhileRunning, isFalse);
       }
       await controller.sendText('Retry');
       expect(controller.selected!.error, isNull);
-      expect(controller.selected!.messages.last['stopReason'], 'stop');
-      expect(requests, scenario == 'credential' ? 1 : 2);
+      expect(controller.selected!.displayMessages.last['stopReason'], 'stop');
+      expect(requests, switch (scenario) {
+        'credential' => 1,
+        'retry' => 3,
+        _ => 2,
+      });
     }, timeout: const Timeout(Duration(seconds: 30)));
   }
 }

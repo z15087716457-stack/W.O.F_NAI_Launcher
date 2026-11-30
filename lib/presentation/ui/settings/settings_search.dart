@@ -40,6 +40,7 @@ class SettingsHit {
 String settingTitle(BuildContext context, SettingKey k) {
   final l = context.l10n;
   return switch (k) {
+    SettingKey.startOnLogin => l.set_startOnLogin,
     SettingKey.themeMode => l.set_apTheme,
     SettingKey.fontFamily => l.set_apFont,
     SettingKey.uiScale => l.set_apScale,
@@ -114,6 +115,7 @@ String settingTitle(BuildContext context, SettingKey k) {
 String settingSection(BuildContext context, SettingKey k) {
   final l = context.l10n;
   return switch (k) {
+    SettingKey.startOnLogin => l.set_quick,
     SettingKey.themeMode => l.set_apTheme,
     SettingKey.fontFamily ||
     SettingKey.uiScale ||
@@ -239,6 +241,9 @@ List<SettingsHit> settingsIndex(BuildContext context) {
   final d = s.data;
   final hits = <SettingsHit>[];
   for (final k in SettingKey.values) {
+    if (k == SettingKey.startOnLogin && !d.values.showsStartOnLogin) {
+      continue;
+    }
     if (k == SettingKey.seedVaeTile ||
         k == SettingKey.proxyPort ||
         k == SettingKey.wheelModifier) {
@@ -288,7 +293,7 @@ List<SettingsHit> settingsIndex(BuildContext context) {
         detail: settingValue(context, k, d.values),
         keywords:
             '${k.name} ${SettingsFormat.page(context, spec.page)} '
-            '${_synonyms[k] ?? ''}',
+            '${k == SettingKey.startOnLogin ? l.set_startOnLoginKeywords : _synonyms[k] ?? ''}',
         anchor: k.name,
         control: control,
       ),

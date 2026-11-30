@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -15,15 +13,8 @@ RagSource settingsRagSource(SettingsRagSourceKind kind) =>
     RagSource.values.byName(kind.name);
 
 final settingsRagWeightsProvider = FutureProvider<bool>((ref) async {
-  final settings = ref.watch(ragSettingsProvider);
-  Future<bool> exists(String directory) async =>
-      directory.isNotEmpty &&
-      await File(p.join(directory, 'config.json')).exists() &&
-      (await File(p.join(directory, 'model.safetensors')).exists() ||
-          await File(
-            p.join(directory, 'model.safetensors.index.json'),
-          ).exists());
-  return exists(settings.embedding);
+  final files = await ref.watch(ragEmbeddingFilesProvider.future);
+  return files.path != null;
 });
 
 SettingsRagData settingsRagData(
@@ -34,6 +25,7 @@ SettingsRagData settingsRagData(
   SettingsRagSessionState session,
   bool? weights, {
   int indexBytes = 0,
+  bool downloadPartial = false,
   SettingsRagSourceKind? preparing,
 }) {
   final environment = runtime.valueOrNull;
@@ -67,7 +59,7 @@ SettingsRagData settingsRagData(
       value: python,
       tone: ready ? SettingsTone.ok : SettingsTone.idle,
     ),
-    embedder: model('EmbeddingGemma 2', settings.embedding, weights),
+    embedder: model('EmbeddingGemma 2', '', weights),
     device: SettingsRagStep(
       value: settings.device.name,
       tone: status.suspended ? SettingsTone.warn : SettingsTone.idle,
@@ -147,12 +139,15 @@ SettingsRagData settingsRagData(
     download: !download.active
         ? null
         : SettingsRagDownload(
-            model: SettingsRagModel.embedder,
             received: download.progress?.received ?? 0,
             total: download.progress?.total ?? 0,
             verifying: download.progress?.checking ?? false,
+            bytesPerSecond: download.progress?.bytesPerSecond ?? 0,
           ),
-    modelsMissing: session.modelsMissing,
+    setupPreparing: download.preparing,
+    downloadPartial: downloadPartial,
+    setupError: download.error,
+    setupErrorDetail: download.errorDetail,
     plan: session.plan,
     error: download.error ?? status.error,
   );
@@ -164,14 +159,9 @@ final settingsRagSessionProvider =
     );
 
 class SettingsRagSessionState {
-  const SettingsRagSessionState({
-    this.plan,
-    this.planId,
-    this.modelsMissing = false,
-  });
+  const SettingsRagSessionState({this.plan, this.planId});
   final SettingsRagPlan? plan;
   final String? planId;
-  final bool modelsMissing;
 }
 
 class SettingsRagSession extends Notifier<SettingsRagSessionState> {
@@ -194,7 +184,7 @@ class SettingsRagSession extends Notifier<SettingsRagSessionState> {
     final id = state.planId;
     if (id != null) ref.read(ragControllerProvider.notifier).discardPlan(id);
     _revision++;
-    state = SettingsRagSessionState(modelsMissing: state.modelsMissing);
+    state = const SettingsRagSessionState();
   }
 
   Future<void> preview(
@@ -209,7 +199,6 @@ class SettingsRagSession extends Notifier<SettingsRagSessionState> {
     final revision = ++_revision;
     final controller = ref.read(ragControllerProvider.notifier);
     state = SettingsRagSessionState(
-      modelsMissing: state.modelsMissing,
       plan: SettingsRagPlan(kind: kind, rebuild: rebuild, loading: true),
     );
     try {
@@ -223,7 +212,6 @@ class SettingsRagSession extends Notifier<SettingsRagSessionState> {
       }
       int count(String key) => (plan[key] as num?)?.toInt() ?? 0;
       state = SettingsRagSessionState(
-        modelsMissing: state.modelsMissing,
         planId: plan['plan_id'] as String,
         plan: SettingsRagPlan(
           kind: kind,
@@ -256,7 +244,7 @@ class SettingsRagSession extends Notifier<SettingsRagSessionState> {
     }
     // Consume the view confirmation without discarding its backend token.
     _revision++;
-    state = SettingsRagSessionState(modelsMissing: state.modelsMissing);
+    state = const SettingsRagSessionState();
     await ref
         .read(ragControllerProvider.notifier)
         .start(
@@ -264,44 +252,5 @@ class SettingsRagSession extends Notifier<SettingsRagSessionState> {
           rebuild: selected.plan!.rebuild,
           source: settingsRagSource(selected.plan!.kind),
         );
-  }
-
-  Future<void> discover() async {
-    final before = ref.read(ragSettingsProvider);
-    for (final start in [
-      Directory.current.path,
-      p.dirname(Platform.resolvedExecutable),
-    ]) {
-      var cursor = start;
-      for (var depth = 0; depth < 9; depth++) {
-        final base = p.join(cursor, '04_工具', 'models');
-        final embedding = p.join(base, 'embeddinggemma-2');
-        if (await File(p.join(embedding, 'model.safetensors')).exists()) {
-          if (_disposed) return;
-          final latest = ref.read(ragSettingsProvider);
-          // Directory discovery cannot overwrite a selection made while waiting.
-          await ref
-              .read(ragSettingsProvider.notifier)
-              .update(
-                latest.copyWith(
-                  embedding: latest.embedding == before.embedding
-                      ? embedding
-                      : latest.embedding,
-                ),
-              );
-          if (!_disposed) state = const SettingsRagSessionState();
-          return;
-        }
-        final parent = p.dirname(cursor);
-        if (parent == cursor) break;
-        cursor = parent;
-      }
-    }
-    if (_disposed) return;
-    state = SettingsRagSessionState(
-      plan: state.plan,
-      planId: state.planId,
-      modelsMissing: true,
-    );
   }
 }

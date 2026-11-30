@@ -1,5 +1,6 @@
 // Private JSONL stdin/stdout transport. Credentials never enter argv or Pi files.
 import { createInterface } from 'node:readline';
+import * as http from 'node:http';
 import { createStudioSession } from './lib/session.mjs';
 import { createTranslationSession } from './lib/translation-session.mjs';
 import { publicModel } from './lib/model.mjs';
@@ -189,6 +190,12 @@ async function handle(message) {
     if (session || initializing || !message.workspaceId) throw new Error('Invalid initialization');
     initializing = true;
     workspaceId = message.workspaceId;
+    if (message.proxyAddress != null) {
+      const proxy = message.proxyAddress ? 'http://' + message.proxyAddress : '';
+      http.setGlobalProxyFromEnv(proxy
+        ? { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NO_PROXY: 'localhost,127.0.0.1,[::1]' }
+        : {});
+    }
     pagedHistory = message.pagedHistory === true && message.sessionKind !== 'translation';
     redact = mcpRedactor(message.config, message.mcp);
     requestLimit = Math.max(1, Math.min(200, message.config.maxRequestsPerRun ?? 32));

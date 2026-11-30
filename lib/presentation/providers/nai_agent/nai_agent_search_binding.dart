@@ -114,6 +114,7 @@ class NaiAgentSearchBinding {
           final hits = await controller.searchText(
             RagTextQuery(source: request.source, query: request.query),
             cancellation: cancellation,
+            throwOnError: true,
           );
           // Python returns owner IDs, not passage keys: block UUIDs and
           // canonical Wiki tags already match block_query / wiki_query(tags).
@@ -133,6 +134,7 @@ class NaiAgentSearchBinding {
             limit: request.limit,
             tagOptions: request.tagOptions,
             cancellation: cancellation,
+            throwOnError: true,
           );
           items = [
             for (final hit in hits.take(request.limit))
@@ -151,20 +153,17 @@ class NaiAgentSearchBinding {
       final changed = _unavailable(request.source);
       if (changed != null) return result(changed);
       final after = ref.read(ragControllerProvider).forSource(request.source);
-      // Text/tag APIs deliberately swallow worker failures; do not present
-      // those failures to the model as successful empty search results.
-      if (items.isEmpty && after.error != null) {
-        return result({
-          'status': 'error',
-          'message': 'Local semantic search failed: ${after.error}.',
-        });
-      }
       return result({
         'status': 'ok',
         'items': items,
         if (request.source == RagSource.tags && after.degraded.isNotEmpty)
           'degraded': after.degraded,
-        if (before.partial || before.busy || after.partial || after.busy)
+        if (after.indexError != null) 'index_error': after.indexError,
+        if (before.partial ||
+            before.busy ||
+            after.partial ||
+            after.busy ||
+            after.indexError != null)
           'partial': true,
       });
     } on RagException catch (error) {

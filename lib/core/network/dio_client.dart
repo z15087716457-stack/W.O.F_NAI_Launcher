@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,6 +11,8 @@ import '../../presentation/providers/proxy_settings_provider.dart';
 import '../constants/api_constants.dart';
 import '../storage/secure_storage_service.dart';
 import '../utils/app_logger.dart';
+import 'error_mappers/api_error_mapper.dart';
+import 'proxy_service.dart';
 
 part 'dio_client.g.dart';
 
@@ -38,10 +37,10 @@ Dio dioClient(Ref ref) {
   );
 
   // 添加认证拦截器
-  dio.interceptors.add(AuthInterceptor(ref));
+  dio.interceptors.add(AuthInterceptor(ref, proxyAddress: proxyAddress));
 
   // 添加错误处理拦截器
-  dio.interceptors.add(ErrorInterceptor(ref));
+  dio.interceptors.add(ErrorInterceptor(ref, proxyAddress: proxyAddress));
 
   // 根据代理设置选择适配器
   if (proxyAddress != null && proxyAddress.isNotEmpty) {
@@ -50,13 +49,7 @@ Dio dioClient(Ref ref) {
       'Dio using HTTP proxy host=${Uri.tryParse('http://$proxyAddress')?.host} (h1)',
       'NETWORK',
     );
-    dio.httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () {
-        final client = HttpClient();
-        client.findProxy = (_) => 'PROXY $proxyAddress';
-        return client;
-      },
-    );
+    dio.httpClientAdapter = ProxyService.httpAdapter(proxyAddress);
   } else {
     // 无代理时：使用 HTTP/2 适配器以提升并发性能
     AppLogger.d('Dio using HTTP/2 adapter (no proxy)', 'NETWORK');
@@ -81,9 +74,7 @@ Dio dioClient(Ref ref) {
 /// 默认适配器通过 HttpClientRequest.abort() 在任意阶段真正中断请求。
 @Riverpod(keepAlive: true)
 Dio imageGenerationDioClient(Ref ref) {
-  // 监听代理设置变化触发重建：默认适配器在创建 HttpClient 时
-  // 才读取 HttpOverrides.global，代理变更后需要新实例
-  ref.watch(currentProxyAddressProvider);
+  final proxyAddress = ref.watch(currentProxyAddressProvider);
 
   final dio = Dio(
     BaseOptions(
@@ -93,8 +84,9 @@ Dio imageGenerationDioClient(Ref ref) {
     ),
   );
 
-  dio.interceptors.add(AuthInterceptor(ref));
-  dio.interceptors.add(ErrorInterceptor(ref));
+  dio.httpClientAdapter = ProxyService.httpAdapter(proxyAddress);
+  dio.interceptors.add(AuthInterceptor(ref, proxyAddress: proxyAddress));
+  dio.interceptors.add(ErrorInterceptor(ref, proxyAddress: proxyAddress));
 
   AppLogger.d(
     'Image generation Dio using HTTP/1.1 adapter (abortable)',
@@ -107,6 +99,7 @@ Dio imageGenerationDioClient(Ref ref) {
 /// 认证拦截器 - 自动添加 Bearer Token 并支持 401 自动刷新
 class AuthInterceptor extends Interceptor {
   final Ref _ref;
+  final String? proxyAddress;
   static const _sessionRevisionKey = 'nai.authSessionRevision';
 
   /// 是否正在刷新中（防止并发刷新）
@@ -118,7 +111,7 @@ class AuthInterceptor extends Interceptor {
   );
   static final RegExp _allWhitespaceRegex = RegExp(r'\s+');
 
-  AuthInterceptor(this._ref);
+  AuthInterceptor(this._ref, {this.proxyAddress});
 
   @override
   void onRequest(
@@ -223,7 +216,8 @@ class AuthInterceptor extends Interceptor {
       err.requestOptions.headers['Authorization'] =
           'Bearer ${_normalizeToken(token)}';
       // 不安装认证拦截器，重试只执行一次，并原样返回服务端／网络错误。
-      final retry = Dio();
+      final retry = Dio()
+        ..httpClientAdapter = ProxyService.httpAdapter(proxyAddress);
       try {
         handler.resolve(await retry.fetch(err.requestOptions));
       } on DioException catch (retryError) {
@@ -292,17 +286,18 @@ class AuthInterceptor extends Interceptor {
 
 /// 错误处理拦截器
 class ErrorInterceptor extends Interceptor {
-  ErrorInterceptor(this._ref);
+  ErrorInterceptor(this._ref, {this.proxyAddress});
 
   final Ref _ref;
+  final String? proxyAddress;
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final message =
-        'DIO Error: ${err.type.name}\n'
-        'Status: ${err.response?.statusCode}\n'
-        'URL: ${err.requestOptions.uri}\n'
-        'Response Data: ${err.response?.data}';
+        'DIO Error: ${err.type.name}/${err.error.runtimeType} '
+        'target=${err.requestOptions.uri.host} method=${err.requestOptions.method} '
+        'proxy=${proxyAddress == null ? 'DIRECT' : 'HTTP'} '
+        'stage=${dioFailureStage(err)}';
 
     // 非致命网络抖动降级为 warning，避免错误日志噪音
     if (err.type == DioExceptionType.connectionTimeout ||

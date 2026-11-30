@@ -85,7 +85,7 @@ void main() {
           expect(
             find.descendant(
               of: environment,
-              matching: find.text(l.set_rgInstall),
+              matching: find.text(l.set_rgInstallEnvironment),
             ),
             findsNothing,
           );

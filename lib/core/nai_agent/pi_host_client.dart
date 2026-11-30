@@ -79,6 +79,7 @@ class PiHostClient {
     String? sessionName,
     String? sessionKind,
     bool pagedHistory = false,
+    String? proxyAddress,
     String? seedSystemPrompt,
     List<Map<String, dynamic>> seedMessages = const [],
     List<String> extraToolNames = const [],
@@ -116,6 +117,7 @@ class PiHostClient {
             'agentDir': agentDirectory.absolute.path,
             'systemPrompt': systemPrompt,
             'config': privateModelConfig,
+            if (proxyAddress != null) 'proxyAddress': proxyAddress,
             if (sessionDirectory != null)
               'sessionDirectory': sessionDirectory.absolute.path,
             if (sessionFile != null) 'sessionFile': sessionFile.absolute.path,

@@ -140,10 +140,10 @@ class _TokenLoginCardState extends ConsumerState<TokenLoginCard> {
 
   /// 打开 Token 获取指引
   Future<void> _openTokenGuide() async {
-    const url = 'https://novelai.net/settings';
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    }
+    await launchUrl(
+      Uri.https('novelai.net', '/image'),
+      mode: LaunchMode.externalApplication,
+    );
   }
 
   /// 处理登录

@@ -336,7 +336,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auth_validateAndLogin => 'Validate & Login';
 
   @override
-  String get auth_tokenGuide => 'Get Token from NovelAI settings';
+  String get auth_tokenGuide =>
+      'On NovelAI, open the menu → Account Settings → Account → Get Persistent API Token.';
 
   @override
   String get auth_addAccount => 'Add Account';
@@ -14655,7 +14656,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rag_modelsMissing =>
-      'Models not found. Choose downloaded model directories.';
+      'Model missing. Download EmbeddingGemma 2 in Settings.';
 
   @override
   String get rag_tagsHint =>
@@ -15184,6 +15185,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_quickSub => 'Change here';
+
+  @override
+  String get set_startOnLogin => 'Start on login';
+
+  @override
+  String get set_startOnLoginHint =>
+      'Start with Windows and stay in the system tray.';
+
+  @override
+  String get set_startOnLoginKeywords =>
+      'startup autostart sign-in login system tray';
 
   @override
   String get set_quickDark => 'Dark mode';
@@ -16588,7 +16600,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get set_rgRuntime => 'Models & runtime';
 
   @override
-  String get set_rgEmbedPath => 'Embedding model folder';
+  String get set_rgEmbedPath => 'Embedding model';
 
   @override
   String get set_rgDevice => 'Device';
@@ -16636,7 +16648,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_rgNotReadySub =>
-      'Install the runtime, then select the Gemma 2 model folder.';
+      'Download EmbeddingGemma 2 and set up its runtime below.';
 
   @override
   String get set_rgEmpty => 'Not indexed';
@@ -16752,34 +16764,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get set_rgStart => 'Start';
 
   @override
-  String get set_rgDownload => 'Download';
+  String get set_rgDownload => 'Download EmbeddingGemma 2';
 
   @override
-  String set_rgDownloading(Object done, Object total) {
-    return 'Downloading $done / $total';
+  String get set_rgModelSize => 'Model size about 1.5 GB';
+
+  @override
+  String get set_rgModelSizeWithEnvironment =>
+      'Model size about 1.5 GB. The runtime is also required. The CUDA runtime adds several GB.';
+
+  @override
+  String get set_rgNeedEnvironment =>
+      'The runtime is required. The CUDA runtime adds several GB.';
+
+  @override
+  String get set_rgModelDownloading => 'Downloading model';
+
+  @override
+  String get set_rgResumeDownload => 'Resume download';
+
+  @override
+  String get set_rgInstallEnvironment => 'Install runtime';
+
+  @override
+  String get set_rgSetupFailed =>
+      'Runtime installation failed. Check your connection and try again.';
+
+  @override
+  String set_rgDownloadRate(String rate) {
+    return '$rate/s';
   }
 
   @override
-  String set_rgDownloadingUnknown(Object done) {
-    return 'Downloading $done';
+  String set_rgDownloadAmount(Object done, Object total) {
+    return '$done / $total';
   }
 
   @override
   String get set_rgVerifying => 'Verifying files…';
-
-  @override
-  String get set_rgDiscover => 'Find local models';
-
-  @override
-  String get set_rgDiscoverSub =>
-      'Finds EmbeddingGemma 2 in the workspace models folder and fills its path.';
-
-  @override
-  String get set_rgFind => 'Find';
-
-  @override
-  String get set_rgModelsMissing =>
-      'Not found. Use Download, or choose a folder with the weights.';
 
   @override
   String get set_rgPython => 'Python interpreter';
@@ -16811,9 +16833,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get set_rgEnvNeedsUpdate => 'Update needed';
 
   @override
-  String get set_rgEnvUpdate => 'Update environment';
-
-  @override
   String set_rgEnvDependencies(String packages) {
     return 'Install or update dependencies: $packages. Existing indexes will be kept.';
   }
@@ -16832,9 +16851,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get set_rgEnvCheckTimeout =>
       'Environment check timed out. You can check again without deleting or rebuilding indexes.';
-
-  @override
-  String get set_rgInstall => 'Install';
 
   @override
   String get set_rgInstallHint =>
@@ -16857,6 +16873,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_rgPhaseCuda => 'Installing CUDA components';
+
+  @override
+  String get set_rgPhaseMirror => 'Installing PyTorch from the fallback source';
 
   @override
   String get set_rgPhasePackages => 'Installing packages';
@@ -19195,6 +19214,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_retry => 'Retry';
+
+  @override
+  String get ag_stepsCollapse => 'Show fewer steps';
+
+  @override
+  String get ag_requestRetrying => 'Retrying request…';
 
   @override
   String get ag_initFailed => 'Agent couldn\'t start';

@@ -285,4 +285,27 @@ void main() {
       expect((await context())['search'], all('disabled'));
     },
   );
+
+  test(
+    'saved gallery vectors are searchable despite an indexing error',
+    () async {
+      container.read(ragSettingsProvider);
+      container.read(ragControllerProvider);
+      rag.publish(
+        allReady.copyWith(
+          sources: {
+            ...allReady.sources,
+            RagSource.gallery: ready.copyWith(
+              error: 'source_changed',
+              indexError: 'source_changed',
+            ),
+          },
+        ),
+      );
+      settings.publish(const RagSettings(enabled: true));
+      final summary = await context();
+      expect(summary['search']['gallery'], 'partial');
+      expect(summary['search_index_errors'], {'gallery': 'source_changed'});
+    },
+  );
 }

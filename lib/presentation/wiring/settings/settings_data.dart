@@ -197,6 +197,9 @@ SettingsViewData settingsViewData(
         ? ref.watch(settingsIndexBytesProvider).valueOrNull ?? 0
         : 0,
     preparing: ref.watch(settingsRagStartupProvider),
+    downloadPartial:
+        page == SettingsPageId.rag &&
+        ref.watch(ragEmbeddingFilesProvider).valueOrNull?.partial == true,
   );
   final storage =
       page == SettingsPageId.storage || page == SettingsPageId.overview

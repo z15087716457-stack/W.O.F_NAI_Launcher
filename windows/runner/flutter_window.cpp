@@ -77,8 +77,9 @@ static UINT GetWakeUpMessage() {
   return message;
 }
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             bool start_in_tray)
+    : project_(project), start_in_tray_(start_in_tray) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -307,9 +308,11 @@ bool FlutterWindow::OnCreate() {
                         })) reply->Success(flutter::EncodableValue(false));
   });
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
+  if (!start_in_tray_) {
+    flutter_controller_->engine()->SetNextFrameCallback([this]() {
+      Show();
+    });
+  }
 
   // Flutter can complete the first frame before the "show window" callback is
   // registered. The following call ensures a frame is pending to ensure the

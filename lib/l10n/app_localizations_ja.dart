@@ -326,7 +326,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get auth_validateAndLogin => '検証してログイン';
 
   @override
-  String get auth_tokenGuide => 'NovelAI 設定からトークンを取得します';
+  String get auth_tokenGuide =>
+      'NovelAI のメニューで「アカウント設定」→「アカウント」→「永続的APIトークンを取得」を選択します。';
 
   @override
   String get auth_addAccount => 'アカウントを追加';
@@ -14225,7 +14226,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rag_unavailable => 'RAG 利用不可・通常検索は利用可能';
 
   @override
-  String get rag_modelsMissing => 'モデルが見つかりません。保存済みモデルのフォルダーを選択してください。';
+  String get rag_modelsMissing =>
+      'モデルが見つかりません。設定から EmbeddingGemma 2 をダウンロードしてください。';
 
   @override
   String get rag_tagsHint => '名前や説明でタグを検索します。空欄ではローカルの共起候補を表示します。';
@@ -14748,6 +14750,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_quickSub => 'ここで変更';
+
+  @override
+  String get set_startOnLogin => 'ログイン時に起動';
+
+  @override
+  String get set_startOnLoginHint => 'Windows へのログイン時に起動し、システムトレイに常駐します。';
+
+  @override
+  String get set_startOnLoginKeywords => '自動起動 ログオン トレイ';
 
   @override
   String get set_quickDark => 'ダークモード';
@@ -16090,7 +16101,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_rgRuntime => 'モデルと実行環境';
 
   @override
-  String get set_rgEmbedPath => '埋め込みモデルのフォルダー';
+  String get set_rgEmbedPath => '埋め込みモデル';
 
   @override
   String get set_rgDevice => '実行デバイス';
@@ -16135,7 +16146,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_rgNotReady => 'セマンティック検索はまだ使えません';
 
   @override
-  String get set_rgNotReadySub => '実行環境をインストールし、Gemma 2 のモデルフォルダーを選択してください。';
+  String get set_rgNotReadySub => '下にあるボタンで EmbeddingGemma 2 と実行環境を用意してください。';
 
   @override
   String get set_rgEmpty => '未構築';
@@ -16246,33 +16257,42 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_rgStart => '開始';
 
   @override
-  String get set_rgDownload => 'ダウンロード';
+  String get set_rgDownload => 'EmbeddingGemma 2 をダウンロード';
 
   @override
-  String set_rgDownloading(Object done, Object total) {
-    return 'ダウンロード中 $done / $total';
+  String get set_rgModelSize => 'モデル容量 約 1.5 GB';
+
+  @override
+  String get set_rgModelSizeWithEnvironment =>
+      'モデル容量は約 1.5 GB です。別途、実行環境が必要です。CUDA 版はさらに数 GB 必要です。';
+
+  @override
+  String get set_rgNeedEnvironment => '実行環境が必要です。CUDA 版はさらに数 GB 必要です。';
+
+  @override
+  String get set_rgModelDownloading => 'モデルをダウンロード中';
+
+  @override
+  String get set_rgResumeDownload => 'ダウンロードを再開';
+
+  @override
+  String get set_rgInstallEnvironment => '実行環境をインストール';
+
+  @override
+  String get set_rgSetupFailed => '実行環境をインストールできませんでした。接続を確認して再試行してください。';
+
+  @override
+  String set_rgDownloadRate(String rate) {
+    return '$rate/秒';
   }
 
   @override
-  String set_rgDownloadingUnknown(Object done) {
-    return 'ダウンロード中 $done';
+  String set_rgDownloadAmount(Object done, Object total) {
+    return '$done / $total';
   }
 
   @override
   String get set_rgVerifying => 'ファイルを検証中…';
-
-  @override
-  String get set_rgDiscover => 'ローカルモデルを探す';
-
-  @override
-  String get set_rgDiscoverSub =>
-      'ワークスペースの models フォルダーから EmbeddingGemma 2 を探し、パスを設定します。';
-
-  @override
-  String get set_rgFind => '探す';
-
-  @override
-  String get set_rgModelsMissing => '見つかりません。「ダウンロード」するか、重みのフォルダーを選んでください。';
 
   @override
   String get set_rgPython => 'Python インタープリター';
@@ -16302,9 +16322,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_rgEnvNeedsUpdate => '更新が必要';
 
   @override
-  String get set_rgEnvUpdate => '環境を更新';
-
-  @override
   String set_rgEnvDependencies(String packages) {
     return '依存パッケージの追加・更新が必要です：$packages。既存のインデックスは保持されます。';
   }
@@ -16323,9 +16340,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get set_rgEnvCheckTimeout =>
       '環境の確認がタイムアウトしました。インデックスを削除・再構築せずに再確認できます。';
-
-  @override
-  String get set_rgInstall => 'インストール';
 
   @override
   String get set_rgInstallHint =>
@@ -16348,6 +16362,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_rgPhaseCuda => 'CUDA コンポーネントをインストール中';
+
+  @override
+  String get set_rgPhaseMirror => '予備の配布元から PyTorch をインストール中';
 
   @override
   String get set_rgPhasePackages => '依存をインストール中';
@@ -18517,6 +18534,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ag_retry => '再試行';
+
+  @override
+  String get ag_stepsCollapse => '手順を折りたたむ';
+
+  @override
+  String get ag_requestRetrying => 'リクエストを再試行中…';
 
   @override
   String get ag_initFailed => 'Agent を起動できませんでした';

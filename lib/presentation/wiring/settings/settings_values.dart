@@ -10,6 +10,7 @@ import '../../../core/rag/rag_platform.dart';
 import '../../../core/rag/rag_settings.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/services/update_check_service.dart';
+import '../../../core/services/windows_start_on_login.dart';
 import '../../../core/utils/app_language.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/hive_storage_helper.dart';
@@ -183,6 +184,8 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
         .firstOrNull
         ?.id,
     SettingKey.autoLogin: ref.watch(authModeNotifierProvider).autoLogin,
+    if (WindowsStartOnLogin.supported)
+      SettingKey.startOnLogin: WindowsStartOnLogin.enabled,
   });
 });
 
@@ -221,6 +224,9 @@ class SettingsValueStore {
     final b = value == true;
     final text = value is String ? value : null;
     switch (key) {
+      case SettingKey.startOnLogin:
+        WindowsStartOnLogin.setEnabled(b);
+        ref.read(settingsRefreshProvider.notifier).state++;
       case SettingKey.themeMode:
         await ref.read(themeNotifierProvider.notifier).setMode(text!);
       case SettingKey.fontFamily:

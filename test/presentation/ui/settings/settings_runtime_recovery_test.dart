@@ -62,10 +62,14 @@ void main() {
             findsOneWidget,
           );
           expect(find.byKey(const Key('rag-check')), findsOneWidget);
-          expect(find.byKey(const Key('rag-install')), findsOneWidget);
+          expect(find.byKey(const Key('rag-install')), findsNothing);
+          expect(
+            find.byKey(const Key('rag-download-btn-embedder')),
+            findsOneWidget,
+          );
           if (locale == 'zh') {
             expect(find.text('需要更新'), findsOneWidget);
-            expect(find.text('更新环境'), findsOneWidget);
+            expect(find.text('下载 EmbeddingGemma 2'), findsOneWidget);
             expect(find.text('还没有安装'), findsNothing);
           }
           await t.tap(find.byKey(const Key('rag-check')));

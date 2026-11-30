@@ -11,7 +11,7 @@ from pathlib import Path
 lock=threading.Lock(); cancelled=[];shutdown={}
 def emit(v):
  with lock: print(json.dumps(v,ensure_ascii=False),flush=True)
-emit({'event':'ready','protocol':1})
+emit({'event':'ready','protocol':1,'search_start':True})
 for line in sys.stdin:
  r=json.loads(line);op=r['op']
  if op=='shutdown':
@@ -36,6 +36,11 @@ for line in sys.stdin:
    emit({'id':i,'result':{'restored':True}})
   threading.Thread(target=configure,daemon=True).start();continue
  elif op=='delay': threading.Timer(.12,emit,args=[{'id':i,'result':p}]).start()
+ elif op in ('gallery_search','text_search','search'):
+  def start_search(i=i,p=p):
+   emit({'event':'search_start','request_id':i})
+   threading.Timer(p.get('execute',.01),emit,args=[{'id':i,'result':{'fixture':p.get('fixture')}}]).start()
+  threading.Timer(p.get('queue',0),start_search).start()
  elif op=='error': emit({'id':i,'error':{'code':'fixture_failure'}})
  elif op=='cancelled': emit({'id':i,'result':{'count':len(cancelled)}})
  elif op=='exit': break
@@ -216,6 +221,54 @@ void main() {
         });
         expect(await slow, {'text': '雨🌧，夜景'});
       });
+      test(
+        'search execution deadline starts after the worker dequeues it',
+        () async {
+          const short = Duration(milliseconds: 100);
+          final gallery = client.request('gallery_search', {
+            'execute': .22,
+            'fixture': 'gallery',
+          });
+          final tags = client.request(
+            'search',
+            {'queue': .25, 'fixture': 'tags'},
+            null,
+            short,
+          );
+          final blocks = client.request(
+            'text_search',
+            {'queue': .27, 'fixture': 'blocks'},
+            null,
+            short,
+          );
+          final cancellation = RagCancellation();
+          final wiki = client.request(
+            'text_search',
+            {'queue': .29, 'fixture': 'wiki'},
+            cancellation,
+            short,
+          );
+          final cancelled = expectLater(
+            wiki,
+            throwsA(
+              isA<RagException>().having((e) => e.code, 'code', 'cancelled'),
+            ),
+          );
+          cancellation.cancel();
+          await cancelled;
+          expect(await Future.wait([gallery, tags, blocks]), [
+            {'fixture': 'gallery'},
+            {'fixture': 'tags'},
+            {'fixture': 'blocks'},
+          ]);
+          await expectLater(
+            client.request('search', {'execute': .25}, null, short),
+            throwsA(
+              isA<RagException>().having((e) => e.code, 'code', 'timeout'),
+            ),
+          );
+        },
+      );
       test('cancelling one request leaves other requests usable', () async {
         final cancellation = RagCancellation();
         final pending = client.request('delay', {}, cancellation);

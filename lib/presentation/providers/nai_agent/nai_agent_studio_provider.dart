@@ -213,6 +213,7 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
         final gpuBusy =
             rag != null && ref.read(ragControllerProvider.notifier).isGpuBusy;
         final searchStatus = <String, String>{};
+        final searchIndexErrors = <String, String>{};
         for (final source in const [
           RagSource.gallery,
           RagSource.tags,
@@ -227,6 +228,9 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
             searchStatus[source.name] = 'unknown';
           } else {
             final status = rag.forSource(source);
+            if (status.indexError case final error?) {
+              searchIndexErrors[source.name] = error;
+            }
             searchStatus[source.name] = switch (status) {
               _
                   when gpuBusy ||
@@ -234,11 +238,19 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
                       status.error == 'resource_busy' =>
                 'busy',
               _ when rag.initializing => 'unknown',
-              _ when status.error != null => 'error',
+              _
+                  when status.error != null &&
+                      (status.indexed == 0 ||
+                          status.error != status.indexError) =>
+                'error',
               _ when !status.hasIndexStatus => 'unknown',
               _ when status.indexed == 0 =>
                 status.busy ? 'busy' : 'not_indexed',
-              _ when status.partial || status.busy || !status.complete =>
+              _
+                  when status.partial ||
+                      status.busy ||
+                      !status.complete ||
+                      status.indexError != null =>
                 'partial',
               _ => 'ready',
             };
@@ -249,6 +261,8 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
         final selected = image('selected');
         return {
           'search': searchStatus,
+          if (searchIndexErrors.isNotEmpty)
+            'search_index_errors': searchIndexErrors,
           'search_hint': [
             'Use tag_query for known English names/aliases (contains=true for name fragments); '
                 'tag_related for complementary tags or variants with a few specific seeds. '

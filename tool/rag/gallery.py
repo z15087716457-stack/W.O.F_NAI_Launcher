@@ -345,15 +345,14 @@ class VisualEngine(GalleryIndex, Engine):
                 row = self.db.execute('SELECT name,digest FROM documents WHERE id=?',(int(item),)).fetchone()
                 if row: rows.append((-rank,*row))
         else:
-            for offset in range(0,len(allowed),400):
-                owners = allowed[offset:offset+400]
-                def scores():
-                    for name,digest,stored in self.db.execute(
-                        "SELECT name,digest,vector FROM documents WHERE json_extract(name,'$[0]') IN ("+','.join('?' for _ in owners)+')',owners):
-                        if cancelled(): raise ValueError('cancelled')
-                        previous = np.frombuffer(stored,dtype=np.float32)
-                        yield (float(np.dot(previous,vector)/max(np.linalg.norm(previous),1e-8)),name,digest)
-                rows = heapq.nlargest(160,(*rows,*heapq.nlargest(160,scores())))
+            def scores():
+                for name,digest,stored in self.db.execute(
+                    "SELECT name,digest,vector FROM documents WHERE json_extract(name,'$[0]') "
+                    "IN (SELECT value FROM json_each(?))", (json.dumps(allowed),)):
+                    if cancelled(): raise ValueError('cancelled')
+                    previous = np.frombuffer(stored,dtype=np.float32)
+                    yield (float(np.dot(previous,vector)/max(np.linalg.norm(previous),1e-8)),name,digest)
+            rows = heapq.nlargest(160,scores())
         live = {r['name']:r for r in self.sources.rows(names=[r[1] for r in rows],limit=160)}
         result = []
         for _,name,digest in rows:
@@ -461,7 +460,7 @@ class GalleryEngine:
         visual = [];text = []
         allowed = None if paths is None else self.sources.allowed_owners(paths)
         if allowed is not None and len(allowed)==self.sources.document_count(): allowed = None
-        if mode!='parameters' and (query or image_path) and self.visual.status()['indexed']:
+        if mode!='parameters' and (query or image_path) and len(self.visual.ann):
             if image_path:
                 image = load_image(image_path)
                 try: vector = self.models.embed_images([image],text=query)[0]
@@ -471,7 +470,7 @@ class GalleryEngine:
             visual = self.visual.search_visual(vector,allowed,limit,cancelled)
             if image_path:
                 visual = [item for item in visual if path_key(item['path'])!=path_key(image_path)]
-        if query and mode!='visual' and self.text.status()['indexed']:
+        if query and mode!='visual' and len(self.text.ann):
             text = self.text.search_text(query,allowed=allowed,limit=limit,cancelled=cancelled)['items']
             records = self.text.sources.records([item['id'] for item in text])
             text = [{**item,'path':records[item['id']]['path'],'channel':'parameters'} for item in text

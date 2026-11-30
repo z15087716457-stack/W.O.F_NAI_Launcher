@@ -179,6 +179,7 @@ class SettingsHostState extends State<SettingsHost> {
           return await r.selectWorkspace?.call(id) ?? true;
         },
         onRemoveGalleryRoot: (id) => call('removeRoot:$id'),
+        onCheckUpdate: () => call('checkUpdate'),
         onUndo: (id) => call('undo:$id'),
         onChannelChanged: (c) {
           r.channel = c;
@@ -260,9 +261,8 @@ class SettingsHostState extends State<SettingsHost> {
         onRagInstallRuntime: ({required cuda}) => call('ragInstall:$cuda'),
         onRagCancelInstall: () => call('ragCancelInstall'),
         onRagUsePython: () => call('ragUsePython'),
-        onRagDownload: (m) => call('ragDownload:${m.name}'),
+        onRagDownload: () => call('ragDownload'),
         onRagCancelDownload: () => call('ragCancelDownload'),
-        onRagDiscoverModels: () => call('ragDiscover'),
         onPickPath: (k) => call('pickPath:${k.name}'),
         onOpenPath: (k) => call('openPath:${k.name}'),
         onOpenFolder: (f) => call('openFolder:${f.name}'),

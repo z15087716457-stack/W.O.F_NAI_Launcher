@@ -145,6 +145,7 @@ enum SettingKey {
   // 账号
   defaultAccount, // 选项由 options 给（账号 id）
   autoLogin,
+  startOnLogin,
 }
 
 enum SettingKind { toggle, choice, number, path, text }
@@ -408,6 +409,11 @@ class SettingSpec {
     SettingKey.logToFile: SettingSpec._(_t, _ab, defaultValue: false),
     SettingKey.defaultAccount: SettingSpec._(_c, _ac),
     SettingKey.autoLogin: SettingSpec._(_t, _ac, defaultValue: true),
+    SettingKey.startOnLogin: SettingSpec._(
+      _t,
+      SettingsPageId.overview,
+      defaultValue: false,
+    ),
   };
 }
 
@@ -447,6 +453,7 @@ class SettingsValues {
       _map.containsKey(key) ? _map[key] : SettingSpec.of(key).defaultValue;
 
   bool flag(SettingKey key) => this[key] == true;
+  bool get showsStartOnLogin => _map[SettingKey.startOnLogin] is bool;
   String? text(SettingKey key) => this[key] as String?;
   double number(SettingKey key) => (this[key] as num?)?.toDouble() ?? 0;
 
@@ -1561,20 +1568,17 @@ class SettingsRagSource {
 }
 
 /// 两个模型权重（下载 / 选目录）。
-enum SettingsRagModel { embedder }
-
 /// 模型下载进度（同一时间只下一个）。
 @immutable
 class SettingsRagDownload {
   const SettingsRagDownload({
-    required this.model,
     this.received = 0,
     this.total = 0,
+    this.bytesPerSecond = 0,
     this.verifying = false,
   });
 
-  final SettingsRagModel model;
-  final int received;
+  final int received, bytesPerSecond;
 
   /// 0 = 大小未知（进度条走不定态）。
   final int total;
@@ -1589,6 +1593,7 @@ enum SettingsRagInstallPhase {
   download,
   create,
   cuda,
+  mirror,
   packages,
   check,
 }
@@ -1665,7 +1670,7 @@ class SettingsRagStep {
 class SettingsRagData {
   const SettingsRagData({
     this.runtime = const SettingsRagStep(value: ''),
-    this.embedder = const SettingsRagStep(value: ''),
+    this.embedder = const SettingsRagStep(value: '', tone: SettingsTone.idle),
     this.device = const SettingsRagStep(value: ''),
     this.sources = const [],
     this.indexBytes = 0,
@@ -1678,7 +1683,10 @@ class SettingsRagData {
     this.pythonPending = false,
     this.install,
     this.download,
-    this.modelsMissing = false,
+    this.setupPreparing = false,
+    this.downloadPartial = false,
+    this.setupError,
+    this.setupErrorDetail = '',
     this.plan,
     this.preparing,
     this.initializing = false,
@@ -1719,8 +1727,9 @@ class SettingsRagData {
   /// 正在下载模型；null = 没在下。
   final SettingsRagDownload? download;
 
-  /// 上次“查找本地模型”没找到。
-  final bool modelsMissing;
+  final bool setupPreparing, downloadPartial;
+  final String? setupError;
+  final String setupErrorDetail;
 
   /// 待确认的建库计划；null = 没有。
   final SettingsRagPlan? plan;
@@ -1744,6 +1753,7 @@ class SettingsRagData {
       indexBusy ||
       initializing ||
       preparing != null ||
+      setupPreparing ||
       install != null ||
       download != null ||
       sources.any((s) => s.state == SettingsRagState.building);
@@ -2131,9 +2141,8 @@ class SettingsActions {
     this.onRagInstallRuntime = _noRagInstall,
     this.onRagCancelInstall = _none,
     this.onRagUsePython = _none,
-    this.onRagDownload = _noRagModel,
+    this.onRagDownload = _none,
     this.onRagCancelDownload = _none,
-    this.onRagDiscoverModels = _none,
     // 本地放大
     this.onUpscaleInstall = _noId,
     this.onUpscaleCancel = _noId,
@@ -2358,11 +2367,8 @@ class SettingsActions {
   final VoidCallback onRagUsePython;
 
   /// 下载模型权重到默认位置，完成后自动填好对应目录。
-  final ValueChanged<SettingsRagModel> onRagDownload;
+  final VoidCallback onRagDownload;
   final VoidCallback onRagCancelDownload;
-
-  /// 在工作区 `04_工具/models` 查找两个模型；没找到把 [SettingsRagData.modelsMissing] 置真。
-  final VoidCallback onRagDiscoverModels;
 
   /// 下载 / 安装 [SettingsUpscaleModel.id]（下载都需要用户点）。
   final ValueChanged<String> onUpscaleInstall;
@@ -2448,7 +2454,6 @@ class SettingsActions {
   }) async => false;
   static void _noMcpMode(String _, SettingsMcpMode _) {}
   static void _noRag(SettingsRagSourceKind _) {}
-  static void _noRagModel(SettingsRagModel _) {}
   static void _noRagInstall({required bool cuda}) {}
   static void _noScopes(Set<SettingsResetScope> _) {}
 }

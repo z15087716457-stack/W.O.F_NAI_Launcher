@@ -127,6 +127,7 @@ class _Rag extends RagController {
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
+    bool throwOnError = false,
   }) async {
     textQuery = query;
     await _search(cancellation);
@@ -147,6 +148,7 @@ class _Rag extends RagController {
     required RagCancellation cancellation,
     int limit = 40,
     RagTagSearchOptions tagOptions = const RagTagSearchOptions(),
+    bool throwOnError = false,
   }) async {
     expect(existing, isEmpty);
     this.query = query;

@@ -706,7 +706,7 @@ abstract class AppLocalizations {
   /// No description provided for @auth_tokenGuide.
   ///
   /// In en, this message translates to:
-  /// **'Get Token from NovelAI settings'**
+  /// **'On NovelAI, open the menu → Account Settings → Account → Get Persistent API Token.'**
   String get auth_tokenGuide;
 
   /// No description provided for @auth_addAccount.
@@ -25490,7 +25490,7 @@ abstract class AppLocalizations {
   /// No description provided for @rag_modelsMissing.
   ///
   /// In en, this message translates to:
-  /// **'Models not found. Choose downloaded model directories.'**
+  /// **'Model missing. Download EmbeddingGemma 2 in Settings.'**
   String get rag_modelsMissing;
 
   /// No description provided for @rag_tagsHint.
@@ -26392,6 +26392,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change here'**
   String get set_quickSub;
+
+  /// No description provided for @set_startOnLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Start on login'**
+  String get set_startOnLogin;
+
+  /// No description provided for @set_startOnLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with Windows and stay in the system tray.'**
+  String get set_startOnLoginHint;
+
+  /// No description provided for @set_startOnLoginKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'startup autostart sign-in login system tray'**
+  String get set_startOnLoginKeywords;
 
   /// No description provided for @set_quickDark.
   ///
@@ -28856,7 +28874,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_rgEmbedPath.
   ///
   /// In en, this message translates to:
-  /// **'Embedding model folder'**
+  /// **'Embedding model'**
   String get set_rgEmbedPath;
 
   /// No description provided for @set_rgDevice.
@@ -28946,7 +28964,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_rgNotReadySub.
   ///
   /// In en, this message translates to:
-  /// **'Install the runtime, then select the Gemma 2 model folder.'**
+  /// **'Download EmbeddingGemma 2 and set up its runtime below.'**
   String get set_rgNotReadySub;
 
   /// No description provided for @set_rgEmpty.
@@ -29132,50 +29150,68 @@ abstract class AppLocalizations {
   /// No description provided for @set_rgDownload.
   ///
   /// In en, this message translates to:
-  /// **'Download'**
+  /// **'Download EmbeddingGemma 2'**
   String get set_rgDownload;
 
-  /// No description provided for @set_rgDownloading.
+  /// No description provided for @set_rgModelSize.
   ///
   /// In en, this message translates to:
-  /// **'Downloading {done} / {total}'**
-  String set_rgDownloading(Object done, Object total);
+  /// **'Model size about 1.5 GB'**
+  String get set_rgModelSize;
 
-  /// No description provided for @set_rgDownloadingUnknown.
+  /// No description provided for @set_rgModelSizeWithEnvironment.
   ///
   /// In en, this message translates to:
-  /// **'Downloading {done}'**
-  String set_rgDownloadingUnknown(Object done);
+  /// **'Model size about 1.5 GB. The runtime is also required. The CUDA runtime adds several GB.'**
+  String get set_rgModelSizeWithEnvironment;
+
+  /// No description provided for @set_rgNeedEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'The runtime is required. The CUDA runtime adds several GB.'**
+  String get set_rgNeedEnvironment;
+
+  /// No description provided for @set_rgModelDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading model'**
+  String get set_rgModelDownloading;
+
+  /// No description provided for @set_rgResumeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get set_rgResumeDownload;
+
+  /// No description provided for @set_rgInstallEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Install runtime'**
+  String get set_rgInstallEnvironment;
+
+  /// No description provided for @set_rgSetupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime installation failed. Check your connection and try again.'**
+  String get set_rgSetupFailed;
+
+  /// No description provided for @set_rgDownloadRate.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate}/s'**
+  String set_rgDownloadRate(String rate);
+
+  /// No description provided for @set_rgDownloadAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String set_rgDownloadAmount(Object done, Object total);
 
   /// No description provided for @set_rgVerifying.
   ///
   /// In en, this message translates to:
   /// **'Verifying files…'**
   String get set_rgVerifying;
-
-  /// No description provided for @set_rgDiscover.
-  ///
-  /// In en, this message translates to:
-  /// **'Find local models'**
-  String get set_rgDiscover;
-
-  /// No description provided for @set_rgDiscoverSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Finds EmbeddingGemma 2 in the workspace models folder and fills its path.'**
-  String get set_rgDiscoverSub;
-
-  /// No description provided for @set_rgFind.
-  ///
-  /// In en, this message translates to:
-  /// **'Find'**
-  String get set_rgFind;
-
-  /// No description provided for @set_rgModelsMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not found. Use Download, or choose a folder with the weights.'**
-  String get set_rgModelsMissing;
 
   /// No description provided for @set_rgPython.
   ///
@@ -29231,12 +29267,6 @@ abstract class AppLocalizations {
   /// **'Update needed'**
   String get set_rgEnvNeedsUpdate;
 
-  /// No description provided for @set_rgEnvUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Update environment'**
-  String get set_rgEnvUpdate;
-
   /// No description provided for @set_rgEnvDependencies.
   ///
   /// In en, this message translates to:
@@ -29266,12 +29296,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Environment check timed out. You can check again without deleting or rebuilding indexes.'**
   String get set_rgEnvCheckTimeout;
-
-  /// No description provided for @set_rgInstall.
-  ///
-  /// In en, this message translates to:
-  /// **'Install'**
-  String get set_rgInstall;
 
   /// No description provided for @set_rgInstallHint.
   ///
@@ -29314,6 +29338,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Installing CUDA components'**
   String get set_rgPhaseCuda;
+
+  /// No description provided for @set_rgPhaseMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing PyTorch from the fallback source'**
+  String get set_rgPhaseMirror;
 
   /// No description provided for @set_rgPhasePackages.
   ///
@@ -33202,6 +33232,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get ag_retry;
+
+  /// No description provided for @ag_stepsCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer steps'**
+  String get ag_stepsCollapse;
+
+  /// No description provided for @ag_requestRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying request…'**
+  String get ag_requestRetrying;
 
   /// No description provided for @ag_initFailed.
   ///

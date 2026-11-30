@@ -83,6 +83,8 @@ class RagClient {
   final _ready = Completer<void>();
   final _pending = <int, Completer<Map<String, dynamic>>>{};
   final _progress = <int, void Function(Map<String, dynamic>)>{};
+  final _searchStarts = <int, void Function()>{};
+  bool _reportsSearchStart = false;
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   int _next = 0;
   bool _closed = false;
@@ -161,11 +163,14 @@ class RagClient {
           if (message['protocol'] != 1) {
             _ready.completeError(const RagException('incompatible_runtime'));
           } else {
+            _reportsSearchStart = message['search_start'] == true;
             _ready.complete();
           }
         }
       } else if (message['event'] == 'fatal') {
         _lost('executor_failed');
+      } else if (message['event'] == 'search_start') {
+        _searchStarts.remove(message['request_id'])?.call();
       } else if (message.containsKey('event')) {
         if (message['event'] == 'initialization') {
           _progress[message['request_id']]?.call(message);
@@ -229,21 +234,41 @@ class RagClient {
     final completion = Completer<Map<String, dynamic>>();
     _pending[id] = completion;
     final elapsed = Stopwatch()..start();
-    void expire(String limit) {
+    void expire(String limit, String code) {
       if (!_pending.containsKey(id)) return;
       AppLogger.w(
         'Request timed out: operation=$op, limit=$limit, elapsedMs=${elapsed.elapsedMilliseconds}',
         'RAG',
       );
       _send({'op': 'cancel', 'target': id});
-      _pending.remove(id)?.completeError(RagException(timeoutCode));
+      _pending.remove(id)?.completeError(RagException(code));
     }
 
-    final deadline = Timer(timeout, () => expire('deadline'));
+    final queued =
+        _reportsSearchStart &&
+        const {'search', 'text_search', 'gallery_search'}.contains(op);
+    var deadline = queued
+        ? Timer(
+            const Duration(minutes: 3),
+            () => expire('queue', 'resource_busy'),
+          )
+        : Timer(timeout, () => expire('deadline', timeoutCode));
+    if (queued) {
+      _searchStarts[id] = () {
+        if (!_pending.containsKey(id)) return;
+        AppLogger.d(
+          'Search dispatched: operation=$op, queueMs=${elapsed.elapsedMilliseconds}',
+          'RAG',
+        );
+        elapsed.reset();
+        deadline.cancel();
+        deadline = Timer(timeout, () => expire('execution', timeoutCode));
+      };
+    }
     Timer? idle;
     if (idleTimeout != null) {
       (String, int, int)? lastProgress;
-      idle = Timer(idleTimeout, () => expire('idle'));
+      idle = Timer(idleTimeout, () => expire('idle', timeoutCode));
       _progress[id] = (event) {
         if (!_pending.containsKey(id)) return;
         final phase = event['phase'];
@@ -267,7 +292,7 @@ class RagClient {
         if (progress == lastProgress) return;
         lastProgress = progress;
         idle?.cancel();
-        idle = Timer(idleTimeout, () => expire('idle'));
+        idle = Timer(idleTimeout, () => expire('idle', timeoutCode));
         onProgress?.call(event);
       };
     }
@@ -283,6 +308,7 @@ class RagClient {
       idle?.cancel();
       elapsed.stop();
       _progress.remove(id);
+      _searchStarts.remove(id);
       unlisten?.call();
     }
   }

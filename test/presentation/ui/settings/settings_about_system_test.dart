@@ -17,6 +17,25 @@ const _longId =
 void main() {
   setUpAll(loadStudioCaptureFonts);
 
+  testWidgets('Windows startup switch works from overview and search', (
+    t,
+  ) async {
+    final d = SettingsFixture.view(page: SettingsPageId.overview);
+    expect(d.values.flag(SettingKey.startOnLogin), isFalse);
+    final data = d.copyWith(
+      values: d.values.copyWith(SettingKey.startOnLogin, false),
+    );
+    final actions = await pumpSettings(t, data: data);
+    final toggle = find.byKey(const Key('quick-startOnLogin'));
+    expect(find.text('登录 Windows 后自动启动，并留在系统托盘。'), findsOneWidget);
+    await t.ensureVisible(toggle);
+    await t.tap(toggle);
+    expect(actions.changes, [(SettingKey.startOnLogin, true)]);
+    await t.pumpWidget(const SizedBox.shrink());
+    await pumpSettings(t, data: data, initialQuery: '托盘');
+    expect(find.text('开机自启'), findsWidgets);
+  });
+
   testWidgets('长系统信息自动换行，标签不挤压，五语言宽窄与大字号不越界', (t) async {
     for (final locale in ['zh', 'en', 'ja', 'ko', 'zh_TW']) {
       for (final (width, scale) in [

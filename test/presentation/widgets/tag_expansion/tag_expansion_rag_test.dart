@@ -72,6 +72,7 @@ class FakeRag extends RagController {
     required RagCancellation cancellation,
     int limit = 40,
     RagTagSearchOptions tagOptions = const RagTagSearchOptions(),
+    bool throwOnError = false,
   }) {
     final result = Completer<List<CompletionCandidate>>();
     requests.add((

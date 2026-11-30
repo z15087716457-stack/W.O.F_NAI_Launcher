@@ -45,6 +45,7 @@ class AgentViewData {
     this.memory,
     this.draft,
     this.status = AgentRunStatus.idle,
+    this.retrying = false,
     this.error,
     this.notices = const [],
     this.initError,
@@ -114,6 +115,7 @@ class AgentViewData {
   final AgentDraftSummary? draft;
 
   final AgentRunStatus status;
+  final bool retrying;
 
   /// 当前聊天的错误句子（控制器已本地化），或「上次任务已中断」；null = 无。
   final String? error;

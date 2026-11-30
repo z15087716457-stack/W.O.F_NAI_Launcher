@@ -12,6 +12,7 @@ import 'package:nai_launcher/presentation/providers/update_provider.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_fixture.dart';
+import 'package:nai_launcher/presentation/ui/settings/settings_kit.dart';
 import 'package:nai_launcher/presentation/wiring/settings/settings_system.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
@@ -93,11 +94,12 @@ void main() {
       testWidgets('关于页更新标签与颜色 $locale dark=$dark', (t) async {
         for (final status in [
           UpdateStatus.idle,
+          UpdateStatus.checking,
           UpdateStatus.skipped,
           UpdateStatus.error,
           UpdateStatus.upToDate,
         ]) {
-          await pumpSettings(
+          final actions = await pumpSettings(
             t,
             data: _data(status),
             locale: locale,
@@ -105,22 +107,40 @@ void main() {
             window: dark ? 900 : 1600,
           );
           final l = AppLocalizations.of(t.element(find.byType(Scaffold)))!;
+          final check = find.descendant(
+            of: find.byKey(const Key('about-card')),
+            matching: find.byKey(const Key('about-check-update')),
+          );
+          expect(check, findsOneWidget);
+          expect(find.text(l.set_abCheck), findsOneWidget);
+          expect(find.text(l.set_abUnchecked), findsNothing);
+          expect(
+            t.widget<SettingsBtn>(check).onTap == null,
+            status == UpdateStatus.checking,
+          );
+          if (status == UpdateStatus.idle) {
+            await t.tap(check);
+            expect(actions.calls, ['checkUpdate']);
+          }
           final label = switch (status) {
-            UpdateStatus.idle => l.set_abUnchecked,
+            UpdateStatus.idle => null,
+            UpdateStatus.checking => l.set_abChecking,
             UpdateStatus.skipped => l.set_abSkipped,
             UpdateStatus.error => l.set_abCheckFailed,
             _ => l.set_abLatest,
           };
-          final chip = find.ancestor(
-            of: find.text(label),
-            matching: find.byType(UiMini),
-          );
-          expect(chip, findsOneWidget);
-          expect(t.widget<UiMini>(chip).tone, switch (status) {
-            UpdateStatus.upToDate => UiMiniTone.ok,
-            UpdateStatus.error => UiMiniTone.warn,
-            _ => UiMiniTone.plain,
-          });
+          if (label != null) {
+            final chip = find.ancestor(
+              of: find.text(label),
+              matching: find.byType(UiMini),
+            );
+            expect(chip, findsOneWidget);
+            expect(t.widget<UiMini>(chip).tone, switch (status) {
+              UpdateStatus.upToDate => UiMiniTone.ok,
+              UpdateStatus.error => UiMiniTone.warn,
+              _ => UiMiniTone.plain,
+            });
+          }
           expect(
             find.text(l.set_abLatest),
             status == UpdateStatus.upToDate ? findsOneWidget : findsNothing,
@@ -132,7 +152,7 @@ void main() {
             await t.runAsync(
               () => precacheImage(
                 const AssetImage('assets/images/wof_logo_full.png'),
-                t.element(chip),
+                t.element(check),
               ),
             );
             await t.pumpAndSettle();

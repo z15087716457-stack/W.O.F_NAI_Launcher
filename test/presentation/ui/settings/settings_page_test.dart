@@ -569,7 +569,9 @@ void main() {
             height: 1000,
             dark: true,
           );
-          expect(find.byKey(const Key('path-ragEmbedPath')), findsOneWidget);
+          expect(find.byKey(const Key('rag-model')), findsOneWidget);
+          expect(find.byKey(const Key('path-ragEmbedPath')), findsNothing);
+          expect(find.byKey(const Key('rag-discover-btn')), findsNothing);
           expect(find.textContaining('Qwen'), findsNothing);
           expect(find.byKey(const Key('path-ragRerankPath')), findsNothing);
           expect(t.takeException(), isNull);
@@ -599,10 +601,20 @@ void main() {
       expect(find.byKey(const Key('rag-install-choice')), findsNothing);
     });
 
-    testWidgets('下载模型、查找本地模型、选解释器', (t) async {
-      final rec = await pumpSettings(t, page: SettingsPageId.rag);
+    testWidgets('模型缺失时只有一个下载入口，仍可维护解释器', (t) async {
+      final rec = await rag(
+        t,
+        const SettingsRagData(
+          runtimeReady: true,
+          runtimePython: 'managed-python',
+          embedder: SettingsRagStep(
+            value: 'EmbeddingGemma 2',
+            tone: SettingsTone.warn,
+          ),
+        ),
+      );
       await tap(t, 'rag-download-btn-embedder');
-      await tap(t, 'rag-discover-btn');
+      expect(find.byKey(const Key('rag-install')), findsNothing);
       final py = find.byKey(const Key('path-ragPythonPath'));
       await t.ensureVisible(py);
       await t.pumpAndSettle();
@@ -613,23 +625,105 @@ void main() {
       );
       await t.tap(find.descendant(of: py, matching: find.byTooltip('更改')));
       await t.pumpAndSettle();
-      expect(rec.calls, [
-        'ragDownload:embedder',
-        'ragDiscover',
-        'pickPath:ragPythonPath',
-      ]);
+      expect(rec.calls, ['ragDownload', 'pickPath:ragPythonPath']);
     });
 
     testWidgets('下载中：进度行、取消；其他重活按钮不可点', (t) async {
       final rec = await rag(t, SettingsFixture.ragBusy);
       expect(find.byKey(const Key('rag-download-embedder')), findsOneWidget);
       expect(find.byKey(const Key('rag-error')), findsOneWidget);
-      expect(find.byKey(const Key('rag-models-missing')), findsOneWidget);
       expect(find.byKey(const Key('rag-download-btn-embedder')), findsNothing);
+      final card = find.byKey(const Key('rag-model'));
+      await t.ensureVisible(card);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(of: card, matching: find.text('41%')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('/秒')),
+        findsOneWidget,
+      );
+      await captureUiuxRegion(
+        t,
+        find.byKey(const Key('settings-capture')),
+        'embeddinggemma-download-progress',
+        t.getRect(card).inflate(4),
+      );
       await tap(t, 'rag-use-python');
       expect(rec.calls, isEmpty, reason: '下载中不能再开别的重活');
       await tap(t, 'rag-download-cancel-embedder');
       expect(rec.calls, ['ragCancelDownload']);
+    });
+
+    testWidgets('同一模型卡显示环境安装与校验，已有模型直接就绪', (t) async {
+      final rec = await rag(
+        t,
+        const SettingsRagData(
+          setupPreparing: true,
+          install: SettingsRagInstall(phase: SettingsRagInstallPhase.mirror),
+        ),
+      );
+      final card = find.byKey(const Key('rag-model'));
+      expect(
+        find.descendant(of: card, matching: find.text('正在从备用源安装 PyTorch')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('rag-install-cancel')), findsNothing);
+      await tap(t, 'rag-download-cancel-embedder');
+      expect(rec.calls, ['ragCancelDownload']);
+
+      await t.pumpWidget(const SizedBox.shrink());
+      await rag(
+        t,
+        const SettingsRagData(
+          runtimeReady: true,
+          download: SettingsRagDownload(
+            received: 100,
+            total: 100,
+            verifying: true,
+          ),
+        ),
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('正在校验文件…')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('100%')),
+        findsOneWidget,
+      );
+
+      await t.pumpWidget(const SizedBox.shrink());
+      await rag(
+        t,
+        const SettingsRagData(
+          runtimeReady: true,
+          embedder: SettingsRagStep(
+            value: 'EmbeddingGemma 2',
+            tone: SettingsTone.ok,
+          ),
+        ),
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('已就绪')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('rag-download-btn-embedder')), findsNothing);
+    });
+
+    testWidgets('取消后的模型在同一位置继续下载', (t) async {
+      final rec = await rag(
+        t,
+        const SettingsRagData(runtimeReady: true, downloadPartial: true),
+      );
+      final button = find.byKey(const Key('rag-download-btn-embedder'));
+      expect(
+        find.descendant(of: button, matching: find.text('继续下载')),
+        findsOneWidget,
+      );
+      await tap(t, 'rag-download-btn-embedder');
+      expect(rec.calls, ['ragDownload']);
     });
 
     testWidgets('计划卡原地确认：开始 / 取消', (t) async {

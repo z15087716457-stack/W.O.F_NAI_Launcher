@@ -200,16 +200,14 @@ class TextEngine(Engine):
         if allowed is not None or categories is not None:
             # A scoped query ranks the vectors inside the scope. Filtering only
             # the global nearest neighbours loses small folders/bookmarks.
-            groups = [None] if allowed is None else [allowed[i:i+400] for i in range(0,len(allowed),400)]
-            for group in groups:
-                where = list(conditions); values = list(args)
-                if group is not None:
-                    where.append("json_extract(name,'$[0]') IN (" + ','.join('?' for _ in group) + ')'); values.extend(group)
-                for row in self.db.execute('SELECT name,digest,vector FROM documents WHERE ' + ' AND '.join(where),values):
-                    if cancelled(): raise ValueError('cancelled')
-                    stored = np.frombuffer(row[2],dtype=np.float32)
-                    score = float(np.dot(stored,vector)/max(np.linalg.norm(stored),1e-8))
-                    rows.append((score,row[0],row[1]))
+            if allowed is not None:
+                conditions.append("json_extract(name,'$[0]') IN (SELECT value FROM json_each(?))")
+                args.append(json.dumps(allowed))
+            for row in self.db.execute('SELECT name,digest,vector FROM documents WHERE ' + ' AND '.join(conditions),args):
+                if cancelled(): raise ValueError('cancelled')
+                stored = np.frombuffer(row[2],dtype=np.float32)
+                score = float(np.dot(stored,vector)/max(np.linalg.norm(stored),1e-8))
+                rows.append((score,row[0],row[1]))
             rows.sort(reverse=True); rows = rows[:160]
         else:
             matches = self.ann.search(vector,min(160,len(self.ann)))

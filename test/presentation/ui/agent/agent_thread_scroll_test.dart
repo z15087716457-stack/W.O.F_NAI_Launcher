@@ -194,7 +194,13 @@ void main() {
       expect(more.hitTestable(), findsOneWidget);
       await tester.tap(more);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(more, findsNothing);
+      expect(find.byKey(const Key('agent-step-step0')), findsOneWidget);
+      expect(find.text('收起早先步骤'), findsOneWidget);
+      await tester.tap(more);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('agent-step-step0')), findsNothing);
+      await tester.tap(more);
+      await tester.pump(const Duration(milliseconds: 300));
       _position(tester).jumpTo(_position(tester).maxScrollExtent - 80);
       await tester.pump();
       final held = _position(tester).pixels;

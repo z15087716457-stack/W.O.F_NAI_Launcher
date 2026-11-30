@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
 
 import '../constants/api_constants.dart';
 import '../utils/app_logger.dart';
+import 'error_mappers/api_error_mapper.dart';
+import 'proxy_service.dart';
 
 /// Each authentication request owns an abortable HTTP/1.1 client. Http2Adapter
 /// cannot cancel pending TLS handshakes or response streams by closing its pool.
@@ -30,14 +29,7 @@ class NaiAuthTransport {
         headers: ApiConstants.defaultHeaders,
       ),
     );
-    dio.httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () {
-        final http = HttpClient();
-        http.findProxy = (_) =>
-            proxy == null || proxy.isEmpty ? 'DIRECT' : 'PROXY $proxy';
-        return http;
-      },
-    );
+    dio.httpClientAdapter = ProxyService.httpAdapter(proxy);
     _active.add(dio);
     // Dio's adapter only installs request.abort after openUrl completes. Closing
     // the owned client also interrupts TCP/TLS/CONNECT while openUrl is pending.
@@ -75,24 +67,7 @@ String authNetworkFailureDescription(
   String? proxy,
 }) {
   final proxyUri = proxy == null ? null : Uri.tryParse('http://$proxy');
-  final raw = '${error.error} ${error.message}'.toLowerCase();
-  final stage = error.response?.statusCode != null
-      ? 'HTTP ${error.response!.statusCode}'
-      : error.error is HandshakeException ||
-            error.type == DioExceptionType.badCertificate
-      ? 'TLS'
-      : raw.contains('failed host lookup') || raw.contains('name resolution')
-      ? 'DNS'
-      : raw.contains('proxy') &&
-            (raw.contains('connect') || raw.contains('tunnel'))
-      ? 'proxy CONNECT'
-      : error.type == DioExceptionType.cancel
-      ? 'cancel/timeout'
-      : error.type == DioExceptionType.connectionTimeout ||
-            error.type == DioExceptionType.receiveTimeout ||
-            error.type == DioExceptionType.sendTimeout
-      ? 'timeout (connection/TLS/response not established)'
-      : 'connection';
+  final stage = dioFailureStage(error);
   return 'Login failed: proxy=${proxy == null ? 'DIRECT' : 'HTTP ${proxyUri?.host ?? 'unknown'}'} '
       'adapter=${client.httpClientAdapter is Http2Adapter ? 'h2' : 'h1'} '
       'target=${error.requestOptions.uri.host} stage=$stage '

@@ -891,16 +891,6 @@ class _Header extends StatelessWidget {
           onTap: a.onOpenAgent,
         ),
       ],
-      SettingsPageId.about => [
-        SettingsBtn(
-          label: l.set_abCheck,
-          glyph: UiGlyphs.refresh,
-          small: true,
-          onTap: s.data.about.update == SettingsUpdateState.checking
-              ? null
-              : a.onCheckUpdate,
-        ),
-      ],
       _ => const [],
     };
   }

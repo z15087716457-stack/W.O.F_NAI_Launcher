@@ -285,21 +285,29 @@ class SettingsPreviewSim extends ChangeNotifier {
         _setRag(install: null, error: '已取消安装');
       },
       onRagUsePython: () => _runInstall(_data.rag.runtimeCuda),
-      onRagDownload: _runDownload,
+      onRagDownload: () {
+        if (_data.rag.runtimeReady) {
+          _runDownload();
+        } else {
+          _setRag(setupPreparing: true);
+          _runInstall(
+            true,
+            onReady: () {
+              _setRag(setupPreparing: false);
+              _runDownload();
+            },
+          );
+        }
+      },
       onRagCancelDownload: () {
         _download?.cancel();
-        _setRag(download: null);
-      },
-      onRagDiscoverModels: () {
-        // 第一次演示“没找到”，再点一次演示找到。
-        if (!_data.rag.modelsMissing) return _setRag(modelsMissing: true);
-        _data = _data.copyWith(
-          values: _data.values.copyWith(
-            SettingKey.ragEmbedPath,
-            r'E:\A.I\NovelAI\04_工具\models\embeddinggemma-2',
-          ),
+        if (_data.rag.setupPreparing) _install?.cancel();
+        _setRag(
+          download: null,
+          install: null,
+          setupPreparing: false,
+          downloadPartial: _data.rag.download != null,
         );
-        _setRag(modelsMissing: false);
       },
       onUpscaleInstall: (id) => log('onUpscaleInstall($id)'),
       onUpscaleCancel: (id) => log('onUpscaleCancel($id)'),
@@ -388,7 +396,8 @@ class SettingsPreviewSim extends ChangeNotifier {
     bool? runtimeReady,
     bool? runtimeCuda,
     bool? pythonPending,
-    bool? modelsMissing,
+    bool? setupPreparing,
+    bool? downloadPartial,
     SettingsRagStep? runtime,
     SettingsRagStep? embedder,
     List<SettingsRagSource>? sources,
@@ -414,7 +423,8 @@ class SettingsPreviewSim extends ChangeNotifier {
         download: identical(download, _keep)
             ? r.download
             : download as SettingsRagDownload?,
-        modelsMissing: modelsMissing ?? r.modelsMissing,
+        setupPreparing: setupPreparing ?? r.setupPreparing,
+        downloadPartial: downloadPartial ?? r.downloadPartial,
         plan: identical(plan, _keep) ? r.plan : plan as SettingsRagPlan?,
         error: identical(error, _keep) ? r.error : error as String?,
       ),
@@ -504,7 +514,7 @@ class SettingsPreviewSim extends ChangeNotifier {
     });
   }
 
-  void _runInstall(bool cuda) {
+  void _runInstall(bool cuda, {VoidCallback? onReady}) {
     _install?.cancel();
     final phases = [
       SettingsRagInstallPhase.existing,
@@ -535,6 +545,7 @@ class SettingsPreviewSim extends ChangeNotifier {
             detail: '独立 Python · 不影响放大组件',
           ),
         );
+        onReady?.call();
         return;
       }
       _setRag(
@@ -547,31 +558,28 @@ class SettingsPreviewSim extends ChangeNotifier {
     });
   }
 
-  void _runDownload(SettingsRagModel m) {
+  void _runDownload() {
+    if (_data.rag.embedder.tone == SettingsTone.ok) return;
     _download?.cancel();
-    const total = 1180 * 1024 * 1024;
+    const total = 1525808822;
     var received = 0;
     var verify = 0;
-    _setRag(
-      error: null,
-      download: SettingsRagDownload(model: m, total: total),
-    );
+    _setRag(error: null, download: const SettingsRagDownload(total: total));
     _download = Timer.periodic(const Duration(milliseconds: 200), (t) {
       if (received < total) {
         received = (received + total ~/ 18).clamp(0, total);
         _setRag(
           download: SettingsRagDownload(
-            model: m,
             received: received,
             total: total,
+            bytesPerSecond: total ~/ 4,
           ),
         );
         return;
       }
       if (verify++ < 4) {
         _setRag(
-          download: SettingsRagDownload(
-            model: m,
+          download: const SettingsRagDownload(
             received: total,
             total: total,
             verifying: true,
@@ -580,17 +588,11 @@ class SettingsPreviewSim extends ChangeNotifier {
         return;
       }
       t.cancel();
-      _data = _data.copyWith(
-        values: _data.values.copyWith(
-          SettingKey.ragEmbedPath,
-          '%APPDATA%/nai_launcher/rag/models/embeddinggemma-2',
-        ),
-      );
       const embedStep = SettingsRagStep(
         value: 'EmbeddingGemma 2',
         detail: '文字 + 图片',
       );
-      _setRag(download: null, modelsMissing: false, embedder: embedStep);
+      _setRag(download: null, downloadPartial: false, embedder: embedStep);
     });
   }
 }

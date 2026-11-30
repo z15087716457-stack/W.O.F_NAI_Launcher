@@ -35,9 +35,7 @@ SettingsRagData _rag(String busy, {bool runtimeReady = true}) =>
       install: busy == 'install'
           ? const SettingsRagInstall(phase: SettingsRagInstallPhase.packages)
           : null,
-      download: busy == 'download'
-          ? const SettingsRagDownload(model: SettingsRagModel.embedder)
-          : null,
+      download: busy == 'download' ? const SettingsRagDownload() : null,
       sources: [
         _paused,
         _wiki,

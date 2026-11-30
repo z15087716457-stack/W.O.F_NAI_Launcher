@@ -18,6 +18,7 @@ abstract final class SettingsFormat {
         SettingsRagInstallPhase.download => l.set_rgPhaseDownload,
         SettingsRagInstallPhase.create => l.set_rgPhaseCreate,
         SettingsRagInstallPhase.cuda => l.set_rgPhaseCuda,
+        SettingsRagInstallPhase.mirror => l.set_rgPhaseMirror,
         SettingsRagInstallPhase.packages => l.set_rgPhasePackages,
         SettingsRagInstallPhase.check => l.set_rgPhaseCheck,
       };

@@ -922,11 +922,21 @@ class _QuickCard extends StatelessWidget {
       String title,
       bool value,
       ValueChanged<bool> onChanged,
-      String key,
-    ) => Row(
+      String key, {
+      String? detail,
+    }) => Row(
       children: [
         Expanded(
-          child: Text(title, style: UiText.sans(12, color: c.ink)),
+          child: detail == null
+              ? Text(title, style: UiText.sans(12, color: c.ink))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Text(title, style: UiText.sans(12, color: c.ink)),
+                    Text(detail, style: UiText.sans(11, color: c.muted)),
+                  ],
+                ),
         ),
         SettingsSwitch(
           key: Key('quick-$key'),
@@ -975,6 +985,17 @@ class _QuickCard extends StatelessWidget {
             (on) => s.actions.onChanged(SettingKey.stripMetadata, on),
             'strip',
           ),
+          if (v.showsStartOnLogin)
+            SettingsAnchor(
+              anchor: SettingKey.startOnLogin.name,
+              child: row(
+                l.set_startOnLogin,
+                v.flag(SettingKey.startOnLogin),
+                (on) => s.actions.onChanged(SettingKey.startOnLogin, on),
+                'startOnLogin',
+                detail: l.set_startOnLoginHint,
+              ),
+            ),
         ],
       ),
     );

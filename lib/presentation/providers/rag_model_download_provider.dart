@@ -5,21 +5,46 @@ import 'dart:io';
 import '../../core/rag/rag_client.dart';
 import '../../core/rag/rag_model_download.dart';
 import '../../core/rag/rag_maintenance.dart';
+import '../../core/rag/rag_platform.dart';
 import '../../core/rag/rag_settings.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
+import 'proxy_settings_provider.dart';
 import 'rag_provider.dart';
 
 class RagModelDownloadState {
-  const RagModelDownloadState({this.kind, this.progress, this.error});
+  const RagModelDownloadState({
+    this.kind,
+    this.progress,
+    this.error,
+    this.preparing = false,
+    this.errorDetail = '',
+  });
   final String? kind, error;
   final RagModelDownloadProgress? progress;
+  final bool preparing;
+  final String errorDetail;
   bool get active => kind != null;
 }
+
+final ragEmbeddingFilesProvider = FutureProvider.autoDispose<RagEmbeddingFiles>(
+  (ref) async {
+    final configured = ref.watch(
+      ragSettingsProvider.select((s) => s.embedding),
+    );
+    final root = await ref.read(ragDirectoryProvider)();
+    return RagEmbeddingFiles.inspect(root, configured);
+  },
+);
 
 final ragModelDownloaderFactoryProvider =
     Provider<RagModelDownloader Function(Directory)>(
       (ref) =>
-          (root) => RagModelDownloader(root),
+          (root) => RagModelDownloader(
+            root,
+            proxyAddress: ref
+                .read(proxySettingsNotifierProvider)
+                .effectiveProxyAddress,
+          ),
     );
 final ragModelDownloadProvider =
     NotifierProvider<RagModelDownloads, RagModelDownloadState>(
@@ -44,8 +69,54 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
     return const RagModelDownloadState();
   }
 
+  Future<void> prepare({required Future<bool> Function() chooseCuda}) async {
+    if (state.active || state.preparing) return;
+    final controller = ref.read(ragControllerProvider.notifier);
+    _cancelRequested = false;
+    state = const RagModelDownloadState(preparing: true);
+    final runtimeWatch = ref.listen(ragRuntimeInfoProvider, (_, _) {});
+    try {
+      final runtime = await ref.read(ragRuntimeInfoProvider.future);
+      if (_disposed || _cancelRequested) return;
+      final cudaRequired =
+          RagPlatform.host.supportsCuda &&
+          ref.read(ragSettingsProvider).device == RagDevice.cuda;
+      if (!runtime.ready || (cudaRequired && !runtime.cuda)) {
+        final cuda = cudaRequired || await chooseCuda();
+        if (_disposed || _cancelRequested) return;
+        if (!await controller.installRuntime(cuda: cuda)) {
+          if (!_disposed && !_cancelRequested) {
+            final failed = ref.read(ragControllerProvider);
+            state = RagModelDownloadState(
+              error: failed.error ?? 'runtime_install_failed',
+              errorDetail: failed.installDetail,
+            );
+          }
+          return;
+        }
+      }
+      if (_disposed || _cancelRequested) return;
+      final model = await ref.read(ragEmbeddingFilesProvider.future);
+      if (!_disposed && !_cancelRequested && model.path == null) {
+        await _download('embedding');
+      }
+    } on RagException catch (error) {
+      if (!_disposed && !_cancelRequested) {
+        state = RagModelDownloadState(error: error.code);
+      }
+    } finally {
+      runtimeWatch.close();
+      if (!_disposed && state.preparing) state = const RagModelDownloadState();
+    }
+  }
+
   Future<void> download(String kind) async {
-    if (state.active) return;
+    if (state.active || state.preparing) return;
+    _cancelRequested = false;
+    await _download(kind);
+  }
+
+  Future<void> _download(String kind) async {
     if (kind != 'embedding') {
       throw const RagException('invalid_model');
     }
@@ -55,7 +126,6 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
         .claim(indexBusy: status.anyBusy || status.installPhase != null);
     final selected = ref.read(ragSettingsProvider);
     final previousPath = selected.embedding;
-    _cancelRequested = false;
     state = RagModelDownloadState(kind: kind);
     try {
       final root = await ref.read(ragDirectoryProvider)();
@@ -65,12 +135,20 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
         return;
       }
       final job = _job = ref.read(ragModelDownloaderFactoryProvider)(root);
+      final interval = Stopwatch()..start();
       final path = await job.install(kind, (progress) {
-        if (!_disposed) {
-          state = RagModelDownloadState(kind: kind, progress: progress);
+        if (_disposed || _cancelRequested) return;
+        final last = state.progress;
+        if (last != null &&
+            progress.checking == last.checking &&
+            progress.received != progress.total &&
+            interval.elapsedMilliseconds < 200) {
+          return;
         }
+        interval.reset();
+        state = RagModelDownloadState(kind: kind, progress: progress);
       });
-      if (!_disposed) {
+      if (!_disposed && !_cancelRequested) {
         final latest = ref.read(ragSettingsProvider);
         final currentPath = latest.embedding;
         if (currentPath == previousPath) {
@@ -78,8 +156,8 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
               .read(ragSettingsProvider.notifier)
               .update(latest.copyWith(embedding: path));
         }
-        state = const RagModelDownloadState();
       }
+      if (!_disposed) state = const RagModelDownloadState();
     } catch (error) {
       if (!_disposed) {
         state = RagModelDownloadState(
@@ -96,8 +174,11 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
       _job?.dispose();
       _job = null;
       release();
-      if (!_disposed && ref.read(ragSettingsProvider).enabled) {
-        unawaited(ref.read(ragControllerProvider.notifier).refresh());
+      if (!_disposed) {
+        ref.invalidate(ragEmbeddingFilesProvider);
+        if (ref.read(ragSettingsProvider).enabled) {
+          unawaited(ref.read(ragControllerProvider.notifier).refresh());
+        }
       }
     }
   }
@@ -105,5 +186,9 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
   void cancel() {
     _cancelRequested = true;
     _job?.cancel();
+    if (state.preparing &&
+        ref.read(ragControllerProvider).installPhase != null) {
+      ref.read(ragControllerProvider.notifier).cancelInstall();
+    }
   }
 }

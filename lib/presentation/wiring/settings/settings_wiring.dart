@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_version.dart';
+import '../../../core/rag/rag_platform.dart';
 import '../../../core/rag/rag_settings.dart';
 import '../../../core/services/app_visibility.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -449,6 +450,7 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       onRagRefresh: () => _run(rag.refresh),
       onRagCheckRuntime: () {
         ref.invalidate(ragRuntimeInfoProvider);
+        ref.invalidate(ragEmbeddingFilesProvider);
         ref.invalidate(settingsRagWeightsProvider);
       },
       onRagInstallRuntime: ({required cuda}) =>
@@ -458,12 +460,25 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
         final environment = await ref.read(ragRuntimeInfoProvider.future);
         await rag.installRuntime(cuda: environment.cuda);
       }),
-      onRagDownload: (model) => _run(
-        () => ref.read(ragModelDownloadProvider.notifier).download('embedding'),
+      onRagDownload: () => _run(
+        () => ref
+            .read(ragModelDownloadProvider.notifier)
+            .prepare(
+              chooseCuda: () async {
+                if (!RagPlatform.host.supportsCuda) return false;
+                final device = ref.read(ragSettingsProvider).device;
+                if (device != RagDevice.auto) return device == RagDevice.cuda;
+                final gpu = await ref.read(settingsGpuProvider.future);
+                final version = gpu?.cuda.split('.');
+                final major = int.tryParse(version?.firstOrNull ?? '') ?? 0;
+                final minor =
+                    int.tryParse(version?.elementAtOrNull(1) ?? '') ?? 0;
+                return major > 12 || (major == 12 && minor >= 8);
+              },
+            ),
       ),
       onRagCancelDownload: () =>
           ref.read(ragModelDownloadProvider.notifier).cancel(),
-      onRagDiscoverModels: () => _run(plans.discover),
       onUpscaleInstall: (id) => _run(() => upscale.install(id)),
       onUpscaleCancel: upscale.cancel,
       onUpscaleCopyDiagnostics: (text) =>

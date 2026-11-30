@@ -1071,8 +1071,8 @@ class SettingsAboutPage extends StatelessWidget {
     final d = s.data;
     final ab = d.about;
     final a = s.actions;
-    final (statusText, statusTone) = switch (ab.update) {
-      SettingsUpdateState.unchecked => (l.set_abUnchecked, UiMiniTone.plain),
+    final updateStatus = switch (ab.update) {
+      SettingsUpdateState.unchecked => null,
       SettingsUpdateState.skipped => (l.set_abSkipped, UiMiniTone.plain),
       SettingsUpdateState.available => (
         l.set_abNew(ab.latest),
@@ -1181,7 +1181,16 @@ class SettingsAboutPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: 6,
                       children: [
-                        UiMini(statusText, tone: statusTone),
+                        SettingsBtn(
+                          key: const Key('about-check-update'),
+                          label: l.set_abCheck,
+                          glyph: UiGlyphs.refresh,
+                          onTap: ab.update == SettingsUpdateState.checking
+                              ? null
+                              : a.onCheckUpdate,
+                        ),
+                        if (updateStatus case (final text, final tone))
+                          UiMini(text, tone: tone),
                         if (ab.checkedAt != null)
                           Text(
                             l.set_abChecked(

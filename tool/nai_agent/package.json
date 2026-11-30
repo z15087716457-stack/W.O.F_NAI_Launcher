@@ -8,7 +8,7 @@
     "test": "node --test --test-concurrency=1 test/*.test.mjs"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.14.0"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.5.2",

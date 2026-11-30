@@ -144,6 +144,7 @@ class FakeRag extends RagController {
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
+    bool throwOnError = false,
   }) async => const [
     RagSearchHit(
       id: 'starry_sky',
@@ -159,6 +160,7 @@ class FakeRag extends RagController {
     required RagCancellation cancellation,
     int limit = 40,
     RagTagSearchOptions tagOptions = const RagTagSearchOptions(),
+    bool throwOnError = false,
   }) async => [
     for (final t in genericTags.skip(2))
       tag(t).copyWith(retrievalOrigins: const ['rag:semantic'], score: .92),

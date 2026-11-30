@@ -4,7 +4,7 @@
 
 This is the production business host using official Pi 1.5.2 directly. Keep the exact npm lockfile and PI-LICENSE with the source.
 
-Run npm ci --ignore-scripts --no-audit --no-fund, then npm test in this directory. Node >=22.19.0 is required. Release packages bundle Node 24.18.0, pinned dependencies, licenses and built-in skills (skills/nai-studio, skills/nai-prompt) under Studio's tools/nai-agent. Production uses only its bundled Node and host.mjs; users do not need to install Node or Pi.
+Run npm ci --ignore-scripts --no-audit --no-fund, then npm test in this directory. Node >=24.14.0 is required. Release packages bundle Node 24.18.0, pinned dependencies, licenses and built-in skills (skills/nai-studio, skills/nai-prompt) under Studio's tools/nai-agent. Production uses only its bundled Node and host.mjs; users do not need to install Node or Pi.
 
 The Flutter entry is lib/presentation/providers/nai_agent/. The workspace controller persists directories, chat metadata, composer drafts and original attachments; the starter resolves existing model configuration/secure storage and creates a private stdio child on demand. The host starts when a chat needs it; toolbar and collapsed widgets check `ref.exists` before reading the controller to avoid initialization solely for status display. Pi exclusively owns conversation history; workspace switching does not change the generation page. Source and installed-package states are recorded separately; see the repository's DEVELOPMENT.md for delivery instructions.
 

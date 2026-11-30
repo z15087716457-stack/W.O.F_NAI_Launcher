@@ -190,7 +190,7 @@
   "auth_thirdPartyCompatibilityHint": "支持 NovelAI 兼容接口，登录时识别常见的 /v1 和 /v1/novelai 路径。点数按 NovelAI 官网规则预估，余额从当前接口读取。",
   "auth_thirdPartyApiSiteRequired": "请输入第三方 API 站点地址",
   "auth_validateAndLogin": "验证并登录",
-  "auth_tokenGuide": "从 NovelAI 账户设置获取 Token",
+  "auth_tokenGuide": "在 NovelAI 网页打开菜单 → 账号设置 → Account → Get Persistent API Token。",
   "auth_addAccount": "添加账号",
   "auth_tokenNotFound": "未找到此账号的 Token",
   "auth_switchAccount": "切换账号",
@@ -7994,7 +7994,7 @@
   "channel_weekday7": "周日",
   "rag_partial": "部分就绪，未覆盖内容保留普通搜索",
   "rag_unavailable": "RAG 暂不可用，保留普通搜索",
-  "rag_modelsMissing": "未找到模型，请选择已下载的权重目录",
+  "rag_modelsMissing": "未找到模型，请在设置中下载 EmbeddingGemma 2。",
   "rag_tagsHint": "按输入的名称或描述检索标签，空框使用本地共现推荐。",
   "rag_badgeHint": "本地语义检索已就绪",
   "rag_galleryMixed": "综合检索",
@@ -8334,6 +8334,9 @@
   "set_recentEmpty": "还没有修改",
   "set_quick": "常用开关",
   "set_quickSub": "在这里直接改",
+  "set_startOnLogin": "开机自启",
+  "set_startOnLoginHint": "登录 Windows 后自动启动，并留在系统托盘。",
+  "set_startOnLoginKeywords": "开机 自启 自动启动 登录 托盘",
   "set_quickDark": "深色模式",
   "set_quickChannel": "画布视觉通道",
   "set_searchTip": "按 {keys} 搜索任何设置；结果里可以直接开关，不用跳页。",
@@ -9012,7 +9015,7 @@
   },
   "set_rgClearBody": "只删除派生索引，原始内容和模型都保留。",
   "set_rgRuntime": "模型与运行环境",
-  "set_rgEmbedPath": "嵌入模型目录",
+  "set_rgEmbedPath": "嵌入模型",
   "set_rgDevice": "运行设备",
   "set_rgAuto": "自动",
   "set_rgEnv": "运行环境",
@@ -9027,7 +9030,7 @@
   "set_rgShortGallery": "图库",
   "set_rgTip": "清除某个来源只删除它的派生索引，原始内容和模型都保留。",
   "set_rgNotReady": "语义检索还不能用",
-  "set_rgNotReadySub": "先安装运行环境，再选择 Gemma 2 模型目录。",
+  "set_rgNotReadySub": "在下方下载 EmbeddingGemma 2 并安装运行环境。",
   "set_rgEmpty": "未建立",
   "set_rgBuild": "建立索引",
   "set_rgContinue": "继续建立",
@@ -9105,25 +9108,30 @@
   "set_rgPlanNote": "首次处理可能较久，可以随时暂停，已完成的部分立即可用。",
   "set_rgPlanRebuild": "重建会先清掉这个来源的现有索引。",
   "set_rgStart": "开始",
-  "set_rgDownload": "下载",
-  "set_rgDownloading": "正在下载 {done} / {total}",
-  "@set_rgDownloading": {
+  "set_rgDownload": "下载 EmbeddingGemma 2",
+  "set_rgModelSize": "模型约 1.5 GB",
+  "set_rgModelSizeWithEnvironment": "模型约 1.5 GB，另需安装运行环境（CUDA 版另需数 GB）。",
+  "set_rgNeedEnvironment": "还需安装运行环境，CUDA 版另需数 GB。",
+  "set_rgModelDownloading": "正在下载模型",
+  "set_rgResumeDownload": "继续下载",
+  "set_rgInstallEnvironment": "安装运行环境",
+  "set_rgSetupFailed": "运行环境安装失败，请检查网络后重试。",
+  "set_rgDownloadRate": "{rate}/秒",
+  "@set_rgDownloadRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_rgDownloadAmount": "{done} / {total}",
+  "@set_rgDownloadAmount": {
     "placeholders": {
       "done": {},
       "total": {}
     }
   },
-  "set_rgDownloadingUnknown": "正在下载 {done}",
-  "@set_rgDownloadingUnknown": {
-    "placeholders": {
-      "done": {}
-    }
-  },
   "set_rgVerifying": "正在校验文件…",
-  "set_rgDiscover": "查找本地模型",
-  "set_rgDiscoverSub": "在工作区 04_工具/models 中查找 EmbeddingGemma 2，并填入模型目录。",
-  "set_rgFind": "查找",
-  "set_rgModelsMissing": "没找到。可以点“下载”，或手动选择已下载的权重目录。",
   "set_rgPython": "Python 解释器",
   "set_rgPythonSub": "可选择本机已有的 Python 解释器。",
   "set_rgPythonAuto": "自动",
@@ -9133,7 +9141,6 @@
   "set_rgEnvReady": "已就绪",
   "set_rgEnvMissing": "还没有安装",
   "set_rgEnvNeedsUpdate": "需要更新",
-  "set_rgEnvUpdate": "更新环境",
   "set_rgEnvDependencies": "需要补齐或更新依赖：{packages}。现有索引会保留。",
   "@set_rgEnvDependencies": {
     "placeholders": {
@@ -9146,7 +9153,6 @@
   "set_rgEnvCheckFailed": "检测失败",
   "set_rgEnvImportFailed": "依赖加载失败，请重新检测或修复运行环境。现有索引会保留。",
   "set_rgEnvCheckTimeout": "环境检测超时，可重新检测。无需删除或重建索引。",
-  "set_rgInstall": "安装",
   "set_rgInstallHint": "下载 Python 与推理依赖，不下载模型权重。NVIDIA 显卡选 CUDA（约需数 GB）；其他选 CPU，下载较小。",
   "set_rgInstallCuda": "CUDA · NVIDIA",
   "set_rgInstallCpu": "CPU",
@@ -9154,6 +9160,7 @@
   "set_rgPhaseDownload": "正在下载安装工具",
   "set_rgPhaseCreate": "正在准备 Python 环境",
   "set_rgPhaseCuda": "正在安装 CUDA 推理组件",
+  "set_rgPhaseMirror": "正在从备用源安装 PyTorch",
   "set_rgPhasePackages": "正在安装推理依赖",
   "set_rgPhaseCheck": "正在校验环境",
   "set_rgElapsed": "此阶段已用 {time}",
@@ -10467,6 +10474,8 @@
   "ag_keyClose": "关闭",
   "ag_dismiss": "知道了",
   "ag_retry": "重试",
+  "ag_stepsCollapse": "收起早先步骤",
+  "ag_requestRetrying": "正在重试请求…",
   "ag_initFailed": "Agent 没能启动",
   "ag_toggle": "NAI Agent",
   "ag_attachmentTag": "附件",

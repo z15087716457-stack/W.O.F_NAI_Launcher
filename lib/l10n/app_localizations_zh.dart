@@ -322,7 +322,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auth_validateAndLogin => '验证并登录';
 
   @override
-  String get auth_tokenGuide => '从 NovelAI 账户设置获取 Token';
+  String get auth_tokenGuide =>
+      '在 NovelAI 网页打开菜单 → 账号设置 → Account → Get Persistent API Token。';
 
   @override
   String get auth_addAccount => '添加账号';
@@ -14040,7 +14041,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rag_unavailable => 'RAG 暂不可用，保留普通搜索';
 
   @override
-  String get rag_modelsMissing => '未找到模型，请选择已下载的权重目录';
+  String get rag_modelsMissing => '未找到模型，请在设置中下载 EmbeddingGemma 2。';
 
   @override
   String get rag_tagsHint => '按输入的名称或描述检索标签，空框使用本地共现推荐。';
@@ -14563,6 +14564,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_quickSub => '在这里直接改';
+
+  @override
+  String get set_startOnLogin => '开机自启';
+
+  @override
+  String get set_startOnLoginHint => '登录 Windows 后自动启动，并留在系统托盘。';
+
+  @override
+  String get set_startOnLoginKeywords => '开机 自启 自动启动 登录 托盘';
 
   @override
   String get set_quickDark => '深色模式';
@@ -15900,7 +15910,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_rgRuntime => '模型与运行环境';
 
   @override
-  String get set_rgEmbedPath => '嵌入模型目录';
+  String get set_rgEmbedPath => '嵌入模型';
 
   @override
   String get set_rgDevice => '运行设备';
@@ -15945,7 +15955,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_rgNotReady => '语义检索还不能用';
 
   @override
-  String get set_rgNotReadySub => '先安装运行环境，再选择 Gemma 2 模型目录。';
+  String get set_rgNotReadySub => '在下方下载 EmbeddingGemma 2 并安装运行环境。';
 
   @override
   String get set_rgEmpty => '未建立';
@@ -16052,33 +16062,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_rgStart => '开始';
 
   @override
-  String get set_rgDownload => '下载';
+  String get set_rgDownload => '下载 EmbeddingGemma 2';
 
   @override
-  String set_rgDownloading(Object done, Object total) {
-    return '正在下载 $done / $total';
+  String get set_rgModelSize => '模型约 1.5 GB';
+
+  @override
+  String get set_rgModelSizeWithEnvironment =>
+      '模型约 1.5 GB，另需安装运行环境（CUDA 版另需数 GB）。';
+
+  @override
+  String get set_rgNeedEnvironment => '还需安装运行环境，CUDA 版另需数 GB。';
+
+  @override
+  String get set_rgModelDownloading => '正在下载模型';
+
+  @override
+  String get set_rgResumeDownload => '继续下载';
+
+  @override
+  String get set_rgInstallEnvironment => '安装运行环境';
+
+  @override
+  String get set_rgSetupFailed => '运行环境安装失败，请检查网络后重试。';
+
+  @override
+  String set_rgDownloadRate(String rate) {
+    return '$rate/秒';
   }
 
   @override
-  String set_rgDownloadingUnknown(Object done) {
-    return '正在下载 $done';
+  String set_rgDownloadAmount(Object done, Object total) {
+    return '$done / $total';
   }
 
   @override
   String get set_rgVerifying => '正在校验文件…';
-
-  @override
-  String get set_rgDiscover => '查找本地模型';
-
-  @override
-  String get set_rgDiscoverSub =>
-      '在工作区 04_工具/models 中查找 EmbeddingGemma 2，并填入模型目录。';
-
-  @override
-  String get set_rgFind => '查找';
-
-  @override
-  String get set_rgModelsMissing => '没找到。可以点“下载”，或手动选择已下载的权重目录。';
 
   @override
   String get set_rgPython => 'Python 解释器';
@@ -16108,9 +16127,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_rgEnvNeedsUpdate => '需要更新';
 
   @override
-  String get set_rgEnvUpdate => '更新环境';
-
-  @override
   String set_rgEnvDependencies(String packages) {
     return '需要补齐或更新依赖：$packages。现有索引会保留。';
   }
@@ -16127,9 +16143,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_rgEnvCheckTimeout => '环境检测超时，可重新检测。无需删除或重建索引。';
-
-  @override
-  String get set_rgInstall => '安装';
 
   @override
   String get set_rgInstallHint =>
@@ -16152,6 +16165,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_rgPhaseCuda => '正在安装 CUDA 推理组件';
+
+  @override
+  String get set_rgPhaseMirror => '正在从备用源安装 PyTorch';
 
   @override
   String get set_rgPhasePackages => '正在安装推理依赖';
@@ -18305,6 +18321,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_retry => '重试';
 
   @override
+  String get ag_stepsCollapse => '收起早先步骤';
+
+  @override
+  String get ag_requestRetrying => '正在重试请求…';
+
+  @override
   String get ag_initFailed => 'Agent 没能启动';
 
   @override
@@ -19998,7 +20020,8 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get auth_validateAndLogin => '驗證並登入';
 
   @override
-  String get auth_tokenGuide => '從 NovelAI 帳戶設定取得 Token';
+  String get auth_tokenGuide =>
+      '在 NovelAI 網頁開啟選單 → 帳號設定 → Account → Get Persistent API Token。';
 
   @override
   String get auth_addAccount => '新增帳號';
@@ -33716,7 +33739,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get rag_unavailable => 'RAG 暫不可用，保留普通搜尋';
 
   @override
-  String get rag_modelsMissing => '未找到模型，請選擇已下載的權重目錄';
+  String get rag_modelsMissing => '未找到模型，請在設定中下載 EmbeddingGemma 2。';
 
   @override
   String get rag_tagsHint => '按輸入的名稱或描述檢索標籤，空框使用本地共現推薦。';
@@ -34239,6 +34262,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_quickSub => '在這裡直接改';
+
+  @override
+  String get set_startOnLogin => '開機自啟';
+
+  @override
+  String get set_startOnLoginHint => '登入 Windows 後自動啟動，並留在系統系統匣。';
+
+  @override
+  String get set_startOnLoginKeywords => '開機 自啟 自動啟動 登入 系統匣';
 
   @override
   String get set_quickDark => '深色模式';
@@ -35576,7 +35608,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_rgRuntime => '模型與執行環境';
 
   @override
-  String get set_rgEmbedPath => '嵌入模型目錄';
+  String get set_rgEmbedPath => '嵌入模型';
 
   @override
   String get set_rgDevice => '執行裝置';
@@ -35621,7 +35653,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_rgNotReady => '語義檢索還不能用';
 
   @override
-  String get set_rgNotReadySub => '先安裝執行環境，再選擇 Gemma 2 模型目錄。';
+  String get set_rgNotReadySub => '在下方下載 EmbeddingGemma 2 並安裝執行環境。';
 
   @override
   String get set_rgEmpty => '未建立';
@@ -35728,33 +35760,42 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_rgStart => '開始';
 
   @override
-  String get set_rgDownload => '下載';
+  String get set_rgDownload => '下載 EmbeddingGemma 2';
 
   @override
-  String set_rgDownloading(Object done, Object total) {
-    return '正在下載 $done / $total';
+  String get set_rgModelSize => '模型約 1.5 GB';
+
+  @override
+  String get set_rgModelSizeWithEnvironment =>
+      '模型約 1.5 GB，另需安裝執行環境（CUDA 版另需數 GB）。';
+
+  @override
+  String get set_rgNeedEnvironment => '還需安裝執行環境，CUDA 版另需數 GB。';
+
+  @override
+  String get set_rgModelDownloading => '正在下載模型';
+
+  @override
+  String get set_rgResumeDownload => '繼續下載';
+
+  @override
+  String get set_rgInstallEnvironment => '安裝執行環境';
+
+  @override
+  String get set_rgSetupFailed => '執行環境安裝失敗，請檢查網路後重試。';
+
+  @override
+  String set_rgDownloadRate(String rate) {
+    return '$rate/秒';
   }
 
   @override
-  String set_rgDownloadingUnknown(Object done) {
-    return '正在下載 $done';
+  String set_rgDownloadAmount(Object done, Object total) {
+    return '$done / $total';
   }
 
   @override
   String get set_rgVerifying => '正在校驗檔案…';
-
-  @override
-  String get set_rgDiscover => '查詢本地模型';
-
-  @override
-  String get set_rgDiscoverSub =>
-      '在工作區 04_工具/models 中查詢 EmbeddingGemma 2，並填入模型目錄。';
-
-  @override
-  String get set_rgFind => '查詢';
-
-  @override
-  String get set_rgModelsMissing => '沒找到。可以點“下載”，或手動選擇已下載的權重目錄。';
 
   @override
   String get set_rgPython => 'Python 直譯器';
@@ -35784,9 +35825,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_rgEnvNeedsUpdate => '需要更新';
 
   @override
-  String get set_rgEnvUpdate => '更新環境';
-
-  @override
   String set_rgEnvDependencies(String packages) {
     return '需要補齊或更新依賴：$packages。現有索引會保留。';
   }
@@ -35803,9 +35841,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_rgEnvCheckTimeout => '環境檢測逾時，可重新檢測。無需刪除或重建索引。';
-
-  @override
-  String get set_rgInstall => '安裝';
 
   @override
   String get set_rgInstallHint =>
@@ -35828,6 +35863,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_rgPhaseCuda => '正在安裝 CUDA 推理元件';
+
+  @override
+  String get set_rgPhaseMirror => '正在從備用源安裝 PyTorch';
 
   @override
   String get set_rgPhasePackages => '正在安裝推理依賴';
@@ -37979,6 +38017,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get ag_retry => '重試';
+
+  @override
+  String get ag_stepsCollapse => '收起早先步驟';
+
+  @override
+  String get ag_requestRetrying => '正在重試請求…';
 
   @override
   String get ag_initFailed => 'Agent 沒能啟動';

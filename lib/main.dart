@@ -30,6 +30,7 @@ import 'core/services/data_migration_service.dart';
 import 'core/services/app_data_startup.dart';
 import 'core/services/app_visibility.dart';
 import 'core/services/desktop_app_shutdown_service.dart';
+import 'core/services/windows_start_on_login.dart';
 import 'core/services/resource_window_bootstrap.dart';
 import 'core/services/resource_window_protocol.dart';
 import 'core/services/resource_window_service.dart';
@@ -342,24 +343,26 @@ Future<void> refreshWindowFrame() async {
   }
 }
 
-void main() {
-  final bootstrap = runZonedGuarded<Future<void>>(_bootstrapApplication, (
-    error,
-    stackTrace,
-  ) {
-    AppErrorReporter.reportError(
-      error,
-      stackTrace,
-      source: 'runZonedGuarded',
-      fatal: true,
-    );
-  });
+void main(List<String> arguments) {
+  final startInTray =
+      Platform.isWindows && arguments.contains(WindowsStartOnLogin.argument);
+  final bootstrap = runZonedGuarded<Future<void>>(
+    () => _bootstrapApplication(startInTray),
+    (error, stackTrace) {
+      AppErrorReporter.reportError(
+        error,
+        stackTrace,
+        source: 'runZonedGuarded',
+        fatal: true,
+      );
+    },
+  );
   if (bootstrap != null) {
     unawaited(bootstrap);
   }
 }
 
-Future<void> _bootstrapApplication() async {
+Future<void> _bootstrapApplication(bool startInTray) async {
   if (Platform.isMacOS) {
     AppWidgetsBinding.ensureInitialized();
     AppLifecycleListener(
@@ -375,15 +378,15 @@ Future<void> _bootstrapApplication() async {
     final controller = await waitForResourceWindowPlugins();
     await dispatchResourceWindow(
       arguments: controller.arguments,
-      startMain: _bootstrapMainWindow,
+      startMain: () => _bootstrapMainWindow(startInTray),
       startResource: (arguments) => runResourceWindow(controller, arguments),
     );
     return;
   }
-  await _bootstrapMainWindow();
+  await _bootstrapMainWindow(startInTray);
 }
 
-Future<void> _bootstrapMainWindow() async {
+Future<void> _bootstrapMainWindow(bool startInTray) async {
   AppVisibility.instance.attach();
   if (Platform.isWindows) {
     final resources = ResourceWindowService.instance;
@@ -405,16 +408,16 @@ Future<void> _bootstrapMainWindow() async {
   );
   AppLogger.i('Application starting', 'Main');
 
-  await _prepareDataAndStart();
+  await _prepareDataAndStart(startInTray);
 }
 
 void _runMainApp(Widget child) => runApp(
   AppVisibilityScope(visibility: AppVisibility.instance, child: child),
 );
 
-Future<void> _prepareDataAndStart() => startWithPreparedAppData(
+Future<void> _prepareDataAndStart(bool startInTray) => startWithPreparedAppData(
   prepare: prepareApplicationSupportForStartup,
-  start: _bootstrapPreparedApplication,
+  start: () => _bootstrapPreparedApplication(startInTray),
   onFailure: (error, stackTrace) async {
     AppErrorReporter.reportError(
       error,
@@ -428,7 +431,7 @@ Future<void> _prepareDataAndStart() => startWithPreparedAppData(
         onRetry: () async {
           await prepareApplicationSupportForStartup();
           _runMainApp(const StartupDataLoadingApp());
-          unawaited(_bootstrapPreparedApplication());
+          unawaited(_bootstrapPreparedApplication(false));
         },
         onCopy: (text) => Clipboard.setData(ClipboardData(text: text)),
         onOpenDirectory: (path) async {
@@ -528,7 +531,7 @@ Future<void> _initializeMainServices() async {
   await deletePoolCleanup;
 }
 
-Future<void> _bootstrapPreparedApplication() async {
+Future<void> _bootstrapPreparedApplication(bool startInTray) async {
   await AppBundlePaths.prepare();
   // Finish storage migration before Hive, SQLite or background services open.
   // _prepareDataAndStart has completed it; retry never repeats opened services.
@@ -715,9 +718,11 @@ Future<void> _bootstrapPreparedApplication() async {
           );
         }
 
-        await windowManager.show();
-        await windowManager.focus();
-        await refreshWindowFrame();
+        if (!startInTray) {
+          await windowManager.show();
+          await windowManager.focus();
+          await refreshWindowFrame();
+        }
       });
 
       // 初始化系统托盘
@@ -756,6 +761,7 @@ Future<void> _bootstrapPreparedApplication() async {
         AppLogger.d('System tray initialized', 'Main');
       } catch (e) {
         AppLogger.e('Failed to initialize system tray: $e', 'Main');
+        if (startInTray) await windowManager.show();
       }
     } catch (e, stackTrace) {
       AppLogger.e(

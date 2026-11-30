@@ -326,7 +326,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get auth_validateAndLogin => '확인 후 로그인';
 
   @override
-  String get auth_tokenGuide => 'NovelAI 설정에서 토큰 받기';
+  String get auth_tokenGuide =>
+      'NovelAI 웹 메뉴에서 계정 설정 → Account → Get Persistent API Token을 선택하세요.';
 
   @override
   String get auth_addAccount => '계정 추가';
@@ -14263,7 +14264,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rag_unavailable => 'RAG 사용 불가 · 일반 검색 가능';
 
   @override
-  String get rag_modelsMissing => '모델을 찾지 못했습니다. 다운로드한 모델 폴더를 선택하세요.';
+  String get rag_modelsMissing =>
+      '모델을 찾을 수 없습니다. 설정에서 EmbeddingGemma 2를 다운로드하세요.';
 
   @override
   String get rag_tagsHint => '이름이나 설명으로 태그를 검색합니다. 빈 검색은 로컬 동시 출현 후보를 표시합니다.';
@@ -14788,6 +14790,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_quickSub => '여기서 바로 변경';
+
+  @override
+  String get set_startOnLogin => '로그인 시 시작';
+
+  @override
+  String get set_startOnLoginHint => 'Windows에 로그인할 때 자동으로 시작하여 시스템 트레이에 머뭅니다.';
+
+  @override
+  String get set_startOnLoginKeywords => '자동 시작 부팅 로그인 트레이';
 
   @override
   String get set_quickDark => '다크 모드';
@@ -16143,7 +16154,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_rgRuntime => '모델과 런타임';
 
   @override
-  String get set_rgEmbedPath => '임베딩 모델 폴더';
+  String get set_rgEmbedPath => '임베딩 모델';
 
   @override
   String get set_rgDevice => '실행 장치';
@@ -16188,7 +16199,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_rgNotReady => '시맨틱 검색을 아직 쓸 수 없음';
 
   @override
-  String get set_rgNotReadySub => '실행 환경을 설치한 후 Gemma 2 모델 폴더를 선택하세요.';
+  String get set_rgNotReadySub => '아래에서 EmbeddingGemma 2를 다운로드하고 실행 환경을 설정하세요.';
 
   @override
   String get set_rgEmpty => '색인 없음';
@@ -16301,33 +16312,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_rgStart => '시작';
 
   @override
-  String get set_rgDownload => '다운로드';
+  String get set_rgDownload => 'EmbeddingGemma 2 다운로드';
 
   @override
-  String set_rgDownloading(Object done, Object total) {
-    return '다운로드 중 $done / $total';
+  String get set_rgModelSize => '모델 용량 약 1.5 GB';
+
+  @override
+  String get set_rgModelSizeWithEnvironment =>
+      '모델 용량은 약 1.5 GB입니다. 실행 환경도 필요하며 CUDA 버전은 수 GB가 추가됩니다.';
+
+  @override
+  String get set_rgNeedEnvironment => '실행 환경이 필요하며 CUDA 버전은 수 GB가 추가됩니다.';
+
+  @override
+  String get set_rgModelDownloading => '모델 다운로드 중';
+
+  @override
+  String get set_rgResumeDownload => '다운로드 계속';
+
+  @override
+  String get set_rgInstallEnvironment => '실행 환경 설치';
+
+  @override
+  String get set_rgSetupFailed => '실행 환경을 설치하지 못했습니다. 연결을 확인하고 다시 시도하세요.';
+
+  @override
+  String set_rgDownloadRate(String rate) {
+    return '$rate/초';
   }
 
   @override
-  String set_rgDownloadingUnknown(Object done) {
-    return '다운로드 중 $done';
+  String set_rgDownloadAmount(Object done, Object total) {
+    return '$done / $total';
   }
 
   @override
   String get set_rgVerifying => '파일 확인 중…';
-
-  @override
-  String get set_rgDiscover => '로컬 모델 찾기';
-
-  @override
-  String get set_rgDiscoverSub =>
-      '작업 공간의 models 폴더에서 EmbeddingGemma 2를 찾아 경로를 채웁니다.';
-
-  @override
-  String get set_rgFind => '찾기';
-
-  @override
-  String get set_rgModelsMissing => '찾지 못했습니다. 다운로드하거나 가중치 폴더를 직접 고르세요.';
 
   @override
   String get set_rgPython => 'Python 인터프리터';
@@ -16358,9 +16378,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_rgEnvNeedsUpdate => '업데이트 필요';
 
   @override
-  String get set_rgEnvUpdate => '환경 업데이트';
-
-  @override
   String set_rgEnvDependencies(String packages) {
     return '의존성을 설치하거나 업데이트하세요: $packages. 기존 인덱스는 유지됩니다.';
   }
@@ -16379,9 +16396,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get set_rgEnvCheckTimeout =>
       '환경 확인 시간이 초과되었습니다. 인덱스를 삭제하거나 다시 만들지 않고 재확인할 수 있습니다.';
-
-  @override
-  String get set_rgInstall => '설치';
 
   @override
   String get set_rgInstallHint =>
@@ -16404,6 +16418,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_rgPhaseCuda => 'CUDA 구성 요소 설치 중';
+
+  @override
+  String get set_rgPhaseMirror => '대체 소스에서 PyTorch 설치 중';
 
   @override
   String get set_rgPhasePackages => '패키지 설치 중';
@@ -18583,6 +18600,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ag_retry => '다시 시도';
+
+  @override
+  String get ag_stepsCollapse => '이전 단계 접기';
+
+  @override
+  String get ag_requestRetrying => '요청 재시도 중…';
 
   @override
   String get ag_initFailed => 'Agent를 시작하지 못했습니다';

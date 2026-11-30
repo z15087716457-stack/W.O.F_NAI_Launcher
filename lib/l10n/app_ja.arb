@@ -189,7 +189,7 @@
   "auth_thirdPartyCompatibilityHint": "NovelAI 互換 API に対応。ログイン時に /v1 と /v1/novelai を検出します。消費ポイントは NovelAI 公式のルールで見積もり、残高は接続先の API から取得します。",
   "auth_thirdPartyApiSiteRequired": "サードパーティ API サイトの URL を入力してください",
   "auth_validateAndLogin": "検証してログイン",
-  "auth_tokenGuide": "NovelAI 設定からトークンを取得します",
+  "auth_tokenGuide": "NovelAI のメニューで「アカウント設定」→「アカウント」→「永続的APIトークンを取得」を選択します。",
   "auth_addAccount": "アカウントを追加",
   "auth_tokenNotFound": "このアカウントのトークンが見つかりません",
   "auth_switchAccount": "アカウントを切り替える",
@@ -7994,7 +7994,7 @@
   "channel_weekday7": "日",
   "rag_partial": "一部利用可能・未索引の内容は通常検索",
   "rag_unavailable": "RAG 利用不可・通常検索は利用可能",
-  "rag_modelsMissing": "モデルが見つかりません。保存済みモデルのフォルダーを選択してください。",
+  "rag_modelsMissing": "モデルが見つかりません。設定から EmbeddingGemma 2 をダウンロードしてください。",
   "rag_tagsHint": "名前や説明でタグを検索します。空欄ではローカルの共起候補を表示します。",
   "rag_badgeHint": "ローカルの意味検索が利用できます",
   "rag_galleryMixed": "組み合わせて検索",
@@ -8334,6 +8334,9 @@
   "set_recentEmpty": "変更はまだありません",
   "set_quick": "よく使う切替",
   "set_quickSub": "ここで変更",
+  "set_startOnLogin": "ログイン時に起動",
+  "set_startOnLoginHint": "Windows へのログイン時に起動し、システムトレイに常駐します。",
+  "set_startOnLoginKeywords": "自動起動 ログオン トレイ",
   "set_quickDark": "ダークモード",
   "set_quickChannel": "キャンバスのビジュアルチャネル",
   "set_searchTip": "{keys} で設定を検索し、結果の中で直接変更できます。",
@@ -9012,7 +9015,7 @@
   },
   "set_rgClearBody": "派生索引だけを削除し、元の内容とモデルは残ります。",
   "set_rgRuntime": "モデルと実行環境",
-  "set_rgEmbedPath": "埋め込みモデルのフォルダー",
+  "set_rgEmbedPath": "埋め込みモデル",
   "set_rgDevice": "実行デバイス",
   "set_rgAuto": "自動",
   "set_rgEnv": "実行環境",
@@ -9027,7 +9030,7 @@
   "set_rgShortGallery": "ギャラリー",
   "set_rgTip": "ソースを消去しても派生索引だけが消え、元の内容とモデルは残ります。",
   "set_rgNotReady": "セマンティック検索はまだ使えません",
-  "set_rgNotReadySub": "実行環境をインストールし、Gemma 2 のモデルフォルダーを選択してください。",
+  "set_rgNotReadySub": "下にあるボタンで EmbeddingGemma 2 と実行環境を用意してください。",
   "set_rgEmpty": "未構築",
   "set_rgBuild": "索引を構築",
   "set_rgContinue": "続きを構築",
@@ -9105,25 +9108,30 @@
   "set_rgPlanNote": "初回は時間がかかります。いつでも一時停止でき、完了分はすぐ使えます。",
   "set_rgPlanRebuild": "再構築するとこのソースの既存の索引を先に消去します。",
   "set_rgStart": "開始",
-  "set_rgDownload": "ダウンロード",
-  "set_rgDownloading": "ダウンロード中 {done} / {total}",
-  "@set_rgDownloading": {
+  "set_rgDownload": "EmbeddingGemma 2 をダウンロード",
+  "set_rgModelSize": "モデル容量 約 1.5 GB",
+  "set_rgModelSizeWithEnvironment": "モデル容量は約 1.5 GB です。別途、実行環境が必要です。CUDA 版はさらに数 GB 必要です。",
+  "set_rgNeedEnvironment": "実行環境が必要です。CUDA 版はさらに数 GB 必要です。",
+  "set_rgModelDownloading": "モデルをダウンロード中",
+  "set_rgResumeDownload": "ダウンロードを再開",
+  "set_rgInstallEnvironment": "実行環境をインストール",
+  "set_rgSetupFailed": "実行環境をインストールできませんでした。接続を確認して再試行してください。",
+  "set_rgDownloadRate": "{rate}/秒",
+  "@set_rgDownloadRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_rgDownloadAmount": "{done} / {total}",
+  "@set_rgDownloadAmount": {
     "placeholders": {
       "done": {},
       "total": {}
     }
   },
-  "set_rgDownloadingUnknown": "ダウンロード中 {done}",
-  "@set_rgDownloadingUnknown": {
-    "placeholders": {
-      "done": {}
-    }
-  },
   "set_rgVerifying": "ファイルを検証中…",
-  "set_rgDiscover": "ローカルモデルを探す",
-  "set_rgDiscoverSub": "ワークスペースの models フォルダーから EmbeddingGemma 2 を探し、パスを設定します。",
-  "set_rgFind": "探す",
-  "set_rgModelsMissing": "見つかりません。「ダウンロード」するか、重みのフォルダーを選んでください。",
   "set_rgPython": "Python インタープリター",
   "set_rgPythonSub": "このコンピューターにある Python インタープリターを選べます。",
   "set_rgPythonAuto": "自動",
@@ -9133,7 +9141,6 @@
   "set_rgEnvReady": "準備完了",
   "set_rgEnvMissing": "未インストール",
   "set_rgEnvNeedsUpdate": "更新が必要",
-  "set_rgEnvUpdate": "環境を更新",
   "set_rgEnvDependencies": "依存パッケージの追加・更新が必要です：{packages}。既存のインデックスは保持されます。",
   "@set_rgEnvDependencies": {
     "placeholders": {
@@ -9146,7 +9153,6 @@
   "set_rgEnvCheckFailed": "確認に失敗",
   "set_rgEnvImportFailed": "依存パッケージを読み込めませんでした。再確認するか環境を修復してください。既存のインデックスは保持されます。",
   "set_rgEnvCheckTimeout": "環境の確認がタイムアウトしました。インデックスを削除・再構築せずに再確認できます。",
-  "set_rgInstall": "インストール",
   "set_rgInstallHint": "Python と推論依存をダウンロードします（モデルの重みは含みません）。NVIDIA なら CUDA（数 GB）、それ以外は小さい CPU 版。",
   "set_rgInstallCuda": "CUDA · NVIDIA",
   "set_rgInstallCpu": "CPU",
@@ -9154,6 +9160,7 @@
   "set_rgPhaseDownload": "インストーラーをダウンロード中",
   "set_rgPhaseCreate": "Python を準備中",
   "set_rgPhaseCuda": "CUDA コンポーネントをインストール中",
+  "set_rgPhaseMirror": "予備の配布元から PyTorch をインストール中",
   "set_rgPhasePackages": "依存をインストール中",
   "set_rgPhaseCheck": "環境を検証中",
   "set_rgElapsed": "この段階 {time}",
@@ -10467,6 +10474,8 @@
   "ag_keyClose": "閉じる",
   "ag_dismiss": "了解",
   "ag_retry": "再試行",
+  "ag_stepsCollapse": "手順を折りたたむ",
+  "ag_requestRetrying": "リクエストを再試行中…",
   "ag_initFailed": "Agent を起動できませんでした",
   "ag_toggle": "NAI Agent",
   "ag_attachmentTag": "添付",

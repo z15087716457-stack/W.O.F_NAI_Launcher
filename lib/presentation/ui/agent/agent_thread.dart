@@ -1164,6 +1164,7 @@ class _TaskCard extends StatelessWidget {
         'live',
         _LiveLine(
           status: s.data.status,
+          retrying: s.data.retrying,
           kind: current == null ? null : _kindOf(current),
           since: since,
         ),
@@ -1310,8 +1311,14 @@ class _TurnSummary extends StatelessWidget {
 }
 
 class _LiveLine extends StatelessWidget {
-  const _LiveLine({required this.status, this.kind, this.since});
+  const _LiveLine({
+    required this.status,
+    required this.retrying,
+    this.kind,
+    this.since,
+  });
   final AgentRunStatus status;
+  final bool retrying;
   final AgentActivityKind? kind;
   final DateTime? since;
 
@@ -1320,12 +1327,14 @@ class _LiveLine extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     // 真实状态（开聊天 / 排队 / 等你）照实说；其余时候是工作中提示行。
-    final fixed = switch (status) {
-      AgentRunStatus.starting => l.ag_starting,
-      AgentRunStatus.waitingSlot => l.ag_waitingSlot,
-      AgentRunStatus.waitingUser => l.ag_waitingYou,
-      _ => null,
-    };
+    final fixed = retrying
+        ? l.ag_requestRetrying
+        : switch (status) {
+            AgentRunStatus.starting => l.ag_starting,
+            AgentRunStatus.waitingSlot => l.ag_waitingSlot,
+            AgentRunStatus.waitingUser => l.ag_waitingYou,
+            _ => null,
+          };
     if (fixed == null) return AgentWorkingLine(kind: kind, since: since);
     final waiting = status == AgentRunStatus.waitingUser;
     return Row(
@@ -1687,7 +1696,7 @@ class _ProcessState extends State<_Process> {
     final foldable = _foldable!;
     final Widget content;
     if (!foldable) {
-      content = _timeline(context, all: _all);
+      content = _timeline(context, all: _all, canToggle: true);
     } else {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1740,26 +1749,29 @@ class _ProcessState extends State<_Process> {
         )
       : null;
 
-  Widget _timeline(BuildContext context, {required bool all}) {
+  Widget _timeline(
+    BuildContext context, {
+    required bool all,
+    bool canToggle = false,
+  }) {
     final l = context.l10n;
     final items = widget.items;
     // 进行中的长段只留最后几步（正在做 / 等你处理的总在最后）。
-    final hidden = !all && items.length > _limit
-        ? items.length - (_limit - 1)
-        : 0;
+    final hasEarlier = items.length > _limit;
+    final hidden = !all && hasEarlier ? items.length - (_limit - 1) : 0;
     final shown = hidden > 0 ? items.sublist(hidden) : items;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 2,
       children: [
-        if (hidden > 0)
+        if (canToggle && hasEarlier)
           _StepRow(
             key: const Key('agent-steps-more'),
             dot: const SizedBox.square(dimension: 16),
-            label: l.ag_stepsMore(hidden),
+            label: all ? l.ag_stepsCollapse : l.ag_stepsMore(hidden),
             muted: true,
             rail: true,
-            onTap: () => setState(() => _all = true),
+            onTap: () => setState(() => _all = !_all),
           ),
         for (final (i, item) in shown.indexed)
           AgentAppear(

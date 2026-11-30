@@ -10,6 +10,7 @@ import '../../core/database/asset_database_manager.dart';
 import '../../core/tag_expansion/tag_semantics_store.dart';
 import '../../core/rag/rag_client.dart';
 import '../../core/rag/rag_maintenance.dart';
+import '../../core/rag/rag_model_download.dart';
 import '../../core/rag/rag_settings.dart';
 import '../../core/rag/rag_runtime.dart';
 import '../../core/rag/rag_runtime_probe.dart';
@@ -22,6 +23,8 @@ import '../../data/repositories/gallery_folder_repository.dart';
 import 'prompt_block_library_provider.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
 
+import 'proxy_settings_provider.dart';
+
 class RagStatus {
   const RagStatus({
     this.phase = 'off',
@@ -31,6 +34,7 @@ class RagStatus {
     this.bytes = 0,
     this.jobId,
     this.error,
+    this.indexError,
     this.busy = false,
     this.complete = false,
     this.partial = false,
@@ -55,7 +59,7 @@ class RagStatus {
   });
   final String phase;
   final int indexed, processed, total, bytes, searching;
-  final String? jobId, error, installPhase;
+  final String? jobId, error, indexError, installPhase;
   final bool busy, complete, partial, suspended;
   final bool runtimeReady;
   final int installElapsed;
@@ -83,6 +87,8 @@ class RagStatus {
     String? jobId,
     String? error,
     bool clearError = false,
+    String? indexError,
+    bool clearIndexError = false,
     bool clearJob = false,
     bool? busy,
     bool? complete,
@@ -114,6 +120,7 @@ class RagStatus {
     bytes: bytes ?? this.bytes,
     jobId: clearJob ? null : jobId ?? this.jobId,
     error: clearError ? null : error ?? this.error,
+    indexError: clearIndexError ? null : indexError ?? this.indexError,
     busy: busy ?? this.busy,
     complete: complete ?? this.complete,
     partial: partial ?? this.partial,
@@ -205,6 +212,17 @@ final ragTagSemanticsPathsProvider =
           () async => (
             base: await AssetDatabaseManager.instance.ensureTagSemanticsDb(),
             supplements: await ref.read(tagSemanticsStoreProvider).readyPath(),
+          ),
+    );
+
+final ragRuntimeInstallerFactoryProvider =
+    Provider<RagRuntimeInstaller Function(Directory)>(
+      (ref) =>
+          (root) => RagRuntimeInstaller(
+            root,
+            proxyAddress: ref
+                .read(proxySettingsNotifierProvider)
+                .effectiveProxyAddress,
           ),
     );
 
@@ -371,15 +389,17 @@ class RagController extends Notifier<RagStatus> {
     );
     try {
       final root = await ref.read(ragDirectoryProvider)();
-      final python = settings.python.isEmpty
-          ? RagPlatform.host.managedPython(root.path)
-          : settings.python;
+      final python =
+          settings.python.isNotEmpty && await File(settings.python).exists()
+          ? settings.python
+          : RagPlatform.host.managedPython(root.path);
       if (!await File(python).exists()) {
         throw const RagException('runtime_missing');
       }
-      if (settings.embedding.isEmpty) {
-        throw const RagException('models_missing');
-      }
+      final embedding =
+          (await RagEmbeddingFiles.inspect(root, settings.embedding)).path ??
+          settings.embedding;
+      if (embedding.isEmpty) throw const RagException('models_missing');
       if (!_disposed && epoch == _epoch) {
         for (final source in RagSource.values) {
           _change(
@@ -404,7 +424,7 @@ class RagController extends Notifier<RagStatus> {
       try {
         final result = await client.configure(
           {
-            'embedding': settings.embedding,
+            'embedding': embedding,
             'device': settings
                 .deviceOn(
                   RagPlatform.host,
@@ -562,6 +582,9 @@ class RagController extends Notifier<RagStatus> {
   }
 
   void _applyIndex(Map<String, dynamic> result, RagSource source) {
+    final indexError =
+        result['error'] as String? ??
+        (result['phase'] == 'error' ? result['code'] as String? : null);
     _change(
       source,
       (s) => s.copyWith(
@@ -576,7 +599,8 @@ class RagController extends Notifier<RagStatus> {
         upgradeFailed: result['upgrade_failed'] == true,
         upgradeCleaning: result['upgrade_cleaning'] == true,
         cleanupOnly: result['cleanup_only'] == true,
-        error: result['error'] as String?,
+        error: indexError,
+        indexError: indexError,
         busy: result['building'] == true || result['checking'] == true,
         details: {
           for (final key in [
@@ -589,7 +613,7 @@ class RagController extends Notifier<RagStatus> {
           ])
             if (result[key] is num) key: (result[key] as num).toInt(),
         },
-        phase: result['error'] != null
+        phase: indexError != null
             ? 'error'
             : result['paused'] == true
             ? 'paused'
@@ -602,7 +626,8 @@ class RagController extends Notifier<RagStatus> {
             : (result['indexed'] as num? ?? 0) > 0
             ? 'partial'
             : 'empty',
-        clearError: result['error'] == null,
+        clearError: indexError == null,
+        clearIndexError: indexError == null,
       ),
     );
     if (result['paused'] == true) {
@@ -919,6 +944,7 @@ class RagController extends Notifier<RagStatus> {
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
+    bool throwOnError = false,
   }) async {
     if ((query.source != RagSource.wiki && query.source != RagSource.blocks) ||
         query.query.trim().isEmpty ||
@@ -951,6 +977,7 @@ class RagController extends Notifier<RagStatus> {
       if (_disposed || epoch != _epoch || cancellation.isCancelled) {
         return const [];
       }
+      _recordSearchSuccess(query.source);
       return [
         for (final item in result['items'] as List? ?? const [])
           RagSearchHit.fromJson((item as Map).cast<String, dynamic>()),
@@ -960,6 +987,11 @@ class RagController extends Notifier<RagStatus> {
       if (epoch == _epoch &&
           !(error is RagException && error.code == 'cancelled')) {
         _fail(error, source: query.source);
+        if (throwOnError) {
+          throw error is RagException
+              ? error
+              : const RagException('rag_runtime_error');
+        }
       }
       return const [];
     } finally {
@@ -1042,13 +1074,7 @@ class RagController extends Notifier<RagStatus> {
       if (_disposed || epoch != _epoch || cancellation.isCancelled) {
         return const [];
       }
-      _change(
-        RagSource.gallery,
-        (s) => s.copyWith(
-          clearError: true,
-          phase: s.complete ? 'ready' : 'partial',
-        ),
-      );
+      _recordSearchSuccess(RagSource.gallery);
       return [
         for (final value in result['items'] as List? ?? const [])
           RagGalleryHit.fromJson((value as Map).cast<String, dynamic>()),
@@ -1081,6 +1107,7 @@ class RagController extends Notifier<RagStatus> {
     required RagCancellation cancellation,
     int limit = 40,
     RagTagSearchOptions tagOptions = const RagTagSearchOptions(),
+    bool throwOnError = false,
   }) async {
     if (!ref.read(ragSettingsProvider).enabled || _gpuHolds > 0) {
       return const [];
@@ -1106,8 +1133,8 @@ class RagController extends Notifier<RagStatus> {
       if (_disposed || epoch != _epoch || cancellation.isCancelled) {
         return const [];
       }
-      state = state.copyWith(
-        clearError: true,
+      _recordSearchSuccess(
+        RagSource.tags,
         degraded: List<String>.unmodifiable(
           (result['degraded'] as List? ?? const []).cast<String>(),
         ),
@@ -1137,6 +1164,11 @@ class RagController extends Notifier<RagStatus> {
       if (epoch == _epoch &&
           !(error is RagException && error.code == 'cancelled')) {
         _fail(error);
+        if (throwOnError) {
+          throw error is RagException
+              ? error
+              : const RagException('rag_runtime_error');
+        }
       }
       return const [];
     } finally {
@@ -1146,8 +1178,24 @@ class RagController extends Notifier<RagStatus> {
     }
   }
 
-  Future<void> installRuntime({required bool cuda}) async {
-    if (_installer != null || state.installPhase != null) return;
+  void _recordSearchSuccess(RagSource source, {List<String>? degraded}) {
+    _change(
+      source,
+      (s) => s.copyWith(
+        error: s.indexError,
+        clearError: s.indexError == null,
+        phase: s.indexError != null
+            ? 'error'
+            : s.error != null && !s.busy
+            ? (s.complete ? 'ready' : 'partial')
+            : null,
+        degraded: degraded,
+      ),
+    );
+  }
+
+  Future<bool> installRuntime({required bool cuda}) async {
+    if (_installer != null || state.installPhase != null) return false;
     final release = ref
         .read(ragMaintenanceProvider)
         .claim(indexBusy: state.anyBusy);
@@ -1162,10 +1210,12 @@ class RagController extends Notifier<RagStatus> {
     RagRuntimeInstaller? installer;
     try {
       await _reset();
-      if (_disposed || _runtimeInstallCancelled) return;
+      if (_disposed || _runtimeInstallCancelled) return false;
       final root = await ref.read(ragDirectoryProvider)();
-      if (_disposed || _runtimeInstallCancelled) return;
-      installer = _installer = RagRuntimeInstaller(root);
+      if (_disposed || _runtimeInstallCancelled) return false;
+      installer = _installer = ref.read(ragRuntimeInstallerFactoryProvider)(
+        root,
+      );
       final python = await installer.install(
         cuda: cuda,
         preferredPython: selectedPython,
@@ -1183,14 +1233,14 @@ class RagController extends Notifier<RagStatus> {
           }
         },
       );
-      if (!_disposed) {
-        final latest = ref.read(ragSettingsProvider);
-        if (latest.python == selectedPython) {
-          await ref
-              .read(ragSettingsProvider.notifier)
-              .update(latest.copyWith(python: python));
-        }
+      if (_disposed || _runtimeInstallCancelled) return false;
+      final latest = ref.read(ragSettingsProvider);
+      if (latest.python == selectedPython) {
+        await ref
+            .read(ragSettingsProvider.notifier)
+            .update(latest.copyWith(python: python));
       }
+      return true;
     } catch (error) {
       if (!_runtimeInstallCancelled &&
           !(error is RagException && error.code == 'cancelled')) {
@@ -1199,6 +1249,7 @@ class RagController extends Notifier<RagStatus> {
         }
         _fail(error);
       }
+      return false;
     } finally {
       installer?.dispose();
       _installer = null;

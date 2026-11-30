@@ -4,7 +4,7 @@
 
 直接使用官方 Pi 1.5.2。此目录是生产业务宿主。固定的 npm lockfile 和 PI-LICENSE 随源码保留，不能直接换成其他版本的示例。
 
-在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=22.19.0。发布包将 Node 24.18.0、固定依赖、许可与内置 Skill（skills/nai-studio、skills/nai-prompt）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
+在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=24.14.0。发布包将 Node 24.18.0、固定依赖、许可与内置 Skill（skills/nai-studio、skills/nai-prompt）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
 
 Flutter 入口为 lib/presentation/providers/nai_agent/：工作区控制器持久化目录、聊天元数据、输入与原始附件；starter 按需解析既有模型服务/安全存储并创建私有 stdio 子进程。宿主按聊天需要启动；工具栏或收起态小部件先用 `ref.exists` 判断控制器是否存在，避免只为显示状态触发初始化。聊天历史只由官方 Pi 保存；切工作区不自动改生图页。源码与安装包状态分别记录，交付流程见仓库 DEVELOPMENT.md。
 

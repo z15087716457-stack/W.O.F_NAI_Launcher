@@ -312,6 +312,47 @@ void main() {
     expect(r.error, contains('Provider unavailable'));
   });
 
+  for (final result in ['success', 'exhausted', 'aborted']) {
+    test('reports retry activity and settles $result', () async {
+      await load();
+      final r = c.selected!;
+      void event(String type, [Map<String, dynamic> fields = const {}]) {
+        events.add({
+          'type': 'event',
+          'event': {'type': type, ...fields},
+        });
+      }
+
+      const detail = 'Connection error: ECONNRESET';
+      beforePromptReply = () async {
+        emitError(detail);
+        expect(r.error, isNull);
+        event('auto_retry_start', {'attempt': 1});
+        expect(r.retrying, isTrue);
+        expect(r.error, isNull);
+        if (result == 'exhausted') emitError(detail);
+        if (result == 'success') {
+          event('message_end', {
+            'message': {
+              'role': 'assistant',
+              'timestamp': 124,
+              'stopReason': 'stop',
+              'content': [
+                {'type': 'text', 'text': 'Recovered'},
+              ],
+            },
+          });
+        }
+        event('auto_retry_end', {'success': result == 'success'});
+        expect(r.error, isNull);
+        event('agent_settled', {'aborted': result == 'aborted'});
+      };
+      await c.sendText('Retry fixture');
+      expect(r.retrying, isFalse);
+      expect(r.error, result == 'exhausted' ? contains(detail) : isNull);
+    });
+  }
+
   test('history restore detects the last assistant limit error', () async {
     c.settings = const AgentSettings(maxRequestsPerRun: 19);
     initialState = {

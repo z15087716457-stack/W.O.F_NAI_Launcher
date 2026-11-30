@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
@@ -61,6 +62,42 @@ void main() {
 
     expect(find.byKey(const Key('auth_guest_entry')), findsNothing);
   });
+
+  testWidgets('Get Token opens the NovelAI image page in the browser', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final launched = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'canLaunch') return true;
+      if (call.method == 'launch') {
+        final arguments = call.arguments as Map<Object?, Object?>;
+        launched.add(arguments['url'] as String);
+        expect(arguments['useWebView'], isFalse);
+        return true;
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await _pumpLoginForm(tester, const Locale('zh'), showGuestEntry: false);
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(LoginFormContainer)),
+    )!;
+    expect(find.byTooltip(l10n.auth_tokenGuide), findsOneWidget);
+    await tester.tap(find.text(l10n.auth_getToken));
+    await tester.pump();
+
+    expect(launched, ['https://novelai.net/image']);
+  });
+
   testWidgets('email and password mode is enabled and opens its form', (
     tester,
   ) async {

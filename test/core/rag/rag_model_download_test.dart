@@ -85,6 +85,27 @@ void main() {
       expect(adapter.requests, hasLength(1));
     },
   );
+  test(
+    'recognizes partial and verified managed files after moving the launcher',
+    () async {
+      Future<RagEmbeddingFiles> inspect() => RagEmbeddingFiles.inspect(
+        directory,
+        'old-location',
+        manifestLoader: () async => jsonEncode(manifest),
+      );
+      expect((await inspect()).path, isNull);
+      await target('.part').parent.create(recursive: true);
+      await target('.part').writeAsBytes(bytes.sublist(0, 5));
+      expect((await inspect()).partial, isTrue);
+      final installed = await downloader.install('embedding', (_) {});
+      expect((await inspect()).path, installed);
+      await target().writeAsString('truncated');
+      final damaged = await inspect();
+      expect(damaged.path, isNull);
+      expect(damaged.partial, isTrue);
+    },
+  );
+
   test('resumes a verified range without downloading existing bytes', () async {
     await target('.part').parent.create(recursive: true);
     await target('.part').writeAsBytes(bytes.take(5).toList());
@@ -107,6 +128,31 @@ void main() {
     await downloader.install('embedding', (_) {});
     expect(await target().readAsBytes(), bytes);
   });
+  test('a truncated transfer resumes the same file automatically', () async {
+    adapter = FixtureAdapter((request) {
+      if (request.headers['Range'] == null) {
+        return ResponseBody.fromBytes(bytes.sublist(0, 5), 200);
+      }
+      expect(request.headers['Range'], 'bytes=5-');
+      return ResponseBody.fromBytes(
+        bytes.sublist(5),
+        206,
+        headers: {
+          'content-range': ['bytes 5-${bytes.length - 1}/${bytes.length}'],
+        },
+      );
+    });
+    downloader.dispose();
+    downloader = RagModelDownloader(
+      directory,
+      dio: Dio()..httpClientAdapter = adapter,
+      manifestLoader: () async => jsonEncode(manifest),
+    );
+    await downloader.install('embedding', (_) {});
+    expect(adapter.requests, hasLength(2));
+    expect(await target().readAsBytes(), bytes);
+  });
+
   test(
     'a server ignoring Range restarts rather than appending the whole file',
     () async {

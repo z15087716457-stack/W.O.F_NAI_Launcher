@@ -456,6 +456,10 @@ SectionEnd
 Section "Uninstall"
   Call un.EnsureAppClosed
 
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "WofNaiStudio"
+  StrCmp $0 '"$INSTDIR\${APP_EXE}" --startup-to-tray' 0 +2
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "WofNaiStudio"
+
 !ifndef NO_SHORTCUTS
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"

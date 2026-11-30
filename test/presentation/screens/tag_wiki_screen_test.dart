@@ -154,6 +154,7 @@ class _Rag extends RagController {
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
+    bool throwOnError = false,
   }) {
     final result = Completer<List<RagSearchHit>>();
     requests.add((query: query, cancellation: cancellation, result: result));

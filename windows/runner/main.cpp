@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <string>
 
 #include "flutter_window.h"
@@ -139,6 +140,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   if (!studio_sandbox::Valid()) return EXIT_FAILURE;
+  std::vector<std::string> command_line_arguments = GetCommandLineArguments();
+  const bool start_in_tray =
+      std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                "--startup-to-tray") != command_line_arguments.end();
   // Instances that share a storage root share their mutex and wake-up message.
   HANDLE single_instance_mutex =
       CreateMutexW(nullptr, TRUE, studio_sandbox::Identity(kSingleInstanceMutexName).c_str());
@@ -146,6 +151,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   bool is_another_instance_running = (GetLastError() == ERROR_ALREADY_EXISTS);
 
   if (is_another_instance_running) {
+    if (start_in_tray) {
+      CloseHandle(single_instance_mutex);
+      return EXIT_SUCCESS;
+    }
     // 已有实例在运行时，先等待首实例窗口完成创建，避免并发初始化数据文件。
     if (WakeUpExistingWindow(kExistingWindowWaitTimeoutMs)) {
       if (single_instance_mutex != nullptr) {
@@ -169,12 +178,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, start_in_tray);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(studio_sandbox::Title(kLauncherWindowTitle), origin, size)) {

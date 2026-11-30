@@ -5,6 +5,7 @@ import '../../../core/nai_agent/pi_host_client.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/utils/localization_extension.dart';
+import '../proxy_settings_provider.dart';
 import 'nai_agent_model_provider.dart';
 import 'nai_agent_chatgpt_provider.dart';
 import 'nai_agent_studio_provider.dart';
@@ -123,6 +124,8 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
       systemPrompt: systemPrompt,
       visionAccess: model.visionAccess,
       requestAccessToken: requestAccessToken,
+      proxyAddress:
+          ref.read(proxySettingsNotifierProvider).effectiveProxyAddress ?? '',
       privateModelConfig: {
         ...model.toPrivateJson(),
         'permissionMode': permissionMode ?? 'auto',

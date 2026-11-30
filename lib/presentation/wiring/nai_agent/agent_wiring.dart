@@ -1030,6 +1030,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           : r?.running == true
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
+      retrying: r?.retrying ?? false,
       runLimit: r?.runLimitHit,
       error: r?.runLimitHit != null
           ? null

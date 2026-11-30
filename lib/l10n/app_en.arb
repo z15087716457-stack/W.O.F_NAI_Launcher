@@ -138,7 +138,7 @@
   "auth_thirdPartyCompatibilityHint": "Supports NovelAI-compatible APIs. Common /v1 and /v1/novelai paths are detected at login. Costs are estimated using NovelAI’s rules. The balance comes from the connected API.",
   "auth_thirdPartyApiSiteRequired": "Enter third-party API site URL",
   "auth_validateAndLogin": "Validate & Login",
-  "auth_tokenGuide": "Get Token from NovelAI settings",
+  "auth_tokenGuide": "On NovelAI, open the menu → Account Settings → Account → Get Persistent API Token.",
   "auth_addAccount": "Add Account",
   "auth_tokenNotFound": "Token not found for this account",
   "auth_switchAccount": "Switch Account",
@@ -7946,7 +7946,7 @@
   "channel_weekday7": "Sun",
   "rag_partial": "Partly ready; ordinary search covers the rest",
   "rag_unavailable": "RAG unavailable; ordinary search remains available",
-  "rag_modelsMissing": "Models not found. Choose downloaded model directories.",
+  "rag_modelsMissing": "Model missing. Download EmbeddingGemma 2 in Settings.",
   "rag_tagsHint": "Search tags by name or description. Empty queries use local cooccurrence suggestions.",
   "rag_badgeHint": "Local semantic search is ready",
   "rag_galleryMixed": "Combined search",
@@ -8286,6 +8286,9 @@
   "set_recentEmpty": "No changes yet",
   "set_quick": "Quick toggles",
   "set_quickSub": "Change here",
+  "set_startOnLogin": "Start on login",
+  "set_startOnLoginHint": "Start with Windows and stay in the system tray.",
+  "set_startOnLoginKeywords": "startup autostart sign-in login system tray",
   "set_quickDark": "Dark mode",
   "set_quickChannel": "Canvas visual channel",
   "set_searchTip": "Press {keys} to search any setting and change it right in the results.",
@@ -8964,7 +8967,7 @@
   },
   "set_rgClearBody": "Only the derived index is removed; content and models stay.",
   "set_rgRuntime": "Models & runtime",
-  "set_rgEmbedPath": "Embedding model folder",
+  "set_rgEmbedPath": "Embedding model",
   "set_rgDevice": "Device",
   "set_rgAuto": "Auto",
   "set_rgEnv": "Runtime",
@@ -8979,7 +8982,7 @@
   "set_rgShortGallery": "Gallery",
   "set_rgTip": "Clearing a source removes only its derived index; content and models stay.",
   "set_rgNotReady": "Semantic search not ready",
-  "set_rgNotReadySub": "Install the runtime, then select the Gemma 2 model folder.",
+  "set_rgNotReadySub": "Download EmbeddingGemma 2 and set up its runtime below.",
   "set_rgEmpty": "Not indexed",
   "set_rgBuild": "Build index",
   "set_rgContinue": "Continue",
@@ -9057,25 +9060,30 @@
   "set_rgPlanNote": "The first run can take a while; pause any time, finished parts work right away.",
   "set_rgPlanRebuild": "Rebuilding clears this source’s current index first.",
   "set_rgStart": "Start",
-  "set_rgDownload": "Download",
-  "set_rgDownloading": "Downloading {done} / {total}",
-  "@set_rgDownloading": {
+  "set_rgDownload": "Download EmbeddingGemma 2",
+  "set_rgModelSize": "Model size about 1.5 GB",
+  "set_rgModelSizeWithEnvironment": "Model size about 1.5 GB. The runtime is also required. The CUDA runtime adds several GB.",
+  "set_rgNeedEnvironment": "The runtime is required. The CUDA runtime adds several GB.",
+  "set_rgModelDownloading": "Downloading model",
+  "set_rgResumeDownload": "Resume download",
+  "set_rgInstallEnvironment": "Install runtime",
+  "set_rgSetupFailed": "Runtime installation failed. Check your connection and try again.",
+  "set_rgDownloadRate": "{rate}/s",
+  "@set_rgDownloadRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_rgDownloadAmount": "{done} / {total}",
+  "@set_rgDownloadAmount": {
     "placeholders": {
       "done": {},
       "total": {}
     }
   },
-  "set_rgDownloadingUnknown": "Downloading {done}",
-  "@set_rgDownloadingUnknown": {
-    "placeholders": {
-      "done": {}
-    }
-  },
   "set_rgVerifying": "Verifying files…",
-  "set_rgDiscover": "Find local models",
-  "set_rgDiscoverSub": "Finds EmbeddingGemma 2 in the workspace models folder and fills its path.",
-  "set_rgFind": "Find",
-  "set_rgModelsMissing": "Not found. Use Download, or choose a folder with the weights.",
   "set_rgPython": "Python interpreter",
   "set_rgPythonSub": "You can select an existing local Python interpreter.",
   "set_rgPythonAuto": "Auto",
@@ -9085,7 +9093,6 @@
   "set_rgEnvReady": "Ready",
   "set_rgEnvMissing": "Not installed",
   "set_rgEnvNeedsUpdate": "Update needed",
-  "set_rgEnvUpdate": "Update environment",
   "set_rgEnvDependencies": "Install or update dependencies: {packages}. Existing indexes will be kept.",
   "@set_rgEnvDependencies": {
     "placeholders": {
@@ -9098,7 +9105,6 @@
   "set_rgEnvCheckFailed": "Check failed",
   "set_rgEnvImportFailed": "Dependencies failed to load. Check again or repair the environment. Existing indexes will be kept.",
   "set_rgEnvCheckTimeout": "Environment check timed out. You can check again without deleting or rebuilding indexes.",
-  "set_rgInstall": "Install",
   "set_rgInstallHint": "Downloads Python and inference packages, not model weights. Pick CUDA for NVIDIA GPUs (several GB); otherwise CPU, which is smaller.",
   "set_rgInstallCuda": "CUDA · NVIDIA",
   "set_rgInstallCpu": "CPU",
@@ -9106,6 +9112,7 @@
   "set_rgPhaseDownload": "Downloading installer",
   "set_rgPhaseCreate": "Preparing Python",
   "set_rgPhaseCuda": "Installing CUDA components",
+  "set_rgPhaseMirror": "Installing PyTorch from the fallback source",
   "set_rgPhasePackages": "Installing packages",
   "set_rgPhaseCheck": "Verifying runtime",
   "set_rgElapsed": "{time} in this step",
@@ -10419,6 +10426,8 @@
   "ag_keyClose": "Close",
   "ag_dismiss": "Dismiss",
   "ag_retry": "Retry",
+  "ag_stepsCollapse": "Show fewer steps",
+  "ag_requestRetrying": "Retrying request…",
   "ag_initFailed": "Agent couldn't start",
   "ag_toggle": "NAI Agent",
   "ag_attachmentTag": "Attached",

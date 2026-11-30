@@ -11,6 +11,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
+import '../kit/ui_progress.dart';
 import '../kit/ui_text.dart';
 import 'settings_contract.dart';
 import 'settings_dialog_kit.dart';
@@ -2079,7 +2080,7 @@ class SettingsRagPage extends StatelessWidget {
                                   : l.set_rgPool,
                               style: UiText.sans(12, color: c.muted),
                             ),
-                            if (rg.error != null)
+                            if (rg.error != null && rg.error != rg.setupError)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: errorNote(
@@ -2274,27 +2275,7 @@ class SettingsRagPage extends StatelessWidget {
         SettingsSection(
           title: l.set_rgRuntime,
           children: [
-            const _RagModelRow(SettingsRagModel.embedder),
-            SettingsRow(
-              key: const Key('rag-discover'),
-              sub: true,
-              title: l.set_rgDiscover,
-              subtitle: l.set_rgDiscoverSub,
-              below: rg.modelsMissing
-                  ? Text(
-                      l.set_rgModelsMissing,
-                      key: const Key('rag-models-missing'),
-                      style: UiText.sans(12, color: c.warn, height: 1.5),
-                    )
-                  : null,
-              control: SettingsBtn(
-                key: const Key('rag-discover-btn'),
-                label: l.set_rgFind,
-                glyph: UiGlyphs.search,
-                small: true,
-                onTap: rg.busy ? null : a.onRagDiscoverModels,
-              ),
-            ),
+            const _RagModelRow(),
             SettingKeyRow(
               SettingKey.ragDevice,
               title: l.set_rgDevice,
@@ -2345,10 +2326,9 @@ class SettingsRagPage extends StatelessWidget {
   }
 }
 
-/// 模型目录 + 下载：下载中路径下方出进度与“取消”。
+/// The download action and its progress share one row, including first-run setup.
 class _RagModelRow extends StatelessWidget {
-  const _RagModelRow(this.model);
-  final SettingsRagModel model;
+  const _RagModelRow();
 
   @override
   Widget build(BuildContext context) {
@@ -2357,71 +2337,152 @@ class _RagModelRow extends StatelessWidget {
     final s = SettingsScope.of(context);
     final rg = s.data.rag;
     final a = s.actions;
-    const key = SettingKey.ragEmbedPath;
-    final dl = rg.download?.model == model ? rg.download : null;
-    return SettingKeyRow(
-      key,
-      title: l.set_rgEmbedPath,
-      below: dl == null
+    final download = rg.download;
+    final preparing = rg.setupPreparing;
+    final active = preparing || download != null;
+    final modelReady = rg.embedder.tone == SettingsTone.ok;
+    final runtimeReady =
+        rg.runtimeReady &&
+        (!RagPlatform.host.supportsCuda ||
+            rg.device.value != 'cuda' ||
+            rg.runtimeCuda);
+    final ready = modelReady && runtimeReady;
+    final fraction = download != null && download.total > 0
+        ? (download.received / download.total).clamp(0.0, 1.0)
+        : null;
+    final progressTitle = preparing
+        ? rg.install == null
+              ? l.set_rgPhaseExisting
+              : SettingsFormat.ragRuntimeStatus(context, rg)
+        : download?.verifying == true
+        ? l.set_rgVerifying
+        : l.set_rgModelDownloading;
+    final summary = [
+      if (download != null && download.total > 0)
+        l.set_rgDownloadAmount(
+          SettingsFormat.bytes(download.received),
+          SettingsFormat.bytes(download.total),
+        ),
+      if (download != null &&
+          !download.verifying &&
+          download.bytesPerSecond > 0)
+        l.set_rgDownloadRate(SettingsFormat.bytes(download.bytesPerSecond)),
+    ].join(' · ');
+    final error = rg.setupError;
+    return SettingsRow(
+      key: const Key('rag-model'),
+      anchor: SettingKey.ragEmbedPath.name,
+      title: 'EmbeddingGemma 2',
+      subtitle: active || ready || rg.checking
           ? null
-          : Row(
-              key: Key('rag-download-${model.name}'),
-              spacing: 10,
-              children: [
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: SettingsBar(
-                      value: dl.total > 0 ? dl.received / dl.total : 0,
-                      color: dl.verifying ? c.ok : c.accent,
-                    ),
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    dl.verifying
-                        ? l.set_rgVerifying
-                        : dl.total > 0
-                        ? l.set_rgDownloading(
-                            SettingsFormat.bytes(dl.received),
-                            SettingsFormat.bytes(dl.total),
-                          )
-                        : l.set_rgDownloadingUnknown(
-                            SettingsFormat.bytes(dl.received),
+          : modelReady
+          ? l.set_rgNeedEnvironment
+          : runtimeReady
+          ? l.set_rgModelSize
+          : l.set_rgModelSizeWithEnvironment,
+      badges: [
+        if (ready)
+          UiMini(l.set_rgEnvReady, tone: UiMiniTone.ok)
+        else if (!active && rg.checking)
+          UiMini(l.set_testing),
+      ],
+      below: active
+          ? Container(
+              key: const Key('rag-download-embedder'),
+              padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+              decoration: BoxDecoration(
+                color: c.sunk,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 7,
+                children: [
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          progressTitle,
+                          style: UiText.sans(
+                            12,
+                            weight: FontWeight.w600,
+                            color: c.ink,
                           ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.mono(11, color: c.muted),
+                        ),
+                      ),
+                      if (fraction != null)
+                        Text(
+                          SettingsFormat.percent(fraction),
+                          style: UiText.mono(12, color: c.accent),
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  if (fraction == null)
+                    const UiProgressBar(height: 7)
+                  else
+                    TweenAnimationBuilder<double>(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      tween: Tween(end: fraction),
+                      builder: (_, value, _) =>
+                          UiProgressBar(value: value, height: 7),
+                    ),
+                  if (summary.isNotEmpty)
+                    Text(summary, style: UiText.mono(11, color: c.muted)),
+                  if (preparing && (rg.install?.detail.isNotEmpty ?? false))
+                    Text(
+                      rg.install!.detail,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(11, color: c.muted),
+                    ),
+                ],
+              ),
+            )
+          : error == null
+          ? null
+          : Tooltip(
+              key: const Key('rag-setup-error'),
+              message: [
+                error,
+                if (rg.setupErrorDetail.isNotEmpty) rg.setupErrorDetail,
+              ].join('\n'),
+              child: Text(switch (error) {
+                'index_busy' => l.set_rgWaitRetry,
+                'model_download_failed' ||
+                'model_integrity' => l.set_rgRetryDownload,
+                _ => l.set_rgSetupFailed,
+              }, style: UiText.sans(12, color: c.error, height: 1.5)),
             ),
-      control: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (dl != null)
-            SettingsBtn(
-              key: Key('rag-download-cancel-${model.name}'),
+      control: active
+          ? SettingsBtn(
+              key: const Key('rag-download-cancel-embedder'),
               label: l.set_cancel,
               small: true,
               tone: SettingsBtnTone.ghost,
               onTap: a.onRagCancelDownload,
             )
-          else
-            SettingsBtn(
-              key: Key('rag-download-btn-${model.name}'),
-              label: l.set_rgDownload,
+          : ready || rg.checking
+          ? null
+          : SettingsBtn(
+              key: const Key('rag-download-btn-embedder'),
+              label: modelReady
+                  ? l.set_rgInstallEnvironment
+                  : rg.downloadPartial
+                  ? l.set_rgResumeDownload
+                  : l.set_rgDownload,
               small: true,
-              tone: s.data.values.text(key) == null
-                  ? SettingsBtnTone.normal
-                  : SettingsBtnTone.ghost,
-              onTap: rg.busy ? null : () => a.onRagDownload(model),
+              tone: SettingsBtnTone.primary,
+              onTap:
+                  rg.busy ||
+                      (!rg.runtimeReady &&
+                          RagPlatform.host == RagPlatform.macOSX64)
+                  ? null
+                  : a.onRagDownload,
             ),
-          const SetPath(key, width: 280, open: false),
-        ],
-      ),
     );
   }
 }
@@ -2451,7 +2512,7 @@ class _RagRuntimeRowState extends State<_RagRuntimeRow> {
     final rg = sc.data.rag;
     final a = sc.actions;
     final install = rg.install;
-    if (install != null) {
+    if (install != null && !rg.setupPreparing) {
       _choosing = false;
       return SettingsRow(
         key: const Key('rag-runtime'),
@@ -2488,9 +2549,6 @@ class _RagRuntimeRowState extends State<_RagRuntimeRow> {
     }
     final locked = rg.busy || rg.checking;
     final platform = RagPlatform.host;
-    final needsUpdate =
-        rg.runtimeIssue == SettingsRagRuntimeIssue.dependencies ||
-        rg.runtimeIssue == SettingsRagRuntimeIssue.pythonVersion;
     void installRuntime() {
       if (platform == RagPlatform.macOSArm64) {
         a.onRagInstallRuntime(cuda: false);
@@ -2581,24 +2639,6 @@ class _RagRuntimeRowState extends State<_RagRuntimeRow> {
               label: l.set_rgReinstall,
               small: true,
               tone: SettingsBtnTone.ghost,
-              onTap: locked ? null : installRuntime,
-            ),
-          if (!rg.runtimeReady &&
-              (needsUpdate ||
-                  rg.runtimeIssue == SettingsRagRuntimeIssue.missing ||
-                  rg.runtimeIssue == SettingsRagRuntimeIssue.importFailed) &&
-              platform != RagPlatform.macOSX64)
-            SettingsBtn(
-              key: const Key('rag-install'),
-              label: rg.checking
-                  ? l.set_testing
-                  : needsUpdate
-                  ? l.set_rgEnvUpdate
-                  : rg.runtimeIssue == SettingsRagRuntimeIssue.importFailed
-                  ? l.set_rgReinstall
-                  : l.set_rgInstall,
-              small: true,
-              tone: SettingsBtnTone.primary,
               onTap: locked ? null : installRuntime,
             ),
         ],

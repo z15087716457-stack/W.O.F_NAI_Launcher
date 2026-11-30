@@ -792,7 +792,7 @@ abstract final class SettingsFixture {
   );
 
   /// 语义检索的忙碌状态（测试与预览用）：嵌入模型下载中、Wiki 待确认计划、
-  /// 图库出错、没找到本地模型、选了别的解释器。
+  /// 图库出错、选了别的解释器。
   static const ragBusy = SettingsRagData(
     runtime: SettingsRagStep(value: 'CUDA 12.4', detail: '独立 Python · 不影响放大组件'),
     embedder: SettingsRagStep(value: '下载中 41%', tone: SettingsTone.warn),
@@ -802,11 +802,10 @@ abstract final class SettingsFixture {
     runtimeCuda: true,
     runtimePython: r'%APPDATA%\nai_launcher\rag\python\python.exe',
     pythonPending: true,
-    modelsMissing: true,
     download: SettingsRagDownload(
-      model: SettingsRagModel.embedder,
       received: 484 * _mb,
       total: 1180 * _mb,
+      bytesPerSecond: 8 * _mb,
     ),
     plan: SettingsRagPlan(
       kind: SettingsRagSourceKind.wiki,

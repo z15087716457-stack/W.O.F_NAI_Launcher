@@ -6,6 +6,33 @@ import 'package:dio/dio.dart';
 
 import '../../utils/app_logger.dart';
 
+/// A diagnostic category that contains no raw exception or response text.
+String dioFailureStage(DioException error) {
+  final status = error.response?.statusCode;
+  if (status != null) return 'HTTP $status';
+  final raw = '${error.error} ${error.message}'.toLowerCase();
+  if (error.error is HandshakeException ||
+      error.type == DioExceptionType.badCertificate ||
+      raw.contains('tls handshake')) {
+    return 'TLS';
+  }
+  if (raw.contains('failed host lookup') || raw.contains('name resolution')) {
+    return 'DNS';
+  }
+  if (raw.contains('proxy') &&
+      (raw.contains('connect') || raw.contains('tunnel'))) {
+    return 'proxy CONNECT';
+  }
+  return switch (error.type) {
+    DioExceptionType.cancel => 'cancel/timeout',
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.sendTimeout =>
+      'timeout (connection/TLS/response not established)',
+    _ => 'connection',
+  };
+}
+
 class ApiErrorMapper {
   const ApiErrorMapper._();
 
