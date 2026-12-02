@@ -536,7 +536,7 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                           ),
                         )
                       : _Crop(
-                          key: ValueKey(_thumbIndex),
+                          key: ObjectKey(t.image),
                           thumb: t,
                           showRange: _showRange,
                           target: _detailRange
@@ -607,6 +607,7 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                     selected: _thumbIndex,
                     onSelected: select,
                     onAdd: _pick,
+                    onReorder: _reorderThumbs,
                   ),
                   const SizedBox(height: 7),
                   Row(
@@ -712,6 +713,14 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
     final images = _d.thumbs;
     _thumbIndex = images.length;
     _setThumbs([...images, ...added]);
+  }
+
+  void _reorderThumbs(int from, int to) {
+    final images = _d.thumbs;
+    final selected = images[_thumbIndex];
+    images.insert(to, images.removeAt(from));
+    _thumbIndex = images.indexOf(selected);
+    _setThumbs(images);
   }
 
   Future<void> _pick({bool replace = false}) async {

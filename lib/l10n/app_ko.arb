@@ -11218,6 +11218,7 @@
   "blocks_previewCount": "미리보기 이미지 {count}개",
   "blocks_previewNumber": "미리보기 이미지 {index}",
   "blocks_scrollPreviews": "스크롤하여 좌우 탐색",
+  "blocks_dragPreviews": "드래그하여 순서 변경",
   "blocks_resetZoom": "확대/축소를 100%로 복원",
   "blocks_previousPreview": "이전 미리보기 이미지",
   "blocks_nextPreview": "다음 미리보기 이미지",

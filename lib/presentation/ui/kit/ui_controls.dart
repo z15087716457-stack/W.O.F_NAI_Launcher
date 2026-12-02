@@ -443,11 +443,13 @@ class UiPressable extends StatefulWidget {
     required this.builder,
     this.onTap,
     this.onSecondaryTap,
+    this.mouseCursor = SystemMouseCursors.click,
   });
 
   final Widget Function(BuildContext context, bool hover) builder;
   final VoidCallback? onTap;
   final VoidCallback? onSecondaryTap;
+  final MouseCursor mouseCursor;
 
   @override
   State<UiPressable> createState() => _UiPressableState();
@@ -460,7 +462,7 @@ class _UiPressableState extends State<UiPressable> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      cursor: enabled ? widget.mouseCursor : MouseCursor.defer,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(

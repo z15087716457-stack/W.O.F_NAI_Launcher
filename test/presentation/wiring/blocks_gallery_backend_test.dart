@@ -135,6 +135,37 @@ void main() {
   );
 
   test(
+    'saving and reopening a reordered gallery preserves every file and framing',
+    () async {
+      final before = await saveGallery();
+      final images = before.thumbnails;
+      final reordered = [images[2], images[0], images[1]];
+      await backend.save(
+        BlockDraft(
+          title: before.title,
+          atoms: const ['a'],
+          thumb: blockThumbOf(reordered.first),
+          additionalThumbs: reordered.skip(1).map(blockThumbOf).toList(),
+        ),
+        id: before.id,
+        expected: before,
+      );
+      final loaded = (await storage.getBlock(before.id))!;
+      expect(loaded.thumbnails, reordered);
+      final reopened = BlockDraft.of(blockDataOf(loaded, backend.library));
+      expect(reopened.thumb!.path, images[2].path);
+      expect(reopened.thumb!.offsetY, .7);
+      expect(
+        reopened.thumbs.map((thumb) => thumb.path),
+        reordered.map((image) => image.path),
+      );
+      for (final image in reordered) {
+        expect(await File(image.path).exists(), isTrue);
+      }
+    },
+  );
+
+  test(
     'duplicates own every image and deletion undo restores the whole gallery',
     () async {
       final before = await saveGallery();

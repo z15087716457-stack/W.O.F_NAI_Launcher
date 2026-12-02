@@ -19778,6 +19778,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get blocks_scrollPreviews => 'スクロールで横に移動';
 
   @override
+  String get blocks_dragPreviews => 'ドラッグで並べ替え';
+
+  @override
   String get blocks_resetZoom => 'ズームを100%に戻す';
 
   @override

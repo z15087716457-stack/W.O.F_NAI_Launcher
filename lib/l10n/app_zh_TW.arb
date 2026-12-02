@@ -11218,6 +11218,7 @@
   "blocks_previewCount": "{count} 張預覽圖",
   "blocks_previewNumber": "第 {index} 張預覽圖",
   "blocks_scrollPreviews": "滾輪左右瀏覽",
+  "blocks_dragPreviews": "拖動排序",
   "blocks_resetZoom": "恢復100%縮放",
   "blocks_previousPreview": "上一張預覽圖",
   "blocks_nextPreview": "下一張預覽圖",

@@ -35471,6 +35471,12 @@ abstract class AppLocalizations {
   /// **'Scroll to browse'**
   String get blocks_scrollPreviews;
 
+  /// No description provided for @blocks_dragPreviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get blocks_dragPreviews;
+
   /// No description provided for @blocks_resetZoom.
   ///
   /// In en, this message translates to:

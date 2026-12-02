@@ -11218,6 +11218,7 @@
   "blocks_previewCount": "プレビュー画像 {count} 枚",
   "blocks_previewNumber": "プレビュー画像 {index}",
   "blocks_scrollPreviews": "スクロールで横に移動",
+  "blocks_dragPreviews": "ドラッグで並べ替え",
   "blocks_resetZoom": "ズームを100%に戻す",
   "blocks_previousPreview": "前のプレビュー画像",
   "blocks_nextPreview": "次のプレビュー画像",

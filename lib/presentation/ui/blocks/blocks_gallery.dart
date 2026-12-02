@@ -244,6 +244,17 @@ class _BlockGalleryFrameState extends State<BlockGalleryFrame> {
   }
 }
 
+class _HorizontalThumbnailDragStart extends ReorderableDragStartListener {
+  const _HorizontalThumbnailDragStart({
+    required super.index,
+    required super.child,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer() =>
+      HorizontalMultiDragGestureRecognizer(debugOwner: this);
+}
+
 class BlockThumbnailStrip extends StatefulWidget {
   const BlockThumbnailStrip({
     super.key,
@@ -251,12 +262,14 @@ class BlockThumbnailStrip extends StatefulWidget {
     required this.selected,
     required this.onSelected,
     this.onAdd,
+    this.onReorder,
     this.compact = false,
   });
   final List<BlockThumb> images;
   final int selected;
   final ValueChanged<int> onSelected;
   final VoidCallback? onAdd;
+  final ReorderCallback? onReorder;
   final bool compact;
 
   @override
@@ -323,6 +336,121 @@ class _BlockThumbnailStripState extends State<BlockThumbnailStrip> {
     super.dispose();
   }
 
+  Widget _thumbnail(BuildContext context, int index, {bool draggable = false}) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final thumb = widget.images[index];
+    final selected = widget.selected == index;
+    final cover = draggable && index == 0;
+    final number = l10n.blocks_previewNumber(index + 1);
+    final label = cover ? '$number · ${l10n.refs_cover}' : number;
+    return Tooltip(
+      message: draggable ? '$label\n${l10n.blocks_dragPreviews}' : label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: label,
+        child: UiPressable(
+          key: Key('block-thumbnail-$index'),
+          onTap: () => widget.onSelected(index),
+          mouseCursor: draggable
+              ? SystemMouseCursors.grab
+              : SystemMouseCursors.click,
+          builder: (context, hover) => Container(
+            width: _size,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: selected ? c.accent : c.line,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Opacity(
+                    opacity: selected || hover ? 1 : .74,
+                    child: UiCroppedImage(
+                      image: blockThumbnailProvider(
+                        thumb,
+                        _size,
+                        MediaQuery.devicePixelRatioOf(context),
+                      ),
+                      offsetX: thumb.offsetX,
+                      offsetY: thumb.offsetY,
+                      scale: thumb.scale,
+                    ),
+                  ),
+                  if (cover)
+                    Positioned(
+                      left: 2,
+                      bottom: 2,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.ink,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            l10n.refs_cover,
+                            style: UiText.sans(9, color: c.bg),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list() {
+    final onReorder = widget.onReorder;
+    const key = Key('block-thumbnail-scroll');
+    const padding = EdgeInsets.all(3);
+    if (onReorder == null || widget.images.length < 2) {
+      return ListView.separated(
+        key: key,
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        itemCount: widget.images.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: _thumbnail,
+      );
+    }
+    return ReorderableListView.builder(
+      key: key,
+      scrollController: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: padding,
+      buildDefaultDragHandles: false,
+      proxyDecorator: (child, _, __) => child,
+      itemCount: widget.images.length,
+      onReorderItem: onReorder,
+      itemBuilder: (context, index) => Padding(
+        key: ObjectKey(widget.images[index]),
+        padding: EdgeInsets.only(
+          right: index == widget.images.length - 1 ? 0 : 7,
+        ),
+        child: _HorizontalThumbnailDragStart(
+          index: index,
+          child: _thumbnail(context, index, draggable: true),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -384,56 +512,7 @@ class _BlockThumbnailStripState extends State<BlockThumbnailStrip> {
                 },
                 child: Stack(
                   children: [
-                    ListView.separated(
-                      key: const Key('block-thumbnail-scroll'),
-                      controller: _scroll,
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.all(3),
-                      itemCount: widget.images.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 7),
-                      itemBuilder: (context, index) {
-                        final thumb = widget.images[index];
-                        final selected = widget.selected == index;
-                        return Tooltip(
-                          message: context.l10n.blocks_previewNumber(index + 1),
-                          child: Semantics(
-                            selected: selected,
-                            button: true,
-                            label: context.l10n.blocks_previewNumber(index + 1),
-                            child: UiPressable(
-                              key: Key('block-thumbnail-$index'),
-                              onTap: () => widget.onSelected(index),
-                              builder: (context, hover) => Container(
-                                width: _size,
-                                foregroundDecoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: selected ? c.accent : c.line,
-                                    width: selected ? 2 : 1,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Opacity(
-                                    opacity: selected || hover ? 1 : .74,
-                                    child: UiCroppedImage(
-                                      image: blockThumbnailProvider(
-                                        thumb,
-                                        _size,
-                                        MediaQuery.devicePixelRatioOf(context),
-                                      ),
-                                      offsetX: thumb.offsetX,
-                                      offsetY: thumb.offsetY,
-                                      scale: thumb.scale,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                    _list(),
                     if (_left) fade(true),
                     if (_right) fade(false),
                   ],

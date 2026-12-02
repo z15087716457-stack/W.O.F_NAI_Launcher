@@ -20498,6 +20498,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get blocks_scrollPreviews => 'Scroll to browse';
 
   @override
+  String get blocks_dragPreviews => 'Drag to reorder';
+
+  @override
   String get blocks_resetZoom => 'Reset zoom to 100%';
 
   @override

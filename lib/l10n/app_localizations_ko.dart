@@ -19847,6 +19847,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get blocks_scrollPreviews => '스크롤하여 좌우 탐색';
 
   @override
+  String get blocks_dragPreviews => '드래그하여 순서 변경';
+
+  @override
   String get blocks_resetZoom => '확대/축소를 100%로 복원';
 
   @override

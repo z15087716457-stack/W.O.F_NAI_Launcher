@@ -333,6 +333,159 @@ void main() {
   );
 
   testWidgets(
+    'dragging a newly added thumbnail changes the cover only when saved',
+    (t) async {
+      final images = _images().take(3).toList();
+      final original = BlockDraft(
+        title: 'Gallery',
+        atoms: const ['artist:example'],
+        thumb: images[0],
+        additionalThumbs: [images[1].copyWith(scale: 1.4)],
+      );
+      BlockDraft? saved;
+      var canceled = false;
+      await pumpBlocks(
+        t,
+        BlockEditDialog(
+          data: BlockEditData(draft: original),
+          actions: BlockEditActions(
+            onSave: (draft) => saved = draft,
+            onCancel: () => canceled = true,
+            onPickThumbnail: () async => null,
+            onPickThumbnails: () async => [
+              BlockThumbPick(images[2].image, 'third'),
+            ],
+            onCaptureParams: () async => null,
+          ),
+        ),
+        window: 1200,
+        height: 900,
+        rail: false,
+        dark: true,
+      );
+      await _ready(t, images);
+      await tapKey(t, 'block-edit-add-thumbnails');
+      expect(find.text('3 / 3'), findsOneWidget);
+      final crop = find.byKey(const Key('block-edit-crop'));
+      await t.sendEventToBinding(
+        PointerScrollEvent(
+          position: t.getCenter(crop),
+          scrollDelta: const Offset(0, -120),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.drag(crop, const Offset(24, 12));
+      await t.pumpAndSettle();
+      final third = find.byKey(const Key('block-thumbnail-2'));
+      final first = find.byKey(const Key('block-thumbnail-0'));
+      await tapKey(t, 'block-thumbnail-1');
+      expect(find.text('140%'), findsOneWidget);
+
+      Future<void> dragThumbTo(Finder thumbnail, Offset destination) async {
+        final start = t.getCenter(thumbnail);
+        final drag = await t.startGesture(start, kind: PointerDeviceKind.mouse);
+        await drag.moveBy(Offset((destination.dx - start.dx).sign * 22, 0));
+        await t.pump();
+        await drag.moveTo(destination);
+        await t.pump(const Duration(milliseconds: 250));
+        await drag.up();
+        await drag.removePointer();
+        await t.pumpAndSettle();
+      }
+
+      await dragThumbTo(third, t.getCenter(first));
+
+      expect(find.text('3 / 3'), findsOneWidget);
+      expect(find.text('140%'), findsOneWidget);
+      expect(
+        find.descendant(of: first, matching: find.text('封面')),
+        findsOneWidget,
+      );
+      expect(original.thumbs, hasLength(2));
+      expect(saved, isNull);
+      if (_captures != null) {
+        await _ready(
+          t,
+          t
+              .widget<BlockThumbnailStrip>(find.byType(BlockThumbnailStrip))
+              .images,
+        );
+      }
+      await _capture(
+        t,
+        find.byKey(const Key('block-edit-preview-panel')),
+        'editor-reordered',
+      );
+
+      await tapKey(t, 'block-edit-save');
+      expect(saved!.thumb!.pickToken, 'third');
+      expect(saved!.thumb!.scale, 1.2);
+      expect(saved!.thumb!.offsetX, isNot(0));
+      expect(saved!.additionalThumbs.map((thumb) => thumb.path), [
+        'managed-0.png',
+        'managed-1.png',
+      ]);
+      final persisted = saved;
+
+      await dragThumbTo(first, t.getCenter(third) + const Offset(60, 0));
+      expect(find.text('2 / 3'), findsOneWidget);
+      await tapKey(t, 'block-edit-cancel');
+      expect(canceled, isTrue);
+      expect(saved, same(persisted));
+    },
+  );
+
+  testWidgets(
+    'dragging near the end scrolls to thumbnails outside the editor viewport',
+    (t) async {
+      final images = _images();
+      (int, int)? movement;
+      await pumpBlocks(
+        t,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            child: BlockThumbnailStrip(
+              images: images,
+              selected: 0,
+              onSelected: (_) {},
+              onReorder: (from, to) => movement = (from, to),
+            ),
+          ),
+        ),
+      );
+      final strip = find.byKey(const Key('block-thumbnail-scroll'));
+      final bounds = t.getRect(strip);
+      final scroll = t.widget<ReorderableListView>(strip).scrollController!;
+      await t.sendEventToBinding(
+        PointerScrollEvent(
+          position: bounds.center,
+          scrollDelta: const Offset(0, 18),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(scroll.offset, greaterThan(0));
+      scroll.jumpTo(0);
+      await t.pumpAndSettle();
+      final start = t.getCenter(find.byKey(const Key('block-thumbnail-0')));
+      final drag = await t.startGesture(start, kind: PointerDeviceKind.mouse);
+      await drag.moveBy(const Offset(24, 0));
+      await t.pump();
+      await drag.moveTo(Offset(bounds.right - 1, start.dy));
+      for (var frame = 0; frame < 15; frame++) {
+        await t.pump(const Duration(milliseconds: 30));
+      }
+      expect(scroll.offset, greaterThan(0));
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(movement, isNotNull);
+      expect(movement!.$1, 0);
+      expect(movement!.$2, greaterThan(3));
+    },
+  );
+
+  testWidgets(
     'hover arrows switch images then disappear and thumbnail wheel stays horizontal',
     (t) async {
       final images = _images();

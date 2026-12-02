@@ -11170,6 +11170,7 @@
   "blocks_previewCount": "{count} preview images",
   "blocks_previewNumber": "Preview image {index}",
   "blocks_scrollPreviews": "Scroll to browse",
+  "blocks_dragPreviews": "Drag to reorder",
   "blocks_resetZoom": "Reset zoom to 100%",
   "blocks_previousPreview": "Previous preview image",
   "blocks_nextPreview": "Next preview image",

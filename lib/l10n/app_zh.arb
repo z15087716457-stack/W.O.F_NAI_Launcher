@@ -11218,6 +11218,7 @@
   "blocks_previewCount": "{count} 张预览图",
   "blocks_previewNumber": "第 {index} 张预览图",
   "blocks_scrollPreviews": "滚轮左右浏览",
+  "blocks_dragPreviews": "拖动排序",
   "blocks_resetZoom": "恢复100%缩放",
   "blocks_previousPreview": "上一张预览图",
   "blocks_nextPreview": "下一张预览图",

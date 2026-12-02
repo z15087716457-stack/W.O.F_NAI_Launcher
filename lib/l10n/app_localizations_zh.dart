@@ -19554,6 +19554,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get blocks_scrollPreviews => '滚轮左右浏览';
 
   @override
+  String get blocks_dragPreviews => '拖动排序';
+
+  @override
   String get blocks_resetZoom => '恢复100%缩放';
 
   @override
@@ -39798,6 +39801,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get blocks_scrollPreviews => '滾輪左右瀏覽';
+
+  @override
+  String get blocks_dragPreviews => '拖動排序';
 
   @override
   String get blocks_resetZoom => '恢復100%縮放';
