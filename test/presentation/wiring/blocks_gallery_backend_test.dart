@@ -14,7 +14,6 @@ import 'package:nai_launcher/presentation/providers/prompt_block_library_provide
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_library_backend.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_mapping.dart';
-import 'package:nai_launcher/presentation/wiring/blocks_platform.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root);
@@ -56,28 +55,14 @@ void main() {
     final bytes = Uint8List.fromList(
       img.encodePng(img.Image(width: 32, height: 48)),
     );
-    final platform = container.read(blocksPlatformProvider);
-    final images = [
-      for (var i = 0; i < 3; i++) platform.prepareThumbnail(bytes),
-    ];
     return backend.save(
       BlockDraft(
         title: 'Gallery',
         atoms: const ['a'],
-        thumb: BlockThumb(
-          images[0].image,
-          pickToken: images[0].token,
-          offsetY: -.5,
-          scale: 1.5,
-        ),
+        thumb: BlockThumb.fromBytes(bytes).copyWith(offsetY: -.5, scale: 1.5),
         additionalThumbs: [
-          BlockThumb(
-            images[1].image,
-            pickToken: images[1].token,
-            offsetX: .4,
-            scale: 2,
-          ),
-          BlockThumb(images[2].image, pickToken: images[2].token, offsetY: .7),
+          BlockThumb.fromBytes(bytes).copyWith(offsetX: .4, scale: 2),
+          BlockThumb.fromBytes(bytes).copyWith(offsetY: .7),
         ],
       ),
     );

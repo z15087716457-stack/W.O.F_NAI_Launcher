@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_edit.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 
 import 'blocks_test_harness.dart';
 
@@ -16,6 +17,7 @@ void main() {
     WidgetTester t, {
     bool empty = false,
     bool negative = false,
+    List<String> inactiveAtoms = const [],
   }) async {
     saves = [];
     mouse = null;
@@ -31,8 +33,10 @@ void main() {
               blockId: 'fixture',
               draft: BlockDraft(
                 title: 'Fixture',
-                atoms: empty || negative ? [] : original,
-                negativeAtoms: empty || !negative ? [] : original,
+                atoms: empty ? [] : (negative ? inactiveAtoms : original),
+                negativeAtoms: empty
+                    ? []
+                    : (negative ? original : inactiveAtoms),
               ),
             ),
             actions: BlockEditActions(
@@ -98,6 +102,90 @@ void main() {
       expect(t.takeException(), isNull);
       await tapKey(t, 'block-edit-save');
       expect(saves.single.negativeAtoms, ['blue_eyes', 'replacement']);
+    });
+  });
+
+  group('Atom multi-select', () {
+    testWidgets('select all includes offscreen and duplicate pasted atoms', (
+      t,
+    ) async {
+      await open(t);
+      final pasted = [
+        for (var i = 0; i < 80; i++) 'pasted_long_prompt_$i',
+        original.first,
+      ];
+      await enter(t, pasted.join(', '));
+      await t.pumpAndSettle();
+      await tapKey(t, 'block-atom-multi-select');
+      final delete = find.byKey(const Key('block-atom-delete-selected'));
+      expect(t.widget<UiBtn>(delete).onTap, isNull);
+
+      final scroll = find.byKey(const Key('block-atoms-scroll'));
+      final position = t
+          .state<ScrollableState>(
+            find.descendant(of: scroll, matching: find.byType(Scrollable)),
+          )
+          .position;
+      position.jumpTo(0);
+      await t.pump();
+      expect(
+        find.byKey(const Key('block-atom-83')).hitTestable(),
+        findsNothing,
+      );
+      final selectAll = find.byKey(const Key('block-atom-select-all'));
+      final footerTop = t.getTopLeft(selectAll).dy;
+      await t.drag(scroll, const Offset(0, -150));
+      await t.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(t.getTopLeft(selectAll).dy, footerTop);
+      await tapKey(t, 'block-atom-select-all');
+      expect(find.text('已选 84 项'), findsOneWidget);
+      position.jumpTo(0);
+      await t.pump();
+      await tapKey(t, 'block-atom-0');
+      await tapKey(t, 'block-atom-2');
+      await tapKey(t, 'block-atom-delete-selected');
+      expect(saves, isEmpty);
+      await tapKey(t, 'block-edit-save');
+      expect(saves.single.atoms, [original.first, original.last]);
+    });
+
+    testWidgets('clearing negative atoms can be undone in original order', (
+      t,
+    ) async {
+      await open(t, negative: true, inactiveAtoms: ['keep_positive']);
+      await tapKey(t, 'block-atom-multi-select');
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+      await tapKey(t, 'block-atom-delete-selected');
+      expect(find.byKey(const Key('block-atom-0')), findsNothing);
+      expect(saves, isEmpty);
+      await tapKey(t, 'block-atom-undo-delete');
+      await tapKey(t, 'block-edit-save');
+      expect(saves.single.atoms, ['keep_positive']);
+      expect(saves.single.negativeAtoms, original);
+    });
+
+    testWidgets('entering selection commits an edit and Escape exits', (
+      t,
+    ) async {
+      await open(t);
+      await tapKey(t, 'block-atom-1');
+      await enter(t, 'replacement');
+      await tapKey(t, 'block-atom-multi-select');
+      await tapKey(t, 'block-atom-1');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('block-atom-input')), findsOneWidget);
+      expect(find.byKey(const Key('block-atom-delete-selected')), findsNothing);
+      await tapKey(t, 'block-edit-save');
+      expect(saves.single.atoms, [
+        original.first,
+        'replacement',
+        original.last,
+      ]);
     });
   });
 

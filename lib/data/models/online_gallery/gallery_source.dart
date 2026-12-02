@@ -2,7 +2,8 @@ enum GallerySourceId {
   danbooru('danbooru', 'Danbooru'),
   safebooru('safebooru', 'Safebooru'),
   gelbooru('gelbooru', 'Gelbooru'),
-  aiTag('ai_tag', 'AI TAG');
+  aiTag('ai_tag', 'AI TAG'),
+  codexAtlas('codex_atlas', '法典图鉴');
 
   const GallerySourceId(this.key, this.label);
 
@@ -111,6 +112,19 @@ gallerySourceCapabilities = {
     supportsDetails: true,
     supportsMultipleMedia: true,
   ),
+  GallerySourceId.codexAtlas: GallerySourceCapabilities(
+    supportsSearch: true,
+    supportsFuzzySearch: false,
+    supportsDateRange: false,
+    supportsRatings: false,
+    supportsGeneralQuery: true,
+    supportsPromptQuery: true,
+    rankingKinds: {},
+    supportsFavorites: true,
+    supportsWritableFavorites: true,
+    supportsDetails: true,
+    supportsMultipleMedia: true,
+  ),
 };
 
 extension GallerySourceIdX on GallerySourceId {
@@ -121,6 +135,7 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.safebooru => 'https://safebooru.donmai.us',
     GallerySourceId.gelbooru => 'https://gelbooru.com',
     GallerySourceId.aiTag => 'https://aitag.win',
+    GallerySourceId.codexAtlas => 'https://novelai.quicktagcloud.com',
   };
 
   String itemPageUrl(int workId) => switch (this) {
@@ -129,5 +144,6 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.gelbooru =>
       '$baseUrl/index.php?page=post&s=view&id=$workId',
     GallerySourceId.aiTag => '$baseUrl/i/$workId',
+    GallerySourceId.codexAtlas => '$baseUrl/?c=artist_nai5_personal',
   };
 }

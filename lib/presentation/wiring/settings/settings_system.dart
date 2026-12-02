@@ -111,7 +111,10 @@ class SettingsSystemActions {
           .read(updateStateProvider.notifier)
           .checkForUpdates(manual: true);
     }
-    if (context.mounted) await UpdateCheckDialog.show(context);
+    if (context.mounted &&
+        ref.read(updateStateProvider).status != UpdateStatus.upToDate) {
+      await UpdateCheckDialog.show(context);
+    }
   }
 
   Future<void> installUpdate() async {

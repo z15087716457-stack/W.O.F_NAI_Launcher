@@ -18,7 +18,7 @@ void main() {
   tearDownAll(AppLoggerTestIsolation.tearDown);
 
   testWidgets(
-    'block drop does not synchronously parse and cannot open a menu after unmount',
+    'block drop does not synchronously parse or open an editor after unmount',
     (tester) async {
       final directory = await tester.runAsync(() async {
         final directory = await Directory.systemTemp.createTemp('block-drop-');

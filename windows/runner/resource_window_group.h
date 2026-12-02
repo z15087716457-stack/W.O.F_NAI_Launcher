@@ -11,8 +11,37 @@
 class ResourceWindowGroup {
  public:
   explicit ResourceWindowGroup(HWND main) : main_(main) {}
-  struct Window { HWND hwnd; bool hidden_with_main = false; };
+  struct Window {
+    HWND hwnd;
+    bool hidden_with_main = false;
+    bool always_on_top = false;
+  };
   std::map<std::string, Window> windows;
+
+  bool SetAlwaysOnTop(Window& window, bool enabled) {
+    if (!SetTopmost(window.hwnd, enabled && image_imports_ == 0)) return false;
+    window.always_on_top = enabled;
+    return true;
+  }
+
+  void SetImageImportActive(bool active) {
+    // Two resource windows can send images before either dialog closes.
+    if (active) {
+      if (image_imports_++ != 0) return;
+    } else if (--image_imports_ != 0) {
+      return;
+    }
+    bool has_pinned_window = false;
+    for (const auto& [id, window] : windows) {
+      if (!window.always_on_top) continue;
+      SetTopmost(window.hwnd, !active);
+      has_pinned_window = true;
+    }
+    if (active && has_pinned_window) {
+      // Demoting a window can put it at the head of the non-topmost band.
+      SetWindowPos(main_, HWND_TOP, 0, 0, 0, 0, kZOrderOnly);
+    }
+  }
 
   bool InFront(HWND hwnd) const {
     if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
@@ -75,6 +104,13 @@ class ResourceWindowGroup {
   }
 
  private:
+  static constexpr UINT kZOrderOnly = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+
+  static bool SetTopmost(HWND hwnd, bool enabled) {
+    return SetWindowPos(hwnd, enabled ? HWND_TOPMOST : HWND_NOTOPMOST,
+                        0, 0, 0, 0, kZOrderOnly) != FALSE;
+  }
+
   std::set<HWND> FrontWindows() const {
     std::set<HWND> result;
     for (const auto& [id, window] : windows)
@@ -82,6 +118,7 @@ class ResourceWindowGroup {
     return result;
   }
   HWND main_;
+  int image_imports_ = 0;
   bool mouse_activation_ = false;
   std::set<HWND> activation_front_, click_front_;
 };

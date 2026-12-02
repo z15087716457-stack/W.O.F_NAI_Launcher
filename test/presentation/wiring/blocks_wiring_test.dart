@@ -1,10 +1,19 @@
+import 'dart:io';
+
+import '../../helpers/app_logger_test_isolation.dart';
 import '../../helpers/empty_tag_expansion.dart';
+import '../../helpers/drop_session_fixture.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block_palette_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive/hive.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_actions.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_instance_wiring.dart';
 import 'package:nai_launcher/presentation/widgets/common/prompt_block_picker_dialog.dart';
@@ -21,22 +30,27 @@ import 'package:nai_launcher/presentation/providers/character_prompt_provider.da
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block_folder.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block_collection.dart';
+import 'package:nai_launcher/data/services/image_metadata_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
+import 'package:nai_launcher/presentation/ui/blocks/blocks_edit.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_page.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_dock.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_block_pill.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_dock_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/block_thumbnail_drop_region.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_library_wiring.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_library_backend.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_platform.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_preferences.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_quick_save_wiring.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
+import 'package:nai_launcher/presentation/widgets/drop/global_drop_handler.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_image_drop_overlay.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
@@ -302,7 +316,18 @@ class TestPlatform extends BlocksPlatform {
   }
 }
 
+class _BlockDropPaths extends PathProviderPlatform {
+  _BlockDropPaths(this.directory);
+  final Directory directory;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => directory.path;
+}
+
 void main() {
+  prepareDropTestPlatform();
+  setUpAll(AppLoggerTestIsolation.setUp);
+  tearDownAll(AppLoggerTestIsolation.tearDown);
   late PromptBlockStorage storage;
   late ProviderContainer container;
   late BlocksLibraryBackend backend;
@@ -372,6 +397,189 @@ void main() {
 
   BlocksLibraryPage page(WidgetTester t) =>
       t.widget<BlocksLibraryPage>(find.byType(BlocksLibraryPage));
+
+  testWidgets('library drop opens a draft and open editors own later drops', (
+    tester,
+  ) async {
+    final firstImage = img.encodePng(
+      img.Image(
+        width: 16,
+        height: 20,
+        textData: {
+          'Software': 'NovelAI',
+          'Description': 'rain, umbrella',
+          'Comment': '{"prompt":"rain, umbrella","seed":42}',
+        },
+      ),
+    );
+    final temp = (await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp(
+        'block-drop-wiring-',
+      );
+      Hive.init(directory.path);
+      await ImageMetadataService().initialize();
+      await ImageMetadataService().getMetadataFromBytes(firstImage);
+      await Hive.close();
+      return directory;
+    }))!;
+    final originalPaths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _BlockDropPaths(temp);
+    addTearDown(() async {
+      PathProviderPlatform.instance = originalPaths;
+      await temp.delete(recursive: true);
+    });
+
+    final router = GoRouter(
+      initialLocation: '/prompt-block-library',
+      routes: [
+        GoRoute(
+          path: '/prompt-block-library',
+          builder: (_, _) => const GlobalDropHandler(
+            child: Scaffold(
+              body: WindowChromeScope(child: BlocksLibraryWiring()),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await mount(
+      tester,
+      MaterialApp.router(
+        routerConfig: router,
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+      ),
+    );
+
+    final editor = find.byType(BlockEditDialog);
+    final editorTarget = find.descendant(
+      of: find.byType(BlockThumbnailDropRegion),
+      matching: find.byType(DropRegion),
+    );
+    final title = find.byKey(const Key('block-edit-title'));
+    final preview = find.byKey(const Key('block-edit-preview-image'));
+    Future<void> waitFor(bool Function() condition) async {
+      for (var i = 0; i < 10 && !condition(); i++) {
+        await flush(tester);
+      }
+      expect(condition(), isTrue);
+    }
+
+    Future<void> dropImage(
+      Finder target,
+      Offset at,
+      HeldDropReader reader, {
+      bool expectPreviewHighlight = false,
+    }) async {
+      final hit = HitTestResult();
+      tester.binding.hitTestInView(hit, at, tester.view.viewId);
+      final render = tester.renderObject(target);
+      expect(hit.path.any((entry) => entry.target == render), isTrue);
+      final session = FixtureDropSession([reader]);
+      final drop = tester.widget<DropRegion>(target);
+      final position = DropPosition(local: Offset.zero, global: at);
+      expect(
+        await drop.onDropOver(
+          DropOverEvent(session: session, position: position),
+        ),
+        DropOperation.copy,
+      );
+      await tester.pump();
+      if (expectPreviewHighlight) {
+        expect(
+          tester.widget<Container>(preview).foregroundDecoration,
+          isNotNull,
+        );
+      }
+      await drop.onPerformDrop(
+        PerformDropEvent(
+          session: session,
+          position: position,
+          acceptedOperation: DropOperation.copy,
+        ),
+      );
+      expect(reader.fileReads, 1);
+      reader.callbackReturned = true;
+      reader.release.complete();
+      session.items.clear();
+      await flush(tester);
+      if (expectPreviewHighlight) {
+        expect(tester.widget<Container>(preview).foregroundDecoration, isNull);
+      }
+    }
+
+    final png = img.encodePng(img.Image(width: 16, height: 20));
+    await dropImage(
+      find.byType(DropRegion),
+      tester.getCenter(find.byType(BlocksLibraryPage)),
+      HeldDropReader(bytes: firstImage, name: 'from-drop.png'),
+    );
+    await waitFor(() => editor.evaluate().isNotEmpty);
+    expect(editor, findsOneWidget);
+    expect(find.byType(UiImageDropOverlay), findsNothing);
+    final initialDraft = tester.widget<BlockEditDialog>(editor).data.draft;
+    expect(initialDraft.title, 'from-drop');
+    expect(initialDraft.text, 'rain, umbrella');
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(backend.library.blocks, hasLength(1));
+    await tester.enterText(title, 'Draft name');
+
+    await dropImage(
+      editorTarget,
+      tester.getCenter(title),
+      HeldDropReader(bytes: png),
+      expectPreviewHighlight: true,
+    );
+    expect(editor, findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(backend.library.blocks, hasLength(1));
+    await tester.tap(find.byKey(const Key('block-edit-save')));
+    await flush(tester);
+    expect(editor, findsNothing);
+    await waitFor(() => backend.library.blocks.length == 2);
+    final saved = backend.library.blocks.singleWhere((b) => b.id != blockId);
+    expect(saved.title, 'Draft name');
+    expect(saved.content, 'rain, umbrella');
+    expect(saved.thumbnails, hasLength(2));
+    expect(
+      saved.thumbnails.every((image) => File(image.path).existsSync()),
+      isTrue,
+    );
+
+    tester
+        .state<BlocksLibraryPageState>(find.byType(BlocksLibraryPage))
+        .openEdit(saved.id);
+    await tester.pumpAndSettle();
+    await dropImage(
+      editorTarget,
+      tester.getCenter(title),
+      HeldDropReader(bytes: png),
+      expectPreviewHighlight: true,
+    );
+    expect(find.text('3 / 3'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('block-edit-save')));
+    await waitFor(() => backend.requireBlock(saved.id).thumbnails.length == 3);
+    final edited = backend.requireBlock(saved.id);
+    expect(edited.thumbnails.take(2), saved.thumbnails);
+
+    tester.view.physicalSize = const Size(860, 800);
+    tester
+        .state<BlocksLibraryPageState>(find.byType(BlocksLibraryPage))
+        .openEdit(saved.id);
+    await tester.pumpAndSettle();
+    await dropImage(
+      editorTarget,
+      tester.getCenter(title),
+      HeldDropReader(bytes: png),
+    );
+    expect(find.byTooltip('4 张预览图'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('block-edit-cancel')));
+    await flush(tester);
+    expect(backend.requireBlock(saved.id).thumbnails, edited.thumbnails);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('library mounts real data and preference callbacks persist', (
     tester,

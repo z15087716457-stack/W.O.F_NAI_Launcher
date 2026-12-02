@@ -7,8 +7,10 @@
 // 各个浮层的开关、搜索框里正在输入还没提交的文字、悬停。
 import 'package:flutter/material.dart';
 
-/// 四个来源，对应 `GallerySourceId`。
-enum OnlineSource { aiTag, danbooru, safebooru, gelbooru }
+import 'codex_contract.dart';
+
+/// 五个来源，对应 `GallerySourceId`。
+enum OnlineSource { aiTag, codexAtlas, danbooru, safebooru, gelbooru }
 
 /// 浏览方式，对应 `GalleryViewMode`（search / popular / favorites）。
 enum OnlineMode { search, ranking, favorites }
@@ -26,7 +28,7 @@ enum OnlineModel { v3, v4, v45, v5 }
 /// Danbooru 系排行粒度，对应 `PopularScale`。
 enum OnlineRankScale { day, week, month }
 
-/// “发送到生图”的三种方式。
+/// “发送到生图”的方式。
 enum OnlineSendMode {
   /// 替换正向 + 负面，清空生图页的角色框（以前卡片按钮 / AI TAG 详情的行为）。
   replace,
@@ -37,6 +39,9 @@ enum OnlineSendMode {
   /// 提示词 + 生成参数：走本地图库“复用参数”同一条链
   /// （`MetadataImportCoordinator.applyOfficialSelection`）。当前图片有 [OnlineMedia.params] 时可选。
   withParams,
+
+  /// 追加到当前正向提示词末尾（保留现有正向、负面与角色框，适合法典画师串 / 拼串累加）。
+  append,
 }
 
 /// 最近搜索的种类：作品搜索词 / Prompt 搜索词 / 作者。
@@ -135,6 +140,7 @@ class OnlineViewData {
     this.send = const OnlineSendContext(),
     this.canReturn = false,
     this.reducedMotion = false,
+    this.codex,
   });
 
   /// 当前来源（`currentSourceId`）。
@@ -179,6 +185,9 @@ class OnlineViewData {
 
   /// 设置里的“减少动态效果”；系统级的界面自己读 `MediaQuery`。
   final bool reducedMotion;
+
+  /// 法典图鉴来源的专属状态（当 [source] == [OnlineSource.codexAtlas] 时使用）。
+  final CodexViewData? codex;
 
   bool showsAuthorOf(OnlineWork work) =>
       work.authorId != null && favorites?.authorId == work.authorId;
@@ -675,9 +684,11 @@ class OnlineActions {
     required this.onOnlyAuthor,
     required this.onLogin,
     required this.onApiKeyHelp,
+    this.codexActions,
   });
 
   final OnlineTranslationBuilder? translationBuilder;
+  final CodexActions? codexActions;
 
   /// 换来源（`setSource`）。每个来源记住自己的浏览方式、搜索词和滚动位置，接线方不要清掉。
   final ValueChanged<OnlineSource> onSourceChanged;

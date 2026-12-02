@@ -183,4 +183,10 @@ abstract final class UiGlyphs {
   static const landscape = 'M4 7h16v10H4z';
   static const portrait = 'M7 4h10v16H7z';
   static const square = 'M5 5h14v14H5z';
+
+  // 法典图鉴（Codex Atlas）
+  static const book =
+      'M4 19.5A2.5 2.5 0 016.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z';
+  static const globe =
+      'M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18';
 }

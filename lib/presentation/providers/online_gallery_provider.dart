@@ -9,12 +9,14 @@ import '../../core/cache/cache_footprint.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
 import '../../data/datasources/remote/gelbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
+import '../../data/datasources/remote/online_gallery/codex_atlas_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/donmai_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/gelbooru_gallery_source_adapter.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
 import '../../data/models/online_gallery/gelbooru_post_parser.dart';
+import '../../data/services/codex_atlas/codex_atlas_repository.dart';
 import '../../data/services/danbooru_auth_service.dart';
 import '../../data/services/gelbooru_auth_service.dart';
 import 'online_gallery_blacklist_provider.dart';
@@ -100,6 +102,10 @@ Dio onlineGalleryHttpClient(Ref ref) {
   );
 }
 
+final codexAtlasRepositoryProvider = Provider<CodexAtlasRepository>(
+  (ref) => CodexAtlasRepository(dio: ref.watch(onlineGalleryHttpClientProvider)),
+);
+
 @Riverpod(keepAlive: true)
 Map<GallerySourceId, GallerySourceAdapter> onlineGallerySourceAdapters(
   Ref ref,
@@ -126,6 +132,9 @@ Map<GallerySourceId, GallerySourceAdapter> onlineGallerySourceAdapters(
       },
     ),
     GallerySourceId.aiTag: AiTagGallerySourceAdapter(dio: dio),
+    GallerySourceId.codexAtlas: CodexAtlasGallerySourceAdapter(
+      repository: ref.watch(codexAtlasRepositoryProvider),
+    ),
   };
 }
 
@@ -618,25 +627,37 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
 
   Future<void> setActiveSource(GallerySourceId source) async {
     if (state.currentSourceId == source) return;
-    final supported = switch (state.viewMode) {
-      GalleryViewMode.search => source.capabilities.supportsSearch,
-      GalleryViewMode.popular => source.capabilities.supportsRanking,
+    final targetMode = switch (state.viewMode) {
+      GalleryViewMode.search =>
+        source.capabilities.supportsSearch ? GalleryViewMode.search : null,
+      GalleryViewMode.popular =>
+        source.capabilities.supportsRanking
+            ? GalleryViewMode.popular
+            : (source == GallerySourceId.codexAtlas
+                  ? GalleryViewMode.search
+                  : null),
       GalleryViewMode.favorites =>
-        source == GallerySourceId.aiTag ||
-            source.capabilities.supportsFavorites,
+        source == GallerySourceId.aiTag || source.capabilities.supportsFavorites
+            ? (source == GallerySourceId.codexAtlas
+                  ? GalleryViewMode.search
+                  : GalleryViewMode.favorites)
+            : (source == GallerySourceId.codexAtlas
+                  ? GalleryViewMode.search
+                  : null),
     };
-    if (!supported) return;
+    if (targetMode == null) return;
     state = state.updateCurrentCache(state.currentCache);
     _sourceStates[state.currentSourceId] = state;
     final saved = _sourceStates[source] ?? const OnlineGalleryState();
     _cancelCurrentRequest();
     state = state
         .copyWith(
-          sourceId: state.viewMode == GalleryViewMode.search ? source : null,
-          popularSourceId: state.viewMode == GalleryViewMode.popular
+          viewMode: targetMode,
+          sourceId: targetMode == GalleryViewMode.search ? source : null,
+          popularSourceId: targetMode == GalleryViewMode.popular
               ? source
               : null,
-          favoritesSourceId: state.viewMode == GalleryViewMode.favorites
+          favoritesSourceId: targetMode == GalleryViewMode.favorites
               ? source
               : null,
           searchQuery: saved.searchQuery,
@@ -661,7 +682,10 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
           dateRangeStart: saved.dateRangeStart,
           dateRangeEnd: saved.dateRangeEnd,
         );
-    if (state.currentCache.posts.isEmpty) await loadPosts(refresh: true);
+    if (source != GallerySourceId.codexAtlas &&
+        state.currentCache.posts.isEmpty) {
+      await loadPosts(refresh: true);
+    }
   }
 
   Future<void> setViewMode(GalleryViewMode mode) async {
@@ -1277,8 +1301,9 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
 
   Future<void> _loadFavorites({required bool refresh, int? targetPage}) async {
     final sourceId = state.favoritesSourceId;
-    if (sourceId == GallerySourceId.aiTag) {
-      // AItag 收藏为本地存储（接线层读取），无远端请求
+    if (sourceId == GallerySourceId.aiTag ||
+        sourceId == GallerySourceId.codexAtlas) {
+      // AItag / 法典图鉴收藏为本地存储，无远端请求
       state = state.copyWith(isLoading: false, clearError: true);
       return;
     }

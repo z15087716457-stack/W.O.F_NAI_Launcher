@@ -437,73 +437,121 @@ void main() {
   );
 
   for (final streamed in [false, true]) {
-    test(
-      'V4.5 img2img and pre-encoded Vibe multipart stream=$streamed',
-      () async {
-        final adapter = _PendingDioAdapter();
-        final dio = Dio()..httpClientAdapter = adapter;
-        final endpoint = NaiApiEndpointService();
-        final service = NAIImageGenerationApiService(
-          dio,
-          NAIImageEnhancementApiService(dio, endpoint),
-          endpoint,
-        );
-        final source = _solidPng(width: 256, height: 256, r: 10, g: 20, b: 30);
-        final params = ImageParams(
-          model: 'nai-diffusion-4-5-full',
-          action: ImageGenerationAction.img2img,
-          sourceImage: source,
-          width: 256,
-          height: 256,
-          vibeReferencesV4: const [
-            VibeReference(
-              displayName: 'encoded',
-              vibeEncoding: 'test-encoding',
-              strength: .6,
-              infoExtracted: .7,
-            ),
-          ],
-        );
-        final operation = streamed
-            ? service.generateImageStream(params).drain<Object?>()
-            : service.generateImage(params).then<Object?>((_) => null);
-        final handled = operation.catchError((_) => null);
-        await _waitForRequestCount(adapter, 1);
-        final request = adapter.requests.single;
-        final parts = Map.fromEntries((request.options.data as FormData).files);
-        expect(parts.keys, unorderedEquals(['image', 'request']));
-        final payload =
-            jsonDecode(
-                  utf8.decode(
-                    await parts['request']!
-                        .clone()
-                        .finalize()
-                        .expand((b) => b)
-                        .toList(),
-                  ),
-                )
-                as Map;
-        expect(payload['action'], 'img2img');
-        expect(payload['model'], 'nai-diffusion-4-5-full');
-        final parameters = payload['parameters'] as Map;
-        expect(parameters['image'], 'image');
-        expect(parameters['reference_image_multiple'], ['test-encoding']);
-        expect(parameters['reference_strength_multiple'], [.6]);
-        expect(parameters['reference_information_extracted_multiple'], [.7]);
-        expect(
-          await parts['image']!.clone().finalize().expand((b) => b).toList(),
-          source,
-        );
-        // A stray /encode-vibe would be the first request, and fail these assertions.
-        expect(adapter.requests, hasLength(1));
-        if (streamed) {
-          request.completeWithEmptyStream();
-        } else {
-          request.completeWithEmptyZip();
-        }
-        await handled;
-      },
-    );
+    for (final action in [
+      ImageGenerationAction.generate,
+      ImageGenerationAction.img2img,
+    ]) {
+      test(
+        'V4.5 pre-encoded Vibe transport: $action stream=$streamed',
+        () async {
+          final adapter = _PendingDioAdapter();
+          final dio = Dio()..httpClientAdapter = adapter;
+          final endpoint = NaiApiEndpointService();
+          final service = NAIImageGenerationApiService(
+            dio,
+            NAIImageEnhancementApiService(dio, endpoint),
+            endpoint,
+          );
+          final source = _solidPng(
+            width: 256,
+            height: 256,
+            r: 10,
+            g: 20,
+            b: 30,
+          );
+          const vibeBytes = [
+            [1, 3, 7, 255],
+            [2, 4, 8, 254],
+            [3, 5, 9, 253],
+            [4, 6, 10, 252],
+          ];
+          const strengths = [.14, .12, .14, .13];
+          const infoExtracted = [.7, .75, .8, .85];
+          final encodings = vibeBytes.map(base64Encode).toList();
+          final img2img = action == ImageGenerationAction.img2img;
+          final params = ImageParams(
+            model: 'nai-diffusion-4-5-full',
+            action: action,
+            sourceImage: img2img ? source : null,
+            width: 256,
+            height: 256,
+            vibeReferencesV4: [
+              for (final (index, encoding) in encodings.indexed)
+                VibeReference(
+                  displayName: 'Vibe $index',
+                  vibeEncoding: encoding,
+                  strength: strengths[index],
+                  infoExtracted: infoExtracted[index],
+                ),
+            ],
+          );
+          final operation = streamed
+              ? service.generateImageStream(params).drain<Object?>()
+              : service.generateImage(params).then<Object?>((_) => null);
+          final handled = operation.catchError((_) => null);
+          await _waitForRequestCount(adapter, 1);
+          final request = adapter.requests.single;
+          if (streamed) {
+            request.completeWithEmptyStream();
+          } else {
+            request.completeWithEmptyZip();
+          }
+          await handled;
+          expect(adapter.requests, hasLength(1));
+          final body = request.options.data;
+          final parts = img2img
+              ? Map.fromEntries((body as FormData).files)
+              : const <String, MultipartFile>{};
+          final payload = img2img
+              ? jsonDecode(
+                      utf8.decode(
+                        await parts['request']!
+                            .clone()
+                            .finalize()
+                            .expand((b) => b)
+                            .toList(),
+                      ),
+                    )
+                    as Map
+              : body as Map;
+          expect(payload['action'], action.value);
+          expect(payload['model'], 'nai-diffusion-4-5-full');
+          final parameters = payload['parameters'] as Map;
+          final references = parameters['reference_image_multiple'] as List;
+          expect(parameters['reference_strength_multiple'], strengths);
+          expect(
+            parameters['reference_information_extracted_multiple'],
+            infoExtracted,
+          );
+          if (img2img) {
+            expect(parameters['image'], 'image');
+            expect(
+              parts.keys,
+              unorderedEquals(['image', 'request', ...references]),
+            );
+            expect(references.toSet(), hasLength(vibeBytes.length));
+            for (final (index, name) in references.indexed) {
+              final part = parts[name]!;
+              expect(part.contentType.toString(), 'application/octet-stream');
+              expect(
+                await part.clone().finalize().expand((b) => b).toList(),
+                vibeBytes[index],
+              );
+            }
+            expect(
+              await parts['image']!
+                  .clone()
+                  .finalize()
+                  .expand((b) => b)
+                  .toList(),
+              source,
+            );
+          } else {
+            expect(references, encodings);
+          }
+        },
+      );
+    }
     test(
       'uploads source and mask as binary multipart (stream=$streamed)',
       () async {

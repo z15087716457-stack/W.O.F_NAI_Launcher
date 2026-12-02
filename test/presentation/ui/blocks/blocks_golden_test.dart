@@ -264,6 +264,10 @@ void main() {
             for (final e
                 in find.byKey(const Key('block-edit-preview-panel')).evaluate())
               t.getRect(find.byWidget(e.widget)).deflate(1),
+            // The atom editor adds only the multi-select button in this scene.
+            for (final e
+                in find.byKey(const Key('block-atom-multi-select')).evaluate())
+              t.getRect(find.byWidget(e.widget)),
             // 2026-10-27 C03（用户确认）：图标网格改为固定 4.5 行高的内部滚动区，
             // 末尾接新增 / NSFW 图标；只排除网格区本身（编辑框其余部分照旧锁定）。
             for (final e

@@ -165,6 +165,7 @@ enum _Tab { positive, negative, text }
 class _BlockEditDialogState extends State<BlockEditDialog> {
   late BlockDraft _d = widget.data.draft;
   int _thumbIndex = 0;
+  bool _hoveringThumbnailDrop = false;
   bool _showRange = true;
   bool _detailRange = false;
   late var _tab = widget.data.draft.atoms == null ? _Tab.text : _Tab.positive;
@@ -226,6 +227,22 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
 
   void _closePop() => setState(() => _pop = null);
 
+  void _setThumbnailDropHover(bool hovering) {
+    if (_hoveringThumbnailDrop != hovering) {
+      setState(() => _hoveringThumbnailDrop = hovering);
+    }
+  }
+
+  BoxDecoration? _thumbnailDropHighlight(BuildContext context, double radius) {
+    if (!_hoveringThumbnailDrop) return null;
+    final accent = context.ui.accent;
+    return BoxDecoration(
+      color: accent.withValues(alpha: .12),
+      border: Border.all(color: accent, width: 2),
+      borderRadius: BorderRadius.circular(radius),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -236,7 +253,7 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
     final narrow = w < 820;
     final isNew = widget.data.blockId == null;
 
-    return CallbackShortcuts(
+    final editor = CallbackShortcuts(
       bindings: {
         const PrimaryActivator(LogicalKeyboardKey.enter): _save,
         const PrimaryActivator(LogicalKeyboardKey.numpadEnter): _save,
@@ -245,10 +262,13 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
         anchor: _pop,
         onDismiss: _closePop,
         builder: (ctx) => _popBuilder?.call(ctx) ?? const SizedBox.shrink(),
-        child: SizedBox(
+        child: Container(
           key: const Key('block-edit'),
           width: w,
           height: h,
+          foregroundDecoration: narrow
+              ? _thumbnailDropHighlight(context, 16)
+              : null,
           child: UiPopoverSurface(
             radius: 16,
             child: Column(
@@ -283,6 +303,10 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                           style: UiText.sans(12, color: c.faint),
                         ),
                       ),
+                      if (narrow &&
+                          widget.actions.wrapThumbnailDrop != null &&
+                          _d.thumbs.isNotEmpty)
+                        _compactPreview(),
                       UiIconBox(
                         key: const Key('block-edit-close'),
                         glyph: UiGlyphs.close,
@@ -373,6 +397,26 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
             ),
           ),
         ),
+      ),
+    );
+    return widget.actions.wrapThumbnailDrop?.call(
+          child: editor,
+          onHover: _setThumbnailDropHover,
+          onDrop: _appendThumbs,
+        ) ??
+        editor;
+  }
+
+  Widget _compactPreview() {
+    final thumbs = _d.thumbs;
+    final label = context.l10n.blocks_previewCount(thumbs.length);
+    return Tooltip(
+      message: label,
+      child: Image(
+        image: thumbs[_thumbIndex].image,
+        width: 28,
+        height: 28,
+        fit: BoxFit.cover,
       ),
     );
   }
@@ -471,8 +515,10 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                   onTap: (v) => setState(() => _detailRange = v),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
+                Container(
+                  key: const Key('block-edit-preview-image'),
                   height: 210,
+                  foregroundDecoration: _thumbnailDropHighlight(context, 10),
                   child: t == null
                       ? UiDashedBox(
                           radius: 10,
@@ -662,6 +708,12 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
     ),
   );
 
+  void _appendThumbs(List<BlockThumb> added) {
+    final images = _d.thumbs;
+    _thumbIndex = images.length;
+    _setThumbs([...images, ...added]);
+  }
+
   Future<void> _pick({bool replace = false}) async {
     final List<BlockThumbPick> picked;
     if (!replace && widget.actions.onPickThumbnails != null) {
@@ -671,18 +723,17 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
       picked = [if (image != null) image];
     }
     if (!mounted || picked.isEmpty) return;
-    final images = [..._d.thumbs];
     final added = [
       for (final image in picked)
         BlockThumb(image.image, pickToken: image.token),
     ];
+    final images = _d.thumbs;
     if (replace && _thumbIndex < images.length) {
       images[_thumbIndex] = added.first;
+      _setThumbs(images);
     } else {
-      _thumbIndex = images.length;
-      images.addAll(added);
+      _appendThumbs(added);
     }
-    _setThumbs(images);
   }
 
   Widget _field(String label, Widget child, {Widget? trailing, String? hint}) {
@@ -1421,8 +1472,11 @@ class _AtomEditor extends StatefulWidget {
 class _AtomEditorState extends State<_AtomEditor> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
+  final _selectionFocus = FocusNode(skipTraversal: true);
   int? _editing;
   int? _hover;
+  Set<int>? _selected;
+  List<String>? _undoAtoms;
 
   bool get hasPendingInput => _ctrl.text.trim().isNotEmpty;
 
@@ -1434,7 +1488,13 @@ class _AtomEditorState extends State<_AtomEditor> {
   void dispose() {
     _ctrl.dispose();
     _focus.dispose();
+    _selectionFocus.dispose();
     super.dispose();
+  }
+
+  void _changeAtoms(List<String> atoms) {
+    _undoAtoms = null;
+    widget.onChanged(atoms);
   }
 
   void _commit(String raw) {
@@ -1448,140 +1508,290 @@ class _AtomEditorState extends State<_AtomEditor> {
     }
     _ctrl.clear();
     setState(() => _editing = null);
-    widget.onChanged(list);
+    _changeAtoms(list);
+  }
+
+  void _startSelection() {
+    commitPending();
+    _ctrl.clear();
+    setState(() {
+      _editing = null;
+      _hover = null;
+      _selected = {};
+    });
+    _selectionFocus.requestFocus();
+  }
+
+  void _selectAll() => setState(() {
+    _selected = {for (final (i, _) in widget.atoms.indexed) i};
+  });
+
+  void _exitSelection() {
+    setState(() => _selected = null);
+    _focus.requestFocus();
+  }
+
+  void _deleteSelected(Set<int> selected) {
+    final atoms = widget.atoms;
+    _undoAtoms = atoms;
+    _exitSelection();
+    widget.onChanged([
+      for (final (i, atom) in atoms.indexed)
+        if (!selected.contains(i)) atom,
+    ]);
+  }
+
+  Widget _actions(BuildContext context) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final selected = _selected;
+    final undo = _undoAtoms;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          if (selected != null) ...[
+            UiBtn(
+              key: const Key('block-atom-select-all'),
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              onTap: selected.length == widget.atoms.length ? null : _selectAll,
+              children: [Text(l10n.common_selectAll)],
+            ),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.blocks_selectedAtomsN(selected.length),
+                style: UiText.sans(12, color: c.muted),
+              ),
+            ),
+            UiBtn(
+              key: const Key('block-atom-delete-selected'),
+              size: UiBtnSize.small,
+              onTap: selected.isEmpty ? null : () => _deleteSelected(selected),
+              color: c.error,
+              children: [Text(l10n.blocks_deleteAtomsN(selected.length))],
+            ),
+            UiBtn(
+              key: const Key('block-atom-exit-selection'),
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              onTap: _exitSelection,
+              children: [Text(l10n.blocks_exitAtomSelection)],
+            ),
+          ] else ...[
+            if (widget.atoms.length >= 2)
+              UiBtn(
+                key: const Key('block-atom-multi-select'),
+                size: UiBtnSize.small,
+                tone: UiBtnTone.ghost,
+                onTap: _startSelection,
+                children: [
+                  const UiGlyph(UiGlyphs.box, size: 13),
+                  Text(l10n.blocks_multiSelect),
+                ],
+              ),
+            if (undo != null)
+              UiBtn(
+                key: const Key('block-atom-undo-delete'),
+                size: UiBtnSize.small,
+                tone: UiBtnTone.accent,
+                onTap: _editing == null ? () => _changeAtoms(undo) : null,
+                children: [
+                  const UiGlyph(UiGlyphs.undo, size: 13),
+                  Text(l10n.common_undo),
+                ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _atom(BuildContext context, int i, String text) {
+    final c = context.ui;
+    final key = Key('block-atom-$i');
+    final selected = _selected;
+    final atom = BlockAtom(
+      text,
+      small: true,
+      mono: true,
+      fontSize: 11.5,
+      height: 24,
+      focused: _editing == i,
+      checked: selected?.contains(i),
+    );
+    if (selected != null) {
+      return Semantics(
+        checked: selected.contains(i),
+        child: UiPressable(
+          key: key,
+          onTap: () => setState(() {
+            if (!selected.add(i)) selected.remove(i);
+          }),
+          builder: (_, _) => atom,
+        ),
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = i),
+      onExit: (_) => setState(() => _hover = null),
+      child: GestureDetector(
+        key: key,
+        onTap: () {
+          setState(() => _editing = i);
+          _ctrl.text = text;
+          _focus.requestFocus();
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            atom,
+            if (_hover == i && _editing != i)
+              Positioned(
+                right: -5,
+                top: -5,
+                child: UiPressable(
+                  key: Key('block-atom-remove-$i'),
+                  onTap: () {
+                    setState(() {
+                      if (_editing != null && i < _editing!) {
+                        _editing = _editing! - 1;
+                      }
+                      _hover = null;
+                    });
+                    _changeAtoms([...widget.atoms]..removeAt(i));
+                  },
+                  builder: (_, h) => Container(
+                    width: 15,
+                    height: 15,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: h ? c.error : c.muted,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const UiGlyph(
+                      UiGlyphs.close,
+                      size: 9,
+                      strokeWidth: 2.6,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _input(BuildContext context) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    return IntrinsicWidth(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 160),
+        child: Focus(
+          onKeyEvent: (_, e) {
+            if (e is KeyDownEvent &&
+                e.logicalKey == LogicalKeyboardKey.backspace &&
+                _ctrl.text.isEmpty &&
+                widget.atoms.isNotEmpty &&
+                _editing == null) {
+              _changeAtoms([...widget.atoms]..removeLast());
+              return KeyEventResult.handled;
+            }
+            if (e is KeyDownEvent &&
+                e.logicalKey == LogicalKeyboardKey.escape &&
+                _editing != null) {
+              _ctrl.clear();
+              setState(() => _editing = null);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: TextField(
+            key: const Key('block-atom-input'),
+            controller: _ctrl,
+            focusNode: _focus,
+            style: UiText.mono(11.5, color: c.ink, height: 1.4),
+            cursorColor: c.accent,
+            cursorHeight: 15,
+            decoration: uiBareDecoration(
+              hintText: widget.atoms.isEmpty || _editing == null
+                  ? l10n.blocks_atomHint
+                  : null,
+              hintStyle: UiText.sans(12, color: c.faint),
+            ),
+            onChanged: (v) {
+              if (v.contains(',') || v.contains('\n')) {
+                _commit(v);
+              } else {
+                widget.onPendingChanged();
+              }
+            },
+            onSubmitted: (_) {
+              commitPending();
+              _focus.requestFocus();
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final l10n = context.l10n;
-    return GestureDetector(
-      onTap: _focus.requestFocus,
-      child: Container(
-        height: 150,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: c.bg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: c.strong),
-        ),
-        child: SingleChildScrollView(
-          child: Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (i, a) in widget.atoms.indexed)
-                MouseRegion(
-                  onEnter: (_) => setState(() => _hover = i),
-                  onExit: (_) => setState(() => _hover = null),
-                  child: GestureDetector(
-                    key: Key('block-atom-$i'),
-                    onTap: () {
-                      setState(() => _editing = i);
-                      _ctrl.text = a;
-                      _focus.requestFocus();
-                    },
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        BlockAtom(
-                          a,
-                          small: true,
-                          mono: true,
-                          fontSize: 11.5,
-                          height: 24,
-                          focused: _editing == i,
-                        ),
-                        if (_hover == i && _editing != i)
-                          Positioned(
-                            right: -5,
-                            top: -5,
-                            child: UiPressable(
-                              key: Key('block-atom-remove-$i'),
-                              onTap: () {
-                                setState(() {
-                                  if (_editing != null && i < _editing!) {
-                                    _editing = _editing! - 1;
-                                  }
-                                  _hover = null;
-                                });
-                                widget.onChanged(
-                                  [...widget.atoms]..removeAt(i),
-                                );
-                              },
-                              builder: (_, h) => Container(
-                                width: 15,
-                                height: 15,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: h ? c.error : c.muted,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const UiGlyph(
-                                  UiGlyphs.close,
-                                  size: 9,
-                                  strokeWidth: 2.6,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              IntrinsicWidth(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 160),
-                  child: Focus(
-                    onKeyEvent: (_, e) {
-                      if (e is KeyDownEvent &&
-                          e.logicalKey == LogicalKeyboardKey.backspace &&
-                          _ctrl.text.isEmpty &&
-                          widget.atoms.isNotEmpty &&
-                          _editing == null) {
-                        widget.onChanged([...widget.atoms]..removeLast());
-                        return KeyEventResult.handled;
-                      }
-                      if (e is KeyDownEvent &&
-                          e.logicalKey == LogicalKeyboardKey.escape &&
-                          _editing != null) {
-                        _ctrl.clear();
-                        setState(() => _editing = null);
-                        return KeyEventResult.handled;
-                      }
-                      return KeyEventResult.ignored;
-                    },
-                    child: TextField(
-                      key: const Key('block-atom-input'),
-                      controller: _ctrl,
-                      focusNode: _focus,
-                      style: UiText.mono(11.5, color: c.ink, height: 1.4),
-                      cursorColor: c.accent,
-                      cursorHeight: 15,
-                      decoration: uiBareDecoration(
-                        hintText: widget.atoms.isEmpty || _editing == null
-                            ? l10n.blocks_atomHint
-                            : null,
-                        hintStyle: UiText.sans(12, color: c.faint),
+    final selecting = _selected != null;
+    return CallbackShortcuts(
+      bindings: {
+        if (selecting) ...{
+          const PrimaryActivator(LogicalKeyboardKey.keyA): _selectAll,
+          const SingleActivator(LogicalKeyboardKey.escape): _exitSelection,
+        },
+      },
+      child: Focus(
+        focusNode: _selectionFocus,
+        child: GestureDetector(
+          onTap: selecting ? null : _focus.requestFocus,
+          child: Container(
+            height: 150,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: c.bg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: c.strong),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SingleChildScrollView(
+                      key: const Key('block-atoms-scroll'),
+                      child: Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final (i, text) in widget.atoms.indexed)
+                            _atom(context, i, text),
+                          if (!selecting) _input(context),
+                        ],
                       ),
-                      onChanged: (v) {
-                        if (v.contains(',') || v.contains('\n')) {
-                          _commit(v);
-                        } else {
-                          widget.onPendingChanged();
-                        }
-                      },
-                      onSubmitted: (_) {
-                        commitPending();
-                        _focus.requestFocus();
-                      },
                     ),
                   ),
                 ),
-              ),
-            ],
+                if (selecting || widget.atoms.length >= 2 || _undoAtoms != null)
+                  _actions(context),
+              ],
+            ),
           ),
         ),
       ),

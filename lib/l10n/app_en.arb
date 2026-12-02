@@ -1692,7 +1692,6 @@
   "shortcut_settings_reset_all_title": "Reset All Shortcuts",
   "shortcut_settings_reset_all_confirm": "Reset all shortcuts to their default settings? This cannot be undone.",
   "shortcut_settings_reset_to_default": "Reset to default",
-  "toast_previewUpdated": "Preview image updated",
   "toast_styleReferenceLimit": "Style References reached the limit ({max} images)",
   "@toast_styleReferenceLimit": {
     "placeholders": {
@@ -1757,7 +1756,6 @@
       "error": {}
     }
   },
-  "toast_savePreviewFailed": "Failed to save preview image",
   "common_expand": "Expand",
   "common_collapse": "Collapse",
   "detail_parsingMetadata": "Parsing metadata...",
@@ -2220,17 +2218,6 @@
   "styleExplore_adoptBlockEmpty": "The selected candidates have no artist strings or positive prompts to save",
   "promptBlockPicker_title": "Select Block",
   "promptBlockLibrary_saveToLibrary": "Save to Block Library",
-  "promptBlockLibrary_droppedImage": "Dropped Image",
-  "promptBlockLibrary_createBlockFromImage": "Create New Block",
-  "promptBlockLibrary_createBlockFromImageSubtitle": "Create a new block from this image",
-  "promptBlockLibrary_promptExtracted": "Prompt extracted: \"{prompt}\"",
-  "@promptBlockLibrary_promptExtracted": {
-    "placeholders": {
-      "prompt": {}
-    }
-  },
-  "promptBlockLibrary_updateExistingThumbnail": "Update Existing Block Thumbnail",
-  "promptBlockLibrary_updateExistingThumbnailSubtitle": "Select a block and replace its thumbnail",
   "subscriptionExpiresOn": "Expires {date}",
   "@subscriptionExpiresOn": {
     "placeholders": {
@@ -6245,6 +6232,23 @@
   "blocks_plainText": "Plain text",
   "blocks_plainTextHint": "Saved exactly as typed, not split into items",
   "blocks_atomHint": "Type and press Enter or comma to add; pasted text is split automatically",
+  "blocks_selectedAtomsN": "{count} selected",
+  "@blocks_selectedAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_deleteAtomsN": "Delete {count, plural, one{{count} item} other{{count} items}}",
+  "@blocks_deleteAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_exitAtomSelection": "Exit selection",
   "blocks_existingTags": "Existing tags",
   "blocks_newTag": "New tag",
   "blocks_paramsNotAuto": "Not applied on insert",
@@ -11265,5 +11269,339 @@
     }
   },
   "gen_turboBlockedByPrecise": "Precise Reference requires High effort (V5 Full). Remove or pause Precise References to use Turbo.",
-  "gen_turboSwitchedOffForPrecise": "Precise Reference needs High effort — switched back to V5 Full"
+  "gen_turboSwitchedOffForPrecise": "Precise Reference needs High effort — switched back to V5 Full",
+  "codex_sourceName": "Codex Atlas",
+  "codex_sourceSubtitle": "QuickTagCloud community atlas",
+  "codex_capBooks": "15 codex books",
+  "codex_capStyleRank": "V5 style clusters",
+  "codex_capRelay": "Tag Relay",
+  "codex_capOriginalPng": "PNG original parser",
+  "codex_modeBrowse": "Browse codex",
+  "codex_modeSiteSearch": "Full-site search",
+  "codex_modeFavorites": "Codex favorites",
+  "codex_modeRecent": "Recently viewed",
+  "codex_volAll": "All",
+  "codex_volCodex": "Codex",
+  "codex_volString": "Styles",
+  "codex_volComposition": "Composition",
+  "codex_volPack": "Packs",
+  "codex_switchBook": "Switch",
+  "codex_bookModalTitle": "Choose a codex book",
+  "codex_bookSearchHint": "Filter title, author, or model…",
+  "codex_bookEntries": "{count} entries",
+  "@codex_bookEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_bookLockedNsfw": "NSFW required",
+  "codex_bookUnlockNsfw": "Enable NSFW & unlock",
+  "codex_bookLoaded": "Cached",
+  "codex_sectionDirectory": "Directory",
+  "codex_allEntries": "All entries",
+  "codex_divStyle": "By style",
+  "codex_divPost": "By posts",
+  "codex_divSource": "By source",
+  "codex_postBandTop": "Top ≥2000",
+  "codex_postBandHot": "Hot 1000–1999",
+  "codex_postBandWarm": "Popular 500–999",
+  "codex_postBandMid": "Medium 200–499",
+  "codex_postBandNiche": "Niche 50–199",
+  "codex_postBandRare": "Rare <50",
+  "codex_gateSection": "Content filters",
+  "codex_gateNsfw": "Show NSFW content",
+  "codex_gateR18g": "Show R18G content",
+  "codex_aboutSite": "About Codex Atlas",
+  "codex_openOriginalSite": "Open site",
+  "codex_releaseCached": "Offline cache",
+  "codex_releaseProxy": "Proxy mirror",
+  "codex_releaseDirect": "R2 direct",
+  "codex_scopeBook": "Book",
+  "codex_scopeSite": "All 15 books",
+  "codex_searchHintBook": "Search artist, prompt, note — supports title: prompt: has:original -exclude…",
+  "codex_searchHintSite": "Search artists and style strings across all unlocked books…",
+  "codex_syntaxHelp": "Search syntax",
+  "codex_syntaxTitle": "Advanced search syntax",
+  "codex_syntaxDesc": "Click a token to insert it. Separate terms with spaces for AND, or prefix with - to exclude.",
+  "codex_randomExplore": "Random explore",
+  "codex_viewWall": "Masonry wall",
+  "codex_viewList": "Prompt list",
+  "codex_pickArtists": "Multi-select",
+  "codex_pickArtistsDone": "Done",
+  "codex_pickOnly": "Picked only",
+  "codex_pickSelected": "{count} selected",
+  "@codex_pickSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_pickAddToRelay": "Send to Relay",
+  "codex_filterUpdateAll": "All batches",
+  "codex_filterOnlyOriginal": "Original PNG",
+  "codex_filterOnlyChars": "Has chars",
+  "codex_filterClear": "Reset filters",
+  "codex_resultSummary": "{total} results",
+  "@codex_resultSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_siteSearchProgress": "Indexing books {loaded}/{total}…",
+  "@codex_siteSearchProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_openingPreviewBanner": "Showing quick preview while the full codex loads in the background…",
+  "codex_loadMore": "Load more ({remaining} remaining)",
+  "@codex_loadMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_emptyTitle": "No matching entries",
+  "codex_emptyHint": "Try adjusting your query, clearing the directory filter, or switching to another book.",
+  "codex_nsfwBlockedTitle": "This codex contains NSFW content",
+  "codex_nsfwBlockedHint": "Enable the NSFW toggle at the bottom of the left sidebar to unlock.",
+  "codex_inspEmptyTitle": "Select an entry to inspect",
+  "codex_inspEmptyHint": "Click individual tokens to pick snippets, switch NAI/SD syntax, compose in Tag Relay, or parse original PNG parameters.",
+  "codex_viewLarge": "View full screen",
+  "codex_showOriginal": "Original",
+  "codex_showingOriginal": "PNG Original",
+  "codex_parseOriginal": "Read params",
+  "codex_parsingOriginal": "Parsing PNG…",
+  "codex_parseOriginalEmpty": "No NovelAI metadata detected in this PNG",
+  "codex_specimensTitle": "Specimens ({count})",
+  "@codex_specimensTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_promptTitle": "Positive prompt",
+  "codex_tagZhToggle": "Chinese gloss",
+  "codex_tokenSelectedBar": "{count} tokens selected",
+  "@codex_tokenSelectedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_copySelected": "Copy picked",
+  "codex_relaySelected": "To Relay",
+  "codex_negativeTitle": "Negative prompt",
+  "codex_charactersTitle": "Character prompts ({count})",
+  "@codex_charactersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_noteTitle": "Curator note",
+  "codex_usedInStringsTitle": "Used in style strings ({count})",
+  "@codex_usedInStringsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_nearArtistsTitle": "Kaloscope 3.0 similar styles",
+  "codex_loadingNear": "Loading similar artists…",
+  "codex_addToRelay": "Relay",
+  "codex_addedToRelay": "Added to Tag Relay",
+  "codex_downloadOriginal": "Download PNG original",
+  "codex_downloadPreview": "Download image",
+  "codex_charCountBadge": "{count} chars",
+  "@codex_charCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_membersCount": "{count} artists",
+  "@codex_membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendAppend": "Append to current positive",
+  "codex_sendAppendDesc": "Keep your current prompt and character boxes, appending with a comma (great for stacking artist strings).",
+  "codex_sendReplaceWithChars": "Replace prompt & sync {count} characters",
+  "@codex_sendReplaceWithChars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendParamsNeedParse": "Click \"Parse PNG params\" in the inspector first to unlock parameter reuse.",
+  "codex_relayTitle": "Tag Relay",
+  "codex_relayPool": "Pool",
+  "codex_relayPoolEmpty": "Click Relay on any card or inspector, or use Multi-select to collect entries.",
+  "codex_relayComposer": "Composer",
+  "codex_relayComposerEmpty": "Click items in the pool on the left to add them to this plan, or batch-pick via Multi-select.",
+  "codex_relayPositive": "Positive",
+  "codex_relayNegative": "Negative",
+  "codex_relayPlain": "Plain",
+  "codex_relayDedup": "Deduplicate",
+  "codex_relayClear": "Clear",
+  "codex_relayNewPlan": "New plan",
+  "codex_relayPlanHint": "Plan name…",
+  "codex_relaySaveBlock": "Save block",
+  "codex_relaySavedBlock": "Saved to block library: {title}",
+  "@codex_relaySavedBlock": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_relayAppendGen": "Append to gen",
+  "codex_relaySendGen": "Send to gen",
+  "codex_relayOutputEmpty": "No composed tags yet",
+  "codex_relaySummary": "Pool {pool} · Blocks {blocks}",
+  "@codex_relaySummary": {
+    "placeholders": {
+      "pool": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_favExport": "Export JSON",
+  "codex_favImport": "Import JSON",
+  "codex_favExported": "Exported Codex Atlas favorites JSON",
+  "codex_favImported": "Imported {favs} favorites and {cols} collections",
+  "@codex_favImported": {
+    "placeholders": {
+      "favs": {
+        "type": "int"
+      },
+      "cols": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_favImportFailed": "Unrecognized favorites JSON format",
+  "codex_clearRecent": "Clear history",
+  "codex_aboutCredit": "Codex content is maintained by the community at novelai.quicktagcloud.com. Adapted natively in this launcher for instant composition and generation.",
+  "codex_aboutLinks": "Links",
+  "codex_aboutTips": "Tips",
+  "codex_aboutCredits": "Credits",
+  "codex_syntaxLabel": "Syntax",
+  "codex_clearDir": "Clear path",
+  "codex_promptTip": "Tip: click any tag segment to copy or send to Relay",
+  "codex_tagZhShort": "ZH",
+  "codex_noOriginalShort": "No original PNG",
+  "codex_parsedOriginalShort": "Parsed",
+  "codex_bookHasOriginal": "Original PNG",
+  "codex_bookPartialOriginal": "Partial PNG",
+  "codex_bookNoOriginal": "No PNG",
+  "codex_relayPoolHint": "Click to add",
+  "codex_relayOutputTitle": "Output preview",
+  "codex_relayNegShort": "Neg",
+  "codex_cardSizeSmall": "S",
+  "codex_cardSizeMedium": "M",
+  "codex_cardSizeLarge": "L",
+  "codex_siteSearchHint": "Site search scans locally cached books concurrently; NSFW books are skipped when locked.",
+  "codex_siteVolumeRow": "{volume} ({count})",
+  "@codex_siteVolumeRow": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_typeSingleArtist": "Artist",
+  "codex_typeStyleString": "Style string",
+  "codex_typeCodex": "Codex entry",
+  "codex_typeComposition": "Composition",
+  "codex_typePack": "Pack work",
+  "codex_styleBannerCount": "{count} artists",
+  "@codex_styleBannerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendAppendShort": "Append",
+  "codex_sendQuickShort": "Send",
+  "codex_downloadShort": "Download",
+  "codex_downloadOrigShort": "Original",
+  "codex_repArtistBadge": "Featured",
+  "codex_styleLabel": "Style",
+  "codex_statPosts": "Posts",
+  "codex_statPostsSub": "Danbooru works",
+  "codex_statWeight": "Typical weight",
+  "codex_statWeightSub": "Median of {count} style strings",
+  "@codex_statWeightSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_statWeightNone": "Not in style strings",
+  "codex_rankTitle": "NAI v5 likeness",
+  "codex_rankLike": "Accurate",
+  "codex_rankClose": "Close",
+  "codex_rankUncertain": "Uncertain",
+  "codex_rankUnrated": "Unrated",
+  "codex_rankBasisExact": "The artist classifier ranks this artist #1 on this V5 sample.",
+  "codex_rankBasisRanked": "Ranked #{rank} on this V5 sample; top match was {seenAs}.",
+  "@codex_rankBasisRanked": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "seenAs": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankCaveat": "Either V5 hasn't learned this style or the classifier doesn't recognize this artist.",
+  "codex_rankUnratedSub": "No evaluation sample available yet",
+  "codex_rankViewSample": "View evaluated sample ({source})",
+  "@codex_rankViewSample": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankViewSamplePlain": "View evaluated sample",
+  "codex_expandAllCount": "Show all ({count})",
+  "@codex_expandAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

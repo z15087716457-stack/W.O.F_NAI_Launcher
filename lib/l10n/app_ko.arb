@@ -1744,7 +1744,6 @@
   "shortcut_settings_reset_all_title": "모든 단축키 초기화",
   "shortcut_settings_reset_all_confirm": "모든 단축키를 기본 설정으로 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
   "shortcut_settings_reset_to_default": "기본값으로 초기화",
-  "toast_previewUpdated": "미리 보기 이미지를 업데이트했습니다",
   "toast_styleReferenceLimit": "스타일 참조가 한도({max}장)에 도달했습니다",
   "@toast_styleReferenceLimit": {
     "placeholders": {
@@ -1809,7 +1808,6 @@
       "error": {}
     }
   },
-  "toast_savePreviewFailed": "미리 보기 이미지를 저장하지 못했습니다",
   "common_expand": "펼치기",
   "common_collapse": "접기",
   "detail_parsingMetadata": "메타데이터 분석 중...",
@@ -2272,17 +2270,6 @@
   "styleExplore_adoptBlockEmpty": "선택한 후보에 저장할 작가 조합이나 긍정 프롬프트가 없습니다",
   "promptBlockPicker_title": "블록 선택",
   "promptBlockLibrary_saveToLibrary": "블록 라이브러리에 저장",
-  "promptBlockLibrary_droppedImage": "놓은 이미지",
-  "promptBlockLibrary_createBlockFromImage": "새 블록 만들기",
-  "promptBlockLibrary_createBlockFromImageSubtitle": "이 이미지로 새 블록을 만듭니다",
-  "promptBlockLibrary_promptExtracted": "프롬프트를 추출했습니다: \"{prompt}\"",
-  "@promptBlockLibrary_promptExtracted": {
-    "placeholders": {
-      "prompt": {}
-    }
-  },
-  "promptBlockLibrary_updateExistingThumbnail": "기존 블록 썸네일 업데이트",
-  "promptBlockLibrary_updateExistingThumbnailSubtitle": "블록을 골라 썸네일을 교체합니다",
   "subscriptionExpiresOn": "{date} 만료",
   "@subscriptionExpiresOn": {
     "placeholders": {
@@ -6295,6 +6282,23 @@
   "blocks_plainText": "일반 텍스트",
   "blocks_plainTextHint": "입력한 그대로 저장하고 항목으로 나누지 않습니다",
   "blocks_atomHint": "입력 후 Enter나 쉼표로 추가, 붙여넣으면 자동으로 나눕니다",
+  "blocks_selectedAtomsN": "{count}개 선택",
+  "@blocks_selectedAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_deleteAtomsN": "{count}개 삭제",
+  "@blocks_deleteAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_exitAtomSelection": "선택 종료",
   "blocks_existingTags": "기존 태그",
   "blocks_newTag": "새 태그",
   "blocks_paramsNotAuto": "삽입 시 자동 적용 안 함",
@@ -11261,5 +11265,339 @@
     }
   },
   "gen_turboBlockedByPrecise": "정밀 참조는 일반 모드(V5 Full)에서만 사용할 수 있습니다. Turbo를 켜려면 정밀 참조를 제거하거나 일시 중지하세요",
-  "gen_turboSwitchedOffForPrecise": "정밀 참조는 일반 모드가 필요해 V5 Full로 자동 전환했습니다"
+  "gen_turboSwitchedOffForPrecise": "정밀 참조는 일반 모드가 필요해 V5 Full로 자동 전환했습니다",
+  "codex_sourceName": "코덱스 도감",
+  "codex_sourceSubtitle": "QuickTagCloud 커뮤니티 도감",
+  "codex_capBooks": "15권 도감",
+  "codex_capStyleRank": "V5 화풍 클러스터",
+  "codex_capRelay": "Tag 릴레이",
+  "codex_capOriginalPng": "PNG 원본 파서",
+  "codex_modeBrowse": "도감 탐색",
+  "codex_modeSiteSearch": "전체 검색",
+  "codex_modeFavorites": "도감 즐겨찾기",
+  "codex_modeRecent": "최근 본 항목",
+  "codex_volAll": "전체",
+  "codex_volCodex": "법전",
+  "codex_volString": "화풍",
+  "codex_volComposition": "구도",
+  "codex_volPack": "팩",
+  "codex_switchBook": "변경",
+  "codex_bookModalTitle": "도감 책 선택",
+  "codex_bookSearchHint": "제목, 작성자, 모델 필터…",
+  "codex_bookEntries": "{count}개 항목",
+  "codex_bookLockedNsfw": "NSFW 필요",
+  "codex_bookUnlockNsfw": "NSFW 활성화 및 잠금 해제",
+  "codex_bookLoaded": "캐시됨",
+  "codex_sectionDirectory": "디렉토리",
+  "codex_allEntries": "전체 항목",
+  "codex_divStyle": "화풍별",
+  "codex_divPost": "인기별",
+  "codex_divSource": "출처별",
+  "codex_postBandTop": "최상위 ≥2000",
+  "codex_postBandHot": "고인기 1000–1999",
+  "codex_postBandWarm": "인기 500–999",
+  "codex_postBandMid": "중간 200–499",
+  "codex_postBandNiche": "소수 50–199",
+  "codex_postBandRare": "희귀 <50",
+  "codex_gateSection": "콘텐츠 필터",
+  "codex_gateNsfw": "NSFW 콘텐츠 표시",
+  "codex_gateR18g": "R18G 콘텐츠 표시",
+  "codex_aboutSite": "코덱스 도감 정보",
+  "codex_openOriginalSite": "원본 사이트 열기",
+  "codex_releaseCached": "오프라인 캐시",
+  "codex_releaseProxy": "프록시 미러",
+  "codex_releaseDirect": "R2 직결",
+  "codex_scopeBook": "현재 책",
+  "codex_scopeSite": "전체 15권",
+  "codex_searchHintBook": "작가, 프롬프트, 메모 검색 (title: prompt: has:original -제외 지원)…",
+  "codex_searchHintSite": "잠금 해제된 모든 도감에서 작가와 화풍 문자열 검색…",
+  "codex_syntaxHelp": "고급 검색 문법",
+  "codex_syntaxTitle": "고급 검색 문법",
+  "codex_syntaxDesc": "클릭하여 검색창에 삽입하세요. 공백으로 AND 조합, - 접두사로 제외할 수 있습니다.",
+  "codex_randomExplore": "랜덤 탐색",
+  "codex_viewWall": "메이슨리 보기",
+  "codex_viewList": "프롬프트 목록",
+  "codex_pickArtists": "다중 선택",
+  "codex_pickArtistsDone": "선택 완료",
+  "codex_pickOnly": "선택 항목만 보기",
+  "codex_pickSelected": "{count}개 선택",
+  "codex_pickAddToRelay": "릴레이로 보내기",
+  "codex_filterUpdateAll": "전체 배치",
+  "codex_filterOnlyOriginal": "원본 PNG만",
+  "codex_filterOnlyChars": "캐릭터 포함",
+  "codex_filterClear": "필터 초기화",
+  "codex_resultSummary": "총 {total}개",
+  "codex_siteSearchProgress": "전체 도감 색인 중 {loaded}/{total}권…",
+  "codex_openingPreviewBanner": "빠른 미리보기를 표시 중입니다. 전체 도감을 백그라운드에서 불러오는 중…",
+  "codex_loadMore": "더 불러오기 ({remaining}개 남음)",
+  "codex_emptyTitle": "일치하는 항목이 없습니다",
+  "codex_emptyHint": "검색어를 조정하거나 경로 필터를 초기화하거나 다른 도감으로 전환해 보세요.",
+  "codex_nsfwBlockedTitle": "이 도감에는 NSFW 콘텐츠가 포함되어 있습니다",
+  "codex_nsfwBlockedHint": "왼쪽 사이드바 하단의 NSFW 스위치를 켜면 잠금이 해제됩니다.",
+  "codex_inspEmptyTitle": "항목을 선택하여 상세 정보 보기",
+  "codex_inspEmptyHint": "토큰 클릭 발췌, NAI/SD 구문 전환, Tag 릴레이 조합 및 PNG 원본 파라미터 분석을 지원합니다.",
+  "codex_viewLarge": "크게 보기",
+  "codex_showOriginal": "원본 보기",
+  "codex_showingOriginal": "PNG 원본",
+  "codex_parseOriginal": "원본 설정 읽기",
+  "codex_parsingOriginal": "원본 분석 중…",
+  "codex_parseOriginalEmpty": "이 원본 이미지에서 NAI 메타데이터가 감지되지 않았습니다",
+  "codex_specimensTitle": "동일 작가 샘플 ({count})",
+  "codex_promptTitle": "긍정 프롬프트",
+  "codex_tagZhToggle": "중국어 뜻풀이",
+  "codex_tokenSelectedBar": "{count}개 조각 선택됨",
+  "codex_copySelected": "선택 복사",
+  "codex_relaySelected": "릴레이로",
+  "codex_negativeTitle": "부정 프롬프트",
+  "codex_charactersTitle": "캐릭터 프롬프트 ({count})",
+  "codex_noteTitle": "편집자 메모",
+  "codex_usedInStringsTitle": "이 작가가 포함된 화풍 문자열 ({count})",
+  "codex_nearArtistsTitle": "Kaloscope 3.0 유사 화풍",
+  "codex_loadingNear": "유사 작가 불러오는 중…",
+  "codex_addToRelay": "릴레이",
+  "codex_addedToRelay": "Tag 릴레이에 추가되었습니다",
+  "codex_downloadOriginal": "PNG 원본 다운로드",
+  "codex_downloadPreview": "이미지 다운로드",
+  "codex_charCountBadge": "{count} 캐릭터",
+  "codex_membersCount": "{count} 작가",
+  "codex_sendAppend": "현재 긍정 프롬프트에 추가",
+  "codex_sendAppendDesc": "기존 프롬프트와 캐릭터 박스를 유지하고 쉼표로 뒤에 이어 붙입니다 (작가 문자열 누적에 적합).",
+  "codex_sendReplaceWithChars": "프롬프트 교체 및 캐릭터 {count}개 동기화",
+  "codex_sendParamsNeedParse": "먼저 인스펙터에서 'PNG 파라미터 분석'을 클릭해 주세요.",
+  "codex_relayTitle": "Tag 릴레이",
+  "codex_relayPool": "후보 풀",
+  "codex_relayPoolEmpty": "카드나 상세 패널에서 릴레이에 추가하거나 다중 선택으로 일괄 수집하세요.",
+  "codex_relayComposer": "조합 트랙",
+  "codex_relayComposerEmpty": "왼쪽 소재 칩을 클릭해 플랜에 추가하거나 다중 선택으로 한 번에 담으세요.",
+  "codex_relayPositive": "긍정",
+  "codex_relayNegative": "부정",
+  "codex_relayPlain": "일반",
+  "codex_relayDedup": "중복 제거",
+  "codex_relayClear": "비우기",
+  "codex_relayNewPlan": "새 플랜",
+  "codex_relayPlanHint": "플랜 이름…",
+  "codex_relaySaveBlock": "블록 저장",
+  "codex_relaySavedBlock": "블록 라이브러리에 저장됨: {title}",
+  "codex_relayAppendGen": "생성에 추가",
+  "codex_relaySendGen": "생성으로 전송",
+  "codex_relayOutputEmpty": "아직 조합된 프롬프트가 없습니다",
+  "codex_relaySummary": "풀 {pool} · 블록 {blocks}",
+  "codex_favExport": "JSON 내보내기",
+  "codex_favImport": "JSON 가져오기",
+  "codex_favExported": "코덱스 즐겨찾기 JSON을 내보냈습니다",
+  "codex_favImported": "가져오기 완료: 즐겨찾기 {favs}개, 컬렉션 {cols}개 추가",
+  "codex_favImportFailed": "즐겨찾기 JSON 형식을 인식할 수 없습니다",
+  "codex_clearRecent": "최근 기록 비우기",
+  "codex_aboutCredit": "도감 데이터는 커뮤니티(novelai.quicktagcloud.com)에서 유지 관리하며, 런처에서 바로 조합·생성할 수 있도록 네이티브로 연동했습니다.",
+  "codex_aboutLinks": "관련 링크",
+  "codex_aboutTips": "사용 팁",
+  "codex_aboutCredits": "크레딧",
+  "@codex_bookEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_pickSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_resultSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_siteSearchProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_loadMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_specimensTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_tokenSelectedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charactersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_usedInStringsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_sendReplaceWithChars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_relaySavedBlock": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@codex_relaySummary": {
+    "placeholders": {
+      "pool": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_favImported": {
+    "placeholders": {
+      "favs": {
+        "type": "int"
+      },
+      "cols": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_syntaxLabel": "구문",
+  "codex_clearDir": "분류 해제",
+  "codex_promptTip": "팁: 원하는 태그를 클릭해 부분 복사하거나 릴레이로 보낼 수 있습니다",
+  "codex_tagZhShort": "번역",
+  "codex_noOriginalShort": "원본 PNG 없음",
+  "codex_parsedOriginalShort": "읽음",
+  "codex_bookHasOriginal": "원본 있음",
+  "codex_bookPartialOriginal": "일부 원본",
+  "codex_bookNoOriginal": "원본 없음",
+  "codex_relayPoolHint": "클릭해 추가",
+  "codex_relayOutputTitle": "출력 미리보기",
+  "codex_relayNegShort": "부",
+  "codex_cardSizeSmall": "소",
+  "codex_cardSizeMedium": "중",
+  "codex_cardSizeLarge": "대",
+  "codex_siteSearchHint": "전체 검색은 로컬 캐시된 법전을 병렬 검색하며 NSFW가 꺼져 있으면 성인 법전을 건너뜁니다.",
+  "codex_siteVolumeRow": "{volume} ({count}권)",
+  "@codex_siteVolumeRow": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_typeSingleArtist": "작가",
+  "codex_typeStyleString": "화풍 스트링",
+  "codex_typeCodex": "법전 항목",
+  "codex_typeComposition": "구도 항목",
+  "codex_typePack": "팩 작품",
+  "codex_styleBannerCount": "{count}명 작가",
+  "@codex_styleBannerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendAppendShort": "작가 추가",
+  "codex_sendQuickShort": "보내기",
+  "codex_downloadShort": "저장",
+  "codex_downloadOrigShort": "원본 저장",
+  "codex_repArtistBadge": "대표 작가",
+  "codex_styleLabel": "화풍",
+  "codex_statPosts": "작품 수",
+  "codex_statPostsSub": "Danbooru 작품 수",
+  "codex_statWeight": "자주 쓰는 가중치",
+  "codex_statWeightSub": "{count}개 화풍 조합의 중앙값",
+  "@codex_statWeightSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_statWeightNone": "화풍 조합에 미수록",
+  "codex_rankTitle": "NAI v5 재현도",
+  "codex_rankLike": "닮음",
+  "codex_rankClose": "유사",
+  "codex_rankUncertain": "불확실",
+  "codex_rankUnrated": "미평가",
+  "codex_rankBasisExact": "작가 식별 모델이 이 v5 예시에서 가장 먼저 떠올린 작가입니다.",
+  "codex_rankBasisRanked": "이 v5 예시에서 {rank}위로 판정되었으며 1순위는 {seenAs}입니다.",
+  "@codex_rankBasisRanked": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "seenAs": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankCaveat": "v5가 이 화풍을 학습하지 않았거나 식별 모델이 모르는 작가일 수 있습니다.",
+  "codex_rankUnratedSub": "평가용 예시 이미지가 없습니다",
+  "codex_rankViewSample": "평가용 예시 보기 ({source})",
+  "@codex_rankViewSample": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankViewSamplePlain": "평가용 예시 보기",
+  "codex_expandAllCount": "전체 보기 ({count})",
+  "@codex_expandAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

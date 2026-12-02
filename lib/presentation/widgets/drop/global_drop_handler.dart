@@ -375,6 +375,12 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
 
     // 如果是块库页面，使用块库专属拖拽处理
     if (isPromptBlockLibraryPage) {
+      if (!_isPlainImageFile(fileName)) {
+        _showError(context.l10n.drop_unsupportedFormat);
+        return;
+      }
+      // The editor owns subsequent drops while the library import awaits Save.
+      _dropOverlay.hide();
       await PromptBlockDropHandler.handle(
         context: context,
         ref: ref,

@@ -3201,9 +3201,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcut_settings_reset_to_default => '重置为默认';
 
   @override
-  String get toast_previewUpdated => '预览图已更新';
-
-  @override
   String toast_styleReferenceLimit(Object max) {
     return '风格参考已达上限 ($max 张)';
   }
@@ -3290,9 +3287,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String toast_processImageFailed(Object error) {
     return '处理图片失败: $error';
   }
-
-  @override
-  String get toast_savePreviewFailed => '保存预览图失败';
 
   @override
   String get common_expand => '展开';
@@ -3944,26 +3938,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_saveToLibrary => '保存到块库';
-
-  @override
-  String get promptBlockLibrary_droppedImage => '拖入图片';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImage => '创建新块';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImageSubtitle => '从图片创建新块';
-
-  @override
-  String promptBlockLibrary_promptExtracted(Object prompt) {
-    return '提示词已提取: \"$prompt\"';
-  }
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnail => '更新现有块预览图';
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle => '选择块并替换其预览图';
 
   @override
   String subscriptionExpiresOn(String date) {
@@ -10726,6 +10700,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get blocks_atomHint => '输入后按 Enter 或逗号成为一项；粘贴一段会自动拆分';
+
+  @override
+  String blocks_selectedAtomsN(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String blocks_deleteAtomsN(int count) {
+    return '删除 $count 项';
+  }
+
+  @override
+  String get blocks_exitAtomSelection => '退出多选';
 
   @override
   String get blocks_existingTags => '已有标签';
@@ -19700,6 +19687,567 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gen_turboSwitchedOffForPrecise => '精准参考需要通常模式，已自动切回 V5 Full';
+
+  @override
+  String get codex_sourceName => '法典图鉴';
+
+  @override
+  String get codex_sourceSubtitle => 'QuickTagCloud 社区法典';
+
+  @override
+  String get codex_capBooks => '15 本法典';
+
+  @override
+  String get codex_capStyleRank => 'V5 画风聚类';
+
+  @override
+  String get codex_capRelay => 'Tag 中转站';
+
+  @override
+  String get codex_capOriginalPng => 'PNG 原图解析';
+
+  @override
+  String get codex_modeBrowse => '浏览法典';
+
+  @override
+  String get codex_modeSiteSearch => '全站检索';
+
+  @override
+  String get codex_modeFavorites => '法典收藏';
+
+  @override
+  String get codex_modeRecent => '最近浏览';
+
+  @override
+  String get codex_volAll => '全部';
+
+  @override
+  String get codex_volCodex => '法典';
+
+  @override
+  String get codex_volString => '画风';
+
+  @override
+  String get codex_volComposition => '构图';
+
+  @override
+  String get codex_volPack => '图包';
+
+  @override
+  String get codex_switchBook => '换书';
+
+  @override
+  String get codex_bookModalTitle => '选择法典书目';
+
+  @override
+  String get codex_bookSearchHint => '筛选书名、作者或模型…';
+
+  @override
+  String codex_bookEntries(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String get codex_bookLockedNsfw => '需开启 NSFW';
+
+  @override
+  String get codex_bookUnlockNsfw => '开启 NSFW 并解锁';
+
+  @override
+  String get codex_bookLoaded => '已缓存';
+
+  @override
+  String get codex_sectionDirectory => '目录分类';
+
+  @override
+  String get codex_allEntries => '全部条目';
+
+  @override
+  String get codex_divStyle => '按画风';
+
+  @override
+  String get codex_divPost => '按热度';
+
+  @override
+  String get codex_divSource => '按来源';
+
+  @override
+  String get codex_postBandTop => '顶流 ≥2000';
+
+  @override
+  String get codex_postBandHot => '高人气 1000–1999';
+
+  @override
+  String get codex_postBandWarm => '热门 500–999';
+
+  @override
+  String get codex_postBandMid => '中等 200–499';
+
+  @override
+  String get codex_postBandNiche => '小众 50–199';
+
+  @override
+  String get codex_postBandRare => '冷门 <50';
+
+  @override
+  String get codex_gateSection => '分级显示';
+
+  @override
+  String get codex_gateNsfw => '显示 NSFW 内容';
+
+  @override
+  String get codex_gateR18g => '显示 R18G 重口';
+
+  @override
+  String get codex_aboutSite => '关于法典图鉴';
+
+  @override
+  String get codex_openOriginalSite => '访问原站';
+
+  @override
+  String get codex_releaseCached => '离线缓存';
+
+  @override
+  String get codex_releaseProxy => '镜像线路';
+
+  @override
+  String get codex_releaseDirect => 'R2 直连';
+
+  @override
+  String get codex_scopeBook => '本书';
+
+  @override
+  String get codex_scopeSite => '全站 15 本';
+
+  @override
+  String get codex_searchHintBook =>
+      '搜画师、Prompt、备注，支持 title: prompt: has:original -排除…';
+
+  @override
+  String get codex_searchHintSite => '跨全部已解锁法典检索画师与画风串…';
+
+  @override
+  String get codex_syntaxHelp => '高级搜索语法';
+
+  @override
+  String get codex_syntaxTitle => '高级检索语法';
+
+  @override
+  String get codex_syntaxDesc => '点击下方标签即可插入搜索框，支持空格组合 AND 与 -词 排除。';
+
+  @override
+  String get codex_randomExplore => '随机漫游';
+
+  @override
+  String get codex_viewWall => '瀑布流视图';
+
+  @override
+  String get codex_viewList => 'Prompt 速览';
+
+  @override
+  String get codex_pickArtists => '多选';
+
+  @override
+  String get codex_pickArtistsDone => '完成多选';
+
+  @override
+  String get codex_pickOnly => '只看所选';
+
+  @override
+  String codex_pickSelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get codex_pickAddToRelay => '送入中转站';
+
+  @override
+  String get codex_filterUpdateAll => '全部批次';
+
+  @override
+  String get codex_filterOnlyOriginal => '仅看有原图';
+
+  @override
+  String get codex_filterOnlyChars => '含角色词';
+
+  @override
+  String get codex_filterClear => '重置筛选';
+
+  @override
+  String codex_resultSummary(int total) {
+    return '共 $total 条';
+  }
+
+  @override
+  String codex_siteSearchProgress(int loaded, int total) {
+    return '全站索引中 $loaded/$total 本…';
+  }
+
+  @override
+  String get codex_openingPreviewBanner => '先展示快速预览，完整法典正在后台解析…';
+
+  @override
+  String codex_loadMore(int remaining) {
+    return '加载更多（剩余 $remaining 条）';
+  }
+
+  @override
+  String get codex_emptyTitle => '当前条件下没有匹配词条';
+
+  @override
+  String get codex_emptyHint => '可以调整搜索词、清空路径或切换其他法典。';
+
+  @override
+  String get codex_nsfwBlockedTitle => '当前法典或条目包含 NSFW 内容';
+
+  @override
+  String get codex_nsfwBlockedHint => '在左栏底部开启「NSFW」开关即可解锁浏览。';
+
+  @override
+  String get codex_inspEmptyTitle => '选择任意词条查看详情';
+
+  @override
+  String get codex_inspEmptyHint =>
+      '支持点击单个词条片段摘取、NAI/SD 语法切换、中转站拼串与 PNG 原图参数解析。';
+
+  @override
+  String get codex_viewLarge => '查看大图';
+
+  @override
+  String get codex_showOriginal => '切原图';
+
+  @override
+  String get codex_showingOriginal => 'PNG 原图';
+
+  @override
+  String get codex_parseOriginal => '读原图参数';
+
+  @override
+  String get codex_parsingOriginal => '正在解析原图…';
+
+  @override
+  String get codex_parseOriginalEmpty => '此原图未检测到 NAI 参数';
+
+  @override
+  String codex_specimensTitle(int count) {
+    return '同画师多套样本（$count）';
+  }
+
+  @override
+  String get codex_promptTitle => '正向提示词';
+
+  @override
+  String get codex_tagZhToggle => '中文释义';
+
+  @override
+  String codex_tokenSelectedBar(int count) {
+    return '已选 $count 个片段';
+  }
+
+  @override
+  String get codex_copySelected => '复制已选';
+
+  @override
+  String get codex_relaySelected => '送入中转站';
+
+  @override
+  String get codex_negativeTitle => '负面提示词';
+
+  @override
+  String codex_charactersTitle(int count) {
+    return '角色提示词（$count）';
+  }
+
+  @override
+  String get codex_noteTitle => '编者备注';
+
+  @override
+  String codex_usedInStringsTitle(int count) {
+    return '用过 TA 的画风串（$count）';
+  }
+
+  @override
+  String get codex_nearArtistsTitle => 'Kaloscope 3.0 相似画风';
+
+  @override
+  String get codex_loadingNear => '正在加载相似画师…';
+
+  @override
+  String get codex_addToRelay => '中转站';
+
+  @override
+  String get codex_addedToRelay => '已加入 Tag 中转站';
+
+  @override
+  String get codex_downloadOriginal => '下载 PNG 原图';
+
+  @override
+  String get codex_downloadPreview => '下载当前图片';
+
+  @override
+  String codex_charCountBadge(int count) {
+    return '$count 角色';
+  }
+
+  @override
+  String codex_membersCount(int count) {
+    return '$count 画师';
+  }
+
+  @override
+  String get codex_sendAppend => '追加到当前正向';
+
+  @override
+  String get codex_sendAppendDesc => '保留现有提示词与角色框，用逗号拼接在末尾（适合画师串 / 拼串累加）。';
+
+  @override
+  String codex_sendReplaceWithChars(int count) {
+    return '替换提示词并同步 $count 个角色框';
+  }
+
+  @override
+  String get codex_sendParamsNeedParse => '请先在检查器点击「解析 PNG 参数」后再复用。';
+
+  @override
+  String get codex_relayTitle => 'Tag 中转站';
+
+  @override
+  String get codex_relayPool => '候词池';
+
+  @override
+  String get codex_relayPoolEmpty => '在卡片或检查器点「中转站」，或用「多选」批量收集词条。';
+
+  @override
+  String get codex_relayComposer => '拼串轨道';
+
+  @override
+  String get codex_relayComposerEmpty => '从左侧素材芯片点击加入当前方案，或打开「多选」批量勾选。';
+
+  @override
+  String get codex_relayPositive => '正向';
+
+  @override
+  String get codex_relayNegative => '负面';
+
+  @override
+  String get codex_relayPlain => '纯词';
+
+  @override
+  String get codex_relayDedup => '去重';
+
+  @override
+  String get codex_relayClear => '清空';
+
+  @override
+  String get codex_relayNewPlan => '新建方案';
+
+  @override
+  String get codex_relayPlanHint => '方案名称…';
+
+  @override
+  String get codex_relaySaveBlock => '存积木';
+
+  @override
+  String codex_relaySavedBlock(String title) {
+    return '已保存到提示词块库：$title';
+  }
+
+  @override
+  String get codex_relayAppendGen => '追加到生图';
+
+  @override
+  String get codex_relaySendGen => '发送到生图';
+
+  @override
+  String get codex_relayOutputEmpty => '尚未拼接任何提示词';
+
+  @override
+  String codex_relaySummary(int pool, int blocks) {
+    return '池 $pool · 块 $blocks';
+  }
+
+  @override
+  String get codex_favExport => '导出 JSON';
+
+  @override
+  String get codex_favImport => '导入 JSON';
+
+  @override
+  String get codex_favExported => '已导出法典收藏 JSON';
+
+  @override
+  String codex_favImported(int favs, int cols) {
+    return '导入完成：新增 $favs 条收藏、$cols 个合集';
+  }
+
+  @override
+  String get codex_favImportFailed => '无法识别收藏 JSON 格式';
+
+  @override
+  String get codex_clearRecent => '清空浏览记录';
+
+  @override
+  String get codex_aboutCredit =>
+      '数据与图鉴内容由社区朋友维护（novelai.quicktagcloud.com），启动器内置原生适配以便直接拼串与生图。';
+
+  @override
+  String get codex_aboutLinks => '相关链接';
+
+  @override
+  String get codex_aboutTips => '使用小贴士';
+
+  @override
+  String get codex_aboutCredits => '致谢';
+
+  @override
+  String get codex_syntaxLabel => '语法';
+
+  @override
+  String get codex_clearDir => '清除目录';
+
+  @override
+  String get codex_promptTip => '提示：点选任意词条可局部复制或只把该段送入中转站';
+
+  @override
+  String get codex_tagZhShort => '译';
+
+  @override
+  String get codex_noOriginalShort => '该来源无原图';
+
+  @override
+  String get codex_parsedOriginalShort => '已读参数';
+
+  @override
+  String get codex_bookHasOriginal => '有原图';
+
+  @override
+  String get codex_bookPartialOriginal => '部分原图';
+
+  @override
+  String get codex_bookNoOriginal => '无原图';
+
+  @override
+  String get codex_relayPoolHint => '点一下加入方案';
+
+  @override
+  String get codex_relayOutputTitle => '输出预览';
+
+  @override
+  String get codex_relayNegShort => '负';
+
+  @override
+  String get codex_cardSizeSmall => '小';
+
+  @override
+  String get codex_cardSizeMedium => '中';
+
+  @override
+  String get codex_cardSizeLarge => '大';
+
+  @override
+  String get codex_siteSearchHint => '全站检索按已缓存版本本地并发搜索；关闭 NSFW 时自动跳过成人法典。';
+
+  @override
+  String codex_siteVolumeRow(String volume, int count) {
+    return '$volume（$count 本）';
+  }
+
+  @override
+  String get codex_typeSingleArtist => '单画师';
+
+  @override
+  String get codex_typeStyleString => '画风串';
+
+  @override
+  String get codex_typeCodex => '法典词条';
+
+  @override
+  String get codex_typeComposition => '构图词条';
+
+  @override
+  String get codex_typePack => '图包作品';
+
+  @override
+  String codex_styleBannerCount(int count) {
+    return '$count 位画师';
+  }
+
+  @override
+  String get codex_sendAppendShort => '追加画师';
+
+  @override
+  String get codex_sendQuickShort => '发送';
+
+  @override
+  String get codex_downloadShort => '下载';
+
+  @override
+  String get codex_downloadOrigShort => '下原图';
+
+  @override
+  String get codex_repArtistBadge => '代表画师';
+
+  @override
+  String get codex_styleLabel => '画风';
+
+  @override
+  String get codex_statPosts => 'post 数';
+
+  @override
+  String get codex_statPostsSub => 'Danbooru 作品数';
+
+  @override
+  String get codex_statWeight => '常用权重';
+
+  @override
+  String codex_statWeightSub(int count) {
+    return '$count 条画风串的中位数';
+  }
+
+  @override
+  String get codex_statWeightNone => '没出现在画风串里';
+
+  @override
+  String get codex_rankTitle => 'NAI v5 画得像吗';
+
+  @override
+  String get codex_rankLike => '像';
+
+  @override
+  String get codex_rankClose => '接近';
+
+  @override
+  String get codex_rankUncertain => '不确定';
+
+  @override
+  String get codex_rankUnrated => '未评估';
+
+  @override
+  String get codex_rankBasisExact => '画师识别模型看这张 v5 例图，第一个想到的就是这位画师。';
+
+  @override
+  String codex_rankBasisRanked(String rank, String seenAs) {
+    return '画师识别模型看这张 v5 例图，把这位画师排在第 $rank 名，最先想到的是 $seenAs。';
+  }
+
+  @override
+  String get codex_rankCaveat => '可能是 v5 没学会这位的画风，也可能是识别模型不认识这位。';
+
+  @override
+  String get codex_rankUnratedSub => '这位画师还没有可展示的评估例图';
+
+  @override
+  String codex_rankViewSample(String source) {
+    return '看评估用的例图（$source）';
+  }
+
+  @override
+  String get codex_rankViewSamplePlain => '看评估用的例图';
+
+  @override
+  String codex_expandAllCount(int count) {
+    return '展开全部（$count）';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -22899,9 +23447,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get shortcut_settings_reset_to_default => '重設為預設';
 
   @override
-  String get toast_previewUpdated => '預覽圖已更新';
-
-  @override
   String toast_styleReferenceLimit(Object max) {
     return '風格參考已達上限 ($max 張)';
   }
@@ -22988,9 +23533,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String toast_processImageFailed(Object error) {
     return '處理圖片失敗: $error';
   }
-
-  @override
-  String get toast_savePreviewFailed => '儲存預覽圖失敗';
 
   @override
   String get common_expand => '展開';
@@ -23642,26 +24184,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get promptBlockLibrary_saveToLibrary => '儲存到塊庫';
-
-  @override
-  String get promptBlockLibrary_droppedImage => '拖入圖片';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImage => '建立新塊';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImageSubtitle => '從圖片建立新塊';
-
-  @override
-  String promptBlockLibrary_promptExtracted(Object prompt) {
-    return '提示詞已提取: \"$prompt\"';
-  }
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnail => '更新現有塊預覽圖';
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle => '選擇塊並替換其預覽圖';
 
   @override
   String subscriptionExpiresOn(String date) {
@@ -30424,6 +30946,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get blocks_atomHint => '輸入後按 Enter 或逗號成為一項；貼上一段會自動拆分';
+
+  @override
+  String blocks_selectedAtomsN(int count) {
+    return '已選 $count 項';
+  }
+
+  @override
+  String blocks_deleteAtomsN(int count) {
+    return '刪除 $count 項';
+  }
+
+  @override
+  String get blocks_exitAtomSelection => '退出多選';
 
   @override
   String get blocks_existingTags => '已有標籤';
@@ -39398,4 +39933,565 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gen_turboSwitchedOffForPrecise => '精準參考需要通常模式，已自動切回 V5 Full';
+
+  @override
+  String get codex_sourceName => '法典圖鑑';
+
+  @override
+  String get codex_sourceSubtitle => 'QuickTagCloud 社群法典';
+
+  @override
+  String get codex_capBooks => '15 本法典';
+
+  @override
+  String get codex_capStyleRank => 'V5 畫風聚類';
+
+  @override
+  String get codex_capRelay => 'Tag 中轉站';
+
+  @override
+  String get codex_capOriginalPng => 'PNG 原圖解析';
+
+  @override
+  String get codex_modeBrowse => '瀏覽法典';
+
+  @override
+  String get codex_modeSiteSearch => '全站檢索';
+
+  @override
+  String get codex_modeFavorites => '法典收藏';
+
+  @override
+  String get codex_modeRecent => '最近瀏覽';
+
+  @override
+  String get codex_volAll => '全部';
+
+  @override
+  String get codex_volCodex => '法典';
+
+  @override
+  String get codex_volString => '畫風';
+
+  @override
+  String get codex_volComposition => '構圖';
+
+  @override
+  String get codex_volPack => '圖包';
+
+  @override
+  String get codex_switchBook => '換書';
+
+  @override
+  String get codex_bookModalTitle => '選擇法典書目';
+
+  @override
+  String get codex_bookSearchHint => '篩選書名、作者或模型…';
+
+  @override
+  String codex_bookEntries(int count) {
+    return '$count 條';
+  }
+
+  @override
+  String get codex_bookLockedNsfw => '需開啟 NSFW';
+
+  @override
+  String get codex_bookUnlockNsfw => '開啟 NSFW 並解鎖';
+
+  @override
+  String get codex_bookLoaded => '已快取';
+
+  @override
+  String get codex_sectionDirectory => '目錄分類';
+
+  @override
+  String get codex_allEntries => '全部條目';
+
+  @override
+  String get codex_divStyle => '按畫風';
+
+  @override
+  String get codex_divPost => '按熱度';
+
+  @override
+  String get codex_divSource => '按來源';
+
+  @override
+  String get codex_postBandTop => '頂流 ≥2000';
+
+  @override
+  String get codex_postBandHot => '高人氣 1000–1999';
+
+  @override
+  String get codex_postBandWarm => '熱門 500–999';
+
+  @override
+  String get codex_postBandMid => '中等 200–499';
+
+  @override
+  String get codex_postBandNiche => '小眾 50–199';
+
+  @override
+  String get codex_postBandRare => '冷門 <50';
+
+  @override
+  String get codex_gateSection => '分級顯示';
+
+  @override
+  String get codex_gateNsfw => '顯示 NSFW 內容';
+
+  @override
+  String get codex_gateR18g => '顯示 R18G 重口';
+
+  @override
+  String get codex_aboutSite => '關於法典圖鑑';
+
+  @override
+  String get codex_openOriginalSite => '存取原站';
+
+  @override
+  String get codex_releaseCached => '離線快取';
+
+  @override
+  String get codex_releaseProxy => '鏡像線路';
+
+  @override
+  String get codex_releaseDirect => 'R2 直連';
+
+  @override
+  String get codex_scopeBook => '本書';
+
+  @override
+  String get codex_scopeSite => '全站 15 本';
+
+  @override
+  String get codex_searchHintBook =>
+      '搜畫師、Prompt、備註，支援 title: prompt: has:original -排除…';
+
+  @override
+  String get codex_searchHintSite => '跨全部已解鎖法典檢索畫師與畫風串…';
+
+  @override
+  String get codex_syntaxHelp => '進階搜尋語法';
+
+  @override
+  String get codex_syntaxTitle => '進階檢索語法';
+
+  @override
+  String get codex_syntaxDesc => '點選下方標籤即可插入搜尋框，支援空格組合 AND 與 -詞 排除。';
+
+  @override
+  String get codex_randomExplore => '隨機漫遊';
+
+  @override
+  String get codex_viewWall => '瀑布流檢視';
+
+  @override
+  String get codex_viewList => 'Prompt 速覽';
+
+  @override
+  String get codex_pickArtists => '多選';
+
+  @override
+  String get codex_pickArtistsDone => '完成多選';
+
+  @override
+  String get codex_pickOnly => '只看所選';
+
+  @override
+  String codex_pickSelected(int count) {
+    return '已選 $count 項';
+  }
+
+  @override
+  String get codex_pickAddToRelay => '送入中轉站';
+
+  @override
+  String get codex_filterUpdateAll => '全部批次';
+
+  @override
+  String get codex_filterOnlyOriginal => '僅看有原圖';
+
+  @override
+  String get codex_filterOnlyChars => '含角色詞';
+
+  @override
+  String get codex_filterClear => '重設篩選';
+
+  @override
+  String codex_resultSummary(int total) {
+    return '共 $total 條';
+  }
+
+  @override
+  String codex_siteSearchProgress(int loaded, int total) {
+    return '全站索引中 $loaded/$total 本…';
+  }
+
+  @override
+  String get codex_openingPreviewBanner => '先展示快速預覽，完整法典正在後臺解析…';
+
+  @override
+  String codex_loadMore(int remaining) {
+    return '載入更多（剩餘 $remaining 條）';
+  }
+
+  @override
+  String get codex_emptyTitle => '當前條件下沒有匹配詞條';
+
+  @override
+  String get codex_emptyHint => '可以調整搜尋詞、清空路徑或切換其他法典。';
+
+  @override
+  String get codex_nsfwBlockedTitle => '當前法典或條目包含 NSFW 內容';
+
+  @override
+  String get codex_nsfwBlockedHint => '在左欄底部開啟「NSFW」開關即可解鎖瀏覽。';
+
+  @override
+  String get codex_inspEmptyTitle => '選擇任意詞條檢視詳情';
+
+  @override
+  String get codex_inspEmptyHint =>
+      '支援點選單個詞條片段摘取、NAI/SD 語法切換、中轉站拼串與 PNG 原圖參數解析。';
+
+  @override
+  String get codex_viewLarge => '檢視大圖';
+
+  @override
+  String get codex_showOriginal => '切原圖';
+
+  @override
+  String get codex_showingOriginal => 'PNG 原圖';
+
+  @override
+  String get codex_parseOriginal => '讀原圖參數';
+
+  @override
+  String get codex_parsingOriginal => '正在解析原圖…';
+
+  @override
+  String get codex_parseOriginalEmpty => '此原圖未檢測到 NAI 參數';
+
+  @override
+  String codex_specimensTitle(int count) {
+    return '同畫師多套樣本（$count）';
+  }
+
+  @override
+  String get codex_promptTitle => '正向提示詞';
+
+  @override
+  String get codex_tagZhToggle => '中文釋義';
+
+  @override
+  String codex_tokenSelectedBar(int count) {
+    return '已選 $count 個片段';
+  }
+
+  @override
+  String get codex_copySelected => '複製已選';
+
+  @override
+  String get codex_relaySelected => '送入中轉站';
+
+  @override
+  String get codex_negativeTitle => '負面提示詞';
+
+  @override
+  String codex_charactersTitle(int count) {
+    return '角色提示詞（$count）';
+  }
+
+  @override
+  String get codex_noteTitle => '編者備註';
+
+  @override
+  String codex_usedInStringsTitle(int count) {
+    return '用過 TA 的畫風串（$count）';
+  }
+
+  @override
+  String get codex_nearArtistsTitle => 'Kaloscope 3.0 相似畫風';
+
+  @override
+  String get codex_loadingNear => '正在載入相似畫師…';
+
+  @override
+  String get codex_addToRelay => '中轉站';
+
+  @override
+  String get codex_addedToRelay => '已加入 Tag 中轉站';
+
+  @override
+  String get codex_downloadOriginal => '下載 PNG 原圖';
+
+  @override
+  String get codex_downloadPreview => '下載當前圖片';
+
+  @override
+  String codex_charCountBadge(int count) {
+    return '$count 角色';
+  }
+
+  @override
+  String codex_membersCount(int count) {
+    return '$count 畫師';
+  }
+
+  @override
+  String get codex_sendAppend => '追加到當前正向';
+
+  @override
+  String get codex_sendAppendDesc => '保留現有提示詞與角色框，用逗號拼接在末尾（適合畫師串 / 拼串累加）。';
+
+  @override
+  String codex_sendReplaceWithChars(int count) {
+    return '替換提示詞並同步 $count 個角色框';
+  }
+
+  @override
+  String get codex_sendParamsNeedParse => '請先在檢查器點選「解析 PNG 參數」後再複用。';
+
+  @override
+  String get codex_relayTitle => 'Tag 中轉站';
+
+  @override
+  String get codex_relayPool => '候詞池';
+
+  @override
+  String get codex_relayPoolEmpty => '在卡片或檢查器點「中轉站」，或用「多選」批次收集詞條。';
+
+  @override
+  String get codex_relayComposer => '拼串軌道';
+
+  @override
+  String get codex_relayComposerEmpty => '從左側素材晶片點選加入當前方案，或開啟「多選」批次勾選。';
+
+  @override
+  String get codex_relayPositive => '正向';
+
+  @override
+  String get codex_relayNegative => '負面';
+
+  @override
+  String get codex_relayPlain => '純詞';
+
+  @override
+  String get codex_relayDedup => '去重';
+
+  @override
+  String get codex_relayClear => '清空';
+
+  @override
+  String get codex_relayNewPlan => '新增方案';
+
+  @override
+  String get codex_relayPlanHint => '方案名稱…';
+
+  @override
+  String get codex_relaySaveBlock => '存積木';
+
+  @override
+  String codex_relaySavedBlock(String title) {
+    return '已儲存到提示詞塊庫：$title';
+  }
+
+  @override
+  String get codex_relayAppendGen => '追加到生圖';
+
+  @override
+  String get codex_relaySendGen => '傳送到生圖';
+
+  @override
+  String get codex_relayOutputEmpty => '尚未拼接任何提示詞';
+
+  @override
+  String codex_relaySummary(int pool, int blocks) {
+    return '池 $pool · 塊 $blocks';
+  }
+
+  @override
+  String get codex_favExport => '匯出 JSON';
+
+  @override
+  String get codex_favImport => '匯入 JSON';
+
+  @override
+  String get codex_favExported => '已匯出法典收藏 JSON';
+
+  @override
+  String codex_favImported(int favs, int cols) {
+    return '匯入完成：新增 $favs 條收藏、$cols 個合集';
+  }
+
+  @override
+  String get codex_favImportFailed => '無法識別收藏 JSON 格式';
+
+  @override
+  String get codex_clearRecent => '清空瀏覽記錄';
+
+  @override
+  String get codex_aboutCredit =>
+      '資料與圖鑑內容由社群朋友維護（novelai.quicktagcloud.com），啟動器內建原生適配以便直接拼串與生圖。';
+
+  @override
+  String get codex_aboutLinks => '相關連結';
+
+  @override
+  String get codex_aboutTips => '使用小貼士';
+
+  @override
+  String get codex_aboutCredits => '致謝';
+
+  @override
+  String get codex_syntaxLabel => '語法';
+
+  @override
+  String get codex_clearDir => '清除目錄';
+
+  @override
+  String get codex_promptTip => '提示：點選任意詞條可局部複製或只把該段送入中轉站';
+
+  @override
+  String get codex_tagZhShort => '譯';
+
+  @override
+  String get codex_noOriginalShort => '該來源無原圖';
+
+  @override
+  String get codex_parsedOriginalShort => '已讀參數';
+
+  @override
+  String get codex_bookHasOriginal => '有原圖';
+
+  @override
+  String get codex_bookPartialOriginal => '部分原圖';
+
+  @override
+  String get codex_bookNoOriginal => '無原圖';
+
+  @override
+  String get codex_relayPoolHint => '點一下加入方案';
+
+  @override
+  String get codex_relayOutputTitle => '輸出預覽';
+
+  @override
+  String get codex_relayNegShort => '負';
+
+  @override
+  String get codex_cardSizeSmall => '小';
+
+  @override
+  String get codex_cardSizeMedium => '中';
+
+  @override
+  String get codex_cardSizeLarge => '大';
+
+  @override
+  String get codex_siteSearchHint => '全站檢索按已快取版本本地併發搜尋；關閉 NSFW 時自動跳過成人法典。';
+
+  @override
+  String codex_siteVolumeRow(String volume, int count) {
+    return '$volume（$count 本）';
+  }
+
+  @override
+  String get codex_typeSingleArtist => '單畫師';
+
+  @override
+  String get codex_typeStyleString => '畫風串';
+
+  @override
+  String get codex_typeCodex => '法典詞條';
+
+  @override
+  String get codex_typeComposition => '構圖詞條';
+
+  @override
+  String get codex_typePack => '圖包作品';
+
+  @override
+  String codex_styleBannerCount(int count) {
+    return '$count 位畫師';
+  }
+
+  @override
+  String get codex_sendAppendShort => '追加畫師';
+
+  @override
+  String get codex_sendQuickShort => '傳送';
+
+  @override
+  String get codex_downloadShort => '下載';
+
+  @override
+  String get codex_downloadOrigShort => '下原圖';
+
+  @override
+  String get codex_repArtistBadge => '代表畫師';
+
+  @override
+  String get codex_styleLabel => '畫風';
+
+  @override
+  String get codex_statPosts => 'post 數';
+
+  @override
+  String get codex_statPostsSub => 'Danbooru 作品數';
+
+  @override
+  String get codex_statWeight => '常用權重';
+
+  @override
+  String codex_statWeightSub(int count) {
+    return '$count 條畫風串的中位數';
+  }
+
+  @override
+  String get codex_statWeightNone => '沒出現在畫風串裡';
+
+  @override
+  String get codex_rankTitle => 'NAI v5 畫得像嗎';
+
+  @override
+  String get codex_rankLike => '像';
+
+  @override
+  String get codex_rankClose => '接近';
+
+  @override
+  String get codex_rankUncertain => '不確定';
+
+  @override
+  String get codex_rankUnrated => '未評估';
+
+  @override
+  String get codex_rankBasisExact => '畫師識別模型看這張 v5 例圖，第一個想到的就是這位畫師。';
+
+  @override
+  String codex_rankBasisRanked(String rank, String seenAs) {
+    return '畫師識別模型看這張 v5 例圖，把這位畫師排在第 $rank 名，最先想到的是 $seenAs。';
+  }
+
+  @override
+  String get codex_rankCaveat => '可能是 v5 沒學會這位的畫風，也可能是識別模型不認識這位。';
+
+  @override
+  String get codex_rankUnratedSub => '這位畫師還沒有可展示的評估例圖';
+
+  @override
+  String codex_rankViewSample(String source) {
+    return '看評估用的例圖（$source）';
+  }
+
+  @override
+  String get codex_rankViewSamplePlain => '看評估用的例圖';
+
+  @override
+  String codex_expandAllCount(int count) {
+    return '展開全部（$count）';
+  }
 }

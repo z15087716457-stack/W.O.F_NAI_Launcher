@@ -3252,9 +3252,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shortcut_settings_reset_to_default => '기본값으로 초기화';
 
   @override
-  String get toast_previewUpdated => '미리 보기 이미지를 업데이트했습니다';
-
-  @override
   String toast_styleReferenceLimit(Object max) {
     return '스타일 참조가 한도($max장)에 도달했습니다';
   }
@@ -3347,9 +3344,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String toast_processImageFailed(Object error) {
     return '이미지를 처리하지 못했습니다: $error';
   }
-
-  @override
-  String get toast_savePreviewFailed => '미리 보기 이미지를 저장하지 못했습니다';
 
   @override
   String get common_expand => '펼치기';
@@ -4009,28 +4003,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_saveToLibrary => '블록 라이브러리에 저장';
-
-  @override
-  String get promptBlockLibrary_droppedImage => '놓은 이미지';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImage => '새 블록 만들기';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImageSubtitle =>
-      '이 이미지로 새 블록을 만듭니다';
-
-  @override
-  String promptBlockLibrary_promptExtracted(Object prompt) {
-    return '프롬프트를 추출했습니다: \"$prompt\"';
-  }
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnail => '기존 블록 썸네일 업데이트';
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle =>
-      '블록을 골라 썸네일을 교체합니다';
 
   @override
   String subscriptionExpiresOn(String date) {
@@ -10923,6 +10895,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get blocks_atomHint => '입력 후 Enter나 쉼표로 추가, 붙여넣으면 자동으로 나눕니다';
+
+  @override
+  String blocks_selectedAtomsN(int count) {
+    return '$count개 선택';
+  }
+
+  @override
+  String blocks_deleteAtomsN(int count) {
+    return '$count개 삭제';
+  }
+
+  @override
+  String get blocks_exitAtomSelection => '선택 종료';
 
   @override
   String get blocks_existingTags => '기존 태그';
@@ -19998,4 +19983,570 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get gen_turboSwitchedOffForPrecise =>
       '정밀 참조는 일반 모드가 필요해 V5 Full로 자동 전환했습니다';
+
+  @override
+  String get codex_sourceName => '코덱스 도감';
+
+  @override
+  String get codex_sourceSubtitle => 'QuickTagCloud 커뮤니티 도감';
+
+  @override
+  String get codex_capBooks => '15권 도감';
+
+  @override
+  String get codex_capStyleRank => 'V5 화풍 클러스터';
+
+  @override
+  String get codex_capRelay => 'Tag 릴레이';
+
+  @override
+  String get codex_capOriginalPng => 'PNG 원본 파서';
+
+  @override
+  String get codex_modeBrowse => '도감 탐색';
+
+  @override
+  String get codex_modeSiteSearch => '전체 검색';
+
+  @override
+  String get codex_modeFavorites => '도감 즐겨찾기';
+
+  @override
+  String get codex_modeRecent => '최근 본 항목';
+
+  @override
+  String get codex_volAll => '전체';
+
+  @override
+  String get codex_volCodex => '법전';
+
+  @override
+  String get codex_volString => '화풍';
+
+  @override
+  String get codex_volComposition => '구도';
+
+  @override
+  String get codex_volPack => '팩';
+
+  @override
+  String get codex_switchBook => '변경';
+
+  @override
+  String get codex_bookModalTitle => '도감 책 선택';
+
+  @override
+  String get codex_bookSearchHint => '제목, 작성자, 모델 필터…';
+
+  @override
+  String codex_bookEntries(int count) {
+    return '$count개 항목';
+  }
+
+  @override
+  String get codex_bookLockedNsfw => 'NSFW 필요';
+
+  @override
+  String get codex_bookUnlockNsfw => 'NSFW 활성화 및 잠금 해제';
+
+  @override
+  String get codex_bookLoaded => '캐시됨';
+
+  @override
+  String get codex_sectionDirectory => '디렉토리';
+
+  @override
+  String get codex_allEntries => '전체 항목';
+
+  @override
+  String get codex_divStyle => '화풍별';
+
+  @override
+  String get codex_divPost => '인기별';
+
+  @override
+  String get codex_divSource => '출처별';
+
+  @override
+  String get codex_postBandTop => '최상위 ≥2000';
+
+  @override
+  String get codex_postBandHot => '고인기 1000–1999';
+
+  @override
+  String get codex_postBandWarm => '인기 500–999';
+
+  @override
+  String get codex_postBandMid => '중간 200–499';
+
+  @override
+  String get codex_postBandNiche => '소수 50–199';
+
+  @override
+  String get codex_postBandRare => '희귀 <50';
+
+  @override
+  String get codex_gateSection => '콘텐츠 필터';
+
+  @override
+  String get codex_gateNsfw => 'NSFW 콘텐츠 표시';
+
+  @override
+  String get codex_gateR18g => 'R18G 콘텐츠 표시';
+
+  @override
+  String get codex_aboutSite => '코덱스 도감 정보';
+
+  @override
+  String get codex_openOriginalSite => '원본 사이트 열기';
+
+  @override
+  String get codex_releaseCached => '오프라인 캐시';
+
+  @override
+  String get codex_releaseProxy => '프록시 미러';
+
+  @override
+  String get codex_releaseDirect => 'R2 직결';
+
+  @override
+  String get codex_scopeBook => '현재 책';
+
+  @override
+  String get codex_scopeSite => '전체 15권';
+
+  @override
+  String get codex_searchHintBook =>
+      '작가, 프롬프트, 메모 검색 (title: prompt: has:original -제외 지원)…';
+
+  @override
+  String get codex_searchHintSite => '잠금 해제된 모든 도감에서 작가와 화풍 문자열 검색…';
+
+  @override
+  String get codex_syntaxHelp => '고급 검색 문법';
+
+  @override
+  String get codex_syntaxTitle => '고급 검색 문법';
+
+  @override
+  String get codex_syntaxDesc =>
+      '클릭하여 검색창에 삽입하세요. 공백으로 AND 조합, - 접두사로 제외할 수 있습니다.';
+
+  @override
+  String get codex_randomExplore => '랜덤 탐색';
+
+  @override
+  String get codex_viewWall => '메이슨리 보기';
+
+  @override
+  String get codex_viewList => '프롬프트 목록';
+
+  @override
+  String get codex_pickArtists => '다중 선택';
+
+  @override
+  String get codex_pickArtistsDone => '선택 완료';
+
+  @override
+  String get codex_pickOnly => '선택 항목만 보기';
+
+  @override
+  String codex_pickSelected(int count) {
+    return '$count개 선택';
+  }
+
+  @override
+  String get codex_pickAddToRelay => '릴레이로 보내기';
+
+  @override
+  String get codex_filterUpdateAll => '전체 배치';
+
+  @override
+  String get codex_filterOnlyOriginal => '원본 PNG만';
+
+  @override
+  String get codex_filterOnlyChars => '캐릭터 포함';
+
+  @override
+  String get codex_filterClear => '필터 초기화';
+
+  @override
+  String codex_resultSummary(int total) {
+    return '총 $total개';
+  }
+
+  @override
+  String codex_siteSearchProgress(int loaded, int total) {
+    return '전체 도감 색인 중 $loaded/$total권…';
+  }
+
+  @override
+  String get codex_openingPreviewBanner =>
+      '빠른 미리보기를 표시 중입니다. 전체 도감을 백그라운드에서 불러오는 중…';
+
+  @override
+  String codex_loadMore(int remaining) {
+    return '더 불러오기 ($remaining개 남음)';
+  }
+
+  @override
+  String get codex_emptyTitle => '일치하는 항목이 없습니다';
+
+  @override
+  String get codex_emptyHint => '검색어를 조정하거나 경로 필터를 초기화하거나 다른 도감으로 전환해 보세요.';
+
+  @override
+  String get codex_nsfwBlockedTitle => '이 도감에는 NSFW 콘텐츠가 포함되어 있습니다';
+
+  @override
+  String get codex_nsfwBlockedHint => '왼쪽 사이드바 하단의 NSFW 스위치를 켜면 잠금이 해제됩니다.';
+
+  @override
+  String get codex_inspEmptyTitle => '항목을 선택하여 상세 정보 보기';
+
+  @override
+  String get codex_inspEmptyHint =>
+      '토큰 클릭 발췌, NAI/SD 구문 전환, Tag 릴레이 조합 및 PNG 원본 파라미터 분석을 지원합니다.';
+
+  @override
+  String get codex_viewLarge => '크게 보기';
+
+  @override
+  String get codex_showOriginal => '원본 보기';
+
+  @override
+  String get codex_showingOriginal => 'PNG 원본';
+
+  @override
+  String get codex_parseOriginal => '원본 설정 읽기';
+
+  @override
+  String get codex_parsingOriginal => '원본 분석 중…';
+
+  @override
+  String get codex_parseOriginalEmpty => '이 원본 이미지에서 NAI 메타데이터가 감지되지 않았습니다';
+
+  @override
+  String codex_specimensTitle(int count) {
+    return '동일 작가 샘플 ($count)';
+  }
+
+  @override
+  String get codex_promptTitle => '긍정 프롬프트';
+
+  @override
+  String get codex_tagZhToggle => '중국어 뜻풀이';
+
+  @override
+  String codex_tokenSelectedBar(int count) {
+    return '$count개 조각 선택됨';
+  }
+
+  @override
+  String get codex_copySelected => '선택 복사';
+
+  @override
+  String get codex_relaySelected => '릴레이로';
+
+  @override
+  String get codex_negativeTitle => '부정 프롬프트';
+
+  @override
+  String codex_charactersTitle(int count) {
+    return '캐릭터 프롬프트 ($count)';
+  }
+
+  @override
+  String get codex_noteTitle => '편집자 메모';
+
+  @override
+  String codex_usedInStringsTitle(int count) {
+    return '이 작가가 포함된 화풍 문자열 ($count)';
+  }
+
+  @override
+  String get codex_nearArtistsTitle => 'Kaloscope 3.0 유사 화풍';
+
+  @override
+  String get codex_loadingNear => '유사 작가 불러오는 중…';
+
+  @override
+  String get codex_addToRelay => '릴레이';
+
+  @override
+  String get codex_addedToRelay => 'Tag 릴레이에 추가되었습니다';
+
+  @override
+  String get codex_downloadOriginal => 'PNG 원본 다운로드';
+
+  @override
+  String get codex_downloadPreview => '이미지 다운로드';
+
+  @override
+  String codex_charCountBadge(int count) {
+    return '$count 캐릭터';
+  }
+
+  @override
+  String codex_membersCount(int count) {
+    return '$count 작가';
+  }
+
+  @override
+  String get codex_sendAppend => '현재 긍정 프롬프트에 추가';
+
+  @override
+  String get codex_sendAppendDesc =>
+      '기존 프롬프트와 캐릭터 박스를 유지하고 쉼표로 뒤에 이어 붙입니다 (작가 문자열 누적에 적합).';
+
+  @override
+  String codex_sendReplaceWithChars(int count) {
+    return '프롬프트 교체 및 캐릭터 $count개 동기화';
+  }
+
+  @override
+  String get codex_sendParamsNeedParse => '먼저 인스펙터에서 \'PNG 파라미터 분석\'을 클릭해 주세요.';
+
+  @override
+  String get codex_relayTitle => 'Tag 릴레이';
+
+  @override
+  String get codex_relayPool => '후보 풀';
+
+  @override
+  String get codex_relayPoolEmpty => '카드나 상세 패널에서 릴레이에 추가하거나 다중 선택으로 일괄 수집하세요.';
+
+  @override
+  String get codex_relayComposer => '조합 트랙';
+
+  @override
+  String get codex_relayComposerEmpty =>
+      '왼쪽 소재 칩을 클릭해 플랜에 추가하거나 다중 선택으로 한 번에 담으세요.';
+
+  @override
+  String get codex_relayPositive => '긍정';
+
+  @override
+  String get codex_relayNegative => '부정';
+
+  @override
+  String get codex_relayPlain => '일반';
+
+  @override
+  String get codex_relayDedup => '중복 제거';
+
+  @override
+  String get codex_relayClear => '비우기';
+
+  @override
+  String get codex_relayNewPlan => '새 플랜';
+
+  @override
+  String get codex_relayPlanHint => '플랜 이름…';
+
+  @override
+  String get codex_relaySaveBlock => '블록 저장';
+
+  @override
+  String codex_relaySavedBlock(String title) {
+    return '블록 라이브러리에 저장됨: $title';
+  }
+
+  @override
+  String get codex_relayAppendGen => '생성에 추가';
+
+  @override
+  String get codex_relaySendGen => '생성으로 전송';
+
+  @override
+  String get codex_relayOutputEmpty => '아직 조합된 프롬프트가 없습니다';
+
+  @override
+  String codex_relaySummary(int pool, int blocks) {
+    return '풀 $pool · 블록 $blocks';
+  }
+
+  @override
+  String get codex_favExport => 'JSON 내보내기';
+
+  @override
+  String get codex_favImport => 'JSON 가져오기';
+
+  @override
+  String get codex_favExported => '코덱스 즐겨찾기 JSON을 내보냈습니다';
+
+  @override
+  String codex_favImported(int favs, int cols) {
+    return '가져오기 완료: 즐겨찾기 $favs개, 컬렉션 $cols개 추가';
+  }
+
+  @override
+  String get codex_favImportFailed => '즐겨찾기 JSON 형식을 인식할 수 없습니다';
+
+  @override
+  String get codex_clearRecent => '최근 기록 비우기';
+
+  @override
+  String get codex_aboutCredit =>
+      '도감 데이터는 커뮤니티(novelai.quicktagcloud.com)에서 유지 관리하며, 런처에서 바로 조합·생성할 수 있도록 네이티브로 연동했습니다.';
+
+  @override
+  String get codex_aboutLinks => '관련 링크';
+
+  @override
+  String get codex_aboutTips => '사용 팁';
+
+  @override
+  String get codex_aboutCredits => '크레딧';
+
+  @override
+  String get codex_syntaxLabel => '구문';
+
+  @override
+  String get codex_clearDir => '분류 해제';
+
+  @override
+  String get codex_promptTip => '팁: 원하는 태그를 클릭해 부분 복사하거나 릴레이로 보낼 수 있습니다';
+
+  @override
+  String get codex_tagZhShort => '번역';
+
+  @override
+  String get codex_noOriginalShort => '원본 PNG 없음';
+
+  @override
+  String get codex_parsedOriginalShort => '읽음';
+
+  @override
+  String get codex_bookHasOriginal => '원본 있음';
+
+  @override
+  String get codex_bookPartialOriginal => '일부 원본';
+
+  @override
+  String get codex_bookNoOriginal => '원본 없음';
+
+  @override
+  String get codex_relayPoolHint => '클릭해 추가';
+
+  @override
+  String get codex_relayOutputTitle => '출력 미리보기';
+
+  @override
+  String get codex_relayNegShort => '부';
+
+  @override
+  String get codex_cardSizeSmall => '소';
+
+  @override
+  String get codex_cardSizeMedium => '중';
+
+  @override
+  String get codex_cardSizeLarge => '대';
+
+  @override
+  String get codex_siteSearchHint =>
+      '전체 검색은 로컬 캐시된 법전을 병렬 검색하며 NSFW가 꺼져 있으면 성인 법전을 건너뜁니다.';
+
+  @override
+  String codex_siteVolumeRow(String volume, int count) {
+    return '$volume ($count권)';
+  }
+
+  @override
+  String get codex_typeSingleArtist => '작가';
+
+  @override
+  String get codex_typeStyleString => '화풍 스트링';
+
+  @override
+  String get codex_typeCodex => '법전 항목';
+
+  @override
+  String get codex_typeComposition => '구도 항목';
+
+  @override
+  String get codex_typePack => '팩 작품';
+
+  @override
+  String codex_styleBannerCount(int count) {
+    return '$count명 작가';
+  }
+
+  @override
+  String get codex_sendAppendShort => '작가 추가';
+
+  @override
+  String get codex_sendQuickShort => '보내기';
+
+  @override
+  String get codex_downloadShort => '저장';
+
+  @override
+  String get codex_downloadOrigShort => '원본 저장';
+
+  @override
+  String get codex_repArtistBadge => '대표 작가';
+
+  @override
+  String get codex_styleLabel => '화풍';
+
+  @override
+  String get codex_statPosts => '작품 수';
+
+  @override
+  String get codex_statPostsSub => 'Danbooru 작품 수';
+
+  @override
+  String get codex_statWeight => '자주 쓰는 가중치';
+
+  @override
+  String codex_statWeightSub(int count) {
+    return '$count개 화풍 조합의 중앙값';
+  }
+
+  @override
+  String get codex_statWeightNone => '화풍 조합에 미수록';
+
+  @override
+  String get codex_rankTitle => 'NAI v5 재현도';
+
+  @override
+  String get codex_rankLike => '닮음';
+
+  @override
+  String get codex_rankClose => '유사';
+
+  @override
+  String get codex_rankUncertain => '불확실';
+
+  @override
+  String get codex_rankUnrated => '미평가';
+
+  @override
+  String get codex_rankBasisExact => '작가 식별 모델이 이 v5 예시에서 가장 먼저 떠올린 작가입니다.';
+
+  @override
+  String codex_rankBasisRanked(String rank, String seenAs) {
+    return '이 v5 예시에서 $rank위로 판정되었으며 1순위는 $seenAs입니다.';
+  }
+
+  @override
+  String get codex_rankCaveat => 'v5가 이 화풍을 학습하지 않았거나 식별 모델이 모르는 작가일 수 있습니다.';
+
+  @override
+  String get codex_rankUnratedSub => '평가용 예시 이미지가 없습니다';
+
+  @override
+  String codex_rankViewSample(String source) {
+    return '평가용 예시 보기 ($source)';
+  }
+
+  @override
+  String get codex_rankViewSamplePlain => '평가용 예시 보기';
+
+  @override
+  String codex_expandAllCount(int count) {
+    return '전체 보기 ($count)';
+  }
 }

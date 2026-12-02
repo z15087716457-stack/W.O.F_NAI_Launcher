@@ -1704,7 +1704,6 @@
   "shortcut_settings_reset_all_title": "重置所有快捷键",
   "shortcut_settings_reset_all_confirm": "确定要将所有快捷键重置为默认设置吗？此操作不可撤销。",
   "shortcut_settings_reset_to_default": "重置为默认",
-  "toast_previewUpdated": "预览图已更新",
   "toast_styleReferenceLimit": "风格参考已达上限 ({max} 张)",
   "@toast_styleReferenceLimit": {
     "placeholders": {
@@ -1769,7 +1768,6 @@
       "error": {}
     }
   },
-  "toast_savePreviewFailed": "保存预览图失败",
   "common_expand": "展开",
   "common_collapse": "收起",
   "detail_parsingMetadata": "正在解析元数据...",
@@ -2272,17 +2270,6 @@
   "styleExplore_adoptBlockEmpty": "所选候选没有可保存的画师串或正向提示词",
   "promptBlockPicker_title": "选择块",
   "promptBlockLibrary_saveToLibrary": "保存到块库",
-  "promptBlockLibrary_droppedImage": "拖入图片",
-  "promptBlockLibrary_createBlockFromImage": "创建新块",
-  "promptBlockLibrary_createBlockFromImageSubtitle": "从图片创建新块",
-  "promptBlockLibrary_promptExtracted": "提示词已提取: \"{prompt}\"",
-  "@promptBlockLibrary_promptExtracted": {
-    "placeholders": {
-      "prompt": {}
-    }
-  },
-  "promptBlockLibrary_updateExistingThumbnail": "更新现有块预览图",
-  "promptBlockLibrary_updateExistingThumbnailSubtitle": "选择块并替换其预览图",
   "subscriptionExpiresOn": "到期 {date}",
   "@subscriptionExpiresOn": {
     "placeholders": {
@@ -6295,6 +6282,23 @@
   "blocks_plainText": "纯文本",
   "blocks_plainTextHint": "原样保存这段文字，不拆成项",
   "blocks_atomHint": "输入后按 Enter 或逗号成为一项；粘贴一段会自动拆分",
+  "blocks_selectedAtomsN": "已选 {count} 项",
+  "@blocks_selectedAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_deleteAtomsN": "删除 {count} 项",
+  "@blocks_deleteAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_exitAtomSelection": "退出多选",
   "blocks_existingTags": "已有标签",
   "blocks_newTag": "新标签",
   "blocks_paramsNotAuto": "插入时不自动应用",
@@ -11261,5 +11265,339 @@
     }
   },
   "gen_turboBlockedByPrecise": "精准参考仅支持通常模式（V5 Full），移除或停用精准参考后才能开启 Turbo",
-  "gen_turboSwitchedOffForPrecise": "精准参考需要通常模式，已自动切回 V5 Full"
+  "gen_turboSwitchedOffForPrecise": "精准参考需要通常模式，已自动切回 V5 Full",
+  "codex_sourceName": "法典图鉴",
+  "codex_sourceSubtitle": "QuickTagCloud 社区法典",
+  "codex_capBooks": "15 本法典",
+  "codex_capStyleRank": "V5 画风聚类",
+  "codex_capRelay": "Tag 中转站",
+  "codex_capOriginalPng": "PNG 原图解析",
+  "codex_modeBrowse": "浏览法典",
+  "codex_modeSiteSearch": "全站检索",
+  "codex_modeFavorites": "法典收藏",
+  "codex_modeRecent": "最近浏览",
+  "codex_volAll": "全部",
+  "codex_volCodex": "法典",
+  "codex_volString": "画风",
+  "codex_volComposition": "构图",
+  "codex_volPack": "图包",
+  "codex_switchBook": "换书",
+  "codex_bookModalTitle": "选择法典书目",
+  "codex_bookSearchHint": "筛选书名、作者或模型…",
+  "codex_bookEntries": "{count} 条",
+  "codex_bookLockedNsfw": "需开启 NSFW",
+  "codex_bookUnlockNsfw": "开启 NSFW 并解锁",
+  "codex_bookLoaded": "已缓存",
+  "codex_sectionDirectory": "目录分类",
+  "codex_allEntries": "全部条目",
+  "codex_divStyle": "按画风",
+  "codex_divPost": "按热度",
+  "codex_divSource": "按来源",
+  "codex_postBandTop": "顶流 ≥2000",
+  "codex_postBandHot": "高人气 1000–1999",
+  "codex_postBandWarm": "热门 500–999",
+  "codex_postBandMid": "中等 200–499",
+  "codex_postBandNiche": "小众 50–199",
+  "codex_postBandRare": "冷门 <50",
+  "codex_gateSection": "分级显示",
+  "codex_gateNsfw": "显示 NSFW 内容",
+  "codex_gateR18g": "显示 R18G 重口",
+  "codex_aboutSite": "关于法典图鉴",
+  "codex_openOriginalSite": "访问原站",
+  "codex_releaseCached": "离线缓存",
+  "codex_releaseProxy": "镜像线路",
+  "codex_releaseDirect": "R2 直连",
+  "codex_scopeBook": "本书",
+  "codex_scopeSite": "全站 15 本",
+  "codex_searchHintBook": "搜画师、Prompt、备注，支持 title: prompt: has:original -排除…",
+  "codex_searchHintSite": "跨全部已解锁法典检索画师与画风串…",
+  "codex_syntaxHelp": "高级搜索语法",
+  "codex_syntaxTitle": "高级检索语法",
+  "codex_syntaxDesc": "点击下方标签即可插入搜索框，支持空格组合 AND 与 -词 排除。",
+  "codex_randomExplore": "随机漫游",
+  "codex_viewWall": "瀑布流视图",
+  "codex_viewList": "Prompt 速览",
+  "codex_pickArtists": "多选",
+  "codex_pickArtistsDone": "完成多选",
+  "codex_pickOnly": "只看所选",
+  "codex_pickSelected": "已选 {count} 项",
+  "codex_pickAddToRelay": "送入中转站",
+  "codex_filterUpdateAll": "全部批次",
+  "codex_filterOnlyOriginal": "仅看有原图",
+  "codex_filterOnlyChars": "含角色词",
+  "codex_filterClear": "重置筛选",
+  "codex_resultSummary": "共 {total} 条",
+  "codex_siteSearchProgress": "全站索引中 {loaded}/{total} 本…",
+  "codex_openingPreviewBanner": "先展示快速预览，完整法典正在后台解析…",
+  "codex_loadMore": "加载更多（剩余 {remaining} 条）",
+  "codex_emptyTitle": "当前条件下没有匹配词条",
+  "codex_emptyHint": "可以调整搜索词、清空路径或切换其他法典。",
+  "codex_nsfwBlockedTitle": "当前法典或条目包含 NSFW 内容",
+  "codex_nsfwBlockedHint": "在左栏底部开启「NSFW」开关即可解锁浏览。",
+  "codex_inspEmptyTitle": "选择任意词条查看详情",
+  "codex_inspEmptyHint": "支持点击单个词条片段摘取、NAI/SD 语法切换、中转站拼串与 PNG 原图参数解析。",
+  "codex_viewLarge": "查看大图",
+  "codex_showOriginal": "切原图",
+  "codex_showingOriginal": "PNG 原图",
+  "codex_parseOriginal": "读原图参数",
+  "codex_parsingOriginal": "正在解析原图…",
+  "codex_parseOriginalEmpty": "此原图未检测到 NAI 参数",
+  "codex_specimensTitle": "同画师多套样本（{count}）",
+  "codex_promptTitle": "正向提示词",
+  "codex_tagZhToggle": "中文释义",
+  "codex_tokenSelectedBar": "已选 {count} 个片段",
+  "codex_copySelected": "复制已选",
+  "codex_relaySelected": "送入中转站",
+  "codex_negativeTitle": "负面提示词",
+  "codex_charactersTitle": "角色提示词（{count}）",
+  "codex_noteTitle": "编者备注",
+  "codex_usedInStringsTitle": "用过 TA 的画风串（{count}）",
+  "codex_nearArtistsTitle": "Kaloscope 3.0 相似画风",
+  "codex_loadingNear": "正在加载相似画师…",
+  "codex_addToRelay": "中转站",
+  "codex_addedToRelay": "已加入 Tag 中转站",
+  "codex_downloadOriginal": "下载 PNG 原图",
+  "codex_downloadPreview": "下载当前图片",
+  "codex_charCountBadge": "{count} 角色",
+  "codex_membersCount": "{count} 画师",
+  "codex_sendAppend": "追加到当前正向",
+  "codex_sendAppendDesc": "保留现有提示词与角色框，用逗号拼接在末尾（适合画师串 / 拼串累加）。",
+  "codex_sendReplaceWithChars": "替换提示词并同步 {count} 个角色框",
+  "codex_sendParamsNeedParse": "请先在检查器点击「解析 PNG 参数」后再复用。",
+  "codex_relayTitle": "Tag 中转站",
+  "codex_relayPool": "候词池",
+  "codex_relayPoolEmpty": "在卡片或检查器点「中转站」，或用「多选」批量收集词条。",
+  "codex_relayComposer": "拼串轨道",
+  "codex_relayComposerEmpty": "从左侧素材芯片点击加入当前方案，或打开「多选」批量勾选。",
+  "codex_relayPositive": "正向",
+  "codex_relayNegative": "负面",
+  "codex_relayPlain": "纯词",
+  "codex_relayDedup": "去重",
+  "codex_relayClear": "清空",
+  "codex_relayNewPlan": "新建方案",
+  "codex_relayPlanHint": "方案名称…",
+  "codex_relaySaveBlock": "存积木",
+  "codex_relaySavedBlock": "已保存到提示词块库：{title}",
+  "codex_relayAppendGen": "追加到生图",
+  "codex_relaySendGen": "发送到生图",
+  "codex_relayOutputEmpty": "尚未拼接任何提示词",
+  "codex_relaySummary": "池 {pool} · 块 {blocks}",
+  "codex_favExport": "导出 JSON",
+  "codex_favImport": "导入 JSON",
+  "codex_favExported": "已导出法典收藏 JSON",
+  "codex_favImported": "导入完成：新增 {favs} 条收藏、{cols} 个合集",
+  "codex_favImportFailed": "无法识别收藏 JSON 格式",
+  "codex_clearRecent": "清空浏览记录",
+  "codex_aboutCredit": "数据与图鉴内容由社区朋友维护（novelai.quicktagcloud.com），启动器内置原生适配以便直接拼串与生图。",
+  "codex_aboutLinks": "相关链接",
+  "codex_aboutTips": "使用小贴士",
+  "codex_aboutCredits": "致谢",
+  "@codex_bookEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_pickSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_resultSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_siteSearchProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_loadMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_specimensTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_tokenSelectedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charactersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_usedInStringsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_sendReplaceWithChars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_relaySavedBlock": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@codex_relaySummary": {
+    "placeholders": {
+      "pool": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_favImported": {
+    "placeholders": {
+      "favs": {
+        "type": "int"
+      },
+      "cols": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_syntaxLabel": "语法",
+  "codex_clearDir": "清除目录",
+  "codex_promptTip": "提示：点选任意词条可局部复制或只把该段送入中转站",
+  "codex_tagZhShort": "译",
+  "codex_noOriginalShort": "该来源无原图",
+  "codex_parsedOriginalShort": "已读参数",
+  "codex_bookHasOriginal": "有原图",
+  "codex_bookPartialOriginal": "部分原图",
+  "codex_bookNoOriginal": "无原图",
+  "codex_relayPoolHint": "点一下加入方案",
+  "codex_relayOutputTitle": "输出预览",
+  "codex_relayNegShort": "负",
+  "codex_cardSizeSmall": "小",
+  "codex_cardSizeMedium": "中",
+  "codex_cardSizeLarge": "大",
+  "codex_siteSearchHint": "全站检索按已缓存版本本地并发搜索；关闭 NSFW 时自动跳过成人法典。",
+  "codex_siteVolumeRow": "{volume}（{count} 本）",
+  "@codex_siteVolumeRow": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_typeSingleArtist": "单画师",
+  "codex_typeStyleString": "画风串",
+  "codex_typeCodex": "法典词条",
+  "codex_typeComposition": "构图词条",
+  "codex_typePack": "图包作品",
+  "codex_styleBannerCount": "{count} 位画师",
+  "@codex_styleBannerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendAppendShort": "追加画师",
+  "codex_sendQuickShort": "发送",
+  "codex_downloadShort": "下载",
+  "codex_downloadOrigShort": "下原图",
+  "codex_repArtistBadge": "代表画师",
+  "codex_styleLabel": "画风",
+  "codex_statPosts": "post 数",
+  "codex_statPostsSub": "Danbooru 作品数",
+  "codex_statWeight": "常用权重",
+  "codex_statWeightSub": "{count} 条画风串的中位数",
+  "@codex_statWeightSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_statWeightNone": "没出现在画风串里",
+  "codex_rankTitle": "NAI v5 画得像吗",
+  "codex_rankLike": "像",
+  "codex_rankClose": "接近",
+  "codex_rankUncertain": "不确定",
+  "codex_rankUnrated": "未评估",
+  "codex_rankBasisExact": "画师识别模型看这张 v5 例图，第一个想到的就是这位画师。",
+  "codex_rankBasisRanked": "画师识别模型看这张 v5 例图，把这位画师排在第 {rank} 名，最先想到的是 {seenAs}。",
+  "@codex_rankBasisRanked": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "seenAs": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankCaveat": "可能是 v5 没学会这位的画风，也可能是识别模型不认识这位。",
+  "codex_rankUnratedSub": "这位画师还没有可展示的评估例图",
+  "codex_rankViewSample": "看评估用的例图（{source}）",
+  "@codex_rankViewSample": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankViewSamplePlain": "看评估用的例图",
+  "codex_expandAllCount": "展开全部（{count}）",
+  "@codex_expandAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

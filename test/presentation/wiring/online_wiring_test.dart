@@ -424,6 +424,25 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'remembers the last selected source across launches and promotes it first in the switcher',
+    (tester) async {
+      await _pump(tester);
+      expect(_data(tester).source, OnlineSource.aiTag);
+      _actions(tester).onSourceChanged(OnlineSource.danbooru);
+      await tester.pumpAndSettle();
+      expect(_data(tester).source, OnlineSource.danbooru);
+      expect(_data(tester).sources.first.source, OnlineSource.danbooru);
+
+      // Re-mount a fresh OnlineWiring (simulating app restart with persisted SharedPreferences)
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await _pump(tester);
+      expect(_data(tester).source, OnlineSource.danbooru);
+      expect(_data(tester).sources.first.source, OnlineSource.danbooru);
+    },
+  );
 }
 
 OnlineActions _actions(WidgetTester tester) =>

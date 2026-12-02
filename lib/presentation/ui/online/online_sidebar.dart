@@ -54,8 +54,8 @@ class _OnlineSidebarState extends State<OnlineSidebar> {
       anchor: _pop == _SidePop.none ? null : _anchor,
       onDismiss: _close,
       builder: (context) => _pop == _SidePop.source
-          ? _SourcePopover(onClose: _close)
-          : const _BlacklistPopover(),
+          ? OnlineSourcePopover(onClose: _close)
+          : const OnlineBlacklistPopover(),
       child: Container(
         key: const Key('online-sidebar'),
         width: 240,
@@ -92,7 +92,7 @@ class _OnlineSidebarState extends State<OnlineSidebar> {
               ),
             ),
             Builder(
-              builder: (context) => _SourceCard(
+              builder: (context) => OnlineSourceCard(
                 status: status,
                 onTap: () => _open(
                   _SidePop.source,
@@ -314,10 +314,16 @@ class _OnlineSidebarState extends State<OnlineSidebar> {
   }
 }
 
-class _SourceCard extends StatelessWidget {
-  const _SourceCard({required this.status, required this.onTap});
+class OnlineSourceCard extends StatelessWidget {
+  const OnlineSourceCard({
+    super.key,
+    required this.status,
+    required this.onTap,
+    this.subtitleOverride,
+  });
   final OnlineSourceStatus status;
   final VoidCallback onTap;
+  final String? subtitleOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -345,7 +351,7 @@ class _SourceCard extends StatelessWidget {
                     SizedBox(
                       height: 19.6,
                       child: Text(
-                        OnlineFormat.sourceName(status.source),
+                        OnlineFormat.sourceLabel(context, status.source),
                         style: UiText.sans(
                           13.5,
                           weight: FontWeight.w700,
@@ -356,7 +362,7 @@ class _SourceCard extends StatelessWidget {
                     SizedBox(
                       height: 16.65,
                       child: Text(
-                        sourceSubtitle(context, status),
+                        subtitleOverride ?? sourceSubtitle(context, status),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(11.5, color: c.muted),
@@ -374,9 +380,12 @@ class _SourceCard extends StatelessWidget {
   }
 }
 
-/// 来源卡副标题：AI TAG / Safebooru 固定说明；Danbooru 写账号；Gelbooru 写 Key 状态。
+/// 来源卡副标题：法典图鉴 / AI TAG / Safebooru 固定说明；Danbooru 写账号；Gelbooru 写 Key 状态。
 String sourceSubtitle(BuildContext context, OnlineSourceStatus s) {
   final l10n = context.l10n;
+  if (s.source == OnlineSource.codexAtlas) {
+    return l10n.codex_sourceSubtitle;
+  }
   return switch (s.account) {
     OnlineAccountState.signedIn => l10n.online_srcSubSignedIn(
       s.accountName ?? '',
@@ -647,8 +656,8 @@ class _NameFieldState extends State<_NameField> {
 }
 
 /// “换来源”浮层：330 宽，每行写清这个来源能做什么和账号状态。
-class _SourcePopover extends StatelessWidget {
-  const _SourcePopover({required this.onClose});
+class OnlineSourcePopover extends StatelessWidget {
+  const OnlineSourcePopover({super.key, required this.onClose});
   final VoidCallback onClose;
 
   @override
@@ -694,7 +703,7 @@ class _SourcePopover extends StatelessWidget {
                             spacing: 6,
                             children: [
                               Text(
-                                OnlineFormat.sourceName(s.source),
+                                OnlineFormat.sourceLabel(context, s.source),
                                 style: UiText.sans(
                                   13,
                                   weight: FontWeight.w700,
@@ -766,6 +775,15 @@ class _SourcePopover extends StatelessWidget {
 
   static List<String> _caps(BuildContext context, OnlineSourceStatus s) {
     final l10n = context.l10n;
+    if (s.source == OnlineSource.codexAtlas) {
+      return [
+        l10n.codex_capBooks,
+        l10n.codex_capStyleRank,
+        l10n.codex_capRelay,
+        l10n.codex_capOriginalPng,
+        l10n.online_capLocalFav,
+      ];
+    }
     return [
       s.promptQuery ? l10n.online_capPromptSearch : l10n.online_capTagSearch,
       if (s.ranking)
@@ -785,14 +803,14 @@ class _SourcePopover extends StatelessWidget {
 }
 
 /// 黑名单浮层：360 宽。加 / 删标签；登录 Danbooru 时有账号黑名单同步开关。
-class _BlacklistPopover extends StatefulWidget {
-  const _BlacklistPopover();
+class OnlineBlacklistPopover extends StatefulWidget {
+  const OnlineBlacklistPopover({super.key});
 
   @override
-  State<_BlacklistPopover> createState() => _BlacklistPopoverState();
+  State<OnlineBlacklistPopover> createState() => _OnlineBlacklistPopoverState();
 }
 
-class _BlacklistPopoverState extends State<_BlacklistPopover> {
+class _OnlineBlacklistPopoverState extends State<OnlineBlacklistPopover> {
   final _ctrl = TextEditingController();
 
   @override

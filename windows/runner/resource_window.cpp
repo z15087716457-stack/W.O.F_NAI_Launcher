@@ -204,7 +204,8 @@ LRESULT CALLBACK ResourceProc(HWND hwnd, UINT message, WPARAM wparam,
   return DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
-void Configure(HWND hwnd, const Map& args) {
+void Configure(ResourceWindowGroup::Window& window, const Map& args) {
+  const HWND hwnd = window.hwnd;
   const auto title_it = args.find(Value("title"));
   if (title_it != args.end()) {
     if (const auto* title = std::get_if<std::string>(&title_it->second)) {
@@ -236,8 +237,7 @@ void Configure(HWND hwnd, const Map& args) {
   const auto top_it = args.find(Value("alwaysOnTop"));
   if (top_it != args.end()) {
     const auto* enabled = std::get_if<bool>(&top_it->second);
-    if (enabled) SetWindowPos(hwnd, *enabled ? HWND_TOPMOST : HWND_NOTOPMOST,
-      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (enabled) host->group.SetAlwaysOnTop(window, *enabled);
   }
 }
 
@@ -253,6 +253,14 @@ void RegisterResourceWindowHost(flutter::FlutterEngine* engine, HWND owner,
   host->channel->SetMethodCallHandler([](const auto& call, auto result) {
     if (call.method_name() == "closeAll") {
       host->group.CloseAll();
+      result->Success();
+    } else if (call.method_name() == "setImageImportActive") {
+      const auto* active = std::get_if<bool>(call.arguments());
+      if (!active) {
+        result->Error("invalid_arguments", "Expected a boolean.");
+        return;
+      }
+      host->group.SetImageImportActive(*active);
       result->Success();
     } else if (call.method_name() == "toggle") {
       const auto* args = std::get_if<Map>(call.arguments());
@@ -317,7 +325,7 @@ void RegisterResourceWindowPlugins(flutter::FlutterViewController* controller,
           host->group.windows[*key] = {hwnd};
         }
       }
-      Configure(hwnd, values);
+      Configure(host->group.windows.at(state->id), values);
       Changed();
       result->Success();
     } else if (call.method_name() == "setDragRegion") {
@@ -370,8 +378,7 @@ void RegisterResourceWindowPlugins(flutter::FlutterViewController* controller,
         result->Error("invalid_arguments", "Expected a boolean.");
         return;
       }
-      if (!SetWindowPos(hwnd, *enabled ? HWND_TOPMOST : HWND_NOTOPMOST,
-                        0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)) {
+      if (!host->group.SetAlwaysOnTop(host->group.windows.at(state->id), *enabled)) {
         result->Error("window_operation_failed", "SetWindowPos failed.");
         return;
       }

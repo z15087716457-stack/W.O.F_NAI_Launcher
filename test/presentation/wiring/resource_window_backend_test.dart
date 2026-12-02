@@ -24,8 +24,10 @@ import 'package:nai_launcher/presentation/wiring/refs_generation_target.dart';
 import 'package:nai_launcher/presentation/wiring/floating_resource_drag.dart';
 import 'package:nai_launcher/presentation/wiring/image_viewer_session.dart';
 import 'package:nai_launcher/presentation/wiring/image_viewer_gallery.dart';
+import 'package:nai_launcher/presentation/wiring/image_viewer_generation_target.dart';
 import 'package:nai_launcher/presentation/ui/viewer/viewer_contract.dart';
 import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_prompt_translation.dart';
+import 'package:nai_launcher/presentation/widgets/common/precise_reference_type_dialog.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
@@ -33,6 +35,7 @@ import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
 import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
 import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:nai_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
+import 'package:nai_launcher/presentation/widgets/drop/image_destination_dialog.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/services/image_clipboard_service.dart';
 import 'package:nai_launcher/core/services/resource_window_host.dart';
@@ -92,6 +95,16 @@ class MutableParams extends Params {
 }
 
 class Thumbnails extends Mock implements ThumbnailCacheService {}
+
+class ImportTarget extends ImageViewerGenerationTarget {
+  ImportTarget(super.ref);
+
+  @override
+  Future<void> Function(FutureOr<void> Function()) capture({
+    required bool Function() alive,
+  }) =>
+      (write) async => await write();
+}
 
 class LoadingShortcuts extends ShortcutConfigNotifier {
   final loaded = Completer<ShortcutConfig>();
@@ -438,6 +451,7 @@ void main() {
         ),
         thumbnailCacheServiceProvider.overrideWithValue(thumbnails),
         imageViewerGalleryProvider.overrideWith(ViewerGallery.new),
+        imageViewerGenerationTargetProvider.overrideWith(ImportTarget.new),
         detailPromptTranslatorProvider.overrideWithValue(
           (document, session) async => document.copyWith(text: 'translated'),
         ),
@@ -839,6 +853,87 @@ void main() {
       expect(container.read(resourceMainActionsProvider).perform, isNull);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
+    },
+  );
+
+  testWidgets(
+    'image import yields resource pins until the last dialog is dismissed',
+    (tester) async {
+      final pixels = img.encodePng(img.Image(width: 16, height: 16));
+      await tester.runAsync(() => cover.writeAsBytes(pixels));
+      gallery = Gallery([
+        LocalImageRecord(
+          path: cover.path,
+          size: pixels.length,
+          modifiedAt: DateTime(2026),
+        ),
+      ]);
+      const manager = MethodChannel('window_manager');
+      const native = MethodChannel('com.nailauncher/resource_window_native');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final pinCalls = <(String, Object?)>[];
+      messenger.setMockMethodCallHandler(
+        manager,
+        (call) async => call.method == 'isMinimized' ? false : null,
+      );
+      messenger.setMockMethodCallHandler(native, (call) async {
+        pinCalls.add((call.method, call.arguments));
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(manager, null);
+        messenger.setMockMethodCallHandler(native, null);
+      });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+            builder: (_, child) => ResourceWindowBridge(child: child!),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final destination = find.byType(ImageDestinationDialog);
+      for (final chooseReference in [false, true]) {
+        pinCalls.clear();
+        final sending = backend.action(
+          FloatingResourceKind.gallery,
+          cover.path,
+          'reuse',
+        );
+        for (var i = 0; i < 200 && destination.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(destination, findsOneWidget);
+        expect(pinCalls, [('setImageImportActive', true)]);
+        Navigator.of(tester.element(destination)).pop(
+          chooseReference
+              ? const ImageDestinationResult(
+                  ImageDestination.characterReference,
+                )
+              : null,
+        );
+        await tester.pumpAndSettle();
+        if (chooseReference) {
+          final type = find.byType(PreciseReferenceTypeDialog);
+          expect(type, findsOneWidget);
+          expect(pinCalls, [('setImageImportActive', true)]);
+          Navigator.of(tester.element(type)).pop();
+          await tester.pumpAndSettle();
+        }
+        await sending;
+        expect(pinCalls, [
+          ('setImageImportActive', true),
+          ('setImageImportActive', false),
+        ]);
+      }
     },
   );
 

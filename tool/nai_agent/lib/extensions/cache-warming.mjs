@@ -30,7 +30,7 @@ export class StudioCacheWarming {
 
   attach(session) {
     this.session = session;
-    // Pi 1.5.2's public mode setter only reconciles an existing warmer. Keep
+    // Pi's public mode setter only reconciles an existing warmer. Keep
     // this compatibility bridge here: reuse Pi's request validity, replay
     // checks, timers and safety limits when enabling an off-started run.
     const warmer = session._cacheWarmer;

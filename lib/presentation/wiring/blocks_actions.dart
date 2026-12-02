@@ -35,6 +35,7 @@ import 'blocks_library_backend.dart';
 import 'blocks_mapping.dart';
 import 'blocks_platform.dart';
 import 'blocks_preferences.dart';
+import 'block_thumbnail_drop_region.dart';
 
 const blocksParamCatalog = BlockParamCatalog(
   models: ImageModels.modelDisplayNames,
@@ -326,6 +327,7 @@ class BlocksActions {
                 pickedTokens.addAll(picked.map((image) => image.token));
                 return picked;
               },
+              wrapThumbnailDrop: BlockThumbnailDropRegion.new,
               onCaptureParams: captureParams,
             ),
           ),

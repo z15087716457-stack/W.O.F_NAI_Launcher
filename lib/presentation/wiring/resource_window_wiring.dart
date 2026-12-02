@@ -381,11 +381,23 @@ class _ResourceWindowBridgeState extends ConsumerState<ResourceWindowBridge> {
         }
         final metadata = await resolveLocalGalleryMetadata(record);
         if (!mounted || !actionContext.mounted) return;
-        await ImageViewerActionHost(actionContext, ref, alive).perform(
-          LocalImageDetailData(record),
-          viewerAction ?? (throw ArgumentError.value(action)),
-          metadata,
-        );
+        Future<void> performImageAction() async {
+          await ImageViewerActionHost(actionContext, ref, alive).perform(
+            LocalImageDetailData(record),
+            viewerAction ?? (throw ArgumentError.value(action)),
+            metadata,
+          );
+        }
+
+        if ((viewerAction == ViewerAction.reuse ||
+                viewerAction == ViewerAction.preciseRef) &&
+            ref.read(nativeResourceWindowsProvider)) {
+          await ref
+              .read(resourceWindowServiceProvider)
+              .duringImageImport(performImageAction);
+        } else {
+          await performImageAction();
+        }
       }
     } else if (kind == FloatingResourceKind.blocks) {
       final actions = BlocksActions(ref, actionContext, alive);

@@ -3,9 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:nai_launcher/core/constants/app_version.dart';
+import 'package:nai_launcher/core/services/update_check_service.dart';
 import 'package:nai_launcher/data/models/version/version_info.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/update_provider.dart';
@@ -13,12 +16,19 @@ import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_fixture.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_kit.dart';
+import 'package:nai_launcher/presentation/ui/settings/settings_page.dart';
+import 'package:nai_launcher/presentation/widgets/common/update_check_dialog.dart';
 import 'package:nai_launcher/presentation/wiring/settings/settings_system.dart';
 
+import '../../../helpers/app_logger_test_isolation.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 import 'settings_test_harness.dart';
 
+class _UpdateCheck extends Mock implements UpdateCheckService {}
+
 void main() {
+  setUpAll(AppLoggerTestIsolation.setUp);
+  tearDownAll(AppLoggerTestIsolation.tearDown);
   setUpAll(() async {
     await loadStudioCaptureFonts();
     PackageInfo.setMockInitialValues(
@@ -50,6 +60,96 @@ void main() {
     }
     expect(const SettingsAboutData().update, SettingsUpdateState.unchecked);
   });
+
+  for (final result in [
+    UpdateStatus.upToDate,
+    UpdateStatus.available,
+    UpdateStatus.error,
+  ]) {
+    testWidgets('manual check shows the expected feedback for $result', (
+      t,
+    ) async {
+      final check = _UpdateCheck();
+      final fixture = SettingsFixture.view(page: SettingsPageId.about);
+      DateTime? checkedAt;
+      when(check.clearReminder).thenAnswer((_) async {});
+      when(() => check.hasKnownUpdate).thenReturn(false);
+      when(check.getLastCheckTime).thenAnswer((_) async => checkedAt);
+      when(() => check.checkForUpdates(ignoreSkipped: true)).thenAnswer((
+        _,
+      ) async {
+        if (result == UpdateStatus.error) {
+          throw StateError('fixture check failed');
+        }
+        checkedAt = fixture.now.subtract(const Duration(minutes: 2));
+        return result == UpdateStatus.available
+            ? const VersionInfo(version: '99.0.0', isNewer: true)
+            : null;
+      });
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1200, 850);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            updateCheckServiceReadyProvider.overrideWith((_) async => check),
+            updateCheckServiceProvider.overrideWithValue(check),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  final status = ref.watch(updateStateProvider);
+                  final time = ref.watch(settingsUpdateCheckedAtProvider);
+                  return SettingsPage(
+                    data: _aboutView(
+                      fixture,
+                      settingsAboutData(status, time.asData?.value),
+                    ),
+                    actions: SettingsActions(
+                      onCheckUpdate: SettingsSystemActions(
+                        context,
+                        ref,
+                      ).checkUpdate,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final button = find.byKey(const Key('about-check-update'));
+      await t.tap(button);
+      await t.pumpAndSettle();
+      verify(() => check.checkForUpdates(ignoreSkipped: true)).called(1);
+      final dialog = find.byType(UpdateCheckDialog);
+      final l = AppLocalizations.of(t.element(find.byType(Scaffold)))!;
+      switch (result) {
+        case UpdateStatus.upToDate:
+          expect(dialog, findsNothing);
+          expect(button, findsNothing);
+          expect(find.text(l.set_abLatest), findsOneWidget);
+          expect(
+            find.text(l.set_abChecked(l.set_minutesAgo('2'))),
+            findsOneWidget,
+          );
+        case UpdateStatus.available:
+          expect(dialog, findsOneWidget);
+          expect(find.text(l.goToDownload), findsOneWidget);
+        case UpdateStatus.error:
+          expect(dialog, findsOneWidget);
+          expect(find.text(l.common_retry), findsOneWidget);
+        default:
+          fail('unexpected fixture status $result');
+      }
+    });
+  }
 
   testWidgets('about shows changes without release-page Markdown or metadata', (
     t,
@@ -189,7 +289,19 @@ void main() {
 }
 
 SettingsViewData _data(UpdateStatus status, {VersionInfo? versionInfo}) {
-  final d = SettingsFixture.view(page: SettingsPageId.about);
+  final fixture = SettingsFixture.view(page: SettingsPageId.about);
+  return _aboutView(
+    fixture,
+    settingsAboutData(
+      UpdateState(status: status, versionInfo: versionInfo),
+      status == UpdateStatus.upToDate
+          ? fixture.now.subtract(const Duration(minutes: 2))
+          : null,
+    ),
+  );
+}
+
+SettingsViewData _aboutView(SettingsViewData d, SettingsAboutData about) {
   return SettingsViewData(
     page: d.page,
     values: d.values,
@@ -210,11 +322,6 @@ SettingsViewData _data(UpdateStatus status, {VersionInfo? versionInfo}) {
     network: d.network,
     privacy: d.privacy,
     backup: d.backup,
-    about: settingsAboutData(
-      UpdateState(status: status, versionInfo: versionInfo),
-      status == UpdateStatus.upToDate
-          ? d.now.subtract(const Duration(minutes: 2))
-          : null,
-    ),
+    about: about,
   );
 }

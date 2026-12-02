@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:collection/collection.dart';
 
@@ -92,6 +93,11 @@ class BlocksLibraryBackend {
           String? path = thumb.path;
           if (thumb.pickToken case final token?) {
             path = await ref.read(blocksPlatformProvider).saveThumbnail(token);
+            createdThumbnails.add(path);
+          } else if (thumb.image case MemoryImage(
+            :final bytes,
+          ) when path == null) {
+            path = await savePromptBlockThumbnail(bytes);
             createdThumbnails.add(path);
           }
           path ??= before?.thumbnails.elementAtOrNull(index)?.path;

@@ -293,6 +293,7 @@ class BlocksLibraryPageState extends State<BlocksLibraryPage> {
         onCancel: _closeDialog,
         onPickThumbnail: _actions.onPickThumbnail,
         onPickThumbnails: _actions.onPickThumbnails,
+        wrapThumbnailDrop: _actions.wrapThumbnailDrop,
         onCaptureParams: _actions.onCaptureParams,
         onDelete: _editId == null
             ? null

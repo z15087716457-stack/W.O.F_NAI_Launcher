@@ -56,8 +56,11 @@ class OnlineSourceMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final ai = source == OnlineSource.aiTag;
+    final codex = source == OnlineSource.codexAtlas;
     final (bg, fg) = light == true
         ? (const Color(0xFFEEEEEE), const Color(0xFF111111))
+        : codex
+        ? (c.evo, Colors.white)
         : ai
         ? (c.ink, c.bg)
         : (c.control, c.ink);
@@ -67,17 +70,31 @@ class OnlineSourceMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: bg,
+        color: codex && light != true ? null : bg,
+        gradient: codex && light != true
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF6F5CF2), Color(0xFF9353D3)],
+              )
+            : null,
         borderRadius: BorderRadius.circular(small ? 6 : (size > 40 ? 16 : 8)),
       ),
       child: Text(
         OnlineFormat.sourceMark(source),
-        style: UiText.mono(
-          size > 40 ? 22 : (small ? 10 : 12),
-          weight: FontWeight.w700,
-          color: fg,
-          height: 1,
-        ),
+        style: codex
+            ? UiText.sans(
+                size > 40 ? 22 : (small ? 10.5 : 13),
+                weight: FontWeight.w700,
+                color: fg,
+                height: 1,
+              )
+            : UiText.mono(
+                size > 40 ? 22 : (small ? 10 : 12),
+                weight: FontWeight.w700,
+                color: fg,
+                height: 1,
+              ),
       ),
     );
   }

@@ -14,6 +14,8 @@ class OnlineGalleryPreferences {
     this.sidebarOpen = true,
     this.inspectorOpen = true,
     this.sendMode,
+    this.lastSource,
+    this.sourceOrder = const [],
     this.recent = const {},
   });
 
@@ -21,6 +23,8 @@ class OnlineGalleryPreferences {
   final bool sidebarOpen;
   final bool inspectorOpen;
   final OnlineSendMode? sendMode;
+  final OnlineSource? lastSource;
+  final List<OnlineSource> sourceOrder;
   final Map<OnlineSource, List<OnlineRecent>> recent;
 
   OnlineGalleryPreferences copyWith({
@@ -28,12 +32,16 @@ class OnlineGalleryPreferences {
     bool? sidebarOpen,
     bool? inspectorOpen,
     OnlineSendMode? sendMode,
+    OnlineSource? lastSource,
+    List<OnlineSource>? sourceOrder,
     Map<OnlineSource, List<OnlineRecent>>? recent,
   }) => OnlineGalleryPreferences(
     cardSize: cardSize ?? this.cardSize,
     sidebarOpen: sidebarOpen ?? this.sidebarOpen,
     inspectorOpen: inspectorOpen ?? this.inspectorOpen,
     sendMode: sendMode ?? this.sendMode,
+    lastSource: lastSource ?? this.lastSource,
+    sourceOrder: sourceOrder ?? this.sourceOrder,
     recent: recent ?? this.recent,
   );
 }
@@ -42,10 +50,21 @@ class OnlineGalleryPreferencesStore {
   const OnlineGalleryPreferencesStore();
 
   String recentKey(OnlineSource source) =>
-      '${StorageKeys.onlineGalleryRecentPrefix}${switch (source) {
-        OnlineSource.aiTag => 'ai_tag',
-        _ => source.name,
-      }}';
+      '${StorageKeys.onlineGalleryRecentPrefix}${_sourceKey(source)}';
+
+  static String _sourceKey(OnlineSource source) => switch (source) {
+    OnlineSource.aiTag => 'ai_tag',
+    OnlineSource.codexAtlas => 'codex_atlas',
+    _ => source.name,
+  };
+
+  static OnlineSource? _parseSource(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final source in OnlineSource.values) {
+      if (source.name == raw || _sourceKey(source) == raw) return source;
+    }
+    return null;
+  }
 
   Future<OnlineGalleryPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -72,6 +91,18 @@ class OnlineGalleryPreferencesStore {
       recent[source] = List.unmodifiable(items);
     }
     final name = prefs.getString(StorageKeys.onlineGallerySendMode);
+    final lastSource = _parseSource(
+      prefs.getString(StorageKeys.onlineGalleryLastSource),
+    );
+    final savedOrder = <OnlineSource>[];
+    for (final raw
+        in prefs.getStringList(StorageKeys.onlineGallerySourceOrder) ??
+            const <String>[]) {
+      final parsed = _parseSource(raw);
+      if (parsed != null && !savedOrder.contains(parsed)) {
+        savedOrder.add(parsed);
+      }
+    }
     return OnlineGalleryPreferences(
       cardSize: OnlineCardSize.values.reduce(
         (a, b) =>
@@ -86,6 +117,8 @@ class OnlineGalleryPreferencesStore {
       sendMode: OnlineSendMode.values
           .where((mode) => mode.name == name)
           .firstOrNull,
+      lastSource: lastSource,
+      sourceOrder: List.unmodifiable(savedOrder),
       recent: Map.unmodifiable(recent),
     );
   }
@@ -105,6 +138,24 @@ class OnlineGalleryPreferencesStore {
       mode.name,
     )) {
       throw StateError('Online gallery preference could not be saved');
+    }
+  }
+
+  Future<void> saveLastSource(
+    OnlineSource source,
+    List<OnlineSource> order,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final okSource = await prefs.setString(
+      StorageKeys.onlineGalleryLastSource,
+      _sourceKey(source),
+    );
+    final okOrder = await prefs.setStringList(
+      StorageKeys.onlineGallerySourceOrder,
+      order.map(_sourceKey).toList(growable: false),
+    );
+    if (!okSource || !okOrder) {
+      throw StateError('Online gallery source preference could not be saved');
     }
   }
 
@@ -165,6 +216,8 @@ class OnlineGalleryPreferencesNotifier
             ? state.inspectorOpen
             : null,
         sendMode: _changed.contains('send') ? state.sendMode : null,
+        lastSource: _changed.contains('source') ? state.lastSource : null,
+        sourceOrder: _changed.contains('source') ? state.sourceOrder : null,
       );
     } catch (error, stack) {
       AppLogger.e(
@@ -216,6 +269,19 @@ class OnlineGalleryPreferencesNotifier
     _changed.add('send');
     state = state.copyWith(sendMode: value);
     return _write(() => store.saveSendMode(value));
+  }
+
+  Future<void> setLastSource(OnlineSource source) {
+    _changed.add('source');
+    final nextOrder = List<OnlineSource>.unmodifiable([
+      source,
+      ...state.sourceOrder.where((s) => s != source),
+      ...OnlineSource.values.where(
+        (s) => s != source && !state.sourceOrder.contains(s),
+      ),
+    ]);
+    state = state.copyWith(lastSource: source, sourceOrder: nextOrder);
+    return _write(() => store.saveLastSource(source, nextOrder));
   }
 
   Future<void> addRecent(OnlineSource source, OnlineRecent item) => _write(

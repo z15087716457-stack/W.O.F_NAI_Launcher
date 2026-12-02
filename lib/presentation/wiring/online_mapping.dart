@@ -12,10 +12,12 @@ import '../providers/online_favorites_provider.dart' as favorites;
 import '../providers/online_gallery_blacklist_provider.dart';
 import '../providers/online_gallery_preferences_provider.dart';
 import '../providers/online_gallery_provider.dart';
+import '../ui/online/codex_contract.dart';
 import '../ui/online/online_contract.dart';
 
 OnlineSource onlineSource(GallerySourceId source) => switch (source) {
   GallerySourceId.aiTag => OnlineSource.aiTag,
+  GallerySourceId.codexAtlas => OnlineSource.codexAtlas,
   GallerySourceId.danbooru => OnlineSource.danbooru,
   GallerySourceId.safebooru => OnlineSource.safebooru,
   GallerySourceId.gelbooru => OnlineSource.gelbooru,
@@ -23,6 +25,7 @@ OnlineSource onlineSource(GallerySourceId source) => switch (source) {
 
 GallerySourceId gallerySource(OnlineSource source) => switch (source) {
   OnlineSource.aiTag => GallerySourceId.aiTag,
+  OnlineSource.codexAtlas => GallerySourceId.codexAtlas,
   OnlineSource.danbooru => GallerySourceId.danbooru,
   OnlineSource.safebooru => GallerySourceId.safebooru,
   OnlineSource.gelbooru => GallerySourceId.gelbooru,
@@ -260,6 +263,7 @@ OnlineViewData onlineViewData({
   int characterCount = 0,
   bool reducedMotion = false,
   double localOffset = 0,
+  CodexViewData? codex,
 }) {
   final source = state.currentSourceId;
   final local =
@@ -273,18 +277,27 @@ OnlineViewData onlineViewData({
         )
       : state.posts;
   final cache = state.currentCache;
+  final orderedSources = preferences.sourceOrder.isEmpty
+      ? OnlineSource.values
+      : <OnlineSource>[
+          ...preferences.sourceOrder,
+          ...OnlineSource.values.where(
+            (s) => !preferences.sourceOrder.contains(s),
+          ),
+        ];
   final sources = [
-    for (final uiSource in OnlineSource.values)
+    for (final uiSource in orderedSources)
       () {
         final backend = gallerySource(uiSource);
         final c = backend.capabilities;
         final ai = backend == GallerySourceId.aiTag;
+        final isCodex = backend == GallerySourceId.codexAtlas;
         return OnlineSourceStatus(
           source: uiSource,
           ranking: c.supportsRanking,
-          favorites: ai || c.supportsFavorites,
-          favoritesWritable: ai || c.supportsWritableFavorites,
-          favoritesLocal: ai,
+          favorites: ai || isCodex || c.supportsFavorites,
+          favoritesWritable: ai || isCodex || c.supportsWritableFavorites,
+          favoritesLocal: ai || isCodex,
           ratings: c.supportsRatings,
           dateRange: c.supportsDateRange,
           fuzzy: c.supportsFuzzySearch,
@@ -435,5 +448,6 @@ OnlineViewData onlineViewData({
     ),
     canReturn: state.authorReturnContext != null,
     reducedMotion: reducedMotion,
+    codex: codex,
   );
 }

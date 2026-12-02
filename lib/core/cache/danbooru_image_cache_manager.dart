@@ -28,7 +28,16 @@ const _aiTagImageHeaders = <String, String>{
   'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
 };
 
+const _codexAtlasImageHeaders = <String, String>{
+  'User-Agent': _onlineGalleryBrowserUserAgent,
+  'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+};
+
 final _aiTagMediaHosts = <String>{'ai-img.10118899.xyz'};
+final _codexAtlasMediaHosts = <String>{
+  'assets.quicktagcloud.com',
+  'novelai.quicktagcloud.com',
+};
 
 /// Danbooru 图片缓存管理器
 ///
@@ -63,11 +72,18 @@ void registerAiTagImageHost(String url) {
   _aiTagMediaHosts.add(uri.host.toLowerCase());
 }
 
+void registerCodexAtlasImageHost(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !_isHttpScheme(uri.scheme) || uri.host.isEmpty) return;
+  _codexAtlasMediaHosts.add(uri.host.toLowerCase());
+}
+
 Map<String, String> onlineGalleryImageHeadersForUrl(String url) {
   final uri = Uri.tryParse(url);
   if (_isGelbooruMediaHost(uri)) return _gelbooruImageHeaders;
   if (_isPximgMediaHost(uri)) return _pximgImageHeaders;
   if (_isAiTagMediaHost(uri)) return _aiTagImageHeaders;
+  if (_isCodexAtlasMediaHost(uri)) return _codexAtlasImageHeaders;
   return const {};
 }
 
@@ -100,6 +116,13 @@ bool _isAiTagMediaHost(Uri? uri) {
     return false;
   }
   return _aiTagMediaHosts.contains(uri.host.toLowerCase());
+}
+
+bool _isCodexAtlasMediaHost(Uri? uri) {
+  if (uri == null || uri.host.isEmpty || !_isHttpScheme(uri.scheme)) {
+    return false;
+  }
+  return _codexAtlasMediaHosts.contains(uri.host.toLowerCase());
 }
 
 bool _isHttpScheme(String scheme) {

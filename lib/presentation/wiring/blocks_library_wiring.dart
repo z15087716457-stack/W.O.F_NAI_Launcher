@@ -27,6 +27,7 @@ import '../../core/rag/rag_settings.dart';
 import '../../core/rag/rag_text_search.dart';
 import '../providers/rag_provider.dart';
 import 'blocks_rag_wiring.dart';
+import 'block_thumbnail_drop_region.dart';
 
 final blockSourceStateProvider = FutureProvider.autoDispose
     .family<BlockSourceState, PromptBlock>((ref, block) async {
@@ -413,6 +414,7 @@ class _BlocksLibraryWiringState extends ConsumerState<BlocksLibraryWiring> {
           host.run(platform.pickThumbnail).then((value) => value),
       onPickThumbnails: () async =>
           await host.run(platform.pickThumbnails) ?? const [],
+      wrapThumbnailDrop: BlockThumbnailDropRegion.new,
       onCaptureParams: host.captureParams,
       onCreateFolder: (name, {parentId}) => host.run(
         () => backend.serialize(

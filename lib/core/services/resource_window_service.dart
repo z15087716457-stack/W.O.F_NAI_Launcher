@@ -282,6 +282,15 @@ class ResourceWindowService {
     }
   }
 
+  Future<void> duringImageImport(Future<void> Function() importImage) async {
+    await _native.invokeMethod<void>('setImageImportActive', true);
+    try {
+      await importImage();
+    } finally {
+      await _native.invokeMethod<void>('setImageImportActive', false);
+    }
+  }
+
   Future<void> closeAll() async {
     _closing = true;
     try {

@@ -3253,9 +3253,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shortcut_settings_reset_to_default => 'デフォルトにリセット';
 
   @override
-  String get toast_previewUpdated => 'プレビュー画像が更新されました';
-
-  @override
   String toast_styleReferenceLimit(Object max) {
     return '絵柄参照が上限に達しました ($max 画像)';
   }
@@ -3346,9 +3343,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String toast_processImageFailed(Object error) {
     return '画像の処理に失敗しました: $error';
   }
-
-  @override
-  String get toast_savePreviewFailed => 'プレビュー画像の保存に失敗しました';
 
   @override
   String get common_expand => '展開する';
@@ -4007,28 +4001,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'ブロックライブラリに保存';
-
-  @override
-  String get promptBlockLibrary_droppedImage => 'ドロップされた画像';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImage => '新しいブロックを作成';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImageSubtitle =>
-      'この画像から新しいブロックを作成します';
-
-  @override
-  String promptBlockLibrary_promptExtracted(Object prompt) {
-    return '抽出されたプロンプト: \"$prompt\"';
-  }
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnail => '既存ブロックのサムネイルを更新';
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle =>
-      'ブロックを選択し、そのサムネイルを置き換えます';
 
   @override
   String subscriptionExpiresOn(String date) {
@@ -10895,6 +10867,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get blocks_atomHint => '入力して Enter かカンマで追加。貼り付けると自動で分割';
+
+  @override
+  String blocks_selectedAtomsN(int count) {
+    return '$count 件選択';
+  }
+
+  @override
+  String blocks_deleteAtomsN(int count) {
+    return '$count 件を削除';
+  }
+
+  @override
+  String get blocks_exitAtomSelection => '選択を終了';
 
   @override
   String get blocks_existingTags => '既存のタグ';
@@ -19928,4 +19913,569 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gen_turboSwitchedOffForPrecise =>
       '精密参照は通常モードが必要なため、V5 Full に切り替えました';
+
+  @override
+  String get codex_sourceName => '法典図鑑';
+
+  @override
+  String get codex_sourceSubtitle => 'QuickTagCloud コミュニティ法典';
+
+  @override
+  String get codex_capBooks => '15 冊の法典';
+
+  @override
+  String get codex_capStyleRank => 'V5 画風クラスタ';
+
+  @override
+  String get codex_capRelay => 'Tag リレー';
+
+  @override
+  String get codex_capOriginalPng => 'PNG 原画解析';
+
+  @override
+  String get codex_modeBrowse => '法典を閲覧';
+
+  @override
+  String get codex_modeSiteSearch => '全書検索';
+
+  @override
+  String get codex_modeFavorites => '法典お気に入り';
+
+  @override
+  String get codex_modeRecent => '最近見た項目';
+
+  @override
+  String get codex_volAll => 'すべて';
+
+  @override
+  String get codex_volCodex => '法典';
+
+  @override
+  String get codex_volString => '画風';
+
+  @override
+  String get codex_volComposition => '構図';
+
+  @override
+  String get codex_volPack => 'パック';
+
+  @override
+  String get codex_switchBook => '切替';
+
+  @override
+  String get codex_bookModalTitle => '法典を選択';
+
+  @override
+  String get codex_bookSearchHint => '書名・作者・モデルで絞り込み…';
+
+  @override
+  String codex_bookEntries(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get codex_bookLockedNsfw => 'NSFW 許可が必要';
+
+  @override
+  String get codex_bookUnlockNsfw => 'NSFW を有効にして解除';
+
+  @override
+  String get codex_bookLoaded => '読込済';
+
+  @override
+  String get codex_sectionDirectory => 'ディレクトリ';
+
+  @override
+  String get codex_allEntries => 'すべての項目';
+
+  @override
+  String get codex_divStyle => '画風別';
+
+  @override
+  String get codex_divPost => '人気順';
+
+  @override
+  String get codex_divSource => '出典別';
+
+  @override
+  String get codex_postBandTop => 'トップ ≥2000';
+
+  @override
+  String get codex_postBandHot => '高人気 1000–1999';
+
+  @override
+  String get codex_postBandWarm => '人気 500–999';
+
+  @override
+  String get codex_postBandMid => '中堅 200–499';
+
+  @override
+  String get codex_postBandNiche => 'ニッチ 50–199';
+
+  @override
+  String get codex_postBandRare => 'レア <50';
+
+  @override
+  String get codex_gateSection => '表示制限';
+
+  @override
+  String get codex_gateNsfw => 'NSFW を表示';
+
+  @override
+  String get codex_gateR18g => 'R18G を表示';
+
+  @override
+  String get codex_aboutSite => '法典図鑑について';
+
+  @override
+  String get codex_openOriginalSite => '元サイトを開く';
+
+  @override
+  String get codex_releaseCached => 'オフラインキャッシュ';
+
+  @override
+  String get codex_releaseProxy => 'プロキシ経由';
+
+  @override
+  String get codex_releaseDirect => 'R2 直結';
+
+  @override
+  String get codex_scopeBook => 'この本';
+
+  @override
+  String get codex_scopeSite => '全 15 冊';
+
+  @override
+  String get codex_searchHintBook =>
+      '絵師・プロンプト・メモを検索（title: prompt: has:original -除外 対応）…';
+
+  @override
+  String get codex_searchHintSite => '解放済みの全法典から絵師や画風串を横断検索…';
+
+  @override
+  String get codex_syntaxHelp => '高度な検索構文';
+
+  @override
+  String get codex_syntaxTitle => '高度な検索構文';
+
+  @override
+  String get codex_syntaxDesc => 'クリックで検索欄に挿入します。スペース区切りで AND、先頭に - で除外できます。';
+
+  @override
+  String get codex_randomExplore => 'ランダム探索';
+
+  @override
+  String get codex_viewWall => 'タイル表示';
+
+  @override
+  String get codex_viewList => 'プロンプト一覧';
+
+  @override
+  String get codex_pickArtists => '複数選択';
+
+  @override
+  String get codex_pickArtistsDone => '選択完了';
+
+  @override
+  String get codex_pickOnly => '選択のみ表示';
+
+  @override
+  String codex_pickSelected(int count) {
+    return '$count 件選択';
+  }
+
+  @override
+  String get codex_pickAddToRelay => 'リレーへ送る';
+
+  @override
+  String get codex_filterUpdateAll => '全バッチ';
+
+  @override
+  String get codex_filterOnlyOriginal => '原画PNGのみ';
+
+  @override
+  String get codex_filterOnlyChars => 'キャラ詞あり';
+
+  @override
+  String get codex_filterClear => '絞り込みを解除';
+
+  @override
+  String codex_resultSummary(int total) {
+    return '$total 件';
+  }
+
+  @override
+  String codex_siteSearchProgress(int loaded, int total) {
+    return '全書インデックス中 $loaded/$total 冊…';
+  }
+
+  @override
+  String get codex_openingPreviewBanner =>
+      'クイックプレビューを表示中。完全な法典をバックグラウンドで読み込み中…';
+
+  @override
+  String codex_loadMore(int remaining) {
+    return 'さらに表示（残り $remaining 件）';
+  }
+
+  @override
+  String get codex_emptyTitle => '一致する項目がありません';
+
+  @override
+  String get codex_emptyHint => '検索語を変更するか、ディレクトリ絞り込みを解除・別の法典へ切り替えてみてください。';
+
+  @override
+  String get codex_nsfwBlockedTitle => 'この法典には NSFW コンテンツが含まれます';
+
+  @override
+  String get codex_nsfwBlockedHint => '左サイドバー下部の「NSFW」スイッチをオンにすると閲覧できます。';
+
+  @override
+  String get codex_inspEmptyTitle => '項目を選択して詳細を表示';
+
+  @override
+  String get codex_inspEmptyHint =>
+      '単語クリックでの抜粋、NAI/SD 構文切替、Tag リレーでの合成、PNG 原画パラメータ解析に対応しています。';
+
+  @override
+  String get codex_viewLarge => '拡大表示';
+
+  @override
+  String get codex_showOriginal => '原画切替';
+
+  @override
+  String get codex_showingOriginal => 'PNG 原画';
+
+  @override
+  String get codex_parseOriginal => '原画設定読取';
+
+  @override
+  String get codex_parsingOriginal => '原画を解析中…';
+
+  @override
+  String get codex_parseOriginalEmpty => 'この原画から NAI パラメータは検出されませんでした';
+
+  @override
+  String codex_specimensTitle(int count) {
+    return '同絵師のサンプル（$count）';
+  }
+
+  @override
+  String get codex_promptTitle => 'ポジティブプロンプト';
+
+  @override
+  String get codex_tagZhToggle => '中国語訳';
+
+  @override
+  String codex_tokenSelectedBar(int count) {
+    return '$count 個の語句を選択';
+  }
+
+  @override
+  String get codex_copySelected => '選択をコピー';
+
+  @override
+  String get codex_relaySelected => 'リレーへ';
+
+  @override
+  String get codex_negativeTitle => 'ネガティブプロンプト';
+
+  @override
+  String codex_charactersTitle(int count) {
+    return 'キャラクタープロンプト（$count）';
+  }
+
+  @override
+  String get codex_noteTitle => '編者メモ';
+
+  @override
+  String codex_usedInStringsTitle(int count) {
+    return 'この絵師を含む画風串（$count）';
+  }
+
+  @override
+  String get codex_nearArtistsTitle => 'Kaloscope 3.0 類似画風';
+
+  @override
+  String get codex_loadingNear => '類似絵師を読み込み中…';
+
+  @override
+  String get codex_addToRelay => '中継';
+
+  @override
+  String get codex_addedToRelay => 'Tag リレーに追加しました';
+
+  @override
+  String get codex_downloadOriginal => 'PNG 原画をダウンロード';
+
+  @override
+  String get codex_downloadPreview => '画像をダウンロード';
+
+  @override
+  String codex_charCountBadge(int count) {
+    return '$count キャラ';
+  }
+
+  @override
+  String codex_membersCount(int count) {
+    return '$count 絵師';
+  }
+
+  @override
+  String get codex_sendAppend => '現在のポジティブ末尾に追加';
+
+  @override
+  String get codex_sendAppendDesc =>
+      '現在のプロンプトとキャラ枠を保持したまま末尾にカンマ連結します（画風串の重ね掛けに最適）。';
+
+  @override
+  String codex_sendReplaceWithChars(int count) {
+    return 'プロンプト置換＋$count キャラ枠を同期';
+  }
+
+  @override
+  String get codex_sendParamsNeedParse => '先にインスペクタで「PNG パラメータ解析」を実行してください。';
+
+  @override
+  String get codex_relayTitle => 'Tag リレー';
+
+  @override
+  String get codex_relayPool => '候補プール';
+
+  @override
+  String get codex_relayPoolEmpty => 'カードや詳細から「中継」へ追加するか、複数選択でまとめて収集できます。';
+
+  @override
+  String get codex_relayComposer => '合成トラック';
+
+  @override
+  String get codex_relayComposerEmpty =>
+      '左の素材チップをクリックして案に追加するか、複数選択で一括追加してください。';
+
+  @override
+  String get codex_relayPositive => 'ポジティブ';
+
+  @override
+  String get codex_relayNegative => 'ネガティブ';
+
+  @override
+  String get codex_relayPlain => 'プレーン';
+
+  @override
+  String get codex_relayDedup => '重複除去';
+
+  @override
+  String get codex_relayClear => 'クリア';
+
+  @override
+  String get codex_relayNewPlan => '新規プラン';
+
+  @override
+  String get codex_relayPlanHint => 'プラン名…';
+
+  @override
+  String get codex_relaySaveBlock => 'ブロック保存';
+
+  @override
+  String codex_relaySavedBlock(String title) {
+    return 'ブロックライブラリに保存しました：$title';
+  }
+
+  @override
+  String get codex_relayAppendGen => '生成へ追加';
+
+  @override
+  String get codex_relaySendGen => '生成へ送信';
+
+  @override
+  String get codex_relayOutputEmpty => 'まだ組み立てられたプロンプトがありません';
+
+  @override
+  String codex_relaySummary(int pool, int blocks) {
+    return 'プール $pool · ブロック $blocks';
+  }
+
+  @override
+  String get codex_favExport => 'JSON 書出';
+
+  @override
+  String get codex_favImport => 'JSON 読込';
+
+  @override
+  String get codex_favExported => '法典お気に入り JSON を書き出しました';
+
+  @override
+  String codex_favImported(int favs, int cols) {
+    return 'インポート完了：お気に入り $favs 件、コレクション $cols 件を追加';
+  }
+
+  @override
+  String get codex_favImportFailed => 'お気に入り JSON の形式を認識できませんでした';
+
+  @override
+  String get codex_clearRecent => '閲覧履歴をクリア';
+
+  @override
+  String get codex_aboutCredit =>
+      '法典データはコミュニティ（novelai.quicktagcloud.com）により維持されています。ランチャー内で直接合成・生成できるようネイティブ対応しました。';
+
+  @override
+  String get codex_aboutLinks => '関連リンク';
+
+  @override
+  String get codex_aboutTips => '使い方のヒント';
+
+  @override
+  String get codex_aboutCredits => 'クレジット';
+
+  @override
+  String get codex_syntaxLabel => '構文';
+
+  @override
+  String get codex_clearDir => '分類解除';
+
+  @override
+  String get codex_promptTip => 'ヒント：任意のタグをクリックして部分コピーまたは中継へ追加';
+
+  @override
+  String get codex_tagZhShort => '訳';
+
+  @override
+  String get codex_noOriginalShort => '原画なし';
+
+  @override
+  String get codex_parsedOriginalShort => '読取済';
+
+  @override
+  String get codex_bookHasOriginal => '原画あり';
+
+  @override
+  String get codex_bookPartialOriginal => '一部原画';
+
+  @override
+  String get codex_bookNoOriginal => '原画なし';
+
+  @override
+  String get codex_relayPoolHint => 'クリックで追加';
+
+  @override
+  String get codex_relayOutputTitle => '出力プレビュー';
+
+  @override
+  String get codex_relayNegShort => '負';
+
+  @override
+  String get codex_cardSizeSmall => '小';
+
+  @override
+  String get codex_cardSizeMedium => '中';
+
+  @override
+  String get codex_cardSizeLarge => '大';
+
+  @override
+  String get codex_siteSearchHint =>
+      '全件検索はキャッシュ済みの法典をローカル検索します。NSFWオフ時は成人向けを除外します。';
+
+  @override
+  String codex_siteVolumeRow(String volume, int count) {
+    return '$volume（$count 冊）';
+  }
+
+  @override
+  String get codex_typeSingleArtist => '絵師';
+
+  @override
+  String get codex_typeStyleString => '画風串';
+
+  @override
+  String get codex_typeCodex => '法典項目';
+
+  @override
+  String get codex_typeComposition => '構図項目';
+
+  @override
+  String get codex_typePack => 'パック作品';
+
+  @override
+  String codex_styleBannerCount(int count) {
+    return '$count 名の絵師';
+  }
+
+  @override
+  String get codex_sendAppendShort => '絵師追記';
+
+  @override
+  String get codex_sendQuickShort => '送信';
+
+  @override
+  String get codex_downloadShort => '保存';
+
+  @override
+  String get codex_downloadOrigShort => '原画保存';
+
+  @override
+  String get codex_repArtistBadge => '代表絵師';
+
+  @override
+  String get codex_styleLabel => '画風';
+
+  @override
+  String get codex_statPosts => '投稿数';
+
+  @override
+  String get codex_statPostsSub => 'Danbooru 作品数';
+
+  @override
+  String get codex_statWeight => 'よく使う重み';
+
+  @override
+  String codex_statWeightSub(int count) {
+    return '$count 件の画風串の中央値';
+  }
+
+  @override
+  String get codex_statWeightNone => '画風串に未収録';
+
+  @override
+  String get codex_rankTitle => 'NAI v5 再現度';
+
+  @override
+  String get codex_rankLike => '似ている';
+
+  @override
+  String get codex_rankClose => '近い';
+
+  @override
+  String get codex_rankUncertain => '不確か';
+
+  @override
+  String get codex_rankUnrated => '未評価';
+
+  @override
+  String get codex_rankBasisExact => '絵師識別モデルはこの v5 例図から最初にこの絵師を連想しました。';
+
+  @override
+  String codex_rankBasisRanked(String rank, String seenAs) {
+    return 'この v5 例図では第 $rank 位と判定され、最上位は $seenAs でした。';
+  }
+
+  @override
+  String get codex_rankCaveat => 'v5 がこの画風を学習していないか、識別モデルが未対応の可能性があります。';
+
+  @override
+  String get codex_rankUnratedSub => '評価用の例図がまだありません';
+
+  @override
+  String codex_rankViewSample(String source) {
+    return '評価用の例図を見る（$source）';
+  }
+
+  @override
+  String get codex_rankViewSamplePlain => '評価用の例図を見る';
+
+  @override
+  String codex_expandAllCount(int count) {
+    return 'すべて表示（$count）';
+  }
 }

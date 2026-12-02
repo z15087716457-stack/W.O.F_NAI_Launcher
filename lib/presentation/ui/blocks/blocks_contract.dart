@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 
@@ -170,6 +172,8 @@ class BlockThumb {
     this.path,
     this.pickToken,
   });
+  BlockThumb.fromBytes(Uint8List bytes) : this(MemoryImage(bytes));
+
   final ImageProvider image;
 
   /// −1…1。
@@ -408,6 +412,13 @@ class BlockThumbPick {
   final ImageProvider image;
   final String token;
 }
+
+typedef BlockThumbnailDropWrapper =
+    Widget Function({
+      required Widget child,
+      required ValueChanged<bool> onHover,
+      required ValueChanged<List<BlockThumb>> onDrop,
+    });
 
 // ───────────────────────────── 管理页 ─────────────────────────────
 
@@ -652,6 +663,7 @@ class BlocksLibraryActions {
     required this.onApplyParams,
     required this.onPickThumbnail,
     this.onPickThumbnails,
+    this.wrapThumbnailDrop,
     required this.onCaptureParams,
     required this.onCreateFolder,
     required this.onRenameFolder,
@@ -745,6 +757,7 @@ class BlocksLibraryActions {
   /// 选图（文件选择器）；取消返回 null。
   final Future<BlockThumbPick?> Function() onPickThumbnail;
   final Future<List<BlockThumbPick>> Function()? onPickThumbnails;
+  final BlockThumbnailDropWrapper? wrapThumbnailDrop;
 
   /// 读当前生图页参数，填进块的附带参数。
   final Future<BlockParams?> Function() onCaptureParams;
@@ -1270,6 +1283,7 @@ class BlockEditActions {
     required this.onCancel,
     required this.onPickThumbnail,
     this.onPickThumbnails,
+    this.wrapThumbnailDrop,
     required this.onCaptureParams,
     this.onDelete,
   });
@@ -1279,6 +1293,7 @@ class BlockEditActions {
   final VoidCallback onCancel;
   final Future<BlockThumbPick?> Function() onPickThumbnail;
   final Future<List<BlockThumbPick>> Function()? onPickThumbnails;
+  final BlockThumbnailDropWrapper? wrapThumbnailDrop;
   final Future<BlockParams?> Function() onCaptureParams;
 
   /// 删除块（新建时不传）。界面先确认。

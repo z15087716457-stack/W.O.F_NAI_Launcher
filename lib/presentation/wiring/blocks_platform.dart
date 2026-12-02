@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/painting.dart';
@@ -19,18 +18,8 @@ final blocksPlatformProvider = Provider<BlocksPlatform>(
 
 class BlocksPlatform {
   final _picked = <String>{};
-  final _images = <String, Uint8List>{};
-  var _nextImage = 0;
-
-  BlockThumbPick prepareThumbnail(Uint8List bytes) {
-    final token = 'memory:${_nextImage++}';
-    final copy = Uint8List.fromList(bytes);
-    _images[token] = copy;
-    return BlockThumbPick(MemoryImage(copy), token);
-  }
 
   void releaseThumbnail(String token) {
-    _images.remove(token);
     _picked.remove(token);
   }
 
@@ -55,8 +44,6 @@ class BlocksPlatform {
   }
 
   Future<String> saveThumbnail(String token) async {
-    final bytes = _images[token];
-    if (bytes != null) return savePromptBlockThumbnail(bytes);
     if (!_picked.contains(token)) {
       throw StateError('Unknown thumbnail selection');
     }

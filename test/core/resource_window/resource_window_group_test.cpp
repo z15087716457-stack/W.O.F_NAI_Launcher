@@ -45,10 +45,33 @@ int main() {
   group.Toggle("quick", false);
   assert(IsWindowVisible(child));
   // Only the pin adds true topmost status.
-  SetWindowPos(child, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+  assert(group.SetAlwaysOnTop(group.windows.at("quick"), true));
   SetWindowPos(main, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
   assert(group.InFront(child));
-  SetWindowPos(child, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+  assert(group.SetAlwaysOnTop(group.windows.at("extra"), true));
+  const auto active = GetActiveWindow();
+  RECT before{};
+  GetWindowRect(child, &before);
+  group.SetImageImportActive(true);
+  assert(IsWindowVisible(child) && !group.InFront(child));
+  assert(!(GetWindowLongPtr(child, GWL_EXSTYLE) & WS_EX_TOPMOST));
+  assert(GetActiveWindow() == active);
+  assert(!IsWindowVisible(extra));
+
+  group.SetImageImportActive(true);
+  group.SetImageImportActive(false);
+  assert(!group.InFront(child));
+  // A pin change made while the dialog is open still wins when it closes.
+  assert(group.SetAlwaysOnTop(group.windows.at("extra"), false));
+  group.SetImageImportActive(false);
+  assert(group.InFront(child) && !IsWindowVisible(extra));
+  assert(GetWindowLongPtr(child, GWL_EXSTYLE) & WS_EX_TOPMOST);
+  assert(!(GetWindowLongPtr(extra, GWL_EXSTYLE) & WS_EX_TOPMOST));
+  RECT after{};
+  GetWindowRect(child, &after);
+  assert(EqualRect(&before, &after) && GetActiveWindow() == active);
+
+  assert(group.SetAlwaysOnTop(group.windows.at("quick"), false));
   SetWindowPos(main, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
   assert(!group.InFront(child));
   // Minimize/hide restores only windows that were visible, not hidden ones.
@@ -74,5 +97,5 @@ int main() {
   DestroyWindow(main);
   assert(SetThreadDesktop(previous));
   CloseDesktop(desktop);
-  std::cout << "Native resource window lifecycle and pointer/keyboard toggles passed\n";
+  std::cout << "Native resource window lifecycle, toggles and image import passed\n";
 }

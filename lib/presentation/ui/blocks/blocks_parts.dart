@@ -64,6 +64,7 @@ class BlockAtom extends StatelessWidget {
     this.height,
     this.fontSize,
     this.focused = false,
+    this.checked,
     this.muted = false,
     this.expand = false,
   });
@@ -80,6 +81,9 @@ class BlockAtom extends StatelessWidget {
 
   /// 编辑器里正在改的那一项（1.5px 强调色内描边）。
   final bool focused;
+
+  /// 非空时显示多选的勾选状态。
+  final bool? checked;
 
   /// “+2” 这类透明底弱色项。
   final bool muted;
@@ -112,8 +116,11 @@ class BlockAtom extends StatelessWidget {
         borderRadius: BorderRadius.circular(small ? 5 : 6),
         border: h != null
             ? Border.all(color: h.withValues(alpha: .40))
-            : focused
-            ? Border.all(color: c.accent, width: 1.5)
+            : focused || checked != null
+            ? Border.all(
+                color: checked == false ? Colors.transparent : c.accent,
+                width: 1.5,
+              )
             : null,
       ),
       child: Row(
@@ -121,6 +128,12 @@ class BlockAtom extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 4,
         children: [
+          if (checked case final selected?)
+            UiGlyph(
+              selected ? UiGlyphs.box : UiGlyphs.square,
+              size: 13,
+              color: selected ? c.accent : c.muted,
+            ),
           if (weight != null)
             Text(
               BlocksFormat.num1(weight!),

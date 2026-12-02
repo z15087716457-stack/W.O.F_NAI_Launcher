@@ -5939,12 +5939,6 @@ abstract class AppLocalizations {
   /// **'Reset to default'**
   String get shortcut_settings_reset_to_default;
 
-  /// No description provided for @toast_previewUpdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Preview image updated'**
-  String get toast_previewUpdated;
-
   /// No description provided for @toast_styleReferenceLimit.
   ///
   /// In en, this message translates to:
@@ -6088,12 +6082,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to process image: {error}'**
   String toast_processImageFailed(Object error);
-
-  /// No description provided for @toast_savePreviewFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to save preview image'**
-  String get toast_savePreviewFailed;
 
   /// No description provided for @common_expand.
   ///
@@ -7221,42 +7209,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save to Block Library'**
   String get promptBlockLibrary_saveToLibrary;
-
-  /// No description provided for @promptBlockLibrary_droppedImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Dropped Image'**
-  String get promptBlockLibrary_droppedImage;
-
-  /// No description provided for @promptBlockLibrary_createBlockFromImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Create New Block'**
-  String get promptBlockLibrary_createBlockFromImage;
-
-  /// No description provided for @promptBlockLibrary_createBlockFromImageSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Create a new block from this image'**
-  String get promptBlockLibrary_createBlockFromImageSubtitle;
-
-  /// No description provided for @promptBlockLibrary_promptExtracted.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompt extracted: \"{prompt}\"'**
-  String promptBlockLibrary_promptExtracted(Object prompt);
-
-  /// No description provided for @promptBlockLibrary_updateExistingThumbnail.
-  ///
-  /// In en, this message translates to:
-  /// **'Update Existing Block Thumbnail'**
-  String get promptBlockLibrary_updateExistingThumbnail;
-
-  /// No description provided for @promptBlockLibrary_updateExistingThumbnailSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a block and replace its thumbnail'**
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle;
 
   /// No description provided for @subscriptionExpiresOn.
   ///
@@ -19398,6 +19350,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type and press Enter or comma to add; pasted text is split automatically'**
   String get blocks_atomHint;
+
+  /// No description provided for @blocks_selectedAtomsN.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String blocks_selectedAtomsN(int count);
+
+  /// No description provided for @blocks_deleteAtomsN.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count, plural, one{{count} item} other{{count} items}}'**
+  String blocks_deleteAtomsN(int count);
+
+  /// No description provided for @blocks_exitAtomSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit selection'**
+  String get blocks_exitAtomSelection;
 
   /// No description provided for @blocks_existingTags.
   ///
@@ -35746,6 +35716,1038 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Precise Reference needs High effort — switched back to V5 Full'**
   String get gen_turboSwitchedOffForPrecise;
+
+  /// No description provided for @codex_sourceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex Atlas'**
+  String get codex_sourceName;
+
+  /// No description provided for @codex_sourceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'QuickTagCloud community atlas'**
+  String get codex_sourceSubtitle;
+
+  /// No description provided for @codex_capBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'15 codex books'**
+  String get codex_capBooks;
+
+  /// No description provided for @codex_capStyleRank.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 style clusters'**
+  String get codex_capStyleRank;
+
+  /// No description provided for @codex_capRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Relay'**
+  String get codex_capRelay;
+
+  /// No description provided for @codex_capOriginalPng.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG original parser'**
+  String get codex_capOriginalPng;
+
+  /// No description provided for @codex_modeBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse codex'**
+  String get codex_modeBrowse;
+
+  /// No description provided for @codex_modeSiteSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-site search'**
+  String get codex_modeSiteSearch;
+
+  /// No description provided for @codex_modeFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex favorites'**
+  String get codex_modeFavorites;
+
+  /// No description provided for @codex_modeRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently viewed'**
+  String get codex_modeRecent;
+
+  /// No description provided for @codex_volAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get codex_volAll;
+
+  /// No description provided for @codex_volCodex.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex'**
+  String get codex_volCodex;
+
+  /// No description provided for @codex_volString.
+  ///
+  /// In en, this message translates to:
+  /// **'Styles'**
+  String get codex_volString;
+
+  /// No description provided for @codex_volComposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition'**
+  String get codex_volComposition;
+
+  /// No description provided for @codex_volPack.
+  ///
+  /// In en, this message translates to:
+  /// **'Packs'**
+  String get codex_volPack;
+
+  /// No description provided for @codex_switchBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get codex_switchBook;
+
+  /// No description provided for @codex_bookModalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a codex book'**
+  String get codex_bookModalTitle;
+
+  /// No description provided for @codex_bookSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter title, author, or model…'**
+  String get codex_bookSearchHint;
+
+  /// No description provided for @codex_bookEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries'**
+  String codex_bookEntries(int count);
+
+  /// No description provided for @codex_bookLockedNsfw.
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW required'**
+  String get codex_bookLockedNsfw;
+
+  /// No description provided for @codex_bookUnlockNsfw.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable NSFW & unlock'**
+  String get codex_bookUnlockNsfw;
+
+  /// No description provided for @codex_bookLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached'**
+  String get codex_bookLoaded;
+
+  /// No description provided for @codex_sectionDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Directory'**
+  String get codex_sectionDirectory;
+
+  /// No description provided for @codex_allEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get codex_allEntries;
+
+  /// No description provided for @codex_divStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'By style'**
+  String get codex_divStyle;
+
+  /// No description provided for @codex_divPost.
+  ///
+  /// In en, this message translates to:
+  /// **'By posts'**
+  String get codex_divPost;
+
+  /// No description provided for @codex_divSource.
+  ///
+  /// In en, this message translates to:
+  /// **'By source'**
+  String get codex_divSource;
+
+  /// No description provided for @codex_postBandTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top ≥2000'**
+  String get codex_postBandTop;
+
+  /// No description provided for @codex_postBandHot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot 1000–1999'**
+  String get codex_postBandHot;
+
+  /// No description provided for @codex_postBandWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular 500–999'**
+  String get codex_postBandWarm;
+
+  /// No description provided for @codex_postBandMid.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium 200–499'**
+  String get codex_postBandMid;
+
+  /// No description provided for @codex_postBandNiche.
+  ///
+  /// In en, this message translates to:
+  /// **'Niche 50–199'**
+  String get codex_postBandNiche;
+
+  /// No description provided for @codex_postBandRare.
+  ///
+  /// In en, this message translates to:
+  /// **'Rare <50'**
+  String get codex_postBandRare;
+
+  /// No description provided for @codex_gateSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Content filters'**
+  String get codex_gateSection;
+
+  /// No description provided for @codex_gateNsfw.
+  ///
+  /// In en, this message translates to:
+  /// **'Show NSFW content'**
+  String get codex_gateNsfw;
+
+  /// No description provided for @codex_gateR18g.
+  ///
+  /// In en, this message translates to:
+  /// **'Show R18G content'**
+  String get codex_gateR18g;
+
+  /// No description provided for @codex_aboutSite.
+  ///
+  /// In en, this message translates to:
+  /// **'About Codex Atlas'**
+  String get codex_aboutSite;
+
+  /// No description provided for @codex_openOriginalSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Open site'**
+  String get codex_openOriginalSite;
+
+  /// No description provided for @codex_releaseCached.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cache'**
+  String get codex_releaseCached;
+
+  /// No description provided for @codex_releaseProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy mirror'**
+  String get codex_releaseProxy;
+
+  /// No description provided for @codex_releaseDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'R2 direct'**
+  String get codex_releaseDirect;
+
+  /// No description provided for @codex_scopeBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get codex_scopeBook;
+
+  /// No description provided for @codex_scopeSite.
+  ///
+  /// In en, this message translates to:
+  /// **'All 15 books'**
+  String get codex_scopeSite;
+
+  /// No description provided for @codex_searchHintBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Search artist, prompt, note — supports title: prompt: has:original -exclude…'**
+  String get codex_searchHintBook;
+
+  /// No description provided for @codex_searchHintSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Search artists and style strings across all unlocked books…'**
+  String get codex_searchHintSite;
+
+  /// No description provided for @codex_syntaxHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Search syntax'**
+  String get codex_syntaxHelp;
+
+  /// No description provided for @codex_syntaxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced search syntax'**
+  String get codex_syntaxTitle;
+
+  /// No description provided for @codex_syntaxDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Click a token to insert it. Separate terms with spaces for AND, or prefix with - to exclude.'**
+  String get codex_syntaxDesc;
+
+  /// No description provided for @codex_randomExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Random explore'**
+  String get codex_randomExplore;
+
+  /// No description provided for @codex_viewWall.
+  ///
+  /// In en, this message translates to:
+  /// **'Masonry wall'**
+  String get codex_viewWall;
+
+  /// No description provided for @codex_viewList.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt list'**
+  String get codex_viewList;
+
+  /// No description provided for @codex_pickArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-select'**
+  String get codex_pickArtists;
+
+  /// No description provided for @codex_pickArtistsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get codex_pickArtistsDone;
+
+  /// No description provided for @codex_pickOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked only'**
+  String get codex_pickOnly;
+
+  /// No description provided for @codex_pickSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String codex_pickSelected(int count);
+
+  /// No description provided for @codex_pickAddToRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Relay'**
+  String get codex_pickAddToRelay;
+
+  /// No description provided for @codex_filterUpdateAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All batches'**
+  String get codex_filterUpdateAll;
+
+  /// No description provided for @codex_filterOnlyOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original PNG'**
+  String get codex_filterOnlyOriginal;
+
+  /// No description provided for @codex_filterOnlyChars.
+  ///
+  /// In en, this message translates to:
+  /// **'Has chars'**
+  String get codex_filterOnlyChars;
+
+  /// No description provided for @codex_filterClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get codex_filterClear;
+
+  /// No description provided for @codex_resultSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} results'**
+  String codex_resultSummary(int total);
+
+  /// No description provided for @codex_siteSearchProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing books {loaded}/{total}…'**
+  String codex_siteSearchProgress(int loaded, int total);
+
+  /// No description provided for @codex_openingPreviewBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing quick preview while the full codex loads in the background…'**
+  String get codex_openingPreviewBanner;
+
+  /// No description provided for @codex_loadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more ({remaining} remaining)'**
+  String codex_loadMore(int remaining);
+
+  /// No description provided for @codex_emptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching entries'**
+  String get codex_emptyTitle;
+
+  /// No description provided for @codex_emptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try adjusting your query, clearing the directory filter, or switching to another book.'**
+  String get codex_emptyHint;
+
+  /// No description provided for @codex_nsfwBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This codex contains NSFW content'**
+  String get codex_nsfwBlockedTitle;
+
+  /// No description provided for @codex_nsfwBlockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the NSFW toggle at the bottom of the left sidebar to unlock.'**
+  String get codex_nsfwBlockedHint;
+
+  /// No description provided for @codex_inspEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an entry to inspect'**
+  String get codex_inspEmptyTitle;
+
+  /// No description provided for @codex_inspEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click individual tokens to pick snippets, switch NAI/SD syntax, compose in Tag Relay, or parse original PNG parameters.'**
+  String get codex_inspEmptyHint;
+
+  /// No description provided for @codex_viewLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'View full screen'**
+  String get codex_viewLarge;
+
+  /// No description provided for @codex_showOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get codex_showOriginal;
+
+  /// No description provided for @codex_showingOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG Original'**
+  String get codex_showingOriginal;
+
+  /// No description provided for @codex_parseOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Read params'**
+  String get codex_parseOriginal;
+
+  /// No description provided for @codex_parsingOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing PNG…'**
+  String get codex_parsingOriginal;
+
+  /// No description provided for @codex_parseOriginalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No NovelAI metadata detected in this PNG'**
+  String get codex_parseOriginalEmpty;
+
+  /// No description provided for @codex_specimensTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Specimens ({count})'**
+  String codex_specimensTitle(int count);
+
+  /// No description provided for @codex_promptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Positive prompt'**
+  String get codex_promptTitle;
+
+  /// No description provided for @codex_tagZhToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese gloss'**
+  String get codex_tagZhToggle;
+
+  /// No description provided for @codex_tokenSelectedBar.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens selected'**
+  String codex_tokenSelectedBar(int count);
+
+  /// No description provided for @codex_copySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy picked'**
+  String get codex_copySelected;
+
+  /// No description provided for @codex_relaySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'To Relay'**
+  String get codex_relaySelected;
+
+  /// No description provided for @codex_negativeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Negative prompt'**
+  String get codex_negativeTitle;
+
+  /// No description provided for @codex_charactersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Character prompts ({count})'**
+  String codex_charactersTitle(int count);
+
+  /// No description provided for @codex_noteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Curator note'**
+  String get codex_noteTitle;
+
+  /// No description provided for @codex_usedInStringsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Used in style strings ({count})'**
+  String codex_usedInStringsTitle(int count);
+
+  /// No description provided for @codex_nearArtistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaloscope 3.0 similar styles'**
+  String get codex_nearArtistsTitle;
+
+  /// No description provided for @codex_loadingNear.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading similar artists…'**
+  String get codex_loadingNear;
+
+  /// No description provided for @codex_addToRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay'**
+  String get codex_addToRelay;
+
+  /// No description provided for @codex_addedToRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Tag Relay'**
+  String get codex_addedToRelay;
+
+  /// No description provided for @codex_downloadOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Download PNG original'**
+  String get codex_downloadOriginal;
+
+  /// No description provided for @codex_downloadPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Download image'**
+  String get codex_downloadPreview;
+
+  /// No description provided for @codex_charCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} chars'**
+  String codex_charCountBadge(int count);
+
+  /// No description provided for @codex_membersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} artists'**
+  String codex_membersCount(int count);
+
+  /// No description provided for @codex_sendAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append to current positive'**
+  String get codex_sendAppend;
+
+  /// No description provided for @codex_sendAppendDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your current prompt and character boxes, appending with a comma (great for stacking artist strings).'**
+  String get codex_sendAppendDesc;
+
+  /// No description provided for @codex_sendReplaceWithChars.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace prompt & sync {count} characters'**
+  String codex_sendReplaceWithChars(int count);
+
+  /// No description provided for @codex_sendParamsNeedParse.
+  ///
+  /// In en, this message translates to:
+  /// **'Click \"Parse PNG params\" in the inspector first to unlock parameter reuse.'**
+  String get codex_sendParamsNeedParse;
+
+  /// No description provided for @codex_relayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Relay'**
+  String get codex_relayTitle;
+
+  /// No description provided for @codex_relayPool.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool'**
+  String get codex_relayPool;
+
+  /// No description provided for @codex_relayPoolEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Click Relay on any card or inspector, or use Multi-select to collect entries.'**
+  String get codex_relayPoolEmpty;
+
+  /// No description provided for @codex_relayComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Composer'**
+  String get codex_relayComposer;
+
+  /// No description provided for @codex_relayComposerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Click items in the pool on the left to add them to this plan, or batch-pick via Multi-select.'**
+  String get codex_relayComposerEmpty;
+
+  /// No description provided for @codex_relayPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Positive'**
+  String get codex_relayPositive;
+
+  /// No description provided for @codex_relayNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'Negative'**
+  String get codex_relayNegative;
+
+  /// No description provided for @codex_relayPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get codex_relayPlain;
+
+  /// No description provided for @codex_relayDedup.
+  ///
+  /// In en, this message translates to:
+  /// **'Deduplicate'**
+  String get codex_relayDedup;
+
+  /// No description provided for @codex_relayClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get codex_relayClear;
+
+  /// No description provided for @codex_relayNewPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'New plan'**
+  String get codex_relayNewPlan;
+
+  /// No description provided for @codex_relayPlanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan name…'**
+  String get codex_relayPlanHint;
+
+  /// No description provided for @codex_relaySaveBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Save block'**
+  String get codex_relaySaveBlock;
+
+  /// No description provided for @codex_relaySavedBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to block library: {title}'**
+  String codex_relaySavedBlock(String title);
+
+  /// No description provided for @codex_relayAppendGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Append to gen'**
+  String get codex_relayAppendGen;
+
+  /// No description provided for @codex_relaySendGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to gen'**
+  String get codex_relaySendGen;
+
+  /// No description provided for @codex_relayOutputEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No composed tags yet'**
+  String get codex_relayOutputEmpty;
+
+  /// No description provided for @codex_relaySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool {pool} · Blocks {blocks}'**
+  String codex_relaySummary(int pool, int blocks);
+
+  /// No description provided for @codex_favExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get codex_favExport;
+
+  /// No description provided for @codex_favImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import JSON'**
+  String get codex_favImport;
+
+  /// No description provided for @codex_favExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported Codex Atlas favorites JSON'**
+  String get codex_favExported;
+
+  /// No description provided for @codex_favImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {favs} favorites and {cols} collections'**
+  String codex_favImported(int favs, int cols);
+
+  /// No description provided for @codex_favImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized favorites JSON format'**
+  String get codex_favImportFailed;
+
+  /// No description provided for @codex_clearRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get codex_clearRecent;
+
+  /// No description provided for @codex_aboutCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex content is maintained by the community at novelai.quicktagcloud.com. Adapted natively in this launcher for instant composition and generation.'**
+  String get codex_aboutCredit;
+
+  /// No description provided for @codex_aboutLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get codex_aboutLinks;
+
+  /// No description provided for @codex_aboutTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Tips'**
+  String get codex_aboutTips;
+
+  /// No description provided for @codex_aboutCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get codex_aboutCredits;
+
+  /// No description provided for @codex_syntaxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Syntax'**
+  String get codex_syntaxLabel;
+
+  /// No description provided for @codex_clearDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear path'**
+  String get codex_clearDir;
+
+  /// No description provided for @codex_promptTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: click any tag segment to copy or send to Relay'**
+  String get codex_promptTip;
+
+  /// No description provided for @codex_tagZhShort.
+  ///
+  /// In en, this message translates to:
+  /// **'ZH'**
+  String get codex_tagZhShort;
+
+  /// No description provided for @codex_noOriginalShort.
+  ///
+  /// In en, this message translates to:
+  /// **'No original PNG'**
+  String get codex_noOriginalShort;
+
+  /// No description provided for @codex_parsedOriginalShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsed'**
+  String get codex_parsedOriginalShort;
+
+  /// No description provided for @codex_bookHasOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original PNG'**
+  String get codex_bookHasOriginal;
+
+  /// No description provided for @codex_bookPartialOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial PNG'**
+  String get codex_bookPartialOriginal;
+
+  /// No description provided for @codex_bookNoOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'No PNG'**
+  String get codex_bookNoOriginal;
+
+  /// No description provided for @codex_relayPoolHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to add'**
+  String get codex_relayPoolHint;
+
+  /// No description provided for @codex_relayOutputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Output preview'**
+  String get codex_relayOutputTitle;
+
+  /// No description provided for @codex_relayNegShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Neg'**
+  String get codex_relayNegShort;
+
+  /// No description provided for @codex_cardSizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'S'**
+  String get codex_cardSizeSmall;
+
+  /// No description provided for @codex_cardSizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get codex_cardSizeMedium;
+
+  /// No description provided for @codex_cardSizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'L'**
+  String get codex_cardSizeLarge;
+
+  /// No description provided for @codex_siteSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Site search scans locally cached books concurrently; NSFW books are skipped when locked.'**
+  String get codex_siteSearchHint;
+
+  /// No description provided for @codex_siteVolumeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{volume} ({count})'**
+  String codex_siteVolumeRow(String volume, int count);
+
+  /// No description provided for @codex_typeSingleArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get codex_typeSingleArtist;
+
+  /// No description provided for @codex_typeStyleString.
+  ///
+  /// In en, this message translates to:
+  /// **'Style string'**
+  String get codex_typeStyleString;
+
+  /// No description provided for @codex_typeCodex.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex entry'**
+  String get codex_typeCodex;
+
+  /// No description provided for @codex_typeComposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition'**
+  String get codex_typeComposition;
+
+  /// No description provided for @codex_typePack.
+  ///
+  /// In en, this message translates to:
+  /// **'Pack work'**
+  String get codex_typePack;
+
+  /// No description provided for @codex_styleBannerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} artists'**
+  String codex_styleBannerCount(int count);
+
+  /// No description provided for @codex_sendAppendShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Append'**
+  String get codex_sendAppendShort;
+
+  /// No description provided for @codex_sendQuickShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get codex_sendQuickShort;
+
+  /// No description provided for @codex_downloadShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get codex_downloadShort;
+
+  /// No description provided for @codex_downloadOrigShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get codex_downloadOrigShort;
+
+  /// No description provided for @codex_repArtistBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured'**
+  String get codex_repArtistBadge;
+
+  /// No description provided for @codex_styleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get codex_styleLabel;
+
+  /// No description provided for @codex_statPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts'**
+  String get codex_statPosts;
+
+  /// No description provided for @codex_statPostsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Danbooru works'**
+  String get codex_statPostsSub;
+
+  /// No description provided for @codex_statWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Typical weight'**
+  String get codex_statWeight;
+
+  /// No description provided for @codex_statWeightSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Median of {count} style strings'**
+  String codex_statWeightSub(int count);
+
+  /// No description provided for @codex_statWeightNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in style strings'**
+  String get codex_statWeightNone;
+
+  /// No description provided for @codex_rankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'NAI v5 likeness'**
+  String get codex_rankTitle;
+
+  /// No description provided for @codex_rankLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate'**
+  String get codex_rankLike;
+
+  /// No description provided for @codex_rankClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get codex_rankClose;
+
+  /// No description provided for @codex_rankUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncertain'**
+  String get codex_rankUncertain;
+
+  /// No description provided for @codex_rankUnrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrated'**
+  String get codex_rankUnrated;
+
+  /// No description provided for @codex_rankBasisExact.
+  ///
+  /// In en, this message translates to:
+  /// **'The artist classifier ranks this artist #1 on this V5 sample.'**
+  String get codex_rankBasisExact;
+
+  /// No description provided for @codex_rankBasisRanked.
+  ///
+  /// In en, this message translates to:
+  /// **'Ranked #{rank} on this V5 sample; top match was {seenAs}.'**
+  String codex_rankBasisRanked(String rank, String seenAs);
+
+  /// No description provided for @codex_rankCaveat.
+  ///
+  /// In en, this message translates to:
+  /// **'Either V5 hasn\'t learned this style or the classifier doesn\'t recognize this artist.'**
+  String get codex_rankCaveat;
+
+  /// No description provided for @codex_rankUnratedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'No evaluation sample available yet'**
+  String get codex_rankUnratedSub;
+
+  /// No description provided for @codex_rankViewSample.
+  ///
+  /// In en, this message translates to:
+  /// **'View evaluated sample ({source})'**
+  String codex_rankViewSample(String source);
+
+  /// No description provided for @codex_rankViewSamplePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'View evaluated sample'**
+  String get codex_rankViewSamplePlain;
+
+  /// No description provided for @codex_expandAllCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all ({count})'**
+  String codex_expandAllCount(int count);
 }
 
 class _AppLocalizationsDelegate

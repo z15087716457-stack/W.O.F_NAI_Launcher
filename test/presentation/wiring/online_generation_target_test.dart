@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart';
+import 'package:nai_launcher/data/models/codex_atlas/codex_atlas_models.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
 import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
 import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
@@ -98,14 +99,69 @@ void main() {
         alive: () => true,
       );
       final params = container.read(generationParamsNotifierProvider);
-      expect(params.prompt, 'second prompt');
-      expect(params.negativePrompt, 'second negative');
+      if (mode == OnlineSendMode.append) {
+        expect(params.prompt, 'existing draft, second prompt');
+        expect(params.negativePrompt, 'old negative, second negative');
+        expect(
+          container.read(characterPromptNotifierProvider).characters.length,
+          1,
+        );
+      } else {
+        expect(params.prompt, 'second prompt');
+        expect(params.negativePrompt, 'second negative');
+      }
       if (mode == OnlineSendMode.withParams) {
         expect(params.seed, 456);
         expect(params.characters.single.prompt, 'second character');
       }
     });
   }
+
+  test('applyCodex supports append and replace with Codex character prompts', () async {
+    final target = container.read(onlineGenerationTargetProvider);
+    await target.applyCodex(
+      prompt: 'artist:ciloranko',
+      mode: OnlineSendMode.append,
+      snapshot: target.capture(),
+      alive: () => true,
+    );
+    expect(
+      container.read(generationParamsNotifierProvider).prompt,
+      'existing draft, artist:ciloranko',
+    );
+    expect(
+      container.read(generationParamsNotifierProvider).negativePrompt,
+      'old negative',
+    );
+    expect(
+      container.read(characterPromptNotifierProvider).characters.length,
+      1,
+    );
+
+    await target.applyCodex(
+      prompt: '2girls, outdoor',
+      negative: 'lowres',
+      characters: const [
+        CodexCharacterPrompt(label: 'Alice', prompt: '1girl, blonde hair'),
+        CodexCharacterPrompt(label: 'Bob', prompt: '1girl, black hair'),
+      ],
+      mode: OnlineSendMode.replace,
+      snapshot: target.capture(),
+      alive: () => true,
+    );
+    expect(
+      container.read(generationParamsNotifierProvider).prompt,
+      '2girls, outdoor',
+    );
+    expect(
+      container.read(characterPromptNotifierProvider).characters.length,
+      2,
+    );
+    expect(
+      container.read(generationParamsNotifierProvider).characters.length,
+      2,
+    );
+  });
 
   test(
     'withParams uses official import, replaces characters and clears stale pending text',

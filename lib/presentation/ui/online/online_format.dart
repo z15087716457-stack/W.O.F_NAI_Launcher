@@ -106,6 +106,7 @@ abstract final class OnlineFormat {
   /// 来源色块里的字。
   static String sourceMark(OnlineSource s) => switch (s) {
     OnlineSource.aiTag => 'AI',
+    OnlineSource.codexAtlas => '典',
     OnlineSource.danbooru => 'D',
     OnlineSource.safebooru => 'S',
     OnlineSource.gelbooru => 'G',
@@ -113,10 +114,16 @@ abstract final class OnlineFormat {
 
   static String sourceName(OnlineSource s) => switch (s) {
     OnlineSource.aiTag => 'AI TAG',
+    OnlineSource.codexAtlas => 'Codex Atlas',
     OnlineSource.danbooru => 'Danbooru',
     OnlineSource.safebooru => 'Safebooru',
     OnlineSource.gelbooru => 'Gelbooru',
   };
+
+  static String sourceLabel(BuildContext context, OnlineSource s) =>
+      s == OnlineSource.codexAtlas
+      ? context.l10n.codex_sourceName
+      : sourceName(s);
 
   /// 提示词按逗号切段，含 `artist:` 的段（画师串）标出来。返回 (文字, 是否画师串)。
   static List<(String, bool)> promptSegments(String prompt) {

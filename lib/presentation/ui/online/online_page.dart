@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../kit/ui_colors.dart';
 import '../kit/ui_popover.dart';
+import 'codex_view.dart';
 import 'online_contract.dart';
 import 'online_inspector.dart';
 import 'online_popovers.dart';
@@ -297,6 +298,21 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
   Widget build(BuildContext context) {
     final c = context.ui;
     final data = _data;
+    if (data.source == OnlineSource.codexAtlas &&
+        data.codex != null &&
+        _actions.codexActions != null) {
+      return OnlineScope(
+        data: data,
+        actions: _actions,
+        controller: this,
+        child: CodexGalleryShell(
+          data: data,
+          codex: data.codex!,
+          onlineActions: _actions,
+          codexActions: _actions.codexActions!,
+        ),
+      );
+    }
     final status = data.status;
     final login =
         data.mode == OnlineMode.favorites &&

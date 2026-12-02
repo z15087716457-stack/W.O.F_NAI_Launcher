@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import '../../core/wiki/auto_tag_translation_controller.dart';
 import '../../core/utils/file_picker_utils.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
+import '../../data/models/codex_atlas/codex_atlas_models.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
 import '../../data/services/danbooru_auth_service.dart';
@@ -18,19 +21,23 @@ import '../../data/services/gelbooru_auth_service.dart';
 import '../../data/services/gallery/online_gallery_download_service.dart';
 import '../providers/canvas_settings_provider.dart';
 import '../providers/character_prompt_provider.dart';
+import '../providers/codex_atlas_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/online_favorites_provider.dart';
 import '../providers/online_gallery_blacklist_provider.dart';
 import '../providers/online_gallery_media_provider.dart';
 import '../providers/online_gallery_preferences_provider.dart';
 import '../providers/online_gallery_provider.dart';
+import '../providers/prompt_block_library_provider.dart';
 import '../router/app_router.dart';
+import '../ui/online/codex_contract.dart';
 import '../ui/online/online_contract.dart';
 import '../ui/online/online_page.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/common/visible_tag_readings.dart';
 import '../widgets/danbooru_login_dialog.dart';
 import '../widgets/gelbooru_credentials_dialog.dart';
+import 'codex_mapping.dart';
 import 'online_generation_target.dart';
 import 'online_mapping.dart';
 import 'online_prompt_translation.dart';
@@ -164,6 +171,7 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
       ref.read(onlineFavoritesNotifierProvider.notifier);
   OnlineGalleryPreferencesNotifier get _preferences =>
       ref.read(onlineGalleryPreferencesProvider.notifier);
+  CodexAtlasNotifier get _codex => ref.read(codexAtlasProvider.notifier);
   OnlineGalleryPlatform get _platform =>
       ref.read(onlineGalleryPlatformProvider);
 
@@ -172,14 +180,29 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _run(() async {
+        await _preferences.ready;
+        if (!mounted) return;
         await _favorites.bindSource(GallerySourceId.aiTag);
         if (!mounted) return;
+        final remembered = ref.read(onlineGalleryPreferencesProvider).lastSource;
+        if (remembered != null) {
+          final target = gallerySource(remembered);
+          if (ref.read(onlineGalleryNotifierProvider).currentSourceId !=
+              target) {
+            await _gallery.setActiveSource(target);
+            if (!mounted) return;
+          }
+        }
         final blacklist = ref.read(
           onlineGalleryBlacklistNotifierProvider.notifier,
         );
         unawaited(blacklist.syncOnStartup());
         final state = ref.read(onlineGalleryNotifierProvider);
-        if (state.posts.isEmpty) await _gallery.loadPosts();
+        if (state.currentSourceId == GallerySourceId.codexAtlas) {
+          unawaited(_codex.ensureBootstrapped());
+        } else if (state.posts.isEmpty) {
+          await _gallery.loadPosts();
+        }
       }),
     );
   }
@@ -563,6 +586,389 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
     }
   }
 
+  Future<void> _codexCopy(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      if (mounted) AppToast.warning(context, context.l10n.online_noPrompt);
+      return;
+    }
+    await _platform.copy(trimmed);
+    if (mounted) AppToast.success(context, context.l10n.onlineGallery_copied);
+  }
+
+  Future<void> _codexSendEntry(
+    String entryKey,
+    OnlineSendMode mode, {
+    bool remember = false,
+    String? promptOverride,
+  }) async {
+    if (_sending) return;
+    final codexState = ref.read(codexAtlasProvider);
+    final entry = _codex.findEntryByStableKey(entryKey);
+    if (entry == null) return;
+    final imgs = entry.normalizedImages;
+    final mediaIdx = imgs.isEmpty
+        ? 0
+        : codexState.activeMediaIndex.clamp(0, imgs.length - 1);
+    final activeImg = imgs.isNotEmpty ? imgs[mediaIdx] : null;
+    final prompt = promptOverride ??
+        (activeImg != null && activeImg.rawTag.isNotEmpty
+            ? activeImg.rawTag
+            : entry.tags);
+    final negative = activeImg?.negative ?? entry.negative;
+    final chars = activeImg?.characterPrompts ?? entry.characterPrompts;
+    final parseKey = codexState.parseKeyFor(entry.stableKey, mediaIdx);
+    final metadata = codexState.parsedOriginals[parseKey];
+
+    final target = ref.read(onlineGenerationTargetProvider);
+    final snapshot = target.capture();
+    final platform = _platform;
+    final preferences = _preferences;
+    final generation = ++_sendGeneration;
+    _sending = true;
+    try {
+      await target.applyCodex(
+        prompt: prompt,
+        negative: negative,
+        characters: chars,
+        metadata: metadata,
+        mode: mode,
+        snapshot: snapshot,
+        alive: () => mounted && generation == _sendGeneration,
+      );
+      if (!mounted) return;
+      if (remember) await preferences.rememberSend(mode);
+      if (mounted) platform.generate(context);
+    } finally {
+      _sending = false;
+    }
+  }
+
+  Future<void> _codexSendRelay(OnlineSendMode mode) async {
+    if (_sending) return;
+    final plan = ref.read(codexAtlasProvider).activeRelayPlan;
+    final pos = codexCompileRelayBlocks(plan.positive, CodexPromptFormat.nai);
+    final neg = codexCompileRelayBlocks(plan.negative, CodexPromptFormat.nai);
+    if (pos.isEmpty && neg.isEmpty) return;
+    final target = ref.read(onlineGenerationTargetProvider);
+    final snapshot = target.capture();
+    final platform = _platform;
+    final generation = ++_sendGeneration;
+    _sending = true;
+    try {
+      await target.applyCodex(
+        prompt: pos,
+        negative: neg,
+        mode: mode,
+        snapshot: snapshot,
+        alive: () => mounted && generation == _sendGeneration,
+      );
+      if (mounted) platform.generate(context);
+    } finally {
+      _sending = false;
+    }
+  }
+
+  Future<void> _codexSaveRelayAsBlock(String title) async {
+    final plan = ref.read(codexAtlasProvider).activeRelayPlan;
+    final pos = codexCompileRelayBlocks(plan.positive, CodexPromptFormat.nai);
+    final neg = codexCompileRelayBlocks(plan.negative, CodexPromptFormat.nai);
+    if (pos.isEmpty) return;
+    final block = await ref
+        .read(promptBlockLibraryNotifierProvider.notifier)
+        .createBlock(
+          title: title.trim().isNotEmpty ? title.trim() : plan.name,
+          content: pos,
+          negativeContent: neg,
+        );
+    if (mounted) {
+      AppToast.success(context, context.l10n.codex_relaySavedBlock(block.title));
+    }
+  }
+
+  Future<void> _codexDownloadEntry(
+    String entryKey, {
+    bool original = false,
+    int mediaIndex = 0,
+  }) async {
+    if (_downloading) return;
+    final entry = _codex.findEntryByStableKey(entryKey);
+    if (entry == null) return;
+    final codexState = ref.read(codexAtlasProvider);
+    final book = codexState.bookMeta(entry.codexId);
+    final imgs = entry.normalizedImages;
+    if (imgs.isEmpty) return;
+    final idx = mediaIndex.clamp(0, imgs.length - 1);
+    final im = imgs[idx];
+    final allowOrig =
+        original &&
+        entry.allowsOriginal(book) &&
+        im.hasOriginal &&
+        im.original.isNotEmpty;
+    final url = _codex.repository.imageUrl(
+      entry.effectiveAssetCodexId,
+      allowOrig ? im.original : im.path,
+      original: allowOrig,
+      assetRev: entry.assetRev,
+      book: book,
+    );
+    if (url.isEmpty) return;
+    final media = GalleryMedia(
+      id: '${entry.id}#$idx',
+      previewUrl: url,
+      displayUrl: url,
+      downloadUrl: url,
+      width: im.width > 0 ? im.width : entry.imageWidth,
+      height: im.height > 0 ? im.height : entry.imageHeight,
+      extension: allowOrig ? 'png' : null,
+    );
+    final item = GalleryItem(
+      id: entry.stableKey.hashCode & 0x7fffffff,
+      sourceId: GallerySourceId.codexAtlas,
+      site: GallerySourceId.codexAtlas.key,
+      title: entry.title,
+      cover: media,
+    );
+    _downloading = true;
+    try {
+      await _platform.download(
+        context,
+        ref.read(onlineGalleryDownloadServiceProvider),
+        [item],
+        (it) async => GalleryDetail(item: it, media: [media]),
+        all: false,
+        mediaIndex: 0,
+      );
+    } finally {
+      _downloading = false;
+    }
+  }
+
+  Future<void> _codexExportFavorites() async {
+    final jsonStr = _codex.exportFavoritesJson();
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: context.l10n.codex_favExport,
+      fileName: 'codex_atlas_favorites.json',
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+      lockParentWindow: true,
+    );
+    if (path == null || path.isEmpty) return;
+    await File(path).writeAsString(jsonStr, flush: true);
+    if (mounted) AppToast.success(context, context.l10n.codex_favExported);
+  }
+
+  Future<void> _codexImportFavorites() async {
+    final picked = await FilePicker.platform.pickFiles(
+      dialogTitle: context.l10n.codex_favImport,
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+      lockParentWindow: true,
+    );
+    final filePath = picked?.files.singleOrNull?.path;
+    if (filePath == null || filePath.isEmpty) return;
+    try {
+      final raw = await File(filePath).readAsString();
+      final res = await _codex.importFavoritesJson(raw);
+      if (mounted) {
+        AppToast.success(
+          context,
+          context.l10n.codex_favImported(
+            res.addedFavorites,
+            res.addedCollections,
+          ),
+        );
+      }
+    } on FormatException {
+      if (mounted) AppToast.error(context, context.l10n.codex_favImportFailed);
+    }
+  }
+
+  CodexActions _buildCodexActions() => CodexActions(
+    onRefresh: () => _run(() => _codex.refresh()),
+    onSelectBook: (id) => _run(() => _codex.selectBook(id)),
+    onModeChanged: (m) => _codex.setBrowseMode(switch (m) {
+      CodexUiMode.browse => CodexBrowseMode.browse,
+      CodexUiMode.siteSearch => CodexBrowseMode.siteSearch,
+      CodexUiMode.favorites => CodexBrowseMode.favorites,
+      CodexUiMode.recent => CodexBrowseMode.recent,
+    }),
+    onSectionChanged: _codex.setSection,
+    onDivisionChanged: (d) => _codex.setArtistDivision(switch (d) {
+      CodexUiDivision.style => CodexArtistDivision.style,
+      CodexUiDivision.post => CodexArtistDivision.post,
+      CodexUiDivision.source => CodexArtistDivision.source,
+    }),
+    onPathSelected: _codex.selectPath,
+    onToggleNode: _codex.toggleExpandedNode,
+    onQueryChanged: (q) => _codex.setQuery(q),
+    onQuerySubmitted: (q) => _codex.setQuery(q, recordHistory: true),
+    onSearchScopeChanged: _codex.setSearchAllSite,
+    onUpdateBatchChanged: _codex.setUpdateBatch,
+    onOnlyOriginalChanged: _codex.setOnlyOriginal,
+    onOnlyCharsChanged: _codex.setOnlyChars,
+    onClearFilters: _codex.clearFilters,
+    onViewStyleChanged: (v) => _codex.setViewStyle(
+      v == CodexUiView.list ? CodexViewStyle.list : CodexViewStyle.wall,
+    ),
+    onAllowNsfwChanged: _codex.setAllowNsfw,
+    onAllowR18gChanged: _codex.setAllowR18g,
+    onLoadMore: _codex.loadMoreVisible,
+    onRandomExplore: () => _codex.randomExplore(),
+    onSelectEntry: (key) {
+      final entry = _codex.findEntryByStableKey(key);
+      if (entry != null) _codex.selectEntry(entry);
+    },
+    onClearSelection: _codex.clearSelection,
+    onSelectMedia: _codex.selectMediaIndex,
+    onShowOriginalChanged: _codex.setShowOriginal,
+    onParseOriginal: () => _run(() async {
+      final s = ref.read(codexAtlasProvider);
+      final sel = s.selectedEntry;
+      if (sel == null) return;
+      await _codex.parseOriginalMetadata(sel, mediaIndex: s.activeMediaIndex);
+    }),
+    onPromptFormatChanged: (f) => _codex.setPromptFormat(
+      f == CodexUiFormat.sd ? CodexPromptFormat.sd : CodexPromptFormat.nai,
+    ),
+    onShowTagZhChanged: _codex.setShowTagZh,
+    onToggleToken: _codex.togglePromptToken,
+    onClearTokens: _codex.clearPromptTokens,
+    onJumpToEntry: (cid, eid) => _run(() => _codex.jumpToEntry(cid, eid)),
+    onSetPicking: _codex.setPicking,
+    onTogglePick: _codex.togglePickKey,
+    onSetPickOnly: _codex.setPickOnly,
+    onClearPicked: _codex.clearPicked,
+    onAddPickedToRelay: () {
+      final n = _codex.addPickedToRelay();
+      if (n > 0 && mounted) {
+        AppToast.success(context, context.l10n.codex_addedToRelay);
+      }
+    },
+    onFavoritePicked: (colId, {newCollection}) => _codex.favoriteKeys(
+      ref.read(codexAtlasProvider).pickedKeys,
+      collectionId: colId,
+      newCollectionName: newCollection,
+    ),
+    onCopyPicked: () => _run(() async {
+      final entries = _codex.resolveEntriesByKeys(
+        ref.read(codexAtlasProvider).pickedKeys,
+      );
+      final joined = entries
+          .map((e) => e.tags.trim())
+          .where((t) => t.isNotEmpty)
+          .join(', ');
+      await _codexCopy(joined);
+    }),
+    onToggleFavorite: (key) {
+      final entry = _codex.findEntryByStableKey(key);
+      if (entry != null) _codex.toggleFavorite(entry);
+    },
+    onSelectCollection: _codex.selectCollection,
+    onCreateCollection: _codex.createCollection,
+    onRenameCollection: _codex.renameCollection,
+    onDeleteCollection: _codex.deleteCollection,
+    onExportFavorites: () => _run(_codexExportFavorites),
+    onImportFavorites: () => _run(_codexImportFavorites),
+    onClearRecent: _codex.clearRecentEntries,
+    onToggleRelay: _codex.setRelayOpen,
+    onAddToRelay: (key, {alsoAddToPlan = false}) {
+      final entry = _codex.findEntryByStableKey(key);
+      if (entry != null) {
+        _codex.addEntryToRelay(entry, alsoAddToPlan: alsoAddToPlan);
+        if (mounted) AppToast.success(context, context.l10n.codex_addedToRelay);
+      }
+    },
+    onAddTokensToRelay: (tokens) {
+      _codex.addRawTokensToRelay(tokens);
+      if (mounted) AppToast.success(context, context.l10n.codex_addedToRelay);
+    },
+    onRemoveFromRelayPool: _codex.removeFromRelayPool,
+    onClearRelayPool: _codex.clearRelayPool,
+    onAddPoolItemToPlan: (itemId) {
+      final item = ref
+          .read(codexAtlasProvider)
+          .relayPool
+          .where((p) => p.id == itemId)
+          .firstOrNull;
+      if (item != null) _codex.addPoolItemToPlan(item);
+    },
+    onStepRelayWeight: _codex.stepRelayBlockWeight,
+    onMoveRelayBlock: _codex.moveRelayBlock,
+    onRemoveRelayBlock: _codex.removeRelayBlock,
+    onDeduplicateRelay: _codex.deduplicateRelayChannel,
+    onClearRelayChannel: _codex.clearRelayChannel,
+    onCreateRelayPlan: _codex.createRelayPlan,
+    onRenameRelayPlan: _codex.renameRelayPlan,
+    onDeleteRelayPlan: _codex.deleteRelayPlan,
+    onSelectRelayPlan: _codex.selectRelayPlan,
+    onRelayChannelChanged: (ch) => _codex.setRelayChannel(
+      ch == CodexUiChannel.negative
+          ? CodexRelayChannel.negative
+          : CodexRelayChannel.positive,
+    ),
+    onRelayFormatChanged: (f) => _codex.setRelayFormat(switch (f) {
+      CodexUiFormat.nai => CodexPromptFormat.nai,
+      CodexUiFormat.sd => CodexPromptFormat.sd,
+      CodexUiFormat.plain => CodexPromptFormat.plain,
+    }),
+    onCopyText: (t) => _run(() => _codexCopy(t)),
+    onSendEntry: (key, mode, {remember = false, promptOverride}) => _run(
+      () => _codexSendEntry(
+        key,
+        mode,
+        remember: remember,
+        promptOverride: promptOverride,
+      ),
+    ),
+    onSendRelay: (mode) => _run(() => _codexSendRelay(mode)),
+    onSaveRelayAsBlock: (title) => _run(() => _codexSaveRelayAsBlock(title)),
+    onDownloadEntry: (key, {original = false, mediaIndex = 0}) => _run(
+      () => _codexDownloadEntry(key, original: original, mediaIndex: mediaIndex),
+    ),
+    onOpenUrl: (url) => _run(() => _platform.open(url)),
+    onAddPoolItemToNegativePlan: (itemId) {
+      final item = ref
+          .read(codexAtlasProvider)
+          .relayPool
+          .where((p) => p.id == itemId)
+          .firstOrNull;
+      if (item != null) {
+        _codex.setRelayChannel(CodexRelayChannel.negative);
+        _codex.addPoolItemToPlan(item, channel: CodexRelayChannel.negative);
+      }
+    },
+    onSendPicked: () => _run(() async {
+      if (_sending) return;
+      final picked = _codex.resolveEntriesByKeys(
+        ref.read(codexAtlasProvider).pickedKeys,
+      );
+      final joined = picked
+          .map((e) => e.tags.trim())
+          .where((t) => t.isNotEmpty)
+          .join(', ');
+      if (joined.isEmpty) return;
+      final target = ref.read(onlineGenerationTargetProvider);
+      final snapshot = target.capture();
+      final platform = _platform;
+      final generation = ++_sendGeneration;
+      _sending = true;
+      try {
+        await target.applyCodex(
+          prompt: joined,
+          mode: OnlineSendMode.append,
+          snapshot: snapshot,
+          alive: () => mounted && generation == _sendGeneration,
+        );
+        if (!mounted) return;
+        _codex.setPicking(false);
+        platform.generate(context);
+      } finally {
+        _sending = false;
+      }
+    }),
+  );
+
   @override
   Widget build(BuildContext context) {
     ref.listen(danbooruAuthProvider, (previous, next) {
@@ -596,6 +1002,14 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
           ? const []
           : _detail?.item.tags ?? const [],
     );
+    final isCodex = state.currentSourceId == GallerySourceId.codexAtlas;
+    final codexData = isCodex
+        ? mapCodexViewData(
+            state: ref.watch(codexAtlasProvider),
+            notifier: _codex,
+            l10n: context.l10n,
+          )
+        : null;
     final data = onlineViewData(
       state: state,
       saved: saved,
@@ -627,6 +1041,7 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
       characterCount: characters.characters.length,
       reducedMotion: ref.watch(canvasReducedMotionNotifierProvider),
       localOffset: _localOffsets[cacheKey] ?? 0,
+      codex: codexData,
     );
     return Material(
       type: MaterialType.transparency,
@@ -634,9 +1049,14 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
         data: data,
         actions: OnlineActions(
           translationBuilder: buildOnlineTranslation,
-          onSourceChanged: (source) => _run(() {
+          codexActions: isCodex ? _buildCodexActions() : null,
+          onSourceChanged: (source) => _run(() async {
             _returnFromAuthor();
-            return _gallery.setActiveSource(gallerySource(source));
+            unawaited(_preferences.setLastSource(source));
+            await _gallery.setActiveSource(gallerySource(source));
+            if (mounted && source == OnlineSource.codexAtlas) {
+              unawaited(_codex.ensureBootstrapped());
+            }
           }),
           onModeChanged: (mode) => _run(() {
             _returnFromAuthor();

@@ -73,20 +73,33 @@ class NAIImageGenerationApiService {
       );
       parameters['mask'] = 'mask';
     }
-    final references = parameters['director_reference_images'] as List<String>?;
-    if (references != null) {
+    // The multipart JSON references named parts for both kinds of reference.
+    void attachReferences(String key, String prefix, DioMediaType contentType) {
+      final references = parameters[key] as List<String>?;
+      if (references == null) return;
       final names = <String>[];
-      for (final (index, image) in references.indexed) {
-        final name = 'director_reference_$index';
+      for (final (index, encoded) in references.indexed) {
+        final name = '${prefix}_$index';
         fields[name] = MultipartFile.fromBytes(
-          base64Decode(image),
+          base64Decode(encoded),
           filename: 'blob',
-          contentType: DioMediaType.parse('image/png'),
+          contentType: contentType,
         );
         names.add(name);
       }
-      parameters['director_reference_images'] = names;
+      parameters[key] = names;
     }
+
+    attachReferences(
+      'director_reference_images',
+      'director_reference',
+      DioMediaType.parse('image/png'),
+    );
+    attachReferences(
+      'reference_image_multiple',
+      'vibe_reference',
+      DioMediaType.parse('application/octet-stream'),
+    );
     fields['request'] = MultipartFile.fromString(
       jsonEncode({...result.requestData, 'parameters': parameters}),
       filename: 'blob',

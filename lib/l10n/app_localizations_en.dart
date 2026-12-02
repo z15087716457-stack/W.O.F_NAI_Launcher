@@ -3335,9 +3335,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcut_settings_reset_to_default => 'Reset to default';
 
   @override
-  String get toast_previewUpdated => 'Preview image updated';
-
-  @override
   String toast_styleReferenceLimit(Object max) {
     return 'Style References reached the limit ($max images)';
   }
@@ -3432,9 +3429,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String toast_processImageFailed(Object error) {
     return 'Failed to process image: $error';
   }
-
-  @override
-  String get toast_savePreviewFailed => 'Failed to save preview image';
 
   @override
   String get common_expand => 'Expand';
@@ -4120,29 +4114,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'Save to Block Library';
-
-  @override
-  String get promptBlockLibrary_droppedImage => 'Dropped Image';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImage => 'Create New Block';
-
-  @override
-  String get promptBlockLibrary_createBlockFromImageSubtitle =>
-      'Create a new block from this image';
-
-  @override
-  String promptBlockLibrary_promptExtracted(Object prompt) {
-    return 'Prompt extracted: \"$prompt\"';
-  }
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnail =>
-      'Update Existing Block Thumbnail';
-
-  @override
-  String get promptBlockLibrary_updateExistingThumbnailSubtitle =>
-      'Select a block and replace its thumbnail';
 
   @override
   String subscriptionExpiresOn(String date) {
@@ -11226,6 +11197,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get blocks_atomHint =>
       'Type and press Enter or comma to add; pasted text is split automatically';
+
+  @override
+  String blocks_selectedAtomsN(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String blocks_deleteAtomsN(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return 'Delete $_temp0';
+  }
+
+  @override
+  String get blocks_exitAtomSelection => 'Exit selection';
 
   @override
   String get blocks_existingTags => 'Existing tags';
@@ -20650,4 +20640,579 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gen_turboSwitchedOffForPrecise =>
       'Precise Reference needs High effort — switched back to V5 Full';
+
+  @override
+  String get codex_sourceName => 'Codex Atlas';
+
+  @override
+  String get codex_sourceSubtitle => 'QuickTagCloud community atlas';
+
+  @override
+  String get codex_capBooks => '15 codex books';
+
+  @override
+  String get codex_capStyleRank => 'V5 style clusters';
+
+  @override
+  String get codex_capRelay => 'Tag Relay';
+
+  @override
+  String get codex_capOriginalPng => 'PNG original parser';
+
+  @override
+  String get codex_modeBrowse => 'Browse codex';
+
+  @override
+  String get codex_modeSiteSearch => 'Full-site search';
+
+  @override
+  String get codex_modeFavorites => 'Codex favorites';
+
+  @override
+  String get codex_modeRecent => 'Recently viewed';
+
+  @override
+  String get codex_volAll => 'All';
+
+  @override
+  String get codex_volCodex => 'Codex';
+
+  @override
+  String get codex_volString => 'Styles';
+
+  @override
+  String get codex_volComposition => 'Composition';
+
+  @override
+  String get codex_volPack => 'Packs';
+
+  @override
+  String get codex_switchBook => 'Switch';
+
+  @override
+  String get codex_bookModalTitle => 'Choose a codex book';
+
+  @override
+  String get codex_bookSearchHint => 'Filter title, author, or model…';
+
+  @override
+  String codex_bookEntries(int count) {
+    return '$count entries';
+  }
+
+  @override
+  String get codex_bookLockedNsfw => 'NSFW required';
+
+  @override
+  String get codex_bookUnlockNsfw => 'Enable NSFW & unlock';
+
+  @override
+  String get codex_bookLoaded => 'Cached';
+
+  @override
+  String get codex_sectionDirectory => 'Directory';
+
+  @override
+  String get codex_allEntries => 'All entries';
+
+  @override
+  String get codex_divStyle => 'By style';
+
+  @override
+  String get codex_divPost => 'By posts';
+
+  @override
+  String get codex_divSource => 'By source';
+
+  @override
+  String get codex_postBandTop => 'Top ≥2000';
+
+  @override
+  String get codex_postBandHot => 'Hot 1000–1999';
+
+  @override
+  String get codex_postBandWarm => 'Popular 500–999';
+
+  @override
+  String get codex_postBandMid => 'Medium 200–499';
+
+  @override
+  String get codex_postBandNiche => 'Niche 50–199';
+
+  @override
+  String get codex_postBandRare => 'Rare <50';
+
+  @override
+  String get codex_gateSection => 'Content filters';
+
+  @override
+  String get codex_gateNsfw => 'Show NSFW content';
+
+  @override
+  String get codex_gateR18g => 'Show R18G content';
+
+  @override
+  String get codex_aboutSite => 'About Codex Atlas';
+
+  @override
+  String get codex_openOriginalSite => 'Open site';
+
+  @override
+  String get codex_releaseCached => 'Offline cache';
+
+  @override
+  String get codex_releaseProxy => 'Proxy mirror';
+
+  @override
+  String get codex_releaseDirect => 'R2 direct';
+
+  @override
+  String get codex_scopeBook => 'Book';
+
+  @override
+  String get codex_scopeSite => 'All 15 books';
+
+  @override
+  String get codex_searchHintBook =>
+      'Search artist, prompt, note — supports title: prompt: has:original -exclude…';
+
+  @override
+  String get codex_searchHintSite =>
+      'Search artists and style strings across all unlocked books…';
+
+  @override
+  String get codex_syntaxHelp => 'Search syntax';
+
+  @override
+  String get codex_syntaxTitle => 'Advanced search syntax';
+
+  @override
+  String get codex_syntaxDesc =>
+      'Click a token to insert it. Separate terms with spaces for AND, or prefix with - to exclude.';
+
+  @override
+  String get codex_randomExplore => 'Random explore';
+
+  @override
+  String get codex_viewWall => 'Masonry wall';
+
+  @override
+  String get codex_viewList => 'Prompt list';
+
+  @override
+  String get codex_pickArtists => 'Multi-select';
+
+  @override
+  String get codex_pickArtistsDone => 'Done';
+
+  @override
+  String get codex_pickOnly => 'Picked only';
+
+  @override
+  String codex_pickSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get codex_pickAddToRelay => 'Send to Relay';
+
+  @override
+  String get codex_filterUpdateAll => 'All batches';
+
+  @override
+  String get codex_filterOnlyOriginal => 'Original PNG';
+
+  @override
+  String get codex_filterOnlyChars => 'Has chars';
+
+  @override
+  String get codex_filterClear => 'Reset filters';
+
+  @override
+  String codex_resultSummary(int total) {
+    return '$total results';
+  }
+
+  @override
+  String codex_siteSearchProgress(int loaded, int total) {
+    return 'Indexing books $loaded/$total…';
+  }
+
+  @override
+  String get codex_openingPreviewBanner =>
+      'Showing quick preview while the full codex loads in the background…';
+
+  @override
+  String codex_loadMore(int remaining) {
+    return 'Load more ($remaining remaining)';
+  }
+
+  @override
+  String get codex_emptyTitle => 'No matching entries';
+
+  @override
+  String get codex_emptyHint =>
+      'Try adjusting your query, clearing the directory filter, or switching to another book.';
+
+  @override
+  String get codex_nsfwBlockedTitle => 'This codex contains NSFW content';
+
+  @override
+  String get codex_nsfwBlockedHint =>
+      'Enable the NSFW toggle at the bottom of the left sidebar to unlock.';
+
+  @override
+  String get codex_inspEmptyTitle => 'Select an entry to inspect';
+
+  @override
+  String get codex_inspEmptyHint =>
+      'Click individual tokens to pick snippets, switch NAI/SD syntax, compose in Tag Relay, or parse original PNG parameters.';
+
+  @override
+  String get codex_viewLarge => 'View full screen';
+
+  @override
+  String get codex_showOriginal => 'Original';
+
+  @override
+  String get codex_showingOriginal => 'PNG Original';
+
+  @override
+  String get codex_parseOriginal => 'Read params';
+
+  @override
+  String get codex_parsingOriginal => 'Parsing PNG…';
+
+  @override
+  String get codex_parseOriginalEmpty =>
+      'No NovelAI metadata detected in this PNG';
+
+  @override
+  String codex_specimensTitle(int count) {
+    return 'Specimens ($count)';
+  }
+
+  @override
+  String get codex_promptTitle => 'Positive prompt';
+
+  @override
+  String get codex_tagZhToggle => 'Chinese gloss';
+
+  @override
+  String codex_tokenSelectedBar(int count) {
+    return '$count tokens selected';
+  }
+
+  @override
+  String get codex_copySelected => 'Copy picked';
+
+  @override
+  String get codex_relaySelected => 'To Relay';
+
+  @override
+  String get codex_negativeTitle => 'Negative prompt';
+
+  @override
+  String codex_charactersTitle(int count) {
+    return 'Character prompts ($count)';
+  }
+
+  @override
+  String get codex_noteTitle => 'Curator note';
+
+  @override
+  String codex_usedInStringsTitle(int count) {
+    return 'Used in style strings ($count)';
+  }
+
+  @override
+  String get codex_nearArtistsTitle => 'Kaloscope 3.0 similar styles';
+
+  @override
+  String get codex_loadingNear => 'Loading similar artists…';
+
+  @override
+  String get codex_addToRelay => 'Relay';
+
+  @override
+  String get codex_addedToRelay => 'Added to Tag Relay';
+
+  @override
+  String get codex_downloadOriginal => 'Download PNG original';
+
+  @override
+  String get codex_downloadPreview => 'Download image';
+
+  @override
+  String codex_charCountBadge(int count) {
+    return '$count chars';
+  }
+
+  @override
+  String codex_membersCount(int count) {
+    return '$count artists';
+  }
+
+  @override
+  String get codex_sendAppend => 'Append to current positive';
+
+  @override
+  String get codex_sendAppendDesc =>
+      'Keep your current prompt and character boxes, appending with a comma (great for stacking artist strings).';
+
+  @override
+  String codex_sendReplaceWithChars(int count) {
+    return 'Replace prompt & sync $count characters';
+  }
+
+  @override
+  String get codex_sendParamsNeedParse =>
+      'Click \"Parse PNG params\" in the inspector first to unlock parameter reuse.';
+
+  @override
+  String get codex_relayTitle => 'Tag Relay';
+
+  @override
+  String get codex_relayPool => 'Pool';
+
+  @override
+  String get codex_relayPoolEmpty =>
+      'Click Relay on any card or inspector, or use Multi-select to collect entries.';
+
+  @override
+  String get codex_relayComposer => 'Composer';
+
+  @override
+  String get codex_relayComposerEmpty =>
+      'Click items in the pool on the left to add them to this plan, or batch-pick via Multi-select.';
+
+  @override
+  String get codex_relayPositive => 'Positive';
+
+  @override
+  String get codex_relayNegative => 'Negative';
+
+  @override
+  String get codex_relayPlain => 'Plain';
+
+  @override
+  String get codex_relayDedup => 'Deduplicate';
+
+  @override
+  String get codex_relayClear => 'Clear';
+
+  @override
+  String get codex_relayNewPlan => 'New plan';
+
+  @override
+  String get codex_relayPlanHint => 'Plan name…';
+
+  @override
+  String get codex_relaySaveBlock => 'Save block';
+
+  @override
+  String codex_relaySavedBlock(String title) {
+    return 'Saved to block library: $title';
+  }
+
+  @override
+  String get codex_relayAppendGen => 'Append to gen';
+
+  @override
+  String get codex_relaySendGen => 'Send to gen';
+
+  @override
+  String get codex_relayOutputEmpty => 'No composed tags yet';
+
+  @override
+  String codex_relaySummary(int pool, int blocks) {
+    return 'Pool $pool · Blocks $blocks';
+  }
+
+  @override
+  String get codex_favExport => 'Export JSON';
+
+  @override
+  String get codex_favImport => 'Import JSON';
+
+  @override
+  String get codex_favExported => 'Exported Codex Atlas favorites JSON';
+
+  @override
+  String codex_favImported(int favs, int cols) {
+    return 'Imported $favs favorites and $cols collections';
+  }
+
+  @override
+  String get codex_favImportFailed => 'Unrecognized favorites JSON format';
+
+  @override
+  String get codex_clearRecent => 'Clear history';
+
+  @override
+  String get codex_aboutCredit =>
+      'Codex content is maintained by the community at novelai.quicktagcloud.com. Adapted natively in this launcher for instant composition and generation.';
+
+  @override
+  String get codex_aboutLinks => 'Links';
+
+  @override
+  String get codex_aboutTips => 'Tips';
+
+  @override
+  String get codex_aboutCredits => 'Credits';
+
+  @override
+  String get codex_syntaxLabel => 'Syntax';
+
+  @override
+  String get codex_clearDir => 'Clear path';
+
+  @override
+  String get codex_promptTip =>
+      'Tip: click any tag segment to copy or send to Relay';
+
+  @override
+  String get codex_tagZhShort => 'ZH';
+
+  @override
+  String get codex_noOriginalShort => 'No original PNG';
+
+  @override
+  String get codex_parsedOriginalShort => 'Parsed';
+
+  @override
+  String get codex_bookHasOriginal => 'Original PNG';
+
+  @override
+  String get codex_bookPartialOriginal => 'Partial PNG';
+
+  @override
+  String get codex_bookNoOriginal => 'No PNG';
+
+  @override
+  String get codex_relayPoolHint => 'Click to add';
+
+  @override
+  String get codex_relayOutputTitle => 'Output preview';
+
+  @override
+  String get codex_relayNegShort => 'Neg';
+
+  @override
+  String get codex_cardSizeSmall => 'S';
+
+  @override
+  String get codex_cardSizeMedium => 'M';
+
+  @override
+  String get codex_cardSizeLarge => 'L';
+
+  @override
+  String get codex_siteSearchHint =>
+      'Site search scans locally cached books concurrently; NSFW books are skipped when locked.';
+
+  @override
+  String codex_siteVolumeRow(String volume, int count) {
+    return '$volume ($count)';
+  }
+
+  @override
+  String get codex_typeSingleArtist => 'Artist';
+
+  @override
+  String get codex_typeStyleString => 'Style string';
+
+  @override
+  String get codex_typeCodex => 'Codex entry';
+
+  @override
+  String get codex_typeComposition => 'Composition';
+
+  @override
+  String get codex_typePack => 'Pack work';
+
+  @override
+  String codex_styleBannerCount(int count) {
+    return '$count artists';
+  }
+
+  @override
+  String get codex_sendAppendShort => 'Append';
+
+  @override
+  String get codex_sendQuickShort => 'Send';
+
+  @override
+  String get codex_downloadShort => 'Download';
+
+  @override
+  String get codex_downloadOrigShort => 'Original';
+
+  @override
+  String get codex_repArtistBadge => 'Featured';
+
+  @override
+  String get codex_styleLabel => 'Style';
+
+  @override
+  String get codex_statPosts => 'Posts';
+
+  @override
+  String get codex_statPostsSub => 'Danbooru works';
+
+  @override
+  String get codex_statWeight => 'Typical weight';
+
+  @override
+  String codex_statWeightSub(int count) {
+    return 'Median of $count style strings';
+  }
+
+  @override
+  String get codex_statWeightNone => 'Not in style strings';
+
+  @override
+  String get codex_rankTitle => 'NAI v5 likeness';
+
+  @override
+  String get codex_rankLike => 'Accurate';
+
+  @override
+  String get codex_rankClose => 'Close';
+
+  @override
+  String get codex_rankUncertain => 'Uncertain';
+
+  @override
+  String get codex_rankUnrated => 'Unrated';
+
+  @override
+  String get codex_rankBasisExact =>
+      'The artist classifier ranks this artist #1 on this V5 sample.';
+
+  @override
+  String codex_rankBasisRanked(String rank, String seenAs) {
+    return 'Ranked #$rank on this V5 sample; top match was $seenAs.';
+  }
+
+  @override
+  String get codex_rankCaveat =>
+      'Either V5 hasn\'t learned this style or the classifier doesn\'t recognize this artist.';
+
+  @override
+  String get codex_rankUnratedSub => 'No evaluation sample available yet';
+
+  @override
+  String codex_rankViewSample(String source) {
+    return 'View evaluated sample ($source)';
+  }
+
+  @override
+  String get codex_rankViewSamplePlain => 'View evaluated sample';
+
+  @override
+  String codex_expandAllCount(int count) {
+    return 'Show all ($count)';
+  }
 }

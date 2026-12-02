@@ -1744,7 +1744,6 @@
   "shortcut_settings_reset_all_title": "すべてのショートカットをリセット",
   "shortcut_settings_reset_all_confirm": "すべてのショートカットをデフォルト設定にリセットしますか?これを元に戻すことはできません。",
   "shortcut_settings_reset_to_default": "デフォルトにリセット",
-  "toast_previewUpdated": "プレビュー画像が更新されました",
   "toast_styleReferenceLimit": "絵柄参照が上限に達しました ({max} 画像)",
   "@toast_styleReferenceLimit": {
     "placeholders": {
@@ -1809,7 +1808,6 @@
       "error": {}
     }
   },
-  "toast_savePreviewFailed": "プレビュー画像の保存に失敗しました",
   "common_expand": "展開する",
   "common_collapse": "折りたたむ",
   "detail_parsingMetadata": "メタデータを解析しています...",
@@ -2272,17 +2270,6 @@
   "styleExplore_adoptBlockEmpty": "保存できる絵師の組み合わせや正のプロンプトがありません",
   "promptBlockPicker_title": "ブロックを選択",
   "promptBlockLibrary_saveToLibrary": "ブロックライブラリに保存",
-  "promptBlockLibrary_droppedImage": "ドロップされた画像",
-  "promptBlockLibrary_createBlockFromImage": "新しいブロックを作成",
-  "promptBlockLibrary_createBlockFromImageSubtitle": "この画像から新しいブロックを作成します",
-  "promptBlockLibrary_promptExtracted": "抽出されたプロンプト: \"{prompt}\"",
-  "@promptBlockLibrary_promptExtracted": {
-    "placeholders": {
-      "prompt": {}
-    }
-  },
-  "promptBlockLibrary_updateExistingThumbnail": "既存ブロックのサムネイルを更新",
-  "promptBlockLibrary_updateExistingThumbnailSubtitle": "ブロックを選択し、そのサムネイルを置き換えます",
   "subscriptionExpiresOn": "期限 {date}",
   "@subscriptionExpiresOn": {
     "placeholders": {
@@ -6295,6 +6282,23 @@
   "blocks_plainText": "テキスト",
   "blocks_plainTextHint": "入力どおりに保存し、項目に分けません",
   "blocks_atomHint": "入力して Enter かカンマで追加。貼り付けると自動で分割",
+  "blocks_selectedAtomsN": "{count} 件選択",
+  "@blocks_selectedAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_deleteAtomsN": "{count} 件を削除",
+  "@blocks_deleteAtomsN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocks_exitAtomSelection": "選択を終了",
   "blocks_existingTags": "既存のタグ",
   "blocks_newTag": "新しいタグ",
   "blocks_paramsNotAuto": "挿入時は自動適用しない",
@@ -11261,5 +11265,339 @@
     }
   },
   "gen_turboBlockedByPrecise": "精密参照は通常モード（V5 Full）専用です。Turbo を使うには精密参照を外すか一時停止してください",
-  "gen_turboSwitchedOffForPrecise": "精密参照は通常モードが必要なため、V5 Full に切り替えました"
+  "gen_turboSwitchedOffForPrecise": "精密参照は通常モードが必要なため、V5 Full に切り替えました",
+  "codex_sourceName": "法典図鑑",
+  "codex_sourceSubtitle": "QuickTagCloud コミュニティ法典",
+  "codex_capBooks": "15 冊の法典",
+  "codex_capStyleRank": "V5 画風クラスタ",
+  "codex_capRelay": "Tag リレー",
+  "codex_capOriginalPng": "PNG 原画解析",
+  "codex_modeBrowse": "法典を閲覧",
+  "codex_modeSiteSearch": "全書検索",
+  "codex_modeFavorites": "法典お気に入り",
+  "codex_modeRecent": "最近見た項目",
+  "codex_volAll": "すべて",
+  "codex_volCodex": "法典",
+  "codex_volString": "画風",
+  "codex_volComposition": "構図",
+  "codex_volPack": "パック",
+  "codex_switchBook": "切替",
+  "codex_bookModalTitle": "法典を選択",
+  "codex_bookSearchHint": "書名・作者・モデルで絞り込み…",
+  "codex_bookEntries": "{count} 件",
+  "codex_bookLockedNsfw": "NSFW 許可が必要",
+  "codex_bookUnlockNsfw": "NSFW を有効にして解除",
+  "codex_bookLoaded": "読込済",
+  "codex_sectionDirectory": "ディレクトリ",
+  "codex_allEntries": "すべての項目",
+  "codex_divStyle": "画風別",
+  "codex_divPost": "人気順",
+  "codex_divSource": "出典別",
+  "codex_postBandTop": "トップ ≥2000",
+  "codex_postBandHot": "高人気 1000–1999",
+  "codex_postBandWarm": "人気 500–999",
+  "codex_postBandMid": "中堅 200–499",
+  "codex_postBandNiche": "ニッチ 50–199",
+  "codex_postBandRare": "レア <50",
+  "codex_gateSection": "表示制限",
+  "codex_gateNsfw": "NSFW を表示",
+  "codex_gateR18g": "R18G を表示",
+  "codex_aboutSite": "法典図鑑について",
+  "codex_openOriginalSite": "元サイトを開く",
+  "codex_releaseCached": "オフラインキャッシュ",
+  "codex_releaseProxy": "プロキシ経由",
+  "codex_releaseDirect": "R2 直結",
+  "codex_scopeBook": "この本",
+  "codex_scopeSite": "全 15 冊",
+  "codex_searchHintBook": "絵師・プロンプト・メモを検索（title: prompt: has:original -除外 対応）…",
+  "codex_searchHintSite": "解放済みの全法典から絵師や画風串を横断検索…",
+  "codex_syntaxHelp": "高度な検索構文",
+  "codex_syntaxTitle": "高度な検索構文",
+  "codex_syntaxDesc": "クリックで検索欄に挿入します。スペース区切りで AND、先頭に - で除外できます。",
+  "codex_randomExplore": "ランダム探索",
+  "codex_viewWall": "タイル表示",
+  "codex_viewList": "プロンプト一覧",
+  "codex_pickArtists": "複数選択",
+  "codex_pickArtistsDone": "選択完了",
+  "codex_pickOnly": "選択のみ表示",
+  "codex_pickSelected": "{count} 件選択",
+  "codex_pickAddToRelay": "リレーへ送る",
+  "codex_filterUpdateAll": "全バッチ",
+  "codex_filterOnlyOriginal": "原画PNGのみ",
+  "codex_filterOnlyChars": "キャラ詞あり",
+  "codex_filterClear": "絞り込みを解除",
+  "codex_resultSummary": "{total} 件",
+  "codex_siteSearchProgress": "全書インデックス中 {loaded}/{total} 冊…",
+  "codex_openingPreviewBanner": "クイックプレビューを表示中。完全な法典をバックグラウンドで読み込み中…",
+  "codex_loadMore": "さらに表示（残り {remaining} 件）",
+  "codex_emptyTitle": "一致する項目がありません",
+  "codex_emptyHint": "検索語を変更するか、ディレクトリ絞り込みを解除・別の法典へ切り替えてみてください。",
+  "codex_nsfwBlockedTitle": "この法典には NSFW コンテンツが含まれます",
+  "codex_nsfwBlockedHint": "左サイドバー下部の「NSFW」スイッチをオンにすると閲覧できます。",
+  "codex_inspEmptyTitle": "項目を選択して詳細を表示",
+  "codex_inspEmptyHint": "単語クリックでの抜粋、NAI/SD 構文切替、Tag リレーでの合成、PNG 原画パラメータ解析に対応しています。",
+  "codex_viewLarge": "拡大表示",
+  "codex_showOriginal": "原画切替",
+  "codex_showingOriginal": "PNG 原画",
+  "codex_parseOriginal": "原画設定読取",
+  "codex_parsingOriginal": "原画を解析中…",
+  "codex_parseOriginalEmpty": "この原画から NAI パラメータは検出されませんでした",
+  "codex_specimensTitle": "同絵師のサンプル（{count}）",
+  "codex_promptTitle": "ポジティブプロンプト",
+  "codex_tagZhToggle": "中国語訳",
+  "codex_tokenSelectedBar": "{count} 個の語句を選択",
+  "codex_copySelected": "選択をコピー",
+  "codex_relaySelected": "リレーへ",
+  "codex_negativeTitle": "ネガティブプロンプト",
+  "codex_charactersTitle": "キャラクタープロンプト（{count}）",
+  "codex_noteTitle": "編者メモ",
+  "codex_usedInStringsTitle": "この絵師を含む画風串（{count}）",
+  "codex_nearArtistsTitle": "Kaloscope 3.0 類似画風",
+  "codex_loadingNear": "類似絵師を読み込み中…",
+  "codex_addToRelay": "中継",
+  "codex_addedToRelay": "Tag リレーに追加しました",
+  "codex_downloadOriginal": "PNG 原画をダウンロード",
+  "codex_downloadPreview": "画像をダウンロード",
+  "codex_charCountBadge": "{count} キャラ",
+  "codex_membersCount": "{count} 絵師",
+  "codex_sendAppend": "現在のポジティブ末尾に追加",
+  "codex_sendAppendDesc": "現在のプロンプトとキャラ枠を保持したまま末尾にカンマ連結します（画風串の重ね掛けに最適）。",
+  "codex_sendReplaceWithChars": "プロンプト置換＋{count} キャラ枠を同期",
+  "codex_sendParamsNeedParse": "先にインスペクタで「PNG パラメータ解析」を実行してください。",
+  "codex_relayTitle": "Tag リレー",
+  "codex_relayPool": "候補プール",
+  "codex_relayPoolEmpty": "カードや詳細から「中継」へ追加するか、複数選択でまとめて収集できます。",
+  "codex_relayComposer": "合成トラック",
+  "codex_relayComposerEmpty": "左の素材チップをクリックして案に追加するか、複数選択で一括追加してください。",
+  "codex_relayPositive": "ポジティブ",
+  "codex_relayNegative": "ネガティブ",
+  "codex_relayPlain": "プレーン",
+  "codex_relayDedup": "重複除去",
+  "codex_relayClear": "クリア",
+  "codex_relayNewPlan": "新規プラン",
+  "codex_relayPlanHint": "プラン名…",
+  "codex_relaySaveBlock": "ブロック保存",
+  "codex_relaySavedBlock": "ブロックライブラリに保存しました：{title}",
+  "codex_relayAppendGen": "生成へ追加",
+  "codex_relaySendGen": "生成へ送信",
+  "codex_relayOutputEmpty": "まだ組み立てられたプロンプトがありません",
+  "codex_relaySummary": "プール {pool} · ブロック {blocks}",
+  "codex_favExport": "JSON 書出",
+  "codex_favImport": "JSON 読込",
+  "codex_favExported": "法典お気に入り JSON を書き出しました",
+  "codex_favImported": "インポート完了：お気に入り {favs} 件、コレクション {cols} 件を追加",
+  "codex_favImportFailed": "お気に入り JSON の形式を認識できませんでした",
+  "codex_clearRecent": "閲覧履歴をクリア",
+  "codex_aboutCredit": "法典データはコミュニティ（novelai.quicktagcloud.com）により維持されています。ランチャー内で直接合成・生成できるようネイティブ対応しました。",
+  "codex_aboutLinks": "関連リンク",
+  "codex_aboutTips": "使い方のヒント",
+  "codex_aboutCredits": "クレジット",
+  "@codex_bookEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_pickSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_resultSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_siteSearchProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_loadMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_specimensTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_tokenSelectedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charactersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_usedInStringsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_charCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_sendReplaceWithChars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_relaySavedBlock": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@codex_relaySummary": {
+    "placeholders": {
+      "pool": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int"
+      }
+    }
+  },
+  "@codex_favImported": {
+    "placeholders": {
+      "favs": {
+        "type": "int"
+      },
+      "cols": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_syntaxLabel": "構文",
+  "codex_clearDir": "分類解除",
+  "codex_promptTip": "ヒント：任意のタグをクリックして部分コピーまたは中継へ追加",
+  "codex_tagZhShort": "訳",
+  "codex_noOriginalShort": "原画なし",
+  "codex_parsedOriginalShort": "読取済",
+  "codex_bookHasOriginal": "原画あり",
+  "codex_bookPartialOriginal": "一部原画",
+  "codex_bookNoOriginal": "原画なし",
+  "codex_relayPoolHint": "クリックで追加",
+  "codex_relayOutputTitle": "出力プレビュー",
+  "codex_relayNegShort": "負",
+  "codex_cardSizeSmall": "小",
+  "codex_cardSizeMedium": "中",
+  "codex_cardSizeLarge": "大",
+  "codex_siteSearchHint": "全件検索はキャッシュ済みの法典をローカル検索します。NSFWオフ時は成人向けを除外します。",
+  "codex_siteVolumeRow": "{volume}（{count} 冊）",
+  "@codex_siteVolumeRow": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_typeSingleArtist": "絵師",
+  "codex_typeStyleString": "画風串",
+  "codex_typeCodex": "法典項目",
+  "codex_typeComposition": "構図項目",
+  "codex_typePack": "パック作品",
+  "codex_styleBannerCount": "{count} 名の絵師",
+  "@codex_styleBannerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_sendAppendShort": "絵師追記",
+  "codex_sendQuickShort": "送信",
+  "codex_downloadShort": "保存",
+  "codex_downloadOrigShort": "原画保存",
+  "codex_repArtistBadge": "代表絵師",
+  "codex_styleLabel": "画風",
+  "codex_statPosts": "投稿数",
+  "codex_statPostsSub": "Danbooru 作品数",
+  "codex_statWeight": "よく使う重み",
+  "codex_statWeightSub": "{count} 件の画風串の中央値",
+  "@codex_statWeightSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codex_statWeightNone": "画風串に未収録",
+  "codex_rankTitle": "NAI v5 再現度",
+  "codex_rankLike": "似ている",
+  "codex_rankClose": "近い",
+  "codex_rankUncertain": "不確か",
+  "codex_rankUnrated": "未評価",
+  "codex_rankBasisExact": "絵師識別モデルはこの v5 例図から最初にこの絵師を連想しました。",
+  "codex_rankBasisRanked": "この v5 例図では第 {rank} 位と判定され、最上位は {seenAs} でした。",
+  "@codex_rankBasisRanked": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "seenAs": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankCaveat": "v5 がこの画風を学習していないか、識別モデルが未対応の可能性があります。",
+  "codex_rankUnratedSub": "評価用の例図がまだありません",
+  "codex_rankViewSample": "評価用の例図を見る（{source}）",
+  "@codex_rankViewSample": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "codex_rankViewSamplePlain": "評価用の例図を見る",
+  "codex_expandAllCount": "すべて表示（{count}）",
+  "@codex_expandAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

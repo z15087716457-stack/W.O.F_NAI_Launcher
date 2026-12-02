@@ -350,6 +350,14 @@ class StorageKeys {
   static const String onlineGalleryInspectorOpen =
       'online_gallery_inspector_open';
   static const String onlineGallerySendMode = 'online_gallery_send_mode';
+  static const String onlineGalleryLastSource = 'online_gallery_last_source';
+  static const String onlineGallerySourceOrder = 'online_gallery_source_order';
+  static const String onlineGalleryCodexState = 'online_gallery_codex_state_v1';
+  static const String onlineGalleryCodexRelay = 'online_gallery_codex_relay_v1';
+  static const String onlineGalleryCodexFavorites =
+      'online_gallery_codex_favorites_v1';
+  static const String onlineGalleryCodexRecent =
+      'online_gallery_codex_recent_v1';
 
   // 在线画廊黑名单设置
   static const String onlineGalleryBlacklistTags =

@@ -166,7 +166,8 @@ class _OnlineSendPopoverState extends State<OnlineSendPopover> {
         detail?.canSendParams(scope.controller.mediaIndex(widget.workKey)) ??
         false;
     final preferred = _mode ?? send.remembered ?? OnlineSendMode.replace;
-    final mode = preferred == OnlineSendMode.withParams && !params
+    final mode = (preferred == OnlineSendMode.withParams && !params) ||
+            preferred == OnlineSendMode.append
         ? OnlineSendMode.replace
         : preferred;
 
