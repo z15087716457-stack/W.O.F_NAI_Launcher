@@ -19876,9 +19876,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get preciseRef_outfitDescription => '参照画像の衣装を再現（V5 専用）';
 
   @override
-  String get preciseRef_preferSameOutfit => '衣装も参照する';
-
-  @override
   String get refs_typeOutfit => '衣装';
 
   @override
@@ -19912,10 +19909,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gen_turboBlockedByPrecise =>
       '精密参照は通常モード（V5 Full）専用です。Turbo を使うには精密参照を外すか一時停止してください';
-
-  @override
-  String get gen_turboSwitchedOffForPrecise =>
-      '精密参照は通常モードが必要なため、V5 Full に切り替えました';
 
   @override
   String get codex_sourceName => '法典図鑑';

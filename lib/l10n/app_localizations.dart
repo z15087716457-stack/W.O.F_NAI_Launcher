@@ -35651,12 +35651,6 @@ abstract class AppLocalizations {
   /// **'Reference the outfit from this image (V5 only)'**
   String get preciseRef_outfitDescription;
 
-  /// No description provided for @preciseRef_preferSameOutfit.
-  ///
-  /// In en, this message translates to:
-  /// **'Prefer same outfit'**
-  String get preciseRef_preferSameOutfit;
-
   /// No description provided for @refs_typeOutfit.
   ///
   /// In en, this message translates to:
@@ -35716,12 +35710,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Precise Reference requires High effort (V5 Full). Remove or pause Precise References to use Turbo.'**
   String get gen_turboBlockedByPrecise;
-
-  /// No description provided for @gen_turboSwitchedOffForPrecise.
-  ///
-  /// In en, this message translates to:
-  /// **'Precise Reference needs High effort — switched back to V5 Full'**
-  String get gen_turboSwitchedOffForPrecise;
 
   /// No description provided for @codex_sourceName.
   ///

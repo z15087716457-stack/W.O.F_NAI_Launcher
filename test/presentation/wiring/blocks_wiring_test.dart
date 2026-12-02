@@ -858,6 +858,7 @@ void main() {
       expect(container.read(blocksPreferencesProvider).requireValue.recentIds, [
         blockId,
       ]);
+      await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
     },
   );
@@ -1128,6 +1129,7 @@ void main() {
             lane.document,
           );
         }
+        await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
       },
     );

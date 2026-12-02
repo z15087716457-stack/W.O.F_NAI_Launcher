@@ -19946,9 +19946,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get preciseRef_outfitDescription => '이미지의 의상을 참조합니다 (V5 전용)';
 
   @override
-  String get preciseRef_preferSameOutfit => '의상도 함께 참조';
-
-  @override
   String get refs_typeOutfit => '의상';
 
   @override
@@ -19982,10 +19979,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get gen_turboBlockedByPrecise =>
       '정밀 참조는 일반 모드(V5 Full)에서만 사용할 수 있습니다. Turbo를 켜려면 정밀 참조를 제거하거나 일시 중지하세요';
-
-  @override
-  String get gen_turboSwitchedOffForPrecise =>
-      '정밀 참조는 일반 모드가 필요해 V5 Full로 자동 전환했습니다';
 
   @override
   String get codex_sourceName => '코덱스 도감';

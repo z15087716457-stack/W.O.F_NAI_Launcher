@@ -11248,7 +11248,6 @@
   "set_agRulesLoadFailed": "无法读取 AGENTS.md，请检查文件权限。",
   "preciseRef_typeOutfit": "服装",
   "preciseRef_outfitDescription": "仅参考图片中的服装与穿搭（V5 专属）",
-  "preciseRef_preferSameOutfit": "同时参考服装",
   "refs_typeOutfit": "服装",
   "refs_typeOutfitDesc": "只借服装与穿搭设计，人物和画风跟提示词走（仅 V5 可用）",
   "refs_preferSameOutfit": "同时参考服装",
@@ -11266,7 +11265,6 @@
     }
   },
   "gen_turboBlockedByPrecise": "精准参考仅支持通常模式（V5 Full），移除或停用精准参考后才能开启 Turbo",
-  "gen_turboSwitchedOffForPrecise": "精准参考需要通常模式，已自动切回 V5 Full",
   "codex_sourceName": "法典图鉴",
   "codex_sourceSubtitle": "QuickTagCloud 社区法典",
   "codex_capBooks": "15 本法典",

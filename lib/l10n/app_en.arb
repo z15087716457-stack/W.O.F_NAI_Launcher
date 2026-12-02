@@ -11252,7 +11252,6 @@
   "set_agRulesLoadFailed": "Unable to read AGENTS.md. Check file permissions.",
   "preciseRef_typeOutfit": "Outfit",
   "preciseRef_outfitDescription": "Reference the outfit from this image (V5 only)",
-  "preciseRef_preferSameOutfit": "Prefer same outfit",
   "refs_typeOutfit": "Outfit",
   "refs_typeOutfitDesc": "Copies the outfit while character and style follow the prompt (V5 only)",
   "refs_preferSameOutfit": "Prefer same outfit",
@@ -11270,7 +11269,6 @@
     }
   },
   "gen_turboBlockedByPrecise": "Precise Reference requires High effort (V5 Full). Remove or pause Precise References to use Turbo.",
-  "gen_turboSwitchedOffForPrecise": "Precise Reference needs High effort — switched back to V5 Full",
   "codex_sourceName": "Codex Atlas",
   "codex_sourceSubtitle": "QuickTagCloud community atlas",
   "codex_capBooks": "15 codex books",

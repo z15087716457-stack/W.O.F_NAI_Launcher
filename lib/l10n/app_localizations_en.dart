@@ -20601,9 +20601,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reference the outfit from this image (V5 only)';
 
   @override
-  String get preciseRef_preferSameOutfit => 'Prefer same outfit';
-
-  @override
   String get refs_typeOutfit => 'Outfit';
 
   @override
@@ -20639,10 +20636,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gen_turboBlockedByPrecise =>
       'Precise Reference requires High effort (V5 Full). Remove or pause Precise References to use Turbo.';
-
-  @override
-  String get gen_turboSwitchedOffForPrecise =>
-      'Precise Reference needs High effort — switched back to V5 Full';
 
   @override
   String get codex_sourceName => 'Codex Atlas';

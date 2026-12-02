@@ -11248,7 +11248,6 @@
   "set_agRulesLoadFailed": "AGENTS.md を読み取れません。ファイルのアクセス権を確認してください。",
   "preciseRef_typeOutfit": "衣装参照",
   "preciseRef_outfitDescription": "参照画像の衣装を再現（V5 専用）",
-  "preciseRef_preferSameOutfit": "衣装も参照する",
   "refs_typeOutfit": "衣装",
   "refs_typeOutfitDesc": "衣装のみを参照し、人物と画風はプロンプトに従います（V5 専用）",
   "refs_preferSameOutfit": "衣装も参照する",
@@ -11266,7 +11265,6 @@
     }
   },
   "gen_turboBlockedByPrecise": "精密参照は通常モード（V5 Full）専用です。Turbo を使うには精密参照を外すか一時停止してください",
-  "gen_turboSwitchedOffForPrecise": "精密参照は通常モードが必要なため、V5 Full に切り替えました",
   "codex_sourceName": "法典図鑑",
   "codex_sourceSubtitle": "QuickTagCloud コミュニティ法典",
   "codex_capBooks": "15 冊の法典",

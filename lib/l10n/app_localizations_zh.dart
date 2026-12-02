@@ -19652,9 +19652,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get preciseRef_outfitDescription => '仅参考图片中的服装与穿搭（V5 专属）';
 
   @override
-  String get preciseRef_preferSameOutfit => '同时参考服装';
-
-  @override
   String get refs_typeOutfit => '服装';
 
   @override
@@ -19687,9 +19684,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get gen_turboBlockedByPrecise =>
       '精准参考仅支持通常模式（V5 Full），移除或停用精准参考后才能开启 Turbo';
-
-  @override
-  String get gen_turboSwitchedOffForPrecise => '精准参考需要通常模式，已自动切回 V5 Full';
 
   @override
   String get codex_sourceName => '法典图鉴';
@@ -39901,9 +39895,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get preciseRef_outfitDescription => '僅參考圖片中的服裝與穿搭（V5 專屬）';
 
   @override
-  String get preciseRef_preferSameOutfit => '同時參考服裝';
-
-  @override
   String get refs_typeOutfit => '服裝';
 
   @override
@@ -39936,9 +39927,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get gen_turboBlockedByPrecise =>
       '精準參考僅支援通常模式（V5 Full），移除或停用精準參考後才能開啟 Turbo';
-
-  @override
-  String get gen_turboSwitchedOffForPrecise => '精準參考需要通常模式，已自動切回 V5 Full';
 
   @override
   String get codex_sourceName => '法典圖鑑';

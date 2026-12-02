@@ -11248,7 +11248,6 @@
   "set_agRulesLoadFailed": "無法讀取 AGENTS.md，請檢查檔案權限。",
   "preciseRef_typeOutfit": "服裝",
   "preciseRef_outfitDescription": "僅參考圖片中的服裝與穿搭（V5 專屬）",
-  "preciseRef_preferSameOutfit": "同時參考服裝",
   "refs_typeOutfit": "服裝",
   "refs_typeOutfitDesc": "只借服裝與穿搭設計，人物和畫風跟提示詞走（僅 V5 可用）",
   "refs_preferSameOutfit": "同時參考服裝",
@@ -11266,7 +11265,6 @@
     }
   },
   "gen_turboBlockedByPrecise": "精準參考僅支援通常模式（V5 Full），移除或停用精準參考後才能開啟 Turbo",
-  "gen_turboSwitchedOffForPrecise": "精準參考需要通常模式，已自動切回 V5 Full",
   "codex_sourceName": "法典圖鑑",
   "codex_sourceSubtitle": "QuickTagCloud 社群法典",
   "codex_capBooks": "15 本法典",
