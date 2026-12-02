@@ -1193,4 +1193,131 @@ void main() {
       reason: 'empty thinking is dropped',
     );
   });
+
+  test(
+    'mapper caches unchanged snapshots and historical turns while invalidating accurately',
+    () async {
+      final root = Directory.systemTemp.createTempSync('agent-mapper-cache-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final ws = AgentWorkspace(
+        id: 'ws-cache',
+        name: 'W',
+        directory: root,
+        createdAt: DateTime.utc(2026, 12, 3),
+      );
+      final chat = AgentChat(
+        id: 'chat-cache',
+        workspaceId: ws.id,
+        title: 'Cache',
+        createdAt: DateTime.utc(2026, 12, 3),
+      );
+      var resourceNotifications = 0;
+      var rulesNotifications = 0;
+      final resources = AgentResources(
+        () => resourceNotifications++,
+        onRulesChanged: () => rulesNotifications++,
+      );
+      addTearDown(resources.dispose);
+      final mapper = AgentThreadMapper(resources);
+
+      final u1 = <String, dynamic>{
+        'role': 'user',
+        'timestamp': 10,
+        'content': 'first question',
+      };
+      final a1 = <String, dynamic>{
+        'role': 'assistant',
+        'timestamp': 11,
+        'content': [
+          {
+            'type': 'toolCall',
+            'id': 'call-1',
+            'name': 'studio_context',
+            'arguments': {'scope': 'draft'},
+          },
+          {'type': 'text', 'text': 'first answer'},
+        ],
+      };
+      final r1 = <String, dynamic>{
+        'role': 'toolResult',
+        'toolCallId': 'call-1',
+        'toolName': 'studio_context',
+        'timestamp': 12,
+        'content': [
+          {'type': 'text', 'text': '{"ok":true}'},
+        ],
+        'details': {'ok': true},
+      };
+      final u2 = <String, dynamic>{
+        'role': 'user',
+        'timestamp': 20,
+        'content': 'second question',
+      };
+      final a2Start = <String, dynamic>{
+        'role': 'assistant',
+        'timestamp': 21,
+        'content': [
+          {'type': 'thinking', 'thinking': 'step 1'},
+        ],
+      };
+      final runtime = AgentChatRuntime(ws, chat, const AgentComposerState())
+        ..historyMessages = [u1, a1, r1, u2]
+        ..messages = [a2Start]
+        ..running = true;
+
+      final first = mapper.map(runtime);
+      // Level-1 snapshot cache: unchanged runtime returns identical mapping.
+      final second = mapper.map(runtime);
+      expect(identical(first, second), isTrue);
+
+      // Lazy step formatting: expandable without eagerly formatting, formats on read.
+      final step =
+          (first.turns.first.reply!.blocks.first as AgentStepsBlock)
+              .steps
+              .single;
+      expect(step.hasArguments, isTrue);
+      expect(step.hasResult, isTrue);
+      expect(step.arguments, contains('"scope": "draft"'));
+      expect(step.result, contains('"ok": true'));
+
+      // Level-2 turn cache: streaming delta on last turn preserves historical turn identity & renderKey.
+      final a2Next = <String, dynamic>{
+        'role': 'assistant',
+        'timestamp': 21,
+        'content': [
+          {'type': 'thinking', 'thinking': 'step 1 -> step 2'},
+        ],
+      };
+      runtime.messages = [a2Next];
+      final third = mapper.map(runtime);
+      expect(identical(first, third), isFalse);
+      expect(identical(first.turns.first, third.turns.first), isTrue);
+      expect(first.turns.first.renderKey, third.turns.first.renderKey);
+      expect(
+        (third.turns.last.reply!.blocks.single as AgentThinkingBlock).text,
+        'step 1 -> step 2',
+      );
+
+      // Silent AGENTS.md refresh does not notify or invalidate thread cache when unchanged.
+      final rulesFile = File('${root.path}/AGENTS.md')
+        ..writeAsStringSync('rule v1');
+      resources.rules(ws);
+      await resources.settle();
+      expect(resources.rules(ws), 'rule v1');
+      expect(rulesNotifications, 1);
+      expect(resourceNotifications, 0);
+
+      resources.refreshRules(ws);
+      await resources.settle();
+      expect(rulesNotifications, 1);
+      expect(resourceNotifications, 0);
+
+      rulesFile.writeAsStringSync('rule v2');
+      resources.refreshRules(ws);
+      await resources.settle();
+      expect(resources.rules(ws), 'rule v2');
+      expect(rulesNotifications, 2);
+      expect(resourceNotifications, 0);
+    },
+  );
 }

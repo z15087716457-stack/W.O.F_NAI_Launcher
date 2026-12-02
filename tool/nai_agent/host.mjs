@@ -11,7 +11,7 @@ import { SessionManager } from '@earendil-works/pi-coding-agent';
 // Extension diagnostics cannot corrupt the private JSONL transport.
 console.log = console.info = console.debug = (...values) => console.error(...values);
 
-let session, workspaceId, redact = value => value, closing = false;
+let session, workspaceId, redact = Object.assign(value => value, { json: text => text }), closing = false;
 let initializing = false, suggestions;
 let extensionsReady = Promise.resolve(), stopEpoch = 0;
 let created, requestCount = 0, requestLimit = 32, permitSequence = 0;
@@ -27,7 +27,7 @@ function publishQueue(consumedQueueIds = []) {
 }
 let mcpStatus = '', readingMcpStatus = false;
 let pendingUpdate, updateTimer;
-const write = value => process.stdout.write(JSON.stringify(redact({
+const write = value => process.stdout.write(redact.json(JSON.stringify({
   protocol: 1, workspaceId, sessionId: session?.sessionId, costKnown: false, ...value,
 })) + '\n');
 function flushMessageUpdate() {
@@ -109,11 +109,15 @@ function usage() {
 function transcript() {
   return created.manager.getBranch().filter(entry => entry.type === 'message' || entry.type === 'compaction');
 }
-function turnPageStart(rows, end) {
+const defaultTurnPage = 24;
+const maxDefaultTurns = 32;
+const minDefaultTurns = 6;
+const maxDefaultBytes = 8 * 1024 * 1024;
+function turnPageStart(rows, end, limit = defaultTurnPage) {
   let users = 0, start = 0;
   for (let i = end - 1; i >= 0; i--) {
     if (rows[i].message?.role !== 'user') continue;
-    if (users === 24) return start;
+    if (users === limit) return start;
     start = i;
     users++;
   }
@@ -123,12 +127,56 @@ function turnStart(rows, index) {
   while (index > 0 && rows[index].message?.role !== 'user') index--;
   return index;
 }
+function entryByteWeight(entry) {
+  if (entry.type === 'compaction') return (entry.summary?.length ?? 0) + 128;
+  const msg = entry.message;
+  if (!msg) return 0;
+  const content = msg.content;
+  let bytes = 256;
+  if (typeof content === 'string') {
+    bytes += content.length;
+  } else if (Array.isArray(content)) {
+    for (const part of content) {
+      if (!part || typeof part !== 'object') continue;
+      if (typeof part.data === 'string') bytes += part.data.length;
+      else if (typeof part.text === 'string') bytes += part.text.length;
+      else if (typeof part.thinking === 'string') bytes += part.thinking.length;
+      else if (part.arguments != null) bytes += 512;
+    }
+  }
+  if (msg.details && typeof msg.details === 'object') bytes += 1024;
+  return bytes;
+}
+function byteBudgetStart(rows, floor) {
+  let bytes = 0, users = 0, start = rows.length;
+  for (let i = rows.length - 1; i >= floor; i--) {
+    const weight = entryByteWeight(rows[i]);
+    const isUser = rows[i].message?.role === 'user';
+    if (users >= minDefaultTurns && bytes + weight > maxDefaultBytes) {
+      return start < rows.length ? start : floor;
+    }
+    bytes += weight;
+    if (isUser) {
+      users++;
+      start = i;
+    }
+  }
+  return floor;
+}
 function recentHistoryStart(rows) {
   let compactions = 0;
+  let compactionStart = null;
   for (let i = rows.length - 1; i >= 0; i--) {
-    if (rows[i].type === 'compaction' && ++compactions === 3) return turnStart(rows, i);
+    if (rows[i].type === 'compaction' && ++compactions === 3) {
+      compactionStart = turnStart(rows, i);
+      break;
+    }
   }
-  return turnPageStart(rows, rows.length);
+  const turnCap = turnPageStart(rows, rows.length, maxDefaultTurns);
+  const floor = compactionStart == null
+    ? turnPageStart(rows, rows.length, defaultTurnPage)
+    : Math.max(compactionStart, turnCap);
+  return byteBudgetStart(rows, floor);
 }
 function historyPosition(rows, start) {
   return {

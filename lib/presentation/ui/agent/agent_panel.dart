@@ -107,6 +107,8 @@ class _AgentPanelState extends State<AgentPanel> {
   var _composer = GlobalKey<AgentComposerState>();
   String? _composerChat;
   Widget? _composerView;
+  (AgentTab, bool)? _headerKey;
+  Widget? _headerView;
   WidgetBuilder? _dialog;
 
   /// 确认 / 改名弹窗只盖侧栏；看大图仍盖整个窗口。
@@ -252,15 +254,31 @@ class _AgentPanelState extends State<AgentPanel> {
       _navigation.users.clear();
       _navigation.blocks.clear();
     }
-    final blocks = {
-      for (final t in widget.data.thread)
-        for (final (i, _) in (t.reply?.blocks ?? <AgentBlock>[]).indexed)
-          (t.id, i),
-    };
-    _navigation.blocks.removeWhere((key, _) => !blocks.contains(key));
-    final turns = widget.data.thread.map((t) => t.id).toSet();
-    _navigation.turns.removeWhere((key, _) => !turns.contains(key));
-    _navigation.users.removeWhere((key, _) => !turns.contains(key));
+    final oldThread = oldWidget.data.thread;
+    final newThread = widget.data.thread;
+    final needsNavigationPrune =
+        !identical(oldThread, newThread) &&
+        (oldWidget.data.chat.id != widget.data.chat.id ||
+            oldWidget.data.detachedHistory != widget.data.detachedHistory ||
+            oldThread.length != newThread.length ||
+            oldThread.firstOrNull?.id != newThread.firstOrNull?.id ||
+            oldThread.lastOrNull?.id != newThread.lastOrNull?.id ||
+            _navigation.turns.length > newThread.length ||
+            (oldThread.isNotEmpty &&
+                newThread.isNotEmpty &&
+                (newThread.last.reply?.blocks.length ?? 0) <
+                    (oldThread.last.reply?.blocks.length ?? 0)));
+    if (needsNavigationPrune) {
+      final blocks = {
+        for (final t in newThread)
+          for (final (i, _) in (t.reply?.blocks ?? <AgentBlock>[]).indexed)
+            (t.id, i),
+      };
+      _navigation.blocks.removeWhere((key, _) => !blocks.contains(key));
+      final turns = newThread.map((t) => t.id).toSet();
+      _navigation.turns.removeWhere((key, _) => !turns.contains(key));
+      _navigation.users.removeWhere((key, _) => !turns.contains(key));
+    }
     if (_tab == AgentTab.memory && widget.data.memory == null) {
       _tab = AgentTab.chat;
     }
@@ -406,6 +424,13 @@ class _AgentPanelState extends State<AgentPanel> {
     );
   }
 
+  void _setTab(AgentTab tab) => setState(() => _tab = tab);
+
+  void _closePanel() {
+    _closeHistory();
+    widget.actions.onClose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
@@ -430,6 +455,17 @@ class _AgentPanelState extends State<AgentPanel> {
         if (v != _dropping && mounted) setState(() => _dropping = v);
       }, composer);
     }
+    final nextHeaderKey = (_tab, _history.isShowing);
+    if (_headerKey != nextHeaderKey || _headerView == null) {
+      _headerKey = nextHeaderKey;
+      _headerView = AgentHeader(
+        tab: _tab,
+        onTab: _setTab,
+        historyOpen: _history.isShowing,
+        onHistory: _toggleHistory,
+        onClose: _closePanel,
+      );
+    }
     Widget body;
     if (d.initError != null) {
       body = _InitError(
@@ -441,16 +477,7 @@ class _AgentPanelState extends State<AgentPanel> {
     } else {
       body = Column(
         children: [
-          AgentHeader(
-            tab: _tab,
-            onTab: (t) => setState(() => _tab = t),
-            historyOpen: _history.isShowing,
-            onHistory: _toggleHistory,
-            onClose: () {
-              _closeHistory();
-              widget.actions.onClose();
-            },
-          ),
+          _headerView!,
           if (d.externalNotice != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -476,11 +503,15 @@ class _AgentPanelState extends State<AgentPanel> {
               d.status == AgentRunStatus.working ||
               d.status == AgentRunStatus.compacting ||
               d.status == AgentRunStatus.waitingSlot)
-            LinearProgressIndicator(
-              key: const Key('agent-progress'),
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-              color: d.status == AgentRunStatus.waitingSlot ? c.warn : c.accent,
+            RepaintBoundary(
+              child: LinearProgressIndicator(
+                key: const Key('agent-progress'),
+                minHeight: 2,
+                backgroundColor: Colors.transparent,
+                color: d.status == AgentRunStatus.waitingSlot
+                    ? c.warn
+                    : c.accent,
+              ),
             )
           else
             const SizedBox(height: 2),

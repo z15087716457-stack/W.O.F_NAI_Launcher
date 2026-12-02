@@ -94,6 +94,7 @@ export function mcpRedactor(config, mcp = {}) {
   const secrets = new Set(values);
   let clean = redactor({ ...config, extraSecrets: [...secrets] });
   const redact = value => clean(value);
+  redact.json = text => clean.json(text);
   redact.addSecrets = (...values) => {
     for (const value of values) if (typeof value === 'string' && value) {
       secrets.add(value);

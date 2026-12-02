@@ -215,10 +215,375 @@ List<int>? agentUserImagePartIndexes(
   ];
 }
 
+class _CachedTurn {
+  _CachedTurn({
+    required this.version,
+    required this.turnDraftVersion,
+    required this.turnUndoneVersion,
+    required this.spanMessages,
+    required this.userTimestampKey,
+    required this.userEntryId,
+    required this.referencedResultIds,
+    required this.toolResults,
+    required this.toolResultStamps,
+    required this.referencedToolIds,
+    required this.toolEvents,
+    required this.compactionKeys,
+    required this.autoCompactionFlags,
+    required this.isLast,
+    required this.responding,
+    required this.opening,
+    required this.compacting,
+    required this.detachedHistory,
+    required this.pendingSends,
+    required this.hasLiveStep,
+    required this.waitingUser,
+    required this.usedResources,
+    required this.resourcesRevision,
+    required this.hasDiff,
+    required this.draftVersion,
+    required this.hasSettings,
+    required this.preferences,
+    required this.hasGallery,
+    required this.hasPromptSet,
+    required this.undoIds,
+    required this.undoFlags,
+    required this.turn,
+    required this.images,
+    required this.turnFiles,
+    required this.diffs,
+    required this.settings,
+    required this.gallery,
+    required this.turnImages,
+    required this.anlas,
+  });
+
+  final int version;
+  final String? turnDraftVersion;
+  final int turnUndoneVersion;
+  final List<Map<String, dynamic>> spanMessages;
+  final Object? userTimestampKey;
+  final String? userEntryId;
+  final List<Object?> referencedResultIds;
+  final Map<Object?, Map<String, dynamic>?> toolResults;
+  final Map<Object?, int> toolResultStamps;
+  final List<Object?> referencedToolIds;
+  final Map<Object?, Map<String, dynamic>?> toolEvents;
+  final List<String> compactionKeys;
+  final List<bool> autoCompactionFlags;
+  final bool isLast, responding, opening, compacting, detachedHistory;
+  final int pendingSends;
+  final bool hasLiveStep, waitingUser;
+  final bool usedResources;
+  final int resourcesRevision;
+  final bool hasDiff;
+  final String? draftVersion;
+  final bool hasSettings;
+  final Map<String, Object?>? preferences;
+  final bool hasGallery, hasPromptSet;
+  final List<String> undoIds;
+  final List<bool> undoFlags;
+  final AgentTurn turn;
+  final Map<String, AgentImage> images;
+  final List<(String, String, AgentFile)> turnFiles;
+  final Map<String, AgentDiffRestore> diffs;
+  final Map<String, AgentSettingsRestore> settings;
+  final Map<String, AgentGalleryRestore> gallery;
+  final List<AgentImage> turnImages;
+  final int anlas;
+}
+
+class _LastMapSnapshot {
+  _LastMapSnapshot({
+    required this.runtime,
+    required this.chatId,
+    required this.workspacePath,
+    required this.offset,
+    required this.messages,
+    required this.toolResultStamps,
+    required this.entryIds,
+    required this.toolsSnapshot,
+    required this.autoCompactions,
+    required this.resourcesRevision,
+    required this.responding,
+    required this.opening,
+    required this.compacting,
+    required this.detachedHistory,
+    required this.pendingSends,
+    required this.draftVersion,
+    required this.undoneVersion,
+    required this.hasLiveStep,
+    required this.waitingUser,
+    required this.hasSettings,
+    required this.preferences,
+    required this.mapping,
+  });
+
+  final AgentChatRuntime runtime;
+  final String chatId, workspacePath;
+  final int offset;
+  final List<Map<String, dynamic>> messages;
+  final List<int> toolResultStamps;
+  final Map<Object, String> entryIds;
+  final Map<String, Map<String, dynamic>> toolsSnapshot;
+  final Set<String> autoCompactions;
+  final int resourcesRevision;
+  final bool responding, opening, compacting, detachedHistory;
+  final int pendingSends;
+  final String? draftVersion;
+  final int undoneVersion;
+  final bool hasLiveStep, waitingUser;
+  final bool hasSettings;
+  final Map<String, Object?>? preferences;
+  final AgentThreadMapping mapping;
+}
+
 class AgentThreadMapper {
   AgentThreadMapper(this.resources);
   final AgentResources resources;
   final undone = <String>{};
+
+  int _turnVersion = 0;
+  Set<String> _trackedUndone = const {};
+  int _undoneVersion = 0;
+  Map<(String, String, int), _CachedTurn> _turnCache = {};
+  _LastMapSnapshot? _lastMap;
+
+  int _currentUndoneVersion() {
+    if (!_sameStringSet(_trackedUndone, undone)) {
+      _trackedUndone = Set<String>.of(undone);
+      _undoneVersion++;
+    }
+    return _undoneVersion;
+  }
+
+  static int _toolResultStamp(Map<String, dynamic>? m) {
+    if (m == null) return 0;
+    var h = identityHashCode(m);
+    final details = m['details'];
+    if (details is Map) {
+      h = Object.hash(h, identityHashCode(details), details.length);
+      for (final e in details.entries) {
+        h = Object.hash(h, e.key, identityHashCode(e.value));
+      }
+    } else {
+      h = Object.hash(h, identityHashCode(details));
+    }
+    final content = m['content'];
+    h = Object.hash(
+      h,
+      identityHashCode(content),
+      content is List ? content.length : 0,
+    );
+    return Object.hash(h, identityHashCode(m['nestedCalls']));
+  }
+
+  static bool _sameToolResultStamps(
+    List<int> stamps,
+    List<Map<String, dynamic>> messages,
+  ) {
+    var k = 0;
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (m['role'] == 'toolResult') {
+        if (k >= stamps.length || stamps[k++] != _toolResultStamp(m)) {
+          return false;
+        }
+      }
+    }
+    return k == stamps.length;
+  }
+
+  static AgentTurn _turnForContext(
+    _CachedTurn entry,
+    String? draftVersion,
+    int undoneVersion,
+  ) {
+    if (entry.turnDraftVersion == draftVersion &&
+        entry.turnUndoneVersion == undoneVersion) {
+      return entry.turn;
+    }
+    return AgentTurn(
+      id: entry.turn.id,
+      renderKey: (entry.version, draftVersion, undoneVersion),
+      user: entry.turn.user,
+      reply: entry.turn.reply,
+    );
+  }
+
+  static bool _sameMessageList(
+    List<Map<String, dynamic>> a,
+    List<Map<String, dynamic>> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  static bool _sameTools(
+    Map<String, Map<String, dynamic>> a,
+    Map<String, Map<String, dynamic>> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!identical(b[entry.key], entry.value)) return false;
+    }
+    return true;
+  }
+
+  static bool _samePreferences(
+    Map<String, Object?>? a,
+    Map<String, Object?>? b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameStringSet(Set<String> a, Set<String> b) {
+    if (a.length != b.length) return false;
+    for (final value in a) {
+      if (!b.contains(value)) return false;
+    }
+    return true;
+  }
+
+  static bool _sameUndoFlags(
+    List<String> ids,
+    List<bool> flags,
+    Set<String> currentUndone,
+  ) {
+    for (var i = 0; i < ids.length; i++) {
+      if (currentUndone.contains(ids[i]) != flags[i]) return false;
+    }
+    return true;
+  }
+
+  bool _canReuseLastMap(
+    _LastMapSnapshot snap,
+    AgentChatRuntime runtime,
+    List<Map<String, dynamic>> messages,
+    int offset,
+    Map<Object, String> entryIds,
+    bool responding,
+    bool opening,
+    String? draftVersion,
+    int undoneVersion,
+    bool waitingUser,
+    Map<String, Object?>? preferences,
+  ) {
+    if (!identical(snap.runtime, runtime) ||
+        snap.chatId != runtime.chat.id ||
+        snap.workspacePath != runtime.workspace.directory.path ||
+        snap.offset != offset ||
+        snap.resourcesRevision != resources.revision ||
+        snap.responding != responding ||
+        snap.opening != opening ||
+        snap.compacting != runtime.compacting ||
+        snap.detachedHistory != runtime.detachedHistory ||
+        snap.pendingSends != runtime.pendingSends ||
+        snap.draftVersion != draftVersion ||
+        snap.undoneVersion != undoneVersion) {
+      return false;
+    }
+    if (snap.hasLiveStep && snap.waitingUser != waitingUser) return false;
+    if (snap.hasSettings && !_samePreferences(snap.preferences, preferences)) {
+      return false;
+    }
+    if (!identical(snap.entryIds, entryIds) &&
+        (snap.entryIds.length != entryIds.length ||
+            !_sameEntryIds(snap.entryIds, entryIds))) {
+      return false;
+    }
+    if (!_sameMessageList(snap.messages, messages)) return false;
+    if (!_sameToolResultStamps(snap.toolResultStamps, messages)) return false;
+    if (!_sameTools(snap.toolsSnapshot, runtime.tools)) return false;
+    if (!_sameStringSet(snap.autoCompactions, runtime.autoCompactions)) {
+      return false;
+    }
+    return true;
+  }
+
+  static bool _sameEntryIds(Map<Object, String> a, Map<Object, String> b) {
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  bool _canReuseTurn(
+    _CachedTurn cached,
+    List<Map<String, dynamic>> messages,
+    int start,
+    int end,
+    Map<Object, String> entryIds,
+    Map<Object?, Map<String, dynamic>> results,
+    AgentChatRuntime runtime,
+    bool isLast,
+    bool responding,
+    bool opening,
+    String? draftVersion,
+    bool waitingUser,
+    Map<String, Object?>? preferences,
+  ) {
+    final len = end - start;
+    if (cached.spanMessages.length != len) return false;
+    if (cached.isLast != isLast) return false;
+    if (isLast &&
+        (cached.responding != responding ||
+            cached.opening != opening ||
+            cached.compacting != runtime.compacting ||
+            cached.detachedHistory != runtime.detachedHistory ||
+            cached.pendingSends != runtime.pendingSends)) {
+      return false;
+    }
+    if (cached.hasLiveStep && cached.waitingUser != waitingUser) return false;
+    if (cached.usedResources &&
+        cached.resourcesRevision != resources.revision) {
+      return false;
+    }
+    if (cached.hasDiff && cached.draftVersion != draftVersion) return false;
+    if (cached.hasSettings &&
+        !_samePreferences(cached.preferences, preferences)) {
+      return false;
+    }
+    if (cached.undoIds.isNotEmpty &&
+        !_sameUndoFlags(cached.undoIds, cached.undoFlags, undone)) {
+      return false;
+    }
+    if (cached.userTimestampKey != null &&
+        entryIds[cached.userTimestampKey!] != cached.userEntryId) {
+      return false;
+    }
+    for (var i = 0; i < len; i++) {
+      if (!identical(cached.spanMessages[i], messages[start + i])) return false;
+    }
+    for (final id in cached.referencedResultIds) {
+      final current = results[id];
+      if (!identical(cached.toolResults[id], current) ||
+          cached.toolResultStamps[id] != _toolResultStamp(current)) {
+        return false;
+      }
+    }
+    for (final id in cached.referencedToolIds) {
+      if (!identical(cached.toolEvents[id], runtime.tools[id])) return false;
+    }
+    for (var i = 0; i < cached.compactionKeys.length; i++) {
+      if (runtime.autoCompactions.contains(cached.compactionKeys[i]) !=
+          cached.autoCompactionFlags[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   AgentThreadMapping map(
     AgentChatRuntime runtime, {
@@ -235,45 +600,344 @@ class AgentThreadMapper {
         runtime.running && !runtime.compacting && !runtime.detachedHistory;
     final opening =
         runtime.starting && !runtime.compacting && !runtime.detachedHistory;
-    final renderContext = Object.hash(
-      runtime,
-      resources.revision,
-      draftVersion,
-      waitingUser,
-      Object.hashAll(
-        preferences?.entries.map((e) => (e.key, e.value)) ?? const [],
-      ),
-      Object.hashAll(undone),
-      Object.hashAll(runtime.tools.values),
-      Object.hashAll(runtime.displayEntries),
-      Object.hashAll(runtime.userEntries),
-      Object.hashAll(runtime.autoCompactions),
-      responding,
-      opening,
-      runtime.compacting,
-    );
-    var sourceStart = 0, mi = 0;
-    final turns = <AgentTurn>[];
+    final undoneVersion = _currentUndoneVersion();
+
+    final lastSnap = _lastMap;
+    if (lastSnap != null &&
+        _canReuseLastMap(
+          lastSnap,
+          runtime,
+          messages,
+          offset,
+          entryIds,
+          responding,
+          opening,
+          draftVersion,
+          undoneVersion,
+          waitingUser,
+          preferences,
+        )) {
+      return lastSnap.mapping;
+    }
+
+    final results = <Object?, Map<String, dynamic>>{
+      for (final m in messages)
+        if (m['role'] == 'toolResult') m['toolCallId']: m,
+    };
+
+    // Partition messages into per-turn spans so historical turns cache cleanly.
+    final spans = <(int, int)>[];
+    var spanStart = 0;
+    var spanHasUserOrAssistant = false;
+    for (var i = 0; i < messages.length; i++) {
+      final role = messages[i]['role'];
+      if (role == 'user') {
+        if (spanHasUserOrAssistant) {
+          spans.add((spanStart, i));
+          spanStart = i;
+        }
+        spanHasUserOrAssistant = true;
+      } else if (role == 'assistant') {
+        spanHasUserOrAssistant = true;
+      }
+    }
+    if (spanHasUserOrAssistant) {
+      spans.add((spanStart, messages.length));
+    }
+
+    final chatId = runtime.chat.id;
+    final workspacePath = runtime.workspace.directory.path;
+    final nextTurnCache = <(String, String, int), _CachedTurn>{};
+    final cachedTurns = <_CachedTurn>[];
+    var carriedCompactions = <AgentCompactionBlock>[];
+    var anyLiveStep = false;
+    var anySettings = false;
+    var anyPromptSet = false;
+
+    for (var si = 0; si < spans.length; si++) {
+      final (start, end) = spans[si];
+      final isLast = si == spans.length - 1;
+      final cacheKey = (chatId, workspacePath, offset + start);
+      final hadInitialCompactions = carriedCompactions.isNotEmpty;
+      final existing = hadInitialCompactions ? null : _turnCache[cacheKey];
+      _CachedTurn? resolved;
+      if (existing != null &&
+          _canReuseTurn(
+            existing,
+            messages,
+            start,
+            end,
+            entryIds,
+            results,
+            runtime,
+            isLast,
+            responding,
+            opening,
+            draftVersion,
+            waitingUser,
+            preferences,
+          )) {
+        resolved = existing;
+      } else {
+        final mapped = _mapSpan(
+          runtime: runtime,
+          messages: messages,
+          start: start,
+          end: end,
+          offset: offset,
+          entryIds: entryIds,
+          results: results,
+          isLast: isLast,
+          responding: responding,
+          opening: opening,
+          draftVersion: draftVersion,
+          undoneVersion: undoneVersion,
+          waitingUser: waitingUser,
+          preferences: preferences,
+          initialCompactions: carriedCompactions,
+        );
+        carriedCompactions = mapped.$2;
+        resolved = mapped.$1;
+      }
+      if (resolved != null) {
+        if (!hadInitialCompactions) {
+          nextTurnCache[cacheKey] = resolved;
+        }
+        cachedTurns.add(resolved);
+        if (resolved.hasLiveStep) anyLiveStep = true;
+        if (resolved.hasSettings) anySettings = true;
+        if (resolved.hasPromptSet) anyPromptSet = true;
+      }
+    }
+    _turnCache = nextTurnCache;
+
     final images = <String, AgentImage>{};
     final files = <String, String>{};
     final diffs = <String, AgentDiffRestore>{};
     final settings = <String, AgentSettingsRestore>{};
     final gallery = <String, AgentGalleryRestore>{};
     final shelfFiles = <AgentFile>[];
+    var totalAnlas = 0;
+
+    for (final entry in cachedTurns) {
+      if (entry.images.isNotEmpty) images.addAll(entry.images);
+      if (entry.diffs.isNotEmpty) diffs.addAll(entry.diffs);
+      if (entry.settings.isNotEmpty) settings.addAll(entry.settings);
+      if (entry.gallery.isNotEmpty) gallery.addAll(entry.gallery);
+      totalAnlas += entry.anlas;
+      for (final f in entry.turnFiles) {
+        if (files.containsKey(f.$1)) continue;
+        files[f.$1] = f.$2;
+        shelfFiles.add(f.$3);
+      }
+    }
+
+    late final List<AgentTurn> visibleTurns;
+    if (!anyPromptSet) {
+      visibleTurns = [
+        for (final entry in cachedTurns)
+          _turnForContext(entry, draftVersion, undoneVersion),
+      ];
+    } else {
+      // Whole-chat post-pass: highest revision wins; ties keep only the latest call.
+      final latest = <String, AgentPromptSetBlock>{};
+      for (final entry in cachedTurns) {
+        if (!entry.hasPromptSet) continue;
+        for (final block in entry.turn.reply?.blocks ?? <AgentBlock>[]) {
+          if (block is AgentPromptSetBlock &&
+              block.revision >= (latest[block.setId]?.revision ?? 0)) {
+            latest[block.setId] = block;
+          }
+        }
+      }
+      AgentBlock loadSet(AgentBlock block) {
+        if (block is! AgentPromptSetBlock) return block;
+        final data = resources.promptSet(
+          runtime.workspace,
+          block.setId,
+          revision: block.revision,
+        );
+        return AgentPromptSetBlock(
+          setId: block.setId,
+          revision: block.revision,
+          changedItems: block.changedItems,
+          data: data == null
+              ? null
+              : promptSetView?.call(data, images) ??
+                    agentPromptSetData(
+                      data,
+                      runtime.workspace,
+                      resources,
+                      images,
+                    ),
+        );
+      }
+
+      visibleTurns = [
+        for (final entry in cachedTurns)
+          if (!entry.hasPromptSet)
+            _turnForContext(entry, draftVersion, undoneVersion)
+          else
+            AgentTurn(
+              id: entry.turn.id,
+              renderKey: null,
+              user: entry.turn.user,
+              reply: entry.turn.reply == null
+                  ? null
+                  : AgentReply(
+                      blocks: entry.turn.reply!.blocks
+                          .where(
+                            (b) =>
+                                b is! AgentPromptSetBlock ||
+                                identical(latest[b.setId], b),
+                          )
+                          .map(loadSet)
+                          .toList(),
+                      summary: entry.turn.reply!.summary,
+                      live: entry.turn.reply!.live,
+                      canRegenerate: entry.turn.reply!.canRegenerate,
+                    ),
+            ),
+      ];
+    }
+
+    final mapping = AgentThreadMapping(
+      visibleTurns,
+      AgentShelfData(
+        groups: [
+          for (final entry in cachedTurns.reversed)
+            if (entry.turnImages.isNotEmpty)
+              AgentShelfGroup(
+                id: entry.turn.id,
+                title: _short(entry.turn.user.text, 70),
+                at: entry.turn.user.at,
+                images: entry.turnImages,
+              ),
+        ],
+        files: shelfFiles,
+      ),
+      images,
+      files,
+      diffs,
+      estimatedAnlas: totalAnlas > 0 ? totalAnlas : null,
+      settings: settings,
+      gallery: gallery,
+    );
+
+    if (!anyPromptSet) {
+      final toolResultStamps = <int>[
+        for (final m in messages)
+          if (m['role'] == 'toolResult') _toolResultStamp(m),
+      ];
+      _lastMap = _LastMapSnapshot(
+        runtime: runtime,
+        chatId: chatId,
+        workspacePath: workspacePath,
+        offset: offset,
+        messages: List<Map<String, dynamic>>.of(messages),
+        toolResultStamps: toolResultStamps,
+        entryIds: entryIds,
+        toolsSnapshot: Map<String, Map<String, dynamic>>.of(runtime.tools),
+        autoCompactions: Set<String>.of(runtime.autoCompactions),
+        resourcesRevision: resources.revision,
+        responding: responding,
+        opening: opening,
+        compacting: runtime.compacting,
+        detachedHistory: runtime.detachedHistory,
+        pendingSends: runtime.pendingSends,
+        draftVersion: draftVersion,
+        undoneVersion: undoneVersion,
+        hasLiveStep: anyLiveStep,
+        waitingUser: waitingUser,
+        hasSettings: anySettings,
+        preferences: preferences == null
+            ? null
+            : Map<String, Object?>.of(preferences),
+        mapping: mapping,
+      );
+    } else {
+      _lastMap = null;
+    }
+
+    return mapping;
+  }
+
+  (_CachedTurn?, List<AgentCompactionBlock>) _mapSpan({
+    required AgentChatRuntime runtime,
+    required List<Map<String, dynamic>> messages,
+    required int start,
+    required int end,
+    required int offset,
+    required Map<Object, String> entryIds,
+    required Map<Object?, Map<String, dynamic>> results,
+    required bool isLast,
+    required bool responding,
+    required bool opening,
+    required String? draftVersion,
+    required int undoneVersion,
+    required bool waitingUser,
+    required Map<String, Object?>? preferences,
+    required List<AgentCompactionBlock> initialCompactions,
+  }) {
+    final images = <String, AgentImage>{};
+    final files = <String, String>{};
+    final turnFiles = <(String, String, AgentFile)>[];
+    final diffs = <String, AgentDiffRestore>{};
+    final settings = <String, AgentSettingsRestore>{};
+    final gallery = <String, AgentGalleryRestore>{};
+    final referencedResultIds = <Object?>[];
+    final toolResults = <Object?, Map<String, dynamic>?>{};
+    final toolResultStamps = <Object?, int>{};
+    final referencedToolIds = <Object?>[];
+    final toolEvents = <Object?, Map<String, dynamic>?>{};
+    final compactionKeys = <String>[];
+    final autoCompactionFlags = <bool>[];
+    final undoIds = <String>[];
+    final undoFlags = <bool>[];
+    var usedResources = false;
+    var hasLiveStep = false;
+    var hasDiff = false;
+    var hasSettings = false;
+    var hasGallery = false;
+    var hasPromptSet = false;
+
+    void trackResult(Object? id) {
+      if (!toolResults.containsKey(id)) {
+        referencedResultIds.add(id);
+        final res = results[id];
+        toolResults[id] = res;
+        toolResultStamps[id] = _toolResultStamp(res);
+      }
+    }
+
+    void trackTool(Object? id) {
+      if (id is! String) return;
+      if (!toolEvents.containsKey(id)) {
+        referencedToolIds.add(id);
+        toolEvents[id] = runtime.tools[id];
+      }
+    }
+
+    void trackUndo(String id) {
+      undoIds.add(id);
+      undoFlags.add(undone.contains(id));
+    }
+
     AgentUserMessage? user;
+    Object? userTimestampKey;
+    String? userEntryId;
     String turnId = '';
     var blocks = <AgentBlock>[];
     var steps = <AgentStep>[];
-    final leadingCompactions = <AgentCompactionBlock>[];
+    final leadingCompactions = List<AgentCompactionBlock>.of(
+      initialCompactions,
+    );
     int? userTimestamp, assistantTimestamp, inputTokens, outputTokens;
     var toolCalls = 0;
-    final results = {
-      for (final m in messages)
-        if (m['role'] == 'toolResult') m['toolCallId']: m,
-    };
 
     String? diskPath(String? path) {
       if (path == null || path.isEmpty) return null;
+      usedResources = true;
       // Reuse resource canonicalization, existence and workspace/symlink guard.
       final info = resources.file(runtime.workspace, path);
       return info == null
@@ -288,6 +952,7 @@ class AgentThreadMapper {
       String? path,
     }) {
       if (part['data'] is! String) return null;
+      usedResources = true;
       final resolvedPath = diskPath(path ?? part['path'] as String?);
       final image = resources.inline(id, part['data'] as String);
       if (image == null) return null;
@@ -314,11 +979,13 @@ class AgentThreadMapper {
         if (batch.isEmpty) return;
         final restore = AgentGalleryRestore.join(batch);
         gallery[restore.id] = restore;
+        trackUndo(restore.id);
         final backups = restore.keyedField('image_backups', 'backup');
         final paths = restore.keyedField('file_paths', 'file_path');
         final previews = <AgentImage>[];
         for (final imageId in restore.imageIds.take(8)) {
           final backup = agentMap(backups[imageId]);
+          usedResources = true;
           final provider =
               resources.gallery(imageId) ??
               (backup['file_missing'] != true && backup['path'] is String
@@ -398,85 +1065,25 @@ class AgentThreadMapper {
       return result;
     }
 
-    void flushTurn({bool last = false}) {
-      flushSteps();
-      if (user == null && blocks.isEmpty) return;
-      if (leadingCompactions.isNotEmpty) {
-        blocks.insertAll(0, leadingCompactions);
-        leadingCompactions.clear();
-      }
-      if (blocks.any((block) => block is AgentGalleryBlock)) {
-        blocks = consolidateGallery();
-      }
-      final took =
-          userTimestamp != null &&
-              assistantTimestamp != null &&
-              assistantTimestamp! > userTimestamp!
-          ? Duration(milliseconds: assistantTimestamp! - userTimestamp!)
-          : null;
-      final anlas = blocks.whereType<AgentImagesBlock>().fold<int>(
-        0,
-        (n, b) => n + (b.anlasSpent ?? 0),
-      );
-      final changes = blocks
-          .where(
-            (b) =>
-                b is AgentDiffBlock ||
-                b is AgentParamBlock ||
-                b is AgentPositionBlock ||
-                b is AgentSettingsBlock ||
-                b is AgentGalleryBlock,
-          )
-          .length;
-      final summary =
-          !(last && (responding || opening)) &&
-              (took != null || anlas > 0 || changes > 0)
-          ? AgentTurnSummary(
-              took: took,
-              anlas: anlas > 0 ? anlas : null,
-              changes: changes,
-              inputTokens: inputTokens,
-              outputTokens: outputTokens,
-              toolCalls: toolCalls,
-            )
-          : null;
-      turns.add(
-        AgentTurn(
-          id: turnId,
-          renderKey: (
-            renderContext,
-            Object.hashAll(messages.getRange(sourceStart, mi)),
-            last,
-          ),
-          user:
-              user ??
-              AgentUserMessage(text: '', at: runtime.chat.createdAt.toLocal()),
-          reply: blocks.isEmpty
-              ? null
-              : AgentReply(blocks: List.of(blocks), summary: summary),
-        ),
-      );
-      blocks = [];
-      sourceStart = mi;
-      user = null;
-      userTimestamp = assistantTimestamp = inputTokens = outputTokens = null;
-      toolCalls = 0;
-    }
-
     void file(String path, {int? bytes}) {
+      usedResources = true;
       final info = resources.file(runtime.workspace, path);
       if (info == null) return;
       path = info.$1;
       final id = '${runtime.chat.id}/file/$path';
       if (files.containsKey(id)) return;
       files[id] = path;
-      shelfFiles.add(AgentFile(id: id, name: path, bytes: bytes ?? info.$2));
+      turnFiles.add((id, path, AgentFile(id: id, name: path, bytes: bytes ?? info.$2)));
     }
 
-    for (; mi < messages.length; mi++) {
+    for (var mi = start; mi < end; mi++) {
       final message = messages[mi];
       if (message['role'] == 'compactionSummary') {
         flushSteps();
+        final compKey = AgentChatRuntime.compactionKey(message);
+        final isAuto = runtime.autoCompactions.contains(compKey);
+        compactionKeys.add(compKey);
+        autoCompactionFlags.add(isAuto);
         final divider = AgentCompactionBlock(
           summary: message['summary'] as String? ?? '',
           entryId: message['entryId'] as String?,
@@ -486,9 +1093,7 @@ class AgentThreadMapper {
                   agentInt(message['timestamp'])!,
                 ).toLocal()
               : null,
-          auto: runtime.autoCompactions.contains(
-            AgentChatRuntime.compactionKey(message),
-          ),
+          auto: isAuto,
         );
         if (user != null || blocks.isNotEmpty) {
           blocks.add(divider);
@@ -496,10 +1101,12 @@ class AgentThreadMapper {
           leadingCompactions.add(divider);
         }
       } else if (message['role'] == 'user') {
-        flushTurn();
         userTimestamp = agentInt(message['timestamp']);
+        userTimestampKey = message['timestamp'];
         turnId = '${runtime.chat.id}/turn/${offset + mi}';
-        final entryId = entryIds[message['timestamp']];
+        userEntryId = userTimestampKey == null
+            ? null
+            : entryIds[userTimestampKey];
         final attachmentPaths = _attachmentPaths(message);
         var attachmentIndex = 0;
         user = AgentUserMessage(
@@ -509,7 +1116,7 @@ class AgentThreadMapper {
                   (message['timestamp'] as num).toInt(),
                 ).toLocal()
               : runtime.chat.createdAt.toLocal(),
-          entryId: entryId,
+          entryId: userEntryId,
           images: [
             for (final (pi, part) in agentMaps(message['content']).indexed)
               if (part['type'] == 'image')
@@ -577,6 +1184,8 @@ class AgentThreadMapper {
           } else if (part['type'] == 'toolCall') {
             toolCalls++;
             final id = part['id'] as String? ?? '${offset + mi}/$pi';
+            trackResult(id);
+            trackTool(id);
             final event = runtime.tools[id] ?? {};
             final value = agentMap(
               results[id] ?? event['result'] ?? event['partialResult'],
@@ -592,6 +1201,7 @@ class AgentThreadMapper {
                 event['isError'] == true ||
                 value['isError'] == true ||
                 details['ok'] == false;
+            if (!done && !failed) hasLiveStep = true;
             final status = failed
                 ? AgentStepStatus.failed
                 : done
@@ -642,6 +1252,9 @@ class AgentThreadMapper {
                   )['calls'] ??
                   details['calls'],
             );
+            for (final call in nested) {
+              trackTool(call['id']);
+            }
             // Official Pi stores calls[].args as a possibly truncated JSON
             // preview. Prefer complete live/projected arguments for native undo.
             final projectionById = <String, Map<String, dynamic>>{
@@ -715,6 +1328,7 @@ class AgentThreadMapper {
                 continue;
               }
               flushSteps();
+              hasPromptSet = true;
               final setId = projection['set_id'] as String;
               final revision = agentInt(projection['revision']) ?? 1;
 
@@ -765,6 +1379,7 @@ class AgentThreadMapper {
 
             if (!isCodemode) {
               final progress = _galleryProgress(tool, args, details, status);
+              final rawResult = value.isEmpty ? null : value;
               steps.add(
                 AgentStep(
                   id: id,
@@ -777,8 +1392,10 @@ class AgentThreadMapper {
                   duration: agentDuration(
                     value['durationMs'] ?? event['durationMs'],
                   ),
-                  arguments: agentPretty(args),
-                  result: agentPretty(value.isEmpty ? null : value),
+                  argumentsBuilder: () => agentPretty(args),
+                  resultBuilder: rawResult == null
+                      ? null
+                      : () => agentPretty(rawResult),
                   images: resultImages,
                   tags: done && !failed
                       ? agentTagHits(tool, details)
@@ -793,35 +1410,43 @@ class AgentThreadMapper {
                 'error' => AgentStepStatus.failed,
                 _ => done ? AgentStepStatus.failed : status,
               };
+              if (nestedStatus == AgentStepStatus.running ||
+                  nestedStatus == AgentStepStatus.waitingUser) {
+                hasLiveStep = true;
+              }
+              final cArgs = nestedArgs(call);
+              final cDetails = nestedDetails(call);
               final progress = _galleryProgress(
                 name,
-                nestedArgs(call),
-                nestedDetails(call),
+                cArgs,
+                cDetails,
                 nestedStatus,
               );
+              final rawNestedArgs =
+                  call['arguments'] ?? call['args'] ?? call['argumentsBytes'];
+              final rawNestedResult = call['result'] ?? call['error'];
               steps.add(
                 AgentStep(
                   id: '$id/nested/$ni',
                   at: at,
                   tool: name,
                   status: nestedStatus,
-                  subject: _subject(nestedArgs(call)),
+                  subject: _subject(cArgs),
                   galleryRequested: progress.$1,
                   galleryCompleted: progress.$2,
                   duration: agentDuration(call['durationMs']),
-                  arguments: agentPretty(
-                    call['arguments'] ?? call['args'] ?? call['argumentsBytes'],
-                  ),
-                  result: agentPretty(call['result'] ?? call['error']),
+                  argumentsBuilder: rawNestedArgs == null
+                      ? null
+                      : () => agentPretty(rawNestedArgs),
+                  resultBuilder: rawNestedResult == null
+                      ? null
+                      : () => agentPretty(rawNestedResult),
                   images: nestedImages(ni),
                   tags:
                       call['status'] == 'ok' &&
-                          nestedDetails(call)['ok'] != false &&
+                          cDetails['ok'] != false &&
                           runtime.tools[call['id']]?['isError'] != true
-                      ? agentTagHits(
-                          agentToolName(call['name'] as String? ?? ''),
-                          nestedDetails(call),
-                        )
+                      ? agentTagHits(name, cDetails)
                       : const [],
                 ),
               );
@@ -839,12 +1464,14 @@ class AgentThreadMapper {
                 continue;
               }
               flushSteps();
+              usedResources = true;
               final backup = resources.snapshot(
                 runtime.workspace,
                 projection['backup_path'] as String,
               );
               final after = agentMap(projection['draft']);
               if (backup != null) {
+                hasDiff = true;
                 final callId = '${runtime.chat.id}/$id/$projectionIndex';
                 AgentDiffState state(AgentDiffRestore r) =>
                     undone.contains(r.id)
@@ -857,6 +1484,7 @@ class AgentThreadMapper {
                 var added = 0, removed = 0;
                 for (final change in _diffs(callId, applied, backup, after)) {
                   diffs[change.$1.id] = change.$2;
+                  trackUndo(change.$2.id);
                   restores.add(change.$2);
                   for (final seg in change.$1.segments) {
                     final n = seg.text
@@ -893,6 +1521,7 @@ class AgentThreadMapper {
                     params: agentParamRestoreKeys(params),
                   );
                   diffs[restore.id] = restore;
+                  trackUndo(restore.id);
                   restores.add(restore);
                   group.add(
                     AgentParamBlock(
@@ -963,7 +1592,9 @@ class AgentThreadMapper {
                   );
                   final changes = restore.changes;
                   if (changes.isEmpty) continue;
+                  hasSettings = true;
                   settings[restore.id] = restore;
+                  trackUndo(restore.id);
                   flushSteps();
                   blocks.add(
                     AgentSettingsBlock(
@@ -997,7 +1628,9 @@ class AgentThreadMapper {
                   if (restore.action == null || restore.imageIds.isEmpty) {
                     continue;
                   }
+                  hasGallery = true;
                   gallery[restore.id] = restore;
+                  trackUndo(restore.id);
                   flushSteps();
                   blocks.add(
                     AgentGalleryBlock(id: restore.id, action: restore.action!),
@@ -1042,6 +1675,7 @@ class AgentThreadMapper {
                   historyIds.elementAtOrNull(imageIndex) as String?;
               imageIndex++;
               final resolvedPath = diskPath(path);
+              usedResources = true;
               final provider = resources.image(runtime.workspace, path);
               if (provider == null) continue;
               final imageId = '${runtime.chat.id}/$id/artifact/$ai';
@@ -1094,17 +1728,57 @@ class AgentThreadMapper {
         }
       }
     }
-    flushTurn(last: true);
-    if (turns.isNotEmpty) {
-      final last = turns.removeLast();
-      turns.add(
-        AgentTurn(
-          id: last.id,
-          renderKey: (last.renderKey, runtime.pendingSends),
-          user: last.user,
-          reply: AgentReply(
-            blocks: last.reply?.blocks ?? const [],
-            summary: last.reply?.summary,
+
+    flushSteps();
+    if (user == null && blocks.isEmpty) {
+      return (null, leadingCompactions);
+    }
+    if (leadingCompactions.isNotEmpty) {
+      blocks.insertAll(0, leadingCompactions);
+    }
+    if (blocks.any((block) => block is AgentGalleryBlock)) {
+      blocks = consolidateGallery();
+    }
+    final took =
+        userTimestamp != null &&
+            assistantTimestamp != null &&
+            assistantTimestamp > userTimestamp
+        ? Duration(milliseconds: assistantTimestamp - userTimestamp)
+        : null;
+    final anlas = blocks.whereType<AgentImagesBlock>().fold<int>(
+      0,
+      (n, b) => n + (b.anlasSpent ?? 0),
+    );
+    final changes = blocks
+        .where(
+          (b) =>
+              b is AgentDiffBlock ||
+              b is AgentParamBlock ||
+              b is AgentPositionBlock ||
+              b is AgentSettingsBlock ||
+              b is AgentGalleryBlock,
+        )
+        .length;
+    final summary =
+        !(isLast && (responding || opening)) &&
+            (took != null || anlas > 0 || changes > 0)
+        ? AgentTurnSummary(
+            took: took,
+            anlas: anlas > 0 ? anlas : null,
+            changes: changes,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            toolCalls: toolCalls,
+          )
+        : null;
+    final resolvedUser =
+        user ??
+        AgentUserMessage(text: '', at: runtime.chat.createdAt.toLocal());
+    final resolvedBlocks = List<AgentBlock>.of(blocks);
+    final AgentReply? reply = isLast
+        ? AgentReply(
+            blocks: resolvedBlocks,
+            summary: summary,
             live: responding,
             canRegenerate:
                 !runtime.detachedHistory &&
@@ -1112,105 +1786,65 @@ class AgentThreadMapper {
                 !responding &&
                 !opening &&
                 runtime.pendingSends == 0 &&
-                last.user.entryId != null,
-          ),
-        ),
-      );
-    }
-    // Whole-chat post-pass: highest revision wins; ties keep only the latest call.
-    final latest = <String, AgentPromptSetBlock>{};
-    for (final turn in turns) {
-      for (final block in turn.reply?.blocks ?? <AgentBlock>[]) {
-        if (block is AgentPromptSetBlock &&
-            block.revision >= (latest[block.setId]?.revision ?? 0)) {
-          latest[block.setId] = block;
-        }
-      }
-    }
-    AgentBlock loadSet(AgentBlock block) {
-      if (block is! AgentPromptSetBlock) return block;
-      final data = resources.promptSet(
-        runtime.workspace,
-        block.setId,
-        revision: block.revision,
-      );
-      return AgentPromptSetBlock(
-        setId: block.setId,
-        revision: block.revision,
-        changedItems: block.changedItems,
-        data: data == null
-            ? null
-            : promptSetView?.call(data, images) ??
-                  agentPromptSetData(
-                    data,
-                    runtime.workspace,
-                    resources,
-                    images,
-                  ),
-      );
-    }
-
-    final visibleTurns = [
-      for (final turn in turns)
-        AgentTurn(
-          id: turn.id,
-          renderKey:
-              turn.reply?.blocks.any((b) => b is AgentPromptSetBlock) == true
-              ? null
-              : turn.renderKey,
-          user: turn.user,
-          reply: turn.reply == null
-              ? null
-              : AgentReply(
-                  blocks: turn.reply!.blocks
-                      .where(
-                        (b) =>
-                            b is! AgentPromptSetBlock ||
-                            identical(latest[b.setId], b),
-                      )
-                      .map(loadSet)
-                      .toList(),
-                  summary: turn.reply!.summary,
-                  live: turn.reply!.live,
-                  canRegenerate: turn.reply!.canRegenerate,
-                ),
-        ),
-    ];
-    return AgentThreadMapping(
-      visibleTurns,
-      AgentShelfData(
-        groups: [
-          for (final turn in turns.reversed)
-            if (_turnImages(turn).isNotEmpty)
-              AgentShelfGroup(
-                id: turn.id,
-                title: _short(turn.user.text, 70),
-                at: turn.user.at,
-                images: _turnImages(turn),
-              ),
-        ],
-        files: shelfFiles,
+                resolvedUser.entryId != null,
+          )
+        : resolvedBlocks.isEmpty
+        ? null
+        : AgentReply(blocks: resolvedBlocks, summary: summary);
+    final version = ++_turnVersion;
+    final turn = AgentTurn(
+      id: turnId,
+      renderKey: hasPromptSet ? null : (version, draftVersion, undoneVersion),
+      user: resolvedUser,
+      reply: reply,
+    );
+    final cached = _CachedTurn(
+      version: version,
+      turnDraftVersion: draftVersion,
+      turnUndoneVersion: undoneVersion,
+      spanMessages: List<Map<String, dynamic>>.of(
+        messages.getRange(start, end),
       ),
-      images,
-      files,
-      diffs,
-      estimatedAnlas: _estimatedAnlas(turns),
+      userTimestampKey: userTimestampKey,
+      userEntryId: userEntryId,
+      referencedResultIds: referencedResultIds,
+      toolResults: toolResults,
+      toolResultStamps: toolResultStamps,
+      referencedToolIds: referencedToolIds,
+      toolEvents: toolEvents,
+      compactionKeys: compactionKeys,
+      autoCompactionFlags: autoCompactionFlags,
+      isLast: isLast,
+      responding: responding,
+      opening: opening,
+      compacting: runtime.compacting,
+      detachedHistory: runtime.detachedHistory,
+      pendingSends: runtime.pendingSends,
+      hasLiveStep: hasLiveStep,
+      waitingUser: waitingUser,
+      usedResources: usedResources,
+      resourcesRevision: resources.revision,
+      hasDiff: hasDiff,
+      draftVersion: draftVersion,
+      hasSettings: hasSettings,
+      preferences: hasSettings && preferences != null
+          ? Map<String, Object?>.of(preferences)
+          : null,
+      hasGallery: hasGallery,
+      hasPromptSet: hasPromptSet,
+      undoIds: undoIds,
+      undoFlags: undoFlags,
+      turn: turn,
+      images: images,
+      turnFiles: turnFiles,
+      diffs: diffs,
       settings: settings,
       gallery: gallery,
+      turnImages: _turnImages(turn),
+      anlas: anlas,
     );
+    return (cached, const []);
   }
-}
-
-int? _estimatedAnlas(List<AgentTurn> turns) {
-  final total = turns.fold<int>(
-    0,
-    (sum, turn) =>
-        sum +
-        (turn.reply?.blocks ?? const <AgentBlock>[])
-            .whereType<AgentImagesBlock>()
-            .fold<int>(0, (sum, block) => sum + (block.anlasSpent ?? 0)),
-  );
-  return total > 0 ? total : null;
 }
 
 /// The controller preserves original attachment paths in its user-message

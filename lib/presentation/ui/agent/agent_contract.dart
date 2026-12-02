@@ -808,14 +808,19 @@ class AgentStep {
     required this.status,
     this.subject,
     this.duration,
-    this.arguments,
-    this.result,
+    String? arguments,
+    String? result,
+    String? Function()? argumentsBuilder,
+    String? Function()? resultBuilder,
     this.images = const [],
     this.at,
     this.tags = const [],
     this.galleryRequested = 0,
     this.galleryCompleted = 0,
-  });
+  }) : _arguments = arguments,
+       _result = result,
+       _argumentsBuilder = argumentsBuilder,
+       _resultBuilder = resultBuilder;
   final String id;
 
   /// 查询类步骤查到的标签（按热度排好、最多 24 个）；界面在步骤行下面排成一排小标签。
@@ -832,9 +837,47 @@ class AgentStep {
   final String? subject;
   final Duration? duration;
 
-  /// 参数 / 结果原文（已格式化、已截断、已隐去图片字节），展开步骤时看；null = 没有。
-  final String? arguments;
-  final String? result;
+  final String? _arguments;
+  final String? _result;
+  final String? Function()? _argumentsBuilder;
+  final String? Function()? _resultBuilder;
+
+  static final _formattedArguments = Expando<(String?,)>();
+  static final _formattedResults = Expando<(String?,)>();
+
+  bool get hasArguments => _arguments != null || _argumentsBuilder != null;
+  bool get hasResult => _result != null || _resultBuilder != null;
+
+  /// 参数 / 结果原文（已格式化、已截断、已隐去图片字节），展开步骤时按需格式化；null = 没有。
+  String? get arguments {
+    if (_arguments != null) return _arguments;
+    final builder = _argumentsBuilder;
+    if (builder == null) return null;
+    final cached = _formattedArguments[this];
+    if (cached != null) return cached.$1;
+    final value = builder();
+    try {
+      _formattedArguments[this] = (value,);
+    } catch (_) {
+      // Const instances cannot carry Expando entries.
+    }
+    return value;
+  }
+
+  String? get result {
+    if (_result != null) return _result;
+    final builder = _resultBuilder;
+    if (builder == null) return null;
+    final cached = _formattedResults[this];
+    if (cached != null) return cached.$1;
+    final value = builder();
+    try {
+      _formattedResults[this] = (value,);
+    } catch (_) {
+      // Const instances cannot carry Expando entries.
+    }
+    return value;
+  }
 
   /// 结果里的图片。
   final List<AgentImage> images;

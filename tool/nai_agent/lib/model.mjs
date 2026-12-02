@@ -109,11 +109,18 @@ export function redactor(config) {
   const secrets = [config.apiKey, ...(config.extraSecrets ?? []), ...Object.entries(config.headers ?? {})
     .filter(([key]) => /authorization|api.?key|token|cookie|secret/i.test(key))
     .map(([, value]) => value)].filter(value => typeof value === 'string' && value.length);
-  return value => {
-    let json = JSON.stringify(value);
-    for (const secret of secrets) json = json.split(JSON.stringify(secret).slice(1, -1)).join('[redacted]');
-    return JSON.parse(json);
+  const escaped = secrets.map(secret => JSON.stringify(secret).slice(1, -1));
+  const json = text => {
+    if (!escaped.length) return text;
+    let out = text;
+    for (const needle of escaped) {
+      if (out.includes(needle)) out = out.split(needle).join('[redacted]');
+    }
+    return out;
   };
+  const redact = value => JSON.parse(json(JSON.stringify(value)));
+  redact.json = json;
+  return redact;
 }
 
 // Keep authorization and model capabilities on the shipped Pi provider.

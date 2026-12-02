@@ -30,6 +30,7 @@ AgentViewData streamView(int revision, {bool idle = false, String draft = ''}) {
         reply: AgentReply(
           live: !idle,
           blocks: [
+            const AgentTextBlock('已完成的前置说明，**含稳定段落**。'),
             AgentThinkingBlock(
               List.filled(20 + revision, '新增思考。').join(),
               live: !idle,
@@ -71,8 +72,9 @@ void main() {
         await pumpAgent(t, data: streamView(i, draft: '本地草稿'));
       }
       debugOnRebuildDirtyWidget = null;
-      expect(counts['AgentMarkdown'] ?? 0, 0);
+      expect(counts['MarkdownBody'] ?? 0, 0);
       expect(counts['AgentComposer'] ?? 0, 0);
+      expect(counts['AgentHeader'] ?? 0, 0);
       expect(
         counts['_Turn'],
         12,

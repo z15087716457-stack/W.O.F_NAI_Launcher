@@ -219,7 +219,9 @@ test('override controls, root mapping, redaction and unknown capabilities stay e
   assert.deepEqual(requestPatch({ modelId: 'a', body: { model: 'a', stream: false, foo: 1 } }), { foo: 1 });
   assert.equal(publicModel({}).tools, null);
   assert.equal(publicModel({}).costKnown, false);
-  assert.deepEqual(redactor({ apiKey: 'fake-secret' })({ message: 'oops fake-secret' }), { message: 'oops [redacted]' });
+  const clean = redactor({ apiKey: 'fake-secret' });
+  assert.deepEqual(clean({ message: 'oops fake-secret' }), { message: 'oops [redacted]' });
+  assert.equal(clean.json(JSON.stringify({ message: 'oops fake-secret' })), '{"message":"oops [redacted]"}');
 });
 
 test('SDK sees Studio conflicts as tool errors, rather than success text', async () => {

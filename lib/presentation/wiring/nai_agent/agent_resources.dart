@@ -20,14 +20,16 @@ import '../../../data/services/nai_agent/agent_workspace_store.dart' as store;
 /// path bypass the workspace/symlink checks. Failures are cached, not retried
 /// on every streaming frame.
 class AgentResources {
-  AgentResources(this.changed);
+  AgentResources(this.changed, {this.onRulesChanged});
   final void Function() changed;
+  final void Function()? onRulesChanged;
 
   /// Injected native gallery loader, not a model/image_read invocation.
   Future<Uint8List?> Function(String id)? galleryLoader;
   final _gallery = <String, MemoryImage?>{};
   Future<void> _galleryTail = Future.value();
   final _images = <String, MemoryImage?>{};
+  final _inlineImages = <String, ({String data, MemoryImage? image})>{};
   final _promptSets = <String, Map<String, dynamic>?>{};
   final _setRevisions = <String, int>{};
   final _promptSetRequired = <String, int>{};
@@ -41,9 +43,36 @@ class AgentResources {
   final _pending = <String, Future<void>>{};
   bool _disposed = false;
   int revision = 0;
+  int rulesRevision = 0;
+
+  static const int _maxConcurrentVisualDecodes = 2;
+  int _activeVisualDecodes = 0;
+  final _visualWaiters = <Completer<void>>[];
+
+  Future<T?> _withVisualSlot<T>(Future<T> Function() action) async {
+    if (_disposed) return null;
+    if (_activeVisualDecodes >= _maxConcurrentVisualDecodes) {
+      final waiter = Completer<void>();
+      _visualWaiters.add(waiter);
+      await waiter.future;
+      if (_disposed) return null;
+    }
+    _activeVisualDecodes++;
+    try {
+      return await action();
+    } finally {
+      _activeVisualDecodes--;
+      if (_visualWaiters.isNotEmpty) {
+        _visualWaiters.removeAt(0).complete();
+      }
+    }
+  }
 
   void dispose() {
     _disposed = true;
+    while (_visualWaiters.isNotEmpty) {
+      _visualWaiters.removeAt(0).complete();
+    }
     for (final watcher in _setWatchers.values) {
       unawaited(watcher.cancel());
     }
@@ -180,9 +209,11 @@ class AgentResources {
     if (!_images.containsKey(key)) {
       _images[key] = null;
       _load(key, () async {
-        _images[key] = await visual(
-          await AgentWorkspaceFiles(workspace.directory).read(relative),
-        );
+        final raw = await AgentWorkspaceFiles(
+          workspace.directory,
+        ).read(relative);
+        final decoded = await _withVisualSlot(() => visual(raw));
+        if (decoded != null) _images[key] = decoded;
       });
     }
     return _images[key];
@@ -197,24 +228,39 @@ class AgentResources {
     if (!_images.containsKey(key)) {
       _images[key] = null;
       _load(key, () async {
-        _images[key] = await visual(
-          await storage.readAttachment(workspace.id, attachment),
-        );
+        final raw = await storage.readAttachment(workspace.id, attachment);
+        final decoded = await _withVisualSlot(() => visual(raw));
+        if (decoded != null) _images[key] = decoded;
       });
     }
     return _images[key];
   }
 
   MemoryImage? inline(String id, String data) {
-    final key = 'inline/$id/$data';
-    if (!_images.containsKey(key)) {
-      _images[key] = null;
-      _load(key, () async {
-        if (data.length > agentAttachmentMaxBytes * 4 ~/ 3 + 4) return;
-        _images[key] = await visual(base64Decode(data));
-      });
+    final existing = _inlineImages[id];
+    if (existing != null) {
+      if (identical(existing.data, data)) return existing.image;
+      if (existing.data.length == data.length && existing.data == data) {
+        // Refresh the stored reference so subsequent builds hit identical() in O(1).
+        _inlineImages[id] = (data: data, image: existing.image);
+        return existing.image;
+      }
     }
-    return _images[key];
+    _inlineImages[id] = (data: data, image: null);
+    final loadKey = 'inline/$id/${identityHashCode(data)}/${data.length}';
+    _load(loadKey, () async {
+      if (data.length > agentAttachmentMaxBytes * 4 ~/ 3 + 4) return;
+      final image = await _withVisualSlot(() async {
+        final bytes = await _decodeBase64(data);
+        return visual(bytes);
+      });
+      if (image == null) return;
+      final current = _inlineImages[id];
+      if (current != null && identical(current.data, data)) {
+        _inlineImages[id] = (data: data, image: image);
+      }
+    });
+    return null;
   }
 
   MemoryImage? gallery(String id) {
@@ -261,14 +307,34 @@ class AgentResources {
     final key = '${workspace.directory.path}/AGENTS.md';
     if (!_rules.containsKey(key)) {
       _rules[key] = '';
-      _load(key, () async {
+      _loadRules(workspace, key);
+    }
+    return _rules[key]!;
+  }
+
+  void _loadRules(store.AgentWorkspace workspace, String key) {
+    final loadKey = 'rules/$key';
+    if (_pending.containsKey(loadKey) || _disposed) return;
+    _pending[loadKey] = Future<void>.microtask(() async {
+      var next = '';
+      try {
         final bytes = await AgentWorkspaceFiles(
           workspace.directory,
         ).read('AGENTS.md');
-        _rules[key] = utf8.decode(bytes);
-      });
-    }
-    return _rules[key]!;
+        next = utf8.decode(bytes);
+      } catch (_) {
+        // Missing or unreadable AGENTS.md leaves project rules empty.
+      }
+      if (_disposed) return;
+      final previous = _rules[key];
+      _rules[key] = next;
+      if (previous != next) {
+        rulesRevision++;
+        (onRulesChanged ?? changed)();
+      }
+    }).whenComplete(() {
+      _pending.remove(loadKey);
+    });
   }
 
   (String, int)? file(store.AgentWorkspace workspace, String path) {
@@ -288,8 +354,22 @@ class AgentResources {
     return _files[key];
   }
 
-  /// Refresh on returning from settings (AGENTS.md may have changed).
-  void refreshRules() => _rules.clear();
+  /// Refresh on returning from settings or another window (AGENTS.md may have
+  /// changed). Re-reads asynchronously without clearing cached rules or
+  /// triggering a full thread rebuild unless the file actually changed.
+  void refreshRules([store.AgentWorkspace? workspace]) {
+    if (workspace == null) {
+      _rules.clear();
+      return;
+    }
+    final key = '${workspace.directory.path}/AGENTS.md';
+    _loadRules(workspace, key);
+  }
+
+  // Top-level/static boundary keeps the resource cache out of Isolate closures.
+  static Future<Uint8List> _decodeBase64(String data) => data.length < 65536
+      ? Future<Uint8List>.value(base64Decode(data))
+      : Isolate.run(() => _decodeBase64Sync(data));
 
   // Static boundary keeps the resource cache and its pending Futures out of
   // the isolate closure's captured context.
@@ -324,6 +404,8 @@ class AgentResources {
     return MemoryImage(await agentAttachmentVisualBytes(bytes, mime));
   }
 }
+
+Uint8List _decodeBase64Sync(String data) => base64Decode(data);
 
 Future<Map<String, dynamic>> readAgentDraftBackup(
   store.AgentWorkspace workspace,

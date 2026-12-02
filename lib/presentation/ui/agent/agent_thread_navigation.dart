@@ -2,16 +2,30 @@ import 'package:flutter/material.dart';
 import '../kit/ui_colors.dart';
 import 'agent_contract.dart';
 
+class AgentObservedNotifier<T> extends ValueNotifier<T> {
+  AgentObservedNotifier(super.value);
+  VoidCallback? onObserved;
+  bool get isObserved => hasListeners;
+
+  @override
+  void addListener(VoidCallback listener) {
+    final wasObserved = hasListeners;
+    super.addListener(listener);
+    if (!wasObserved) onObserved?.call();
+  }
+}
+
 /// UI-only navigation. It never edits a Pi branch or makes a host request.
 class AgentThreadNavigation {
   Future<bool> Function(AgentHistoryEntry)? jump;
   Future<void> Function()? latest;
-  final visible = ValueNotifier<Set<String>>({});
+  final visible = AgentObservedNotifier<Set<String>>({});
   final highlight = ValueNotifier<Object?>(null);
   final turns = <String, GlobalKey>{};
   final users = <String, GlobalKey>{};
   final blocks = <(String, int), GlobalKey>{};
   void dispose() {
+    visible.onObserved = null;
     visible.dispose();
     highlight.dispose();
   }

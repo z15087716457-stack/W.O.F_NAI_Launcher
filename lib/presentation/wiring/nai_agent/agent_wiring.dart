@@ -86,7 +86,10 @@ class AgentWiring extends ConsumerStatefulWidget {
 
 class _AgentWiringState extends ConsumerState<AgentWiring>
     with WidgetsBindingObserver {
-  late final _resources = AgentResources(_resourceChanged);
+  late final _resources = AgentResources(
+    _resourceChanged,
+    onRulesChanged: _rulesChanged,
+  );
   late final _mapper = AgentThreadMapper(_resources);
   final _readingTargets = <AgentChatRuntime>{};
   var _revision = 0;
@@ -94,6 +97,12 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   List<Map<String, dynamic>>? _historyIndexSource;
   (String, Locale)? _historyIndexContext;
   List<AgentHistoryEntry> _historyIndex = const [];
+  List<AgentTurn>? _historyTurnsSource;
+  (int, Locale)? _historyTurnsContext;
+  List<AgentHistoryEntry> _historyEntries = const [];
+  Object? _blockMentionsLib;
+  List<String>? _blockMentionsRecent;
+  List<AgentMention> _blockMentions = const [];
   final _recentImages = <String, AgentImage>{};
   final _promptImports = <String, AgentPromptSetImport>{};
 
@@ -235,6 +244,10 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     if (mounted) setState(() => _revision++);
   }
 
+  void _rulesChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -250,8 +263,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _resources.refreshRules();
-      if (mounted) setState(() {});
+      final workspace =
+          controller.selected?.workspace ?? controller.selectedWorkspace;
+      if (workspace != null) _resources.refreshRules(workspace);
     }
   }
 
@@ -763,14 +777,17 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       );
     }
     if (ref.exists(promptBlockLibraryNotifierProvider)) {
-      mentions.addAll(
-        agentBlockMentions(
-          ref.watch(promptBlockLibraryNotifierProvider).valueOrNull,
-          recentIds:
-              ref.watch(blocksPreferencesProvider).valueOrNull?.recentIds ??
-              const [],
-        ),
-      );
+      final blockLib = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
+      final recentIds =
+          ref.watch(blocksPreferencesProvider).valueOrNull?.recentIds ??
+          const <String>[];
+      if (!identical(blockLib, _blockMentionsLib) ||
+          !identical(recentIds, _blockMentionsRecent)) {
+        _blockMentionsLib = blockLib;
+        _blockMentionsRecent = recentIds;
+        _blockMentions = agentBlockMentions(blockLib, recentIds: recentIds);
+      }
+      mentions.addAll(_blockMentions);
     }
     final skills = r == null
         ? null
@@ -821,8 +838,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     final workspace = c.selectedWorkspace;
     final tokenStats = agentMap(r?.stats['tokens']);
     final unreadExternal = c.latestUnreadExternal;
+    final locale = Localizations.localeOf(context);
     final indexSource = r?.historyIndex;
-    final indexContext = (r?.chat.id ?? '', Localizations.localeOf(context));
+    final indexContext = (r?.chat.id ?? '', locale);
     if (!identical(indexSource, _historyIndexSource) ||
         indexContext != _historyIndexContext) {
       _historyIndexSource = indexSource;
@@ -830,6 +848,17 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       _historyIndex = indexSource == null
           ? const []
           : agentHistoryIndexEntries(indexContext.$1, indexSource);
+    }
+    final turns = mapping?.turns ?? const <AgentTurn>[];
+    final historyTurnsContext = (r?.displayHistoryUserOffset ?? 0, locale);
+    if (!identical(turns, _historyTurnsSource) ||
+        historyTurnsContext != _historyTurnsContext) {
+      _historyTurnsSource = turns;
+      _historyTurnsContext = historyTurnsContext;
+      _historyEntries = agentHistoryEntries(
+        turns,
+        userOffset: historyTurnsContext.$1,
+      );
     }
     final data = AgentViewData(
       externalConnected: r?.external?.connected ?? false,
@@ -895,11 +924,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         canAttachCanvas: _selectedImage()?.canDrag == true,
         enterSends: c.settings.enterToSend,
       ),
-      thread: mapping?.turns ?? [],
-      history: agentHistoryEntries(
-        mapping?.turns ?? [],
-        userOffset: r?.displayHistoryUserOffset ?? 0,
-      ),
+      thread: turns,
+      history: _historyEntries,
       historyIndex: _historyIndex,
       historyVersion: r?.historyVersion,
       loadingHistoryIndex: r?.loadingHistoryIndex ?? false,

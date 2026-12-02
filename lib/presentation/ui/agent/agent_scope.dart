@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
-import 'package:collection/collection.dart';
 
 import 'agent_contract.dart';
 
@@ -69,51 +69,139 @@ class AgentScope extends InheritedModel<String> {
   static AgentScope composerOf(BuildContext context) =>
       InheritedModel.inheritFrom<AgentScope>(context, aspect: 'composer')!;
 
-  List<Object?> get _composerKey => [
-    data.chat.id,
-    data.workspace.id,
-    data.status,
-    data.permission,
-    data.composer.text,
-    data.composer.canSend,
-    data.composer.blocked,
-    data.composer.importing,
-    data.composer.canAttachCanvas,
-    data.composer.enterSends,
-    data.composer.suggestion,
-    for (final a in data.composer.attachments)
-      [
-        a.id,
-        a.name,
-        a.image,
-        a.width,
-        a.height,
-        a.metadata?.prompt,
-        a.metadata?.characters,
-      ],
-    for (final q in data.composer.queue) [q.id, q.text, q.kind],
-    data.notices,
-    for (final m in data.models)
-      [
-        m.providerId,
-        m.modelId,
-        m.label,
-        m.provider,
-        m.selected,
-        m.logoAsset,
-        m.mark,
-      ],
-    data.thinking.options,
-    data.thinking.selected,
-    data.thinking.followsModel,
-    for (final m in data.mentions) [m.id, m.kind, m.label, m.detail, m.image],
-    slots.draftMentions != null,
-    for (final s in data.skills) [s.name, s.description],
-    for (final c in data.slashCommands)
-      [c.kind, c.name, c.description, c.argumentHint, c.source],
-    actions.onSelectSlashCommand != null,
-    actions.onAcceptSuggestion != null,
-  ];
+  static AgentScope headerOf(BuildContext context) =>
+      InheritedModel.inheritFrom<AgentScope>(context, aspect: 'header')!;
+
+  static bool _sameList<T>(
+    List<T> a,
+    List<T> b,
+    bool Function(T, T) equal,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i]) && !equal(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  bool _sameComposer(AgentScope old) {
+    final a = data, b = old.data;
+    final ca = a.composer, cb = b.composer;
+    if (a.chat.id != b.chat.id ||
+        a.workspace.id != b.workspace.id ||
+        a.status != b.status ||
+        a.permission != b.permission ||
+        ca.text != cb.text ||
+        ca.canSend != cb.canSend ||
+        ca.blocked != cb.blocked ||
+        ca.importing != cb.importing ||
+        ca.canAttachCanvas != cb.canAttachCanvas ||
+        ca.enterSends != cb.enterSends ||
+        ca.suggestion != cb.suggestion ||
+        a.thinking.selected != b.thinking.selected ||
+        a.thinking.followsModel != b.thinking.followsModel ||
+        (slots.draftMentions != null) != (old.slots.draftMentions != null) ||
+        (actions.onSelectSlashCommand != null) !=
+            (old.actions.onSelectSlashCommand != null) ||
+        (actions.onAcceptSuggestion != null) !=
+            (old.actions.onAcceptSuggestion != null)) {
+      return false;
+    }
+    if (!listEquals(a.notices, b.notices)) return false;
+    if (!listEquals(a.thinking.options, b.thinking.options)) return false;
+    if (!_sameList(
+      ca.attachments,
+      cb.attachments,
+      (x, y) =>
+          x.id == y.id &&
+          x.name == y.name &&
+          x.image == y.image &&
+          x.width == y.width &&
+          x.height == y.height &&
+          x.metadata?.prompt == y.metadata?.prompt &&
+          x.metadata?.characters == y.metadata?.characters,
+    )) {
+      return false;
+    }
+    if (!_sameList(
+      ca.queue,
+      cb.queue,
+      (x, y) => x.id == y.id && x.text == y.text && x.kind == y.kind,
+    )) {
+      return false;
+    }
+    if (!_sameList(
+      a.models,
+      b.models,
+      (x, y) =>
+          x.providerId == y.providerId &&
+          x.modelId == y.modelId &&
+          x.label == y.label &&
+          x.provider == y.provider &&
+          x.selected == y.selected &&
+          x.logoAsset == y.logoAsset &&
+          x.mark == y.mark,
+    )) {
+      return false;
+    }
+    if (!_sameList(
+      a.mentions,
+      b.mentions,
+      (x, y) =>
+          x.id == y.id &&
+          x.kind == y.kind &&
+          x.label == y.label &&
+          x.detail == y.detail &&
+          x.image == y.image,
+    )) {
+      return false;
+    }
+    if (!_sameList(
+      a.skills,
+      b.skills,
+      (x, y) => x.name == y.name && x.description == y.description,
+    )) {
+      return false;
+    }
+    if (!_sameList(
+      a.slashCommands,
+      b.slashCommands,
+      (x, y) =>
+          x.kind == y.kind &&
+          x.name == y.name &&
+          x.description == y.description &&
+          x.argumentHint == y.argumentHint &&
+          x.source == y.source,
+    )) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _sameHeader(AgentScope old) {
+    final a = data, b = old.data;
+    if (a.chat.id != b.chat.id ||
+        a.chat.title != b.chat.title ||
+        a.chat.externalClient != b.chat.externalClient ||
+        a.chat.canExport != b.chat.canExport ||
+        a.chat.state != b.chat.state ||
+        a.workspace.id != b.workspace.id ||
+        a.workspace.name != b.workspace.name ||
+        a.status != b.status ||
+        (a.memory != null) != (b.memory != null) ||
+        a.shelf.count != b.shelf.count ||
+        a.usage.tokens != b.usage.tokens ||
+        a.usage.window != b.usage.window ||
+        slots.headerMark != old.slots.headerMark) {
+      return false;
+    }
+    return _sameList(
+      a.chats,
+      b.chats,
+      (x, y) => x.id == y.id && x.title == y.title && x.state == y.state,
+    );
+  }
 
   @override
   bool updateShouldNotify(AgentScope old) =>
@@ -127,7 +215,9 @@ class AgentScope extends InheritedModel<String> {
             data.workspace.id != old.data.workspace.id)) {
       return true;
     }
-    return dependencies.contains('composer') &&
-        !const DeepCollectionEquality().equals(_composerKey, old._composerKey);
+    if (dependencies.contains('header') && !_sameHeader(old)) {
+      return true;
+    }
+    return dependencies.contains('composer') && !_sameComposer(old);
   }
 }

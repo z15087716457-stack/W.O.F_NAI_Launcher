@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'agent_tool.dart';
 import 'node_runtime_environment.dart';
 import 'model_request_gate.dart';
@@ -249,15 +250,49 @@ class PiHostClient {
     }
   }
 
+  static const int _backgroundDecodeBytes = 256 * 1024;
+  Future<void>? _decodeQueue;
+
   void _receive(String line) {
     if (_closed) return;
-    Map<String, dynamic> message;
-    try {
-      message = (jsonDecode(line) as Map).cast<String, dynamic>();
-    } catch (_) {
-      _lost();
+    final pending = _decodeQueue;
+    if (pending == null && line.length < _backgroundDecodeBytes) {
+      Map<String, dynamic> message;
+      try {
+        message = _decodeHostJsonLine(line);
+      } catch (_) {
+        _lost();
+        return;
+      }
+      _dispatchMessage(message);
       return;
     }
+    Future<void> run() async {
+      if (_closed) return;
+      final Map<String, dynamic> message;
+      try {
+        message = line.length < _backgroundDecodeBytes
+            ? _decodeHostJsonLine(line)
+            : await _decodeHostJsonLineInBackground(line);
+      } catch (_) {
+        _lost();
+        return;
+      }
+      if (_closed) return;
+      _dispatchMessage(message);
+    }
+
+    final next = pending == null ? run() : pending.then((_) => run());
+    _decodeQueue = next;
+    unawaited(
+      next.whenComplete(() {
+        if (identical(_decodeQueue, next)) _decodeQueue = null;
+      }),
+    );
+  }
+
+  void _dispatchMessage(Map<String, dynamic> message) {
+    if (_closed) return;
     if (message['protocol'] != 1 ||
         message['workspaceId'] != workspaceId ||
         (_sessionId != null && message['sessionId'] != _sessionId)) {
@@ -474,3 +509,9 @@ class PiHostClient {
     await _events.close();
   }
 }
+
+Map<String, dynamic> _decodeHostJsonLine(String line) =>
+    (jsonDecode(line) as Map).cast<String, dynamic>();
+
+Future<Map<String, dynamic>> _decodeHostJsonLineInBackground(String line) =>
+    Isolate.run(() => _decodeHostJsonLine(line));

@@ -57,7 +57,7 @@ class _AgentHeaderState extends State<AgentHeader> {
 
   @override
   Widget build(BuildContext context) {
-    final s = AgentScope.of(context);
+    final s = AgentScope.headerOf(context);
     final d = s.data, a = s.actions;
     final c = context.ui;
     final l = context.l10n;
@@ -483,7 +483,7 @@ class _UsageButtonState extends State<_UsageButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final usage = AgentScope.of(context).data.usage;
+    final usage = AgentScope.headerOf(context).data.usage;
     final f = usage.fraction;
     return MouseRegion(
       cursor: SystemMouseCursors.click,

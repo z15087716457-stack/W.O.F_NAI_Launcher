@@ -213,7 +213,7 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
         builder: (_, child) => _animated(kind, _loop.value, child!, color),
       );
     }
-    return SizedBox.square(
+    final Widget result = SizedBox.square(
       key: ValueKey('agent-activity-${kind.name}-${widget.state.name}'),
       dimension: 16,
       child: Stack(
@@ -247,6 +247,9 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
         ],
       ),
     );
+    return (running || widget.state == AgentActivityState.waiting) && !_still
+        ? RepaintBoundary(child: result)
+        : result;
   }
 
   /// 0→1→0 的缓动。
@@ -377,17 +380,19 @@ class _AgentShimmerState extends State<AgentShimmer>
   Widget build(BuildContext context) {
     if (!widget.enabled || _still) return widget.child;
     final c = context.ui;
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (_, child) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) => LinearGradient(
-          colors: [c.muted, c.muted, c.ink, c.muted, c.muted],
-          stops: const [0, .35, .5, .65, 1],
-          transform: _Slide(_c.value * 2 - 1),
-        ).createShader(rect),
-        child: child,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) => ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (rect) => LinearGradient(
+            colors: [c.muted, c.muted, c.ink, c.muted, c.muted],
+            stops: const [0, .35, .5, .65, 1],
+            transform: _Slide(_c.value * 2 - 1),
+          ).createShader(rect),
+          child: child,
+        ),
       ),
     );
   }
@@ -470,12 +475,8 @@ class AgentAppear extends StatefulWidget {
 
 class _AgentAppearState extends State<AgentAppear>
     with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: AgentAppear.duration,
-    value: 1,
-  );
-  late final _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  AnimationController? _c;
+  CurvedAnimation? _curve;
   var _started = false;
 
   @override
@@ -488,28 +489,33 @@ class _AgentAppearState extends State<AgentAppear>
         widget.enabled &&
         AgentAppearScope.of(context) &&
         !MediaQuery.disableAnimationsOf(context)) {
-      _c.forward(from: 0);
+      _c = AnimationController(vsync: this, duration: AgentAppear.duration);
+      _curve = CurvedAnimation(parent: _c!, curve: Curves.easeOutCubic);
+      _c!.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _curve.dispose();
-    _c.dispose();
+    _curve?.dispose();
+    _c?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = _c;
+    final curve = _curve;
+    if (c == null || curve == null) return widget.child;
     Widget child = AnimatedBuilder(
-      animation: _curve,
+      animation: curve,
       child: widget.child,
-      builder: (_, child) => _c.value == 1
+      builder: (_, child) => c.value == 1
           ? child!
           : Opacity(
-              opacity: _curve.value,
+              opacity: curve.value,
               child: Transform.translate(
-                offset: Offset(0, 6 * (1 - _curve.value)),
+                offset: Offset(0, 6 * (1 - curve.value)),
                 child: child,
               ),
             ),
@@ -519,7 +525,7 @@ class _AgentAppearState extends State<AgentAppear>
       final inner = child;
       child = LayoutBuilder(
         builder: (_, box) => SizeTransition(
-          sizeFactor: _curve,
+          sizeFactor: curve,
           alignment: AlignmentDirectional.topStart,
           child: box.hasBoundedWidth
               ? SizedBox(width: box.maxWidth, child: inner)
@@ -658,60 +664,63 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
       size: const Size.square(16),
       painter: _StarPainter(c.accent),
     );
-    return Row(
-      key: const Key('agent-live'),
-      spacing: 8,
-      children: [
-        SizedBox.square(
-          dimension: 16,
-          child: _still
-              ? star
-              : AnimatedBuilder(
-                  animation: _breath,
-                  child: star,
-                  builder: (_, child) {
-                    final e = .5 - .5 * math.cos(2 * math.pi * _breath.value);
-                    return Opacity(
-                      opacity: .75 + .25 * e,
-                      child: Transform.rotate(
-                        angle: .35 * e,
-                        child: Transform.scale(
-                          scale: .82 + .22 * e,
-                          child: child,
+    return RepaintBoundary(
+      child: Row(
+        key: const Key('agent-live'),
+        spacing: 8,
+        children: [
+          SizedBox.square(
+            dimension: 16,
+            child: _still
+                ? star
+                : AnimatedBuilder(
+                    animation: _breath,
+                    child: star,
+                    builder: (_, child) {
+                      final e =
+                          .5 - .5 * math.cos(2 * math.pi * _breath.value);
+                      return Opacity(
+                        opacity: .75 + .25 * e,
+                        child: Transform.rotate(
+                          angle: .35 * e,
+                          child: Transform.scale(
+                            scale: .82 + .22 * e,
+                            child: child,
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
+          ),
+          Flexible(
+            child: AnimatedSwitcher(
+              duration: _still
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
+              child: AgentShimmer(
+                key: ValueKey(_text),
+                child: Text(
+                  _text ?? '',
+                  key: const Key('agent-live-slogan'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12.5, color: c.muted, height: 1.2),
                 ),
-        ),
-        Flexible(
-          child: AnimatedSwitcher(
-            duration: _still
-                ? Duration.zero
-                : const Duration(milliseconds: 250),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.centerLeft,
-              children: [...previous, ?current],
-            ),
-            child: AgentShimmer(
-              key: ValueKey(_text),
-              child: Text(
-                _text ?? '',
-                key: const Key('agent-live-slogan'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(12.5, color: c.muted, height: 1.2),
               ),
             ),
           ),
-        ),
-        if (elapsed != null)
-          Text(
-            '· $elapsed',
-            key: const Key('agent-live-elapsed'),
-            style: UiText.mono(11, color: c.faint, height: 1),
-          ),
-      ],
+          if (elapsed != null)
+            Text(
+              '· $elapsed',
+              key: const Key('agent-live-elapsed'),
+              style: UiText.mono(11, color: c.faint, height: 1),
+            ),
+        ],
+      ),
     );
   }
 }

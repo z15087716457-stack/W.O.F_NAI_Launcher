@@ -10,7 +10,7 @@ class AgentStreamProgress extends ChangeNotifier {
         vsync: vsync,
         duration: const Duration(milliseconds: 100),
       ) {
-    _animation.addListener(notifyListeners);
+    _animation.addListener(_onAnimationTick);
     update(initial, animate: false);
   }
 
@@ -18,6 +18,7 @@ class AgentStreamProgress extends ChangeNotifier {
   String text = '';
   List<int> _offsets = [0], _counts = [0];
   int _from = 0;
+  int _lastNotifiedIndex = -1;
 
   int get _index =>
       (_from + (_offsets.length - 1 - _from) * _animation.value).floor();
@@ -25,22 +26,63 @@ class AgentStreamProgress extends ChangeNotifier {
   int get visibleCharacters => _counts[_index];
   int get fromOffset => _offsets[_from];
 
-  void update(String value, {required bool animate}) {
-    final shown = visibleOffset;
-    final append = value.startsWith(text);
-    text = value;
-    _offsets = [0];
-    _counts = [0];
-    for (final character in value.characters) {
-      _offsets.add(_offsets.last + character.length);
-      _counts.add(_counts.last + character.runes.length);
+  void _onAnimationTick() {
+    final current = _index;
+    if (current == _lastNotifiedIndex) return;
+    _lastNotifiedIndex = current;
+    notifyListeners();
+  }
+
+  static int _lowerBound(List<int> list, int target) {
+    var lo = 0;
+    var hi = list.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (list[mid] < target) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    _from = append ? _offsets.indexWhere((offset) => offset >= shown) : 0;
+    return lo;
+  }
+
+  void update(String value, {required bool animate}) {
+    if (value == text) {
+      if (!animate) finish();
+      return;
+    }
+    final shown = visibleOffset;
+    final append = text.isNotEmpty && value.startsWith(text);
+    text = value;
+    if (append) {
+      // Re-scan only from the last grapheme boundary so cross-chunk combining
+      // sequences / ZWJ emoji remain exact while keeping streaming O(delta).
+      final backtrack = _offsets.length >= 2 ? _offsets.length - 2 : 0;
+      final restartOffset = _offsets[backtrack];
+      _offsets.length = backtrack + 1;
+      _counts.length = backtrack + 1;
+      for (final character in value.substring(restartOffset).characters) {
+        _offsets.add(_offsets.last + character.length);
+        _counts.add(_counts.last + character.runes.length);
+      }
+      _from = _lowerBound(_offsets, shown);
+    } else {
+      _offsets = [0];
+      _counts = [0];
+      for (final character in value.characters) {
+        _offsets.add(_offsets.last + character.length);
+        _counts.add(_counts.last + character.runes.length);
+      }
+      _from = 0;
+    }
     _animation.stop();
     if (animate && append && _from < _offsets.length - 1) {
+      _lastNotifiedIndex = -1;
       _animation.forward(from: 0);
     } else {
       _from = _offsets.length - 1;
+      _lastNotifiedIndex = _from;
       _animation.value = 1;
       notifyListeners();
     }
@@ -48,11 +90,17 @@ class AgentStreamProgress extends ChangeNotifier {
 
   void finish() {
     _animation.stop();
-    _animation.value = 1;
+    _from = _offsets.length - 1;
+    if (_animation.value != 1 || _lastNotifiedIndex != _from) {
+      _lastNotifiedIndex = _from;
+      _animation.value = 1;
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _animation.removeListener(_onAnimationTick);
     _animation.dispose();
     super.dispose();
   }

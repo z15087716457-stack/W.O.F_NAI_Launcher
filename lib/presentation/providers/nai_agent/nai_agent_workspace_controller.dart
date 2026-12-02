@@ -87,6 +87,13 @@ class AgentChatRuntime {
   static Object _messageKey(Map<String, dynamic> message) =>
       (message['role'], message['timestamp'], message['toolCallId']);
 
+  List<Map<String, dynamic>>? _cachedDisplayMessages;
+  List<Map<String, dynamic>>? _cachedDisplayHistory;
+  List<Map<String, dynamic>>? _cachedDisplayLive;
+  int _cachedDisplayHistoryLen = -1;
+  int _cachedDisplayLiveLen = -1;
+  Map<String, dynamic>? _cachedDisplayLiveLast;
+
   /// Loaded current-branch display, with live updates replacing persisted copies.
   /// This never changes the compacted messages sent to Pi/model providers.
   List<Map<String, dynamic>> get displayMessages {
@@ -95,16 +102,33 @@ class AgentChatRuntime {
     }
     if (_focusedHistory case final page?) return page.messages;
     if (historyMessages.isEmpty) return messages;
+    final cached = _cachedDisplayMessages;
+    if (cached != null &&
+        identical(_cachedDisplayHistory, historyMessages) &&
+        _cachedDisplayHistoryLen == historyMessages.length &&
+        identical(_cachedDisplayLive, messages) &&
+        _cachedDisplayLiveLen == messages.length &&
+        (messages.isEmpty ||
+            identical(_cachedDisplayLiveLast, messages.last))) {
+      return cached;
+    }
     final live = {
       for (final message in messages) _messageKey(message): message,
     };
     final saved = {for (final message in historyMessages) _messageKey(message)};
-    return [
+    final combined = [
       for (final message in historyMessages)
         live[_messageKey(message)] ?? message,
       for (final message in messages)
         if (!saved.contains(_messageKey(message))) message,
     ];
+    _cachedDisplayMessages = combined;
+    _cachedDisplayHistory = historyMessages;
+    _cachedDisplayHistoryLen = historyMessages.length;
+    _cachedDisplayLive = messages;
+    _cachedDisplayLiveLen = messages.length;
+    _cachedDisplayLiveLast = messages.isEmpty ? null : messages.last;
+    return combined;
   }
 
   Map<String, dynamic> stats = {}, context = {}, cacheWarming = {};
@@ -205,11 +229,26 @@ class AgentChatRuntime {
   static Map _entryMessage(Map entry) =>
       entry['message'] is Map ? entry['message'] as Map : entry;
 
+  Map<Object, String>? _cachedUserEntryIds;
+  List<Map<String, dynamic>>? _cachedUserEntryDisplay;
+  List<Map<String, dynamic>>? _cachedUserEntryFork;
+  int _cachedUserEntryDisplayLen = -1;
+  int _cachedUserEntryForkLen = -1;
+
   /// Host entries are flat and current-branch only. Older snapshots were nested.
   /// userEntries is an all-branches fork menu, not a source of branch membership.
   Map<Object, String> get userEntryIdsByTimestamp {
+    final currentEntries = displayEntries;
+    final cached = _cachedUserEntryIds;
+    if (cached != null &&
+        identical(_cachedUserEntryDisplay, currentEntries) &&
+        _cachedUserEntryDisplayLen == currentEntries.length &&
+        identical(_cachedUserEntryFork, userEntries) &&
+        _cachedUserEntryForkLen == userEntries.length) {
+      return cached;
+    }
     final ids = <Object, String>{};
-    for (final entry in displayEntries.followedBy(userEntries)) {
+    for (final entry in currentEntries.followedBy(userEntries)) {
       final value = _entryMessage(entry);
       final timestamp = value['timestamp'];
       final id = entry['id'] ?? entry['entryId'];
@@ -217,6 +256,11 @@ class AgentChatRuntime {
         ids.putIfAbsent(timestamp, () => id);
       }
     }
+    _cachedUserEntryIds = ids;
+    _cachedUserEntryDisplay = currentEntries;
+    _cachedUserEntryDisplayLen = currentEntries.length;
+    _cachedUserEntryFork = userEntries;
+    _cachedUserEntryForkLen = userEntries.length;
     return ids;
   }
 
@@ -2317,7 +2361,12 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         final index = runtime.messages.lastIndexWhere(
           (m) => AgentChatRuntime._messageKey(m) == key,
         );
-        if (index >= 0) runtime.messages[index] = message;
+        if (index >= 0) {
+          runtime.messages = [
+            for (var i = 0; i < runtime.messages.length; i++)
+              i == index ? message : runtime.messages[i],
+          ];
+        }
       }
       if (type == 'tool_execution_start' ||
           type == 'tool_execution_update' ||
@@ -2355,19 +2404,23 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       // auto-compaction refresh cannot erase a concurrently streamed answer.
       final latest = runtime.messages;
       _applyState(runtime, state);
+      final replayed = List<Map<String, dynamic>>.of(runtime.messages);
+      var changed = false;
       for (final message in latest.where((m) => !atRequest.contains(m))) {
         if (message['role'] == 'compactionSummary') continue;
         if (message['timestamp'] == null) continue;
         final key = AgentChatRuntime._messageKey(message);
-        final index = runtime.messages.indexWhere(
+        final index = replayed.indexWhere(
           (m) => AgentChatRuntime._messageKey(m) == key,
         );
         if (index >= 0) {
-          runtime.messages[index] = message;
+          replayed[index] = message;
         } else {
-          runtime.messages.add(message);
+          replayed.add(message);
         }
+        changed = true;
       }
+      if (changed) runtime.messages = replayed;
       _notify();
     } catch (_) {
       // Best-effort read refresh; never turn compaction into a model request.

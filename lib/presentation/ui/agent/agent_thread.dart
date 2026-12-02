@@ -56,12 +56,13 @@ class _AgentThreadState extends State<AgentThread> {
   final _turnViews = <String, (Object, bool, Widget)>{};
 
   void _reportVisible() {
-    if (_visibleQueued || _navigation == null) return;
+    final nav = _navigation;
+    if (_visibleQueued || nav == null || !nav.visible.isObserved) return;
     _visibleQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _visibleQueued = false;
-      final nav = _navigation;
-      if (!mounted || nav == null) return;
+      final current = _navigation;
+      if (!mounted || current == null || !current.visible.isObserved) return;
       final viewport = context.findRenderObject() as RenderBox?;
       if (viewport == null || !viewport.hasSize) return;
       final rect = UiScale.globalRectOf(viewport);
@@ -69,8 +70,8 @@ class _AgentThreadState extends State<AgentThread> {
       for (final e in AgentScope.of(context).data.history) {
         final index = e.blockIndex;
         final anchor = index == null
-            ? nav.users[e.turnId]
-            : nav.blocks[(e.turnId, index)];
+            ? current.users[e.turnId]
+            : current.blocks[(e.turnId, index)];
         final box = anchor?.currentContext?.findRenderObject() as RenderBox?;
         if (box != null &&
             box.attached &&
@@ -79,7 +80,9 @@ class _AgentThreadState extends State<AgentThread> {
           visible.add(e.id);
         }
       }
-      if (!setEquals(nav.visible.value, visible)) nav.visible.value = visible;
+      if (!setEquals(current.visible.value, visible)) {
+        current.visible.value = visible;
+      }
     });
   }
 
@@ -289,6 +292,7 @@ class _AgentThreadState extends State<AgentThread> {
     _navigation = AgentNavigationScope.of(context);
     _navigation?.jump = _jumpHistory;
     _navigation?.latest = _jumpToLatest;
+    _navigation?.visible.onObserved = _reportVisible;
     _reportVisible();
     final r = d.revision;
     if (_chat != null && d.chat.id != _chat) {
@@ -328,6 +332,7 @@ class _AgentThreadState extends State<AgentThread> {
     _navigationEpoch++;
     _navigation?.jump = null;
     _navigation?.latest = null;
+    _navigation?.visible.onObserved = null;
     _scroll.dispose();
     super.dispose();
   }
@@ -1411,17 +1416,46 @@ class _LiveLine extends StatelessWidget {
 }
 
 /// Markdown 正文：13.5 / 1.72，可选中，链接交给转接层。
-class AgentMarkdown extends StatelessWidget {
+/// 对同一正文 + 样式缓存 [MarkdownBody] 实例，避免同轮后续思考/工具流式更新时
+/// 反复重解析已完成段落与表格的 Markdown AST。
+class AgentMarkdown extends StatefulWidget {
   const AgentMarkdown(this.markdown, {super.key, this.onOpenLink});
   final String markdown;
   final ValueChanged<String>? onOpenLink;
 
   @override
+  State<AgentMarkdown> createState() => _AgentMarkdownState();
+}
+
+class _AgentMarkdownState extends State<AgentMarkdown> {
+  Object? _cacheKey;
+  Widget? _cached;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final body = UiText.sans(13.5, color: c.ink, height: 1.72);
-    return MarkdownBody(
-      data: markdown,
+    final mono = UiText.mono(12, color: c.ink);
+    final key = (
+      widget.markdown,
+      c.dark,
+      c.ink,
+      c.muted,
+      c.faint,
+      c.accent,
+      c.border,
+      c.line,
+      c.control,
+      c.panel,
+      c.page,
+      body.fontFamily,
+      mono.fontFamily,
+      widget.onOpenLink,
+    );
+    if (_cached != null && _cacheKey == key) return _cached!;
+    _cacheKey = key;
+    return _cached = MarkdownBody(
+      data: widget.markdown,
       styleSheet: MarkdownStyleSheet(
         p: body,
         a: body.copyWith(
@@ -1442,10 +1476,9 @@ class AgentMarkdown extends StatelessWidget {
         ),
         blockquotePadding: const EdgeInsets.only(left: 10),
         // 行内代码底色半透明，框选时不盖住选区（10-24 反馈）。
-        code: UiText.mono(
-          12,
-          color: c.ink,
-        ).copyWith(backgroundColor: uiSelectableTint(c.control, c.panel)),
+        code: mono.copyWith(
+          backgroundColor: uiSelectableTint(c.control, c.panel),
+        ),
         codeblockPadding: const EdgeInsets.all(10),
         codeblockDecoration: BoxDecoration(
           color: agentSunk(c),
@@ -1468,9 +1501,8 @@ class AgentMarkdown extends StatelessWidget {
       ),
       onTapLink: (_, href, _) {
         if (href != null) {
-          (onOpenLink ?? AgentScope.controlsOf(context).actions.onOpenLink)(
-            href,
-          );
+          (widget.onOpenLink ??
+              AgentScope.controlsOf(context).actions.onOpenLink)(href);
         }
       },
     );
@@ -1922,7 +1954,7 @@ class _ProcessState extends State<_Process> {
   Widget _step(BuildContext context, AgentStep step, {required bool rail}) {
     final open = _detail.contains(step.id);
     final expandable =
-        step.arguments != null || step.result != null || step.images.isNotEmpty;
+        step.hasArguments || step.hasResult || step.images.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2077,7 +2109,7 @@ class _AgentThinkingState extends State<AgentThinking>
     if (oldWidget.block.text != widget.block.text) {
       _progress.update(
         widget.block.text,
-        animate: widget.block.live && !_still,
+        animate: widget.block.live && !_still && _open,
       );
     }
     if (!widget.block.live) _progress.finish();
@@ -2136,11 +2168,13 @@ class _AgentThinkingState extends State<AgentThinking>
               child: SingleChildScrollView(
                 child: Listener(
                   onPointerDown: (_) => _progress.finish(),
-                  child: AgentStreamReveal(
-                    progress: _progress,
-                    child: Text(
-                      b.text,
-                      style: UiText.sans(11.5, color: c.muted, height: 1.65),
+                  child: RepaintBoundary(
+                    child: AgentStreamReveal(
+                      progress: _progress,
+                      child: Text(
+                        b.text,
+                        style: UiText.sans(11.5, color: c.muted, height: 1.65),
+                      ),
                     ),
                   ),
                 ),
@@ -2221,7 +2255,7 @@ class _ReadGroupViewState extends State<_ReadGroupView> {
     final single = steps.length == 1;
     final images = widget.group.images;
     final expandable = steps.any(
-      (s) => s.arguments != null || s.result != null,
+      (s) => s.hasArguments || s.hasResult,
     );
     var total = Duration.zero;
     var known = true;
