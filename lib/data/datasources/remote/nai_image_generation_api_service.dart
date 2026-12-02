@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -11,6 +12,7 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_spec.dart';
 import '../../../core/models/image_generation_artifact.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/network/error_mappers/api_error_mapper.dart';
 import '../../../core/network/generation_failure.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/network/request_builders/nai_image_request_builder.dart';
@@ -106,6 +108,65 @@ class NAIImageGenerationApiService {
       contentType: DioMediaType.parse('application/json'),
     );
     return FormData.fromMap(fields);
+  }
+
+  Future<Response<T>> _postGeneration<T>(
+    String endpoint,
+    NAIImageRequestBuildResult result,
+    CancelToken cancelToken,
+    Options options, {
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final url = _endpointService.imageUrl(endpoint);
+    final body = _requestBody(result);
+    var startedSending = false;
+    Future<Response<T>> send(Object data) => _dio.post<T>(
+      url,
+      data: data,
+      options: options,
+      cancelToken: cancelToken,
+      onSendProgress: (_, _) => startedSending = true,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    try {
+      return await send(body);
+    } on DioException catch (error) {
+      final cause = error.error;
+      // dart:io reports this EOF while opening the TLS connection. Also check
+      // upload progress in case a gateway redirects after receiving the POST.
+      if (startedSending ||
+          error.response != null ||
+          error.type != DioExceptionType.unknown ||
+          cause is! HandshakeException ||
+          cause.message != 'Connection terminated during handshake') {
+        rethrow;
+      }
+    }
+
+    AppLogger.w('Generation TLS handshake closed; retry in 1s', 'ImgGen');
+    final cancelled = await Future.any<DioException?>([
+      Future<DioException?>.delayed(const Duration(seconds: 1), () => null),
+      cancelToken.whenCancel,
+    ]);
+    if (cancelled != null) {
+      AppLogger.w('Generation TLS retry cancelled', 'ImgGen');
+      throw cancelled;
+    }
+
+    try {
+      // Dio finalizes multipart before opening the connection. Clone only if
+      // a second send is needed so the request body can be streamed again.
+      final response = await send(body is FormData ? body.clone() : body);
+      AppLogger.w('Generation TLS retry received HTTP response', 'ImgGen');
+      return response;
+    } on DioException catch (error) {
+      AppLogger.w(
+        'Generation TLS retry ended at ${dioFailureStage(error)}',
+        'ImgGen',
+      );
+      rethrow;
+    }
   }
 
   // ==================== 采样器映射 ====================
@@ -335,19 +396,19 @@ class NAIImageGenerationApiService {
       }
 
       // 5. 发送请求
-      final response = await _dio.post(
-        _endpointService.imageUrl(ApiConstants.generateImageEndpoint),
-        data: _requestBody(requestBuildResult),
-        cancelToken: cancelToken,
-        onReceiveProgress: onProgress,
-        options: Options(
+      final response = await _postGeneration<Uint8List>(
+        ApiConstants.generateImageEndpoint,
+        requestBuildResult,
+        cancelToken,
+        Options(
           responseType: ResponseType.bytes,
           headers: {'Accept': 'application/x-zip-compressed'},
         ),
+        onReceiveProgress: onProgress,
       );
 
       // 6. 解压 ZIP 响应
-      final zipBytes = response.data as Uint8List;
+      final zipBytes = response.data!;
       final artifacts = await _compositeInpaintImages(
         ZipUtils.extractAllImages(zipBytes),
         params,
@@ -584,11 +645,11 @@ class NAIImageGenerationApiService {
         );
       }
 
-      final response = await _dio.post<ResponseBody>(
-        _endpointService.imageUrl(ApiConstants.generateImageStreamEndpoint),
-        data: _requestBody(requestBuildResult),
-        cancelToken: cancelToken,
-        options: Options(
+      final response = await _postGeneration<ResponseBody>(
+        ApiConstants.generateImageStreamEndpoint,
+        requestBuildResult,
+        cancelToken,
+        Options(
           responseType: ResponseType.stream,
           headers: {'Accept': 'application/x-msgpack'},
         ),

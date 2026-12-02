@@ -615,6 +615,9 @@ abstract final class AgentFixture {
   static AgentActions actions({
     VoidCallback? onClose,
     Future<bool> Function()? onLoadEarlierHistory,
+    Future<bool> Function()? onLoadHistoryIndex,
+    Future<bool> Function(String)? onOpenHistoryEntry,
+    ValueChanged<bool>? onHistoryFollowChanged,
     void Function(String name, [Object? arg])? record,
   }) {
     Future<bool> ok(String name, [Object? arg]) async {
@@ -626,6 +629,9 @@ abstract final class AgentFixture {
     return AgentActions(
       onClose: onClose ?? () => note('close'),
       onLoadEarlierHistory: onLoadEarlierHistory,
+      onLoadHistoryIndex: onLoadHistoryIndex,
+      onOpenHistoryEntry: onOpenHistoryEntry,
+      onHistoryFollowChanged: onHistoryFollowChanged,
       onNewChat: () => ok('newChat'),
       onSelectChat: (id) => ok('selectChat', id),
       onRenameChat: (id, t) => ok('renameChat', (id, t)),

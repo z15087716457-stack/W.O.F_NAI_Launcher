@@ -8341,6 +8341,8 @@
   "set_startOnLogin": "开机自启",
   "set_startOnLoginHint": "登录 Windows 后自动启动，并留在系统托盘。",
   "set_startOnLoginKeywords": "开机 自启 自动启动 登录 托盘",
+  "set_agentOpenOnStartup": "启动时展开 Agent 侧栏",
+  "set_agentOpenOnStartupHint": "启动 Studio 后首次打开主窗口时展开。",
   "set_quickDark": "深色模式",
   "set_quickChannel": "画布视觉通道",
   "set_searchTip": "按 {keys} 搜索任何设置；结果里可以直接开关，不用跳页。",

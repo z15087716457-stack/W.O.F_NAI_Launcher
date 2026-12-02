@@ -80,6 +80,7 @@ class StorageKeys {
   static const String blockPaletteToolPinned = 'block_palette_tool_pinned';
   static const String translationToolPinned = 'translation_tool_pinned';
   static const String naiAgentToolPinned = 'nai_agent_tool_pinned';
+  static const String naiAgentOpenOnStartup = 'nai_agent_open_on_startup';
   static const String blockLibraryPanelToolPinned =
       'block_library_panel_tool_pinned';
   static const String blockLibraryPanelBlocksSplit =

@@ -119,6 +119,14 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(requested, 0);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(thread),
+        scrollDelta: const Offset(0, -30),
+      ),
+    );
+    await tester.pump();
     expect(requested, 1);
     final anchor = find.text('Q48');
     final before = tester.getTopLeft(anchor);

@@ -65,6 +65,23 @@ class AgentChatRuntime {
   int historyOffset = 0, historyUserOffset = 0;
   String? historyCursor;
   bool loadingEarlierHistory = false;
+  bool loadingHistoryIndex = false;
+  String? historyVersion, _historyIndexVersion;
+  List<Map<String, dynamic>> historyIndex = const [];
+  _HistoryPosition? _recentHistory;
+  _HistoryPage? _focusedHistory;
+  bool _readingHistory = false;
+  int _historyBranchRevision = 0;
+
+  bool get detachedHistory => _focusedHistory != null;
+  int get displayHistoryOffset =>
+      _focusedHistory?.start.offset ?? historyOffset;
+  int get displayHistoryUserOffset =>
+      _focusedHistory?.start.userOffset ?? historyUserOffset;
+  String? get displayHistoryCursor =>
+      _focusedHistory == null ? historyCursor : _focusedHistory!.start.cursor;
+  List<Map<String, dynamic>> get displayEntries =>
+      _focusedHistory?.entries ?? entries;
 
   // Tool calls can finish in the same millisecond.
   static Object _messageKey(Map<String, dynamic> message) =>
@@ -76,6 +93,7 @@ class AgentChatRuntime {
     if (external case final value?) {
       return value.displayMessages(chat.createdAt);
     }
+    if (_focusedHistory case final page?) return page.messages;
     if (historyMessages.isEmpty) return messages;
     final live = {
       for (final message in messages) _messageKey(message): message,
@@ -191,7 +209,7 @@ class AgentChatRuntime {
   /// userEntries is an all-branches fork menu, not a source of branch membership.
   Map<Object, String> get userEntryIdsByTimestamp {
     final ids = <Object, String>{};
-    for (final entry in entries.followedBy(userEntries)) {
+    for (final entry in displayEntries.followedBy(userEntries)) {
       final value = _entryMessage(entry);
       final timestamp = value['timestamp'];
       final id = entry['id'] ?? entry['entryId'];
@@ -204,7 +222,7 @@ class AgentChatRuntime {
 
   /// Resolve only a user entry on the current branch, never the fork menu.
   Map<String, dynamic>? userMessageForEntry(String entryId) {
-    final entry = entries.where((e) => e['id'] == entryId).firstOrNull;
+    final entry = displayEntries.where((e) => e['id'] == entryId).firstOrNull;
     if (entry == null) return null;
     final value = _entryMessage(entry);
     if (value['role'] != 'user' || value['timestamp'] == null) return null;
@@ -215,6 +233,13 @@ class AgentChatRuntime {
         .firstOrNull;
   }
 }
+
+typedef _HistoryPosition = ({int offset, int userOffset, String? cursor});
+typedef _HistoryPage = ({
+  _HistoryPosition start,
+  List<Map<String, dynamic>> messages,
+  List<Map<String, dynamic>> entries,
+});
 
 class NaiAgentWorkspaceController extends ChangeNotifier {
   NaiAgentWorkspaceController({
@@ -447,36 +472,124 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   }
 
   Future<void> loadEarlierHistory(AgentChatRuntime runtime) async {
-    final cursor = runtime.historyCursor;
+    final cursor = runtime.displayHistoryCursor;
     if (!identical(runtime, selected) ||
         cursor == null ||
         runtime.loadingEarlierHistory) {
       return;
     }
+    runtime._readingHistory = true;
     runtime.loadingEarlierHistory = true;
     _notify();
     try {
       final client = runtime.client;
       if (client == null || client.isClosed) await _ensureClient(runtime);
       final active = runtime.client!;
-      if (_disposed || runtime.historyCursor != cursor) return;
+      if (_disposed ||
+          !runtime._readingHistory ||
+          runtime.displayHistoryCursor != cursor) {
+        return;
+      }
       final page = await active.historyPage(cursor);
       if (_disposed ||
           !identical(runtime, selected) ||
           !identical(runtime.client, active) ||
-          runtime.historyCursor != cursor) {
+          !runtime._readingHistory ||
+          runtime.displayHistoryCursor != cursor) {
         return;
       }
-      runtime.historyMessages = [
-        ..._maps(page['historyMessages']),
-        ...runtime.historyMessages,
-      ];
-      runtime.entries = [..._maps(page['entries']), ...runtime.entries];
-      runtime.historyOffset = page['historyOffset'] as int;
-      runtime.historyUserOffset = page['historyUserOffset'] as int;
-      runtime.historyCursor = page['historyCursor'] as String?;
+      final earlier = _historyPage(page);
+      if (runtime._focusedHistory case final focused?) {
+        runtime._focusedHistory = (
+          start: earlier.start,
+          messages: [...earlier.messages, ...focused.messages],
+          entries: [...earlier.entries, ...focused.entries],
+        );
+      } else {
+        runtime.historyMessages = [
+          ...earlier.messages,
+          ...runtime.historyMessages,
+        ];
+        runtime.entries = [...earlier.entries, ...runtime.entries];
+        runtime.historyOffset = earlier.start.offset;
+        runtime.historyUserOffset = earlier.start.userOffset;
+        runtime.historyCursor = earlier.start.cursor;
+      }
     } finally {
       runtime.loadingEarlierHistory = false;
+      _notify();
+    }
+  }
+
+  Future<bool> openHistoryEntry(
+    AgentChatRuntime runtime,
+    String entryId,
+  ) async {
+    if (!identical(runtime, selected) || runtime.loadingEarlierHistory) {
+      return false;
+    }
+    runtime.loadingEarlierHistory = true;
+    _notify();
+    try {
+      final client = await _ensureClient(runtime);
+      final branch = runtime._historyBranchRevision;
+      final page = await client.historyAround(entryId);
+      if (_disposed ||
+          !identical(runtime, selected) ||
+          !identical(runtime.client, client) ||
+          runtime._historyBranchRevision != branch) {
+        return false;
+      }
+      runtime._readingHistory = true;
+      runtime._focusedHistory = _historyPage(page);
+      runtime.uiRevision++;
+      return true;
+    } finally {
+      runtime.loadingEarlierHistory = false;
+      _notify();
+    }
+  }
+
+  Future<void> loadHistoryIndex(AgentChatRuntime runtime) async {
+    final client = runtime.client;
+    final version = runtime.historyVersion;
+    if (client == null ||
+        version == null ||
+        runtime.loadingHistoryIndex ||
+        runtime._historyIndexVersion == version ||
+        !identical(runtime, selected)) {
+      return;
+    }
+    runtime.loadingHistoryIndex = true;
+    final branch = runtime._historyBranchRevision;
+    _notify();
+    try {
+      final result = await client.historyIndex();
+      if (_disposed ||
+          !identical(runtime, selected) ||
+          !identical(runtime.client, client)) {
+        return;
+      }
+      if (runtime._historyBranchRevision == branch) {
+        runtime.historyIndex = _maps(result['historyIndex']);
+        runtime._historyIndexVersion = result['historyVersion'] as String;
+      }
+    } finally {
+      runtime.loadingHistoryIndex = false;
+      _notify();
+    }
+    if (runtime.historyVersion != version) await loadHistoryIndex(runtime);
+  }
+
+  void setHistoryFollowing(AgentChatRuntime runtime, bool following) {
+    if (!identical(runtime, selected)) return;
+    runtime._readingHistory = !following;
+    if (!following) return;
+    final wasDetached = runtime.detachedHistory;
+    runtime._focusedHistory = null;
+    final trimmed = _trimHistory(runtime);
+    if (wasDetached || trimmed) {
+      runtime.uiRevision++;
       _notify();
     }
   }
@@ -547,6 +660,11 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime.historyMessages = [];
       runtime.historyOffset = runtime.historyUserOffset = 0;
       runtime.historyCursor = null;
+      runtime._recentHistory = null;
+      runtime._focusedHistory = null;
+      runtime._readingHistory = false;
+      runtime.historyVersion = runtime._historyIndexVersion = null;
+      runtime.historyIndex = const [];
       runtime.runLimitHit = null;
       runtime.tools.clear();
     }
@@ -2266,6 +2384,39 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     for (final item in value as List? ?? [])
       Map<String, dynamic>.from(item as Map),
   ];
+
+  static _HistoryPosition _historyPosition(Map value) => (
+    offset: value['historyOffset'] as int,
+    userOffset: value['historyUserOffset'] as int,
+    cursor: value['historyCursor'] as String?,
+  );
+
+  static _HistoryPage _historyPage(Map value) => (
+    start: _historyPosition(value),
+    messages: _maps(value['historyMessages']),
+    entries: _maps(value['entries']),
+  );
+
+  static bool _trimHistory(AgentChatRuntime runtime) {
+    final recent = runtime._recentHistory;
+    if (recent == null || recent.offset <= runtime.historyOffset) return false;
+    final drop = recent.offset - runtime.historyOffset;
+    for (final message in runtime.historyMessages.take(drop)) {
+      if (message['role'] != 'assistant') continue;
+      for (final part in _maps(message['content'])) {
+        if (part['type'] == 'toolCall') runtime.tools.remove(part['id']);
+      }
+    }
+    runtime.historyMessages = runtime.historyMessages.sublist(drop);
+    runtime.entries = runtime.entries
+        .where((entry) => (entry['historyIndex'] as int) >= recent.offset)
+        .toList();
+    runtime.historyOffset = recent.offset;
+    runtime.historyUserOffset = recent.userOffset;
+    runtime.historyCursor = recent.cursor;
+    return true;
+  }
+
   void _applyUsage(AgentChatRuntime runtime, Map<String, dynamic> value) {
     runtime.cacheWarming = Map<String, dynamic>.from(
       value['cacheWarming'] as Map? ?? runtime.cacheWarming,
@@ -2284,6 +2435,16 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime.mcpStatus = value['mcpStatus'] as String? ?? runtime.mcpStatus;
     runtime.uiRevision++;
     runtime.messages = _maps(value['messages']);
+    if (resetHistory) {
+      runtime._historyBranchRevision++;
+      runtime._focusedHistory = null;
+      runtime._readingHistory = false;
+      runtime._historyIndexVersion = null;
+      runtime.historyIndex = const [];
+    }
+    runtime.historyVersion = value['historyVersion'] as String?;
+    final window = value['historyWindow'] as Map?;
+    runtime._recentHistory = window == null ? null : _historyPosition(window);
     final historyOffset = value['historyOffset'] as int? ?? 0;
     final prefix = historyOffset - runtime.historyOffset;
     // A fresh tail can advance past older pages the sidebar has already read.
@@ -2304,6 +2465,9 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime.historyOffset = historyOffset;
       runtime.historyUserOffset = value['historyUserOffset'] as int? ?? 0;
       runtime.historyCursor = value['historyCursor'] as String?;
+    }
+    if (!runtime._readingHistory || runtime.detachedHistory) {
+      _trimHistory(runtime);
     }
     final lastAssistant = value.containsKey('historyOffset')
         ? value['lastAssistantError'] as Map<String, dynamic>?

@@ -15188,6 +15188,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'startup autostart sign-in login system tray';
 
   @override
+  String get set_agentOpenOnStartup => 'Open Agent sidebar on startup';
+
+  @override
+  String get set_agentOpenOnStartupHint =>
+      'Opens when the main window first appears after launch.';
+
+  @override
   String get set_quickDark => 'Dark mode';
 
   @override

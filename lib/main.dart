@@ -387,7 +387,7 @@ Future<void> _bootstrapApplication(bool startInTray) async {
 }
 
 Future<void> _bootstrapMainWindow(bool startInTray) async {
-  AppVisibility.instance.attach();
+  AppVisibility.instance.attach(initiallyHidden: startInTray);
   if (Platform.isWindows) {
     final resources = ResourceWindowService.instance;
     await resources.initialize();

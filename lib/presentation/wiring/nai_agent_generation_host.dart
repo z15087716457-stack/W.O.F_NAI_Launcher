@@ -1,13 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/nai_agent/panel_layout.dart';
+import '../../core/services/desktop_app_shutdown_service.dart';
+import '../../core/storage/local_storage_service.dart';
 import '../providers/nai_agent/nai_agent_window_controller.dart';
 import '../widgets/nai_agent/nai_agent_shared.dart';
 import '../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../widgets/nai_agent/nai_agent_dock.dart';
 import '../widgets/common/drag_preview_divider.dart';
 import '../widgets/navigation/window_chrome_layout.dart';
+
+// Shared by both dock hosts and consumed once per application run.
+final _startupOpenPendingProvider = StateProvider<bool>(
+  (ref) => ref.read(localStorageServiceProvider).getNaiAgentOpenOnStartup(),
+);
 
 /// The application enables its existing runtime around the router. Standalone
 /// page adapters remain usable without initializing a personal Agent store.
@@ -50,6 +59,33 @@ class _GenerationHostState extends ConsumerState<NaiAgentGenerationHost>
   double? _dragWidth;
   final _preview = DragPreviewController();
   int _dragRevision = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!NaiAgentIntegrationScope.activeOf(context) ||
+        !ref.read(_startupOpenPendingProvider) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          DesktopAppShutdownService.isShuttingDown ||
+          !ref.read(_startupOpenPendingProvider) ||
+          !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      ref.read(_startupOpenPendingProvider.notifier).state = false;
+      if (!ref.read(naiAgentUiPreferencesProvider).settings.panelExpanded) {
+        unawaited(
+          agentUiAction(
+            context,
+            ref.read(naiAgentWindowControllerProvider).open,
+          ),
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {

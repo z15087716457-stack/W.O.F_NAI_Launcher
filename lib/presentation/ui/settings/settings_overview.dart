@@ -996,6 +996,16 @@ class _QuickCard extends StatelessWidget {
                 detail: l.set_startOnLoginHint,
               ),
             ),
+          SettingsAnchor(
+            anchor: SettingKey.agentOpenOnStartup.name,
+            child: row(
+              l.set_agentOpenOnStartup,
+              v.flag(SettingKey.agentOpenOnStartup),
+              (on) => s.actions.onChanged(SettingKey.agentOpenOnStartup, on),
+              SettingKey.agentOpenOnStartup.name,
+              detail: l.set_agentOpenOnStartupHint,
+            ),
+          ),
         ],
       ),
     );

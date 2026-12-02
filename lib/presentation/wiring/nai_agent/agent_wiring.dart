@@ -91,6 +91,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   final _readingTargets = <AgentChatRuntime>{};
   var _revision = 0;
   AgentThreadMapping? _mapping;
+  List<Map<String, dynamic>>? _historyIndexSource;
+  (String, Locale)? _historyIndexContext;
+  List<AgentHistoryEntry> _historyIndex = const [];
   final _recentImages = <String, AgentImage>{};
   final _promptImports = <String, AgentPromptSetImport>{};
 
@@ -818,6 +821,16 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     final workspace = c.selectedWorkspace;
     final tokenStats = agentMap(r?.stats['tokens']);
     final unreadExternal = c.latestUnreadExternal;
+    final indexSource = r?.historyIndex;
+    final indexContext = (r?.chat.id ?? '', Localizations.localeOf(context));
+    if (!identical(indexSource, _historyIndexSource) ||
+        indexContext != _historyIndexContext) {
+      _historyIndexSource = indexSource;
+      _historyIndexContext = indexContext;
+      _historyIndex = indexSource == null
+          ? const []
+          : agentHistoryIndexEntries(indexContext.$1, indexSource);
+    }
     final data = AgentViewData(
       externalConnected: r?.external?.connected ?? false,
       externalNotice: unreadExternal?.chat.externalClient,
@@ -885,9 +898,13 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       thread: mapping?.turns ?? [],
       history: agentHistoryEntries(
         mapping?.turns ?? [],
-        userOffset: r?.historyUserOffset ?? 0,
+        userOffset: r?.displayHistoryUserOffset ?? 0,
       ),
-      hasEarlierHistory: r?.historyCursor != null,
+      historyIndex: _historyIndex,
+      historyVersion: r?.historyVersion,
+      loadingHistoryIndex: r?.loadingHistoryIndex ?? false,
+      detachedHistory: r?.detachedHistory ?? false,
+      hasEarlierHistory: r?.displayHistoryCursor != null,
       loadingEarlierHistory: r?.loadingEarlierHistory ?? false,
       shelf: mapping?.shelf ?? const AgentShelfData(),
       memory: AgentMemoryData(
@@ -909,7 +926,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         userMessages: agentInt(r?.stats['userMessages']),
         assistantMessages: agentInt(r?.stats['assistantMessages']),
         toolCalls: agentInt(r?.stats['toolCalls']),
-        anlas: r?.historyCursor == null ? mapping?.estimatedAnlas : null,
+        anlas: r?.historyCursor == null && r?.detachedHistory != true
+            ? mapping?.estimatedAnlas
+            : null,
         cacheWarming: AgentCacheWarmingData.fromJson(r?.cacheWarming ?? {}),
       ),
       models: [
@@ -1136,6 +1155,15 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       onLoadEarlierHistory: r == null
           ? null
           : () => _run(() => c.loadEarlierHistory(r)),
+      onLoadHistoryIndex: r == null
+          ? null
+          : () => _run(() => c.loadHistoryIndex(r)),
+      onOpenHistoryEntry: r == null
+          ? null
+          : (entryId) => c.openHistoryEntry(r, entryId),
+      onHistoryFollowChanged: r == null
+          ? null
+          : (following) => c.setHistoryFollowing(r, following),
       onExport: _export,
       onOpenSettings: _settings,
       onOpenSettingAt: (section, anchor) => context.go(

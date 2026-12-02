@@ -201,7 +201,8 @@ List<int>? agentUserImagePartIndexes(
   if (message == null || keepImages.toSet().length != keepImages.length) {
     return null;
   }
-  final mi = runtime.historyOffset + runtime.displayMessages.indexOf(message);
+  final mi =
+      runtime.displayHistoryOffset + runtime.displayMessages.indexOf(message);
   final ids = <String, int>{
     for (final (pi, part) in agentMaps(message['content']).indexed)
       if (part['type'] == 'image') '${runtime.chat.id}/turn/$mi/user/$pi': pi,
@@ -228,10 +229,12 @@ class AgentThreadMapper {
     promptSetView,
   }) {
     final messages = runtime.displayMessages;
-    final offset = runtime.historyOffset;
+    final offset = runtime.displayHistoryOffset;
     final entryIds = runtime.userEntryIdsByTimestamp;
-    final responding = runtime.running && !runtime.compacting;
-    final opening = runtime.starting && !runtime.compacting;
+    final responding =
+        runtime.running && !runtime.compacting && !runtime.detachedHistory;
+    final opening =
+        runtime.starting && !runtime.compacting && !runtime.detachedHistory;
     final renderContext = Object.hash(
       runtime,
       resources.revision,
@@ -242,7 +245,7 @@ class AgentThreadMapper {
       ),
       Object.hashAll(undone),
       Object.hashAll(runtime.tools.values),
-      Object.hashAll(runtime.entries),
+      Object.hashAll(runtime.displayEntries),
       Object.hashAll(runtime.userEntries),
       Object.hashAll(runtime.autoCompactions),
       responding,
@@ -476,6 +479,7 @@ class AgentThreadMapper {
         flushSteps();
         final divider = AgentCompactionBlock(
           summary: message['summary'] as String? ?? '',
+          entryId: message['entryId'] as String?,
           tokensBefore: agentInt(message['tokensBefore']),
           at: message['timestamp'] is num
               ? DateTime.fromMillisecondsSinceEpoch(
@@ -1103,6 +1107,7 @@ class AgentThreadMapper {
             summary: last.reply?.summary,
             live: responding,
             canRegenerate:
+                !runtime.detachedHistory &&
                 !runtime.compacting &&
                 !responding &&
                 !opening &&

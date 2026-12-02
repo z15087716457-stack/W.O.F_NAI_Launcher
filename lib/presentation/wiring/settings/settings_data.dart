@@ -123,7 +123,7 @@ Map<SettingKey, List<SettingsOption>> settingsOptions(
       SettingsOption(
         value: 'idle',
         label: context.l10n.set_agCacheIdle,
-        detail: context.l10n.set_agCacheIdleCost,
+        subtitle: context.l10n.set_agCacheIdleCost,
       ),
     ],
     SettingKey.agentModel: [

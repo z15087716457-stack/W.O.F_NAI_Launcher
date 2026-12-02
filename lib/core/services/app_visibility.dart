@@ -14,7 +14,9 @@ class AppVisibility extends ValueNotifier<bool>
   bool _minimized = false;
   bool _lifecycleHidden = false;
 
-  void attach() {
+  void attach({bool initiallyHidden = false}) {
+    _hidden = initiallyHidden;
+    _update();
     final binding = WidgetsBinding.instance;
     binding.addObserver(this);
     if (Platform.isWindows) windowManager.addListener(this);

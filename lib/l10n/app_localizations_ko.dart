@@ -14786,6 +14786,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_startOnLoginKeywords => '자동 시작 부팅 로그인 트레이';
 
   @override
+  String get set_agentOpenOnStartup => '시작 시 Agent 사이드바 열기';
+
+  @override
+  String get set_agentOpenOnStartupHint => '시작 후 메인 창을 처음 열 때 사이드바가 열립니다.';
+
+  @override
   String get set_quickDark => '다크 모드';
 
   @override

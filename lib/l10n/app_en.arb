@@ -8293,6 +8293,8 @@
   "set_startOnLogin": "Start on login",
   "set_startOnLoginHint": "Start with Windows and stay in the system tray.",
   "set_startOnLoginKeywords": "startup autostart sign-in login system tray",
+  "set_agentOpenOnStartup": "Open Agent sidebar on startup",
+  "set_agentOpenOnStartupHint": "Opens when the main window first appears after launch.",
   "set_quickDark": "Dark mode",
   "set_quickChannel": "Canvas visual channel",
   "set_searchTip": "Press {keys} to search any setting and change it right in the results.",

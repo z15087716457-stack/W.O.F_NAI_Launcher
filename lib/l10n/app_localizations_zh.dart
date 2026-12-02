@@ -14562,6 +14562,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_startOnLoginKeywords => '开机 自启 自动启动 登录 托盘';
 
   @override
+  String get set_agentOpenOnStartup => '启动时展开 Agent 侧栏';
+
+  @override
+  String get set_agentOpenOnStartupHint => '启动 Studio 后首次打开主窗口时展开。';
+
+  @override
   String get set_quickDark => '深色模式';
 
   @override
@@ -34803,6 +34809,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_startOnLoginKeywords => '開機 自啟 自動啟動 登入 系統匣';
+
+  @override
+  String get set_agentOpenOnStartup => '啟動時展開 Agent 側欄';
+
+  @override
+  String get set_agentOpenOnStartupHint => '啟動 Studio 後首次開啟主視窗時展開。';
 
   @override
   String get set_quickDark => '深色模式';

@@ -33,6 +33,8 @@ final _qa = AgentAnsweredQuestionsBlock(
 AgentViewData _data(
   List<AgentTurn> turns, {
   List<AgentHistoryEntry>? history,
+  List<AgentHistoryEntry> historyIndex = const [],
+  bool detachedHistory = false,
   AgentChatInfo? chat,
 }) {
   final d = AgentFixture.view(AgentScene.chat);
@@ -53,6 +55,9 @@ AgentViewData _data(
     skills: d.skills,
     memory: d.memory,
     history: history ?? agentHistoryEntries(turns),
+    historyIndex: historyIndex,
+    historyVersion: historyIndex.isEmpty ? null : 'v1',
+    detachedHistory: detachedHistory,
   );
 }
 
@@ -95,6 +100,94 @@ Future<void> _capture(WidgetTester t, String name) async {
 
 void main() {
   setUpAll(loadStudioCaptureFonts);
+  testWidgets(
+    'history jumps to an unloaded turn and returns to the latest window',
+    (t) async {
+      final chat = AgentFixture.chats.first;
+      final oldest = _turn(0);
+      final newest = _turn(80);
+      final index = [
+        AgentHistoryEntry(
+          id: 't0/history/user',
+          turnId: oldest.id,
+          kind: AgentHistoryKind.user,
+          title: oldest.user.text,
+          sourceId: 'saved-u0',
+          number: 1,
+        ),
+        AgentHistoryEntry(
+          id: 't80/history/user',
+          turnId: newest.id,
+          kind: AgentHistoryKind.user,
+          title: newest.user.text,
+          sourceId: 'saved-u80',
+          number: 81,
+        ),
+      ];
+      var oldestOpened = false;
+      var returned = false;
+      var indexRequests = 0;
+      final actions = AgentFixture.actions(
+        onLoadHistoryIndex: () async {
+          indexRequests++;
+          return true;
+        },
+        onOpenHistoryEntry: (id) async {
+          expect(id, 'saved-u0');
+          oldestOpened = true;
+          return true;
+        },
+        onHistoryFollowChanged: (following) {
+          if (following && oldestOpened) returned = true;
+        },
+      );
+      await pumpAgent(
+        t,
+        data: _data([newest], chat: chat, historyIndex: index),
+        actions: actions,
+      );
+      final thread = find.byKey(const Key('agent-thread'));
+      final oldMessage = find.descendant(
+        of: thread,
+        matching: find.text('Message 0'),
+      );
+      expect(oldMessage, findsNothing);
+      await t.tap(find.byKey(const Key('agent-history-toggle')));
+      await t.pumpAndSettle();
+      expect(indexRequests, 1);
+      await t.tap(find.byKey(const Key('agent-history-entry-t0/history/user')));
+      await pumpAgent(
+        t,
+        data: _data(
+          [oldest],
+          chat: chat,
+          historyIndex: index,
+          detachedHistory: true,
+        ),
+        actions: actions,
+      );
+      await t.pumpAndSettle();
+      expect(oldestOpened, isTrue);
+      expect(oldMessage, findsOneWidget);
+      expect(
+        find.byKey(const Key('agent-history-entry-t80/history/user')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('agent-jump-latest')));
+      await pumpAgent(
+        t,
+        data: _data([newest], chat: chat, historyIndex: index),
+        actions: actions,
+      );
+      await t.pumpAndSettle();
+      expect(returned, isTrue);
+      expect(oldMessage, findsNothing);
+      expect(find.byKey(const Key('agent-jump-latest')), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
   testWidgets('history updates in place and closes after switching chats', (
     t,
   ) async {

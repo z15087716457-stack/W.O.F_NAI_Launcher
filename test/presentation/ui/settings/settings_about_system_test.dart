@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_fixture.dart';
+import 'package:nai_launcher/presentation/ui/settings/settings_kit.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import 'settings_test_harness.dart';
@@ -35,6 +36,36 @@ void main() {
     await pumpSettings(t, data: data, initialQuery: '托盘');
     expect(find.text('开机自启'), findsWidgets);
   });
+
+  testWidgets(
+    'Agent startup switch follows Windows startup and is searchable',
+    (t) async {
+      const key = SettingKey.agentOpenOnStartup;
+      final base = SettingsFixture.view(page: SettingsPageId.overview);
+      final data = base.copyWith(
+        values: base.values.copyWith(SettingKey.startOnLogin, false),
+      );
+      final actions = await pumpSettings(t, data: data);
+      final startup = find.byKey(const Key('quick-startOnLogin'));
+      final agent = find.byKey(const Key('quick-agentOpenOnStartup'));
+      expect(t.widget<SettingsSwitch>(agent).value, isFalse);
+      expect(t.getTopLeft(agent).dy, greaterThan(t.getBottomLeft(startup).dy));
+      await t.ensureVisible(agent);
+      await t.tap(agent);
+      await t.pumpAndSettle();
+      expect(t.widget<SettingsSwitch>(agent).value, isTrue);
+
+      await t.enterText(
+        find.byKey(const Key('settings-search-input')),
+        '展开 Agent 侧栏',
+      );
+      await t.pumpAndSettle();
+      final searchSwitch = find.byKey(const Key('switch-agentOpenOnStartup'));
+      expect(searchSwitch, findsOneWidget);
+      await t.tap(searchSwitch);
+      expect(actions.changes, [(key, true), (key, false)]);
+    },
+  );
 
   testWidgets('长系统信息自动换行，标签不挤压，五语言宽窄与大字号不越界', (t) async {
     for (final locale in ['zh', 'en', 'ja', 'ko', 'zh_TW']) {

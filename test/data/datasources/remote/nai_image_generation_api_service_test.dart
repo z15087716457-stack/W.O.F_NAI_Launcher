@@ -20,6 +20,104 @@ import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
 
 void main() {
+  const handshakeClosed = HandshakeException(
+    'Connection terminated during handshake',
+  );
+
+  for (final streamed in [false, true]) {
+    test('retries TLS EOF once before upload, stream=$streamed', () async {
+      final adapter = _PendingDioAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+      final endpoints = NaiApiEndpointService();
+      final service = NAIImageGenerationApiService(
+        dio,
+        NAIImageEnhancementApiService(dio, endpoints),
+        endpoints,
+      );
+      final source = _solidPng(width: 64, height: 64, r: 20, g: 40, b: 60);
+      final params = ImageParams(
+        action: ImageGenerationAction.img2img,
+        prompt: 'fixture',
+        seed: 123,
+        width: 64,
+        height: 64,
+        sourceImage: source,
+      );
+      final operation = streamed
+          ? service.generateImageStream(params).last.then((it) => it.finalImage)
+          : service.generateImage(params).then((it) => it.$1.single);
+      await _waitForRequestCount(adapter, 1);
+      final first = adapter.requests.single;
+      first.completeWithError(handshakeClosed);
+      await _waitForRequestCount(adapter, 2);
+      final second = adapter.requests.last;
+      final firstBody = first.options.data as FormData;
+      final secondBody = second.options.data as FormData;
+      expect(secondBody, isNot(same(firstBody)));
+      expect(secondBody.boundary, firstBody.boundary);
+      expect(second.options.uri, first.options.uri);
+      expect(
+        await second.requestStream!.expand((chunk) => chunk).toList(),
+        await firstBody.clone().readAsBytes(),
+      );
+      if (streamed) {
+        second.completeWithMsgpackMessages([
+          {'event_type': 'final', 'samp_ix': 0, 'image': source},
+        ]);
+      } else {
+        second.completeWithZipImage(source);
+      }
+      expect(await operation, source);
+      expect(adapter.requests, hasLength(2));
+    });
+  }
+
+  for (final scenario in [
+    'second handshake closes',
+    'certificate is invalid',
+    'body has been sent',
+    'cancel during retry delay',
+  ]) {
+    test('generation TLS retry stops when $scenario', () async {
+      final adapter = _PendingDioAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+      final endpoints = NaiApiEndpointService();
+      final service = NAIImageGenerationApiService(
+        dio,
+        NAIImageEnhancementApiService(dio, endpoints),
+        endpoints,
+      );
+      final operation = service
+          .generateImageStream(const ImageParams(prompt: 'fixture'))
+          .last;
+      await _waitForRequestCount(adapter, 1);
+      final first = adapter.requests.single;
+      if (scenario == 'body has been sent') {
+        await first.requestStream!.drain<void>();
+      }
+      first.completeWithError(
+        scenario == 'certificate is invalid'
+            ? const HandshakeException('CERTIFICATE_VERIFY_FAILED')
+            : handshakeClosed,
+      );
+
+      final retries = scenario == 'second handshake closes';
+      if (retries) {
+        await _waitForRequestCount(adapter, 2);
+        adapter.requests.last.completeWithError(handshakeClosed);
+      }
+      if (scenario == 'cancel during retry delay') {
+        // Let Dio deliver the handshake failure before cancelling the delay.
+        await Future<void>.delayed(Duration.zero);
+        service.cancelGeneration();
+        expect((await operation).error, 'Cancelled');
+      } else {
+        expect((await operation).failure?.canRetry, isFalse);
+      }
+      expect(adapter.requests, hasLength(retries ? 2 : 1));
+    });
+  }
+
   for (final streamed in [false, true]) {
     test(
       'V5 PR rejects Turbo request constraints in both transports, stream=$streamed',
@@ -1226,7 +1324,7 @@ class _PendingDioAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) {
-    final request = _PendingRequest(options, cancelFuture);
+    final request = _PendingRequest(options, requestStream, cancelFuture);
     requests.add(request);
     return request.response.future;
   }
@@ -1266,7 +1364,11 @@ Uint8List _rectMaskPng({
 }
 
 class _PendingRequest {
-  _PendingRequest(this.options, Future<void>? cancelFuture) {
+  _PendingRequest(
+    this.options,
+    this.requestStream,
+    Future<void>? cancelFuture,
+  ) {
     cancelFuture?.then((_) {
       if (!_cancelled.isCompleted) {
         _cancelled.complete();
@@ -1275,6 +1377,7 @@ class _PendingRequest {
   }
 
   final RequestOptions options;
+  final Stream<Uint8List>? requestStream;
   final Completer<ResponseBody> response = Completer<ResponseBody>();
   final Completer<void> _cancelled = Completer<void>();
 

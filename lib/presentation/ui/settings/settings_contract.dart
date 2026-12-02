@@ -146,6 +146,7 @@ enum SettingKey {
   defaultAccount, // 选项由 options 给（账号 id）
   autoLogin,
   startOnLogin,
+  agentOpenOnStartup,
 }
 
 enum SettingKind { toggle, choice, number, path, text }
@@ -414,6 +415,11 @@ class SettingSpec {
       SettingsPageId.overview,
       defaultValue: false,
     ),
+    SettingKey.agentOpenOnStartup: SettingSpec._(
+      _t,
+      SettingsPageId.overview,
+      defaultValue: false,
+    ),
   };
 }
 
@@ -424,6 +430,7 @@ class SettingsOption {
     required this.value,
     required this.label,
     this.detail,
+    this.subtitle,
     this.mark,
     this.color,
     this.logoAsset,
@@ -433,6 +440,9 @@ class SettingsOption {
 
   /// 弱色补充，例如服务商名、显存要求。
   final String? detail;
+
+  /// 显示在标题下方的多行说明。
+  final String? subtitle;
 
   /// 服务商小图标（Agent 模型下拉框里显示）：预设服务商用 [logoAsset]
   /// （`assets/icons/providers/<name>.svg`），自定义端点才用 1–2 个字母 + 底色（ARGB）。

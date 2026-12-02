@@ -119,23 +119,103 @@ function turnPageStart(rows, end) {
   }
   return 0;
 }
-function historyPage(rows, start, end = rows.length) {
-  const page = rows.slice(start, end);
+function turnStart(rows, index) {
+  while (index > 0 && rows[index].message?.role !== 'user') index--;
+  return index;
+}
+function recentHistoryStart(rows) {
+  let compactions = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i].type === 'compaction' && ++compactions === 3) return turnStart(rows, i);
+  }
+  return turnPageStart(rows, rows.length);
+}
+function historyPosition(rows, start) {
   return {
     historyOffset: start,
     historyUserOffset: rows.slice(0, start).filter(entry => entry.message?.role === 'user').length,
     historyCursor: start > 0 ? rows[start].id : null,
+  };
+}
+function historyPage(rows, start, end = rows.length) {
+  const page = rows.slice(start, end);
+  return {
+    ...historyPosition(rows, start),
     historyMessages: page.map(entry => entry.type === 'message' ? entry.message
-      : { role: 'compactionSummary', summary: entry.summary, tokensBefore: entry.tokensBefore, timestamp: Date.parse(entry.timestamp) }),
+      : { role: 'compactionSummary', entryId: entry.id, summary: entry.summary, tokensBefore: entry.tokensBefore, timestamp: Date.parse(entry.timestamp) }),
     entries: page.flatMap((entry, i) => entry.type === 'message'
       ? [{ id: entry.id, parentId: entry.parentId, role: entry.message.role, timestamp: entry.message.timestamp, historyIndex: start + i }] : []),
   };
 }
+// The sidebar's directory is independent of the loaded message window.
+function historyText(content) {
+  return typeof content === 'string' ? content
+    : (content ?? []).filter(part => part.type === 'text').map(part => part.text).join('\n');
+}
+
+function historyCards(message) {
+  const details = message.structuredContent ?? message.details?.structuredContent ?? message.details;
+  if (!details || typeof details !== 'object') return [];
+  const result = [];
+  const projections = [{ ...details, tool: message.toolName },
+    ...(Array.isArray(details.studio_results) ? details.studio_results : [])];
+  for (const item of projections) {
+    if (typeof item?.tool !== 'string') continue;
+    const name = item.tool.replace(/^mcp__nai_studio__/, '');
+    if (name === 'ask_user' && item.status === 'answered' && Array.isArray(item.answers)) {
+      result.push({ kind: 'questions', answers: item.answers.map(({ question, answer }) => ({ question, answer })) });
+    } else if (name === 'gallery_manage' && (item.ok === true || item.completed?.count > 0)) {
+      result.push({ kind: 'gallery' });
+    } else if (item.ok !== false && !message.isError) {
+      if (name === 'prompt_set' && item.set_id && !Array.isArray(item.items) && Number.isInteger(item.count)) {
+        result.push({ kind: 'promptSet', text: item.title });
+      }
+      if (name === 'prompt_update' && item.applied?.length && item.backup_path) {
+        result.push({ kind: 'changes' });
+      }
+      if (name === 'settings_update' && item.applied_fields?.length) {
+        result.push({ kind: 'settings' });
+      }
+    }
+  }
+  const images = Array.isArray(details.artifacts)
+    ? details.artifacts.filter(artifact => artifact?.type === 'image').length : 0;
+  if (images) result.push({ kind: 'images', images });
+  return result;
+}
+
+function historyIndex(rows) {
+  const index = [];
+  let turn = rows.findIndex(entry => entry.message?.role === 'user');
+  let number = 0;
+  for (const [offset, entry] of rows.entries()) {
+    const message = entry.message;
+    if (message?.role === 'user') {
+      turn = offset;
+      number++;
+    }
+    const at = message?.timestamp ?? Date.parse(entry.timestamp);
+    const meta = { entryId: entry.id, turn, at };
+    if (message?.role === 'user') {
+      index.push({ ...meta, kind: 'user', number, text: historyText(message.content),
+        images: Array.isArray(message.content) && message.content.some(part => part.type === 'image') });
+    } else if (entry.type === 'compaction') {
+      index.push({ ...meta, kind: 'compaction', text: entry.summary, tokensBefore: entry.tokensBefore });
+    } else if (message?.role === 'assistant' && Array.isArray(message.content)) {
+      const images = message.content.filter(part => part.type === 'image').length;
+      if (images) index.push({ ...meta, kind: 'images', images });
+    } else if (message?.role === 'toolResult') {
+      for (const card of historyCards(message)) index.push({ ...meta, ...card });
+    }
+  }
+  return index;
+}
+
 const messageKey = message => JSON.stringify([message.role, message.timestamp, message.toolCallId]);
 function state(advanceHistory = false) {
   if (pagedHistory) {
     const rows = transcript();
-    const recent = turnPageStart(rows, rows.length);
+    const recent = recentHistoryStart(rows);
     const overlap = rows.findIndex(entry => entry.id === lastSnapshotTurn);
     // Keep a common turn if a single run appended more than one page.
     const start = overlap < 0 ? recent : Math.min(recent, overlap);
@@ -145,6 +225,8 @@ function state(advanceHistory = false) {
     // persisted transcript (such as an in-flight reply or an injected message).
     const saved = new Set(rows.flatMap(entry => entry.message ? [messageKey(entry.message)] : []));
     return { ...historyPage(rows, start),
+      historyWindow: historyPosition(rows, recent),
+      historyVersion: rows.at(-1)?.id ?? '',
       messages: session.messages.filter(message => !saved.has(messageKey(message)) && message.role !== 'compactionSummary'),
       lastAssistantError: lastAssistant?.stopReason === 'error'
         ? { stopReason: 'error', errorMessage: lastAssistant.errorMessage } : null,
@@ -329,6 +411,24 @@ async function handle(message) {
       const end = rows.findIndex(entry => entry.id === message.before);
       if (end <= 0) throw new Error('History page is no longer on the current branch');
       send({ type: 'response', id, ...historyPage(rows, turnPageStart(rows, end), end) });
+      break;
+    }
+    case 'history_around': {
+      const rows = transcript();
+      const target = rows.findIndex(entry => entry.id === message.entryId);
+      if (target < 0) throw new Error('History entry is no longer on the current branch');
+      const start = turnStart(rows, target);
+      let end = target + 1, following = 0;
+      for (; end < rows.length; end++) {
+        if (rows[end].message?.role === 'user' && ++following === 12) break;
+      }
+      send({ type: 'response', id, ...historyPage(rows, start, end) });
+      break;
+    }
+    case 'history_index': {
+      const rows = transcript();
+      send({ type: 'response', id, historyVersion: rows.at(-1)?.id ?? '',
+        historyIndex: historyIndex(rows) });
       break;
     }
     case 'session_list': {

@@ -26381,6 +26381,18 @@ abstract class AppLocalizations {
   /// **'startup autostart sign-in login system tray'**
   String get set_startOnLoginKeywords;
 
+  /// No description provided for @set_agentOpenOnStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Agent sidebar on startup'**
+  String get set_agentOpenOnStartup;
+
+  /// No description provided for @set_agentOpenOnStartupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens when the main window first appears after launch.'**
+  String get set_agentOpenOnStartupHint;
+
   /// No description provided for @set_quickDark.
   ///
   /// In en, this message translates to:

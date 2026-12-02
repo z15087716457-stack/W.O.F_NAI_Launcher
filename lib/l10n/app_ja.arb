@@ -8341,6 +8341,8 @@
   "set_startOnLogin": "ログイン時に起動",
   "set_startOnLoginHint": "Windows へのログイン時に起動し、システムトレイに常駐します。",
   "set_startOnLoginKeywords": "自動起動 ログオン トレイ",
+  "set_agentOpenOnStartup": "起動時に Agent サイドバーを開く",
+  "set_agentOpenOnStartupHint": "起動後、メインウィンドウを最初に開いたときに表示します。",
   "set_quickDark": "ダークモード",
   "set_quickChannel": "キャンバスのビジュアルチャネル",
   "set_searchTip": "{keys} で設定を検索し、結果の中で直接変更できます。",

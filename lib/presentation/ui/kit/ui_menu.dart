@@ -17,6 +17,7 @@ class UiMenuItem {
     this.checked = false,
     this.trailing,
     this.subtitle,
+    this.wrapSubtitle = false,
     this.badge,
     this.enabled = true,
     this.indent = 0,
@@ -39,6 +40,9 @@ class UiMenuItem {
 
   /// 第二行弱色说明（11 号）。
   final String? subtitle;
+
+  /// 说明可换行，菜单项随内容增高。
+  final bool wrapSubtitle;
 
   /// 标题后的小蓝标签（例如“新”）。
   final String? badge;
@@ -110,10 +114,17 @@ class UiMenu extends StatelessWidget {
                           ? c.error
                           : c.ink;
                       return Container(
-                        height: it.subtitle == null ? 34 : 48,
+                        height: it.wrapSubtitle
+                            ? null
+                            : (it.subtitle == null ? 34 : 48),
+                        constraints: it.wrapSubtitle
+                            ? const BoxConstraints(minHeight: 48)
+                            : null,
                         padding: EdgeInsets.only(
                           left: 10 + it.indent,
                           right: 10,
+                          top: it.wrapSubtitle ? 6 : 0,
+                          bottom: it.wrapSubtitle ? 6 : 0,
                         ),
                         decoration: BoxDecoration(
                           color: hover ? c.control : null,
@@ -183,8 +194,10 @@ class UiMenu extends StatelessWidget {
                                       padding: const EdgeInsets.only(top: 1),
                                       child: Text(
                                         it.subtitle!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: it.wrapSubtitle ? null : 1,
+                                        overflow: it.wrapSubtitle
+                                            ? null
+                                            : TextOverflow.ellipsis,
                                         style: UiText.sans(11, color: c.faint),
                                       ),
                                     ),

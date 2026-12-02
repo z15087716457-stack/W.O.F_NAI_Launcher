@@ -186,6 +186,7 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
     SettingKey.autoLogin: ref.watch(authModeNotifierProvider).autoLogin,
     if (WindowsStartOnLogin.supported)
       SettingKey.startOnLogin: WindowsStartOnLogin.enabled,
+    SettingKey.agentOpenOnStartup: store.getNaiAgentOpenOnStartup(),
   });
 });
 
@@ -227,6 +228,8 @@ class SettingsValueStore {
       case SettingKey.startOnLogin:
         WindowsStartOnLogin.setEnabled(b);
         ref.read(settingsRefreshProvider.notifier).state++;
+      case SettingKey.agentOpenOnStartup:
+        await storage.setNaiAgentOpenOnStartup(b);
       case SettingKey.themeMode:
         await ref.read(themeNotifierProvider.notifier).setMode(text!);
       case SettingKey.fontFamily:

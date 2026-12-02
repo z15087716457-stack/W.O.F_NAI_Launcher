@@ -13,6 +13,7 @@ import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_page.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_quick.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 
 import '../../../helpers/approved_visual_regions.dart';
 import '../../../helpers/studio_capture_fonts.dart';
@@ -244,12 +245,21 @@ void main() {
         // 2026-10-21：块库工具栏加长搜索框、视图分段加“瀑布流”、新增“按文件夹分组”
         // 开关（用户确认）。只排除工具栏这一行；卡片墙仍按原网格逐像素比对。
         final bar = find.byKey(const Key('blocks-toolbar'));
+        final uncategorizedIcon = find.descendant(
+          of: find.byKey(const Key('blocks-scope-uncategorized')),
+          matching: find.byType(UiGlyph),
+        );
+        final hasUncategorizedIcon = uncategorizedIcon.evaluate().isNotEmpty;
+        if (hasUncategorizedIcon) {
+          expect(t.widget<UiGlyph>(uncategorizedIcon).path, UiGlyphs.inbox);
+        }
         await expectOutsideApprovedRegions(
           t,
           find.byKey(const Key('blocks-capture')),
           'test/presentation/ui/blocks/goldens/$file.png',
           [
             if (bar.evaluate().isNotEmpty) t.getRect(bar).deflate(1),
+            if (hasUncategorizedIcon) t.getRect(uncategorizedIcon).deflate(2),
             // 目录树替换分隔线以下的旧分类区，顶部快捷区及底部提示仍逐像素比对。
             for (final e
                 in find.byKey(const Key('dock-folder-tree')).evaluate())

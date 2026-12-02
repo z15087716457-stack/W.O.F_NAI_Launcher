@@ -126,11 +126,41 @@ class _AgentPanelState extends State<AgentPanel> {
   }
 
   Future<void> _jumpHistory(AgentHistoryEntry entry) async {
+    final chatId = widget.data.chat.id;
     if (_tab != AgentTab.chat) {
       setState(() => _tab = AgentTab.chat);
       await WidgetsBinding.instance.endOfFrame;
     }
-    await _navigation.jump?.call(entry);
+    if (!mounted || widget.data.chat.id != chatId) return;
+    if (!widget.data.thread.any((turn) => turn.id == entry.turnId)) {
+      final open = widget.actions.onOpenHistoryEntry;
+      final source = entry.sourceId;
+      if (open == null || source == null || !await _run(() => open(source))) {
+        return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted || widget.data.chat.id != chatId) return;
+    final entries = widget.data.history.where(
+      (item) => item.turnId == entry.turnId,
+    );
+    final target = entry.blockIndex != null || entry.sourceId == null
+        ? entry
+        : entries.where((item) => item.id == entry.id).firstOrNull ??
+              entries
+                  .where(
+                    (item) =>
+                        item.kind == entry.kind && item.title == entry.title,
+                  )
+                  .firstOrNull ??
+              entries.where((item) => item.kind == entry.kind).firstOrNull ??
+              entry;
+    await _navigation.jump?.call(target);
+  }
+
+  void _loadHistoryIndex() {
+    final load = widget.actions.onLoadHistoryIndex;
+    if (load != null) unawaited(_run(load));
   }
 
   void _toggleHistory() {
@@ -138,7 +168,31 @@ class _AgentPanelState extends State<AgentPanel> {
       _closeHistory();
     } else {
       setState(_history.show);
+      _loadHistoryIndex();
     }
+  }
+
+  List<AgentHistoryEntry> _historyEntries() {
+    final data = widget.data;
+    if (data.historyIndex.isEmpty) return data.history;
+    final loaded = <String, List<AgentHistoryEntry>>{};
+    for (final entry in data.history) {
+      (loaded[entry.turnId] ??= []).add(entry);
+    }
+    final included = <String>{};
+    final entries = <AgentHistoryEntry>[];
+    for (final entry in data.historyIndex) {
+      final group = loaded[entry.turnId];
+      if (group == null) {
+        entries.add(entry);
+      } else if (included.add(entry.turnId)) {
+        entries.addAll(group);
+      }
+    }
+    for (final group in loaded.entries) {
+      if (!included.contains(group.key)) entries.addAll(group.value);
+    }
+    return entries;
   }
 
   Widget _historyLayer(BuildContext context) {
@@ -162,13 +216,15 @@ class _AgentPanelState extends State<AgentPanel> {
       height: box.size.height,
       child: AgentHistory(
         edge: outsideLeft ? AxisDirection.left : AxisDirection.right,
-        entries: widget.data.history,
+        entries: _historyEntries(),
         navigation: _navigation,
         onClose: _closeHistory,
         onJump: (entry) => unawaited(_jumpHistory(entry)),
         loadingEarlier: widget.data.loadingEarlierHistory,
+        loadingIndex: widget.data.loadingHistoryIndex,
         onLoadEarlier:
-            widget.data.hasEarlierHistory &&
+            widget.data.historyVersion == null &&
+                widget.data.hasEarlierHistory &&
                 widget.actions.onLoadEarlierHistory != null
             ? () => _run(widget.actions.onLoadEarlierHistory!)
             : null,
@@ -179,6 +235,13 @@ class _AgentPanelState extends State<AgentPanel> {
   @override
   void didUpdateWidget(covariant AgentPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_history.isShowing &&
+        oldWidget.data.chat.id == widget.data.chat.id &&
+        oldWidget.data.historyVersion != widget.data.historyVersion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _history.isShowing) _loadHistoryIndex();
+      });
+    }
     if (oldWidget.data.chat.id != widget.data.chat.id) {
       if (_history.isShowing) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -292,7 +355,7 @@ class _AgentPanelState extends State<AgentPanel> {
     });
   }
 
-  Future<void> _run(Future<bool> Function() action) async {
+  Future<bool> _run(Future<bool> Function() action) async {
     var ok = false;
     try {
       ok = await action();
@@ -300,6 +363,7 @@ class _AgentPanelState extends State<AgentPanel> {
       ok = false;
     }
     if (!ok && mounted) _showToast(context.l10n.ag_failed);
+    return ok;
   }
 
   void _rename({

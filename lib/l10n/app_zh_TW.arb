@@ -8341,6 +8341,8 @@
   "set_startOnLogin": "開機自啟",
   "set_startOnLoginHint": "登入 Windows 後自動啟動，並留在系統系統匣。",
   "set_startOnLoginKeywords": "開機 自啟 自動啟動 登入 系統匣",
+  "set_agentOpenOnStartup": "啟動時展開 Agent 側欄",
+  "set_agentOpenOnStartupHint": "啟動 Studio 後首次開啟主視窗時展開。",
   "set_quickDark": "深色模式",
   "set_quickChannel": "畫布視覺通道",
   "set_searchTip": "按 {keys} 搜尋任何設定；結果裡可以直接開關，不用跳頁。",

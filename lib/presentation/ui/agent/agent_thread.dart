@@ -89,7 +89,7 @@ class _AgentThreadState extends State<AgentThread> {
     final index = d.thread.indexWhere((t) => t.id == entry.turnId);
     final nav = _navigation;
     if (index < 0 || nav == null || !_scroll.hasClients) return false;
-    _follow = false;
+    _setFollowing(false);
     // Walk viewport-sized chunks through the lazy list until the target mounts.
     // Unlike estimated index offsets, this also handles very tall mixed cards.
     while (mounted &&
@@ -153,6 +153,26 @@ class _AgentThreadState extends State<AgentThread> {
       _scroll.position.maxScrollExtent - _scroll.offset <=
           AgentThread.followSlack;
 
+  void _setFollowing(bool following) {
+    if (following == _follow) return;
+    final scope = AgentScope.of(context);
+    if (following && scope.data.detachedHistory) return;
+    _follow = following;
+    if (!following) {
+      scope.actions.onHistoryFollowChanged?.call(false);
+      return;
+    }
+    _reportFollowingLatest(scope.data.chat.id);
+  }
+
+  void _reportFollowingLatest(String chat) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _follow && _chat == chat) {
+        AgentScope.of(context).actions.onHistoryFollowChanged?.call(true);
+      }
+    });
+  }
+
   void _syncAway() {
     final away = !_follow;
     if (away != _away || (!away && _fresh)) {
@@ -184,13 +204,13 @@ class _AgentThreadState extends State<AgentThread> {
     // 用户自己滚（拖动、滚轮、拖滚动条）才改跟随状态；程序跳底不算。
     if (!_auto) {
       if (n is ScrollUpdateNotification) {
-        _follow = (n.scrollDelta ?? 0) > 0 && _atBottom;
+        _setFollowing((n.scrollDelta ?? 0) > 0 && _atBottom);
       }
       if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) < 0 ||
           n is OverscrollNotification && n.overscroll < 0) {
         _loadAtHistoryEdge();
       } else if (n is OverscrollNotification && n.overscroll > 0 && _atBottom) {
-        _follow = true;
+        _setFollowing(true);
       }
     }
     _syncAway();
@@ -199,14 +219,19 @@ class _AgentThreadState extends State<AgentThread> {
   }
 
   void _loadAtHistoryEdge() {
-    if (_auto || !_scroll.hasClients || _scroll.position.extentBefore > 80) {
+    if (_auto || !_scroll.hasClients || _scroll.position.extentBefore > 0) {
       return;
     }
+    _loadEarlierHistory();
+  }
+
+  void _loadEarlierHistory() {
     final s = AgentScope.of(context);
     final load = s.actions.onLoadEarlierHistory;
     if (s.data.hasEarlierHistory &&
         !s.data.loadingEarlierHistory &&
         load != null) {
+      _setFollowing(false);
       s.run(load);
     }
   }
@@ -225,16 +250,33 @@ class _AgentThreadState extends State<AgentThread> {
 
   Future<void> _jumpToLatest() async {
     if (_follow || !_scroll.hasClients) return;
-    setState(() => _follow = true);
+    final scope = AgentScope.of(context);
+    setState(() {
+      _follow = true;
+      _away = false;
+      _fresh = false;
+    });
+    final detached = scope.data.detachedHistory;
     _auto = true;
     try {
-      await _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
+      if (detached) {
+        scope.actions.onHistoryFollowChanged?.call(true);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      } else {
+        await _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
     } finally {
       _auto = false;
+    }
+    if (!mounted || !_follow || _chat != scope.data.chat.id) return;
+    if (!detached) {
+      AgentScope.of(context).actions.onHistoryFollowChanged?.call(true);
     }
     // 动画期间可能又来了内容。
     _queueJump();
@@ -259,7 +301,14 @@ class _AgentThreadState extends State<AgentThread> {
       _queueJump();
     }
     if (!_armed) _arm();
+    if (_chat != d.chat.id && !d.detachedHistory) {
+      _reportFollowingLatest(d.chat.id);
+    }
     _chat = d.chat.id;
+    if (d.detachedHistory && !_auto) {
+      _setFollowing(false);
+      _away = true;
+    }
     final start = _centerTurn;
     if (start == null || !d.thread.any((turn) => turn.id == start)) {
       _centerTurn = d.thread.firstOrNull?.id;
@@ -309,34 +358,37 @@ class _AgentThreadState extends State<AgentThread> {
       return view;
     }
 
-    final tail = <Widget>[
-      for (final p in d.composer.pending)
-        AgentAppear(
-          key: ValueKey('pending-${p.id}'),
-          id: '${d.chat.id}/pending/${p.id}',
-          child: AgentPendingCard(pending: p),
-        ),
-      if (d.runLimit != null)
-        AgentAppear(
-          key: const ValueKey('limit'),
-          id: '${d.chat.id}/limit/${d.thread.lastOrNull?.id}',
-          child: _LimitCard(
-            limit: d.runLimit!,
-            busy: d.status != AgentRunStatus.idle,
-          ),
-        ),
-      if (d.error != null)
-        AgentAppear(
-          key: const ValueKey('error'),
-          id: '${d.chat.id}/error/${d.thread.lastOrNull?.id}/${d.error}',
-          child: _ErrorLine(
-            d.error!,
-            onRetry: d.status == AgentRunStatus.idle && d.thread.isNotEmpty
-                ? () => s.run(s.actions.onRegenerate)
-                : null,
-          ),
-        ),
-    ];
+    final tail = d.detachedHistory
+        ? const <Widget>[]
+        : <Widget>[
+            for (final p in d.composer.pending)
+              AgentAppear(
+                key: ValueKey('pending-${p.id}'),
+                id: '${d.chat.id}/pending/${p.id}',
+                child: AgentPendingCard(pending: p),
+              ),
+            if (d.runLimit != null)
+              AgentAppear(
+                key: const ValueKey('limit'),
+                id: '${d.chat.id}/limit/${d.thread.lastOrNull?.id}',
+                child: _LimitCard(
+                  limit: d.runLimit!,
+                  busy: d.status != AgentRunStatus.idle,
+                ),
+              ),
+            if (d.error != null)
+              AgentAppear(
+                key: const ValueKey('error'),
+                id: '${d.chat.id}/error/${d.thread.lastOrNull?.id}/${d.error}',
+                child: _ErrorLine(
+                  d.error!,
+                  onRetry:
+                      d.status == AgentRunStatus.idle && d.thread.isNotEmpty
+                      ? () => s.run(s.actions.onRegenerate)
+                      : null,
+                ),
+              ),
+          ];
     Widget turnAt(int index) {
       final turn = d.thread[index];
       final view = turnView(turn, index == d.thread.length - 1);
@@ -386,9 +438,7 @@ class _AgentThreadState extends State<AgentThread> {
                                 onPressed:
                                     s.actions.onLoadEarlierHistory == null
                                     ? null
-                                    : () => s.run(
-                                        s.actions.onLoadEarlierHistory!,
-                                      ),
+                                    : _loadEarlierHistory,
                               ),
                             ),
                           ),

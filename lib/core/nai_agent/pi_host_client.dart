@@ -164,6 +164,10 @@ class PiHostClient {
   Future<Map<String, dynamic>> state() => _request({'type': 'state'});
   Future<Map<String, dynamic>> historyPage(String before) =>
       _request({'type': 'history_page', 'before': before});
+  Future<Map<String, dynamic>> historyAround(String entryId) =>
+      _request({'type': 'history_around', 'entryId': entryId});
+  Future<Map<String, dynamic>> historyIndex() =>
+      _request({'type': 'history_index'});
   Future<Map<String, dynamic>> setPermissionMode(String mode) =>
       _request({'type': 'permission_mode', 'mode': mode});
   Future<Map<String, dynamic>> mcpCommand(String action, {String? name}) =>

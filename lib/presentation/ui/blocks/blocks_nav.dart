@@ -520,7 +520,7 @@ class _BlocksNavState extends State<BlocksNav> {
             child: Align(
               alignment: Alignment.centerRight,
               child: UiGlyph(
-                UiGlyphs.minus,
+                UiGlyphs.inbox,
                 size: 15,
                 color: hover ? c.accent : c.muted,
               ),

@@ -799,6 +799,12 @@ class LocalStorageService {
     await setSetting(StorageKeys.naiAgentToolPinned, pinned);
   }
 
+  bool getNaiAgentOpenOnStartup() =>
+      getSetting<bool>(StorageKeys.naiAgentOpenOnStartup) ?? false;
+
+  Future<void> setNaiAgentOpenOnStartup(bool enabled) =>
+      setSetting(StorageKeys.naiAgentOpenOnStartup, enabled);
+
   Future<void> setTranslationToolPinned(bool pinned) async {
     await setSetting(StorageKeys.translationToolPinned, pinned);
   }

@@ -24,6 +24,7 @@ class AgentHistory extends StatefulWidget {
     required this.onClose,
     this.onLoadEarlier,
     this.loadingEarlier = false,
+    this.loadingIndex = false,
     this.edge = AxisDirection.left,
   });
   final List<AgentHistoryEntry> entries;
@@ -32,6 +33,7 @@ class AgentHistory extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback? onLoadEarlier;
   final bool loadingEarlier;
+  final bool loadingIndex;
 
   /// 朝外（背离 Agent 面板）的那一侧：画分隔线、阴影投向这边。栏在面板左边 = left。
   final AxisDirection edge;
@@ -274,6 +276,8 @@ class _AgentHistoryState extends State<AgentHistory> {
                   loading: widget.loadingEarlier,
                   onPressed: widget.onLoadEarlier,
                 ),
+              if (widget.loadingIndex)
+                const LinearProgressIndicator(minHeight: 2),
               // `.hl`
               Expanded(
                 child: entries.isEmpty

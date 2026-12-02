@@ -14746,6 +14746,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_startOnLoginKeywords => '自動起動 ログオン トレイ';
 
   @override
+  String get set_agentOpenOnStartup => '起動時に Agent サイドバーを開く';
+
+  @override
+  String get set_agentOpenOnStartupHint => '起動後、メインウィンドウを最初に開いたときに表示します。';
+
+  @override
   String get set_quickDark => 'ダークモード';
 
   @override

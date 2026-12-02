@@ -107,17 +107,38 @@ void main() {
       'timestamp': i,
       'historyIndex': i,
     };
-    Map<String, dynamic> page(int from, int to) => {
+    Map<String, dynamic> position(int from) => {
       'historyOffset': from,
       'historyUserOffset': from,
       'historyCursor': from == 0 ? null : 'u$from',
+    };
+    Map<String, dynamic> page(int from, int to) => {
+      ...position(from),
       'historyMessages': [for (var i = from; i < to; i++) message(i)],
       'entries': [for (var i = from; i < to; i++) entry(i)],
       'messages': [],
     };
-    initialState = page(24, 48);
-    reply = page(25, 49);
+    initialState = {
+      ...page(24, 48),
+      'historyWindow': position(24),
+      'historyVersion': 'u47',
+    };
+    reply = {
+      ...page(24, 49),
+      'historyWindow': position(25),
+      'historyVersion': 'u48',
+    };
     when(() => client.historyPage('u24')).thenAnswer((_) async => page(0, 24));
+    when(() => client.historyPage('u3')).thenAnswer((_) async => page(0, 3));
+    when(() => client.historyAround('u3')).thenAnswer((_) async => page(3, 15));
+    when(client.historyIndex).thenAnswer(
+      (_) async => {
+        'historyVersion': 'u48',
+        'historyIndex': [
+          for (var i = 0; i < 49; i++) {'entryId': 'u$i'},
+        ],
+      },
+    );
 
     await c.loadHistory();
     final runtime = c.selected!;
@@ -133,6 +154,31 @@ void main() {
     expect(runtime.userMessageForEntry('u0'), message(0));
     expect(runtime.userMessageForEntry('u48'), message(48));
     verify(() => client.historyPage('u24')).called(1);
+
+    c.setHistoryFollowing(runtime, true);
+    expect(runtime.historyOffset, 25);
+    expect(runtime.displayMessages, hasLength(24));
+    expect(runtime.historyCursor, 'u25');
+    expect(runtime.userMessageForEntry('u0'), isNull);
+
+    await c.loadHistoryIndex(runtime);
+    await c.loadHistoryIndex(runtime);
+    expect(runtime.historyIndex, hasLength(49));
+    expect(runtime.historyIndex.first['entryId'], 'u0');
+    verify(client.historyIndex).called(1);
+
+    expect(await c.openHistoryEntry(runtime, 'u3'), isTrue);
+    expect(runtime.displayMessages, [for (var i = 3; i < 15; i++) message(i)]);
+    expect(runtime.displayHistoryOffset, 3);
+    expect(runtime.userMessageForEntry('u3'), message(3));
+    expect(runtime.userMessageForEntry('u48'), isNull);
+    await c.loadEarlierHistory(runtime);
+    expect(runtime.displayHistoryCursor, isNull);
+    expect(runtime.displayMessages, hasLength(15));
+    c.setHistoryFollowing(runtime, true);
+    expect(runtime.detachedHistory, isFalse);
+    expect(runtime.displayMessages, [for (var i = 25; i < 49; i++) message(i)]);
+    expect(runtime.historyIndex, hasLength(49));
   });
 
   test(

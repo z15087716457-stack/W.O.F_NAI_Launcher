@@ -22,7 +22,6 @@ import 'package:nai_launcher/data/services/local_upscale_service.dart';
 import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_files.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/cloud_upscale_provider.dart';
 import 'package:nai_launcher/presentation/providers/director_tools_notifier.dart';
@@ -40,6 +39,11 @@ class _Params extends GenerationParamsNotifier {
   @override
   ImageParams build() =>
       const ImageParams(prompt: 'unrelated draft', seed: 999);
+
+  @override
+  void updatePrompt(String prompt) {
+    state = state.copyWith(prompt: prompt);
+  }
 }
 
 class _History extends ImageGenerationNotifier {
@@ -340,7 +344,6 @@ void main() {
       container
           .read(generationParamsNotifierProvider.notifier)
           .updatePrompt('new user draft');
-      await container.read(promptBlockLibraryNotifierProvider.future);
       options['seed'] = 100;
       pending.complete(LocalUpscaleResult(png(72, 48), 72, 48));
       final result = await future;

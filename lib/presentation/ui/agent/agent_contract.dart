@@ -55,6 +55,10 @@ class AgentViewData {
     this.bypassWarned = false,
     this.runLimit,
     this.history = const [],
+    this.historyIndex = const [],
+    this.historyVersion,
+    this.loadingHistoryIndex = false,
+    this.detachedHistory = false,
     this.hasEarlierHistory = false,
     this.loadingEarlierHistory = false,
     this.slashCommands = const [],
@@ -143,6 +147,9 @@ class AgentViewData {
   /// 步数上限卡（继续 / 调整上限），不再把它当错误显示。发出新消息后清掉。
   final int? runLimit;
   final List<AgentHistoryEntry> history;
+  final List<AgentHistoryEntry> historyIndex;
+  final String? historyVersion;
+  final bool loadingHistoryIndex, detachedHistory;
   final bool hasEarlierHistory, loadingEarlierHistory;
 }
 
@@ -161,8 +168,10 @@ class AgentHistoryEntry {
     this.blockIndex,
     this.auto = false,
     this.tokensBefore,
+    this.sourceId,
   });
   final String id, turnId, title, subtitle;
+  final String? sourceId;
   final AgentHistoryKind kind;
   final DateTime? at;
   final int? number, blockIndex, tokensBefore;
@@ -761,8 +770,10 @@ final class AgentCompactionBlock extends AgentBlock {
     this.tokensBefore,
     this.at,
     this.auto = false,
+    this.entryId,
   });
   final String summary;
+  final String? entryId;
   final int? tokensBefore;
   final DateTime? at;
 
@@ -1487,6 +1498,9 @@ class AgentActions {
     this.onDisconnectExternal,
     this.onViewExternal,
     this.onLoadEarlierHistory,
+    this.onLoadHistoryIndex,
+    this.onOpenHistoryEntry,
+    this.onHistoryFollowChanged,
   });
 
   final Future<bool> Function(
@@ -1501,6 +1515,9 @@ class AgentActions {
   final Future<bool> Function()? onAcceptSuggestion;
   final Future<bool> Function()? onDisconnectExternal, onViewExternal;
   final Future<bool> Function()? onLoadEarlierHistory;
+  final Future<bool> Function()? onLoadHistoryIndex;
+  final Future<bool> Function(String entryId)? onOpenHistoryEntry;
+  final ValueChanged<bool>? onHistoryFollowChanged;
 
   /// 收起侧栏。
   final VoidCallback onClose;

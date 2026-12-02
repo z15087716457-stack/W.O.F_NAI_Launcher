@@ -1134,6 +1134,8 @@ class _SettingsSelectState extends State<SettingsSelect> {
               key: Key('settings-option-${o.value}'),
               label: o.label,
               trailing: o.detail,
+              subtitle: o.subtitle,
+              wrapSubtitle: o.subtitle != null,
               leading: o.hasLogo
                   ? SettingsLogo(
                       mark: o.mark,

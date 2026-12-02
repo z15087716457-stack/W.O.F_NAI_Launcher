@@ -2,15 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/core/services/app_visibility.dart';
+import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_window_controller.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/app_visibility_scope.dart';
+import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent_generation_host.dart';
+import 'package:nai_launcher/presentation/wiring/settings/settings_edits.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_glyphs.dart';
+import 'package:window_manager/window_manager.dart';
 
+import '../../core/settings/settings_preferences_service_test.dart'
+    show MemoryStorage;
 import '../../helpers/studio_capture_fonts.dart';
 
 class _Window extends NaiAgentWindowHost {
@@ -31,6 +39,22 @@ class _Window extends NaiAgentWindowHost {
   }
 }
 
+class _StartupWindow extends NaiAgentWindowController {
+  _StartupWindow()
+    : super(
+        host: null,
+        readSettings: () async => const AgentSettings(),
+        saveExpanded: (_) async {},
+      );
+
+  int openings = 0;
+
+  @override
+  Future<void> open() async {
+    openings++;
+  }
+}
+
 void main() {
   setUpAll(loadStudioCaptureFonts);
   setUp(() {
@@ -44,6 +68,74 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('window_manager'), null);
   });
+
+  for (final (enabled, inTray) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
+    testWidgets('startup Agent enabled=$enabled starts in tray=$inTray', (
+      tester,
+    ) async {
+      final visibility = AppVisibility()..attach(initiallyHidden: inTray);
+      addTearDown(() {
+        tester.binding.removeObserver(visibility);
+        windowManager.removeListener(visibility);
+        visibility.dispose();
+      });
+      final storage = MemoryStorage();
+      final window = _StartupWindow();
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          naiAgentUiPreferencesProvider.overrideWith(
+            (ref) => NaiAgentUiPreferences(),
+          ),
+          naiAgentWindowControllerProvider.overrideWith((ref) => window),
+          naiAgentControllerProvider.overrideWith((ref) {
+            throw StateError('Startup test should not initialize a real Agent');
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(storage.getNaiAgentOpenOnStartup(), isFalse);
+      if (enabled) {
+        await container
+            .read(settingsValueStoreProvider)
+            .write(SettingKey.agentOpenOnStartup, true);
+        expect(storage.getNaiAgentOpenOnStartup(), isTrue);
+      }
+
+      final app = UncontrolledProviderScope(
+        container: container,
+        child: AppVisibilityScope(
+          visibility: visibility,
+          child: const MaterialApp(
+            home: NaiAgentIntegrationScope(
+              child: NaiAgentGenerationHost(child: Text('generation')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(app);
+      expect(window.openings, enabled && !inTray ? 1 : 0);
+      if (inTray) {
+        visibility.onWindowEvent('show');
+        await tester.pumpAndSettle();
+        expect(window.openings, 1);
+      }
+      if (!enabled) await storage.setNaiAgentOpenOnStartup(true);
+      visibility.onWindowEvent('hide');
+      await tester.pump();
+      visibility.onWindowEvent('show');
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(app);
+      expect(window.openings, enabled ? 1 : 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets(
     'standalone generation adapter never initializes an Agent store',

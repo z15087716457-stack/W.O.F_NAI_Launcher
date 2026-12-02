@@ -41,6 +41,7 @@ String settingTitle(BuildContext context, SettingKey k) {
   final l = context.l10n;
   return switch (k) {
     SettingKey.startOnLogin => l.set_startOnLogin,
+    SettingKey.agentOpenOnStartup => l.set_agentOpenOnStartup,
     SettingKey.themeMode => l.set_apTheme,
     SettingKey.fontFamily => l.set_apFont,
     SettingKey.uiScale => l.set_apScale,
@@ -115,7 +116,7 @@ String settingTitle(BuildContext context, SettingKey k) {
 String settingSection(BuildContext context, SettingKey k) {
   final l = context.l10n;
   return switch (k) {
-    SettingKey.startOnLogin => l.set_quick,
+    SettingKey.startOnLogin || SettingKey.agentOpenOnStartup => l.set_quick,
     SettingKey.themeMode => l.set_apTheme,
     SettingKey.fontFamily ||
     SettingKey.uiScale ||
