@@ -657,6 +657,7 @@ class CodexActions {
     required this.onJumpToEntry,
     required this.onSetPicking,
     required this.onTogglePick,
+    required this.onAddPicked,
     required this.onSetPickOnly,
     required this.onClearPicked,
     required this.onAddPickedToRelay,
@@ -730,6 +731,7 @@ class CodexActions {
 
   final ValueChanged<bool> onSetPicking;
   final ValueChanged<String> onTogglePick;
+  final ValueChanged<Iterable<String>> onAddPicked;
   final ValueChanged<bool> onSetPickOnly;
   final VoidCallback onClearPicked;
   final VoidCallback onAddPickedToRelay;
@@ -812,6 +814,7 @@ class CodexActions {
     onJumpToEntry: (_, _) {},
     onSetPicking: (_) {},
     onTogglePick: (_) {},
+    onAddPicked: (_) {},
     onSetPickOnly: (_) {},
     onClearPicked: () {},
     onAddPickedToRelay: () {},

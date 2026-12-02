@@ -1,9 +1,13 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/online_gallery_preferences_provider.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/ui/online/codex_contract.dart';
+import 'package:nai_launcher/presentation/ui/online/codex_viewer.dart';
 import 'package:nai_launcher/presentation/ui/online/online_contract.dart';
 import 'package:nai_launcher/presentation/ui/online/online_page.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
@@ -18,6 +22,7 @@ void main() {
   CodexViewData sampleCodex({
     bool relayOpen = false,
     bool picking = false,
+    List<String>? pickedKeys,
     CodexUiView viewStyle = CodexUiView.wall,
   }) {
     const card1 = CodexUiCard(
@@ -206,7 +211,7 @@ void main() {
         sourceUrl: 'https://novelai.quicktagcloud.com/?c=artist_nai5_personal&id=a1',
       ),
       picking: picking,
-      pickedKeys: picking ? const ['artist_nai5_personal::a1'] : const [],
+      pickedKeys: pickedKeys ?? (picking ? [card1.key] : const []),
       relay: CodexUiRelay(
         open: relayOpen,
         pool: const [
@@ -262,32 +267,88 @@ void main() {
     codex: codex,
   );
 
+  Widget gallery(
+    CodexViewData codex,
+    CodexActions actions, {
+    bool dark = false,
+  }) => MaterialApp(
+    theme: dark ? GeistTheme.dark : GeistTheme.light,
+    locale: const Locale('zh'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: Scaffold(
+      body: WindowChromeScope(
+        child: OnlineGalleryPage(
+          data: sampleView(codex),
+          actions: OnlineActions.none.copyWithCodex(actions),
+        ),
+      ),
+    ),
+  );
+
+  void useDesktopSize(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  for (final view in CodexUiView.values) {
+    testWidgets('Codex ${view.name} handles Ctrl and Shift before key-up', (
+      tester,
+    ) async {
+      useDesktopSize(tester);
+      final toggled = <String>[];
+      final ranges = <List<String>>[];
+      final codex = sampleCodex(viewStyle: view);
+      final prefix = view == CodexUiView.wall ? 'codex-card' : 'codex-list-item';
+      final first = find.byKey(Key('$prefix-a1'));
+      await tester.pumpWidget(
+        gallery(
+          codex,
+          CodexActions.none.withSend(
+            (_) {},
+            togglePick: toggled.add,
+            addPicked: (keys) => ranges.add(keys.toList()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(find.byKey(Key('$prefix-a2')));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(toggled, [codex.items.last.key]);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(first);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(ranges.single, codex.items.map((item) => item.key));
+
+      final viewer = find.byType(CodexViewerHost);
+      await tester.tap(first);
+      await tester.pump();
+      expect(tester.widget<CodexViewerHost>(viewer).open, isFalse);
+      await tester.tap(first);
+      await tester.pump();
+      expect(tester.widget<CodexViewerHost>(viewer).open, isTrue);
+    });
+  }
+
   for (final dark in [false, true]) {
     testWidgets(
       'renders Codex Atlas shell, relay dock, book modal and 4-mode send popover (${dark ? 'dark' : 'light'})',
       (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(1440, 900);
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+        useDesktopSize(tester);
 
         OnlineSendMode? sentMode;
         await tester.pumpWidget(
-          MaterialApp(
-            theme: dark ? GeistTheme.dark : GeistTheme.light,
-            locale: const Locale('zh'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: Scaffold(
-              body: WindowChromeScope(
-                child: OnlineGalleryPage(
-                  data: sampleView(sampleCodex(relayOpen: true, picking: true)),
-                  actions: OnlineActions.none.copyWithCodex(
-                    CodexActions.none.withSend((mode) => sentMode = mode),
-                  ),
-                ),
-              ),
-            ),
+          gallery(
+            sampleCodex(relayOpen: true, picking: true),
+            CodexActions.none.withSend((mode) => sentMode = mode),
+            dark: dark,
           ),
         );
         await tester.pumpAndSettle();
@@ -329,6 +390,64 @@ void main() {
         await tester.pumpAndSettle();
         expect(sentMode, OnlineSendMode.append);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'relay button has a readable enabled state (${dark ? 'dark' : 'light'})',
+      (tester) async {
+        useDesktopSize(tester);
+        var relayClicks = 0;
+        final actions = CodexActions.none.withSend(
+          (_) {},
+          addPickedToRelay: () => relayClicks++,
+        );
+        final label = find.descendant(
+          of: find.byKey(const Key('codex-pick-bar')),
+          matching: find.text('送入中转站'),
+        );
+        final button = find.ancestor(
+          of: label,
+          matching: find.byType(UiPressable),
+        );
+        await tester.pumpWidget(
+          gallery(sampleCodex(picking: true), actions, dark: dark),
+        );
+        await tester.pumpAndSettle();
+
+        Color fillColor() => (tester.widget<Container>(
+          find.descendant(of: button, matching: find.byType(Container)),
+        ).decoration! as BoxDecoration).color!;
+
+        double contrast(Color fill) {
+          final luminances = [
+            tester.widget<Text>(label).style!.color!.computeLuminance(),
+            fill.computeLuminance(),
+          ]..sort();
+          return (luminances.last + .05) / (luminances.first + .05);
+        }
+
+        final idle = fillColor();
+        expect(contrast(idle), greaterThanOrEqualTo(4.5));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: tester.getCenter(label));
+        await tester.pump();
+        final hovered = fillColor();
+        expect(hovered, isNot(idle));
+        expect(contrast(hovered), greaterThanOrEqualTo(4.5));
+        await mouse.removePointer();
+        await tester.tap(label);
+        expect(relayClicks, 1);
+
+        await tester.pumpWidget(
+          gallery(
+            sampleCodex(picking: true, pickedKeys: const []),
+            actions,
+            dark: dark,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<UiPressable>(button).onTap, isNull);
       },
     );
   }
@@ -402,7 +521,12 @@ extension on OnlineActions {
 }
 
 extension on CodexActions {
-  CodexActions withSend(ValueChanged<OnlineSendMode> onSend) => CodexActions(
+  CodexActions withSend(
+    ValueChanged<OnlineSendMode> onSend, {
+    ValueChanged<String>? togglePick,
+    ValueChanged<Iterable<String>>? addPicked,
+    VoidCallback? addPickedToRelay,
+  }) => CodexActions(
     onRefresh: onRefresh,
     onSelectBook: onSelectBook,
     onModeChanged: onModeChanged,
@@ -433,10 +557,11 @@ extension on CodexActions {
     onClearTokens: onClearTokens,
     onJumpToEntry: onJumpToEntry,
     onSetPicking: onSetPicking,
-    onTogglePick: onTogglePick,
+    onTogglePick: togglePick ?? onTogglePick,
+    onAddPicked: addPicked ?? onAddPicked,
     onSetPickOnly: onSetPickOnly,
     onClearPicked: onClearPicked,
-    onAddPickedToRelay: onAddPickedToRelay,
+    onAddPickedToRelay: addPickedToRelay ?? onAddPickedToRelay,
     onFavoritePicked: onFavoritePicked,
     onCopyPicked: onCopyPicked,
     onToggleFavorite: onToggleFavorite,

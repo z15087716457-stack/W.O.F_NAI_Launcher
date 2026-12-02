@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../../core/utils/primary_activator.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
@@ -475,7 +477,14 @@ class _OnlineCardState extends State<OnlineCard> {
   void _tap(OnlineScope scope) {
     final w = widget.work;
     final ctrl = scope.controller;
-    if (ctrl.picking) {
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed) {
+      _lastTap = null;
+      ctrl.pickRange(w.key);
+      return;
+    }
+    if (ctrl.picking || keyboard.isPrimaryPressed) {
+      _lastTap = null;
       ctrl.togglePick(w.key);
       return;
     }

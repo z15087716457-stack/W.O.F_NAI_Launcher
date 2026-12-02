@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../../core/utils/primary_activator.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
@@ -21,6 +23,7 @@ import 'online_contract.dart';
 import 'online_format.dart';
 import 'online_parts.dart';
 import 'online_popovers.dart';
+import 'online_selection.dart';
 
 enum _CodexPop { none, send, syntax, batch }
 
@@ -54,6 +57,8 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
   var _pop = _CodexPop.none;
   UiPopoverAnchor? _anchor;
   String? _sendEntryKey;
+  String? _pickAnchor;
+  ({String key, DateTime at})? _lastEntryTap;
   bool _viewerOpen = false;
   bool _searchFocused = false;
 
@@ -74,6 +79,9 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
   @override
   void didUpdateWidget(covariant CodexGalleryShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.codex.picking && !widget.codex.picking) {
+      _pickAnchor = null;
+    }
     if (oldWidget.codex.query != widget.codex.query &&
         _searchCtrl.text != widget.codex.query) {
       _searchCtrl.value = TextEditingValue(
@@ -210,6 +218,43 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
     final idx = items.indexWhere((e) => e.key == widget.codex.selectedKey);
     final next = items[(idx + delta + items.length) % items.length];
     widget.codexActions.onSelectEntry(next.key);
+  }
+
+  void _tapEntry(String key) {
+    final codex = widget.codex;
+    final actions = widget.codexActions;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed) {
+      _lastEntryTap = null;
+      actions.onAddPicked(
+        onlineSelectionRange(
+          codex.items.map((item) => item.key),
+          _pickAnchor ?? codex.selectedKey,
+          key,
+        ),
+      );
+      _pickAnchor = key;
+      return;
+    }
+    if (codex.picking || keyboard.isPrimaryPressed) {
+      _lastEntryTap = null;
+      _pickAnchor = key;
+      actions.onTogglePick(key);
+      return;
+    }
+
+    // 单击立即响应，避免双击识别延迟到修饰键已经松开。
+    final now = DateTime.now();
+    final lastTap = _lastEntryTap;
+    if (lastTap != null &&
+        lastTap.key == key &&
+        now.difference(lastTap.at) < kDoubleTapTimeout) {
+      _lastEntryTap = null;
+      setState(() => _viewerOpen = true);
+      return;
+    }
+    _lastEntryTap = (key: key, at: now);
+    actions.onSelectEntry(key);
   }
 
   Widget _buildPopover(BuildContext context) {
@@ -1064,20 +1109,7 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
                                   codex.selectedKey == codex.items[idx].key,
                               picking: codex.picking,
                               siteSearch: codex.mode == CodexUiMode.siteSearch,
-                              onTap: () {
-                                if (codex.picking) {
-                                  widget.codexActions
-                                      .onTogglePick(codex.items[idx].key);
-                                } else {
-                                  widget.codexActions
-                                      .onSelectEntry(codex.items[idx].key);
-                                }
-                              },
-                              onDoubleTap: () {
-                                widget.codexActions
-                                    .onSelectEntry(codex.items[idx].key);
-                                setState(() => _viewerOpen = true);
-                              },
+                              onTap: () => _tapEntry(codex.items[idx].key),
                               onQuickSend: (anchor) =>
                                   _requestSend(codex.items[idx].key, anchor),
                               onToggleFav: () => widget.codexActions
@@ -1194,17 +1226,10 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
         ? '${item.styleTag} · ${codexFormatCount(item.postCount!)} post'
         : (item.styleTag ?? item.pathLabel);
 
-    return GestureDetector(
-      onDoubleTap: () {
-        a.onSelectEntry(item.key);
-        setState(() => _viewerOpen = true);
-      },
-      child: UiPressable(
-        key: Key('codex-list-item-${item.entryId}'),
-        onTap: () => codex.picking
-            ? a.onTogglePick(item.key)
-            : a.onSelectEntry(item.key),
-        builder: (context, hover) => Container(
+    return UiPressable(
+      key: Key('codex-list-item-${item.entryId}'),
+      onTap: () => _tapEntry(item.key),
+      builder: (context, hover) => Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: c.raised,
@@ -1377,7 +1402,6 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
           ],
         ),
       ),
-      ),
     );
   }
 
@@ -1425,7 +1449,7 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
               glyph: UiGlyphs.inbox,
               label: l10n.codex_pickAddToRelay,
               bg: c.evo,
-              fg: Colors.white,
+              fg: c.onEvo,
               onTap: count == 0 ? null : a.onAddPickedToRelay,
             ),
             if (a.onSendPicked != null)
@@ -1455,9 +1479,14 @@ class _CodexGalleryShellState extends State<CodexGalleryShell> {
               glyphSize: 14,
               color: fg,
               tooltip: l10n.codex_relayClear,
-              onTap: count > 0
-                  ? a.onClearPicked
-                  : () => a.onSetPicking(false),
+              onTap: () {
+                _pickAnchor = null;
+                if (count > 0) {
+                  a.onClearPicked();
+                } else {
+                  a.onSetPicking(false);
+                }
+              },
             ),
           ],
         ),
@@ -1553,7 +1582,6 @@ class _CodexWallCard extends StatefulWidget {
     required this.picking,
     required this.siteSearch,
     required this.onTap,
-    required this.onDoubleTap,
     required this.onQuickSend,
     required this.onToggleFav,
     required this.onAddRelay,
@@ -1567,7 +1595,6 @@ class _CodexWallCard extends StatefulWidget {
   final bool picking;
   final bool siteSearch;
   final VoidCallback onTap;
-  final VoidCallback onDoubleTap;
   final ValueChanged<UiPopoverAnchor> onQuickSend;
   final VoidCallback onToggleFav;
   final VoidCallback onAddRelay;
@@ -1604,7 +1631,6 @@ class _CodexWallCardState extends State<_CodexWallCard> {
       child: GestureDetector(
         key: Key('codex-card-${card.entryId}'),
         onTap: widget.onTap,
-        onDoubleTap: widget.onDoubleTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1984,6 +2010,7 @@ class _SelBarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disabled = onTap == null;
+    final fill = bg;
     return Opacity(
       opacity: disabled ? .45 : 1,
       child: UiPressable(
@@ -1992,10 +2019,11 @@ class _SelBarButton extends StatelessWidget {
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: bg ??
-                (active
-                    ? fg.withValues(alpha: .22)
-                    : (hover ? fg.withValues(alpha: .15) : Colors.transparent)),
+            color: fill != null
+                ? (hover
+                      ? Color.alphaBlend(fg.withValues(alpha: .08), fill)
+                      : fill)
+                : fg.withValues(alpha: active ? .22 : (hover ? .15 : 0)),
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(

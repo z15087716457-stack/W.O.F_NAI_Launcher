@@ -8,6 +8,7 @@ import 'codex_view.dart';
 import 'online_contract.dart';
 import 'online_inspector.dart';
 import 'online_popovers.dart';
+import 'online_selection.dart';
 import 'online_sidebar.dart';
 import 'online_toolbar.dart';
 import 'online_viewer.dart';
@@ -21,6 +22,7 @@ abstract class OnlineController {
   Set<String> get picked;
   void setPicking(bool value);
   void togglePick(String key);
+  void pickRange(String key);
   void setPicked(Iterable<String> keys);
 
   void openViewer(String key);
@@ -87,6 +89,7 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
     implements OnlineController {
   var _picking = false;
   final _picked = <String>{};
+  String? _pickAnchor;
   String? _viewerKey;
   String? _mediaKey;
   var _media = 0;
@@ -117,6 +120,7 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
         oldWidget.data.mode != _data.mode) {
       _picking = false;
       _picked.clear();
+      _pickAnchor = null;
     }
   }
 
@@ -139,12 +143,30 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
   @override
   void setPicking(bool value) => setState(() {
     _picking = value;
-    if (!value) _picked.clear();
+    if (!value) {
+      _picked.clear();
+      _pickAnchor = null;
+    }
   });
 
   @override
   void togglePick(String key) => setState(() {
+    _picking = true;
+    _pickAnchor = key;
     if (!_picked.remove(key)) _picked.add(key);
+  });
+
+  @override
+  void pickRange(String key) => setState(() {
+    _picking = true;
+    _picked.addAll(
+      onlineSelectionRange(
+        _data.list.items.map((work) => work.key),
+        _pickAnchor ?? _data.selectedKey,
+        key,
+      ),
+    );
+    _pickAnchor = key;
   });
 
   @override
@@ -152,6 +174,7 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
     _picked
       ..clear()
       ..addAll(keys);
+    _pickAnchor = _picked.lastOrNull;
   });
 
   @override

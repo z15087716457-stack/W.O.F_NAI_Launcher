@@ -1393,12 +1393,16 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
   }
 
   void togglePickKey(String stableKey) {
-    final next = List<String>.from(state.pickedKeys);
+    final next = state.pickedKeys.toSet();
     if (!next.remove(stableKey)) next.add(stableKey);
-    state = state.copyWith(
-      picking: true,
-      pickedKeys: List.unmodifiable(next),
-    );
+    _updatePickedKeys(next);
+  }
+
+  void addPickedKeys(Iterable<String> keys) =>
+      _updatePickedKeys({...state.pickedKeys, ...keys});
+
+  void _updatePickedKeys(Set<String> keys) {
+    state = state.copyWith(picking: true, pickedKeys: List.unmodifiable(keys));
     if (state.pickOnly) _recomputeFiltered();
   }
 

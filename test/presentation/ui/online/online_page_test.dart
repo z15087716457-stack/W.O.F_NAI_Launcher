@@ -292,6 +292,41 @@ void main() {
   });
 
   group('多选', () {
+    testWidgets('Ctrl 直接切换勾选，Shift 按结果顺序扩展范围', (t) async {
+      final works = OnlineFixture.aiTagWorks().take(4).toList();
+      final keys = works.map((work) => work.key).toList();
+      await pumpOnline(
+        t,
+        data: OnlineFixture.view(
+          list: OnlineList(key: 'range', items: works),
+          selectedKey: keys[1],
+        ),
+        actions: rec.actions,
+      );
+
+      Future<void> modifiedTap(LogicalKeyboardKey modifier, int index) async {
+        await t.sendKeyDownEvent(modifier);
+        await tap(t, 'online-card-${keys[index]}');
+        await t.sendKeyUpEvent(modifier);
+      }
+
+      await modifiedTap(LogicalKeyboardKey.controlLeft, 2);
+      expect(find.text('已选 1 张'), findsOneWidget);
+      await modifiedTap(LogicalKeyboardKey.shiftLeft, 0);
+      expect(find.text('已选 3 张'), findsOneWidget);
+      await modifiedTap(LogicalKeyboardKey.shiftLeft, 3);
+      await modifiedTap(LogicalKeyboardKey.controlLeft, 1);
+      await tap(t, 'online-sel-copy');
+      expect(rec.copies.last, [keys[2], keys[0], keys[3]]);
+      expect(_k('online-viewer'), findsNothing);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await modifiedTap(LogicalKeyboardKey.shiftLeft, 3);
+      await tap(t, 'online-sel-copy');
+      expect(rec.copies.last, keys.sublist(1));
+    });
+
     testWidgets('勾选 → 收藏到子集 / 新建子集；下载按图数；退出', (t) async {
       await pumpOnline(t, data: OnlineFixture.view(), actions: rec.actions);
       await tap(t, 'online-multi');

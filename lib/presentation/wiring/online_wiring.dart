@@ -837,6 +837,7 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
     onJumpToEntry: (cid, eid) => _run(() => _codex.jumpToEntry(cid, eid)),
     onSetPicking: _codex.setPicking,
     onTogglePick: _codex.togglePickKey,
+    onAddPicked: _codex.addPickedKeys,
     onSetPickOnly: _codex.setPickOnly,
     onClearPicked: _codex.clearPicked,
     onAddPickedToRelay: () {
