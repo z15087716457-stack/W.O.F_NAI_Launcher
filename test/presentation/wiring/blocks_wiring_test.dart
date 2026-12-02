@@ -333,23 +333,24 @@ void main() {
   late BlocksLibraryBackend backend;
   late TestPlatform platform;
   late String blockId;
+  ProviderContainer createContainer() => ProviderContainer(
+    overrides: [
+      emptyTagExpansionOverride,
+      promptBlockStorageProvider.overrideWithValue(storage),
+      localStorageServiceProvider.overrideWithValue(MemorySettings()),
+      characterPromptNotifierProvider.overrideWith(MemoryCharacters.new),
+      blocksPlatformProvider.overrideWithValue(platform),
+      ragSettingsProvider.overrideWith(MemoryRagSettings.new),
+      ragControllerProvider.overrideWith(MemoryRag.new),
+      tipEpochProvider.overrideWith((ref) => const Stream.empty()),
+    ],
+  );
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     storage = MemoryBlockStorage();
     await storage.init();
     platform = TestPlatform();
-    container = ProviderContainer(
-      overrides: [
-        emptyTagExpansionOverride,
-        promptBlockStorageProvider.overrideWithValue(storage),
-        localStorageServiceProvider.overrideWithValue(MemorySettings()),
-        characterPromptNotifierProvider.overrideWith(MemoryCharacters.new),
-        blocksPlatformProvider.overrideWithValue(platform),
-        ragSettingsProvider.overrideWith(MemoryRagSettings.new),
-        ragControllerProvider.overrideWith(MemoryRag.new),
-        tipEpochProvider.overrideWith((ref) => const Stream.empty()),
-      ],
-    );
+    container = createContainer();
     await container.read(promptBlockLibraryNotifierProvider.future);
     await container.read(blocksPreferencesProvider.future);
     backend = container.read(blocksLibraryBackendProvider);
@@ -905,17 +906,47 @@ void main() {
     },
   );
 
-  testWidgets('dock uses live data and persists expanded state', (
+  testWidgets('dock remembers expansion across pages and resets on restart', (
     tester,
   ) async {
-    await mount(tester, const SizedBox(width: 300, child: BlocksDockWiring()));
+    const sidebar = SizedBox(width: 300, child: BlocksDockWiring());
+    await mount(tester, sidebar);
     final dock = tester.widget<BlocksDock>(find.byType(BlocksDock));
     expect(dock.data.total, 1);
-    dock.actions.onToggleGroup('', false);
-    await flush(tester);
-    expect(container.read(blocksPreferencesProvider).requireValue.collapsed, {
-      '',
+    final pill = find.byKey(Key('dock-pill-$blockId'));
+    final toggle = find.byKey(const Key('dock-group-toggle-'));
+    expect(pill, findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(pill, findsOneWidget);
+    await mount(tester, const SizedBox());
+    expect(pill, findsNothing);
+    await mount(tester, sidebar);
+    expect(pill, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(pill, findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(pill, findsOneWidget);
+    await mount(tester, const SizedBox());
+    container.dispose();
+    container = createContainer();
+    await tester.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('blocks_dock_expanded'), isNull);
+      await container.read(promptBlockLibraryNotifierProvider.future);
+      await container.read(blocksPreferencesProvider.future);
     });
+    await mount(tester, sidebar);
+    expect(pill, findsNothing);
+    await tester.tap(find.byKey(const Key('dock-group-all-')));
+    await flush(tester);
+    expect(pill, findsOneWidget);
+    expect(
+      tester.widget<BlocksDock>(find.byType(BlocksDock)).data.filter,
+      const BlocksDockFilter.uncategorized(),
+    );
     expect(dock.actions.dragDataOf(blockId), isNotNull);
     expect(tester.takeException(), isNull);
   });
@@ -1027,34 +1058,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dock folder filtering includes child-folder blocks', (
+  testWidgets('dock follows the library tree and filters a whole subtree', (
     tester,
   ) async {
     late String parentId;
+    late String childId;
+    late String leafId;
+    late String emptyId;
     await tester.runAsync(() async {
-      final parent = await backend.notifier.createFolder(name: 'Parent');
+      final parent = await backend.notifier.createFolder(
+        name: 'Parent',
+        sortOrder: 1,
+      );
       parentId = parent.id;
+      emptyId = (await backend.notifier.createFolder(
+        name: 'Empty',
+        sortOrder: 0,
+      )).id;
       final child = await backend.notifier.createFolder(
         name: 'Child',
         parentId: parentId,
       );
-      await backend.patch(blockId, BlockPatch(folderId: child.id));
+      childId = child.id;
+      leafId = (await backend.notifier.createFolder(
+        name: 'Leaf',
+        parentId: childId,
+      )).id;
+      await backend.patch(blockId, BlockPatch(folderId: leafId));
     });
     await mount(tester, const SizedBox(width: 300, child: BlocksDockWiring()));
-    tester
-        .widget<BlocksDock>(find.byType(BlocksDock))
-        .actions
-        .onFilterChanged(BlocksDockFilter.folder(parentId));
+    BlocksDockViewData dockData() =>
+        tester.widget<BlocksDock>(find.byType(BlocksDock)).data;
+    Finder row(String id) => find.byKey(Key('dock-group-$id'));
+    Finder toggle(String id) => find.byKey(Key('dock-group-toggle-$id'));
+    final pill = find.byKey(Key('dock-pill-$blockId'));
+    expect(dockData().groups.map((g) => g.id), ['', emptyId, parentId]);
+    expect(dockData().groups.last.count, 1);
+    expect(row(childId), findsNothing);
+    await tester.tap(toggle(parentId));
     await flush(tester);
-    final dock = tester.widget<BlocksDock>(find.byType(BlocksDock));
+    expect(row(childId), findsOneWidget);
+    expect(row(leafId), findsNothing);
     expect(
-      dock.data.groups.expand((g) => g.blocks).map((b) => b.id),
-      contains(blockId),
+      tester.getTopLeft(toggle(childId)).dx,
+      greaterThan(tester.getTopLeft(toggle(parentId)).dx),
     );
-    expect(
-      dock.data.groups.where((g) => g.id == parentId).expand((g) => g.blocks),
-      isEmpty,
-    );
+    await tester.tap(toggle(childId));
+    await flush(tester);
+    expect(row(leafId), findsOneWidget);
+    expect(pill, findsNothing);
+    await tester.tap(find.byKey(Key('dock-group-all-$parentId')));
+    await flush(tester);
+    expect(dockData().groups.single.blocks.map((b) => b.id), [blockId]);
+    expect(pill, findsOneWidget);
+    await tester.tap(find.byKey(const Key('dock-folder-back')));
+    await flush(tester);
+    expect(row(leafId), findsOneWidget);
+    expect(pill, findsNothing);
+
+    await tester.tap(find.byKey(Key('dock-chip-$parentId')));
+    await flush(tester);
+    expect(pill, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

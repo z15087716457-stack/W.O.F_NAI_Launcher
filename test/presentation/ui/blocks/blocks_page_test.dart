@@ -718,7 +718,7 @@ void main() {
       expect(rec.calls, [
         'dock.insert:aq',
         'dock.filter:true:null',
-        'dock.toggle:f-artists:false',
+        'dock.toggle:f-artists:true',
         'dock.create',
         'dock.openLibrary',
         'dock.close',

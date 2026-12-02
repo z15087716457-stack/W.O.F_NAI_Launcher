@@ -52,35 +52,30 @@ void main() {
     },
   );
 
-  test(
-    'persists scope, panels, expanded folders and dock collapsed groups',
-    () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      await container.read(blocksPreferencesProvider.future);
-      await container
-          .read(blocksPreferencesProvider.notifier)
-          .change(
-            (p) => p.copyWith(
-              scope: const BlocksScope.folder('folder'),
-              sidebarOpen: false,
-              inspectorOpen: false,
-              expanded: {'folder'},
-              collapsed: {'group'},
-              cardSize: .8,
-            ),
-          );
-      final restored = BlocksPreferences.read(
-        await SharedPreferences.getInstance(),
-      );
-      expect(restored.scope, const BlocksScope.folder('folder'));
-      expect(restored.sidebarOpen, isFalse);
-      expect(restored.inspectorOpen, isFalse);
-      expect(restored.expanded, {'folder'});
-      expect(restored.collapsed, {'group'});
-      expect(restored.cardSize, .8);
-    },
-  );
+  test('persists scope, panels and expanded management folders', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(blocksPreferencesProvider.future);
+    await container
+        .read(blocksPreferencesProvider.notifier)
+        .change(
+          (p) => p.copyWith(
+            scope: const BlocksScope.folder('folder'),
+            sidebarOpen: false,
+            inspectorOpen: false,
+            expanded: {'folder'},
+            cardSize: .8,
+          ),
+        );
+    final restored = BlocksPreferences.read(
+      await SharedPreferences.getInstance(),
+    );
+    expect(restored.scope, const BlocksScope.folder('folder'));
+    expect(restored.sidebarOpen, isFalse);
+    expect(restored.inspectorOpen, isFalse);
+    expect(restored.expanded, {'folder'});
+    expect(restored.cardSize, .8);
+  });
 
   test(
     'concurrent changes merge against current state and latest write wins',

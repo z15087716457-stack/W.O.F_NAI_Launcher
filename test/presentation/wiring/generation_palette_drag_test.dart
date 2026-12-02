@@ -92,6 +92,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('dock-group-toggle-')));
+        await tester.pumpAndSettle();
         await PromptBlockPaletteButton.showAt(
           tester.element(find.byType(BlocksDockWiring)),
           const Rect.fromLTWH(480, 90, 30, 20),

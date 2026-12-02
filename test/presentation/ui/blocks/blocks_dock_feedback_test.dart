@@ -211,7 +211,7 @@ void main() {
   );
 
   testWidgets(
-    'content groups precede empty groups while preserving order and collapse state',
+    'folder rows preserve directory order and collapse state including empty folders',
     (tester) async {
       final input = [
         _group('empty-a', []),
@@ -220,22 +220,65 @@ void main() {
         _group('content-b', [_block('b')]),
       ];
       await pump(tester, BlocksDockViewData(total: 2, groups: input));
-      final ids = ['content-a', 'content-b', 'empty-a', 'empty-b'];
       final tops = [
-        for (final id in ids)
-          tester.getTopLeft(find.byKey(Key('dock-group-$id'))).dy,
+        for (final group in input)
+          tester.getTopLeft(find.byKey(Key('dock-group-${group.id}'))).dy,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
       expect(find.byKey(const Key('dock-pill-a')), findsNothing);
-      expect(input.map((g) => g.id), [
-        'empty-a',
-        'content-a',
-        'empty-b',
-        'content-b',
-      ]);
-      await capture(tester, 'groups-nonempty-first');
+      expect(find.byKey(const Key('dock-group-all-empty-a')), findsNothing);
+      await capture(tester, 'folders-in-directory-order');
     },
   );
+
+  testWidgets('search and folder focus keep the tree scroll position', (
+    tester,
+  ) async {
+    final groups = [
+      for (var i = 0; i < 24; i++) _group('folder$i', [_block('b$i')]),
+    ];
+    await pump(
+      tester,
+      BlocksDockViewData(total: 24, groups: groups),
+      height: 500,
+    );
+    final row = find.byKey(const Key('dock-group-folder0'));
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find.ancestor(of: row, matching: find.byType(Scrollable)),
+        )
+        .position;
+    position().jumpTo(180);
+    await tester.pump();
+    await pump(
+      tester,
+      const BlocksDockViewData(total: 24, query: 'search'),
+      height: 500,
+    );
+    expect(row, findsNothing);
+    await pump(
+      tester,
+      BlocksDockViewData(total: 24, groups: groups),
+      height: 500,
+    );
+    expect(position().pixels, 180);
+    await pump(
+      tester,
+      BlocksDockViewData(
+        total: 24,
+        filter: const BlocksDockFilter.folder('folder9'),
+        groups: [groups[9]],
+      ),
+      height: 500,
+    );
+    expect(row, findsNothing);
+    await pump(
+      tester,
+      BlocksDockViewData(total: 24, groups: groups),
+      height: 500,
+    );
+    expect(position().pixels, 180);
+  });
 
   testWidgets(
     'large groups expand in place and hand off the wheel at both ends',

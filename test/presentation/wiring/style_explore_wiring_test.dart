@@ -146,6 +146,11 @@ class _Params extends GenerationParamsNotifier {
     negativePrompt: 'negative',
     nSamples: 10,
   );
+
+  @override
+  void updatePromptImmediately(String prompt) {
+    state = state.copyWith(prompt: prompt);
+  }
 }
 
 class _Characters extends CharacterPromptNotifier {

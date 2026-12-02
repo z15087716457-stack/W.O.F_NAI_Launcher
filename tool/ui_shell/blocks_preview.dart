@@ -524,7 +524,7 @@ class _Inst {
 class _BlocksGenerationMockState extends State<BlocksGenerationMock> {
   var _filter = const BlocksDockFilter.all();
   var _query = '';
-  final _collapsed = <String>{};
+  final _expanded = <String>{};
   late final _inst = {
     'pk': _Inst(BlocksFixture.instanceRandom()),
     'cy': _Inst(BlocksFixture.instanceSeq(blocksPreviewImage)),
@@ -560,7 +560,7 @@ class _BlocksGenerationMockState extends State<BlocksGenerationMock> {
             name: g.name,
             count: g.count,
             blocks: g.blocks,
-            expanded: !_collapsed.contains(g.id),
+            expanded: _expanded.contains(g.id),
           ),
       ],
     );
@@ -726,7 +726,7 @@ class _BlocksGenerationMockState extends State<BlocksGenerationMock> {
         onOpenLibrary: () => _log('dock.onOpenLibrary'),
         onClose: () => _log('dock.onClose'),
         onToggleGroup: (g, v) =>
-            setState(() => v ? _collapsed.remove(g) : _collapsed.add(g)),
+            setState(() => v ? _expanded.add(g) : _expanded.remove(g)),
         onEdit: (id) => setState(() => _edit = true),
         onSetFavorite: (id, v) => _log('dock.onSetFavorite($id, $v)'),
         onAddToPalette: (id) => _log('dock.onAddToPalette($id)'),

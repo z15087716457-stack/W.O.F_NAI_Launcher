@@ -250,6 +250,21 @@ void main() {
           'test/presentation/ui/blocks/goldens/$file.png',
           [
             if (bar.evaluate().isNotEmpty) t.getRect(bar).deflate(1),
+            // 目录树替换分隔线以下的旧分类区，顶部快捷区及底部提示仍逐像素比对。
+            for (final e
+                in find.byKey(const Key('dock-folder-tree')).evaluate())
+              () {
+                final tree = t.getRect(find.byWidget(e.widget));
+                final footer = t.getTopLeft(
+                  find.byKey(const Key('dock-footer')),
+                );
+                return Rect.fromLTRB(
+                  tree.left,
+                  tree.top,
+                  tree.right,
+                  footer.dy,
+                ).deflate(2);
+              }(),
             // 2026-11-13: the approved five-row hover card is taller. Keep
             // the original PNG; exclude only its card and shadow footprint
             // (40px blur: 3 sigma, plus the 18px vertical offset).

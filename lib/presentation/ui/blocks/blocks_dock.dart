@@ -21,7 +21,7 @@ import 'blocks_parts.dart';
 import 'blocks_rag_badge.dart';
 
 /// 生图页块库侧栏（原型 `.dock`，默认宽 300，宽度由外面的 `BlockLibraryPanelSlot` 定）：
-/// 标题行 44 · 搜索 32 · 一行分类筛选 · 收藏 / 最近使用置顶 · 按分类分组摆药丸 · 底部提示 34。
+/// 标题行 44 · 搜索 32 · 一行分类筛选 · 收藏 / 最近使用置顶 · 文件夹树 · 底部提示 34。
 /// 悬停药丸 180ms 后在侧栏右缘外 10 弹出预览卡；点击插到光标处，拖进提示词放到指定位置，右键更多。
 class BlocksDock extends StatefulWidget {
   const BlocksDock({super.key, required this.data, required this.actions});
@@ -39,6 +39,7 @@ class BlocksDock extends StatefulWidget {
 class _BlocksDockState extends State<BlocksDock> {
   final _portal = OverlayPortalController();
   final _key = GlobalKey();
+  final _scrollStorage = PageStorageBucket();
   Timer? _hoverTimer;
   BlockData? _hover;
   Rect? _hoverRect;
@@ -171,11 +172,6 @@ class _BlocksDockState extends State<BlocksDock> {
     required String title,
     int? count,
     required List<BlockData> blocks,
-    VoidCallback? onTitle,
-    String? more,
-    VoidCallback? onMore,
-    bool expanded = true,
-    double? previewMaxHeight,
     Key? key,
   }) {
     final c = context.ui;
@@ -185,82 +181,167 @@ class _BlocksDockState extends State<BlocksDock> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          UiPressable(
-            onTap: onTitle,
-            builder: (context, hover) => SizedBox(
-              height: 22,
-              child: Row(
-                spacing: 6,
-                children: [
-                  icon,
-                  Expanded(
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.sans(
-                              11.5,
-                              weight: FontWeight.w600,
-                              color: hover ? c.ink : c.muted,
-                            ),
-                          ),
-                        ),
-                        if (count != null)
-                          Text(
-                            '$count',
-                            style: UiText.mono(11, color: c.faint),
-                          ),
-                      ],
+          SizedBox(
+            height: 22,
+            child: Row(
+              spacing: 6,
+              children: [
+                icon,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: c.muted,
                     ),
                   ),
-                  if (more != null && expanded)
-                    UiPressable(
-                      onTap: onMore,
-                      builder: (context, hover) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          more,
-                          style:
-                              UiText.sans(
-                                11.5,
-                                weight: FontWeight.w500,
-                                color: c.accent,
-                              ).copyWith(
-                                decoration: hover
-                                    ? TextDecoration.underline
-                                    : null,
-                                decorationColor: c.accent,
-                              ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                if (count != null)
+                  Text('$count', style: UiText.mono(11, color: c.faint)),
+              ],
             ),
           ),
-          if (expanded) ...[
-            const SizedBox(height: 6),
-            if (previewMaxHeight != null &&
-                blocks.length > BlocksDock.groupPreview)
-              _DockGroupPreview(
-                blocks: blocks,
-                maxHeight: previewMaxHeight,
-                buildPills: _pills,
-                onToggle: _exit,
-              )
-            else
-              _pills(blocks),
-          ],
+          const SizedBox(height: 6),
+          _pills(blocks),
         ],
       ),
     );
   }
 
-  List<Widget> _sections(double previewMaxHeight) {
+  Widget _folderSection(
+    BlocksDockGroup group,
+    double maxIndent,
+    double previewMaxHeight,
+  ) {
+    final c = context.ui;
+    final l10n = context.l10n;
+    final focused = d.filter.folderId == group.id;
+    final canExpand = !focused && (group.hasChildren || group.count > 0);
+    final indent = math.min(group.depth * 13.0, maxIndent);
+    final glyph = canExpand
+        ? (group.expanded ? UiGlyphs.chevronDown : UiGlyphs.chevronRight)
+        : UiGlyphs.minus;
+    final border = BorderRadius.circular(5);
+    return Padding(
+      key: Key('dock-group-${group.id}'),
+      padding: EdgeInsets.fromLTRB(8 + indent, 0, 8, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            type: MaterialType.transparency,
+            child: Row(
+              children: [
+                if (focused)
+                  SizedBox.square(
+                    dimension: 30,
+                    child: IconButton(
+                      key: const Key('dock-folder-back'),
+                      padding: EdgeInsets.zero,
+                      tooltip: l10n.blocks_back,
+                      icon: UiGlyph(
+                        UiGlyphs.arrowLeft,
+                        size: 15,
+                        color: c.muted,
+                      ),
+                      onPressed: () =>
+                          a.onFilterChanged(const BlocksDockFilter.all()),
+                    ),
+                  ),
+                Expanded(
+                  child: Semantics(
+                    expanded: canExpand ? group.expanded : null,
+                    child: InkWell(
+                      key: Key('dock-group-toggle-${group.id}'),
+                      borderRadius: border,
+                      onTap: canExpand
+                          ? () => a.onToggleGroup(group.id, !group.expanded)
+                          : null,
+                      child: SizedBox(
+                        height: 30,
+                        child: Row(
+                          spacing: 5,
+                          children: [
+                            if (!focused)
+                              UiGlyph(glyph, size: 13, color: c.muted),
+                            UiGlyph(
+                              group.id.isEmpty
+                                  ? UiGlyphs.inbox
+                                  : UiGlyphs.folder,
+                              size: 14,
+                              color: c.muted,
+                            ),
+                            Expanded(
+                              child: Tooltip(
+                                message: group.name,
+                                child: Text(
+                                  group.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(12, color: c.ink),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (!focused && group.count > 0)
+                  InkWell(
+                    key: Key('dock-group-all-${group.id}'),
+                    borderRadius: border,
+                    onTap: () => a.onFilterChanged(
+                      group.id.isEmpty
+                          ? const BlocksDockFilter.uncategorized()
+                          : BlocksDockFilter.folder(group.id),
+                    ),
+                    child: SizedBox(
+                      height: 30,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Center(
+                          child: Text(
+                            l10n.blocks_allN(group.count),
+                            style: UiText.sans(11.5, color: c.muted),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      '${group.count}',
+                      style: UiText.mono(11, color: c.faint),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if ((focused || group.expanded) && group.blocks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 18, top: 3, bottom: 5),
+              child: !focused && group.blocks.length > BlocksDock.groupPreview
+                  ? _DockGroupPreview(
+                      blocks: group.blocks,
+                      maxHeight: previewMaxHeight,
+                      buildPills: _pills,
+                      onToggle: _exit,
+                    )
+                  : _pills(group.blocks),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _sections(double maxIndent, double previewMaxHeight) {
     final c = context.ui;
     final l10n = context.l10n;
     final searching = d.query.trim().isNotEmpty;
@@ -332,27 +413,14 @@ class _BlocksDockState extends State<BlocksDock> {
             margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
             color: c.line,
           ),
-        for (final g in [
-          ...d.groups.where((group) => group.blocks.isNotEmpty),
-          ...d.groups.where((group) => group.blocks.isEmpty),
-        ])
-          _section(
-            key: Key('dock-group-${g.id}'),
-            icon: UiGlyph(
-              g.expanded ? UiGlyphs.chevronDown : UiGlyphs.chevronRight,
-              size: 13,
-              color: c.muted,
-            ),
-            title: g.name,
-            count: g.count,
-            blocks: g.blocks,
-            expanded: g.expanded,
-            onTitle: () => a.onToggleGroup(g.id, !g.expanded),
-            more: d.filter.folderId == g.id ? null : l10n.blocks_allN(g.count),
-            onMore: () => a.onFilterChanged(BlocksDockFilter.folder(g.id)),
-            previewMaxHeight: d.filter.folderId == g.id
-                ? null
-                : previewMaxHeight,
+        if (d.groups.isNotEmpty)
+          Column(
+            key: const Key('dock-folder-tree'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final group in d.groups)
+                _folderSection(group, maxIndent, previewMaxHeight),
+            ],
           ),
         if (d.filter.favorites && d.favorites.isEmpty)
           Padding(
@@ -445,11 +513,16 @@ class _BlocksDockState extends State<BlocksDock> {
                 return false;
               },
               child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _sections(
-                      math.min(360.0, constraints.maxHeight / 2),
+                builder: (context, constraints) => PageStorage(
+                  bucket: _scrollStorage,
+                  child: SingleChildScrollView(
+                    key: PageStorageKey((d.filter, d.query.trim().isNotEmpty)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _sections(
+                        constraints.maxWidth / 4,
+                        math.min(360.0, constraints.maxHeight / 2),
+                      ),
                     ),
                   ),
                 ),
@@ -457,6 +530,7 @@ class _BlocksDockState extends State<BlocksDock> {
             ),
           ),
           Container(
+            key: const Key('dock-footer'),
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(

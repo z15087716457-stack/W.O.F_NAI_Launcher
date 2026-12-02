@@ -25,7 +25,6 @@ class BlocksPreferences {
     this.sidebarOpen = true,
     this.inspectorOpen = true,
     this.expanded = const {},
-    this.collapsed = const {},
     this.recentIds = const [],
     this.quickColor = 0xFF8E24AA,
     this.replaceSelection = true,
@@ -40,7 +39,6 @@ class BlocksPreferences {
   final bool sidebarOpen;
   final bool inspectorOpen;
   final Set<String> expanded;
-  final Set<String> collapsed;
   final List<String> recentIds;
   final int quickColor;
   final bool replaceSelection;
@@ -93,7 +91,6 @@ class BlocksPreferences {
       sidebarOpen: prefs.getBool('blocks_sidebar_open') ?? true,
       inspectorOpen: prefs.getBool('blocks_inspector_open') ?? true,
       expanded: (prefs.getStringList('blocks_folder_expanded') ?? []).toSet(),
-      collapsed: (prefs.getStringList('blocks_dock_collapsed') ?? []).toSet(),
       recentIds: prefs.getStringList('blocks_recent_ids') ?? [],
       quickColor: prefs.getInt('blocks_quick_color') ?? 0xFF8E24AA,
       replaceSelection: prefs.getBool('blocks_quick_replace') ?? true,
@@ -110,7 +107,6 @@ class BlocksPreferences {
     bool? sidebarOpen,
     bool? inspectorOpen,
     Set<String>? expanded,
-    Set<String>? collapsed,
     List<String>? recentIds,
     int? quickColor,
     bool? replaceSelection,
@@ -124,7 +120,6 @@ class BlocksPreferences {
     sidebarOpen: sidebarOpen ?? this.sidebarOpen,
     inspectorOpen: inspectorOpen ?? this.inspectorOpen,
     expanded: expanded ?? this.expanded,
-    collapsed: collapsed ?? this.collapsed,
     recentIds: recentIds ?? this.recentIds,
     quickColor: quickColor ?? this.quickColor,
     replaceSelection: replaceSelection ?? this.replaceSelection,
@@ -144,7 +139,6 @@ class BlocksPreferences {
       prefs.setBool('blocks_sidebar_open', sidebarOpen),
       prefs.setBool('blocks_inspector_open', inspectorOpen),
       prefs.setStringList('blocks_folder_expanded', expanded.toList()),
-      prefs.setStringList('blocks_dock_collapsed', collapsed.toList()),
       prefs.setStringList('blocks_recent_ids', recentIds),
       prefs.setInt('blocks_quick_color', quickColor),
       prefs.setBool('blocks_quick_replace', replaceSelection),

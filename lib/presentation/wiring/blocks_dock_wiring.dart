@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/localization_extension.dart';
-import '../../data/models/prompt_block/prompt_block_folder.dart';
 import '../providers/layout_state_provider.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
@@ -19,6 +18,9 @@ import '../../core/rag/rag_text_search.dart';
 import '../providers/rag_provider.dart';
 import 'blocks_rag_wiring.dart';
 import 'generation_blocks_dock.dart';
+
+// Keep the tree through page changes, with a fresh state on each app launch.
+final _expandedDockFoldersProvider = StateProvider<Set<String>>((ref) => {});
 
 class BlocksDockWiring extends ConsumerStatefulWidget {
   const BlocksDockWiring({
@@ -42,16 +44,20 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
     final prefs =
         ref.watch(blocksPreferencesProvider).valueOrNull ??
         const BlocksPreferences();
+    final expandedFolders = ref.watch(_expandedDockFoldersProvider);
     final library =
         state.valueOrNull ??
         PromptBlockLibraryState(blocks: const [], folders: const []);
     final filter =
         _filter.folderId != null &&
+            !_filter.isUncategorized &&
             library.folderById(_filter.folderId!) == null
         ? const BlocksDockFilter.all()
         : _filter;
     final scope = filter.favorites
         ? const BlocksScope.favorites()
+        : filter.isUncategorized
+        ? const BlocksScope.uncategorized()
         : filter.folderId == null
         ? const BlocksScope.all()
         : BlocksScope.folder(filter.folderId!);
@@ -83,46 +89,72 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
     final backend = ref.read(blocksLibraryBackendProvider);
     Future<void> edit(String? id) async {
       await ref.read(promptBlockLibraryNotifierProvider.future);
-      if (mounted) await host.edit(id: id, folderId: filter.folderId);
+      if (mounted) {
+        await host.edit(
+          id: id,
+          folderId: filter.isUncategorized ? null : filter.folderId,
+        );
+      }
     }
 
-    final folders = library.foldersIn(null);
     final groups = <BlocksDockGroup>[];
-    if (!filter.favorites) {
-      final groupFolders = filter.folderId == null
-          ? library.folders
-          : library.folders.where(
-              (f) =>
-                  f.id == filter.folderId ||
-                  library.folders
-                      .getDescendantIds(filter.folderId!)
-                      .contains(f.id),
-            );
-      for (final folder in groupFolders) {
-        final blocks = library.blocksInFolder(folder.id);
-        if (blocks.isEmpty) continue;
+    if (_query.trim().isEmpty && !filter.favorites) {
+      final folderId = filter.folderId;
+      if (folderId != null) {
+        final blocks = filter.isUncategorized
+            ? library.blocksInFolder(null)
+            : library.blocksInFolderTree(folderId);
         groups.add(
           BlocksDockGroup(
-            id: folder.id,
-            name: library.folderPath(folder.id),
+            id: folderId,
+            name: filter.isUncategorized
+                ? context.l10n.blocks_uncategorized
+                : library.folderPath(folderId),
             count: blocks.length,
-            expanded: !prefs.collapsed.contains(folder.id),
             blocks: blocks.map((b) => blockDataOf(b, library)).toList(),
           ),
         );
-      }
-      if (filter.isAll && library.blocksInFolder(null).isNotEmpty) {
-        final blocks = library.blocksInFolder(null);
-        groups.insert(
-          0,
+      } else {
+        final root = library.blocksInFolder(null);
+        final rootExpanded = expandedFolders.contains('');
+        groups.add(
           BlocksDockGroup(
             id: '',
             name: context.l10n.blocks_uncategorized,
-            count: blocks.length,
-            expanded: !prefs.collapsed.contains(''),
-            blocks: blocks.map((b) => blockDataOf(b, library)).toList(),
+            count: root.length,
+            expanded: rootExpanded,
+            blocks: rootExpanded
+                ? root.map((b) => blockDataOf(b, library)).toList()
+                : const [],
           ),
         );
+
+        // 与块管理页共用深度优先的目录顺序和子树计数。
+        final expandedParents = <String>{};
+        for (final folder in data.folders) {
+          if (folder.parentId != null &&
+              !expandedParents.contains(folder.parentId)) {
+            continue;
+          }
+          final expanded = expandedFolders.contains(folder.id);
+          if (expanded) expandedParents.add(folder.id);
+          groups.add(
+            BlocksDockGroup(
+              id: folder.id,
+              name: folder.name,
+              count: folder.count,
+              depth: folder.depth,
+              hasChildren: folder.hasChildren,
+              expanded: expanded,
+              blocks: expanded
+                  ? library
+                        .blocksInFolder(folder.id)
+                        .map((b) => blockDataOf(b, library))
+                        .toList()
+                  : const [],
+            ),
+          );
+        }
       }
     }
     final previouslyUsed =
@@ -137,12 +169,8 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
           query: _query,
           filter: filter,
           chips: [
-            for (final f in folders)
-              BlocksDockChip(
-                id: f.id,
-                name: f.name,
-                count: library.blocksInFolderTree(f.id).length,
-              ),
+            for (final f in data.folders.where((folder) => folder.depth == 0))
+              BlocksDockChip(id: f.id, name: f.name, count: f.count),
           ],
           favorites: library.favoriteBlocks
               .map((b) => blockDataOf(b, library))
@@ -180,13 +208,12 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
                 .read(layoutStateNotifierProvider.notifier)
                 .setBlockLibraryPanelExpanded(false),
           ),
-          onToggleGroup: (id, expanded) => host.preference(
-            (p) => p.copyWith(
-              collapsed: expanded
-                  ? (Set.of(p.collapsed)..remove(id))
-                  : {...p.collapsed, id},
-            ),
-          ),
+          onToggleGroup: (id, expanded) => ref
+              .read(_expandedDockFoldersProvider.notifier)
+              .update(
+                (folders) =>
+                    expanded ? {...folders, id} : (Set.of(folders)..remove(id)),
+              ),
           onSetFavorite: (id, value) => host.run(
             () => backend.serialize(
               () => backend.notifier.setFavorite([id], value),

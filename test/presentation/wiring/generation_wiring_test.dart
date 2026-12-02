@@ -861,6 +861,8 @@ void main() {
         .read(layoutStateNotifierProvider.notifier)
         .setBlockLibraryPanelExpanded(true);
     await pump(tester);
+    await tester.tap(find.byKey(const Key('dock-group-toggle-')));
+    await tester.pumpAndSettle();
     container.read(pillActiveEditorTargetProvider.notifier).state = (
       scope: PillScopes.main,
       caret: 0,
@@ -885,7 +887,7 @@ void main() {
       block.id,
     );
     await tester.pumpWidget(const SizedBox());
-    await tester.pump(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 180));
   });
 
   testWidgets('生成中可以从参数条固定种子，并打开抽屉修改下一张的种子', (tester) async {

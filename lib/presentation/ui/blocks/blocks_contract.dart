@@ -856,7 +856,7 @@ class BlocksDockChip {
   final int? count;
 }
 
-/// 按分类分组的一段：分类名 + 块。
+/// 侧栏当前可见的目录行，以及展开时显示的直属块。
 @immutable
 class BlocksDockGroup {
   const BlocksDockGroup({
@@ -864,14 +864,18 @@ class BlocksDockGroup {
     required this.name,
     required this.count,
     required this.blocks,
-    this.expanded = true,
+    this.depth = 0,
+    this.hasChildren = false,
+    this.expanded = false,
   });
   final String id;
   final String name;
-  final int count;
 
-  /// 这个分类里的块（含子文件夹），侧栏只摆前 [BlocksDock.groupPreview] 个，其余点“全部 N”。
+  /// 包含所有子目录的块数。聚焦目录时 [blocks] 也包含整个子树。
+  final int count;
   final List<BlockData> blocks;
+  final int depth;
+  final bool hasChildren;
   final bool expanded;
 }
 
@@ -881,10 +885,12 @@ class BlocksDockFilter {
   const BlocksDockFilter._(this.favorites, this.folderId);
   const BlocksDockFilter.all() : this._(false, null);
   const BlocksDockFilter.favorites() : this._(true, null);
+  const BlocksDockFilter.uncategorized() : this._(false, '');
   const BlocksDockFilter.folder(String id) : this._(false, id);
   final bool favorites;
   final String? folderId;
   bool get isAll => !favorites && folderId == null;
+  bool get isUncategorized => folderId == '';
 
   @override
   bool operator ==(Object other) =>
@@ -920,7 +926,7 @@ class BlocksDockViewData {
   final List<BlockData> favorites;
   final List<BlockData> recent;
 
-  /// 筛“全部”时是所有分类；筛某个分类时只有它（子文件夹各成一段）；筛收藏时为空（用 [favorites]）。
+  /// 按目录树顺序排列的可见行，聚焦某目录时仅展示该目录的全部块。
   final List<BlocksDockGroup> groups;
 
   /// 搜索结果（[query] 非空时显示，平铺不分组）。
