@@ -2334,6 +2334,97 @@ void main() {
   });
 
   test(
+    'Agent creates and appends ordered previews with independent framing',
+    () async {
+      await previewSource();
+      final params = container.read(generationParamsNotifierProvider);
+      container
+          .read(generationParamsNotifierProvider.notifier)
+          .restoreAgentSnapshot(
+            params.copyWith(
+              sourceImage: img.encodePng(img.Image(width: 160, height: 90)),
+            ),
+          );
+      final draftVersion = draft().acknowledgementVersion;
+      final created = await create({
+        'title': 'gallery',
+        'content': 'raw',
+        'appendThumbnails': [
+          {'path': 'preview.jpg', 'offsetX': .4, 'scale': 1.6},
+          {'image_id': 'draft:source', 'offsetY': -.5},
+        ],
+      });
+      final id = created['id'] as String;
+      final first = (await repository.getBlock(id))!;
+      expect(first.thumbnails, hasLength(2));
+      expect(first.thumbnailOffsetX, .4);
+      expect(first.thumbnailScale, 1.6);
+      expect(first.additionalThumbnails.single.offsetY, -.5);
+      final current = await block(id);
+      final result = await run('block_manage', {
+        'action': 'update',
+        'id': id,
+        'expected_version': current['version'],
+        'changes': {
+          'appendThumbnails': [
+            {'image_id': 'draft:source', 'scale': 2, 'offsetX': -1},
+            {'path': 'preview.jpg', 'offsetY': 1},
+          ],
+        },
+      });
+      final saved = (await repository.getBlock(id))!;
+      expect(saved.thumbnails.take(2), first.thumbnails);
+      expect(saved.thumbnails.map((image) => image.scale), [1.6, 1, 2, 1]);
+      expect(saved.thumbnails.map((image) => image.offsetX), [.4, 0, -1, 0]);
+      expect(saved.thumbnails.map((image) => image.offsetY), [0, -.5, 0, 1]);
+      expect(
+        [
+          for (final image in saved.thumbnails)
+            img.decodePng(await File(image.path).readAsBytes())!.width,
+        ],
+        [90, 160, 160, 90],
+      );
+      expect(result['block'], await block(id));
+      expect(draft().acknowledgementVersion, draftVersion);
+    },
+  );
+
+  test(
+    'an invalid later preview leaves the existing gallery and files intact',
+    () async {
+      final source = await previewSource();
+      final created = await create({
+        'title': 'gallery',
+        'content': 'raw',
+        'thumbnail': {'path': 'preview.jpg'},
+      });
+      final id = created['id'] as String;
+      final original = await block(id);
+      final coverPath = original['thumbnail'] as String;
+      await expectLater(
+        run('block_manage', {
+          'action': 'update',
+          'id': id,
+          'expected_version': original['version'],
+          'changes': {
+            'appendThumbnails': [
+              {'path': 'preview.jpg'},
+              {'path': source.path},
+            ],
+          },
+        }),
+        throwsA(toolError('path_outside_workspace')),
+      );
+      expect(await block(id), original);
+      expect(
+        (await File(coverPath).parent.list().toList()).map((file) => file.path),
+        [coverPath],
+      );
+      expect(await source.exists(), isTrue);
+    },
+  );
+
+  test(
     'replacing a preview preserves a managed file used by another block',
     () async {
       await previewSource();
@@ -2360,7 +2451,7 @@ void main() {
   );
 
   test(
-    'a preview write conflict removes its staged file and keeps the new draft',
+    'a preview write conflict removes all staged files and keeps the new draft',
     () async {
       final source = await previewSource();
       repository.beforeCreateWrite = () =>
@@ -2370,6 +2461,10 @@ void main() {
           'title': 'preview',
           'content': '',
           'thumbnail': {'path': 'preview.jpg'},
+          'appendThumbnails': [
+            {'path': 'preview.jpg', 'scale': 1.2},
+            {'path': 'preview.jpg', 'offsetY': -.5},
+          ],
         }),
         throwsA(toolError('draft_conflict')),
       );

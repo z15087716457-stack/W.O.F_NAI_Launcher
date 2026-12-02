@@ -266,6 +266,25 @@ void main() {
       {'thumbnailScale': 3.1},
       {'thumbnailScale': double.nan},
       {'thumbnailOffsetX': double.infinity},
+      {'appendThumbnails': []},
+      {
+        'appendThumbnails': ['external.png'],
+      },
+      {
+        'appendThumbnails': [
+          {'path': 'preview.png', 'offsetX': 1.1},
+        ],
+      },
+      {
+        'appendThumbnails': [
+          {'path': 'preview.png', 'scale': double.nan},
+        ],
+      },
+      {
+        'appendThumbnails': [
+          {'path': 'preview.png', 'crop': 1},
+        ],
+      },
     ]) {
       expect(
         () => validateNaiAgentBlockChanges(changes),

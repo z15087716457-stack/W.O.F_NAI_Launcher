@@ -16,15 +16,24 @@ const blockGenerationSettings = Type.Object({
   qualityCustomBlockId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   ucCustomBlockId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 }, {additionalProperties:false});
+const blockThumbnailSource = {
+  image_id:Type.Optional(Type.String({minLength:1})),
+  path:Type.Optional(Type.String({minLength:1})),
+};
+const thumbnailOffset = Type.Optional(Type.Number({minimum:-1,maximum:1}));
+const thumbnailScale = Type.Optional(Type.Number({minimum:1,maximum:3}));
 const blockChanges = Type.Object({
   generationSettings:Type.Optional(Type.Union([blockGenerationSettings, Type.Null()])),
-  thumbnail:Type.Optional(Type.Union([Type.Object({
-    image_id:Type.Optional(Type.String({minLength:1})),
-    path:Type.Optional(Type.String({minLength:1})),
-  }, {additionalProperties:false}), Type.Null()])),
-  thumbnailOffsetX:Type.Optional(Type.Number({minimum:-1,maximum:1})),
-  thumbnailOffsetY:Type.Optional(Type.Number({minimum:-1,maximum:1})),
-  thumbnailScale:Type.Optional(Type.Number({minimum:1,maximum:3})),
+  thumbnail:Type.Optional(Type.Union([Type.Object(blockThumbnailSource, {additionalProperties:false}), Type.Null()])),
+  thumbnailOffsetX:thumbnailOffset,
+  thumbnailOffsetY:thumbnailOffset,
+  thumbnailScale,
+  appendThumbnails:Type.Optional(Type.Array(Type.Object({
+    ...blockThumbnailSource,
+    offsetX:thumbnailOffset,
+    offsetY:thumbnailOffset,
+    scale:thumbnailScale,
+  }, {additionalProperties:false}), {minItems:1})),
 }, {additionalProperties:true});
 const blockTranslation = Type.Object({
   source:Type.Optional(Type.String({minLength:1,maxLength:100000})),
@@ -129,7 +138,7 @@ export const domainTools = [
     }),
   },
   { name: 'block_manage',
-    description: 'Manage the prompt block library and inline instances. Temporary and translation instances need no library entry; translations keep source for generation and zh for reading. instance_convert wraps existing text without changing generation text. instance.icon takes a temporary icon key and instance.settings only native setting keys (blocks.md). Writes use expected_version, expected_library_version or expected_draft_version from the corresponding read. Action fields, positioning and merge/split workflows: skills/nai-studio/references/blocks.md.',
+    description: 'Manage library blocks and inline instances. Create/update can append previews with changes.appendThumbnails. Temporary and translation instances need no library entry; translations keep source for generation and zh for reading. instance_convert wraps text while preserving generation text. Use temporary icon keys and native instance.settings keys. Supply expected_version, expected_library_version or expected_draft_version from the matching read. Action fields and workflows: skills/nai-studio/references/blocks.md.',
     parameters: Type.Object({
       action: E(['create', 'update', 'delete', 'insert', 'instance_create', 'instance_convert', 'instance_update', 'instance_unwrap', 'instance_delete', 'instance_promote', 'folder_create', 'folder_update', 'folder_move', 'folder_delete', 'folder_reorder', 'block_reorder', 'collection_create', 'collection_update', 'collection_move', 'collection_delete', 'collection_reorder', 'collection_add', 'collection_remove']),
       id: Type.Optional(Type.String()), expected_version: Type.Optional(Type.String()),

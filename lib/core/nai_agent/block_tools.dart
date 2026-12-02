@@ -39,7 +39,49 @@ const naiAgentBlockEditableFields = {
   'thumbnailOffsetX',
   'thumbnailOffsetY',
   'thumbnailScale',
+  'appendThumbnails',
 };
+
+typedef _BlockThumbnailInput = ({
+  Map<String, dynamic> source,
+  double offsetX,
+  double offsetY,
+  double scale,
+});
+
+double _thumbnailFraming(Object? value, String key, {bool scale = false}) {
+  final min = scale ? 1 : -1;
+  final max = scale ? 3 : 1;
+  if (value is! num || !value.isFinite || value < min || value > max) {
+    throw NaiAgentToolError(
+      'invalid_changes',
+      '$key must be between $min and $max',
+    );
+  }
+  return value.toDouble();
+}
+
+_BlockThumbnailInput _readAppendedThumbnail(Object? raw) {
+  const fields = {'image_id', 'path', 'offsetX', 'offsetY', 'scale'};
+  if (raw is! Map || raw.keys.any((key) => !fields.contains(key))) {
+    throw const NaiAgentToolError(
+      'invalid_changes',
+      'appendThumbnails entries expect an image_id or path and optional offsetX, offsetY and scale',
+    );
+  }
+  return (
+    source: {'image_id': raw['image_id'], 'path': raw['path']},
+    offsetX: raw.containsKey('offsetX')
+        ? _thumbnailFraming(raw['offsetX'], 'offsetX')
+        : 0.0,
+    offsetY: raw.containsKey('offsetY')
+        ? _thumbnailFraming(raw['offsetY'], 'offsetY')
+        : 0.0,
+    scale: raw.containsKey('scale')
+        ? _thumbnailFraming(raw['scale'], 'scale', scale: true)
+        : 1.0,
+  );
+}
 
 Map<String, dynamic> validateNaiAgentBlockChanges(
   Object? raw, {
@@ -80,15 +122,21 @@ Map<String, dynamic> validateNaiAgentBlockChanges(
     'thumbnailScale',
   ]) {
     if (!changes.containsKey(key)) continue;
-    final value = changes[key];
-    final min = key == 'thumbnailScale' ? 1 : -1;
-    final max = key == 'thumbnailScale' ? 3 : 1;
-    if (value is! num || !value.isFinite || value < min || value > max) {
-      throw NaiAgentToolError(
+    changes[key] = _thumbnailFraming(
+      changes[key],
+      key,
+      scale: key == 'thumbnailScale',
+    );
+  }
+  if (changes.containsKey('appendThumbnails')) {
+    final entries = changes['appendThumbnails'];
+    if (entries is! List || entries.isEmpty) {
+      throw const NaiAgentToolError(
         'invalid_changes',
-        '$key must be between $min and $max',
+        'appendThumbnails expects a non-empty array of image sources',
       );
     }
+    changes['appendThumbnails'] = entries.map(_readAppendedThumbnail).toList();
   }
   if (create &&
       (changes['title'] is! String || changes['content'] is! String)) {
@@ -221,7 +269,9 @@ Map<String, dynamic> validateNaiAgentBlockChanges(
   try {
     PromptBlock.fromJson({
       ...PromptBlock.create(title: 'validation', content: '').toJson(),
-      ...Map<String, dynamic>.of(changes)..remove('thumbnail'),
+      ...(Map<String, dynamic>.of(changes)
+        ..remove('thumbnail')
+        ..remove('appendThumbnails')),
     });
   } catch (error) {
     throw NaiAgentToolError(
@@ -511,14 +561,10 @@ class NaiAgentBlockTools {
     }
 
     check(block);
-    if (instanceAction) validateInstance(params, block, before);
-    final source = changes?['thumbnail'];
-    final thumbnailImage = source == null
-        ? null
-        : await loadImage(source as Map<String, dynamic>, cancellation);
-    final path = await backup(library, before, block);
-    check(block);
     if (instanceAction) {
+      validateInstance(params, block, before);
+      final path = await backup(library, before, block);
+      check(block);
       await refresh();
       final current = block == null
           ? null
@@ -535,62 +581,94 @@ class NaiAgentBlockTools {
       });
     }
     PromptBlock? actual;
-    String? createdThumbnail;
+    late final String path;
+    final createdThumbnails = <String>[];
     var committed = false;
+
+    Future<String> saveImage(Map<String, dynamic> source) async {
+      final image = await loadImage(source, cancellation);
+      final saved = await savePromptBlockThumbnail(image.bytes);
+      createdThumbnails.add(saved);
+      return saved;
+    }
+
     try {
-      if (thumbnailImage != null) {
-        createdThumbnail = await savePromptBlockThumbnail(thumbnailImage.bytes);
-        changes!['thumbnail'] = createdThumbnail;
-      }
-      if (action == 'create') {
-        final value = PromptBlock.fromJson({
-          ...PromptBlock.create(
-            title: changes!['title'] as String,
-            content: changes['content'] as String,
-          ).toJson(),
+      final cover = changes?['thumbnail'] as Map<String, dynamic>?;
+      if (cover != null) changes!['thumbnail'] = await saveImage(cover);
+      final append =
+          changes?.remove('appendThumbnails') as List<_BlockThumbnailInput>? ??
+          const [];
+      final newImages = <PromptBlockThumbnail>[
+        for (final image in append)
+          PromptBlockThumbnail(
+            path: await saveImage(image.source),
+            offsetX: image.offsetX,
+            offsetY: image.offsetY,
+            scale: image.scale,
+          ),
+      ];
+      check(block);
+      path = await backup(library, before, block);
+      check(block);
+      if (changes != null) {
+        final base =
+            block ??
+            PromptBlock.create(
+              title: changes['title'] as String,
+              content: changes['content'] as String,
+            );
+        var value = PromptBlock.fromJson({
+          ...base.toJson(),
           ...changes,
-        });
-        actual = await repository.createBlock(
-          title: value.title,
-          content: value.content,
-          negativeContent: value.negativeContent,
-          atoms: value.atoms,
-          negativeAtoms: value.negativeAtoms,
-          folderId: value.folderId,
-          color: value.color,
-          appearance: value.appearance,
-          iconName: value.iconName,
-          thumbnail: value.thumbnail,
-          thumbnailOffsetX: value.thumbnailOffsetX,
-          thumbnailOffsetY: value.thumbnailOffsetY,
-          thumbnailScale: value.thumbnailScale,
-          generationSettings: value.generationSettings,
-          tags: value.tags,
-          readingTranslationZh: value.readingTranslationZh,
-          isFavorite: value.isFavorite,
-          readingTranslationMarks: value.readingTranslationMarks,
-          readingTranslationLanguageCode: value.readingTranslationLanguageCode,
-          readingTranslationNeedsReview: value.readingTranslationNeedsReview,
-          readingTranslationEdited: value.readingTranslationEdited,
-          sortOrder: changes.containsKey('sortOrder') ? value.sortOrder : null,
-          beforeWrite: () => check(),
-        );
-      } else if (action == 'update') {
-        final updated = PromptBlock.fromJson({
-          ...block!.toJson(),
-          ...changes!,
           if (changes.containsKey('thumbnail') && changes['thumbnail'] == null)
             'additionalThumbnails': const [],
         });
-        actual = await repository.updateBlock(updated, beforeWrite: check);
+        if (newImages.isNotEmpty) {
+          value = value.withThumbnails([...value.thumbnails, ...newImages]);
+        }
+        if (block != null) {
+          actual = await repository.updateBlock(value, beforeWrite: check);
+        } else {
+          actual = await repository.createBlock(
+            title: value.title,
+            content: value.content,
+            negativeContent: value.negativeContent,
+            atoms: value.atoms,
+            negativeAtoms: value.negativeAtoms,
+            folderId: value.folderId,
+            color: value.color,
+            appearance: value.appearance,
+            iconName: value.iconName,
+            thumbnail: value.thumbnail,
+            thumbnailOffsetX: value.thumbnailOffsetX,
+            thumbnailOffsetY: value.thumbnailOffsetY,
+            thumbnailScale: value.thumbnailScale,
+            additionalThumbnails: value.additionalThumbnails,
+            generationSettings: value.generationSettings,
+            tags: value.tags,
+            readingTranslationZh: value.readingTranslationZh,
+            isFavorite: value.isFavorite,
+            readingTranslationMarks: value.readingTranslationMarks,
+            readingTranslationLanguageCode:
+                value.readingTranslationLanguageCode,
+            readingTranslationNeedsReview: value.readingTranslationNeedsReview,
+            readingTranslationEdited: value.readingTranslationEdited,
+            sortOrder: changes.containsKey('sortOrder')
+                ? value.sortOrder
+                : null,
+            beforeWrite: () => check(),
+          );
+        }
       } else {
         await repository.deleteBlock(block!.id, beforeWrite: check);
         await afterDelete?.call(block);
       }
       committed = true;
     } finally {
-      if (!committed && createdThumbnail != null) {
-        await deletePromptBlockThumbnail(createdThumbnail);
+      if (!committed) {
+        for (final imagePath in createdThumbnails) {
+          await deletePromptBlockThumbnail(imagePath);
+        }
       }
     }
     if (action == 'update') {

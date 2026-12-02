@@ -19,8 +19,13 @@ test('block previews reuse block_manage with image sources and bounded native fr
     assert.equal(Value.Check(schema, {action:'create', changes:{title:'preview', content:'',
       thumbnail, thumbnailOffsetX:-1, thumbnailOffsetY:1, thumbnailScale:3}}), true);
   }
+  assert.equal(Value.Check(schema, {action:'update', id:'a', expected_version:'v', changes:{
+    appendThumbnails:[{path:'outputs/one.png', offsetX:-1, offsetY:1, scale:3}, {image_id:'selected'}],
+  }}), true);
   for (const changes of [{thumbnail:'/external.png'}, {thumbnail:{url:'https://example.com/a.png'}},
-    {thumbnailOffsetX:1.1}, {thumbnailOffsetY:-1.1}, {thumbnailScale:.9}, {thumbnailScale:3.1}]) {
+    {thumbnailOffsetX:1.1}, {thumbnailOffsetY:-1.1}, {thumbnailScale:.9}, {thumbnailScale:3.1},
+    {appendThumbnails:[]}, {appendThumbnails:['outside.png']},
+    {appendThumbnails:[{image_id:'selected', scale:3.1}]}, {appendThumbnails:[{path:'a.png', offsetY:-1.1}]}]) {
     assert.equal(Value.Check(schema, {action:'update', id:'a', expected_version:'v', changes}), false);
   }
 });

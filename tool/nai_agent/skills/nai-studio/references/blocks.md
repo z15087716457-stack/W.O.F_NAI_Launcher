@@ -36,9 +36,18 @@ No dedicated actions; compose them. Each write returns the next `draft_version`,
 
 ## Library
 
-`create(changes.title/content)`, `update(id, changes)`, `delete(id)` and `insert(id)` manage entries and insert them into a prompt. Editable `changes` fields: `title`, `content`, `negativeContent`, `atoms`, `negativeAtoms`, `folderId`, `color`, `appearance`, `iconName`, `tags`, `isFavorite`, `sortOrder`, `generationSettings`, `thumbnail`, `thumbnailOffsetX/Y`, `thumbnailScale` and the `readingTranslation*` fields returned by `block_query(id)`.
+`create(changes.title/content)`, `update(id, changes)`, `delete(id)` and `insert(id)` manage entries and insert them into a prompt. Editable `changes` fields: `title`, `content`, `negativeContent`, `atoms`, `negativeAtoms`, `folderId`, `color`, `appearance`, `iconName`, `tags`, `isFavorite`, `sortOrder`, `generationSettings`, `thumbnail`, `thumbnailOffsetX/Y`, `thumbnailScale`, `appendThumbnails` and the `readingTranslation*` fields returned by `block_query(id)`.
 
-`changes.thumbnail: {image_id:"..."}` or `{path:"workspace/relative/image.png"}` copies a cover into managed storage, retaining other preview images; `null` clears the entire gallery. `thumbnailOffsetX/Y` (-1..1, left/top to right/bottom) and `thumbnailScale` (1..3) select the cover's visible area, using the native editor's coordinates. New covers default to center/1x; omit thumbnail to adjust only its framing. Read current framing and version with `block_query(id)`. Additional gallery entries appear as `additionalThumbnails` in queries; manage these in the block editor, not through `changes`.
+`changes.thumbnail: {image_id:"..."}` or `{path:"workspace/relative/image.png"}` replaces the cover, retaining the other previews. `thumbnailOffsetX/Y` (-1..1, left/top to right/bottom) and `thumbnailScale` (1..3) control its framing. New covers default to center/1x. Omit `thumbnail` to adjust its framing independently.
+
+`changes.appendThumbnails` adds previews in input order and retains existing images and framing. Each item takes one `image_id` or workspace-relative `path`, with optional `offsetX`, `offsetY` and `scale` in the same ranges. On an empty block, the first new preview becomes the cover. All new images are copied to managed storage. `thumbnail: null` clears the gallery before adding any `appendThumbnails` in the same call. Read the cover, `additionalThumbnails` and current version with `block_query(id)`.
+
+```json
+{"action":"update","id":"<block id>","expected_version":"<fresh version>","changes":{"appendThumbnails":[
+  {"path":"outputs/preview-b.jpg","offsetY":-0.2,"scale":1.6},
+  {"image_id":"<image id>"}
+]}}
+```
 
 `changes.generationSettings`: model, width, height, steps, scale, sampler, noiseSchedule, cfgRescale, qualityPreset (`standard/light/none`), ucPreset (`0/1/2/3/7/8/9`), qualityCustomBlockId/ucCustomBlockId (library IDs replacing native presets). `noiseSchedule` only applies to V4/V4.5 models. Content edits clear obsolete atom pools unless new atoms are given.
 

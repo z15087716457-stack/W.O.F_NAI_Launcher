@@ -447,7 +447,7 @@ Studio 每次启动时 NAI Agent 侧栏都从收起开始。展开状态只在�
 
 块编辑器支持多图与独立裁切，显示范围默认开启；缩略图点击直达、滚轮横向浏览，大图箭头悬停显示。旧 thumbnail 及裁切字段保持首张封面，additionalThumbnails 保存其余图；复制、删除、撤销及受影响图片备份覆盖整组。界面范围按真实内框计算，说明位于图外，缩放只保留图标与百分比。[实现与验证](docs/block-preview-gallery-2026-11-13.md)。
 
-Agent 库块预览沿用 `block_manage(create/update)`：`changes.thumbnail` 接受图片 ID／工作区相对路径对象，替换首图时保留其他图，null 清空整组；`thumbnailOffsetX/Y` 为 -1..1、`thumbnailScale` 为 1..3，仍调整首图。图片读取、PNG 托管、旧图备份和写入版本走已有入口，省略 thumbnail 可只调整显示区域；额外图由编辑器添加。旧接口来源见[原实现](docs/gallery-position-block-preview-2026-11-03.md)。
+Agent 用 `block_manage(create/update)` 写入库块预览。`changes.thumbnail` 接受图片 ID 或工作区相对路径，替换首图时保留其他图。`thumbnailOffsetX/Y` 为 -1..1，`thumbnailScale` 为 1..3，省略图片来源也可调整首图显示范围。`changes.appendThumbnails` 按输入顺序追加多张图，每张可独立设置 `offsetX/Y` 和 `scale`。空块的第一张成为封面。`thumbnail: null` 先清空整组，再处理同次请求中的追加项。批量沿用 PNG 托管、整组旧图备份和写入前版本校验。旧接口来源见[原实现](docs/gallery-position-block-preview-2026-11-03.md)。
 
 ## NAI Agent 图库实际文件操作
 
