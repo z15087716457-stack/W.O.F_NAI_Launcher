@@ -7084,6 +7084,7 @@
   "gen_turboNegative": "Turbo 不使用自定义负面。原草稿已保留，切回 Full 可恢复。",
   "generation_modelDesc_v5Turbo": "V5 Full 的 Medium Effort 模式，固定 14 步、Euler Ancestral，降低 Anlas 与 Opus 额度消耗。",
   "gen_modeTip": "点一下切换 Anime / Furry",
+  "gen_balanceUnknown": "未知",
   "gen_anlasTip": "Anlas 余额 {value}",
   "@gen_anlasTip": {
     "placeholders": {
@@ -7319,6 +7320,8 @@
       "seconds": {}
     }
   },
+  "gen_officialEstimate": "官网预估",
+  "gen_officialEstimateTip": "费用按 NovelAI 官网规则估算，实际扣费以中转站为准。",
   "gen_insufficient": "Anlas 不够",
   "gen_free": "这次免费（Opus 额度内）",
   "gen_emptyTitle": "写好提示词，开始第一张",

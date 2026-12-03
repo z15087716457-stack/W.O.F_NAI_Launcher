@@ -9,6 +9,8 @@ import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
+import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
 import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
 import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
@@ -452,6 +454,41 @@ void main() {
         .setResourceWindowsPinned(true);
     expect(container.read(provider).prompt.tools.resourceWindowsPinned, true);
   });
+  test('中转费用标为官网预估，余额缺失和真实零余额分别显示', () {
+    final endpoint = container.read(naiApiEndpointServiceProvider);
+    final notifier =
+        container.read(subscriptionNotifierProvider.notifier)
+            as DataSubscription;
+    notifier.publish(
+      const SubscriptionState.loaded(
+        UserSubscription(trainingStepsLeft: TrainingStepsInfo()),
+      ),
+    );
+    final official = container.read(provider);
+    expect(official.quota.anlas, 0);
+    expect(official.generate.insufficient, isTrue);
+    expect(official.generate.officialEstimate, isFalse);
+
+    endpoint.setCurrent(
+      NaiApiEndpointConfig.fromInput(mainBaseUrl: 'https://relay.example/v1'),
+    );
+    notifier.publish(const SubscriptionState.loaded(UserSubscription()));
+    final unknown = container.read(provider);
+    expect(unknown.quota.anlas, isNull);
+    expect(unknown.generate.officialEstimate, isTrue);
+    expect(unknown.generate.insufficient, isFalse);
+
+    notifier.publish(
+      const SubscriptionState.loaded(
+        UserSubscription(trainingStepsLeft: TrainingStepsInfo()),
+      ),
+    );
+    final zero = container.read(provider);
+    expect(zero.quota.anlas, 0);
+    expect(zero.generate.insufficient, isFalse);
+    expect(zero.generate.cost, 12);
+  });
+
   test('整页绑定真实 provider 值而非假数据默认值', () {
     final params = container.read(generationParamsNotifierProvider.notifier);
     params.updateModel(ImageModels.animeDiffusionV5Full);

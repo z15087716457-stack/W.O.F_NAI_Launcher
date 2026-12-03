@@ -7084,6 +7084,7 @@
   "gen_turboNegative": "Turbo는 사용자 지정 네거티브를 사용하지 않습니다. 초안은 유지되며 Full로 돌아가면 복원됩니다.",
   "generation_modelDesc_v5Turbo": "V5 Full의 Medium Effort 모드. 14스텝과 Euler Ancestral로 고정되며 Anlas와 Opus 할당량 소모가 줄어듭니다.",
   "gen_modeTip": "클릭하여 Anime / Furry 전환",
+  "gen_balanceUnknown": "알 수 없음",
   "gen_anlasTip": "Anlas 잔액 {value}",
   "@gen_anlasTip": {
     "placeholders": {
@@ -7319,6 +7320,8 @@
       "seconds": {}
     }
   },
+  "gen_officialEstimate": "공식 예상",
+  "gen_officialEstimateTip": "NovelAI 공식 요금 기준 예상치입니다. 실제 요금은 중계 서비스에서 결정합니다.",
   "gen_insufficient": "Anlas 부족",
   "gen_free": "이번엔 무료 (Opus 한도 내)",
   "gen_emptyTitle": "프롬프트를 쓰고 첫 이미지를 만드세요",

@@ -5,18 +5,25 @@ import 'package:nai_launcher/data/models/user/user_subscription.dart';
 
 void main() {
   test('unknown gateway balance stays unknown instead of becoming zero', () {
-    final subscription = UserSubscription.fromJson({
-      'tier': 0,
-      'active': false,
-      'trainingStepsLeft': null,
-    });
-    expect(SubscriptionState.loaded(subscription).balance, isNull);
-    expect(
-      const SubscriptionState.loaded(
-        UserSubscription(trainingStepsLeft: TrainingStepsInfo()),
-      ).balance,
+    for (final data in <Map<String, dynamic>>[
+      {},
+      {'trainingStepsLeft': null},
+      {'trainingStepsLeft': <String, dynamic>{}},
+    ]) {
+      expect(
+        SubscriptionState.loaded(UserSubscription.fromJson(data)).balance,
+        isNull,
+      );
+    }
+    for (final balance in [
       0,
-    );
+      {'fixedTrainingStepsLeft': 0},
+    ]) {
+      final subscription = UserSubscription.fromJson({
+        'trainingStepsLeft': balance,
+      });
+      expect(SubscriptionState.loaded(subscription).balance, 0);
+    }
   });
   test('legacy gateway cache uses the reported Opus entitlement', () {
     final subscription = UserSubscription.fromJson({

@@ -131,6 +131,7 @@ class GenGenerateButton extends StatelessWidget {
                     if (ready || g.state == GenRunState.blocked)
                       _Cost(
                         cost: g.cost,
+                        officialEstimate: g.officialEstimate,
                         insufficient: g.insufficient,
                         dim: !ready,
                       ),
@@ -146,6 +147,7 @@ class GenGenerateButton extends StatelessWidget {
       GenRunState.blocked => g.blocked,
       GenRunState.ready when g.cost == AnlasCalculator.invalidCost =>
         l.generation_requestCostInvalid,
+      GenRunState.ready when g.officialEstimate => l.gen_officialEstimateTip,
       GenRunState.ready when g.insufficient => l.gen_insufficient,
       GenRunState.ready when g.cost == 0 => l.gen_free,
       _ => null,
@@ -158,10 +160,12 @@ class GenGenerateButton extends StatelessWidget {
 class _Cost extends StatelessWidget {
   const _Cost({
     required this.cost,
+    required this.officialEstimate,
     required this.insufficient,
     this.dim = false,
   });
   final int? cost;
+  final bool officialEstimate;
   final bool insufficient;
   final bool dim;
 
@@ -185,9 +189,20 @@ class _Cost extends StatelessWidget {
                 width: 22,
                 child: Center(child: UiSpinner(size: 12)),
               )
-            : GenAnlas(
-                cost == AnlasCalculator.invalidCost ? '—' : '$cost',
-                color: ink,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 5,
+                children: [
+                  if (officialEstimate && cost != AnlasCalculator.invalidCost)
+                    Text(
+                      context.l10n.gen_officialEstimate,
+                      style: UiText.sans(10, color: ink, height: 1),
+                    ),
+                  GenAnlas(
+                    cost == AnlasCalculator.invalidCost ? '—' : '$cost',
+                    color: ink,
+                  ),
+                ],
               ),
       ),
     );

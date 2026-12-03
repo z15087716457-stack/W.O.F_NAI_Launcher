@@ -7,18 +7,25 @@ class AnlasCostDialog extends StatelessWidget {
     super.key,
     required this.cost,
     required this.threshold,
+    this.officialEstimate = false,
   });
   final int cost;
   final int threshold;
+  final bool officialEstimate;
 
   static Future<bool> show(
     BuildContext context, {
     required int cost,
     required int threshold,
+    bool officialEstimate = false,
   }) async =>
       await showDialog<bool>(
         context: context,
-        builder: (_) => AnlasCostDialog(cost: cost, threshold: threshold),
+        builder: (_) => AnlasCostDialog(
+          cost: cost,
+          threshold: threshold,
+          officialEstimate: officialEstimate,
+        ),
       ) ??
       false;
 
@@ -67,7 +74,9 @@ class AnlasCostDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l.settings_highAnlasCostEstimate,
+                      officialEstimate
+                          ? l.gen_officialEstimate
+                          : l.settings_highAnlasCostEstimate,
                       style: TextStyle(
                         fontSize: 12,
                         color: colors.onSurfaceVariant,
@@ -102,7 +111,9 @@ class AnlasCostDialog extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                l.settings_highAnlasCostQuestion,
+                officialEstimate
+                    ? '${l.gen_officialEstimateTip}\n${l.settings_highAnlasCostQuestion}'
+                    : l.settings_highAnlasCostQuestion,
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
               ),
               const SizedBox(height: 22),

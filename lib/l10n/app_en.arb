@@ -7034,6 +7034,7 @@
   "gen_turboNegative": "Turbo does not use custom negative prompts. Your draft is kept and returns with Full.",
   "generation_modelDesc_v5Turbo": "V5 Full Medium Effort: fixed 14 steps and Euler Ancestral, with lower Anlas and Opus usage.",
   "gen_modeTip": "Click to switch Anime / Furry",
+  "gen_balanceUnknown": "Unknown",
   "gen_anlasTip": "Anlas balance {value}",
   "@gen_anlasTip": {
     "placeholders": {
@@ -7269,6 +7270,8 @@
       "seconds": {}
     }
   },
+  "gen_officialEstimate": "NovelAI est.",
+  "gen_officialEstimateTip": "Estimated using NovelAI pricing. Your provider determines the actual charge.",
   "gen_insufficient": "Not enough Anlas",
   "gen_free": "Free this time (within Opus allowance)",
   "gen_emptyTitle": "Write a prompt and make your first image",

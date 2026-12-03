@@ -284,6 +284,10 @@ class _QuotaCapsule extends StatelessWidget {
     final c = context.ui;
     final scope = GenScope.of(context, GenAspect.header);
     final q = scope.data.quota;
+    final l = context.l10n;
+    final balance = q.anlas == null
+        ? l.gen_balanceUnknown
+        : GenFormat.thousands(q.anlas!);
     final opus = q.opusPercent;
     final capsule = UiPressable(
       key: const Key('gen-quota'),
@@ -324,7 +328,7 @@ class _QuotaCapsule extends StatelessWidget {
               children: [
                 GenNaiIcon('anlas', size: 12, color: c.ink),
                 Text(
-                  q.anlas == null ? '—' : GenFormat.thousands(q.anlas!),
+                  balance,
                   style: UiText.sans(12, weight: FontWeight.w700, color: c.ink),
                 ),
               ],
@@ -335,16 +339,15 @@ class _QuotaCapsule extends StatelessWidget {
     );
     final tip = [
       ?q.opusTip,
-      if (q.anlas != null)
-        context.l10n.gen_anlasTip(GenFormat.thousands(q.anlas!)),
+      l.gen_anlasTip(balance),
       if (q.subscriptionAnlas != null)
-        '${context.l10n.anlas_subscription}: '
+        '${l.anlas_subscription}: '
             '${GenFormat.thousands(q.subscriptionAnlas!)}',
       if (q.purchasedAnlas != null)
-        '${context.l10n.anlas_purchased}: '
+        '${l.anlas_purchased}: '
             '${GenFormat.thousands(q.purchasedAnlas!)}',
     ].join('\n');
-    return tip.isEmpty ? capsule : Tooltip(message: tip, child: capsule);
+    return Tooltip(message: tip, child: capsule);
   }
 }
 

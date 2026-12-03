@@ -21713,6 +21713,12 @@ abstract class AppLocalizations {
   /// **'Click to switch Anime / Furry'**
   String get gen_modeTip;
 
+  /// No description provided for @gen_balanceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get gen_balanceUnknown;
+
   /// No description provided for @gen_anlasTip.
   ///
   /// In en, this message translates to:
@@ -22672,6 +22678,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cooling down {seconds}s'**
   String gen_cooldown(Object seconds);
+
+  /// No description provided for @gen_officialEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'NovelAI est.'**
+  String get gen_officialEstimate;
+
+  /// No description provided for @gen_officialEstimateTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated using NovelAI pricing. Your provider determines the actual charge.'**
+  String get gen_officialEstimateTip;
 
   /// No description provided for @gen_insufficient.
   ///

@@ -12219,6 +12219,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gen_modeTip => 'クリックで Anime / Furry を切り替え';
 
   @override
+  String get gen_balanceUnknown => '不明';
+
+  @override
   String gen_anlasTip(Object value) {
     return 'Anlas 残高 $value';
   }
@@ -12725,6 +12728,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String gen_cooldown(Object seconds) {
     return 'クールダウン $seconds 秒';
   }
+
+  @override
+  String get gen_officialEstimate => '公式目安';
+
+  @override
+  String get gen_officialEstimateTip =>
+      'NovelAI 公式の料金に基づく目安です。実際の料金は中継サービスが決定します。';
 
   @override
   String get gen_insufficient => 'Anlas が足りません';

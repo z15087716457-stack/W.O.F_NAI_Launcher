@@ -9,6 +9,10 @@ TrainingStepsInfo? _trainingStepsInfoFromJson(Object? value) {
     return TrainingStepsInfo(fixedTrainingStepsLeft: value.toInt());
   }
   if (value is Map) {
+    if (value['fixedTrainingStepsLeft'] == null &&
+        value['purchasedTrainingSteps'] == null) {
+      return null;
+    }
     return TrainingStepsInfo.fromJson(Map<String, dynamic>.from(value));
   }
   throw FormatException(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -11,6 +12,9 @@ import 'package:nai_launcher/core/storage/generation_draft_backup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
+import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/core/services/anlas_calculator.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart';
@@ -29,6 +33,7 @@ import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/wiring/generation_backend.dart';
+import 'package:nai_launcher/presentation/wiring/generation_operations.dart';
 import 'package:nai_launcher/presentation/wiring/generation_settings.dart';
 import 'package:nai_launcher/presentation/wiring/generation_editor_wiring.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart'
@@ -152,6 +157,59 @@ void main() {
     await Hive.close();
     await directory.delete(recursive: true);
   });
+  testWidgets('手动提交中转生图请求时零余额仍进入生成后端', (tester) async {
+    container
+        .read(naiApiEndpointServiceProvider)
+        .setCurrent(
+          NaiApiEndpointConfig.fromInput(
+            mainBaseUrl: 'https://relay.example/v1',
+          ),
+        );
+    final subscription =
+        container.read(subscriptionNotifierProvider.notifier)
+            as DataSubscription;
+    subscription.publish(
+      const SubscriptionState.loaded(
+        UserSubscription(trainingStepsLeft: TrainingStepsInfo()),
+      ),
+    );
+    final generation =
+        container.read(imageGenerationNotifierProvider.notifier)
+            as RecordingGeneration;
+
+    expect(container.read(estimatedCostProvider), greaterThan(0));
+
+    late Future<void> submitted;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () {
+                  submitted = GenerationOperations(
+                    ref,
+                    context,
+                    () => context.mounted,
+                  ).generate();
+                },
+                child: const Text('Submit'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    await submitted;
+    expect(generation.requests.single.prompt, 'original');
+    expect(platform.backups, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('生成中允许清空、撤销与导入提示词，仍拒绝再次生成和修改资源参数', () async {
     final generation =
         container.read(imageGenerationNotifierProvider.notifier)

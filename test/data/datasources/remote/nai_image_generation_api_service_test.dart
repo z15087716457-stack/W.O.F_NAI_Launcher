@@ -502,6 +502,37 @@ void main() {
     }
   }
 
+  test('a relay billing error preserves the provider message', () async {
+    final adapter = _PendingDioAdapter();
+    final dio = Dio()..httpClientAdapter = adapter;
+    final endpoint = NaiApiEndpointService()
+      ..setCurrent(
+        NaiApiEndpointConfig.fromInput(mainBaseUrl: 'https://relay.example/v1'),
+      );
+    final service = NAIImageGenerationApiService(
+      dio,
+      NAIImageEnhancementApiService(dio, endpoint),
+      endpoint,
+    );
+    final result = service
+        .generateImageStream(const ImageParams(prompt: 'test'))
+        .last;
+    await _waitForRequestCount(adapter, 1);
+    adapter.requests.single.response.complete(
+      ResponseBody.fromString(
+        '{"message":"Your relay quota is exhausted"}',
+        402,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      ),
+    );
+    final error = await result;
+    expect(error.error, 'API_ERROR_402|Your relay quota is exhausted');
+    expect(error.failure?.stopsRun, isTrue);
+    expect(adapter.requests, hasLength(1));
+  });
+
   test(
     'stream gateway HTML is mapped through the common error formatter',
     () async {

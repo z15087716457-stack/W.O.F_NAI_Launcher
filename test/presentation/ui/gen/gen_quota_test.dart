@@ -17,6 +17,43 @@ import 'gen_test_harness.dart';
 void main() {
   setUpAll(loadStudioCaptureFonts);
   for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('relay estimate and unknown balance / $locale', (t) async {
+      final l = lookupAppLocalizations(locale);
+      await pumpGen(
+        t,
+        window: 1100,
+        height: 700,
+        locale: locale.toString(),
+        data: GenFixture.empty().copyWith(
+          quota: const GenQuota(),
+          generate: const GenGenerateData(
+            label: 'Generate',
+            cost: 12,
+            officialEstimate: true,
+          ),
+        ),
+      );
+      final quota = find.byKey(const Key('gen-quota'));
+      expect(
+        find.descendant(of: quota, matching: find.text(l.gen_balanceUnknown)),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip(l.gen_anlasTip(l.gen_balanceUnknown)),
+        findsOneWidget,
+      );
+      final cost = find.byKey(const Key('gen-cost'));
+      expect(
+        find.descendant(of: cost, matching: find.text(l.gen_officialEstimate)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cost, matching: find.text('12')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip(l.gen_officialEstimateTip), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
     for (final dark in [false, true]) {
       for (final width in [1100.0, 1600.0]) {
         testWidgets('quota states / $locale / dark=$dark / width=$width', (

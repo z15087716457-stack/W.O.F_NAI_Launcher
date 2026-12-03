@@ -12047,6 +12047,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gen_modeTip => '点一下切换 Anime / Furry';
 
   @override
+  String get gen_balanceUnknown => '未知';
+
+  @override
   String gen_anlasTip(Object value) {
     return 'Anlas 余额 $value';
   }
@@ -12553,6 +12556,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String gen_cooldown(Object seconds) {
     return '冷却中 $seconds 秒';
   }
+
+  @override
+  String get gen_officialEstimate => '官网预估';
+
+  @override
+  String get gen_officialEstimateTip => '费用按 NovelAI 官网规则估算，实际扣费以中转站为准。';
 
   @override
   String get gen_insufficient => 'Anlas 不够';
@@ -32296,6 +32305,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gen_modeTip => '點一下切換 Anime / Furry';
 
   @override
+  String get gen_balanceUnknown => '未知';
+
+  @override
   String gen_anlasTip(Object value) {
     return 'Anlas 餘額 $value';
   }
@@ -32802,6 +32814,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String gen_cooldown(Object seconds) {
     return '冷卻中 $seconds 秒';
   }
+
+  @override
+  String get gen_officialEstimate => '官網預估';
+
+  @override
+  String get gen_officialEstimateTip => '費用按 NovelAI 官網規則估算，實際扣費以中轉站為準。';
 
   @override
   String get gen_insufficient => 'Anlas 不夠';

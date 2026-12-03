@@ -12580,6 +12580,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gen_modeTip => 'Click to switch Anime / Furry';
 
   @override
+  String get gen_balanceUnknown => 'Unknown';
+
+  @override
   String gen_anlasTip(Object value) {
     return 'Anlas balance $value';
   }
@@ -13102,6 +13105,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String gen_cooldown(Object seconds) {
     return 'Cooling down ${seconds}s';
   }
+
+  @override
+  String get gen_officialEstimate => 'NovelAI est.';
+
+  @override
+  String get gen_officialEstimateTip =>
+      'Estimated using NovelAI pricing. Your provider determines the actual charge.';
 
   @override
   String get gen_insufficient => 'Not enough Anlas';

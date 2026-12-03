@@ -7084,6 +7084,7 @@
   "gen_turboNegative": "Turbo はカスタム UC を使用しません。下書きは保持され、Full に戻すと復元されます。",
   "generation_modelDesc_v5Turbo": "V5 Full の Medium Effort モード。14 ステップ・Euler Ancestral 固定で、Anlas と Opus 枠の消費を抑えます。",
   "gen_modeTip": "クリックで Anime / Furry を切り替え",
+  "gen_balanceUnknown": "不明",
   "gen_anlasTip": "Anlas 残高 {value}",
   "@gen_anlasTip": {
     "placeholders": {
@@ -7319,6 +7320,8 @@
       "seconds": {}
     }
   },
+  "gen_officialEstimate": "公式目安",
+  "gen_officialEstimateTip": "NovelAI 公式の料金に基づく目安です。実際の料金は中継サービスが決定します。",
   "gen_insufficient": "Anlas が足りません",
   "gen_free": "今回は無料（Opus 枠内）",
   "gen_emptyTitle": "プロンプトを書いて最初の 1 枚を",

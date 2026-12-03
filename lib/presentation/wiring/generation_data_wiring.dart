@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/enums/quality_tag_preset.dart';
+import '../../core/network/nai_api_endpoint_service.dart';
 import '../../core/constants/model_display.dart';
 import '../../core/constants/model_spec.dart';
 import '../../core/shortcuts/default_shortcuts.dart';
@@ -247,9 +248,14 @@ final generationViewDataProvider = Provider.autoDispose
       final quality = ref.watch(qualityPresetNotifierProvider);
       final uc = ref.watch(ucPresetNotifierProvider);
       final library = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
-      final subscription = ref.watch(subscriptionNotifierProvider).subscription;
+      final subscriptionState = ref.watch(subscriptionNotifierProvider);
+      final subscription = subscriptionState.subscription;
       final negative = ref.watch(generationNegativeTabProvider);
       final auth = ref.watch(authNotifierProvider);
+      final isThirdParty = ref
+          .watch(naiApiEndpointServiceProvider)
+          .current
+          .isThirdParty;
       final draft = ref.watch(_generationDraftViewProvider);
       final projectedCharacters = [
         for (var index = 0; index < characters.characters.length; index++)
@@ -507,7 +513,7 @@ final generationViewDataProvider = Provider.autoDispose
         ],
         furry: spec.v4Prompts ? params.furryMode : null,
         quota: GenQuota(
-          anlas: subscription?.anlasBalance,
+          anlas: subscriptionState.balance,
           subscriptionAnlas:
               subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
           purchasedAnlas:
@@ -666,7 +672,9 @@ final generationViewDataProvider = Provider.autoDispose
               ? l.generation_generating
               : generatedLabel,
           cost: cost,
-          insufficient: ref.watch(isBalanceInsufficientProvider),
+          officialEstimate: isThirdParty,
+          insufficient:
+              !isThirdParty && ref.watch(isBalanceInsufficientProvider),
           done: done,
           total: generation.isGenerating ? remaining : params.nSamples * count,
           progress: generation.isGenerating

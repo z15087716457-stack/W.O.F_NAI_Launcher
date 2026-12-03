@@ -153,7 +153,7 @@ class GenQuota with _GenValue {
   /// Opus 格的悬停说明，分别列出常规与备用额度。
   final String? opusTip;
 
-  /// Anlas 余额；null = 还没拿到（显示“—”）。
+  /// Anlas 余额；null = 未知。
   final int? anlas;
 
   /// 订阅赠送的 Anlas；null = 未取得明细，不从合计推算。
@@ -907,6 +907,7 @@ class GenGenerateData with _GenValue {
     this.state = GenRunState.ready,
     this.label = '',
     this.cost,
+    this.officialEstimate = false,
     this.insufficient = false,
     this.done = 0,
     this.total = 1,
@@ -922,6 +923,9 @@ class GenGenerateData with _GenValue {
 
   /// 这次要花的 Anlas；null = 正在算。Opus 免费时给 0。
   final int? cost;
+
+  /// 第三方中转连接使用官网规则预估。
+  final bool officialEstimate;
 
   /// 余额不够：价格角标变红。
   final bool insufficient;
@@ -941,6 +945,7 @@ class GenGenerateData with _GenValue {
     state,
     label,
     cost,
+    officialEstimate,
     insufficient,
     done,
     total,

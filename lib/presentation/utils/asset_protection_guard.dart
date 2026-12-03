@@ -5,6 +5,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/network/nai_api_endpoint_service.dart';
 import '../providers/cost_estimate_provider.dart';
 import '../providers/share_image_settings_provider.dart';
 import '../providers/subscription_provider.dart';
@@ -56,7 +57,11 @@ class AssetProtectionGuard {
       return false;
     }
     final container = ProviderScope.containerOf(context, listen: false);
-    if (container.exists(subscriptionNotifierProvider)) {
+    final isThirdParty = ref
+        .read(naiApiEndpointServiceProvider)
+        .current
+        .isThirdParty;
+    if (!isThirdParty && container.exists(subscriptionNotifierProvider)) {
       bool insufficient() {
         final balance = ref.read(subscriptionNotifierProvider).balance;
         return balance != null && balance < estimatedCost;
@@ -90,6 +95,7 @@ class AssetProtectionGuard {
       context,
       cost: estimatedCost,
       threshold: settings.highAnlasCostThreshold,
+      officialEstimate: isThirdParty,
     );
   }
 
