@@ -136,6 +136,7 @@ class StyleExploreBackend {
     String lineId,
     int count, {
     ui.ExploreEvolutionMode mode = ui.ExploreEvolutionMode.balanced,
+    String? parentSetId,
   }) async {
     final runner = ref.read(exploreRunRunnerProvider.notifier);
     await runner.ready;
@@ -144,10 +145,17 @@ class StyleExploreBackend {
     if (family == null || count < 1 || count > 100) {
       throw StateError(currentL10n.styleExplore_operationFailed);
     }
+    final resolvedSetId = (parentSetId == null || parentSetId.isEmpty)
+        ? family.activeParentSetId
+        : parentSetId;
+    final targetSet = current.parentSetById(resolvedSetId);
+    if (targetSet == null || targetSet.familyId != family.id) {
+      throw StateError(currentL10n.styleExplore_operationFailed);
+    }
     final started = await runner.startDeepRound(
       id,
       familyId: lineId,
-      parentSetId: family.activeParentSetId,
+      parentSetId: targetSet.id,
       count: count,
       mode: engine.ExploreEvolutionMode.values.byName(mode.name),
     );
@@ -165,6 +173,20 @@ class StyleExploreBackend {
       familyId: lineId,
       selectedCandidateIds: keys.toSet().toList(),
       retainedParentIds: retainedParentIds.toSet().toList(),
+    );
+  }
+
+  Future<domain.ExploreParentSet> promoteToCurrentGen(
+    String id,
+    String lineId,
+    List<String> keys, {
+    List<String> parentIds = const [],
+  }) {
+    return notifier.promoteToActiveSet(
+      id,
+      familyId: lineId,
+      candidateIds: keys.toSet().toList(),
+      parentIds: parentIds.toSet().toList(),
     );
   }
 
@@ -200,11 +222,13 @@ class StyleExploreBackend {
     String id,
     String lineId,
     String geneKey,
-    ui.ExploreGeneState next,
-  ) {
-    return notifier.setActiveSetGeneState(
+    ui.ExploreGeneState next, {
+    String? parentSetId,
+  }) {
+    return notifier.setParentSetGeneState(
       id,
       familyId: lineId,
+      parentSetId: parentSetId,
       geneKey: geneKey,
       pinned: next == ui.ExploreGeneState.pinned,
       excluded: next == ui.ExploreGeneState.excluded,

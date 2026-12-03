@@ -335,15 +335,20 @@ class ExploreParent {
 @immutable
 class ExploreGeneration {
   const ExploreGeneration({
+    this.id = '',
     required this.number,
     required this.parents,
     this.childKeys = const [],
     this.fromGeneration,
     this.picked = 0,
     this.retainedCount = 0,
+    this.crossGenCount = 0,
     this.pinnedGenes = const {},
     this.excludedGenes = const {},
   });
+
+  /// 对应的 `ExploreParentSet.id`（用于按代补抽子代与按代锁排基因）。
+  final String id;
 
   /// 第几代（1 起）。
   final int number;
@@ -360,6 +365,9 @@ class ExploreGeneration {
 
   /// 培育本代时一并保留的上一代老父本数。
   final int retainedCount;
+
+  /// 培育本代时从更早历史代（早于上一代）跨代引入的个体数。
+  final int crossGenCount;
 
   /// 锁定的基因基础键集合（下批子代必保留）。
   final Set<String> pinnedGenes;
@@ -688,6 +696,7 @@ class ExploreActions {
     required this.onSaveBlock,
     required this.onStartEvolution,
     required this.onBreed,
+    this.onPromoteToCurrentGen,
     required this.onGenerateChildren,
     this.onRemoveParent,
     this.onAddCustomParent,
@@ -753,7 +762,7 @@ class ExploreActions {
   final ValueChanged<ExploreBlockDraft> onSaveBlock;
   final ValueChanged<ExploreEvolutionPlan> onStartEvolution;
 
-  /// 用选中的子代（及可选保留的当前代父本）培育下一代（仅建新代，不自动生图）。
+  /// 用选中的子代（支持当前代与任意历史代单向汇入）及保留的精英父本培育下一代（仅建新代，不自动生图）。
   final void Function(
     String lineId,
     List<String> childKeys,
@@ -761,8 +770,21 @@ class ExploreActions {
   )
   onBreed;
 
-  /// 用当前代父本生成 N 张子代（`startDeepRound`）。
-  final void Function(String lineId, int count, ExploreEvolutionMode mode)
+  /// 将勾选的历史代子代或历史父本单向补入当前活跃代的父本列表。
+  final void Function(
+    String lineId,
+    List<String> childKeys,
+    List<String> parentIds,
+  )?
+  onPromoteToCurrentGen;
+
+  /// 用指定代（[generationId] 为空时默认当前代）的父本生成 N 张子代（`startDeepRound`）。
+  final void Function(
+    String lineId,
+    int count,
+    ExploreEvolutionMode mode, {
+    String? generationId,
+  })
   onGenerateChildren;
 
   /// 从当前代移除单个父本（至少留 1 个）。
@@ -774,8 +796,13 @@ class ExploreActions {
   /// 撤销刚建好且尚未生成任何子代的新一代，退回上一代。
   final ValueChanged<String>? onUndoGeneration;
 
-  /// 切换本代某个基因的锁定 / 排除 / 普通状态。
-  final void Function(String lineId, String geneKey, ExploreGeneState state)?
+  /// 切换指定代（[generationId] 为空时默认当前代）某个基因的锁定 / 排除 / 普通状态。
+  final void Function(
+    String lineId,
+    String geneKey,
+    ExploreGeneState state, {
+    String? generationId,
+  })?
   onSetGeneState;
 
   final void Function(String lineId, String name) onRenameLine;
@@ -826,7 +853,7 @@ class ExploreActions {
     onSaveBlock: (_) {},
     onStartEvolution: (_) {},
     onBreed: (_, _, _) {},
-    onGenerateChildren: (_, _, _) {},
+    onGenerateChildren: (_, _, _, {generationId}) {},
     onRenameLine: (_, _) {},
     onDeleteLine: (_) {},
     onOpenVariable: (_) {},

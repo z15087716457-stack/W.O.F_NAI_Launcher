@@ -20098,7 +20098,7 @@ abstract class AppLocalizations {
   /// No description provided for @explore_evoHelpBody.
   ///
   /// In en, this message translates to:
-  /// **'1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.'**
+  /// **'1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children or elite parents to breed the next generation; expand any earlier generation anytime to supplement more children or pull picks forward.'**
   String get explore_evoHelpBody;
 
   /// No description provided for @explore_select.
@@ -36335,6 +36335,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show all ({count})'**
   String codex_expandAllCount(int count);
+
+  /// No description provided for @explore_supplementChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate {count} more'**
+  String explore_supplementChildren(int count);
+
+  /// No description provided for @explore_promoteToCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to G{gen} parents'**
+  String explore_promoteToCurrent(int gen);
+
+  /// No description provided for @explore_pickedWithHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} picked ({history} earlier)'**
+  String explore_pickedWithHistory(int total, int history);
+
+  /// No description provided for @explore_genCrossAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} from earlier gens'**
+  String explore_genCrossAdded(int count);
+
+  /// No description provided for @explore_genParentsKids.
+  ///
+  /// In en, this message translates to:
+  /// **'{parents} parents → {children} offspring'**
+  String explore_genParentsKids(int parents, int children);
 }
 
 class _AppLocalizationsDelegate

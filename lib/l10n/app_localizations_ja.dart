@@ -11279,7 +11279,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get explore_evoHelpBody =>
-      '1. 気に入った候補を選んで進化ラインを作成し、第 1 世代の親にします。\n2. 「発散 / 均衡 / 収束」で探索と絞り込みを切り替え、左の遺伝子をクリックして固定・除外できます。\n3. 残したい子（残したい親も含む）をチェックして次世代を育成します。選ばれなかった個体は自然に淘汰されます。';
+      '1. お気に入りの候補を選んで進化ラインを開始すると、第 1 世代の親になります。\n2. 「発散 / バランス / 収束」で探索と絞り込みを切り替え、左欄の遺伝子クリックで固定・除外できます。\n3. 良い子や親にチェックして次世代を育成（未選択は淘汰）。過去世代もいつでも展開して追加生成や現在／次世代への引き上げができます。';
 
   @override
   String get explore_select => '複数選択';
@@ -20240,5 +20240,30 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String codex_expandAllCount(int count) {
     return 'すべて表示（$count）';
+  }
+
+  @override
+  String explore_supplementChildren(int count) {
+    return 'あと $count 枚追加';
+  }
+
+  @override
+  String explore_promoteToCurrent(int gen) {
+    return '第 $gen 世代の親に追加';
+  }
+
+  @override
+  String explore_pickedWithHistory(int total, int history) {
+    return '$total 件選択（過去世代 $history）';
+  }
+
+  @override
+  String explore_genCrossAdded(int count) {
+    return '過去世代から $count 件';
+  }
+
+  @override
+  String explore_genParentsKids(int parents, int children) {
+    return '親 $parents → 子 $children';
   }
 }

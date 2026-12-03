@@ -162,9 +162,10 @@ class _DetailInfoState extends State<_DetailInfo> {
     final currentLine = run.lines
         .where((e) => e.id == ctrl.lineId)
         .firstOrNull;
-    final isCurrentGenChild =
+    final isLineChild =
         ctrl.tab == ExploreTab.evolution &&
-        (currentLine?.current.childKeys.contains(x.key) ?? false);
+        (currentLine?.generations.any((g) => g.childKeys.contains(x.key)) ??
+            false);
     final pickedNext = ctrl.selectedSet.contains(x.key);
     final chrome = WindowChromeScope.activeOf(context);
 
@@ -249,7 +250,7 @@ class _DetailInfoState extends State<_DetailInfo> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (isCurrentGenChild) ...[
+                  if (isLineChild) ...[
                     ExploreActTile(
                       key: const Key('explore-detail-pick-next'),
                       glyph: UiGlyphs.check,

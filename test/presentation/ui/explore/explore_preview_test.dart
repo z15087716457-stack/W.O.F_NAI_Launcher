@@ -88,6 +88,19 @@ void main() {
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
     expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
+
+    // 展开第 1 代补抽 4 张子代，确认补抽落在第 1 代且不破坏第 2 代。
+    await t.ensureVisible(find.byKey(const Key('explore-gen-1')));
+    await tapKey(t, 'explore-gen-1');
+    await t.ensureVisible(find.byKey(const Key('explore-gen-1-generate')));
+    await tapKey(t, 'explore-gen-1-generate');
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 700));
+    }
+    await t.pumpAndSettle();
+    expect(sim.data.run!.progress, isNull);
+    expect(sim.data.run!.lines.last.generations.first.childKeys, hasLength(12));
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
     await t.pumpWidget(const SizedBox());
   });
 }

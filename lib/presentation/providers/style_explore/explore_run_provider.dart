@@ -984,19 +984,40 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     required String geneKey,
     required bool pinned,
     required bool excluded,
+  }) => setParentSetGeneState(
+    runId,
+    familyId: familyId,
+    geneKey: geneKey,
+    pinned: pinned,
+    excluded: excluded,
+  );
+
+  /// 原子切换进化线指定代（默认活跃代）单个基因的锁定/排除状态，支持历史代补抽前定向锁排。
+  Future<ExploreParentSet> setParentSetGeneState(
+    String runId, {
+    required String familyId,
+    String? parentSetId,
+    required String geneKey,
+    required bool pinned,
+    required bool excluded,
   }) {
-    String? activeId;
+    String? targetId;
     return _mutateRun(runId, (run) {
       final family = run.familyById(familyId);
       if (family == null) throw StateError('进化线不存在');
-      final active = run.parentSetById(family.activeParentSetId);
-      if (active == null) throw StateError('活跃父本集不存在');
-      activeId = active.id;
+      final resolvedId = (parentSetId == null || parentSetId.isEmpty)
+          ? family.activeParentSetId
+          : parentSetId;
+      final target = run.parentSetById(resolvedId);
+      if (target == null || target.familyId != family.id) {
+        throw StateError('目标父本集不存在');
+      }
+      targetId = target.id;
 
       final normalized = geneKey.trim().toLowerCase();
       if (normalized.isEmpty) return run;
-      final nextPinned = [...active.pinnedGenes]..remove(normalized);
-      final nextExcluded = [...active.excludedGenes]..remove(normalized);
+      final nextPinned = [...target.pinnedGenes]..remove(normalized);
+      final nextExcluded = [...target.excludedGenes]..remove(normalized);
       if (pinned) {
         nextPinned.add(normalized);
       } else if (excluded) {
@@ -1005,9 +1026,105 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
       return run.copyWith(
         parentSets: [
           for (final set in run.parentSets)
-            if (set.id == active.id)
+            if (set.id == target.id)
               set.copyWith(
                 pinnedGenes: nextPinned,
+                excludedGenes: nextExcluded,
+              )
+            else
+              set,
+        ],
+      );
+    }).then((run) => run.parentSetById(targetId!)!);
+  }
+
+  /// 将进化线中勾选的任意代子代或历史父本单向补入当前活跃代的父本列表（去重并自动解除新引入基因的排除态）。
+  Future<ExploreParentSet> promoteToActiveSet(
+    String runId, {
+    required String familyId,
+    List<String> candidateIds = const [],
+    List<String> parentIds = const [],
+  }) {
+    String? activeId;
+    return _mutateRun(runId, (run) {
+      final family = run.familyById(familyId);
+      if (family == null) throw StateError('进化线不存在');
+      final active = run.parentSetById(family.activeParentSetId);
+      if (active == null) throw StateError('活跃父本集不存在');
+      if (!exploreFamilyRoundsComplete(run, family)) {
+        throw StateError('进化线还有未完成的候选轮');
+      }
+      activeId = active.id;
+
+      final familySetIds = {
+        for (final set in run.parentSets)
+          if (set.familyId == family.id) set.id,
+      };
+      final familyRoundIds = {
+        for (final round in run.rounds)
+          if (round.parentSetId != null &&
+              familySetIds.contains(round.parentSetId))
+            round.id,
+      };
+      final familyParentsById = {
+        for (final set in run.parentSets)
+          if (set.familyId == family.id)
+            for (final parent in set.parents) parent.id: parent,
+      };
+
+      final seenStrings = {
+        for (final parent in active.parents) parent.artistString.trim(),
+      };
+      final added = <ExploreParent>[];
+      for (final cid in candidateIds) {
+        final candidate = run.candidateById(cid);
+        if (candidate == null || !familyRoundIds.contains(candidate.roundId)) {
+          throw StateError('只能从当前进化线候选堆引入父本');
+        }
+        if (candidate.generation.status !=
+            ExploreCandidateGenerationStatus.done) {
+          throw StateError('只能引入已生成的子代');
+        }
+        final text =
+            (candidate.lineage.mutatedText ?? exploreParentStringFor(candidate))
+                .trim();
+        if (text.isEmpty || !seenStrings.add(text)) continue;
+        added.add(
+          ExploreParent(
+            id: const Uuid().v4(),
+            sourceCandidateId: candidate.id,
+            artistString: text,
+          ),
+        );
+      }
+      for (final pid in parentIds) {
+        final parent = familyParentsById[pid];
+        if (parent == null) {
+          throw StateError('只能引入当前进化线的父本');
+        }
+        final text = parent.artistString.trim();
+        if (text.isEmpty || !seenStrings.add(text)) continue;
+        added.add(
+          ExploreParent(
+            id: const Uuid().v4(),
+            sourceCandidateId: parent.sourceCandidateId,
+            artistString: text,
+          ),
+        );
+      }
+      if (added.isEmpty) return run;
+
+      final addedKeys = _parentAtomBaseKeys(added);
+      final nextExcluded = [
+        for (final k in active.excludedGenes)
+          if (!addedKeys.contains(k)) k,
+      ];
+      return run.copyWith(
+        parentSets: [
+          for (final set in run.parentSets)
+            if (set.id == active.id)
+              set.copyWith(
+                parents: [...set.parents, ...added],
                 excludedGenes: nextExcluded,
               )
             else
@@ -1067,13 +1184,13 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     }).then((run) => run.parentSetById(restoredId!)!);
   }
 
-  /// 选择育种培育下一代：仅保留勾选的子代 + 可选保留的当前代父本，
-  /// 未勾选的个体自然淘汰（不再强制并入第 1 代全员回交）。
+  /// 选择育种培育下一代：仅保留勾选的子代（支持当前代与任意历史代单向跨代汇入）
+  /// + 可选保留的任意代精英父本，未勾选个体自然淘汰。
   ///
   /// 不变量（违反抛 [StateError]）：
-  /// - 活跃集的所有深度轮必须全部完成；
-  /// - 所选子代必须属于活跃父本集的深度轮且已生成完成；
-  /// - 可选保留的父本必须属于当前活跃父本集；
+  /// - 该进化线所有代的深度轮必须全部完成；
+  /// - 所选子代必须属于当前进化线的深度轮且已生成完成；
+  /// - 可选保留的父本必须属于当前进化线的某一代父本集；
   /// - 最终至少有一个有效父本串。
   Future<ExploreParentSet> createBranch(
     String runId, {
@@ -1091,19 +1208,25 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         throw StateError('活跃父本集不存在: ${family.activeParentSetId}');
       }
 
-      if (!exploreParentSetRoundsComplete(run, activeSet)) {
-        throw StateError('当前代还有未完成的候选轮');
+      if (!exploreFamilyRoundsComplete(run, family)) {
+        throw StateError('进化线还有未完成的候选轮');
       }
 
-      final activeRoundIds = {
+      final familySetIds = {
+        for (final set in run.parentSets)
+          if (set.familyId == family.id) set.id,
+      };
+      final familyRoundIds = {
         for (final round in run.rounds)
-          if (round.parentSetId == activeSet.id) round.id,
+          if (round.parentSetId != null &&
+              familySetIds.contains(round.parentSetId))
+            round.id,
       };
       final selected = <ExploreCandidate>[];
       for (final id in selectedCandidateIds) {
         final candidate = run.candidateById(id);
-        if (candidate == null || !activeRoundIds.contains(candidate.roundId)) {
-          throw StateError('只能从最新代候选堆建分支');
+        if (candidate == null || !familyRoundIds.contains(candidate.roundId)) {
+          throw StateError('只能从当前进化线候选堆建分支');
         }
         if (candidate.generation.status !=
             ExploreCandidateGenerationStatus.done) {
@@ -1112,14 +1235,16 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         selected.add(candidate);
       }
 
-      final activeParentsById = {
-        for (final parent in activeSet.parents) parent.id: parent,
+      final familyParentsById = {
+        for (final set in run.parentSets)
+          if (set.familyId == family.id)
+            for (final parent in set.parents) parent.id: parent,
       };
       final retained = <ExploreParent>[];
       for (final pid in retainedParentIds) {
-        final parent = activeParentsById[pid];
+        final parent = familyParentsById[pid];
         if (parent == null) {
-          throw StateError('只能保留当前代的父本');
+          throw StateError('只能保留当前进化线的父本');
         }
         retained.add(parent);
       }
@@ -1451,6 +1576,15 @@ bool exploreParentSetRoundsComplete(
         roundIds.contains(candidate.roundId) &&
         candidate.generation.status == ExploreCandidateGenerationStatus.pending,
   );
+}
+
+/// 整条进化线所有代的深度轮是否全部完成（跨代选育与父本补入前置条件）。
+bool exploreFamilyRoundsComplete(ExploreRun run, ExploreFamily family) {
+  for (final set in run.parentSets) {
+    if (set.familyId != family.id) continue;
+    if (!exploreParentSetRoundsComplete(run, set)) return false;
+  }
+  return true;
 }
 
 /// 谱系区一代的展示数据：父本集 + 该集深度轮 + 深度轮产出的候选堆。

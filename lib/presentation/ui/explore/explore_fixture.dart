@@ -397,12 +397,14 @@ abstract final class ExploreFixture {
           name: '柔光主线',
           generations: [
             ExploreGeneration(
+              id: 'l1-g1',
               number: 1,
               parents: g1,
               childKeys: g1Kids,
               picked: 4,
             ),
             ExploreGeneration(
+              id: 'l1-g2',
               number: 2,
               parents: g2,
               childKeys: g2Kids,
@@ -411,6 +413,7 @@ abstract final class ExploreFixture {
               retainedCount: 1,
             ),
             ExploreGeneration(
+              id: 'l1-g3',
               number: 3,
               parents: g3,
               childKeys: g3Kids,
@@ -426,12 +429,14 @@ abstract final class ExploreFixture {
           name: '冷色支线',
           generations: [
             ExploreGeneration(
+              id: 'l2-g1',
               number: 1,
               parents: cold1,
               childKeys: coldKids,
               picked: 2,
             ),
             ExploreGeneration(
+              id: 'l2-g2',
               number: 2,
               parents: cold2,
               fromGeneration: 1,

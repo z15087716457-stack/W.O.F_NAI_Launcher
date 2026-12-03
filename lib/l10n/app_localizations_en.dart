@@ -11618,7 +11618,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explore_evoHelpBody =>
-      '1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.';
+      '1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children or elite parents to breed the next generation; expand any earlier generation anytime to supplement more children or pull picks forward.';
 
   @override
   String get explore_select => 'Select';
@@ -20980,5 +20980,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String codex_expandAllCount(int count) {
     return 'Show all ($count)';
+  }
+
+  @override
+  String explore_supplementChildren(int count) {
+    return 'Generate $count more';
+  }
+
+  @override
+  String explore_promoteToCurrent(int gen) {
+    return 'Add to G$gen parents';
+  }
+
+  @override
+  String explore_pickedWithHistory(int total, int history) {
+    return '$total picked ($history earlier)';
+  }
+
+  @override
+  String explore_genCrossAdded(int count) {
+    return '$count from earlier gens';
+  }
+
+  @override
+  String explore_genParentsKids(int parents, int children) {
+    return '$parents parents → $children offspring';
   }
 }

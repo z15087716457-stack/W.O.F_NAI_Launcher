@@ -11307,7 +11307,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get explore_evoHelpBody =>
-      '1. 마음에 드는 후보를 골라 1세대 부모로 진화 라인을 시작합니다.\n2. \'발산 / 균형 / 수렴\'으로 탐색과 마무리를 전환하고, 왼쪽 유전자를 눌러 고정하거나 제외할 수 있습니다.\n3. 남길 자손(유지할 부모 포함)을 체크해 다음 세대를 육성하면 나머지는 자연 도태됩니다.';
+      '1. 마음에 드는 후보로 진화 라인을 시작하면 1세대 부모가 됩니다.\n2. \'발산 / 균형 / 수렴\'으로 탐색·수렴을 조절하고 왼쪽 유전자를 클릭해 고정하거나 제외하세요.\n3. 마음에 드는 자식이나 부모를 체크해 다음 세대를 육성하세요. 이전 세대도 언제든 펼쳐 추가 생성하거나 현재/다음 세대로 끌어올릴 수 있습니다.';
 
   @override
   String get explore_select => '여러 개 선택';
@@ -20313,5 +20313,30 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String codex_expandAllCount(int count) {
     return '전체 보기 ($count)';
+  }
+
+  @override
+  String explore_supplementChildren(int count) {
+    return '$count장 추가 생성';
+  }
+
+  @override
+  String explore_promoteToCurrent(int gen) {
+    return '$gen세대 부모에 추가';
+  }
+
+  @override
+  String explore_pickedWithHistory(int total, int history) {
+    return '$total개 선택(이전 세대 $history)';
+  }
+
+  @override
+  String explore_genCrossAdded(int count) {
+    return '이전 세대 $count개';
+  }
+
+  @override
+  String explore_genParentsKids(int parents, int children) {
+    return '부모 $parents → 자식 $children';
   }
 }

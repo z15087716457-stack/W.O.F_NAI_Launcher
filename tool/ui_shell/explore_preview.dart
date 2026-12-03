@@ -170,12 +170,14 @@ class ExplorePreviewSim extends ChangeNotifier {
     Set<String>? pinnedGenes,
     Set<String>? excludedGenes,
   }) => ExploreGeneration(
+    id: g.id,
     number: g.number,
     parents: parents ?? g.parents,
     childKeys: childKeys ?? g.childKeys,
     fromGeneration: g.fromGeneration,
     picked: g.picked,
     retainedCount: g.retainedCount,
+    crossGenCount: g.crossGenCount,
     pinnedGenes: pinnedGenes ?? g.pinnedGenes,
     excludedGenes: excludedGenes ?? g.excludedGenes,
   );
@@ -338,11 +340,16 @@ class ExplorePreviewSim extends ChangeNotifier {
     _startTicker();
   }
 
-  void _children(String lineId, int count) {
+  void _children(String lineId, int count, {String? generationId}) {
     final r = _run;
     if (r == null) return;
     final line = r.lines.firstWhere((l) => l.id == lineId);
-    final gen = line.current;
+    final gen = (generationId == null || generationId.isEmpty)
+        ? line.current
+        : line.generations
+              .where((g) => g.id == generationId)
+              .firstOrNull ??
+            line.current;
     final templates = [
       for (final p in gen.parents)
         if (p.candidateKey != null) ?r.candidate(p.candidateKey!),
@@ -375,14 +382,16 @@ class ExplorePreviewSim extends ChangeNotifier {
               ? _lineWith(
                   l,
                   generations: [
-                    ...l.generations.take(l.generations.length - 1),
-                    _genWith(
-                      gen,
-                      childKeys: [
-                        ...gen.childKeys,
-                        for (final c in fresh) c.key,
-                      ],
-                    ),
+                    for (final item in l.generations)
+                      item.number == gen.number
+                          ? _genWith(
+                              item,
+                              childKeys: [
+                                ...item.childKeys,
+                                for (final c in fresh) c.key,
+                              ],
+                            )
+                          : item,
                   ],
                 )
               : l,
@@ -390,6 +399,7 @@ class ExplorePreviewSim extends ChangeNotifier {
       progress: () => ExploreProgress(
         done: 0,
         total: count,
+        lineId: line.id,
         lineName: line.name,
         generation: gen.number,
       ),
@@ -650,6 +660,7 @@ class ExplorePreviewSim extends ChangeNotifier {
                 name: plan.newLineName ?? '进化线',
                 generations: [
                   ExploreGeneration(
+                    id: '$lineId-g1',
                     number: 1,
                     parents: parents,
                     picked: plan.candidateKeys.length,
@@ -666,13 +677,32 @@ class ExplorePreviewSim extends ChangeNotifier {
     onBreed: (lineId, keys, retainedIds) => _set(() {
       final r = _run!;
       final line = r.lines.firstWhere((l) => l.id == lineId);
-      final retained = {for (final p in line.current.parents) p.id: p};
+      final allParents = {
+        for (final g in line.generations)
+          for (final p in g.parents) p.id: p,
+      };
+      final currentChildSet = line.current.childKeys.toSet();
+      final currentParentIds = {for (final p in line.current.parents) p.id};
       final parents = [
         for (final k in keys)
           if (r.candidate(k) case final c?) _parentOf(c),
         for (final pid in retainedIds)
-          if (retained[pid] case final p?) p,
+          if (allParents[pid] case final p?)
+            ExploreParent(
+              id: 'p${_seq++}',
+              candidateKey: p.candidateKey,
+              image: p.image,
+              atoms: p.atoms,
+            ),
       ];
+      final pickedCurrent = keys.where(currentChildSet.contains).length;
+      final retainedCurrent = retainedIds
+          .where(currentParentIds.contains)
+          .length;
+      final crossCount =
+          (keys.length - pickedCurrent) +
+          (retainedIds.length - retainedCurrent);
+      final nextNumber = line.current.number + 1;
       _update(
         (r) => _with(
           r,
@@ -684,11 +714,13 @@ class ExplorePreviewSim extends ChangeNotifier {
                       generations: [
                         ...l.generations,
                         ExploreGeneration(
-                          number: line.current.number + 1,
+                          id: '$lineId-g$nextNumber',
+                          number: nextNumber,
                           parents: parents,
                           fromGeneration: line.current.number,
-                          picked: keys.length,
-                          retainedCount: retainedIds.length,
+                          picked: pickedCurrent,
+                          retainedCount: retainedCurrent,
+                          crossGenCount: crossCount,
                         ),
                       ],
                     )
@@ -696,11 +728,71 @@ class ExplorePreviewSim extends ChangeNotifier {
           ],
         ),
       );
-      log('培育第 ${line.current.number + 1} 代（${parents.length} 个父本）');
+      log('培育第 $nextNumber 代（${parents.length} 个父本）');
     }),
-    onGenerateChildren: (lineId, n, mode) => _set(() {
-      log('生成子代：$n 张（${mode.name}）');
-      _children(lineId, n);
+    onPromoteToCurrentGen: (lineId, keys, parentIds) => _set(() {
+      final r = _run!;
+      final line = r.lines.firstWhere((l) => l.id == lineId);
+      final allParents = {
+        for (final g in line.generations)
+          for (final p in g.parents) p.id: p,
+      };
+      final existingRaw = {
+        for (final p in line.current.parents)
+          p.atoms.map((a) => a.raw).join(', '),
+      };
+      final added = <ExploreParent>[];
+      for (final k in keys) {
+        final c = r.candidate(k);
+        if (c == null) continue;
+        final raw = c.atoms.map((a) => a.raw).join(', ');
+        if (existingRaw.add(raw)) added.add(_parentOf(c));
+      }
+      for (final pid in parentIds) {
+        final p = allParents[pid];
+        if (p == null) continue;
+        final raw = p.atoms.map((a) => a.raw).join(', ');
+        if (existingRaw.add(raw)) {
+          added.add(
+            ExploreParent(
+              id: 'p${_seq++}',
+              candidateKey: p.candidateKey,
+              image: p.image,
+              atoms: p.atoms,
+            ),
+          );
+        }
+      }
+      if (added.isEmpty) return;
+      _update(
+        (r) => _with(
+          r,
+          lines: [
+            for (final l in r.lines)
+              l.id == lineId
+                  ? _lineWith(
+                      l,
+                      generations: [
+                        ...l.generations.take(l.generations.length - 1),
+                        _genWith(
+                          l.current,
+                          parents: [...l.current.parents, ...added],
+                        ),
+                      ],
+                    )
+                  : l,
+          ],
+        ),
+      );
+      log('已向第 ${line.current.number} 代父本补入 ${added.length} 个');
+    }),
+    onGenerateChildren: (lineId, n, mode, {generationId}) => _set(() {
+      log(
+        generationId == null
+            ? '生成子代：$n 张（${mode.name}）'
+            : '补抽 $generationId 子代：$n 张（${mode.name}）',
+      );
+      _children(lineId, n, generationId: generationId);
     }),
     onRemoveParent: (lineId, parentId) => _set(() {
       _update(
@@ -773,7 +865,7 @@ class ExplorePreviewSim extends ChangeNotifier {
         ),
       );
     }),
-    onSetGeneState: (lineId, geneKey, st) => _set(() {
+    onSetGeneState: (lineId, geneKey, st, {generationId}) => _set(() {
       _update(
         (r) => _with(
           r,
@@ -783,20 +875,25 @@ class ExplorePreviewSim extends ChangeNotifier {
                   ? _lineWith(
                       l,
                       generations: [
-                        ...l.generations.take(l.generations.length - 1),
-                        _genWith(
-                          l.current,
-                          pinnedGenes: {
-                            ...l.current.pinnedGenes.where((k) => k != geneKey),
-                            if (st == ExploreGeneState.pinned) geneKey,
-                          },
-                          excludedGenes: {
-                            ...l.current.excludedGenes.where(
-                              (k) => k != geneKey,
-                            ),
-                            if (st == ExploreGeneState.excluded) geneKey,
-                          },
-                        ),
+                        for (final g in l.generations)
+                          ((generationId == null || generationId.isEmpty)
+                                  ? g.number == l.current.number
+                                  : g.id == generationId)
+                              ? _genWith(
+                                  g,
+                                  pinnedGenes: {
+                                    ...g.pinnedGenes.where((k) => k != geneKey),
+                                    if (st == ExploreGeneState.pinned) geneKey,
+                                  },
+                                  excludedGenes: {
+                                    ...g.excludedGenes.where(
+                                      (k) => k != geneKey,
+                                    ),
+                                    if (st == ExploreGeneState.excluded)
+                                      geneKey,
+                                  },
+                                )
+                              : g,
                       ],
                     )
                   : l,

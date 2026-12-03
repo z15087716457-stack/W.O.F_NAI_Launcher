@@ -69,10 +69,12 @@ abstract class ExploreController {
   void setSelecting(bool value);
   void toggleSelect(String key);
 
-  /// 进化页签当前代勾选保留到下一代的老父本 id 集合。
+  /// 进化页签勾选保留的精英父本 id 集合（支持当前代与任意历史代）。
   Set<String> get retainedParentIds;
   void toggleRetainParent(String parentId);
   void clearRetainedParents();
+  void removeSelected(Iterable<String> keys);
+  void removeRetainedParents(Iterable<String> parentIds);
 
   /// Shift + 单击：从上一次点的到这张整段勾上。
   void selectRange(String key);
@@ -347,11 +349,8 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     }
     _selected.removeWhere((k) => !_candidatesByKey.containsKey(k));
     _selectedSet.retainWhere(_candidatesByKey.containsKey);
-    final activeParentIds = {
-      for (final p in _activeLine?.current.parents ?? const <ExploreParent>[])
-        p.id,
-    };
-    _retainedParents.retainWhere(activeParentIds.contains);
+    final lineParentIds = _allLineParentIds;
+    _retainedParents.retainWhere(lineParentIds.contains);
     if (_tab == ExploreTab.evolution && _selected.isEmpty) {
       _selecting = false;
     }
@@ -437,6 +436,22 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   void clearRetainedParents() => setState(() => _retainedParents.clear());
 
   @override
+  void removeSelected(Iterable<String> keys) => setState(() {
+    final drop = keys.toSet();
+    if (drop.isEmpty) return;
+    _selected.removeWhere(drop.contains);
+    _selectedSet.removeWhere(drop.contains);
+    if (_tab == ExploreTab.evolution && _selected.isEmpty) {
+      _selecting = false;
+    }
+  });
+
+  @override
+  void removeRetainedParents(Iterable<String> parentIds) => setState(() {
+    _retainedParents.removeAll(parentIds);
+  });
+
+  @override
   void setSelecting(bool value) => setState(() {
     _selecting = value;
     if (!value) _clearSelection();
@@ -459,7 +474,15 @@ class _StyleExplorePageState extends State<StyleExplorePage>
 
   @override
   void selectRange(String key) {
-    final list = _tab == ExploreTab.candidates ? visibleKeys : _kidKeys;
+    final List<String> list;
+    if (_tab == ExploreTab.candidates) {
+      list = visibleKeys;
+    } else {
+      final gen = _activeLine?.generations
+          .where((g) => g.childKeys.contains(key))
+          .firstOrNull;
+      list = gen?.childKeys ?? _kidKeys;
+    }
     final from = list.indexOf(_anchor ?? _focus ?? key);
     final to = list.indexOf(key);
     if (from < 0 || to < 0) return toggleSelect(key);
@@ -560,6 +583,16 @@ class _StyleExplorePageState extends State<StyleExplorePage>
       _run?.lines.where((l) => l.id == lineId).firstOrNull;
 
   List<String> get _kidKeys => _activeLine?.current.childKeys ?? const [];
+
+  Set<String> get _allLineKidKeys => {
+    for (final g in _activeLine?.generations ?? const <ExploreGeneration>[])
+      ...g.childKeys,
+  };
+
+  Set<String> get _allLineParentIds => {
+    for (final g in _activeLine?.generations ?? const <ExploreGeneration>[])
+      for (final p in g.parents) p.id,
+  };
 
   @override
   List<String> get visibleKeys {
@@ -796,7 +829,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         closeDrawer();
         return KeyEventResult.handled;
       }
-      if (_selecting) {
+      if (_selecting || _retainedParents.isNotEmpty) {
         setSelecting(false);
         return KeyEventResult.handled;
       }
@@ -828,16 +861,19 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         openDetail(f);
         return KeyEventResult.handled;
       }
-      if (f != null && k == LogicalKeyboardKey.space && _isDone(f)) {
+      if (f != null &&
+          k == LogicalKeyboardKey.space &&
+          _isDone(f) &&
+          (_tab == ExploreTab.candidates || _allLineKidKeys.contains(f))) {
         toggleSelect(f);
         return KeyEventResult.handled;
       }
     } else if (k == LogicalKeyboardKey.space && !ctrl) {
-      // 大图模式按 Space：当前代子代一键选入/取消下一代，候选页也可直接勾选。
+      // 大图模式按 Space：当前进化线任意代子代一键选入/取消育种池，候选页也可直接勾选。
       final cur = _detailKey;
       if (cur != null &&
           _isDone(cur) &&
-          (_tab == ExploreTab.candidates || _kidKeys.contains(cur))) {
+          (_tab == ExploreTab.candidates || _allLineKidKeys.contains(cur))) {
         toggleSelect(cur);
         return KeyEventResult.handled;
       }

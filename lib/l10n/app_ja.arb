@@ -6483,7 +6483,7 @@
   "explore_newLine": "新しい進化ライン",
   "explore_deleteLine": "進化ラインを削除",
   "explore_evoHelp": "使い方",
-  "explore_evoHelpBody": "1. 気に入った候補を選んで進化ラインを作成し、第 1 世代の親にします。\n2. 「発散 / 均衡 / 収束」で探索と絞り込みを切り替え、左の遺伝子をクリックして固定・除外できます。\n3. 残したい子（残したい親も含む）をチェックして次世代を育成します。選ばれなかった個体は自然に淘汰されます。",
+  "explore_evoHelpBody": "1. お気に入りの候補を選んで進化ラインを開始すると、第 1 世代の親になります。\n2. 「発散 / バランス / 収束」で探索と絞り込みを切り替え、左欄の遺伝子クリックで固定・除外できます。\n3. 良い子や親にチェックして次世代を育成（未選択は淘汰）。過去世代もいつでも展開して追加生成や現在／次世代への引き上げができます。",
   "explore_select": "複数選択",
   "explore_selectAll": "すべて選択",
   "explore_selectDone": "完了",
@@ -11436,6 +11436,52 @@
   "@codex_expandAllCount": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_supplementChildren": "あと {count} 枚追加",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "第 {gen} 世代の親に追加",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "{total} 件選択（過去世代 {history}）",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "過去世代から {count} 件",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "親 {parents} → 子 {children}",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
         "type": "int"
       }
     }

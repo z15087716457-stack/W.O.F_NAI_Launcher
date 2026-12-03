@@ -6483,7 +6483,7 @@
   "explore_newLine": "새 진화 라인",
   "explore_deleteLine": "진화 라인 삭제",
   "explore_evoHelp": "사용법",
-  "explore_evoHelpBody": "1. 마음에 드는 후보를 골라 1세대 부모로 진화 라인을 시작합니다.\n2. '발산 / 균형 / 수렴'으로 탐색과 마무리를 전환하고, 왼쪽 유전자를 눌러 고정하거나 제외할 수 있습니다.\n3. 남길 자손(유지할 부모 포함)을 체크해 다음 세대를 육성하면 나머지는 자연 도태됩니다.",
+  "explore_evoHelpBody": "1. 마음에 드는 후보로 진화 라인을 시작하면 1세대 부모가 됩니다.\n2. '발산 / 균형 / 수렴'으로 탐색·수렴을 조절하고 왼쪽 유전자를 클릭해 고정하거나 제외하세요.\n3. 마음에 드는 자식이나 부모를 체크해 다음 세대를 육성하세요. 이전 세대도 언제든 펼쳐 추가 생성하거나 현재/다음 세대로 끌어올릴 수 있습니다.",
   "explore_select": "여러 개 선택",
   "explore_selectAll": "모두 선택",
   "explore_selectDone": "완료",
@@ -11436,6 +11436,52 @@
   "@codex_expandAllCount": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_supplementChildren": "{count}장 추가 생성",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "{gen}세대 부모에 추가",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "{total}개 선택(이전 세대 {history})",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "이전 세대 {count}개",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "부모 {parents} → 자식 {children}",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
         "type": "int"
       }
     }

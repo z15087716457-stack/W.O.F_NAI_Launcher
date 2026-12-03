@@ -6433,7 +6433,7 @@
   "explore_newLine": "New line",
   "explore_deleteLine": "Delete line",
   "explore_evoHelp": "How it works",
-  "explore_evoHelpBody": "1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.",
+  "explore_evoHelpBody": "1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children or elite parents to breed the next generation; expand any earlier generation anytime to supplement more children or pull picks forward.",
   "explore_select": "Select",
   "explore_selectAll": "Select all",
   "explore_selectDone": "Done",
@@ -11440,6 +11440,52 @@
   "@codex_expandAllCount": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_supplementChildren": "Generate {count} more",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "Add to G{gen} parents",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "{total} picked ({history} earlier)",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "{count} from earlier gens",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "{parents} parents → {children} offspring",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
         "type": "int"
       }
     }

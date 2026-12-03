@@ -376,31 +376,42 @@ ui.ExploreRunView styleExploreRunView(
                         : {for (final c in prev.pile) c.id};
                     final prevParentStrings = prev == null
                         ? const <String>{}
-                        : {for (final p in prev.parentSet.parents) p.artistString};
-                    final pickedCount = generation.parentSet.generation == 1
-                        ? generation.parentSet.parents
-                              .where((p) => p.sourceCandidateId != null)
-                              .length
-                        : generation.parentSet.parents
-                              .where(
-                                (p) =>
-                                    p.sourceCandidateId != null &&
-                                    prevChildIds.contains(p.sourceCandidateId),
-                              )
-                              .length;
-                    final retainedCount = prev == null
-                        ? 0
-                        : generation.parentSet.parents
-                              .where(
-                                (p) =>
-                                    (p.sourceCandidateId == null ||
-                                        !prevChildIds.contains(
-                                          p.sourceCandidateId,
-                                        )) &&
-                                    prevParentStrings.contains(p.artistString),
-                              )
-                              .length;
+                        : {
+                            for (final p in prev.parentSet.parents)
+                              p.artistString,
+                          };
+                    final earlierChildIds = <String>{
+                      for (var j = 0; j < i - 1; j++)
+                        for (final c in gens[j].pile) c.id,
+                    };
+                    final earlierParentStrings = <String>{
+                      for (var j = 0; j < i - 1; j++)
+                        for (final p in gens[j].parentSet.parents)
+                          p.artistString,
+                    };
+                    var pickedCount = 0;
+                    var retainedCount = 0;
+                    var crossGenCount = 0;
+                    if (generation.parentSet.generation == 1) {
+                      pickedCount = generation.parentSet.parents
+                          .where((p) => p.sourceCandidateId != null)
+                          .length;
+                    } else {
+                      for (final p in generation.parentSet.parents) {
+                        final src = p.sourceCandidateId;
+                        if (src != null && prevChildIds.contains(src)) {
+                          pickedCount++;
+                        } else if (prevParentStrings.contains(p.artistString)) {
+                          retainedCount++;
+                        } else if ((src != null &&
+                                earlierChildIds.contains(src)) ||
+                            earlierParentStrings.contains(p.artistString)) {
+                          crossGenCount++;
+                        }
+                      }
+                    }
                     return ui.ExploreGeneration(
+                      id: generation.parentSet.id,
                       number: generation.parentSet.generation,
                       parents: [
                         for (final parent in generation.parentSet.parents)
@@ -436,6 +447,7 @@ ui.ExploreRunView styleExploreRunView(
                           : generation.parentSet.generation - 1,
                       picked: pickedCount,
                       retainedCount: retainedCount,
+                      crossGenCount: crossGenCount,
                       pinnedGenes: generation.parentSet.pinnedGenes.toSet(),
                       excludedGenes: generation.parentSet.excludedGenes.toSet(),
                     );

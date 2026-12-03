@@ -18,12 +18,14 @@ void main() {
   Future<void> pump(
     WidgetTester t, {
     ExploreViewData? data,
+    String locale = 'zh',
     double window = 1600,
     double height = 1000,
   }) => pumpExplore(
     t,
     data: data ?? ExploreFixture.view(),
     actions: rec.actions,
+    locale: locale,
     window: window,
     height: height,
   );
@@ -382,13 +384,16 @@ void main() {
       expect(rec.calls.last, 'breed:l1:k3-4');
     });
 
-    testWidgets('历史代默认折叠，点开只读', (t) async {
+    testWidgets('历史代默认折叠，点开父本只读但可勾选与补抽', (t) async {
       await pump(t);
       await tapKey(t, 'explore-tab-evolution');
       expect(find.byKey(const Key('explore-kid-k1-1')), findsNothing);
       await tapKey(t, 'explore-gen-1');
       expect(find.byKey(const Key('explore-kid-k1-1')), findsOneWidget);
-      expect(find.byKey(const Key('explore-kid-check-k1-1')), findsNothing);
+      expect(find.byKey(const Key('explore-kid-check-k1-1')), findsOneWidget);
+      expect(find.byKey(const Key('explore-gen-1-generate')), findsOneWidget);
+      await hoverOver(t, find.byKey(const Key('explore-parent-p1-1')));
+      expect(find.byKey(const Key('explore-parent-remove-p1-1')), findsNothing);
     });
 
     testWidgets('开始进化：去掉一个父本、加自定义串、切模式、创建并生成', (t) async {
@@ -780,6 +785,24 @@ void main() {
       expect(find.byKey(const Key('explore-evo-clear-picked')), findsOneWidget);
       await tapKey(t, 'explore-evo-clear-picked');
       expect(find.byKey(const Key('explore-evo-clear-picked')), findsNothing);
+      // 窄窗英文下展开历史代并跨代勾选，验证补抽控制条与跨代补入条均无溢出。
+      await pump(
+        t,
+        data: ExploreFixture.view(cardSize: ExploreCardSize.small),
+        locale: 'en',
+        window: 960,
+        height: 760,
+      );
+      await tapKey(t, 'explore-tab-evolution');
+      await t.ensureVisible(find.byKey(const Key('explore-gen-2')));
+      await t.pumpAndSettle();
+      await tapKey(t, 'explore-gen-2');
+      await t.drag(find.byKey(const Key('explore-evo')), const Offset(0, -500));
+      await t.pumpAndSettle();
+      await tapKey(t, 'explore-kid-check-k2-1');
+      await t.drag(find.byKey(const Key('explore-evo')), const Offset(0, 900));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('explore-promote-current')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 
@@ -848,6 +871,81 @@ void main() {
       );
       await tapKey(t, 'explore-parent-remove-p-custom');
       expect(rec.calls.last, 'removeParent:l1:p-custom');
+    });
+
+    testWidgets('历史代打通：补抽子代、独立基因锁排、折叠亮标、一键补入当前代与跨代合育及大图 Space', (t) async {
+      await pump(t);
+      await tapKey(t, 'explore-tab-evolution');
+      final evoScrollable = find.descendant(
+        of: find.byKey(const Key('explore-evo')),
+        matching: find.byType(Scrollable),
+      );
+      await t.scrollUntilVisible(
+        find.byKey(const Key('explore-gen-2')),
+        240,
+        scrollable: evoScrollable,
+      );
+      await tapKey(t, 'explore-gen-2');
+
+      // 历史代父本只读但可勾选，且可调基因锁排与补抽子代。
+      expect(find.byKey(const Key('explore-gen-2-gene-pool')), findsOneWidget);
+      await t.ensureVisible(find.byKey(const Key('explore-gen-2-mode-explore')));
+      await tapKey(t, 'explore-gen-2-mode-explore');
+      await tapKey(t, 'explore-gen-2-count-up');
+      await tapKey(t, 'explore-gen-2-generate');
+      expect(rec.calls.last, 'children:l1:l1-g2:5:explore');
+
+      final firstGen2Gene = find
+          .descendant(
+            of: find.byKey(const Key('explore-gen-2-gene-pool')),
+            matching: find.byType(Tooltip),
+          )
+          .first;
+      await t.ensureVisible(firstGen2Gene);
+      await t.tap(firstGen2Gene);
+      await t.pumpAndSettle();
+      expect(rec.calls.last, startsWith('gene:l1:l1-g2:'));
+
+      // 勾选第 2 代的 1 张子代与 1 位历史父本，折叠第 2 代后折叠行亮「已选 2」紫标。
+      await t.ensureVisible(find.byKey(const Key('explore-parent-retain-p2-1')));
+      await tapKey(t, 'explore-parent-retain-p2-1');
+      await t.ensureVisible(find.byKey(const Key('explore-kid-check-k2-1')));
+      await tapKey(t, 'explore-kid-check-k2-1');
+      await t.ensureVisible(find.byKey(const Key('explore-gen-2')));
+      await tapKey(t, 'explore-gen-2');
+      expect(find.byKey(const Key('explore-gen-2-picked')), findsOneWidget);
+
+      // 回到第 3 代：看到「加入第 3 代父本」，再勾 1 张第 3 代子代后可跨代合育第 4 代。
+      await t.scrollUntilVisible(
+        find.byKey(const Key('explore-promote-current')),
+        -240,
+        scrollable: evoScrollable,
+      );
+      expect(find.byKey(const Key('explore-promote-current')), findsOneWidget);
+      await t.ensureVisible(find.byKey(const Key('explore-kid-check-k3-1')));
+      await tapKey(t, 'explore-kid-check-k3-1');
+      await t.ensureVisible(find.byKey(const Key('explore-breed')));
+      await tapKey(t, 'explore-breed');
+      expect(rec.calls.last, 'breed:l1:k2-1,k3-1|p2-1');
+
+      // 再次展开第 2 代，测试历史代内一键「加入第 3 代父本」与大图 Space 勾选。
+      await t.scrollUntilVisible(
+        find.byKey(const Key('explore-gen-2')),
+        240,
+        scrollable: evoScrollable,
+      );
+      await tapKey(t, 'explore-gen-2');
+      await t.ensureVisible(find.byKey(const Key('explore-kid-k2-1')));
+      await tapKey(t, 'explore-kid-k2-1');
+      await key(t, LogicalKeyboardKey.enter);
+      expect(find.byKey(const Key('explore-detail')), findsOneWidget);
+      expect(find.byKey(const Key('explore-detail-pick-next')), findsOneWidget);
+      await key(t, LogicalKeyboardKey.space);
+      await key(t, LogicalKeyboardKey.escape);
+      await t.ensureVisible(find.byKey(const Key('explore-gen-2-promote')));
+      await tapKey(t, 'explore-gen-2-promote');
+      expect(rec.calls.last, 'promote:l1:k2-1');
+      expect(t.takeException(), isNull);
     });
   });
 }

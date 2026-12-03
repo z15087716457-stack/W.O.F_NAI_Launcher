@@ -6483,7 +6483,7 @@
   "explore_newLine": "新进化线",
   "explore_deleteLine": "删除进化线",
   "explore_evoHelp": "怎么用",
-  "explore_evoHelpBody": "1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；在左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代（也可顺手勾上想留的老父本）培育下一代，未选中的自然淘汰。",
+  "explore_evoHelpBody": "1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代或老父本培育下一代，未选的自然淘汰；随时可展开任意历史代补抽子代，或跨代选回当前代／下一代。",
   "explore_select": "多选",
   "explore_selectAll": "全选",
   "explore_selectDone": "完成",
@@ -11436,6 +11436,52 @@
   "@codex_expandAllCount": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_supplementChildren": "补抽 {count} 张",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "加入第 {gen} 代父本",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "已选 {total}（含历史代 {history}）",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "跨代引入 {count} 个",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "{parents} 个父本 → {children} 张子代",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
         "type": "int"
       }
     }

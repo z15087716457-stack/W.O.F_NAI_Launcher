@@ -174,14 +174,18 @@ class _Image extends StatelessWidget {
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
     final x = candidate;
-    final list = ctrl.tab == ExploreTab.candidates
-        ? ctrl.visibleKeys
-        : scope.data.run!.lines
-                  .where((e) => e.id == ctrl.lineId)
-                  .firstOrNull
-                  ?.current
-                  .childKeys ??
-              const <String>[];
+    final List<String> list;
+    if (ctrl.tab == ExploreTab.candidates) {
+      list = ctrl.visibleKeys;
+    } else {
+      final line = scope.data.run!.lines
+          .where((e) => e.id == ctrl.lineId)
+          .firstOrNull;
+      final owningGen = line?.generations
+          .where((g) => g.childKeys.contains(x.key))
+          .firstOrNull;
+      list = owningGen?.childKeys ?? line?.current.childKeys ?? const <String>[];
+    }
     final i = list.indexOf(x.key);
     Widget btn(String glyph, String tip, VoidCallback? onTap, String key) =>
         Tooltip(
@@ -395,9 +399,10 @@ class _SingleState extends State<_Single> {
     final currentLine = scope.data.run?.lines
         .where((e) => e.id == ctrl.lineId)
         .firstOrNull;
-    final isCurrentGenChild =
+    final isLineChild =
         ctrl.tab == ExploreTab.evolution &&
-        (currentLine?.current.childKeys.contains(x.key) ?? false);
+        (currentLine?.generations.any((g) => g.childKeys.contains(x.key)) ??
+            false);
     final pickedNext = ctrl.selectedSet.contains(x.key);
 
     final acts = [
@@ -410,7 +415,7 @@ class _SingleState extends State<_Single> {
         keyLabel: 'F',
         onTap: () => a.onSetFavorite([x.key], !x.favorite),
       ),
-      if (isCurrentGenChild)
+      if (isLineChild)
         ExploreActTile(
           key: const Key('explore-act-pick-next'),
           glyph: UiGlyphs.check,

@@ -1100,6 +1100,53 @@ void main() {
         runner.calls.last,
         'children:first:${family.id}:${parentSet.id}:1:refine',
       );
+      // 培育第 2 代后，仍可对历史第 1 代改基因、补抽子代，并把历史父本补入第 2 代。
+      final gen1ParentId = storage.runs['first']!
+          .parentSetById(parentSet.id)!
+          .parents
+          .first
+          .id;
+      final gen1SecondParentId = storage.runs['first']!
+          .parentSetById(parentSet.id)!
+          .parents
+          .last
+          .id;
+      actions(tester).onBreed(family.id, const [], [gen1ParentId]);
+      await tester.pumpAndSettle();
+      final gen2Id = storage.runs['first']!.families.single.activeParentSetId;
+      expect(gen2Id, isNot(parentSet.id));
+      actions(tester).onSetGeneState!(
+        family.id,
+        'artist:z',
+        ExploreGeneState.excluded,
+        generationId: parentSet.id,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        storage.runs['first']!.parentSetById(parentSet.id)!.excludedGenes,
+        ['artist:z'],
+      );
+      actions(tester).onGenerateChildren(
+        family.id,
+        3,
+        ExploreEvolutionMode.explore,
+        generationId: parentSet.id,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        runner.calls.last,
+        'children:first:${family.id}:${parentSet.id}:3:explore',
+      );
+      actions(tester).onPromoteToCurrentGen!(
+        family.id,
+        const [],
+        [gen1SecondParentId],
+      );
+      await tester.pumpAndSettle();
+      expect(
+        storage.runs['first']!.parentSetById(gen2Id)!.parents,
+        hasLength(2),
+      );
       actions(tester).onRenameLine(family.id, 'New line');
       await tester.pumpAndSettle();
       expect(storage.runs['first']!.families.single.name, 'New line');

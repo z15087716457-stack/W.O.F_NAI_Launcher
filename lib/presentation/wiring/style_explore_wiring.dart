@@ -158,6 +158,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
     String lineId,
     int count, {
     ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
+    String? generationId,
   }) async {
     if (_generating) return;
     final backend = ref.read(styleExploreBackendProvider);
@@ -169,9 +170,12 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final original = await backend.run(id);
       if (!mounted) return;
       final family = original.familyById(lineId);
-      final parentSet = family == null
+      final targetSetId = (generationId == null || generationId.isEmpty)
+          ? family?.activeParentSetId
+          : generationId;
+      final parentSet = targetSetId == null
           ? null
-          : original.parentSetById(family.activeParentSetId);
+          : original.parentSetById(targetSetId);
       final effectiveCount = count.clamp(1, 100);
       final cost = ref.read(styleExploreCostForCountProvider(effectiveCount));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
@@ -183,12 +187,18 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final latest = await backend.run(id);
       if (!valid() ||
           latest.familyById(lineId) != family ||
-          (family != null &&
-              latest.parentSetById(family.activeParentSetId) != parentSet) ||
+          (targetSetId != null &&
+              latest.parentSetById(targetSetId) != parentSet) ||
           ref.read(styleExploreCostForCountProvider(effectiveCount)) != cost) {
         throw StateError(l10n.bridge_conflict);
       }
-      await backend.generateChildren(id, lineId, effectiveCount, mode: mode);
+      await backend.generateChildren(
+        id,
+        lineId,
+        effectiveCount,
+        mode: mode,
+        parentSetId: targetSetId,
+      );
     } finally {
       _generating = false;
     }
@@ -534,16 +544,38 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           retainedParentIds: retainedParentIds,
         ),
       ),
-      onGenerateChildren: (line, count, mode) =>
-          withRun((id) => _children(id, line, count, mode: mode)),
+      onPromoteToCurrentGen: (line, keys, parentIds) => withRun(
+        (id) => backend.promoteToCurrentGen(
+          id,
+          line,
+          keys,
+          parentIds: parentIds,
+        ),
+      ),
+      onGenerateChildren: (line, count, mode, {generationId}) => withRun(
+        (id) => _children(
+          id,
+          line,
+          count,
+          mode: mode,
+          generationId: generationId,
+        ),
+      ),
       onRemoveParent: (line, parentId) =>
           withRun((id) => backend.removeParent(id, line, parentId)),
       onAddCustomParent: (line, text) =>
           withRun((id) => backend.addCustomParent(id, line, text)),
       onUndoGeneration: (line) =>
           withRun((id) => backend.undoGeneration(id, line)),
-      onSetGeneState: (line, geneKey, state) =>
-          withRun((id) => backend.setGeneState(id, line, geneKey, state)),
+      onSetGeneState: (line, geneKey, state, {generationId}) => withRun(
+        (id) => backend.setGeneState(
+          id,
+          line,
+          geneKey,
+          state,
+          parentSetId: generationId,
+        ),
+      ),
       onRenameLine: (line, name) => withRun((id) async {
         await backend.notifier.renameFamily(id, line, name);
       }),

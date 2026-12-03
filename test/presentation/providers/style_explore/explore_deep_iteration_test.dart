@@ -584,7 +584,7 @@ void main() {
       expect(newSet.parents.first.sourceCandidateId, 'c-1');
     });
 
-    test('不变量：只能从最新代选', () async {
+    test('不变量：拒绝进化线之外的候选，但支持同进化线跨代子代与历史父本混编', () async {
       final c = container();
       final run = await seedFamilyRun(c);
       final notifier = c.read(exploreRunListNotifierProvider.notifier);
@@ -599,10 +599,53 @@ void main() {
           isA<StateError>().having(
             (e) => e.message,
             'message',
-            contains('只能从最新代'),
+            contains('当前进化线'),
           ),
         ),
       );
+
+      // 先建第 2 代并模拟第 2 代已产出子代 c-21，再从第 1 代子代 c-3 + 第 1 代父本 rp-2 + 第 2 代子代 c-21 跨代培育第 3 代。
+      final gen2 = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-1'],
+      );
+      await notifier.transform(run.id, (current) {
+        final dr2 = ExploreRound(
+          id: 'dr-2',
+          number: current.rounds.length + 1,
+          phase: ExploreRoundPhase.deep,
+          status: ExploreRoundStatus.generated,
+          createdAt: DateTime.utc(2026, 9, 2),
+          targetCount: 1,
+          candidateIds: const ['c-21'],
+          familyId: 'fam-1',
+          parentSetId: gen2.id,
+          generation: 3,
+        );
+        return current.copyWith(
+          rounds: [...current.rounds, dr2],
+          candidates: [
+            ...current.candidates,
+            doneCandidate('c-21', 'dr-2', mutatedText: 'mut:g2'),
+          ],
+        );
+      });
+
+      final gen3 = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-21', 'c-3'],
+        retainedParentIds: const ['rp-2'],
+      );
+      expect(gen3.generation, 3);
+      expect(gen3.parents.map((p) => p.artistString), [
+        'mut:g2',
+        'mut:c',
+        'root:b',
+      ]);
+      expect(gen3.parents[1].sourceCandidateId, 'c-3');
+      expect(gen3.parents[2].sourceCandidateId, isNull);
     });
 
     test('不变量：当前代轮次全完成', () async {
@@ -753,6 +796,60 @@ void main() {
       final active = after.parentSetById('ps-1')!;
       expect(active.pinnedGenes, ['root:a']);
       expect(active.excludedGenes, ['root:b']);
+    });
+
+    test('setParentSetGeneState 支持独立修改历史代基因锁排且不影响活跃代', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final notifier = c.read(exploreRunListNotifierProvider.notifier);
+      final gen2 = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-1'],
+      );
+      final updatedHist = await notifier.setParentSetGeneState(
+        run.id,
+        familyId: 'fam-1',
+        parentSetId: 'ps-1',
+        geneKey: 'root:b',
+        pinned: false,
+        excluded: true,
+      );
+      expect(updatedHist.id, 'ps-1');
+      expect(updatedHist.excludedGenes, ['root:b']);
+      final latest = await reload(c, run.id);
+      expect(latest.parentSetById(gen2.id)!.excludedGenes, isEmpty);
+    });
+
+    test('promoteToActiveSet 支持单向将历史子代和历史父本补入当前代并自动解除排除', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final notifier = c.read(exploreRunListNotifierProvider.notifier);
+      final gen2 = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-1'],
+      );
+      await notifier.setActiveSetGeneState(
+        run.id,
+        familyId: 'fam-1',
+        geneKey: 'mut:c',
+        pinned: false,
+        excluded: true,
+      );
+      final promoted = await notifier.promoteToActiveSet(
+        run.id,
+        familyId: 'fam-1',
+        candidateIds: const ['c-3'],
+        parentIds: const ['rp-2'],
+      );
+      expect(promoted.id, gen2.id);
+      expect(promoted.parents.map((p) => p.artistString), [
+        'mut:a',
+        'mut:c',
+        'root:b',
+      ]);
+      expect(promoted.excludedGenes, isEmpty);
     });
   });
 

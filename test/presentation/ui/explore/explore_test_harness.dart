@@ -140,12 +140,24 @@ class RecordingExploreActions {
           ? 'breed:$line:${k.join(',')}'
           : 'breed:$line:${k.join(',')}|${retained.join(',')}',
     ),
-    onGenerateChildren: (line, n, mode) =>
-        _c('children:$line:$n:${mode.name}'),
+    onPromoteToCurrentGen: (line, k, parents) => _c(
+      parents.isEmpty
+          ? 'promote:$line:${k.join(',')}'
+          : 'promote:$line:${k.join(',')}|${parents.join(',')}',
+    ),
+    onGenerateChildren: (line, n, mode, {generationId}) => _c(
+      generationId == null
+          ? 'children:$line:$n:${mode.name}'
+          : 'children:$line:$generationId:$n:${mode.name}',
+    ),
     onRemoveParent: (line, pid) => _c('removeParent:$line:$pid'),
     onAddCustomParent: (line, text) => _c('addParent:$line:$text'),
     onUndoGeneration: (line) => _c('undoGen:$line'),
-    onSetGeneState: (line, key, st) => _c('gene:$line:$key:${st.name}'),
+    onSetGeneState: (line, key, st, {generationId}) => _c(
+      generationId == null
+          ? 'gene:$line:$key:${st.name}'
+          : 'gene:$line:$generationId:$key:${st.name}',
+    ),
     onRenameLine: (id, n) => _c('renameLine:$id:$n'),
     onDeleteLine: (id) => _c('deleteLine:$id'),
     onOpenVariable: (i) => _c('variable:$i'),

@@ -449,4 +449,125 @@ void main() {
       );
     },
   );
+
+  test(
+    'evolution generations map parentSet ids and distinguish cross-gen additions',
+    () {
+      final now = DateTime(2026, 10, 26, 18, 0);
+      final base = runFixture();
+      final run = base.copyWith(
+        candidates: [
+          ...base.candidates,
+          const domain.ExploreCandidate(
+            id: 'c-g1',
+            roundId: 'dr-1',
+            number: 3,
+            generation: domain.ExploreCandidateGeneration(
+              status: domain.ExploreCandidateGenerationStatus.done,
+            ),
+            lineage: domain.ExploreLineage(
+              operation: domain.ExploreLineageOperation.mutation,
+              generation: 2,
+              mutatedText: 'artist:g1kid',
+            ),
+          ),
+          const domain.ExploreCandidate(
+            id: 'c-g2',
+            roundId: 'dr-2',
+            number: 4,
+            generation: domain.ExploreCandidateGeneration(
+              status: domain.ExploreCandidateGenerationStatus.done,
+            ),
+            lineage: domain.ExploreLineage(
+              operation: domain.ExploreLineageOperation.mutation,
+              generation: 3,
+              mutatedText: 'artist:g2kid',
+            ),
+          ),
+        ],
+        rounds: [
+          ...base.rounds,
+          domain.ExploreRound(
+            id: 'dr-1',
+            number: 2,
+            phase: domain.ExploreRoundPhase.deep,
+            status: domain.ExploreRoundStatus.generated,
+            createdAt: now,
+            targetCount: 1,
+            candidateIds: const ['c-g1'],
+            familyId: 'fam',
+            parentSetId: 'ps-1',
+            generation: 2,
+          ),
+          domain.ExploreRound(
+            id: 'dr-2',
+            number: 3,
+            phase: domain.ExploreRoundPhase.deep,
+            status: domain.ExploreRoundStatus.generated,
+            createdAt: now,
+            targetCount: 1,
+            candidateIds: const ['c-g2'],
+            familyId: 'fam',
+            parentSetId: 'ps-2',
+            generation: 3,
+          ),
+        ],
+        families: [
+          domain.ExploreFamily(
+            id: 'fam',
+            name: 'Cross Line',
+            createdAt: now,
+            rootParentSetId: 'ps-1',
+            activeParentSetId: 'ps-3',
+          ),
+        ],
+        parentSets: const [
+          domain.ExploreParentSet(
+            id: 'ps-1',
+            familyId: 'fam',
+            generation: 1,
+            status: domain.ExploreParentSetStatus.used,
+            parents: [
+              domain.ExploreParent(id: 'p1', artistString: 'artist:root'),
+            ],
+          ),
+          domain.ExploreParentSet(
+            id: 'ps-2',
+            familyId: 'fam',
+            generation: 2,
+            status: domain.ExploreParentSetStatus.used,
+            parents: [
+              domain.ExploreParent(
+                id: 'p2',
+                sourceCandidateId: 'c-g1',
+                artistString: 'artist:g1kid',
+              ),
+              domain.ExploreParent(id: 'p2-b', artistString: 'artist:mid'),
+            ],
+          ),
+          domain.ExploreParentSet(
+            id: 'ps-3',
+            familyId: 'fam',
+            generation: 3,
+            status: domain.ExploreParentSetStatus.active,
+            parents: [
+              domain.ExploreParent(
+                id: 'p3-1',
+                sourceCandidateId: 'c-g2',
+                artistString: 'artist:g2kid',
+              ),
+              domain.ExploreParent(id: 'p3-2', artistString: 'artist:mid'),
+              domain.ExploreParent(id: 'p3-3', artistString: 'artist:root'),
+            ],
+          ),
+        ],
+      );
+      final view = styleExploreRunView(run);
+      final gens = view.lines.single.generations;
+      expect(gens.map((g) => g.id), ['ps-1', 'ps-2', 'ps-3']);
+      expect(gens[2].picked, 1);
+      expect(gens[2].retainedCount, 1);
+      expect(gens[2].crossGenCount, 1);
+    },
+  );
 }

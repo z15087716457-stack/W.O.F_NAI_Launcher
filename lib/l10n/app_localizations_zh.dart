@@ -11114,7 +11114,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get explore_evoHelpBody =>
-      '1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；在左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代（也可顺手勾上想留的老父本）培育下一代，未选中的自然淘汰。';
+      '1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代或老父本培育下一代，未选的自然淘汰；随时可展开任意历史代补抽子代，或跨代选回当前代／下一代。';
 
   @override
   String get explore_select => '多选';
@@ -20013,6 +20013,31 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String codex_expandAllCount(int count) {
     return '展开全部（$count）';
+  }
+
+  @override
+  String explore_supplementChildren(int count) {
+    return '补抽 $count 张';
+  }
+
+  @override
+  String explore_promoteToCurrent(int gen) {
+    return '加入第 $gen 代父本';
+  }
+
+  @override
+  String explore_pickedWithHistory(int total, int history) {
+    return '已选 $total（含历史代 $history）';
+  }
+
+  @override
+  String explore_genCrossAdded(int count) {
+    return '跨代引入 $count 个';
+  }
+
+  @override
+  String explore_genParentsKids(int parents, int children) {
+    return '$parents 个父本 → $children 张子代';
   }
 }
 
@@ -31126,7 +31151,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get explore_evoHelpBody =>
-      '1. 挑幾張喜歡的候選開一條進化線，它們就是第 1 代父本。\n2. 選「發散 / 均衡 / 收口」控制探索或定型；在左欄點基因可鎖定必保或排除搭便車畫師。\n3. 勾選喜歡的子代（也可順手勾上想留的老父本）培育下一代，未選中的自然淘汰。';
+      '1. 挑幾張喜歡的候選開一條進化線，它們就是第 1 代父本。\n2. 選「發散 / 均衡 / 收口」控制探索或定型；左欄點基因可鎖定必保或排除搭便車畫師。\n3. 勾選喜歡的子代或老父本培育下一代，未選的自然淘汰；隨時可展開任意歷史代補抽子代，或跨代選回當前代／下一代。';
 
   @override
   String get explore_select => '多選';
@@ -40025,5 +40050,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String codex_expandAllCount(int count) {
     return '展開全部（$count）';
+  }
+
+  @override
+  String explore_supplementChildren(int count) {
+    return '補抽 $count 張';
+  }
+
+  @override
+  String explore_promoteToCurrent(int gen) {
+    return '加入第 $gen 代父本';
+  }
+
+  @override
+  String explore_pickedWithHistory(int total, int history) {
+    return '已選 $total（含歷史代 $history）';
+  }
+
+  @override
+  String explore_genCrossAdded(int count) {
+    return '跨代引入 $count 個';
+  }
+
+  @override
+  String explore_genParentsKids(int parents, int children) {
+    return '$parents 個父本 → $children 張子代';
   }
 }
