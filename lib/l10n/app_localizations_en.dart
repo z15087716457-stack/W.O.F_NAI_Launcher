@@ -1027,31 +1027,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hold and drag to draw a freeform selection. Release to close it automatically.';
 
   @override
-  String get layer_empty => 'No layers';
-
-  @override
   String get layer_add => 'Add Layer';
 
   @override
-  String get layer_mergeDown => 'Merge Down';
-
-  @override
-  String get layer_duplicate => 'Duplicate';
-
-  @override
   String get layer_delete => 'Delete';
-
-  @override
-  String get layer_merge => 'Merge Down';
-
-  @override
-  String get layer_visibility => 'Toggle Visibility';
-
-  @override
-  String get layer_lock => 'Toggle Lock';
-
-  @override
-  String get layer_rename => 'Rename';
 
   @override
   String get layer_moveUp => 'Move Up';
@@ -3455,9 +3434,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get model3d_light => 'Lighting';
 
   @override
-  String get model3d_addLayerTooltip => 'Add 3D Model Layer';
-
-  @override
   String get nav_preciseRefLibrary => 'Precise Ref Library';
 
   @override
@@ -3621,9 +3597,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editor_edgeBottom => 'Bottom';
-
-  @override
-  String get editor_enterNumber => 'Enter a number';
 
   @override
   String router_pageNotFound(String error) {

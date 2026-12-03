@@ -1004,31 +1004,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '누른 채로 끌어 자유형 선택 영역을 그리세요. 놓으면 자동으로 닫힙니다.';
 
   @override
-  String get layer_empty => '레이어 없음';
-
-  @override
   String get layer_add => '레이어 추가';
 
   @override
-  String get layer_mergeDown => '아래로 병합';
-
-  @override
-  String get layer_duplicate => '복제';
-
-  @override
   String get layer_delete => '삭제';
-
-  @override
-  String get layer_merge => '아래로 병합';
-
-  @override
-  String get layer_visibility => '표시 전환';
-
-  @override
-  String get layer_lock => '잠금 전환';
-
-  @override
-  String get layer_rename => '이름 변경';
 
   @override
   String get layer_moveUp => '위로 이동';
@@ -3363,9 +3342,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get model3d_light => '조명';
 
   @override
-  String get model3d_addLayerTooltip => '3D 모델 레이어 추가';
-
-  @override
   String get nav_preciseRefLibrary => '정밀 참조 라이브러리';
 
   @override
@@ -3521,9 +3497,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get editor_edgeBottom => '아래';
-
-  @override
-  String get editor_enterNumber => '숫자를 입력하세요';
 
   @override
   String router_pageNotFound(String error) {

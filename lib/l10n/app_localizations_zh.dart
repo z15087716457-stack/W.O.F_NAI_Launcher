@@ -985,31 +985,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editor_lassoSelectionHelp => '按住鼠标拖动绘制自由形状选区，松开自动闭合';
 
   @override
-  String get layer_empty => '无图层';
-
-  @override
   String get layer_add => '添加图层';
 
   @override
-  String get layer_mergeDown => '向下合并';
-
-  @override
-  String get layer_duplicate => '复制图层';
-
-  @override
   String get layer_delete => '删除图层';
-
-  @override
-  String get layer_merge => '合并图层';
-
-  @override
-  String get layer_visibility => '显示/隐藏';
-
-  @override
-  String get layer_lock => '锁定';
-
-  @override
-  String get layer_rename => '重命名';
 
   @override
   String get layer_moveUp => '上移';
@@ -3305,9 +3284,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get model3d_light => '光照';
 
   @override
-  String get model3d_addLayerTooltip => '添加 3D 模型图层';
-
-  @override
   String get nav_preciseRefLibrary => '精准参考库';
 
   @override
@@ -3461,9 +3437,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editor_edgeBottom => '下';
-
-  @override
-  String get editor_enterNumber => '请输入数字';
 
   @override
   String router_pageNotFound(String error) {
@@ -21002,31 +20975,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get editor_lassoSelectionHelp => '按住滑鼠拖動繪製自由形狀選區，鬆開自動閉合';
 
   @override
-  String get layer_empty => '無圖層';
-
-  @override
   String get layer_add => '新增圖層';
 
   @override
-  String get layer_mergeDown => '向下合併';
-
-  @override
-  String get layer_duplicate => '複製圖層';
-
-  @override
   String get layer_delete => '刪除圖層';
-
-  @override
-  String get layer_merge => '合併圖層';
-
-  @override
-  String get layer_visibility => '顯示/隱藏';
-
-  @override
-  String get layer_lock => '鎖定';
-
-  @override
-  String get layer_rename => '重新命名';
 
   @override
   String get layer_moveUp => '上移';
@@ -23322,9 +23274,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get model3d_light => '光照';
 
   @override
-  String get model3d_addLayerTooltip => '新增 3D 模型圖層';
-
-  @override
   String get nav_preciseRefLibrary => '精準參考庫';
 
   @override
@@ -23478,9 +23427,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get editor_edgeBottom => '下';
-
-  @override
-  String get editor_enterNumber => '請輸入數字';
 
   @override
   String router_pageNotFound(String error) {

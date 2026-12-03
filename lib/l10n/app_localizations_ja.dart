@@ -1005,31 +1005,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '押したままドラッグして、自由形式の選択範囲を描画します。放すと自動的に閉まります。';
 
   @override
-  String get layer_empty => 'レイヤーがありません';
-
-  @override
   String get layer_add => 'レイヤーを追加';
 
   @override
-  String get layer_mergeDown => '下へマージ';
-
-  @override
-  String get layer_duplicate => '重複';
-
-  @override
   String get layer_delete => '削除';
-
-  @override
-  String get layer_merge => '下へマージ';
-
-  @override
-  String get layer_visibility => '表示/非表示の切り替え';
-
-  @override
-  String get layer_lock => 'ロックの切り替え';
-
-  @override
-  String get layer_rename => '名前の変更';
 
   @override
   String get layer_moveUp => '上に移動';
@@ -3361,9 +3340,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get model3d_light => 'ライティング';
 
   @override
-  String get model3d_addLayerTooltip => '3Dモデルレイヤーを追加';
-
-  @override
   String get nav_preciseRefLibrary => '精密参照ライブラリ';
 
   @override
@@ -3519,9 +3495,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get editor_edgeBottom => '下';
-
-  @override
-  String get editor_enterNumber => '数値を入力してください';
 
   @override
   String router_pageNotFound(String error) {

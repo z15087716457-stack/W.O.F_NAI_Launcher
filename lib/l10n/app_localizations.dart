@@ -1944,59 +1944,17 @@ abstract class AppLocalizations {
   /// **'Hold and drag to draw a freeform selection. Release to close it automatically.'**
   String get editor_lassoSelectionHelp;
 
-  /// No description provided for @layer_empty.
-  ///
-  /// In en, this message translates to:
-  /// **'No layers'**
-  String get layer_empty;
-
   /// No description provided for @layer_add.
   ///
   /// In en, this message translates to:
   /// **'Add Layer'**
   String get layer_add;
 
-  /// No description provided for @layer_mergeDown.
-  ///
-  /// In en, this message translates to:
-  /// **'Merge Down'**
-  String get layer_mergeDown;
-
-  /// No description provided for @layer_duplicate.
-  ///
-  /// In en, this message translates to:
-  /// **'Duplicate'**
-  String get layer_duplicate;
-
   /// No description provided for @layer_delete.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
   String get layer_delete;
-
-  /// No description provided for @layer_merge.
-  ///
-  /// In en, this message translates to:
-  /// **'Merge Down'**
-  String get layer_merge;
-
-  /// No description provided for @layer_visibility.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle Visibility'**
-  String get layer_visibility;
-
-  /// No description provided for @layer_lock.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle Lock'**
-  String get layer_lock;
-
-  /// No description provided for @layer_rename.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename'**
-  String get layer_rename;
 
   /// No description provided for @layer_moveUp.
   ///
@@ -6138,12 +6096,6 @@ abstract class AppLocalizations {
   /// **'Lighting'**
   String get model3d_light;
 
-  /// No description provided for @model3d_addLayerTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Add 3D Model Layer'**
-  String get model3d_addLayerTooltip;
-
   /// No description provided for @nav_preciseRefLibrary.
   ///
   /// In en, this message translates to:
@@ -6389,12 +6341,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bottom'**
   String get editor_edgeBottom;
-
-  /// No description provided for @editor_enterNumber.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a number'**
-  String get editor_enterNumber;
 
   /// No description provided for @router_pageNotFound.
   ///
