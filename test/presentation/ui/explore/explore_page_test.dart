@@ -586,6 +586,81 @@ void main() {
       expect(rec.calls.last, 'deleteRun:run3');
     });
 
+    testWidgets('取消和删除当前探索后都保留列表的搜索与滚动位置', (t) async {
+      final active = ExploreFixture.run();
+      final now = ExploreFixture.now;
+      final runs = [
+        for (var i = 0; i < 20; i++)
+          ExploreRunSummary(
+            id: i == 8 ? active.id : 'old-$i',
+            name: '手动候选 $i',
+            updatedAt: now.subtract(Duration(days: 10 + i)),
+          ),
+        ExploreRunSummary(id: 'other', name: '其他探索', updatedAt: now),
+      ];
+      await pump(
+        t,
+        data: ExploreViewData(now: now, runs: runs, run: active),
+      );
+      await tapKey(t, 'explore-run-button');
+      final menu = find.byKey(const Key('explore-run-menu'));
+      final search = find.descendant(
+        of: menu,
+        matching: find.byType(EditableText),
+      );
+      await t.enterText(search, '手动候选');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pumpAndSettle();
+
+      final scrollable = find.descendant(
+        of: find.descendant(
+          of: menu,
+          matching: find.byType(SingleChildScrollView),
+        ),
+        matching: find.byType(Scrollable),
+      );
+      final position = t.state<ScrollableState>(scrollable).position;
+      const offset = 350.0;
+      position.jumpTo(offset);
+      await t.pumpAndSettle();
+
+      final activeRow = find.byKey(Key('explore-run-${active.id}'));
+      final mouse = await hoverOver(t, activeRow);
+      Future<void> openConfirmation() async {
+        await mouse.moveTo(t.getCenter(activeRow));
+        await t.pumpAndSettle();
+        await tapKey(t, 'explore-run-more-${active.id}');
+        await tapKey(t, 'explore-run-delete-${active.id}');
+        expect(find.byKey(const Key('explore-delete-run')), findsOneWidget);
+        expect(menu, findsOneWidget);
+      }
+
+      await openConfirmation();
+      await key(t, LogicalKeyboardKey.escape);
+      expect(find.byKey(const Key('explore-delete-run')), findsNothing);
+      expect(position.pixels, offset);
+      expect(t.widget<EditableText>(search).focusNode.hasFocus, isTrue);
+      expect(rec.calls, isNot(contains('deleteRun:${active.id}')));
+
+      await openConfirmation();
+      await tapKey(t, 'explore-confirm-delete');
+      expect(rec.calls.last, 'deleteRun:${active.id}');
+      await pump(
+        t,
+        data: ExploreViewData(
+          now: now,
+          runs: runs.where((run) => run.id != active.id).toList(),
+        ),
+      );
+
+      expect(menu, findsOneWidget);
+      expect(find.byKey(Key('explore-run-${active.id}')), findsNothing);
+      expect(find.byKey(const Key('explore-run-other')), findsNothing);
+      expect(t.widget<EditableText>(search).controller.text, '手动候选');
+      expect(t.widget<EditableText>(search).focusNode.hasFocus, isTrue);
+      expect(t.state<ScrollableState>(scrollable).position.pixels, offset);
+    });
+
     testWidgets('生成条：张数、抽、停止；进度条暂停只给子代批次', (t) async {
       await pump(t);
       await tapKey(t, 'explore-generate');

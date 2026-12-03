@@ -325,7 +325,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
       _renamingRun = false;
       _addingGroup = false;
       _addingKeys = const [];
-      _popAnchor = null;
+      if (!runMenuOpen) _popAnchor = null;
       _drawer = false;
     } else if (run != null) {
       // 刚建的进化线：切到进化页签看它，并收起旧上下文的大图；培育出新一代：清掉上一代的勾选。
@@ -707,7 +707,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
 
   void _openDialog(_Dialog d, {List<String> keys = const [], String? id}) =>
       setState(() {
-        _popAnchor = null;
+        if (d != _Dialog.deleteRun || !runMenuOpen) _popAnchor = null;
         _dialog = d;
         _dialogKeys = keys;
         _dialogId = id;
@@ -715,7 +715,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
 
   void _closeDialog() {
     setState(() => _dialog = _Dialog.none);
-    _focusNode.requestFocus();
+    if (!runMenuOpen) _focusNode.requestFocus();
   }
 
   @override
@@ -927,8 +927,6 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   // ---------- 构建 ----------
 
   WidgetBuilder? get _dialogBuilder {
-    final run = _run;
-    if (run == null) return null;
     return switch (_dialog) {
       _Dialog.none => null,
       _Dialog.evolution => (_) => ExploreEvolutionDialog(

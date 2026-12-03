@@ -24,6 +24,7 @@ import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/data/models/style_explore/explore_candidate_deletion.dart';
 import 'package:nai_launcher/data/models/style_explore/explore_run.dart'
     as domain;
+import 'package:nai_launcher/data/services/explore_run_image_store.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:nai_launcher/presentation/providers/auth_provider.dart';
@@ -60,6 +61,7 @@ import 'package:nai_launcher/presentation/wiring/generation_wiring.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent_generation_host.dart';
 import '../../helpers/studio_capture_fonts.dart';
 import '../../helpers/generation_drop_platform.dart';
+import '../ui/explore/explore_test_harness.dart' show hoverOver, tapKey;
 import 'generation_data_wiring_test.dart' show DataShortcuts;
 import 'generation_reference_imports_test.dart' show ImportStorage;
 
@@ -486,6 +488,42 @@ void main() {
 
   ExploreActions actions(WidgetTester tester) =>
       tester.widget<StyleExplorePage>(find.byType(StyleExplorePage)).actions;
+
+  testWidgets('旧探索没有缩略图且未打开时也能连续删除', (tester) async {
+    final container = await mount(
+      tester,
+      overrides: [
+        exploreRunImageStoreProvider.overrideWithValue(
+          ExploreRunImageStore(rootPathResolver: () async => null),
+        ),
+      ],
+    );
+    container.read(exploreActiveRunIdProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'explore-onboarding-runs');
+
+    final mouse = await hoverOver(
+      tester,
+      find.byKey(const Key('explore-run-first')),
+    );
+    for (final id in ['first', 'second']) {
+      final row = find.byKey(Key('explore-run-$id'));
+      await mouse.moveTo(tester.getCenter(row));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'explore-run-more-$id');
+      await tapKey(tester, 'explore-run-delete-$id');
+      expect(find.byKey(const Key('explore-delete-run')), findsOneWidget);
+      expect(storage.runs, contains(id));
+      expect(find.byKey(const Key('explore-run-menu')), findsOneWidget);
+
+      await tapKey(tester, 'explore-confirm-delete');
+      expect(storage.runs, isNot(contains(id)));
+      expect(row, findsNothing);
+      expect(find.byKey(const Key('explore-run-menu')), findsOneWidget);
+    }
+    expect(storage.runs, isEmpty);
+    expect(container.read(exploreActiveRunIdProvider), isNull);
+  });
 
   Future<ProviderContainer> mountAgent(
     WidgetTester tester,
