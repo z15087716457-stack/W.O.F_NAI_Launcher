@@ -753,4 +753,30 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('navAccountData honors injected async-cached fileExists without disk IO', () {
+    final queried = <String>[];
+    final result = navAccountData(
+      auth: const AuthState(
+        status: AuthStatus.authenticated,
+        accountId: 'current',
+      ),
+      sortedAccounts: [
+        SavedAccount(
+          id: 'current',
+          email: 'current@example.test',
+          nickname: 'Current',
+          avatarPath: 'Z:/virtual/nonexistent/avatar.png',
+          createdAt: DateTime(2026),
+        ),
+      ],
+      subscription: const SubscriptionState.initial(),
+      fileExists: (path) {
+        queried.add(path);
+        return true;
+      },
+    );
+    expect(queried, ['Z:/virtual/nonexistent/avatar.png']);
+    expect(result.current?.avatar, isA<FileImage>());
+  });
 }

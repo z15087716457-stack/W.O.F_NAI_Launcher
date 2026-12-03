@@ -736,4 +736,41 @@ void main() {
     expect(disabled, isNot(before));
     expect(container.read(bridgeDraftVersionProvider), isNot(before));
   });
+  test('流式进度与预览更新只重算生成条与画布焦点，复用提示词/参数/预设/历史实例', () {
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    final gen =
+        container.read(imageGenerationNotifierProvider.notifier)
+            as DataGeneration;
+    final initial = ImageGenerationState(
+      generationRunId: 50,
+      status: GenerationStatus.generating,
+      currentImage: 1,
+      totalImages: 2,
+      progress: 0.1,
+      batchWidth: 832,
+      batchHeight: 1216,
+      streamPreview: Uint8List.fromList([1, 2, 3]),
+    );
+    gen.publish(initial);
+    final first = container.read(provider);
+    gen.publish(
+      initial.copyWith(
+        progress: 0.7,
+        streamPreview: Uint8List.fromList([4, 5, 6]),
+      ),
+    );
+    final next = container.read(provider);
+    expect(next.generate.progress, closeTo(0.35, 1e-6));
+    expect(next.canvas.focus, isNotNull);
+    expect(identical(next.models, first.models), isTrue);
+    expect(identical(next.quota, first.quota), isTrue);
+    expect(identical(next.prompt, first.prompt), isTrue);
+    expect(identical(next.characters, first.characters), isTrue);
+    expect(identical(next.refs, first.refs), isTrue);
+    expect(identical(next.image, first.image), isTrue);
+    expect(identical(next.params, first.params), isTrue);
+    expect(identical(next.canvas.upscale, first.canvas.upscale), isTrue);
+    expect(identical(next.history, first.history), isTrue);
+  });
 }

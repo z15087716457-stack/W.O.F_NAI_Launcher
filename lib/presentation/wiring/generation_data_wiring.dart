@@ -139,7 +139,27 @@ final _generationSavedPathsProvider = Provider<_SavedImagePaths>(
 );
 
 final generationFocusViewProvider = Provider<GenGroup?>((ref) {
-  final generation = ref.watch(imageGenerationNotifierProvider);
+  ref.watch(
+    imageGenerationNotifierProvider.select(
+      (g) => (
+        g.isGenerating,
+        g.generationRunId,
+        g.currentImages,
+        g.history,
+        g.displayImages,
+        g.isGenerating ? g.currentImage : 0,
+        g.isGenerating ? g.totalImages : 0,
+        g.isGenerating ? g.progress : 0.0,
+        g.isGenerating ? g.streamPreview : null,
+        g.isGenerating ? g.streamPreviewSlots : const <StreamPreviewSlot>[],
+        g.isGenerating ? g.batchWidth : null,
+        g.isGenerating ? g.batchHeight : null,
+        g.displayWidth,
+        g.displayHeight,
+      ),
+    ),
+  );
+  final generation = ref.read(imageGenerationNotifierProvider);
   ref.watch(canvasPinnedNotifierProvider);
   return generationFocusView(
     generation,
@@ -236,137 +256,124 @@ final _generationDraftViewProvider = Provider((ref) {
   return ref.watch(bridgeDraftBaseSnapshotProvider);
 });
 
-final generationViewDataProvider = Provider.autoDispose
-    .family<GenViewData, AppLocalizations>((ref, l) {
-      final params = ref.watch(generationParamsNotifierProvider);
-      final spec = ModelSpecs.of(params.model);
-      final request = ref.watch(generationRequestParamsProvider);
-      final generation = ref.watch(imageGenerationNotifierProvider);
-      final workflow = ref.watch(imageWorkflowControllerProvider);
-      final layout = ref.watch(layoutStateNotifierProvider);
-      final characters = ref.watch(characterPromptNotifierProvider);
-      final quality = ref.watch(qualityPresetNotifierProvider);
-      final uc = ref.watch(ucPresetNotifierProvider);
-      final library = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
-      final subscriptionState = ref.watch(subscriptionNotifierProvider);
-      final subscription = subscriptionState.subscription;
-      final negative = ref.watch(generationNegativeTabProvider);
-      final auth = ref.watch(authNotifierProvider);
-      final isThirdParty = ref
-          .watch(naiApiEndpointServiceProvider)
-          .current
-          .isThirdParty;
+GenTokens _genTokens(PromptTokenUsage? value, String model) => GenTokens(
+  value?.usedTokens ?? 0,
+  value?.limit ?? PromptTokenCounterService.tokenLimitForModel(model) ?? 512,
+);
+
+final _generationModelsViewProvider = Provider.autoDispose
+    .family<List<GenModel>, AppLocalizations>((ref, l) {
+      final model = ref.watch(
+        generationParamsNotifierProvider.select((p) => p.model),
+      );
+      return List<GenModel>.unmodifiable([
+        for (final id in {
+          ...ImageModels.allModels.where(
+            (id) => !ImageModels.isTurboModel(id),
+          ),
+          ImageModels.baseModelForTurboModel(model) ?? model,
+        })
+          GenModel(
+            id: id,
+            name: ModelDisplay.shortNameOf(id),
+            description: ModelDisplay.descriptionOf(l, id),
+            legacy: ModelDisplay.groupOf(id) == ModelListGroup.legacy,
+          ),
+      ]);
+    });
+
+final _generationQuotaViewProvider = Provider.autoDispose
+    .family<GenQuota, AppLocalizations>((ref, l) {
+      final opusUsageLimit = ref.watch(
+        generationParamsNotifierProvider.select(
+          (p) => ModelSpecs.of(p.model).opusUsageLimit,
+        ),
+      );
+      final sub = ref.watch(
+        subscriptionNotifierProvider.select(
+          (s) => (balance: s.balance, subscription: s.subscription),
+        ),
+      );
+      final subscription = sub.subscription;
+      final usage = opusUsageLimit ? subscription?.usage : null;
+      return GenQuota(
+        anlas: sub.balance,
+        subscriptionAnlas:
+            subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
+        purchasedAnlas: subscription?.trainingStepsLeft?.purchasedTrainingSteps,
+        // 常规优先，备用启用后展示备用余量；数字不裁剪到 100%。
+        opusPercent: usage?.activePercent,
+        opusUsingReserve: usage?.isUsingReserve ?? false,
+        opusTip: usage == null ? null : generationOpusTip(l, usage),
+      );
+    });
+
+final _generationProjectedCharactersProvider =
+    Provider.autoDispose<List<CharacterPrompt>>((ref) {
+      final characters = ref.watch(
+        characterPromptNotifierProvider.select((c) => c.characters),
+      );
       final draft = ref.watch(_generationDraftViewProvider);
-      final projectedCharacters = [
-        for (var index = 0; index < characters.characters.length; index++)
-          characters.characters[index].copyWith(
+      return List<CharacterPrompt>.unmodifiable([
+        for (var index = 0; index < characters.length; index++)
+          characters[index].copyWith(
             prompt: draft.fields['characters'][index]['prompt'] as String,
             negativePrompt: draft.fields['characters'][index]['uc'] as String,
           ),
-      ];
+      ]);
+    });
+
+final _generationPromptViewProvider = Provider.autoDispose
+    .family<GenPromptData, AppLocalizations>((ref, l) {
+      final paramSlice = ref.watch(
+        generationParamsNotifierProvider.select(
+          (p) => (
+            model: p.model,
+            transparentBackground: p.transparentBackground,
+          ),
+        ),
+      );
+      final spec = ModelSpecs.of(paramSlice.model);
+      final quality = ref.watch(qualityPresetNotifierProvider);
+      final uc = ref.watch(ucPresetNotifierProvider);
+      final library = ref.watch(
+        promptBlockLibraryNotifierProvider.select((v) => v.valueOrNull),
+      );
+      final negative = ref.watch(generationNegativeTabProvider);
+      final draft = ref.watch(_generationDraftViewProvider);
+      final projectedCharacters = ref.watch(
+        _generationProjectedCharactersProvider,
+      );
       final translationRoute = ref.watch(
         generationTranslationRouteLabelProvider,
       );
       final translating = ref.watch(promptTranslationBusyProvider);
       final resolver = ref.read(aliasResolverServiceProvider.notifier);
-      final count = ref.watch(imagesPerRequestProvider);
-      final cooldown = ref.watch(generationCooldownProvider).remainingSeconds;
-      final pins = ref.watch(canvasPinnedNotifierProvider);
-      final groupSelection = ref.watch(generationCanvasGroupSelectionProvider);
-      final preview = ref.watch(generationPreviewSelectionProvider);
-      final focus = ref.watch(generationFocusViewProvider);
-      final images = ref.watch(generationImageCatalogProvider);
-      final focusTile =
-          focus?.tiles.where((tile) => tile.id == preview).firstOrNull ??
-          (groupSelection?.subimage != null &&
-                  focus != null &&
-                  groupSelection!.subimage! >= 0 &&
-                  groupSelection.subimage! < focus.tiles.length
-              ? focus.tiles[groupSelection.subimage!]
-              : focus?.tiles
-                    .where((tile) => images.containsKey(tile.id))
-                    .firstOrNull);
-      final image = images[focusTile?.id];
-      final variationCost = image == null
-          ? null
-          : ref.watch(imageVariationCostProvider(image));
-      final variationCostLoading =
-          image != null &&
-          variationCost == null &&
-          image.canUseAsGenerationInput &&
-          OfficialImageVariations.supportsSize(image.width, image.height) &&
-          ref.watch(generatedImageMetadataProvider(image)).isLoading;
-      final cost = ref.watch(estimatedCostProvider);
-      final local = ref.watch(localUpscaleTaskProvider);
-      final cloud = ref.watch(cloudUpscaleTaskProvider);
-      final toolSheet = ref.watch(toolsSheetProvider);
-      final bridge = ref.watch(kritaBridgeNotifierProvider);
-      final busy =
-          ref.watch(generationEncodingReferencesProvider).isNotEmpty ||
-          generation.isGenerating ||
-          workflow.isToolRunning ||
-          local.running ||
-          cloud.running ||
-          bridge.isBridgeGenerating;
-      final remaining = generation.totalImages < 1 ? 1 : generation.totalImages;
-      final done = generation.currentImages
-          .where(
-            (image) =>
-                !image.isVariationOriginal && !image.isFailedStreamSnapshot,
-          )
-          .length;
-      final now = ref.watch(generationClockProvider)();
-      final generatedLabel = workflow.isEnhance
-          ? (workflow.enhance.localUpscale
-                ? l.enhance_localAction
-                : l.img2img_enhanceAction)
-          : GenerateButtonCopy.pick(
-              l10n: l,
-              seed: ref.watch(generationCopySeedProvider),
-              count: params.nSamples * count,
-              now: now,
-            );
-      final runState = generation.isGenerating
-          ? GenRunState.generating
-          : busy || !auth.isAuthenticated || request.prompt.trim().isEmpty
-          ? GenRunState.blocked
-          : cooldown > 0
-          ? GenRunState.cooldown
-          : GenRunState.ready;
       final positive = spec.v4Prompts
-          ? ref
-                .watch(
-                  debouncedPromptTokenUsageProvider(
-                    PromptTokenCountTarget.positive,
-                  ),
-                )
-                .valueOrNull
+          ? ref.watch(
+              debouncedPromptTokenUsageProvider(
+                PromptTokenCountTarget.positive,
+              ).select((v) => v.valueOrNull),
+            )
           : null;
       final negativeUsage = spec.v4Prompts
-          ? ref
-                .watch(
-                  debouncedPromptTokenUsageProvider(
-                    PromptTokenCountTarget.negative,
-                  ),
-                )
-                .valueOrNull
+          ? ref.watch(
+              debouncedPromptTokenUsageProvider(
+                PromptTokenCountTarget.negative,
+              ).select((v) => v.valueOrNull),
+            )
           : null;
-      GenTokens tokens(PromptTokenUsage? value) => GenTokens(
-        value?.usedTokens ?? 0,
-        value?.limit ??
-            PromptTokenCounterService.tokenLimitForModel(params.model) ??
-            512,
-      );
+
       PromptTokenCountPayload payload(PromptTokenCountTarget target) =>
           buildPromptTokenCountPayload(
             target: target,
             prompt: draft.fields['prompt'] as String,
             negativePrompt: draft.fields['negative_prompt'] as String,
-            model: params.model,
+            model: paramSlice.model,
             qualityToggle: quality.usesNativePreset,
             qualityTagPreset: quality.nativePreset,
             ucPreset: UcPresets.toApiValue(uc.presetType),
-            transparentBackground: params.transparentBackground,
+            transparentBackground: paramSlice.transparentBackground,
             qualityMode: quality.mode,
             qualityContent: ref.read(currentQualityEntryProvider)?.content,
             ucPresetType: uc.presetType,
@@ -385,7 +392,7 @@ final generationViewDataProvider = Provider.autoDispose
           .trim();
       final nativePrefix =
           quality.usesNativePreset &&
-          QualityTags.prependsToPrompt(params.model);
+          QualityTags.prependsToPrompt(paramSlice.model);
       List<GenPreviewSection> sections(PromptTokenCountTarget target) {
         final content = target == PromptTokenCountTarget.positive
             ? positivePayload
@@ -458,308 +465,529 @@ final generationViewDataProvider = Provider.autoDispose
               : translations.isNotEmpty
               ? PromptTranslationMode.blocks
               : PromptTranslationMode.inline);
-      final feedback = bridge.enabled
+      final bridgeEnabled = ref.watch(
+        kritaBridgeNotifierProvider.select((b) => b.enabled),
+      );
+      final bridge = bridgeEnabled
+          ? ref.watch(kritaBridgeNotifierProvider)
+          : null;
+      final feedback = bridgeEnabled
           ? ref.watch(bridgeAgentFeedbackProvider)
           : null;
-      final usage = spec.opusUsageLimit ? subscription?.usage : null;
-      final cloudCost = image == null
+      final toolPins = ref.watch(
+        layoutStateNotifierProvider.select(
+          (l) => (
+            palette: l.blockPaletteToolPinned,
+            resourceWindows: l.resourceWindowsPinned,
+            dock: l.blockLibraryPanelToolPinned,
+            translate: l.translationToolPinned,
+            agent: l.naiAgentToolPinned,
+          ),
+        ),
+      );
+      return GenPromptData(
+        negative: showUc,
+        presetHint: presetText.isEmpty
+            ? null
+            : GenPreviewSection(
+                label: showUc
+                    ? l.ucPreset_addToNegative
+                    : nativePrefix
+                    ? l.qualityTags_addToStart
+                    : l.qualityTags_addToEnd,
+                text: presetText,
+              ),
+        negativeSupported: spec.customNegativePrompt,
+        positiveTokens: _genTokens(positive, paramSlice.model),
+        negativeTokens: _genTokens(negativeUsage, paramSlice.model),
+        qualityPresets: [
+          GenOption(id: 'standard', label: l.qualityTags_standard),
+          if (spec.isV5) GenOption(id: 'light', label: l.qualityTags_light),
+          GenOption(id: 'none', label: l.qualityTags_none),
+          for (final id in quality.customEntryIds)
+            if (library?.blockById(id) case final block?)
+              GenOption(id: 'block:$id', label: block.title),
+        ],
+        qualityPreset: quality.isCustom
+            ? 'block:${quality.customEntryId}'
+            : !spec.isV5 && quality.nativePreset == QualityTagPreset.light
+            ? QualityTagPreset.standard.name
+            : quality.nativePreset.name,
+        ucPresets: [
+          for (final type
+              in UcPresets.getPresetsForModel(paramSlice.model).keys)
+            GenOption(id: type.name, label: generationUcLabel(l, type)),
+          for (final id in uc.customEntryIds)
+            if (library?.blockById(id) case final block?)
+              GenOption(id: 'block:$id', label: block.title),
+        ],
+        ucPreset: uc.isCustom
+            ? 'block:${uc.customEntryId}'
+            : UcPresets.effectiveTypeForModel(
+                paramSlice.model,
+                uc.presetType,
+              ).name,
+        transparent: spec.transparency
+            ? paramSlice.transparentBackground
+            : null,
+        positivePreview: sections(PromptTokenCountTarget.positive),
+        negativePreview: sections(PromptTokenCountTarget.negative),
+        tools: GenPromptTools(
+          palettePinned: toolPins.palette,
+          resourceWindowsPinned: toolPins.resourceWindows,
+          resourceWindowVisibility: ref.watch(resourceWindowVisibilityProvider),
+          dockPinned: toolPins.dock,
+          translatePinned: toolPins.translate,
+          agentPinned: toolPins.agent,
+          autoFormat: ref.watch(autoFormatPromptSettingsProvider),
+          highlight: ref.watch(highlightEmphasisSettingsProvider),
+          sdConvert: ref.watch(sdSyntaxAutoConvertSettingsProvider),
+          related: ref.watch(cooccurrenceSettingsProvider),
+        ),
+        translate: GenTranslate(
+          mode: translationMode,
+          automatic: ref.watch(promptAutoTranslationEnabledProvider),
+          automaticFailed: ref
+              .watch(promptAutoTranslationFailuresProvider)
+              .any(
+                (scope) => negative
+                    ? scope == PillScopes.negative || scope.endsWith(':neg')
+                    : scope == PillScopes.main || scope.endsWith(':pos'),
+              ),
+          busy: translating,
+          showing: translationMode == PromptTranslationMode.inline
+              ? translationDocuments.any(
+                  (doc) => doc.readings.isNotEmpty && doc.readingsVisible,
+                )
+              : translations.any((pill) => !pill.showOriginal),
+          hasTranslations: translationMode == PromptTranslationMode.inline
+              ? inlineReadings.isNotEmpty
+              : translations.isNotEmpty,
+          canAdjust:
+              translationMode == PromptTranslationMode.blocks &&
+              ref.watch(
+                promptTranslationContextsProvider.select(
+                  (m) => m[negative] != null,
+                ),
+              ),
+          route: translationRoute,
+        ),
+        bridge: feedback == null || bridge == null
+            ? null
+            : GenBridge(
+                phase: switch (feedback.phase) {
+                  BridgeAgentPhase.working => GenBridgePhase.working,
+                  BridgeAgentPhase.synced => GenBridgePhase.synced,
+                  BridgeAgentPhase.failed => GenBridgePhase.failed,
+                  _ => GenBridgePhase.idle,
+                },
+                label: bridgeAgentStatus(l, bridge, feedback),
+              ),
+      );
+    });
+
+final _generationCharactersViewProvider =
+    Provider.autoDispose<GenCharactersData?>((ref) {
+      final model = ref.watch(
+        generationParamsNotifierProvider.select((p) => p.model),
+      );
+      final spec = ModelSpecs.of(model);
+      if (!spec.characterPrompts) return null;
+      final globalAiChoice = ref.watch(
+        characterPromptNotifierProvider.select((c) => c.globalAiChoice),
+      );
+      final projectedCharacters = ref.watch(
+        _generationProjectedCharactersProvider,
+      );
+      return GenCharactersData(
+        aiPosition: globalAiChoice,
+        max: spec.maxCharacters,
+        freeform: spec.freeformCharacterPosition,
+        list: [
+          for (final role in projectedCharacters)
+            GenCharacter(
+              id: role.id,
+              name: role.customName.isEmpty ? null : role.customName,
+              gender: GenGender.values.byName(role.gender.name),
+              enabled: role.enabled,
+              positiveTokens: _genTokens(
+                ref.watch(
+                  characterPromptTokenUsageProvider((
+                    characterId: role.id,
+                    negative: false,
+                  )).select((v) => v.valueOrNull),
+                ),
+                model,
+              ),
+              negativeTokens: _genTokens(
+                ref.watch(
+                  characterPromptTokenUsageProvider((
+                    characterId: role.id,
+                    negative: true,
+                  )).select((v) => v.valueOrNull),
+                ),
+                model,
+              ),
+              position:
+                  role.customPosition == null ||
+                      role.positionMode == CharacterPositionMode.aiChoice
+                  ? null
+                  : Offset(
+                      role.customPosition!.column,
+                      role.customPosition!.row,
+                    ),
+            ),
+        ],
+      );
+    });
+
+final _generationFocusedImageProvider = Provider.autoDispose<GeneratedImage?>((
+  ref,
+) {
+  final focus = ref.watch(generationFocusViewProvider);
+  final images = ref.watch(generationImageCatalogProvider);
+  final groupSelection = ref.watch(generationCanvasGroupSelectionProvider);
+  final preview = ref.watch(generationPreviewSelectionProvider);
+  final focusTile =
+      focus?.tiles.where((tile) => tile.id == preview).firstOrNull ??
+      (groupSelection?.subimage != null &&
+              focus != null &&
+              groupSelection!.subimage! >= 0 &&
+              groupSelection.subimage! < focus.tiles.length
+          ? focus.tiles[groupSelection.subimage!]
+          : focus?.tiles
+                .where((tile) => images.containsKey(tile.id))
+                .firstOrNull);
+  return images[focusTile?.id];
+});
+
+final _generationImageViewProvider = Provider.autoDispose<GenImageData>((ref) {
+  ref.watch(
+    generationParamsNotifierProvider.select(
+      (p) => (p.width, p.height, p.nSamples),
+    ),
+  );
+  final count = ref.watch(imagesPerRequestProvider);
+  return generationImageView(
+    ref.read(generationParamsNotifierProvider),
+    imagesPerRequest: count,
+  );
+});
+
+final _generationParamsViewProvider = Provider.autoDispose<GenParamsData>((
+  ref,
+) {
+  ref.watch(
+    generationParamsNotifierProvider.select(
+      (p) => (
+        p.model,
+        p.steps,
+        p.scale,
+        p.cfgRescale,
+        p.seed,
+        p.sampler,
+        p.noiseSchedule,
+        p.varietyPlus,
+        p.decrisp,
+        p.smeaAuto,
+        p.smea,
+        p.smeaDyn,
+      ),
+    ),
+  );
+  final lastSeed = ref.watch(
+    _generationFocusedImageProvider.select((img) => img?.metadata?.seed),
+  );
+  return generationParamsView(
+    ref.read(generationParamsNotifierProvider),
+    lastSeed: lastSeed,
+  );
+});
+
+final _generationBusyProvider = Provider.autoDispose<bool>((ref) {
+  return ref.watch(
+        generationEncodingReferencesProvider.select((s) => s.isNotEmpty),
+      ) ||
+      ref.watch(imageGenerationNotifierProvider.select((g) => g.isGenerating)) ||
+      ref.watch(
+        imageWorkflowControllerProvider.select((w) => w.isToolRunning),
+      ) ||
+      ref.watch(localUpscaleTaskProvider.select((t) => t.running)) ||
+      ref.watch(cloudUpscaleTaskProvider.select((t) => t.running)) ||
+      ref.watch(
+        kritaBridgeNotifierProvider.select((b) => b.isBridgeGenerating),
+      );
+});
+
+final _generationGenerateViewProvider = Provider.autoDispose
+    .family<GenGenerateData, AppLocalizations>((ref, l) {
+      final gen = ref.watch(
+        imageGenerationNotifierProvider.select(
+          (g) => (
+            isGenerating: g.isGenerating,
+            progress: g.progress,
+            totalImages: g.totalImages,
+            done: g.currentImages
+                .where(
+                  (image) =>
+                      !image.isVariationOriginal &&
+                      !image.isFailedStreamSnapshot,
+                )
+                .length,
+          ),
+        ),
+      );
+      final busy = ref.watch(_generationBusyProvider);
+      final isAuthenticated = ref.watch(
+        authNotifierProvider.select((a) => a.isAuthenticated),
+      );
+      final promptEmpty = ref.watch(
+        generationRequestParamsProvider.select((r) => r.prompt.trim().isEmpty),
+      );
+      final nSamples = ref.watch(
+        generationParamsNotifierProvider.select((p) => p.nSamples),
+      );
+      final count = ref.watch(imagesPerRequestProvider);
+      final cooldown = ref.watch(
+        generationCooldownProvider.select((c) => c.remainingSeconds),
+      );
+      final cost = ref.watch(estimatedCostProvider);
+      final isThirdParty = ref.watch(
+        naiApiEndpointServiceProvider.select((s) => s.current.isThirdParty),
+      );
+      final insufficient =
+          !isThirdParty && ref.watch(isBalanceInsufficientProvider);
+      final enhance = ref.watch(
+        imageWorkflowControllerProvider.select(
+          (w) => (isEnhance: w.isEnhance, localUpscale: w.enhance.localUpscale),
+        ),
+      );
+      final remaining = gen.totalImages < 1 ? 1 : gen.totalImages;
+      final now = ref.watch(generationClockProvider)();
+      final generatedLabel = enhance.isEnhance
+          ? (enhance.localUpscale
+                ? l.enhance_localAction
+                : l.img2img_enhanceAction)
+          : GenerateButtonCopy.pick(
+              l10n: l,
+              seed: ref.watch(generationCopySeedProvider),
+              count: nSamples * count,
+              now: now,
+            );
+      final runState = gen.isGenerating
+          ? GenRunState.generating
+          : busy || !isAuthenticated || promptEmpty
+          ? GenRunState.blocked
+          : cooldown > 0
+          ? GenRunState.cooldown
+          : GenRunState.ready;
+      return GenGenerateData(
+        state: runState,
+        label: gen.isGenerating ? l.generation_generating : generatedLabel,
+        cost: cost,
+        officialEstimate: isThirdParty,
+        insufficient: insufficient,
+        done: gen.done,
+        total: gen.isGenerating ? remaining : nSamples * count,
+        progress: gen.isGenerating
+            ? ((gen.done + gen.progress) / remaining).clamp(0, 1)
+            : null,
+        cooldown: cooldown,
+        blocked: runState == GenRunState.blocked
+            ? busy
+                  ? l.kritaBridge_busyGenerating
+                  : !isAuthenticated
+                  ? l.onlineGallery_pleaseLogin
+                  : l.generation_pleaseInputPrompt
+            : null,
+      );
+    });
+
+final _generationFocusInfoProvider = Provider.autoDispose<GenFocusInfo?>((ref) {
+  final image = ref.watch(_generationFocusedImageProvider);
+  if (image == null) return null;
+  final pinned = ref.watch(
+    canvasPinnedNotifierProvider.select((pins) => pins.contains(image.id)),
+  );
+  final variationCost = ref.watch(imageVariationCostProvider(image));
+  final variationCostLoading =
+      variationCost == null &&
+      image.canUseAsGenerationInput &&
+      OfficialImageVariations.supportsSize(image.width, image.height) &&
+      ref.watch(
+        generatedImageMetadataProvider(image).select((v) => v.isLoading),
+      );
+  return GenFocusInfo(
+    tileId: image.id,
+    width: image.width,
+    height: image.height,
+    seed: image.metadata?.seed,
+    pinned: pinned,
+    canUseAsInput: image.canUseAsGenerationInput,
+    canCompareOriginal: image.canCompareOriginal,
+    variationsCost: variationCost,
+    variationsCostLoading: variationCostLoading,
+    enhanceCost: ref.watch(toolsEnhanceCostProvider(image)),
+  );
+});
+
+final _generationUpscaleViewProvider = Provider.autoDispose
+    .family<GenUpscale, AppLocalizations>((ref, l) {
+      final upscale = ref.watch(
+        imageWorkflowControllerProvider.select((w) => w.upscale),
+      );
+      final local = ref.watch(localUpscaleTaskProvider);
+      final cloud = ref.watch(cloudUpscaleTaskProvider);
+      final size = ref.watch(
+        _generationFocusedImageProvider.select(
+          (img) => img == null ? null : (img.width, img.height),
+        ),
+      );
+      final cloudCost = size == null
           ? null
           : AnlasCalculator.calculateNovelAiUpscaleCost(
-              inputWidth: image.width,
-              inputHeight: image.height,
+              inputWidth: size.$1,
+              inputHeight: size.$2,
             );
-      final localModels = workflow.upscale.backend == UpscaleBackend.novelai
+      final localModels = upscale.backend == UpscaleBackend.novelai
           ? null
-          : ref.watch(localUpscaleModelsProvider).valueOrNull;
-      GenError? error;
-      if (generation.status == GenerationStatus.error) {
-        final (title, hint) = generationErrorPresentation(
-          generation.errorMessage,
-          l,
-        );
-        final retry = ref
-            .read(imageGenerationNotifierProvider.notifier)
-            .lastRequest;
-        error = GenError(
-          title: title,
-          hint: hint,
-          detail: generation.errorMessage,
-          retry:
-              retry != null &&
-              auth.isAuthenticated &&
-              retry.accountId == auth.accountId,
-        );
-      }
+          : ref.watch(localUpscaleModelsProvider.select((v) => v.valueOrNull));
+      return GenUpscale(
+        running: local.running || cloud.running,
+        progress: local.progress?.fraction,
+        status: toolsUpscaleStatus(local.progress),
+        cost:
+            upscale.backend == UpscaleBackend.novelai &&
+                cloudCost != null &&
+                cloudCost >= 0
+            ? cloudCost
+            : null,
+        available: upscale.backend == UpscaleBackend.novelai
+            ? cloudCost != null && cloudCost >= 0
+            : ref.watch(toolsWindowsProvider) &&
+                  localModels?.any(
+                        (model) =>
+                            model.installed && model.id == upscale.localModel,
+                      ) ==
+                      true,
+        selected: upscale.backend == UpscaleBackend.novelai
+            ? 'novelai'
+            : 'local:${upscale.localModel}',
+        options: [
+          GenOption(id: 'novelai', label: l.img2img_novelAiCloudUpscaleTitle),
+          for (final model in localModels ?? const [])
+            if (model.installed)
+              GenOption(id: 'local:${model.id}', label: model.name),
+        ],
+      );
+    });
+
+final _generationErrorViewProvider = Provider.autoDispose
+    .family<GenError?, AppLocalizations>((ref, l) {
+      final err = ref.watch(
+        imageGenerationNotifierProvider.select(
+          (g) => (
+            isError: g.status == GenerationStatus.error,
+            message: g.errorMessage,
+          ),
+        ),
+      );
+      if (!err.isError) return null;
+      final (title, hint) = generationErrorPresentation(err.message, l);
+      final retry = ref
+          .read(imageGenerationNotifierProvider.notifier)
+          .lastRequest;
+      final auth = ref.watch(
+        authNotifierProvider.select(
+          (a) => (isAuthenticated: a.isAuthenticated, accountId: a.accountId),
+        ),
+      );
+      return GenError(
+        title: title,
+        hint: hint,
+        detail: err.message,
+        retry:
+            retry != null &&
+            auth.isAuthenticated &&
+            retry.accountId == auth.accountId,
+      );
+    });
+
+final _generationHistoryViewProvider = Provider.autoDispose<GenHistoryData>((
+  ref,
+) {
+  return GenHistoryData(
+    batches: ref.watch(generationHistoryBatchesProvider),
+    selected: ref.watch(generationFocusViewProvider.select((f) => f?.id)),
+    autoSave: ref.watch(
+      imageSaveSettingsNotifierProvider.select((s) => s.autoSave),
+    ),
+    pinned: ref.watch(canvasPinnedNotifierProvider.select((p) => p.length)),
+    openDetailOnClick:
+        ref.watch(historyClickBehaviorNotifierProvider) ==
+        HistoryClickBehavior.openDetail,
+  );
+});
+
+final generationViewDataProvider = Provider.autoDispose
+    .family<GenViewData, AppLocalizations>((ref, l) {
+      final headerSlice = ref.watch(
+        generationParamsNotifierProvider.select(
+          (p) => (
+            model: p.model,
+            hasEffectivePreciseReferences: p.hasEffectivePreciseReferences,
+            furryMode: p.furryMode,
+          ),
+        ),
+      );
+      final spec = ModelSpecs.of(headerSlice.model);
+      final layout = ref.watch(
+        layoutStateNotifierProvider.select(generationLayoutView),
+      );
+      final focus = ref.watch(generationFocusViewProvider);
+      final focusedId = ref.watch(
+        _generationFocusedImageProvider.select((img) => img?.id),
+      );
+      final toolSheet = ref.watch(toolsSheetProvider);
+      final now = ref.watch(generationClockProvider)();
       return GenViewData(
-        model: params.model,
-        displayModel: ImageModels.baseModelForTurboModel(params.model),
+        model: headerSlice.model,
+        displayModel: ImageModels.baseModelForTurboModel(headerSlice.model),
         turboVisible: spec.isV5,
         turbo: spec.supportsTurbo ? spec.isTurbo : null,
         turboBlockedByPrecise:
-            spec.supportsTurbo && params.hasEffectivePreciseReferences,
-        models: [
-          for (final id in {
-            ...ImageModels.allModels.where(
-              (id) => !ImageModels.isTurboModel(id),
-            ),
-            ImageModels.baseModelForTurboModel(params.model) ?? params.model,
-          })
-            GenModel(
-              id: id,
-              name: ModelDisplay.shortNameOf(id),
-              description: ModelDisplay.descriptionOf(l, id),
-              legacy: ModelDisplay.groupOf(id) == ModelListGroup.legacy,
-            ),
-        ],
-        furry: spec.v4Prompts ? params.furryMode : null,
-        quota: GenQuota(
-          anlas: subscriptionState.balance,
-          subscriptionAnlas:
-              subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
-          purchasedAnlas:
-              subscription?.trainingStepsLeft?.purchasedTrainingSteps,
-          // 常规优先，备用启用后展示备用余量；数字不裁剪到 100%。
-          opusPercent: usage?.activePercent,
-          opusUsingReserve: usage?.isUsingReserve ?? false,
-          opusTip: usage == null ? null : generationOpusTip(l, usage),
-        ),
-        layout: generationLayoutView(layout),
-        prompt: GenPromptData(
-          negative: showUc,
-          presetHint: presetText.isEmpty
-              ? null
-              : GenPreviewSection(
-                  label: showUc
-                      ? l.ucPreset_addToNegative
-                      : nativePrefix
-                      ? l.qualityTags_addToStart
-                      : l.qualityTags_addToEnd,
-                  text: presetText,
-                ),
-          negativeSupported: spec.customNegativePrompt,
-          positiveTokens: tokens(positive),
-          negativeTokens: tokens(negativeUsage),
-          qualityPresets: [
-            GenOption(id: 'standard', label: l.qualityTags_standard),
-            if (spec.isV5) GenOption(id: 'light', label: l.qualityTags_light),
-            GenOption(id: 'none', label: l.qualityTags_none),
-            for (final id in quality.customEntryIds)
-              if (library?.blockById(id) case final block?)
-                GenOption(id: 'block:$id', label: block.title),
-          ],
-          qualityPreset: quality.isCustom
-              ? 'block:${quality.customEntryId}'
-              : !spec.isV5 && quality.nativePreset == QualityTagPreset.light
-              ? QualityTagPreset.standard.name
-              : quality.nativePreset.name,
-          ucPresets: [
-            for (final type in UcPresets.getPresetsForModel(params.model).keys)
-              GenOption(id: type.name, label: generationUcLabel(l, type)),
-            for (final id in uc.customEntryIds)
-              if (library?.blockById(id) case final block?)
-                GenOption(id: 'block:$id', label: block.title),
-          ],
-          ucPreset: uc.isCustom
-              ? 'block:${uc.customEntryId}'
-              : UcPresets.effectiveTypeForModel(
-                  params.model,
-                  uc.presetType,
-                ).name,
-          transparent: spec.transparency ? params.transparentBackground : null,
-          positivePreview: sections(PromptTokenCountTarget.positive),
-          negativePreview: sections(PromptTokenCountTarget.negative),
-          tools: GenPromptTools(
-            palettePinned: layout.blockPaletteToolPinned,
-            resourceWindowsPinned: layout.resourceWindowsPinned,
-            resourceWindowVisibility: ref.watch(
-              resourceWindowVisibilityProvider,
-            ),
-            dockPinned: layout.blockLibraryPanelToolPinned,
-            translatePinned: layout.translationToolPinned,
-            agentPinned: layout.naiAgentToolPinned,
-            autoFormat: ref.watch(autoFormatPromptSettingsProvider),
-            highlight: ref.watch(highlightEmphasisSettingsProvider),
-            sdConvert: ref.watch(sdSyntaxAutoConvertSettingsProvider),
-            related: ref.watch(cooccurrenceSettingsProvider),
-          ),
-          translate: GenTranslate(
-            mode: translationMode,
-            automatic: ref.watch(promptAutoTranslationEnabledProvider),
-            automaticFailed: ref
-                .watch(promptAutoTranslationFailuresProvider)
-                .any(
-                  (scope) => negative
-                      ? scope == PillScopes.negative || scope.endsWith(':neg')
-                      : scope == PillScopes.main || scope.endsWith(':pos'),
-                ),
-            busy: translating,
-            showing: translationMode == PromptTranslationMode.inline
-                ? translationDocuments.any(
-                    (doc) => doc.readings.isNotEmpty && doc.readingsVisible,
-                  )
-                : translations.any((pill) => !pill.showOriginal),
-            hasTranslations: translationMode == PromptTranslationMode.inline
-                ? inlineReadings.isNotEmpty
-                : translations.isNotEmpty,
-            canAdjust:
-                translationMode == PromptTranslationMode.blocks &&
-                ref.watch(promptTranslationContextsProvider)[negative] != null,
-            route: translationRoute,
-          ),
-          bridge: feedback == null
-              ? null
-              : GenBridge(
-                  phase: switch (feedback.phase) {
-                    BridgeAgentPhase.working => GenBridgePhase.working,
-                    BridgeAgentPhase.synced => GenBridgePhase.synced,
-                    BridgeAgentPhase.failed => GenBridgePhase.failed,
-                    _ => GenBridgePhase.idle,
-                  },
-                  label: bridgeAgentStatus(l, bridge, feedback),
-                ),
-        ),
-        characters: !spec.characterPrompts
-            ? null
-            : GenCharactersData(
-                aiPosition: characters.globalAiChoice,
-                max: spec.maxCharacters,
-                freeform: spec.freeformCharacterPosition,
-                list: [
-                  for (final role in projectedCharacters)
-                    GenCharacter(
-                      id: role.id,
-                      name: role.customName.isEmpty ? null : role.customName,
-                      gender: GenGender.values.byName(role.gender.name),
-                      enabled: role.enabled,
-                      positiveTokens: tokens(
-                        ref
-                            .watch(
-                              characterPromptTokenUsageProvider((
-                                characterId: role.id,
-                                negative: false,
-                              )),
-                            )
-                            .valueOrNull,
-                      ),
-                      negativeTokens: tokens(
-                        ref
-                            .watch(
-                              characterPromptTokenUsageProvider((
-                                characterId: role.id,
-                                negative: true,
-                              )),
-                            )
-                            .valueOrNull,
-                      ),
-                      position:
-                          role.customPosition == null ||
-                              role.positionMode ==
-                                  CharacterPositionMode.aiChoice
-                          ? null
-                          : Offset(
-                              role.customPosition!.column,
-                              role.customPosition!.row,
-                            ),
-                    ),
-                ],
-              ),
+            spec.supportsTurbo && headerSlice.hasEffectivePreciseReferences,
+        models: ref.watch(_generationModelsViewProvider(l)),
+        furry: spec.v4Prompts ? headerSlice.furryMode : null,
+        quota: ref.watch(_generationQuotaViewProvider(l)),
+        layout: layout,
+        prompt: ref.watch(_generationPromptViewProvider(l)),
+        characters: ref.watch(_generationCharactersViewProvider),
         refs: ref.watch(generationRefsViewProvider),
-        image: generationImageView(params, imagesPerRequest: count),
-        params: generationParamsView(params, lastSeed: image?.metadata?.seed),
-        generate: GenGenerateData(
-          state: runState,
-          label: generation.isGenerating
-              ? l.generation_generating
-              : generatedLabel,
-          cost: cost,
-          officialEstimate: isThirdParty,
-          insufficient:
-              !isThirdParty && ref.watch(isBalanceInsufficientProvider),
-          done: done,
-          total: generation.isGenerating ? remaining : params.nSamples * count,
-          progress: generation.isGenerating
-              ? ((done + generation.progress) / remaining).clamp(0, 1)
-              : null,
-          cooldown: cooldown,
-          blocked: runState == GenRunState.blocked
-              ? busy
-                    ? l.kritaBridge_busyGenerating
-                    : !auth.isAuthenticated
-                    ? l.onlineGallery_pleaseLogin
-                    : l.generation_pleaseInputPrompt
-              : null,
-        ),
+        image: ref.watch(_generationImageViewProvider),
+        params: ref.watch(_generationParamsViewProvider),
+        generate: ref.watch(_generationGenerateViewProvider(l)),
         canvas: GenCanvasData(
           channel: ref.watch(canvasChannelNotifierProvider),
-          channelTop: ref.watch(canvasChannelFeedProvider).top,
-          focus: focus,
-          info: image == null
-              ? null
-              : GenFocusInfo(
-                  tileId: image.id,
-                  width: image.width,
-                  height: image.height,
-                  seed: image.metadata?.seed,
-                  pinned: pins.contains(image.id),
-                  canUseAsInput: image.canUseAsGenerationInput,
-                  canCompareOriginal: image.canCompareOriginal,
-                  variationsCost: variationCost,
-                  variationsCostLoading: variationCostLoading,
-                  enhanceCost: ref.watch(toolsEnhanceCostProvider(image)),
-                ),
-          upscale: GenUpscale(
-            running: local.running || cloud.running,
-            progress: local.progress?.fraction,
-            status: toolsUpscaleStatus(local.progress),
-            cost:
-                workflow.upscale.backend == UpscaleBackend.novelai &&
-                    cloudCost != null &&
-                    cloudCost >= 0
-                ? cloudCost
-                : null,
-            available: workflow.upscale.backend == UpscaleBackend.novelai
-                ? cloudCost != null && cloudCost >= 0
-                : ref.watch(toolsWindowsProvider) &&
-                      localModels?.any(
-                            (model) =>
-                                model.installed &&
-                                model.id == workflow.upscale.localModel,
-                          ) ==
-                          true,
-            selected: workflow.upscale.backend == UpscaleBackend.novelai
-                ? 'novelai'
-                : 'local:${workflow.upscale.localModel}',
-            options: [
-              GenOption(
-                id: 'novelai',
-                label: l.img2img_novelAiCloudUpscaleTitle,
-              ),
-              for (final model in localModels ?? const [])
-                if (model.installed)
-                  GenOption(id: 'local:${model.id}', label: model.name),
-            ],
+          channelTop: ref.watch(
+            canvasChannelFeedProvider.select((f) => f.top),
           ),
+          focus: focus,
+          info: ref.watch(_generationFocusInfoProvider),
+          upscale: ref.watch(_generationUpscaleViewProvider(l)),
           backdrop: spec.transparency
               ? ref.watch(canvasImageBackgroundNotifierProvider)
               : null,
           zoomToFill: ref.watch(canvasZoomToFillNotifierProvider),
           positioning: ref.watch(characterPositionCanvasProvider),
-          locked: busy,
+          locked: ref.watch(_generationBusyProvider),
           generateShortcut:
               ref.watch(effectiveShortcutProvider(ShortcutIds.generateImage)) ??
               '',
-          error: error,
-          sheet: toolSheet?.image.id == image?.id ? toolSheet?.sheet : null,
+          error: ref.watch(_generationErrorViewProvider(l)),
+          sheet: toolSheet?.image.id == focusedId ? toolSheet?.sheet : null,
         ),
-        history: GenHistoryData(
-          batches: ref.watch(generationHistoryBatchesProvider),
-          selected: focus?.id,
-          autoSave: ref.watch(imageSaveSettingsNotifierProvider).autoSave,
-          pinned: pins.length,
-          openDetailOnClick:
-              ref.watch(historyClickBehaviorNotifierProvider) ==
-              HistoryClickBehavior.openDetail,
-        ),
+        history: ref.watch(_generationHistoryViewProvider),
         now: now,
       );
     });

@@ -161,7 +161,7 @@ class RefsStarButton extends StatelessWidget {
   }
 }
 
-/// 图片上的深色角标：20 高、黑 72% + 模糊。
+/// 图片上的深色角标：20 高、黑 72% 半透明实底（卡片常驻角标避免列表内大量 BackdropFilter 回读）。
 class RefsDarkBadge extends StatelessWidget {
   const RefsDarkBadge({super.key, required this.text, this.glyph, this.color});
   final String text;
@@ -169,14 +169,15 @@ class RefsDarkBadge extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(10),
-    child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-      child: Container(
-        height: 20,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color ?? RefsPalette.badge,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: SizedBox(
+      height: 20,
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 7),
-        color: color ?? RefsPalette.badge,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 4,

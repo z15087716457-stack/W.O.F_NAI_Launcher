@@ -87,7 +87,9 @@ NavAccountData navAccountData({
   required List<SavedAccount> sortedAccounts,
   required SubscriptionState subscription,
   DateTime? now,
+  bool Function(String path)? fileExists,
 }) {
+  final checkExists = fileExists ?? (String path) => File(path).existsSync();
   NavAccount convert(SavedAccount account) {
     final expiry = account.subscriptionExpiresAt;
     final info = expiry == null
@@ -97,7 +99,7 @@ NavAccountData navAccountData({
     return NavAccount(
       id: account.id,
       name: account.displayName,
-      avatar: path != null && path.isNotEmpty && File(path).existsSync()
+      avatar: path != null && path.isNotEmpty && checkExists(path)
           ? FileImage(File(path))
           : null,
       tokenLogin: account.accountType == AccountType.token,
@@ -293,8 +295,33 @@ class NavWiring extends ConsumerStatefulWidget {
 }
 
 class _NavWiringState extends ConsumerState<NavWiring> {
+  final Map<String, bool> _avatarExists = <String, bool>{};
+  final Set<String> _pendingAvatarChecks = <String>{};
+
   void _ifMounted(VoidCallback action) {
     if (mounted) action();
+  }
+
+  bool _checkAvatarExistsAsync(String path) {
+    final cached = _avatarExists[path];
+    if (cached != null) return cached;
+    if (_pendingAvatarChecks.add(path)) {
+      unawaited(
+        File(path).exists().then((exists) {
+          _pendingAvatarChecks.remove(path);
+          if (!mounted) return;
+          final previous = _avatarExists[path];
+          _avatarExists[path] = exists;
+          if (exists && previous != true) {
+            setState(() {});
+          }
+        }).catchError((_) {
+          _pendingAvatarChecks.remove(path);
+          _avatarExists[path] = false;
+        }),
+      );
+    }
+    return false;
   }
 
   @override
@@ -311,16 +338,39 @@ class _NavWiringState extends ConsumerState<NavWiring> {
         }
       });
     }
-    final layout = ref.watch(layoutStateNotifierProvider);
+    final navLayout = ref.watch(
+      layoutStateNotifierProvider.select(
+        (l) => (
+          hidden: l.mainNavHiddenBranches,
+          ctrlNumbers: l.mainNavCtrlNumbers,
+          ctrlHintSeen: l.mainNavCtrlHintSeen,
+          pinned: l.mainNavRailExpanded,
+        ),
+      ),
+    );
     final layoutController = ref.read(layoutStateNotifierProvider.notifier);
-    final config = ref.watch(shortcutConfigNotifierProvider).valueOrNull;
+    final config = ref.watch(
+      shortcutConfigNotifierProvider.select((v) => v.valueOrNull),
+    );
     final auth = ref.watch(authNotifierProvider);
     ref.watch(accountManagerNotifierProvider);
     final accounts = ref
         .read(accountManagerNotifierProvider.notifier)
         .sortedAccounts;
     final subscription = ref.watch(subscriptionNotifierProvider);
-    final generation = ref.watch(imageGenerationNotifierProvider);
+    ref.watch(
+      imageGenerationNotifierProvider.select(
+        (g) => (
+          g.isGenerating,
+          g.isGenerating ? g.currentImage : 0,
+          g.isGenerating ? g.totalImages : 0,
+          g.isGenerating ? g.progress : 0.0,
+          g.isGenerating ? g.streamPreview : null,
+          g.isGenerating ? g.streamPreviewSlots : const <StreamPreviewSlot>[],
+        ),
+      ),
+    );
+    final generation = ref.read(imageGenerationNotifierProvider);
     final commands = ref.read(navCommandsProvider);
     return NavShell(
       data: NavViewData(
@@ -328,17 +378,18 @@ class _NavWiringState extends ConsumerState<NavWiring> {
         shortcuts: navShortcutKeycaps(config),
         showShortcutsInTips: config?.showShortcutInTooltip ?? true,
         hidden: Set.unmodifiable(
-          layout.mainNavHiddenBranches.map(navPageForBranch),
+          navLayout.hidden.map(navPageForBranch),
         ),
-        ctrlNumbers: layout.mainNavCtrlNumbers,
-        ctrlHintSeen: layout.mainNavCtrlHintSeen,
-        pinned: layout.mainNavRailExpanded,
+        ctrlNumbers: navLayout.ctrlNumbers,
+        ctrlHintSeen: navLayout.ctrlHintSeen,
+        pinned: navLayout.pinned,
         reducedMotion: ref.watch(canvasReducedMotionNotifierProvider),
         update: navUpdateData(ref.watch(updateStateProvider)),
         account: navAccountData(
           auth: auth,
           sortedAccounts: accounts,
           subscription: subscription,
+          fileExists: _checkAvatarExistsAsync,
         ),
         generation: navGenerationData(
           generation,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -15,6 +16,115 @@ const Color kAvatarForeground = Colors.white;
 /// 微圆角方形：非锐利直角，半径 = 边长 × 0.2（40px→8、32px→6.4、100px→20）
 BorderRadius avatarBorderRadius(double size) =>
     BorderRadius.circular(size * 0.2);
+
+/// 异步读取并缓存本地头像字节，避免 build 内同步 `existsSync()` 和每次重建重复读盘闪烁。
+class _AsyncAvatarFileImage extends StatefulWidget {
+  const _AsyncAvatarFileImage({
+    required this.path,
+    required this.size,
+    required this.fallback,
+    this.isSelected = false,
+  });
+
+  final String path;
+  final double size;
+  final Widget fallback;
+  final bool isSelected;
+
+  @override
+  State<_AsyncAvatarFileImage> createState() => _AsyncAvatarFileImageState();
+}
+
+class _AsyncAvatarFileImageState extends State<_AsyncAvatarFileImage> {
+  static final Map<String, ({int mtimeUs, int size, Uint8List bytes})> _cache =
+      {};
+  static const int _maxCacheEntries = 32;
+
+  Uint8List? _bytes;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = _cache[widget.path]?.bytes;
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AsyncAvatarFileImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) {
+      _bytes = _cache[widget.path]?.bytes;
+      _refresh();
+    }
+  }
+
+  void _refresh() {
+    final path = widget.path;
+    final token = ++_generation;
+    unawaited(_load(path, token));
+  }
+
+  Future<void> _load(String path, int token) async {
+    try {
+      final file = File(path);
+      final stat = await file.stat();
+      if (!mounted || token != _generation) return;
+      if (stat.type == FileSystemEntityType.notFound) {
+        _cache.remove(path);
+        if (_bytes != null) setState(() => _bytes = null);
+        return;
+      }
+      final mtimeUs = stat.modified.microsecondsSinceEpoch;
+      final cached = _cache[path];
+      if (cached != null &&
+          cached.mtimeUs == mtimeUs &&
+          cached.size == stat.size) {
+        if (!identical(_bytes, cached.bytes)) {
+          setState(() => _bytes = cached.bytes);
+        }
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted || token != _generation) return;
+      if (_cache.length >= _maxCacheEntries) {
+        _cache.remove(_cache.keys.first);
+      }
+      _cache[path] = (mtimeUs: mtimeUs, size: stat.size, bytes: bytes);
+      setState(() => _bytes = bytes);
+    } catch (_) {
+      if (!mounted || token != _generation) return;
+      if (_bytes != null) setState(() => _bytes = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    if (bytes == null || bytes.isEmpty) return widget.fallback;
+    final image = ClipRRect(
+      borderRadius: avatarBorderRadius(widget.size),
+      child: Image.memory(
+        bytes,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+      ),
+    );
+    if (!widget.isSelected) return image;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: avatarBorderRadius(widget.size),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary,
+          width: 2,
+        ),
+      ),
+      child: image,
+    );
+  }
+}
 
 /// 账号头像组件
 /// 支持显示自定义头像或昵称首字
@@ -66,36 +176,18 @@ class AccountAvatar extends StatelessWidget {
   Widget _buildAvatar(BuildContext context) {
     final theme = Theme.of(context);
     final avatarPath = account.avatarPath;
+    final fallback = _buildDefaultAvatar(theme);
 
-    // 如果有头像路径且文件存在，显示图片
     if (avatarPath != null && avatarPath.isNotEmpty) {
-      final avatarFile = File(avatarPath);
-      if (avatarFile.existsSync()) {
-        // 使用 Image.memory 绕过 FileImage 缓存问题
-        // 因为 FileImage 会缓存同一路径的图片，导致更新后显示旧图片
-        return FutureBuilder<Uint8List>(
-          future: avatarFile.readAsBytes(),
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              return ClipRRect(
-                borderRadius: avatarBorderRadius(size),
-                child: Image.memory(
-                  snapshot.data!,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                ),
-              );
-            }
-            // 加载中或失败时显示默认头像
-            return _buildDefaultAvatar(theme);
-          },
-        );
-      }
+      return _AsyncAvatarFileImage(
+        path: avatarPath,
+        size: size,
+        fallback: fallback,
+      );
     }
 
     // 默认头像：显示昵称首字
-    return _buildDefaultAvatar(theme);
+    return fallback;
   }
 
   Widget _buildDefaultAvatar(ThemeData theme) {
@@ -173,46 +265,19 @@ class AccountAvatarSmall extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final avatarPath = account.avatarPath;
+    final fallback = _buildDefaultAvatar(theme, isSelected);
 
-    // 如果有头像路径且文件存在，显示图片
     if (avatarPath != null && avatarPath.isNotEmpty) {
-      final avatarFile = File(avatarPath);
-      if (avatarFile.existsSync()) {
-        // 使用 Image.memory 绕过 FileImage 缓存问题
-        return FutureBuilder<Uint8List>(
-          future: avatarFile.readAsBytes(),
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              return Container(
-                decoration: isSelected
-                    ? BoxDecoration(
-                        borderRadius: avatarBorderRadius(size),
-                        border: Border.all(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
-                      )
-                    : null,
-                child: ClipRRect(
-                  borderRadius: avatarBorderRadius(size),
-                  child: Image.memory(
-                    snapshot.data!,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              );
-            }
-            // 加载中或失败时显示默认头像
-            return _buildDefaultAvatar(theme, isSelected);
-          },
-        );
-      }
+      return _AsyncAvatarFileImage(
+        path: avatarPath,
+        size: size,
+        isSelected: isSelected,
+        fallback: fallback,
+      );
     }
 
     // 默认头像：显示昵称首字
-    return _buildDefaultAvatar(theme, isSelected);
+    return fallback;
   }
 
   Widget _buildDefaultAvatar(ThemeData theme, bool isSelected) {

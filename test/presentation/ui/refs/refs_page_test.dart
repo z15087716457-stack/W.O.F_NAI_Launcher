@@ -7,6 +7,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_slider.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_contract.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_fixture.dart';
+import 'package:nai_launcher/presentation/ui/refs/refs_parts.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_picker.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
@@ -542,5 +543,15 @@ void main() {
       expect(out.single.$1, ['c02']);
       expect(out.single.$2, isTrue);
     });
+  });
+
+  testWidgets('常驻堆叠角标不使用 BackdropFilter 模糊回读', (t) async {
+    await pump(t);
+    final badges = find.byType(RefsDarkBadge);
+    expect(badges, findsWidgets);
+    expect(
+      find.descendant(of: badges, matching: find.byType(BackdropFilter)),
+      findsNothing,
+    );
   });
 }

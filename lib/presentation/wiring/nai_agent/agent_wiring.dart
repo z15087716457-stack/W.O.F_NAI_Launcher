@@ -78,6 +78,16 @@ import 'agent_prompt_set_mapper.dart';
 
 /// The only provider-aware adapter for the sidebar. The controller and Dart
 /// paid gates retain ownership; AgentPanel receives read-only projections.
+final _agentMentionThumbs = Expando<ImageProvider>();
+
+ImageProvider _agentMentionThumb(Uint8List bytes) => bytes.isEmpty
+    ? MemoryImage(bytes)
+    : _agentMentionThumbs[bytes] ??= ResizeImage(
+        MemoryImage(bytes),
+        width: 256,
+        height: 256,
+        policy: ResizeImagePolicy.fit,
+      );
 class AgentWiring extends ConsumerStatefulWidget {
   const AgentWiring({super.key});
   @override
@@ -742,8 +752,13 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       recent[image.historyId ?? image.id] = image;
     }
     if (ref.exists(imageGenerationNotifierProvider)) {
-      final state = ref.watch(imageGenerationNotifierProvider);
+      ref.watch(
+        imageGenerationNotifierProvider.select(
+          (state) => (state.currentImages, state.history, state.displayImages),
+        ),
+      );
       ref.watch(generationPreviewSelectionProvider);
+      final state = ref.read(imageGenerationNotifierProvider);
       for (final image in state.mergedPanelImages) {
         if (recent.length >= 8) break;
         if (!image.canDrag) continue;
@@ -751,7 +766,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           image.id,
           () => AgentImage(
             id: image.id,
-            image: MemoryImage(image.bytes),
+            image: _agentMentionThumb(image.bytes),
             historyId: image.id,
             path: image.filePath == null || image.filePath!.isEmpty
                 ? null

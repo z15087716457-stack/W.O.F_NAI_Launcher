@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -109,98 +108,118 @@ class GenScope extends InheritedModel<GenAspect> {
   static GenScope read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<GenScope>()!;
 
-  Object? _value(GenAspect aspect) => switch (aspect) {
-    GenAspect.layout => (data.layout, data.history.total),
-    GenAspect.structure => data.characters != null,
-    GenAspect.header => [
-      data.model,
-      data.models,
-      data.displayModel,
-      data.turboVisible,
-      data.turbo,
-      data.turboBlockedByPrecise,
-      data.furry,
-      data.quota,
-      data.layout,
-    ],
-    GenAspect.prompt => (data.prompt, data.characters, data.layout),
-    GenAspect.promptEditor => (
-      data.prompt.negative,
-      data.prompt.negativeSupported,
-    ),
-    GenAspect.promptHead => (
-      data.prompt.negative,
-      data.prompt.negativeSupported,
-      data.prompt.tools,
-      data.prompt.translate,
-      data.prompt.bridge,
-      data.layout.dockOpen,
-    ),
-    GenAspect.promptPreview => (
-      data.prompt.negativeSupported,
-      data.prompt.positivePreview,
-      data.prompt.negativePreview,
-    ),
-    GenAspect.promptFoot => (
-      data.prompt.negative,
-      data.prompt.transparent,
-      data.prompt.presetHint,
-      data.prompt.qualityPreset,
-      data.prompt.qualityPresets,
-      data.prompt.ucPreset,
-      data.prompt.ucPresets,
-    ),
-    GenAspect.promptTokens => (
-      data.prompt.negative,
-      data.prompt.positiveTokens,
-      data.prompt.negativeTokens,
-    ),
-    GenAspect.characters => (
-      data.characters,
-      data.canvas.positioning,
-      data.prompt.negativeSupported,
-    ),
-    GenAspect.refs => data.refs,
-    GenAspect.image => data.image,
-    GenAspect.params => data.params,
-    GenAspect.generate => data.generate,
-    GenAspect.canvas => (
-      data.canvas,
-      data.generate.state == GenRunState.generating,
-      data.canvas.positioning ? data.characters : null,
-      data.canvas.positioning ? data.image : null,
-    ),
-    GenAspect.canvasWelcome => data.canvas.showWelcome,
-    GenAspect.canvasTile => (
-      data.canvas.info?.tileId,
-      data.canvas.backdrop,
-      data.canvas.channel?.mode == ChannelMode.off,
-    ),
-    GenAspect.history => (
-      data.history,
-      data.layout,
-      data.refs.vibes != null,
-      data.refs.precise != null,
-      data.now?.year,
-      data.now?.month,
-      data.now?.day,
-    ),
-    GenAspect.selection => selectionRevision,
-  };
+  static bool _sameList<T>(List<T> a, List<T> b) {
+    if (identical(a, b)) return true;
+    final len = a.length;
+    if (len != b.length) return false;
+    for (var i = 0; i < len; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _sameObj(Object? a, Object? b) => identical(a, b) || a == b;
+
+  bool _sameAspect(GenAspect aspect, GenScope old) {
+    final a = data;
+    final b = old.data;
+    if (identical(a, b) && aspect != GenAspect.selection) return true;
+    return switch (aspect) {
+      GenAspect.layout =>
+        _sameObj(a.layout, b.layout) && a.history.total == b.history.total,
+      GenAspect.structure => (a.characters != null) == (b.characters != null),
+      GenAspect.header =>
+        a.model == b.model &&
+            _sameList(a.models, b.models) &&
+            a.displayModel == b.displayModel &&
+            a.turboVisible == b.turboVisible &&
+            a.turbo == b.turbo &&
+            a.turboBlockedByPrecise == b.turboBlockedByPrecise &&
+            a.furry == b.furry &&
+            _sameObj(a.quota, b.quota) &&
+            _sameObj(a.layout, b.layout),
+      GenAspect.prompt =>
+        _sameObj(a.prompt, b.prompt) &&
+            _sameObj(a.characters, b.characters) &&
+            _sameObj(a.layout, b.layout),
+      GenAspect.promptEditor =>
+        a.prompt.negative == b.prompt.negative &&
+            a.prompt.negativeSupported == b.prompt.negativeSupported,
+      GenAspect.promptHead =>
+        a.prompt.negative == b.prompt.negative &&
+            a.prompt.negativeSupported == b.prompt.negativeSupported &&
+            _sameObj(a.prompt.tools, b.prompt.tools) &&
+            _sameObj(a.prompt.translate, b.prompt.translate) &&
+            _sameObj(a.prompt.bridge, b.prompt.bridge) &&
+            a.layout.dockOpen == b.layout.dockOpen,
+      GenAspect.promptPreview =>
+        a.prompt.negativeSupported == b.prompt.negativeSupported &&
+            _sameList(a.prompt.positivePreview, b.prompt.positivePreview) &&
+            _sameList(a.prompt.negativePreview, b.prompt.negativePreview),
+      GenAspect.promptFoot =>
+        a.prompt.negative == b.prompt.negative &&
+            a.prompt.transparent == b.prompt.transparent &&
+            _sameObj(a.prompt.presetHint, b.prompt.presetHint) &&
+            a.prompt.qualityPreset == b.prompt.qualityPreset &&
+            _sameList(a.prompt.qualityPresets, b.prompt.qualityPresets) &&
+            a.prompt.ucPreset == b.prompt.ucPreset &&
+            _sameList(a.prompt.ucPresets, b.prompt.ucPresets),
+      GenAspect.promptTokens =>
+        a.prompt.negative == b.prompt.negative &&
+            _sameObj(a.prompt.positiveTokens, b.prompt.positiveTokens) &&
+            _sameObj(a.prompt.negativeTokens, b.prompt.negativeTokens),
+      GenAspect.characters =>
+        _sameObj(a.characters, b.characters) &&
+            a.canvas.positioning == b.canvas.positioning &&
+            a.prompt.negativeSupported == b.prompt.negativeSupported,
+      GenAspect.refs => _sameObj(a.refs, b.refs),
+      GenAspect.image => _sameObj(a.image, b.image),
+      GenAspect.params => _sameObj(a.params, b.params),
+      GenAspect.generate => _sameObj(a.generate, b.generate),
+      GenAspect.canvas =>
+        _sameObj(a.canvas, b.canvas) &&
+            (a.generate.state == GenRunState.generating) ==
+                (b.generate.state == GenRunState.generating) &&
+            _sameObj(
+              a.canvas.positioning ? a.characters : null,
+              b.canvas.positioning ? b.characters : null,
+            ) &&
+            _sameObj(
+              a.canvas.positioning ? a.image : null,
+              b.canvas.positioning ? b.image : null,
+            ),
+      GenAspect.canvasWelcome => a.canvas.showWelcome == b.canvas.showWelcome,
+      GenAspect.canvasTile =>
+        a.canvas.info?.tileId == b.canvas.info?.tileId &&
+            a.canvas.backdrop == b.canvas.backdrop &&
+            (a.canvas.channel?.mode == ChannelMode.off) ==
+                (b.canvas.channel?.mode == ChannelMode.off),
+      GenAspect.history =>
+        _sameObj(a.history, b.history) &&
+            _sameObj(a.layout, b.layout) &&
+            (a.refs.vibes != null) == (b.refs.vibes != null) &&
+            (a.refs.precise != null) == (b.refs.precise != null) &&
+            a.now?.year == b.now?.year &&
+            a.now?.month == b.now?.month &&
+            a.now?.day == b.now?.day,
+      GenAspect.selection => selectionRevision == old.selectionRevision,
+    };
+  }
 
   @override
-  bool updateShouldNotifyDependent(GenScope old, Set<GenAspect> aspects) =>
-      actions != old.actions ||
-      slots != old.slots ||
-      controller != old.controller ||
-      _drawerOpen != old._drawerOpen ||
-      _popoverTag != old._popoverTag ||
-      aspects.any(
-        (aspect) => !const DeepCollectionEquality().equals(
-          _value(aspect),
-          old._value(aspect),
-        ),
-      );
+  bool updateShouldNotifyDependent(GenScope old, Set<GenAspect> aspects) {
+    if (actions != old.actions ||
+        slots != old.slots ||
+        controller != old.controller ||
+        _drawerOpen != old._drawerOpen ||
+        _popoverTag != old._popoverTag) {
+      return true;
+    }
+    for (final aspect in aspects) {
+      if (!_sameAspect(aspect, old)) return true;
+    }
+    return false;
+  }
 
   // The controller is mutable; snapshot UI state in the inherited widget.
   bool get _drawerOpen => drawerSnapshot ?? controller.drawerOpen;
@@ -209,7 +228,14 @@ class GenScope extends InheritedModel<GenAspect> {
   final Object? popoverSnapshot;
 
   @override
-  bool updateShouldNotify(GenScope old) => true;
+  bool updateShouldNotify(GenScope old) =>
+      !identical(data, old.data) ||
+      actions != old.actions ||
+      slots != old.slots ||
+      controller != old.controller ||
+      _drawerOpen != old._drawerOpen ||
+      _popoverTag != old._popoverTag ||
+      selectionRevision != old.selectionRevision;
 }
 
 /// 组件在屏幕上的矩形（接线方自己弹现有面板时定位用）。

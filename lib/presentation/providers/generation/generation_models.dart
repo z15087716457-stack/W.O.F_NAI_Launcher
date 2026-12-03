@@ -113,8 +113,13 @@ class GeneratedImage {
     );
   }
 
-  /// 回填批次归属（生成服务产出的图像由 provider 统一打 runId/batchIndex）。
-  GeneratedImage copyWith({int? generationRunId, int? batchIndex}) {
+  /// 回填批次归属（生成服务产出的图像由 provider 统一打 runId/batchIndex），
+  /// 或在超出内存预算时释放旧条目的对比快照字节。
+  GeneratedImage copyWith({
+    int? generationRunId,
+    int? batchIndex,
+    bool clearComparisonBytes = false,
+  }) {
     return GeneratedImage(
       id: id,
       bytes: bytes,
@@ -125,8 +130,8 @@ class GeneratedImage {
       metadata: metadata,
       filePath: filePath,
       operation: operation,
-      originalBytes: originalBytes,
-      inpaintMaskBytes: inpaintMaskBytes,
+      originalBytes: clearComparisonBytes ? null : originalBytes,
+      inpaintMaskBytes: clearComparisonBytes ? null : inpaintMaskBytes,
       isVariationOriginal: isVariationOriginal,
       generationRunId: generationRunId ?? this.generationRunId,
       batchIndex: batchIndex ?? this.batchIndex,
@@ -404,4 +409,91 @@ extension ImageGenerationStateImages on ImageGenerationState {
     if (display.any((image) => image.id == target.id)) return display;
     return [target];
   }
+}
+
+/// Minimum newest history entries always retained in RAM regardless of size.
+const int kGenerationHistoryMinRetainedImages = 24;
+
+/// Newest entries whose OLD/NEW comparison snapshots are always retained.
+const int kGenerationHistoryComparisonRetentionCount = 16;
+
+/// Memory budget for older OLD/NEW comparison snapshots (`originalBytes` +
+/// `inpaintMaskBytes`) beyond [kGenerationHistoryComparisonRetentionCount].
+const int kGenerationHistoryMaxComparisonBytes = 32 * 1024 * 1024;
+
+/// Soft retention cap for entries already persisted to disk (`filePath != null`).
+const int kGenerationHistorySavedMaxCount = 60;
+const int kGenerationHistorySavedMaxBytes = 160 * 1024 * 1024;
+
+/// Hard retention ceiling even when auto-save is off (unsaved images).
+const int kGenerationHistoryHardMaxCount = 160;
+const int kGenerationHistoryHardMaxBytes = 320 * 1024 * 1024;
+
+/// Bounds in-memory generation history to prevent unbounded RAM growth over long
+/// sessions while protecting active/pinned/recent images and prioritizing
+/// eviction of already-saved entries (which remain permanently in the gallery).
+List<GeneratedImage> trimGenerationHistory(
+  List<GeneratedImage> history, {
+  Set<String> protectedIds = const {},
+  int minRetainedImages = kGenerationHistoryMinRetainedImages,
+  int comparisonRetentionCount = kGenerationHistoryComparisonRetentionCount,
+  int maxComparisonBytes = kGenerationHistoryMaxComparisonBytes,
+  int savedMaxCount = kGenerationHistorySavedMaxCount,
+  int savedMaxBytes = kGenerationHistorySavedMaxBytes,
+  int hardMaxCount = kGenerationHistoryHardMaxCount,
+  int hardMaxBytes = kGenerationHistoryHardMaxBytes,
+}) {
+  if (history.isEmpty) return history;
+  final kept = <GeneratedImage>[];
+  final seen = <String>{};
+  var usedBytes = 0;
+  var usedComparisonBytes = 0;
+  var changed = false;
+
+  for (var i = 0; i < history.length; i++) {
+    var entry = history[i];
+    if (!seen.add(entry.id)) {
+      changed = true;
+      continue;
+    }
+
+    final isProtected = protectedIds.contains(entry.id);
+    final inMinWindow = kept.length < minRetainedImages;
+    final compBytes =
+        (entry.originalBytes?.length ?? 0) +
+        (entry.inpaintMaskBytes?.length ?? 0);
+    if (!isProtected &&
+        kept.length >= comparisonRetentionCount &&
+        compBytes > 0) {
+      if (usedComparisonBytes + compBytes > maxComparisonBytes) {
+        entry = entry.copyWith(clearComparisonBytes: true);
+        changed = true;
+      } else {
+        usedComparisonBytes += compBytes;
+      }
+    }
+
+    final entryBytes =
+        entry.bytes.length +
+        (entry.originalBytes?.length ?? 0) +
+        (entry.inpaintMaskBytes?.length ?? 0);
+
+    if (!isProtected && !inMinWindow) {
+      final isSaved = entry.filePath != null && entry.filePath!.isNotEmpty;
+      final overBudget = isSaved
+          ? (kept.length >= savedMaxCount ||
+                usedBytes + entryBytes > savedMaxBytes)
+          : (kept.length >= hardMaxCount ||
+                usedBytes + entryBytes > hardMaxBytes);
+      if (overBudget) {
+        changed = true;
+        continue;
+      }
+    }
+
+    usedBytes += entryBytes;
+    kept.add(entry);
+  }
+
+  return changed ? kept : history;
 }

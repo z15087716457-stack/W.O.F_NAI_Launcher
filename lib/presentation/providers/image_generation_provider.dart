@@ -36,6 +36,7 @@ import '../../data/services/statistics_cache_service.dart';
 import '../../data/services/alias_resolver_service.dart';
 import 'character_prompt_provider.dart';
 import 'auth_provider.dart';
+import 'canvas_settings_provider.dart';
 import 'image_save_settings_provider.dart';
 import 'local_gallery_provider.dart';
 import 'pill_roll_coordinator.dart';
@@ -358,7 +359,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     );
 
     state = state.copyWith(
-      history: [snapshot, ...state.history],
+      history: _boundedHistory([snapshot, ...state.history]),
       clearStreamPreview: true,
     );
     _retainSharePreparationCacheForCurrentHistory();
@@ -1417,12 +1418,39 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     // 注意：生成完成音效由 GenerationCompletionWatcher 统一监听
   }
 
+  Set<String> _protectedHistoryIds({
+    List<GeneratedImage>? currentImages,
+    List<GeneratedImage>? displayImages,
+  }) {
+    final protected = <String>{
+      for (final image in currentImages ?? state.currentImages) image.id,
+      for (final image in displayImages ?? state.displayImages) image.id,
+    };
+    if (ref.exists(canvasPinnedNotifierProvider)) {
+      protected.addAll(ref.read(canvasPinnedNotifierProvider));
+    }
+    return protected;
+  }
+
+  List<GeneratedImage> _boundedHistory(
+    List<GeneratedImage> history, {
+    List<GeneratedImage>? currentImages,
+    List<GeneratedImage>? displayImages,
+  }) => trimGenerationHistory(
+    history,
+    protectedIds: _protectedHistoryIds(
+      currentImages: currentImages,
+      displayImages: displayImages,
+    ),
+  );
+
   List<GeneratedImage> _prependCompletedHistory(List<GeneratedImage> images) {
     final ids = images.map((image) => image.id).toSet();
-    return [
+    final merged = [
       ...images,
       ...state.history.where((image) => !ids.contains(image.id)),
     ];
+    return _boundedHistory(merged, currentImages: [...images, ...state.currentImages]);
   }
 
   /// Only publish the final enhanced image. Raw bytes stay temporary during
@@ -1547,19 +1575,25 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           width: size.$1,
           height: size.$2,
         );
+    final nextCurrent = [
+      image,
+      ...state.currentImages.where((entry) => entry.id != image.id),
+    ];
+    final nextDisplay = [
+      image,
+      ...state.displayImages.where((entry) => entry.id != image.id),
+    ];
     state = state.copyWith(
       status: GenerationStatus.completed,
-      currentImages: [
-        image,
-        ...state.currentImages.where((entry) => entry.id != image.id),
-      ],
+      currentImages: nextCurrent,
       history: state.history.any((entry) => entry.id == image.id)
           ? state.history
-          : [image, ...state.history],
-      displayImages: [
-        image,
-        ...state.displayImages.where((entry) => entry.id != image.id),
-      ],
+          : _boundedHistory(
+              [image, ...state.history],
+              currentImages: nextCurrent,
+              displayImages: nextDisplay,
+            ),
+      displayImages: nextDisplay,
       displayWidth: image.width,
       displayHeight: image.height,
       clearStreamPreview: true,
@@ -1647,18 +1681,24 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         replaceCurrentDisplay && (canReplaceDisplay?.call() ?? true);
     final appendDisplay = addToDisplay && (canReplaceDisplay?.call() ?? true);
     final shouldDisplay = appendDisplay || replaceDisplay;
+    final nextCurrent = replaceDisplay
+        ? [generatedImage]
+        : appendDisplay
+        ? [generatedImage, ...state.currentImages]
+        : state.currentImages;
+    final nextDisplay = replaceDisplay
+        ? [generatedImage]
+        : appendDisplay
+        ? [generatedImage, ...state.displayImages]
+        : state.displayImages;
     state = state.copyWith(
-      currentImages: replaceDisplay
-          ? [generatedImage]
-          : appendDisplay
-          ? [generatedImage, ...state.currentImages]
-          : state.currentImages,
-      history: [generatedImage, ...state.history],
-      displayImages: replaceDisplay
-          ? [generatedImage]
-          : appendDisplay
-          ? [generatedImage, ...state.displayImages]
-          : state.displayImages,
+      currentImages: nextCurrent,
+      history: _boundedHistory(
+        [generatedImage, ...state.history],
+        currentImages: nextCurrent,
+        displayImages: nextDisplay,
+      ),
+      displayImages: nextDisplay,
       displayWidth: shouldDisplay ? resolvedSize.$1 : state.displayWidth,
       displayHeight: shouldDisplay ? resolvedSize.$2 : state.displayHeight,
     );
@@ -1706,7 +1746,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       );
     }
     if (results.isEmpty) return const [];
-    state = state.copyWith(history: [...results, ...state.history]);
+    state = state.copyWith(
+      history: _boundedHistory([...results, ...state.history]),
+    );
     _retainSharePreparationCacheForCurrentHistory();
     _preloadMetadataInBackground(results);
     return results;
@@ -2261,15 +2303,19 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       return img.id == imageId ? updatedImage : img;
     }).toList();
 
-    // 更新 history
-    final updatedHistory = state.history.map((img) {
-      return img.id == imageId ? updatedImage : img;
-    }).toList();
-
     // 更新 displayImages
     final updatedDisplayImages = state.displayImages.map((img) {
       return img.id == imageId ? updatedImage : img;
     }).toList();
+
+    // 更新 history（已落盘条目立即纳入保存态内存预算）
+    final updatedHistory = _boundedHistory(
+      state.history.map((img) {
+        return img.id == imageId ? updatedImage : img;
+      }).toList(),
+      currentImages: updatedCurrentImages,
+      displayImages: updatedDisplayImages,
+    );
 
     state = state.copyWith(
       currentImages: updatedCurrentImages,

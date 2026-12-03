@@ -64,6 +64,22 @@ double resolveCurrentHistoryPreviewAspectRatio(
   );
 }
 
+final List<GenOption> _noiseScheduleOptions = List<GenOption>.unmodifiable([
+  for (final noise in NoiseSchedules.all)
+    GenOption(id: noise, label: NoiseSchedules.displayNames[noise] ?? noise),
+]);
+
+final List<GenSizePreset> _sizePresets = List<GenSizePreset>.unmodifiable([
+  for (final preset in ResolutionPreset.presets)
+    if (preset.type != ResolutionType.custom)
+      GenSizePreset(
+        GenSizeGroup.values.byName(preset.group.name),
+        GenOrientation.values.byName(preset.type.name),
+        preset.width,
+        preset.height,
+      ),
+]);
+
 GenParamsData generationParamsView(ImageParams params, {int? lastSeed}) {
   final spec = ModelSpecs.of(params.model);
   final supportsSmea =
@@ -89,15 +105,7 @@ GenParamsData generationParamsView(ImageParams params, {int? lastSeed}) {
         ),
     ],
     noise: spec.noiseSchedule ? params.noiseSchedule : null,
-    noises: spec.noiseSchedule
-        ? [
-            for (final noise in NoiseSchedules.all)
-              GenOption(
-                id: noise,
-                label: NoiseSchedules.displayNames[noise] ?? noise,
-              ),
-          ]
-        : const [],
+    noises: spec.noiseSchedule ? _noiseScheduleOptions : const [],
     varietyPlus: spec.varietyPlus ? params.varietyPlus : null,
     decrisp: params.isV3Model ? params.decrisp : null,
     smea: supportsSmea
@@ -115,16 +123,7 @@ GenImageData generationImageView(
   count: imagesPerRequest,
   repeat: params.nSamples,
   maxRepeat: math.max(99, params.nSamples),
-  presets: [
-    for (final preset in ResolutionPreset.presets)
-      if (preset.type != ResolutionType.custom)
-        GenSizePreset(
-          GenSizeGroup.values.byName(preset.group.name),
-          GenOrientation.values.byName(preset.type.name),
-          preset.width,
-          preset.height,
-        ),
-  ],
+  presets: _sizePresets,
 );
 
 GenOp? generationOperation(ImageOperation? operation) => switch (operation) {
@@ -180,7 +179,7 @@ GenHistoryData generationHistoryView(
             for (final image in batch.images)
               GenHistoryImage(
                 id: image.id,
-                thumb: MemoryImage(image.bytes),
+                thumb: _historyThumbImage(image.bytes),
                 width: image.width,
                 height: image.height,
                 favorite: favorites.contains(image.id),
@@ -208,6 +207,17 @@ final _previewImages = Expando<MemoryImage>();
 MemoryImage? _previewImage(Uint8List? bytes) => bytes == null || bytes.isEmpty
     ? null
     : _previewImages[bytes] ??= MemoryImage(bytes);
+
+const int _historyThumbMaxEdge = 512;
+final _historyThumbImages = Expando<ImageProvider>();
+ImageProvider _historyThumbImage(Uint8List bytes) => bytes.isEmpty
+    ? MemoryImage(bytes)
+    : _historyThumbImages[bytes] ??= ResizeImage(
+        MemoryImage(bytes),
+        width: _historyThumbMaxEdge,
+        height: _historyThumbMaxEdge,
+        policy: ResizeImagePolicy.fit,
+      );
 
 MemoryImage? _historyPendingPreview(
   ImageGenerationState state,

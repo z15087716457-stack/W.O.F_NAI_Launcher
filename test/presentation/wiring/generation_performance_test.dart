@@ -13,6 +13,8 @@ import 'package:nai_launcher/presentation/screens/generation/widgets/canvas/canv
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
 import 'package:nai_launcher/presentation/wiring/generation_data_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/generation_references.dart';
+import 'package:nai_launcher/presentation/wiring/generation_view_mapping.dart';
 
 import '../providers/krita/agent_bridge_draft_test.dart'
     show MemoryDraftSettings;
@@ -362,6 +364,84 @@ void main() {
       actions = GenActions.logging((_) {});
       await pump();
       expect(_Section.builds[GenAspect.history], 2);
+    },
+  );
+
+  test(
+    'trimGenerationHistory bounds saved entries, trims old comparison bytes, and keeps protected/recent entries',
+    () {
+      final raw = [
+        for (var i = 0; i < 12; i++)
+          GeneratedImage(
+            id: 'img-$i',
+            bytes: Uint8List(1024),
+            originalBytes: Uint8List(512),
+            inpaintMaskBytes: Uint8List(256),
+            width: 832,
+            height: 1216,
+            filePath: i.isEven ? '/saved/$i.png' : null,
+          ),
+      ];
+      final trimmed = trimGenerationHistory(
+        raw,
+        protectedIds: {'img-10'},
+        minRetainedImages: 3,
+        comparisonRetentionCount: 2,
+        maxComparisonBytes: 1024,
+        savedMaxCount: 4,
+        savedMaxBytes: 4096,
+        hardMaxCount: 10,
+        hardMaxBytes: 12000,
+      );
+      // Newest 3 + protected saved img-10 + unsaved entries within hard budget.
+      expect(trimmed.map((e) => e.id), containsAll(['img-0', 'img-1', 'img-2', 'img-10']));
+      // Older saved entries (e.g. img-4, img-6, img-8) are evicted once over saved budget.
+      expect(trimmed.any((e) => e.id == 'img-4'), isFalse);
+      expect(trimmed.any((e) => e.id == 'img-8'), isFalse);
+      // Unsaved entries survive saved-only eviction.
+      expect(trimmed.any((e) => e.id == 'img-5'), isTrue);
+      // Protected entry retains comparison bytes; older unprotected entry strips them.
+      expect(
+        trimmed.firstWhere((e) => e.id == 'img-10').originalBytes,
+        isNotNull,
+      );
+      expect(
+        trimmed.firstWhere((e) => e.id == 'img-5').originalBytes,
+        isNull,
+      );
+      expect(
+        trimmed.firstWhere((e) => e.id == 'img-5').inpaintMaskBytes,
+        isNull,
+      );
+      expect(trimmed.firstWhere((e) => e.id == 'img-5').bytes.length, 1024);
+    },
+  );
+
+  test(
+    'history and reference thumbnails downscale via cached ResizeImage providers',
+    () {
+      final png = Uint8List.fromList([1, 2, 3, 4]);
+      final img = GeneratedImage(
+        id: 'thumb-1',
+        bytes: png,
+        width: 1216,
+        height: 1824,
+      );
+      final first = generationHistoryView(
+        ImageGenerationState(history: [img]),
+      ).batches.single.images.single.thumb;
+      final second = generationHistoryView(
+        ImageGenerationState(history: [img]),
+      ).batches.single.images.single.thumb;
+      expect(first, isA<ResizeImage>());
+      expect(identical(first, second), isTrue);
+      expect((first as ResizeImage).width, 512);
+
+      final refThumb1 = generationReferenceThumbnail(png);
+      final refThumb2 = generationReferenceThumbnail(png);
+      expect(refThumb1, isA<ResizeImage>());
+      expect(identical(refThumb1, refThumb2), isTrue);
+      expect((refThumb1 as ResizeImage).width, 256);
     },
   );
 }

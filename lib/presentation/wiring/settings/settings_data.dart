@@ -25,6 +25,7 @@ import '../../providers/proxy_settings_provider.dart';
 import '../../providers/rag_model_download_provider.dart';
 import '../../providers/rag_provider.dart';
 import '../../providers/update_provider.dart';
+import '../../ui/channel/channel_contract.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../../ui/settings/settings_format.dart';
 import 'settings_accounts.dart';
@@ -161,16 +162,25 @@ SettingsViewData settingsViewData(
   SettingsPageId page,
 ) {
   final now = DateTime.now();
-  final accounts = settingsAccountsData(
-    settingsAccountFacts(ref),
-    todayUsed:
-        ref.watch(anlasStatisticsServiceProvider).valueOrNull?.todayCost ?? 0,
-  );
+  final isOverview = page == SettingsPageId.overview;
+  final needsAccounts = isOverview || page == SettingsPageId.account;
+  final accounts = needsAccounts
+      ? settingsAccountsData(
+          settingsAccountFacts(ref),
+          todayUsed:
+              ref
+                  .watch(
+                    anlasStatisticsServiceProvider.select(
+                      (v) => v.valueOrNull?.todayCost,
+                    ),
+                  ) ??
+              0,
+        )
+      : const SettingsAccountData();
   final values = ref.watch(settingsValuesProvider);
   final edits = ref.watch(settingsEditsProvider);
   final config = ref.watch(promptAssistantConfigProvider);
-  final showsUpscale =
-      page == SettingsPageId.upscale || page == SettingsPageId.overview;
+  final showsUpscale = page == SettingsPageId.upscale || isOverview;
   final installedModels = showsUpscale
       ? ref.watch(localUpscaleModelsProvider)
       : null;
@@ -178,78 +188,100 @@ SettingsViewData settingsViewData(
   final upscaleModels = showsUpscale
       ? installedModels?.valueOrNull ?? const <LocalUpscaleModel>[]
       : [...localUpscaleCatalog, ...advancedUpscaleCatalog];
-  final workflow = ref.watch(imageWorkflowControllerProvider).upscale;
-  final ragSettings = ref.watch(ragSettingsProvider);
-  final ragStatus = ref.watch(ragControllerProvider);
+  final workflow = showsUpscale
+      ? ref.watch(imageWorkflowControllerProvider.select((w) => w.upscale))
+      : const UpscaleWorkflowSettings();
+  final needsRag =
+      page == SettingsPageId.rag ||
+      isOverview ||
+      page == SettingsPageId.generation;
+  final ragSettings = needsRag
+      ? ref.watch(ragSettingsProvider)
+      : const RagSettings();
+  final ragStatus = needsRag ? ref.watch(ragControllerProvider) : null;
   final runtime = page == SettingsPageId.rag
       ? ref.watch(ragRuntimeInfoProvider)
       : const AsyncLoading<Never>();
-  final rag = settingsRagData(
-    ragSettings,
-    ragStatus,
-    runtime,
-    ref.watch(ragModelDownloadProvider),
-    ref.watch(settingsRagSessionProvider),
-    page == SettingsPageId.rag
-        ? ref.watch(settingsRagWeightsProvider).valueOrNull
-        : null,
-    indexBytes: page == SettingsPageId.rag
-        ? ref.watch(settingsIndexBytesProvider).valueOrNull ?? 0
-        : 0,
-    preparing: ref.watch(settingsRagStartupProvider),
-    downloadPartial:
-        page == SettingsPageId.rag &&
-        ref.watch(ragEmbeddingFilesProvider).valueOrNull?.partial == true,
-  );
-  final storage =
-      page == SettingsPageId.storage || page == SettingsPageId.overview
+  final rag = needsRag
+      ? settingsRagData(
+          ragSettings,
+          ragStatus!,
+          runtime,
+          ref.watch(ragModelDownloadProvider),
+          ref.watch(settingsRagSessionProvider),
+          page == SettingsPageId.rag
+              ? ref.watch(settingsRagWeightsProvider).valueOrNull
+              : null,
+          indexBytes: page == SettingsPageId.rag
+              ? ref.watch(settingsIndexBytesProvider).valueOrNull ?? 0
+              : 0,
+          preparing: ref.watch(settingsRagStartupProvider),
+          downloadPartial:
+              page == SettingsPageId.rag &&
+              ref.watch(ragEmbeddingFilesProvider).valueOrNull?.partial == true,
+        )
+      : const SettingsRagData();
+  final isStoragePage = page == SettingsPageId.storage || isOverview;
+  final storage = isStoragePage
       ? ref.watch(settingsStorageDataProvider)
       : const AsyncLoading<SettingsStorageData>();
-  final generation = ref.watch(generationRequestParamsProvider);
-  final metrics = ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now);
+  final needsGeneration = page == SettingsPageId.generation;
+  final generation = needsGeneration
+      ? ref.watch(generationRequestParamsProvider)
+      : null;
+  final metrics = needsGeneration
+      ? ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now)
+      : null;
   final translation = config.interfaceFor(LauncherInterface.translate);
   final tagTranslation = config.interfaceFor(LauncherInterface.tagTranslate);
-  final blacklist = ref.watch(onlineGalleryBlacklistNotifierProvider);
-  final danbooru = ref.watch(danbooruAuthProvider);
-  final network = ref.watch(settingsNetworkProvider);
+  final needsPrivacy = page == SettingsPageId.privacy;
+  final blacklist = needsPrivacy
+      ? ref.watch(onlineGalleryBlacklistNotifierProvider)
+      : null;
+  final danbooru = needsPrivacy ? ref.watch(danbooruAuthProvider) : null;
+  final needsNetwork = page == SettingsPageId.network;
+  final network = needsNetwork ? ref.watch(settingsNetworkProvider) : null;
   final update = ref.watch(updateStateProvider);
-  final models = settingsModelsData(context, ref);
-  final attention = <SettingsAttention>[
-    if (update.hasNewVersion)
-      SettingsAttention(
-        kind: SettingsAttentionKind.update,
-        tone: SettingsTone.warn,
-        subject: update.versionInfo?.version ?? '',
-        bytes: update.versionInfo?.primaryAsset?.size ?? 0,
-      ),
-    for (final source in rag.sources.where(
-      (s) => s.state == SettingsRagState.paused,
-    ))
-      SettingsAttention(
-        kind: SettingsAttentionKind.ragPaused,
-        tone: SettingsTone.warn,
-        subject: source.kind.name,
-        done: source.done,
-        total: source.total,
-      ),
-    for (final account in accounts.accounts.where((a) => a.expired))
-      SettingsAttention(
-        kind: SettingsAttentionKind.credentialExpired,
-        tone: SettingsTone.error,
-        subject: account.name,
-      ),
-    for (final provider in models.providers.where(
-      (p) => p.status == SettingsTone.error,
-    ))
-      SettingsAttention(
-        kind: SettingsAttentionKind.providerDown,
-        tone: SettingsTone.error,
-        subject: provider.name,
-      ),
-  ];
-  final lastScan = ref.watch(settingsLastScanProvider);
-  final isStoragePage =
-      page == SettingsPageId.storage || page == SettingsPageId.overview;
+  final needsModels = page == SettingsPageId.models || isOverview;
+  final models = needsModels
+      ? settingsModelsData(context, ref)
+      : const SettingsModelsData();
+  final attention = isOverview
+      ? <SettingsAttention>[
+          if (update.hasNewVersion)
+            SettingsAttention(
+              kind: SettingsAttentionKind.update,
+              tone: SettingsTone.warn,
+              subject: update.versionInfo?.version ?? '',
+              bytes: update.versionInfo?.primaryAsset?.size ?? 0,
+            ),
+          for (final source in rag.sources.where(
+            (s) => s.state == SettingsRagState.paused,
+          ))
+            SettingsAttention(
+              kind: SettingsAttentionKind.ragPaused,
+              tone: SettingsTone.warn,
+              subject: source.kind.name,
+              done: source.done,
+              total: source.total,
+            ),
+          for (final account in accounts.accounts.where((a) => a.expired))
+            SettingsAttention(
+              kind: SettingsAttentionKind.credentialExpired,
+              tone: SettingsTone.error,
+              subject: account.name,
+            ),
+          for (final provider in models.providers.where(
+            (p) => p.status == SettingsTone.error,
+          ))
+            SettingsAttention(
+              kind: SettingsAttentionKind.providerDown,
+              tone: SettingsTone.error,
+              subject: provider.name,
+            ),
+        ]
+      : const <SettingsAttention>[];
+  final lastScan = isStoragePage ? ref.watch(settingsLastScanProvider) : null;
   final configurationKey = isStoragePage
       ? ref.watch(settingsStorageSignatureProvider).valueOrNull
       : null;
@@ -274,8 +306,7 @@ SettingsViewData settingsViewData(
   final cacheStats = page == SettingsPageId.dictionaries
       ? ref.watch(settingsCacheStatsProvider).valueOrNull
       : null;
-  final locations =
-      page == SettingsPageId.storage || page == SettingsPageId.overview
+  final locations = isStoragePage
       ? ref.watch(settingsStorageLocationsProvider).valueOrNull
       : null;
   return SettingsViewData(
@@ -298,57 +329,69 @@ SettingsViewData settingsViewData(
     attention: attention,
     account: accounts,
     canvas: SettingsCanvasData(
-      channel: ref.watch(canvasChannelNotifierProvider),
+      channel: page == SettingsPageId.canvas || isOverview
+          ? ref.watch(canvasChannelNotifierProvider)
+          : const ChannelSettings(),
     ),
-    shortcuts: settingsShortcutsData(context, ref),
+    shortcuts: page == SettingsPageId.shortcuts
+        ? settingsShortcutsData(context, ref)
+        : const SettingsShortcutsData(),
     generation: SettingsGenerationData(
-      estimate: SettingsCostEstimate(
-        model: generation.model,
-        width: generation.width,
-        height: generation.height,
-        steps: generation.steps,
-        images: ref.watch(imagesPerRequestProvider),
-        cost: ref.watch(estimatedCostProvider),
-      ),
+      estimate: generation == null
+          ? null
+          : SettingsCostEstimate(
+              model: generation.model,
+              width: generation.width,
+              height: generation.height,
+              steps: generation.steps,
+              images: ref.watch(imagesPerRequestProvider),
+              cost: ref.watch(estimatedCostProvider),
+            ),
       hourlyUsage: metrics?.hourly ?? const [],
       warningsToday: metrics?.warnings ?? 0,
       maxSingleToday: metrics?.maxDeduction ?? 0,
       translationModel: translation.isConfigured ? translation.model : null,
-      ragTagsReady: ragSettings.enabled && ragStatus.available,
+      ragTagsReady: ragSettings.enabled && (ragStatus?.available ?? false),
     ),
-    storage: SettingsStorageData(
-      slices: measured?.slices ?? const [],
-      diskLabel: measured?.diskLabel ?? locations?.diskLabel ?? '',
-      diskFree: measured?.diskFree,
-      computing:
-          storage.isLoading &&
-          (measured == null || ref.watch(settingsStorageManualRefreshProvider)),
-      roots:
-          locations?.roots.map((root) {
-            final previous = measured?.roots.where((r) => r.id == root.id);
-            final old = previous?.firstOrNull;
-            return old == null
-                ? root
-                : SettingsGalleryRoot(
-                    id: root.id,
-                    path: root.path,
-                    images: old.images,
+    storage: isStoragePage
+        ? SettingsStorageData(
+            slices: measured?.slices ?? const [],
+            diskLabel: measured?.diskLabel ?? locations?.diskLabel ?? '',
+            diskFree: measured?.diskFree,
+            computing:
+                storage.isLoading &&
+                (measured == null ||
+                    ref.watch(settingsStorageManualRefreshProvider)),
+            roots:
+                locations?.roots.map((root) {
+                  final previous = measured?.roots.where(
+                    (r) => r.id == root.id,
                   );
-          }).toList() ??
-          measured?.roots ??
-          const [],
-      imageCount: measured?.imageCount ?? 0,
-      lastScanAt: lastScan,
-      scanning: ref.watch(settingsStorageBusyProvider),
-      thumbnailBytes: measured?.thumbnailBytes ?? 0,
-      thumbnailCount: measured?.thumbnailCount ?? 0,
-      measuredAt: measured?.measuredAt,
-      thumbnailLimit:
-          locations?.thumbnailLimit ?? measured?.thumbnailLimit ?? 0,
-      folderNames: locations?.folderNames ?? measured?.folderNames ?? const {},
-      folderPaths: locations?.folderPaths ?? const {},
-      imageSaveDirectory: locations?.imageSaveDirectory ?? '',
-    ),
+                  final old = previous?.firstOrNull;
+                  return old == null
+                      ? root
+                      : SettingsGalleryRoot(
+                          id: root.id,
+                          path: root.path,
+                          images: old.images,
+                        );
+                }).toList() ??
+                measured?.roots ??
+                const [],
+            imageCount: measured?.imageCount ?? 0,
+            lastScanAt: lastScan,
+            scanning: ref.watch(settingsStorageBusyProvider),
+            thumbnailBytes: measured?.thumbnailBytes ?? 0,
+            thumbnailCount: measured?.thumbnailCount ?? 0,
+            measuredAt: measured?.measuredAt,
+            thumbnailLimit:
+                locations?.thumbnailLimit ?? measured?.thumbnailLimit ?? 0,
+            folderNames:
+                locations?.folderNames ?? measured?.folderNames ?? const {},
+            folderPaths: locations?.folderPaths ?? const {},
+            imageSaveDirectory: locations?.imageSaveDirectory ?? '',
+          )
+        : const SettingsStorageData(),
     dictionaries: page == SettingsPageId.dictionaries
         ? SettingsDictionaryData(
             tagCount: dictionary?.tagCount ?? 0,
@@ -387,38 +430,42 @@ SettingsViewData settingsViewData(
           )
         : const SettingsDictionaryData(),
     models: models,
-    agent: settingsAgentData(
-      ref,
-      context,
-      inspect: page == SettingsPageId.agent,
-    ),
+    agent: page == SettingsPageId.agent
+        ? settingsAgentData(ref, context, inspect: true)
+        : const SettingsAgentData(),
     rag: rag,
-    upscale: settingsUpscaleData(
-      upscaleModels,
-      ref.watch(settingsUpscaleOperationProvider),
-      ref.watch(advancedUpscaleInstallProvider),
-      workflow,
-      l10n: context.l10n,
-      gpu: gpu?.valueOrNull,
-      checkingGpu: gpu?.isLoading ?? false,
-      modelsKnown: installedModels?.hasValue ?? false,
-    ),
-    bridges: settingsBridgesData(context, ref),
-    network: SettingsNetworkData(
-      systemProxy: page == SettingsPageId.network
-          ? ref.watch(detectedSystemProxyProvider).valueOrNull
-          : null,
-      endpoints: network.endpoints,
-      checking: network.checking,
-      checkedViaProxy: network.checkedViaProxy,
-      checkedAt: network.checkedAt,
-    ),
-    privacy: SettingsPrivacyData(
-      blacklist: blacklist.effectiveTags.toList()..sort(),
-      danbooruUser: danbooru.isLoggedIn ? danbooru.user?.name : null,
-      lastSyncAt: blacklist.lastSyncAt,
-      syncing: blacklist.isSyncing,
-    ),
+    upscale: showsUpscale
+        ? settingsUpscaleData(
+            upscaleModels,
+            ref.watch(settingsUpscaleOperationProvider),
+            ref.watch(advancedUpscaleInstallProvider),
+            workflow,
+            l10n: context.l10n,
+            gpu: gpu?.valueOrNull,
+            checkingGpu: gpu?.isLoading ?? false,
+            modelsKnown: installedModels?.hasValue ?? false,
+          )
+        : const SettingsUpscaleData(),
+    bridges: page == SettingsPageId.bridges || isOverview
+        ? settingsBridgesData(context, ref)
+        : const SettingsBridgesData(),
+    network: network != null
+        ? SettingsNetworkData(
+            systemProxy: ref.watch(detectedSystemProxyProvider).valueOrNull,
+            endpoints: network.endpoints,
+            checking: network.checking,
+            checkedViaProxy: network.checkedViaProxy,
+            checkedAt: network.checkedAt,
+          )
+        : const SettingsNetworkData(),
+    privacy: blacklist != null && danbooru != null
+        ? SettingsPrivacyData(
+            blacklist: blacklist.effectiveTags.toList()..sort(),
+            danbooruUser: danbooru.isLoggedIn ? danbooru.user?.name : null,
+            lastSyncAt: blacklist.lastSyncAt,
+            syncing: blacklist.isSyncing,
+          )
+        : const SettingsPrivacyData(),
     backup: page == SettingsPageId.backup
         ? ref.watch(settingsBackupDataProvider).valueOrNull ??
               const SettingsBackupData()

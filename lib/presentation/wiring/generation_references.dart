@@ -22,8 +22,29 @@ final _blankThumbnail = MemoryImage(
     pixels.encodePng(pixels.Image(width: 1, height: 1, numChannels: 4)),
   ),
 );
+const int _referenceThumbMaxEdge = 256;
+const int _img2imgThumbMaxEdge = 512;
+final _referenceThumbImages = Expando<ImageProvider>();
+final _img2imgThumbImages = Expando<ImageProvider>();
+
 ImageProvider generationReferenceThumbnail(Uint8List? bytes) =>
-    bytes == null || bytes.isEmpty ? _blankThumbnail : MemoryImage(bytes);
+    bytes == null || bytes.isEmpty
+    ? _blankThumbnail
+    : _referenceThumbImages[bytes] ??= ResizeImage(
+        MemoryImage(bytes),
+        width: _referenceThumbMaxEdge,
+        height: _referenceThumbMaxEdge,
+        policy: ResizeImagePolicy.fit,
+      );
+
+ImageProvider _img2imgThumbnail(Uint8List bytes) => bytes.isEmpty
+    ? _blankThumbnail
+    : _img2imgThumbImages[bytes] ??= ResizeImage(
+        MemoryImage(bytes),
+        width: _img2imgThumbMaxEdge,
+        height: _img2imgThumbMaxEdge,
+        policy: ResizeImagePolicy.fit,
+      );
 
 GenRefsData generationRefsView(
   ImageParams params,
@@ -41,7 +62,7 @@ GenRefsData generationRefsView(
     img2img: GenImg2Img(
       image: params.sourceImage == null
           ? null
-          : MemoryImage(params.sourceImage!),
+          : _img2imgThumbnail(params.sourceImage!),
       width: workflow.sourceImageWidth ?? workflow.sourceWidth ?? 0,
       height: workflow.sourceImageHeight ?? workflow.sourceHeight ?? 0,
       strength: params.strength,
@@ -96,7 +117,9 @@ GenRefsData generationRefsView(
               )
                 GenPrecise(
                   id: identity.precise[index],
-                  thumb: MemoryImage(params.preciseReferences[index].image),
+                  thumb: generationReferenceThumbnail(
+                    params.preciseReferences[index].image,
+                  ),
                   type: switch (params.preciseReferences[index].type) {
                     PreciseRefType.character => GenPreciseType.character,
                     PreciseRefType.style => GenPreciseType.style,

@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 
 import '../kit/ui_resource_kind.dart';
@@ -10,21 +9,66 @@ export '../../../data/models/prompt_reading.dart' show PromptTranslationMode;
 
 export '../channel/channel_contract.dart' show ChannelSettings;
 
+bool _genEquals(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Uint8List || b is Uint8List) return false;
+  if (a is List && b is List) {
+    final len = a.length;
+    if (len != b.length) return false;
+    for (var i = 0; i < len; i++) {
+      if (!_genEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Set && b is Set) {
+    return a.length == b.length && a.containsAll(b);
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) ||
+          !_genEquals(entry.value, b[entry.key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a == b;
+}
+
+int _genHash(Object? value) {
+  if (value is Uint8List) return identityHashCode(value);
+  if (value is List) return Object.hashAll(value.map(_genHash));
+  if (value is Set) return Object.hashAllUnordered(value.map(_genHash));
+  if (value is Map) {
+    return Object.hashAllUnordered(
+      value.entries.map((e) => Object.hash(e.key, _genHash(e.value))),
+    );
+  }
+  return value.hashCode;
+}
+
 /// Structural equality for view projections, with encoded images compared by
 /// their provider keys / byte identity rather than traversing image buffers.
 mixin _GenValue {
   List<Object?> get _values;
-  static const _equality = DeepCollectionEquality();
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is _GenValue &&
-          runtimeType == other.runtimeType &&
-          _equality.equals(_values, other._values);
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! _GenValue || runtimeType != other.runtimeType) return false;
+    final a = _values;
+    final b = other._values;
+    final len = a.length;
+    if (len != b.length) return false;
+    for (var i = 0; i < len; i++) {
+      if (!_genEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => Object.hash(runtimeType, _equality.hash(_values));
+  int get hashCode => Object.hash(runtimeType, _genHash(_values));
 }
 
 /// 生图页（方案 A 精修）：界面只认这份契约。
