@@ -103,7 +103,6 @@
   "common_error": "錯誤",
   "common_success": "成功",
   "common_retry": "重試",
-  "common_select": "選擇",
   "common_reset": "重設",
   "common_add": "新增",
   "common_confirmDelete": "確認刪除",
@@ -346,16 +345,7 @@
   "generation_failedStreamSnapshot": "失敗快照",
   "generation_failedStreamSnapshotHint": "生成未完成，僅保留最後一幀預覽；不可儲存、收藏或用於圖生圖",
   "generation_model": "模型",
-  "generation_imageSize": "影像尺寸",
-  "generation_sampler": "取樣器",
-  "generation_steps": "步數: {steps}",
-  "generation_cfgScale": "提示詞引導：{scale}",
-  "generation_seed": "種子",
   "generation_seedRandom": "隨機",
-  "generation_smea": "SMEA",
-  "generation_smeaDyn": "SMEA DYN",
-  "generation_cfgRescale": "提示詞引導重縮放：{value}",
-  "generation_noiseSchedule": "噪聲排程",
   "generation_modelDesc_v5Curated": "NovelAI 的最新模型，基於精選影像子集訓練。推薦用於流式傳輸。",
   "generation_modelDesc_v5Full": "NovelAI 最新且最強的模型。",
   "generation_modelDesc_v45Curated": "基於精選影像子集訓練的 V4.5 模型。不再推薦使用。",
@@ -364,10 +354,6 @@
   "generation_modelDesc_v4Full": "NovelAI 的 V4 全量模型。",
   "anlas_subscription": "訂閱贈送",
   "anlas_purchased": "付費購買",
-  "prompt_positive": "正面",
-  "prompt_negativeTab": "負面",
-  "qualityTags_presetChip": "品質詞預設",
-  "ucPreset_presetChip": "負面詞預設",
   "prompt_positivePrompt": "正向提示詞",
   "prompt_negativePrompt": "負向提示詞",
   "prompt_mainPositive": "主提示詞（正面）",
@@ -535,32 +521,10 @@
     }
   },
   "onlineGallery_pleaseLogin": "請先登入",
-  "mediaType_video": "影片",
-  "mediaType_gif": "動圖",
   "onlineGallery_copied": "已複製",
-  "onlineGallery_copyTags": "複製標籤",
   "onlineGallery_sendToTextToImage": "傳送到文生圖",
-  "onlineGallery_sentToTextToImage": "已傳送到文生圖",
   "onlineGallery_noTagInfo": "此圖片沒有標籤資訊",
   "onlineGallery_chooseDownloadDirectory": "選擇下載目錄",
-  "onlineGallery_downloadStarted": "開始下載...",
-  "onlineGallery_savedToPath": "已儲存到: {path}",
-  "@onlineGallery_savedToPath": {
-    "placeholders": {
-      "path": {}
-    }
-  },
-  "onlineGallery_downloadFailed": "下載失敗: {error}",
-  "@onlineGallery_downloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "onlineGallery_downloadOriginal": "下載原圖",
-  "onlineGallery_ratingGeneral": "全年齡",
-  "onlineGallery_ratingSensitive": "敏感",
-  "onlineGallery_ratingQuestionable": "可疑",
-  "onlineGallery_ratingExplicit": "限制級",
   "onlineGallery_downloadSelectedCompleted": "下載完成: 成功 {success}, 失敗 {failed}",
   "@onlineGallery_downloadSelectedCompleted": {
     "placeholders": {
@@ -584,7 +548,6 @@
   "onlineGallery_sourceMalformedResponse": "來源返回的資料結構已變化，暫時無法解析。",
   "onlineGallery_detailNotFound": "作品不存在或已被刪除。",
   "onlineGallery_imageUnavailable": "圖片當前不可用。",
-  "onlineGallery_gelbooruReadOnly": "只讀收藏",
   "tooltip_decreaseWeight": "減少權重 [-5%]",
   "tooltip_increaseWeight": "增加權重 [+5%]",
   "tooltip_resetWeight": "點選重設為100%",
@@ -621,10 +584,8 @@
   "tag_addTag": "新增標籤",
   "qualityTags_label": "品質詞",
   "qualityTags_positive": "品質詞（正面）",
-  "qualityTags_disabled": "品質標籤已關閉\n點選開啟",
   "qualityTags_addToEnd": "新增到提示詞末尾:",
   "qualityTags_addToStart": "新增到提示詞開頭:",
-  "qualityTags_naiDefault": "NAI 預設",
   "qualityTags_standard": "標準",
   "qualityTags_light": "輕量",
   "qualityTags_none": "無",
@@ -636,9 +597,7 @@
   "ucPreset_lowQuality": "低品質",
   "ucPreset_badAnatomy": "解剖錯誤",
   "ucPreset_none": "無",
-  "ucPreset_disabled": "負面提示詞預設已關閉",
   "ucPreset_addToNegative": "新增到負面提示詞開頭:",
-  "ucPreset_nsfwHint": "💡 如需生成成人內容，請在正面提示詞中新增 nsfw，負面提示詞中的 nsfw 將自動移除",
   "warmup_networkCheck": "檢測網路連線...",
   "warmup_networkCheck_noProxy": "無法連線到 NovelAI，請開啟VPN或啟用代理設定",
   "warmup_networkCheck_noSystemProxy": "已啟用代理但未檢測到系統代理，請開啟VPN",
@@ -760,10 +719,6 @@
       }
     }
   },
-  "characterEditor_clearAllTitle": "清空所有角色",
-  "characterEditor_clearAllConfirm": "確定要刪除所有角色嗎？此操作無法復原。",
-  "characterEditor_nameHint": "輸入角色名稱",
-  "characterEditor_negativePromptHint": "輸入角色的負面提示詞...",
   "characterCanvas_aiChoice": "AI 選擇",
   "characterCanvas_custom": "自訂",
   "nav_generate": "生成",
@@ -1304,52 +1259,15 @@
   "autocomplete_categoryLore": "設定",
   "autocomplete_categoryLibrary": "詞庫",
   "autocomplete_categoryGeneral": "通用",
-  "promptToken_webCalibration": "網頁端校準",
-  "promptToken_prompt": "提示詞",
-  "promptToken_qualityPreset": "品質預設",
-  "promptToken_character": "角色",
-  "promptToken_negativePrompt": "負面提示詞",
   "promptToken_negativePreset": "負面預設",
-  "promptToken_characterNegative": "角色負面",
   "common_rename": "重新命名",
   "tagLibrary_tags": "標籤",
   "resetToDefault": "重設為預設",
-  "metadataImport_title": "選擇要套用的參數",
-  "metadataImport_promptsSection": "提示詞",
   "metadataImport_generationSection": "生成參數",
-  "metadataImport_selectAll": "全選",
-  "metadataImport_promptsOnly": "僅提示詞",
-  "metadataImport_generationOnly": "僅參數",
-  "metadataImport_clear": "清空",
   "metadataImport_prompt": "正向提示詞",
   "metadataImport_mainPrompt": "主提示詞",
-  "metadataImport_qualityTagsCount": "品質詞 ({count}個)",
-  "@metadataImport_qualityTagsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_negativePrompt": "負向提示詞",
   "metadataImport_characterPrompts": "多角色提示詞",
-  "metadataImport_characterPromptsCount": "角色提示詞 ({count}個)",
-  "@metadataImport_characterPromptsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_characterIndex": "角色{index}: {text}",
-  "@metadataImport_characterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "text": {}
-    }
-  },
   "metadataImport_referenceSection": "參考圖",
   "metadataImport_countUnit": "{count}個",
   "@metadataImport_countUnit": {
@@ -1357,33 +1275,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "metadataImport_preciseReferenceCount": "精準參考 ({count}個)",
-  "@metadataImport_preciseReferenceCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_vibeDetail": "{name} (強度 {strength}%, 資訊提取 {info}%)",
-  "@metadataImport_vibeDetail": {
-    "placeholders": {
-      "name": {},
-      "strength": {},
-      "info": {}
-    }
-  },
-  "metadataImport_preciseReferenceDetail": "參考{index}: {type} (強度 {strength}%, 保真 {fidelity}%)",
-  "@metadataImport_preciseReferenceDetail": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "type": {},
-      "strength": {},
-      "fidelity": {}
     }
   },
   "metadataImport_seed": "種子 (Seed)",
@@ -1399,14 +1290,6 @@
   "metadataImport_qualityToggle": "品質標籤",
   "metadataImport_ucPreset": "UC 預設",
   "metadataImport_noData": "（無資料）",
-  "metadataImport_selectedCount": "已選擇 {count} 項",
-  "@metadataImport_selectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_noDataFound": "未找到 NovelAI 後設資料",
   "metadataImport_appliedCount": "已應用 {count} 項參數",
   "@metadataImport_appliedCount": {
@@ -1984,21 +1867,6 @@
       "index": {}
     }
   },
-  "@generation_cfgRescale": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "@generation_cfgScale": {
-    "placeholders": {
-      "scale": {}
-    }
-  },
-  "@generation_steps": {
-    "placeholders": {
-      "steps": {}
-    }
-  },
   "@image_copyFailed": {
     "placeholders": {
       "error": {}
@@ -2069,7 +1937,6 @@
   "editor_edgeTop": "上",
   "editor_edgeBottom": "下",
   "editor_enterNumber": "請輸入數字",
-  "onlineGallery_videoLoadFailed": "影片載入失敗",
   "router_pageNotFound": "頁面未找到: {error}",
   "@router_pageNotFound": {
     "placeholders": {
@@ -2143,8 +2010,6 @@
   },
   "promptBlockLibrary_selectAllVisible": "全選",
   "promptBlockLibrary_clearSelection": "清空選擇",
-  "promptBlockLibrary_empty": "還沒有提示詞塊",
-  "promptBlockLibrary_noSearchResults": "沒有匹配的塊",
   "promptBlockLibrary_deleteFolderTitle": "刪除資料夾“{name}”？",
   "@promptBlockLibrary_deleteFolderTitle": {
     "placeholders": {
@@ -2268,7 +2133,6 @@
     }
   },
   "styleExplore_adoptBlockEmpty": "所選候選沒有可儲存的畫師串或正向提示詞",
-  "promptBlockPicker_title": "選擇塊",
   "promptBlockLibrary_saveToLibrary": "儲存到塊庫",
   "subscriptionExpiresOn": "到期 {date}",
   "@subscriptionExpiresOn": {
@@ -3059,35 +2923,6 @@
   "img2img_generated": "生成結果",
   "img2img_blend": "混合結果",
   "img2img_enhanceAction": "增強！",
-  "promptToken_usage": "Token 用量：{used} / {limit}",
-  "promptToken_promptShare": "此提示詞：{used} Token；總用量：{total} / {limit}",
-  "promptToken_blockReferenceHint": "單塊進度僅供參考；插入後的總量取決於組合使用。",
-  "@promptToken_usage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "@promptToken_promptShare": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_geistDark": "Geist 深色",
-  "settings_geistLight": "Geist 淺色",
-  "settings_geistDescription": "全工作室統一外觀：黑白灰底色，藍色作為操作強調。",
   "updateWaitForTask": "任務進行中，結束後即可重啟更新",
   "updateLater": "稍後",
   "nav_tagWiki": "標籤百科",
@@ -4392,11 +4227,6 @@
   "localUpscale_scrollDown": "向下滾動",
   "wiki_exampleImagesUnavailable": "示例圖片暫時無法載入",
   "library_unavailable": "不能用",
-  "viewer_fit": "適應",
-  "viewer_showInfo": "顯示資訊欄（I）",
-  "viewer_hideInfo": "隱藏資訊欄（I）",
-  "viewer_originalSize": "原始大小（1）",
-  "viewer_fullscreen": "全螢幕（F11）",
   "shortcut_action_toggle_info_panel": "顯示 / 隱藏資訊欄",
   "styleExplore_autoRunName": "{blocks} · {time}",
   "@styleExplore_autoRunName": {

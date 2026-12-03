@@ -108,9 +108,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get common_retry => '重试';
 
   @override
-  String get common_select => '选择';
-
-  @override
   String get common_reset => '重置';
 
   @override
@@ -662,40 +659,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generation_model => '模型';
 
   @override
-  String get generation_imageSize => '图像尺寸';
-
-  @override
-  String get generation_sampler => '采样器';
-
-  @override
-  String generation_steps(Object steps) {
-    return '步数: $steps';
-  }
-
-  @override
-  String generation_cfgScale(Object scale) {
-    return '提示词引导：$scale';
-  }
-
-  @override
-  String get generation_seed => '种子';
-
-  @override
   String get generation_seedRandom => '随机';
-
-  @override
-  String get generation_smea => 'SMEA';
-
-  @override
-  String get generation_smeaDyn => 'SMEA DYN';
-
-  @override
-  String generation_cfgRescale(Object value) {
-    return '提示词引导重缩放：$value';
-  }
-
-  @override
-  String get generation_noiseSchedule => '噪声调度';
 
   @override
   String get generation_modelDesc_v5Curated =>
@@ -721,18 +685,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get anlas_purchased => '付费购买';
-
-  @override
-  String get prompt_positive => '正面';
-
-  @override
-  String get prompt_negativeTab => '负面';
-
-  @override
-  String get qualityTags_presetChip => '质量词预设';
-
-  @override
-  String get ucPreset_presetChip => '负面词预设';
 
   @override
   String get prompt_positivePrompt => '正向提示词';
@@ -1152,56 +1104,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onlineGallery_pleaseLogin => '请先登录';
 
   @override
-  String get mediaType_video => '视频';
-
-  @override
-  String get mediaType_gif => '动图';
-
-  @override
   String get onlineGallery_copied => '已复制';
 
   @override
-  String get onlineGallery_copyTags => '复制标签';
-
-  @override
   String get onlineGallery_sendToTextToImage => '发送到文生图';
-
-  @override
-  String get onlineGallery_sentToTextToImage => '已发送到文生图';
 
   @override
   String get onlineGallery_noTagInfo => '此图片没有标签信息';
 
   @override
   String get onlineGallery_chooseDownloadDirectory => '选择下载目录';
-
-  @override
-  String get onlineGallery_downloadStarted => '开始下载...';
-
-  @override
-  String onlineGallery_savedToPath(Object path) {
-    return '已保存到: $path';
-  }
-
-  @override
-  String onlineGallery_downloadFailed(Object error) {
-    return '下载失败: $error';
-  }
-
-  @override
-  String get onlineGallery_downloadOriginal => '下载原图';
-
-  @override
-  String get onlineGallery_ratingGeneral => '全年龄';
-
-  @override
-  String get onlineGallery_ratingSensitive => '敏感';
-
-  @override
-  String get onlineGallery_ratingQuestionable => '可疑';
-
-  @override
-  String get onlineGallery_ratingExplicit => '限制级';
 
   @override
   String onlineGallery_downloadSelectedCompleted(
@@ -1261,9 +1173,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onlineGallery_imageUnavailable => '图片当前不可用。';
-
-  @override
-  String get onlineGallery_gelbooruReadOnly => '只读收藏';
 
   @override
   String get tooltip_decreaseWeight => '减少权重 [-5%]';
@@ -1376,16 +1285,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qualityTags_positive => '质量词（正面）';
 
   @override
-  String get qualityTags_disabled => '质量标签已关闭\n点击开启';
-
-  @override
   String get qualityTags_addToEnd => '添加到提示词末尾:';
 
   @override
   String get qualityTags_addToStart => '添加到提示词开头:';
-
-  @override
-  String get qualityTags_naiDefault => 'NAI 默认';
 
   @override
   String get qualityTags_standard => '标准';
@@ -1421,14 +1324,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ucPreset_none => '无';
 
   @override
-  String get ucPreset_disabled => '负面提示词预设已关闭';
-
-  @override
   String get ucPreset_addToNegative => '添加到负面提示词开头:';
-
-  @override
-  String get ucPreset_nsfwHint =>
-      '💡 如需生成成人内容，请在正面提示词中添加 nsfw，负面提示词中的 nsfw 将自动移除';
 
   @override
   String get warmup_networkCheck => '检测网络连接...';
@@ -1630,18 +1526,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get drop_processingSubtitle => '读取完成后选择用途';
-
-  @override
-  String get characterEditor_clearAllTitle => '清空所有角色';
-
-  @override
-  String get characterEditor_clearAllConfirm => '确定要删除所有角色吗？此操作无法撤销。';
-
-  @override
-  String get characterEditor_nameHint => '输入角色名称';
-
-  @override
-  String get characterEditor_negativePromptHint => '输入角色的负面提示词...';
 
   @override
   String get characterCanvas_aiChoice => 'AI 选择';
@@ -2479,25 +2363,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autocomplete_categoryGeneral => '通用';
 
   @override
-  String get promptToken_webCalibration => '网页端校准';
-
-  @override
-  String get promptToken_prompt => '提示词';
-
-  @override
-  String get promptToken_qualityPreset => '质量预设';
-
-  @override
-  String get promptToken_character => '角色';
-
-  @override
-  String get promptToken_negativePrompt => '负面提示词';
-
-  @override
   String get promptToken_negativePreset => '负面预设';
-
-  @override
-  String get promptToken_characterNegative => '角色负面';
 
   @override
   String get common_rename => '重命名';
@@ -2509,25 +2375,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetToDefault => '重置为默认';
 
   @override
-  String get metadataImport_title => '选择要套用的参数';
-
-  @override
-  String get metadataImport_promptsSection => '提示词';
-
-  @override
   String get metadataImport_generationSection => '生成参数';
-
-  @override
-  String get metadataImport_selectAll => '全选';
-
-  @override
-  String get metadataImport_promptsOnly => '仅提示词';
-
-  @override
-  String get metadataImport_generationOnly => '仅参数';
-
-  @override
-  String get metadataImport_clear => '清空';
 
   @override
   String get metadataImport_prompt => '正向提示词';
@@ -2536,25 +2384,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataImport_mainPrompt => '主提示词';
 
   @override
-  String metadataImport_qualityTagsCount(int count) {
-    return '质量词 ($count个)';
-  }
-
-  @override
   String get metadataImport_negativePrompt => '负向提示词';
 
   @override
   String get metadataImport_characterPrompts => '多角色提示词';
-
-  @override
-  String metadataImport_characterPromptsCount(int count) {
-    return '角色提示词 ($count个)';
-  }
-
-  @override
-  String metadataImport_characterIndex(int index, Object text) {
-    return '角色$index: $text';
-  }
 
   @override
   String get metadataImport_referenceSection => '参考图';
@@ -2562,26 +2395,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String metadataImport_countUnit(int count) {
     return '$count个';
-  }
-
-  @override
-  String metadataImport_preciseReferenceCount(int count) {
-    return '精准参考 ($count个)';
-  }
-
-  @override
-  String metadataImport_vibeDetail(Object name, Object strength, Object info) {
-    return '$name (强度 $strength%, 信息提取 $info%)';
-  }
-
-  @override
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  ) {
-    return '参考$index: $type (强度 $strength%, 保真 $fidelity%)';
   }
 
   @override
@@ -2622,11 +2435,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataImport_noData => '（无数据）';
-
-  @override
-  String metadataImport_selectedCount(int count) {
-    return '已选择 $count 项';
-  }
 
   @override
   String get metadataImport_noDataFound => '未找到 NovelAI 元数据';
@@ -3658,9 +3466,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editor_enterNumber => '请输入数字';
 
   @override
-  String get onlineGallery_videoLoadFailed => '视频加载失败';
-
-  @override
   String router_pageNotFound(String error) {
     return '页面未找到: $error';
   }
@@ -3764,12 +3569,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_clearSelection => '清空选择';
-
-  @override
-  String get promptBlockLibrary_empty => '还没有提示词块';
-
-  @override
-  String get promptBlockLibrary_noSearchResults => '没有匹配的块';
 
   @override
   String promptBlockLibrary_deleteFolderTitle(Object name) {
@@ -3932,9 +3731,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get styleExplore_adoptBlockEmpty => '所选候选没有可保存的画师串或正向提示词';
-
-  @override
-  String get promptBlockPicker_title => '选择块';
 
   @override
   String get promptBlockLibrary_saveToLibrary => '保存到块库';
@@ -4794,28 +4590,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get img2img_enhanceAction => '增强！';
-
-  @override
-  String promptToken_usage(int used, int limit) {
-    return 'Token 用量：$used / $limit';
-  }
-
-  @override
-  String promptToken_promptShare(int used, int total, int limit) {
-    return '此提示词：$used Token；总用量：$total / $limit';
-  }
-
-  @override
-  String get promptToken_blockReferenceHint => '单块进度仅供参考；插入后的总量取决于组合使用。';
-
-  @override
-  String get settings_geistDark => 'Geist 深色';
-
-  @override
-  String get settings_geistLight => 'Geist 浅色';
-
-  @override
-  String get settings_geistDescription => '全工作室统一外观：黑白灰底色，蓝色作为操作强调。';
 
   @override
   String get updateWaitForTask => '任务进行中，结束后即可重启更新';
@@ -7544,21 +7318,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get library_unavailable => '不能用';
-
-  @override
-  String get viewer_fit => '适应';
-
-  @override
-  String get viewer_showInfo => '显示信息栏（I）';
-
-  @override
-  String get viewer_hideInfo => '隐藏信息栏（I）';
-
-  @override
-  String get viewer_originalSize => '原始大小（1）';
-
-  @override
-  String get viewer_fullscreen => '全屏（F11）';
 
   @override
   String get shortcut_action_toggle_info_panel => '显示 / 隐藏信息栏';
@@ -20366,9 +20125,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get common_retry => '重試';
 
   @override
-  String get common_select => '選擇';
-
-  @override
   String get common_reset => '重設';
 
   @override
@@ -20920,40 +20676,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get generation_model => '模型';
 
   @override
-  String get generation_imageSize => '影像尺寸';
-
-  @override
-  String get generation_sampler => '取樣器';
-
-  @override
-  String generation_steps(Object steps) {
-    return '步數: $steps';
-  }
-
-  @override
-  String generation_cfgScale(Object scale) {
-    return '提示詞引導：$scale';
-  }
-
-  @override
-  String get generation_seed => '種子';
-
-  @override
   String get generation_seedRandom => '隨機';
-
-  @override
-  String get generation_smea => 'SMEA';
-
-  @override
-  String get generation_smeaDyn => 'SMEA DYN';
-
-  @override
-  String generation_cfgRescale(Object value) {
-    return '提示詞引導重縮放：$value';
-  }
-
-  @override
-  String get generation_noiseSchedule => '噪聲排程';
 
   @override
   String get generation_modelDesc_v5Curated =>
@@ -20979,18 +20702,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get anlas_purchased => '付費購買';
-
-  @override
-  String get prompt_positive => '正面';
-
-  @override
-  String get prompt_negativeTab => '負面';
-
-  @override
-  String get qualityTags_presetChip => '品質詞預設';
-
-  @override
-  String get ucPreset_presetChip => '負面詞預設';
 
   @override
   String get prompt_positivePrompt => '正向提示詞';
@@ -21410,56 +21121,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get onlineGallery_pleaseLogin => '請先登入';
 
   @override
-  String get mediaType_video => '影片';
-
-  @override
-  String get mediaType_gif => '動圖';
-
-  @override
   String get onlineGallery_copied => '已複製';
 
   @override
-  String get onlineGallery_copyTags => '複製標籤';
-
-  @override
   String get onlineGallery_sendToTextToImage => '傳送到文生圖';
-
-  @override
-  String get onlineGallery_sentToTextToImage => '已傳送到文生圖';
 
   @override
   String get onlineGallery_noTagInfo => '此圖片沒有標籤資訊';
 
   @override
   String get onlineGallery_chooseDownloadDirectory => '選擇下載目錄';
-
-  @override
-  String get onlineGallery_downloadStarted => '開始下載...';
-
-  @override
-  String onlineGallery_savedToPath(Object path) {
-    return '已儲存到: $path';
-  }
-
-  @override
-  String onlineGallery_downloadFailed(Object error) {
-    return '下載失敗: $error';
-  }
-
-  @override
-  String get onlineGallery_downloadOriginal => '下載原圖';
-
-  @override
-  String get onlineGallery_ratingGeneral => '全年齡';
-
-  @override
-  String get onlineGallery_ratingSensitive => '敏感';
-
-  @override
-  String get onlineGallery_ratingQuestionable => '可疑';
-
-  @override
-  String get onlineGallery_ratingExplicit => '限制級';
 
   @override
   String onlineGallery_downloadSelectedCompleted(
@@ -21519,9 +21190,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get onlineGallery_imageUnavailable => '圖片當前不可用。';
-
-  @override
-  String get onlineGallery_gelbooruReadOnly => '只讀收藏';
 
   @override
   String get tooltip_decreaseWeight => '減少權重 [-5%]';
@@ -21634,16 +21302,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get qualityTags_positive => '品質詞（正面）';
 
   @override
-  String get qualityTags_disabled => '品質標籤已關閉\n點選開啟';
-
-  @override
   String get qualityTags_addToEnd => '新增到提示詞末尾:';
 
   @override
   String get qualityTags_addToStart => '新增到提示詞開頭:';
-
-  @override
-  String get qualityTags_naiDefault => 'NAI 預設';
 
   @override
   String get qualityTags_standard => '標準';
@@ -21679,14 +21341,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ucPreset_none => '無';
 
   @override
-  String get ucPreset_disabled => '負面提示詞預設已關閉';
-
-  @override
   String get ucPreset_addToNegative => '新增到負面提示詞開頭:';
-
-  @override
-  String get ucPreset_nsfwHint =>
-      '💡 如需生成成人內容，請在正面提示詞中新增 nsfw，負面提示詞中的 nsfw 將自動移除';
 
   @override
   String get warmup_networkCheck => '檢測網路連線...';
@@ -21888,18 +21543,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get drop_processingSubtitle => '讀取完成後選擇用途';
-
-  @override
-  String get characterEditor_clearAllTitle => '清空所有角色';
-
-  @override
-  String get characterEditor_clearAllConfirm => '確定要刪除所有角色嗎？此操作無法復原。';
-
-  @override
-  String get characterEditor_nameHint => '輸入角色名稱';
-
-  @override
-  String get characterEditor_negativePromptHint => '輸入角色的負面提示詞...';
 
   @override
   String get characterCanvas_aiChoice => 'AI 選擇';
@@ -22737,25 +22380,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get autocomplete_categoryGeneral => '通用';
 
   @override
-  String get promptToken_webCalibration => '網頁端校準';
-
-  @override
-  String get promptToken_prompt => '提示詞';
-
-  @override
-  String get promptToken_qualityPreset => '品質預設';
-
-  @override
-  String get promptToken_character => '角色';
-
-  @override
-  String get promptToken_negativePrompt => '負面提示詞';
-
-  @override
   String get promptToken_negativePreset => '負面預設';
-
-  @override
-  String get promptToken_characterNegative => '角色負面';
 
   @override
   String get common_rename => '重新命名';
@@ -22767,25 +22392,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get resetToDefault => '重設為預設';
 
   @override
-  String get metadataImport_title => '選擇要套用的參數';
-
-  @override
-  String get metadataImport_promptsSection => '提示詞';
-
-  @override
   String get metadataImport_generationSection => '生成參數';
-
-  @override
-  String get metadataImport_selectAll => '全選';
-
-  @override
-  String get metadataImport_promptsOnly => '僅提示詞';
-
-  @override
-  String get metadataImport_generationOnly => '僅參數';
-
-  @override
-  String get metadataImport_clear => '清空';
 
   @override
   String get metadataImport_prompt => '正向提示詞';
@@ -22794,25 +22401,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get metadataImport_mainPrompt => '主提示詞';
 
   @override
-  String metadataImport_qualityTagsCount(int count) {
-    return '品質詞 ($count個)';
-  }
-
-  @override
   String get metadataImport_negativePrompt => '負向提示詞';
 
   @override
   String get metadataImport_characterPrompts => '多角色提示詞';
-
-  @override
-  String metadataImport_characterPromptsCount(int count) {
-    return '角色提示詞 ($count個)';
-  }
-
-  @override
-  String metadataImport_characterIndex(int index, Object text) {
-    return '角色$index: $text';
-  }
 
   @override
   String get metadataImport_referenceSection => '參考圖';
@@ -22820,26 +22412,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String metadataImport_countUnit(int count) {
     return '$count個';
-  }
-
-  @override
-  String metadataImport_preciseReferenceCount(int count) {
-    return '精準參考 ($count個)';
-  }
-
-  @override
-  String metadataImport_vibeDetail(Object name, Object strength, Object info) {
-    return '$name (強度 $strength%, 資訊提取 $info%)';
-  }
-
-  @override
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  ) {
-    return '參考$index: $type (強度 $strength%, 保真 $fidelity%)';
   }
 
   @override
@@ -22880,11 +22452,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get metadataImport_noData => '（無資料）';
-
-  @override
-  String metadataImport_selectedCount(int count) {
-    return '已選擇 $count 項';
-  }
 
   @override
   String get metadataImport_noDataFound => '未找到 NovelAI 後設資料';
@@ -23916,9 +23483,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get editor_enterNumber => '請輸入數字';
 
   @override
-  String get onlineGallery_videoLoadFailed => '影片載入失敗';
-
-  @override
   String router_pageNotFound(String error) {
     return '頁面未找到: $error';
   }
@@ -24022,12 +23586,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get promptBlockLibrary_clearSelection => '清空選擇';
-
-  @override
-  String get promptBlockLibrary_empty => '還沒有提示詞塊';
-
-  @override
-  String get promptBlockLibrary_noSearchResults => '沒有匹配的塊';
 
   @override
   String promptBlockLibrary_deleteFolderTitle(Object name) {
@@ -24190,9 +23748,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get styleExplore_adoptBlockEmpty => '所選候選沒有可儲存的畫師串或正向提示詞';
-
-  @override
-  String get promptBlockPicker_title => '選擇塊';
 
   @override
   String get promptBlockLibrary_saveToLibrary => '儲存到塊庫';
@@ -25052,28 +24607,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get img2img_enhanceAction => '增強！';
-
-  @override
-  String promptToken_usage(int used, int limit) {
-    return 'Token 用量：$used / $limit';
-  }
-
-  @override
-  String promptToken_promptShare(int used, int total, int limit) {
-    return '此提示詞：$used Token；總用量：$total / $limit';
-  }
-
-  @override
-  String get promptToken_blockReferenceHint => '單塊進度僅供參考；插入後的總量取決於組合使用。';
-
-  @override
-  String get settings_geistDark => 'Geist 深色';
-
-  @override
-  String get settings_geistLight => 'Geist 淺色';
-
-  @override
-  String get settings_geistDescription => '全工作室統一外觀：黑白灰底色，藍色作為操作強調。';
 
   @override
   String get updateWaitForTask => '任務進行中，結束後即可重啟更新';
@@ -27802,21 +27335,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get library_unavailable => '不能用';
-
-  @override
-  String get viewer_fit => '適應';
-
-  @override
-  String get viewer_showInfo => '顯示資訊欄（I）';
-
-  @override
-  String get viewer_hideInfo => '隱藏資訊欄（I）';
-
-  @override
-  String get viewer_originalSize => '原始大小（1）';
-
-  @override
-  String get viewer_fullscreen => '全螢幕（F11）';
 
   @override
   String get shortcut_action_toggle_info_panel => '顯示 / 隱藏資訊欄';

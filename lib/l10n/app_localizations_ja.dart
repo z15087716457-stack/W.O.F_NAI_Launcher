@@ -109,9 +109,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get common_retry => '再試行';
 
   @override
-  String get common_select => '選択してください';
-
-  @override
   String get common_reset => 'リセット';
 
   @override
@@ -675,40 +672,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get generation_model => 'モデル';
 
   @override
-  String get generation_imageSize => '画像サイズ';
-
-  @override
-  String get generation_sampler => 'サンプラー';
-
-  @override
-  String generation_steps(Object steps) {
-    return 'ステップ: $steps';
-  }
-
-  @override
-  String generation_cfgScale(Object scale) {
-    return 'プロンプトガイダンス: $scale';
-  }
-
-  @override
-  String get generation_seed => 'シード';
-
-  @override
   String get generation_seedRandom => 'ランダム';
-
-  @override
-  String get generation_smea => 'SMEA';
-
-  @override
-  String get generation_smeaDyn => 'SMEA DYN';
-
-  @override
-  String generation_cfgRescale(Object value) {
-    return 'プロンプトガイダンスリスケール: $value';
-  }
-
-  @override
-  String get generation_noiseSchedule => 'ノイズスケジュール';
 
   @override
   String get generation_modelDesc_v5Curated =>
@@ -735,18 +699,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get anlas_purchased => '購入済み';
-
-  @override
-  String get prompt_positive => 'プロンプト';
-
-  @override
-  String get prompt_negativeTab => '除外したい要素';
-
-  @override
-  String get qualityTags_presetChip => '品質タグ';
-
-  @override
-  String get ucPreset_presetChip => '除外したい要素プリセット';
 
   @override
   String get prompt_positivePrompt => 'プロンプト';
@@ -1172,56 +1124,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onlineGallery_pleaseLogin => 'まずログインしてください';
 
   @override
-  String get mediaType_video => 'ビデオ';
-
-  @override
-  String get mediaType_gif => 'GIF';
-
-  @override
   String get onlineGallery_copied => 'コピーされました';
 
   @override
-  String get onlineGallery_copyTags => 'タグをコピー';
-
-  @override
   String get onlineGallery_sendToTextToImage => 'テキストから画像へ送信';
-
-  @override
-  String get onlineGallery_sentToTextToImage => 'text-to-image に送信されました';
 
   @override
   String get onlineGallery_noTagInfo => 'この画像にはタグ情報がありません';
 
   @override
   String get onlineGallery_chooseDownloadDirectory => 'ダウンロード ディレクトリを選択してください';
-
-  @override
-  String get onlineGallery_downloadStarted => 'ダウンロードが開始されました...';
-
-  @override
-  String onlineGallery_savedToPath(Object path) {
-    return '保存先: $path';
-  }
-
-  @override
-  String onlineGallery_downloadFailed(Object error) {
-    return 'ダウンロードに失敗しました: $error';
-  }
-
-  @override
-  String get onlineGallery_downloadOriginal => '元の画像をダウンロード';
-
-  @override
-  String get onlineGallery_ratingGeneral => '一般';
-
-  @override
-  String get onlineGallery_ratingSensitive => 'センシティブ';
-
-  @override
-  String get onlineGallery_ratingQuestionable => '疑問あり';
-
-  @override
-  String get onlineGallery_ratingExplicit => '露骨';
 
   @override
   String onlineGallery_downloadSelectedCompleted(
@@ -1290,9 +1202,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onlineGallery_imageUnavailable => '画像は現在利用できません。';
-
-  @override
-  String get onlineGallery_gelbooruReadOnly => '読み取り専用のお気に入り';
 
   @override
   String get tooltip_decreaseWeight => 'ウェイトを下げる [-5%]';
@@ -1406,16 +1315,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get qualityTags_positive => '品質 (プロンプト)';
 
   @override
-  String get qualityTags_disabled => '品質タグが無効です\nクリックして有効にします';
-
-  @override
   String get qualityTags_addToEnd => 'プロンプトの最後に追加:';
 
   @override
   String get qualityTags_addToStart => 'プロンプトの先頭に追加:';
-
-  @override
-  String get qualityTags_naiDefault => 'NAI のデフォルト';
 
   @override
   String get qualityTags_standard => '標準';
@@ -1451,14 +1354,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ucPreset_none => 'なし';
 
   @override
-  String get ucPreset_disabled => '除外したい要素プリセットが無効です';
-
-  @override
   String get ucPreset_addToNegative => '除外したい要素の先頭に追加:';
-
-  @override
-  String get ucPreset_nsfwHint =>
-      '💡 アダルト コンテンツを生成するには、プロンプトに nsfw を追加します。nsfw タグは除外したい要素から自動的に削除されます';
 
   @override
   String get warmup_networkCheck => 'ネットワーク接続を確認しています...';
@@ -1667,20 +1563,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get drop_processingSubtitle => '読み込み後に用途を選択';
-
-  @override
-  String get characterEditor_clearAllTitle => 'すべてのキャラクターをクリア';
-
-  @override
-  String get characterEditor_clearAllConfirm =>
-      'すべてのキャラクターを削除しますか？この操作は元に戻せません。';
-
-  @override
-  String get characterEditor_nameHint => 'キャラクター名を入力してください';
-
-  @override
-  String get characterEditor_negativePromptHint =>
-      'このキャラクターの除外したい要素を入力してください...';
 
   @override
   String get characterCanvas_aiChoice => 'AIにおまかせ';
@@ -2527,25 +2409,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autocomplete_categoryGeneral => '一般';
 
   @override
-  String get promptToken_webCalibration => 'Web キャリブレーション';
-
-  @override
-  String get promptToken_prompt => 'プロンプト';
-
-  @override
-  String get promptToken_qualityPreset => '品質プリセット';
-
-  @override
-  String get promptToken_character => 'キャラクター';
-
-  @override
-  String get promptToken_negativePrompt => '除外したい要素';
-
-  @override
   String get promptToken_negativePreset => '除外したい要素プリセット';
-
-  @override
-  String get promptToken_characterNegative => 'キャラクター除外要素';
 
   @override
   String get common_rename => '名前の変更';
@@ -2557,25 +2421,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get resetToDefault => 'デフォルトにリセット';
 
   @override
-  String get metadataImport_title => 'インポートするパラメータを選択してください';
-
-  @override
-  String get metadataImport_promptsSection => 'プロンプト';
-
-  @override
   String get metadataImport_generationSection => '生成パラメータ';
-
-  @override
-  String get metadataImport_selectAll => 'すべて選択';
-
-  @override
-  String get metadataImport_promptsOnly => 'プロンプトのみ';
-
-  @override
-  String get metadataImport_generationOnly => 'パラメータのみ';
-
-  @override
-  String get metadataImport_clear => 'クリア';
 
   @override
   String get metadataImport_prompt => 'プロンプト';
@@ -2584,25 +2430,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get metadataImport_mainPrompt => 'メイン プロンプト';
 
   @override
-  String metadataImport_qualityTagsCount(int count) {
-    return '品質タグ ($count)';
-  }
-
-  @override
   String get metadataImport_negativePrompt => '除外したい要素';
 
   @override
   String get metadataImport_characterPrompts => 'キャラクタープロンプト';
-
-  @override
-  String metadataImport_characterPromptsCount(int count) {
-    return 'キャラクタープロンプト ($count)';
-  }
-
-  @override
-  String metadataImport_characterIndex(int index, Object text) {
-    return 'キャラクター $index: $text';
-  }
 
   @override
   String get metadataImport_referenceSection => '参照';
@@ -2610,26 +2441,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String metadataImport_countUnit(int count) {
     return '$count';
-  }
-
-  @override
-  String metadataImport_preciseReferenceCount(int count) {
-    return '精密参照 ($count)';
-  }
-
-  @override
-  String metadataImport_vibeDetail(Object name, Object strength, Object info) {
-    return '$name (参照強度 $strength%、抽出情報 $info%)';
-  }
-
-  @override
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  ) {
-    return '参照 $index: $type (強度 $strength%、忠実度 $fidelity%)';
   }
 
   @override
@@ -2670,11 +2481,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataImport_noData => '(データなし)';
-
-  @override
-  String metadataImport_selectedCount(int count) {
-    return '$count が選択されました';
-  }
 
   @override
   String get metadataImport_noDataFound => 'NovelAI メタデータが見つかりませんでした';
@@ -3718,9 +3524,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editor_enterNumber => '数値を入力してください';
 
   @override
-  String get onlineGallery_videoLoadFailed => '動画を読み込めませんでした';
-
-  @override
   String router_pageNotFound(String error) {
     return 'ページが見つかりません: $error';
   }
@@ -3825,12 +3628,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_clearSelection => '選択をクリア';
-
-  @override
-  String get promptBlockLibrary_empty => 'プロンプトブロックはまだありません';
-
-  @override
-  String get promptBlockLibrary_noSearchResults => '一致するブロックがありません';
 
   @override
   String promptBlockLibrary_deleteFolderTitle(Object name) {
@@ -3995,9 +3792,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get styleExplore_adoptBlockEmpty => '保存できる絵師の組み合わせや正のプロンプトがありません';
-
-  @override
-  String get promptBlockPicker_title => 'ブロックを選択';
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'ブロックライブラリに保存';
@@ -4889,29 +4683,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get img2img_enhanceAction => '強化！';
-
-  @override
-  String promptToken_usage(int used, int limit) {
-    return 'トークン使用量：$used / $limit';
-  }
-
-  @override
-  String promptToken_promptShare(int used, int total, int limit) {
-    return 'このプロンプト：$used トークン；合計：$total / $limit';
-  }
-
-  @override
-  String get promptToken_blockReferenceHint =>
-      'このブロックの進捗は目安です。合計はブロックの組み合わせによって変わります。';
-
-  @override
-  String get settings_geistDark => 'Geist ダーク';
-
-  @override
-  String get settings_geistLight => 'Geist ライト';
-
-  @override
-  String get settings_geistDescription => 'スタジオ全体で共通の外観。白黒の背景にブルーのアクセント。';
 
   @override
   String get updateWaitForTask => 'タスク完了後に再起動して更新できます';
@@ -7701,21 +7472,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get library_unavailable => '利用不可';
-
-  @override
-  String get viewer_fit => 'フィット';
-
-  @override
-  String get viewer_showInfo => '情報パネルを表示 (I)';
-
-  @override
-  String get viewer_hideInfo => '情報パネルを隠す (I)';
-
-  @override
-  String get viewer_originalSize => '原寸 (1)';
-
-  @override
-  String get viewer_fullscreen => '全画面 (F11)';
 
   @override
   String get shortcut_action_toggle_info_panel => '情報パネルの切り替え';

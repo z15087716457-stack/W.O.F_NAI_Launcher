@@ -111,9 +111,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get common_retry => 'Retry';
 
   @override
-  String get common_select => 'Select';
-
-  @override
   String get common_reset => 'Reset';
 
   @override
@@ -692,40 +689,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generation_model => 'Model';
 
   @override
-  String get generation_imageSize => 'Image Size';
-
-  @override
-  String get generation_sampler => 'Sampler';
-
-  @override
-  String generation_steps(Object steps) {
-    return 'Steps: $steps';
-  }
-
-  @override
-  String generation_cfgScale(Object scale) {
-    return 'Prompt Guidance: $scale';
-  }
-
-  @override
-  String get generation_seed => 'Seed';
-
-  @override
   String get generation_seedRandom => 'Random';
-
-  @override
-  String get generation_smea => 'SMEA';
-
-  @override
-  String get generation_smeaDyn => 'SMEA DYN';
-
-  @override
-  String generation_cfgRescale(Object value) {
-    return 'Prompt Guidance Rescale: $value';
-  }
-
-  @override
-  String get generation_noiseSchedule => 'Noise Schedule';
 
   @override
   String get generation_modelDesc_v5Curated =>
@@ -753,18 +717,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get anlas_purchased => 'Purchased';
-
-  @override
-  String get prompt_positive => 'Prompt';
-
-  @override
-  String get prompt_negativeTab => 'Undesired Content';
-
-  @override
-  String get qualityTags_presetChip => 'Quality Tags';
-
-  @override
-  String get ucPreset_presetChip => 'Undesired Content Preset';
 
   @override
   String get prompt_positivePrompt => 'Prompt';
@@ -1195,22 +1147,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineGallery_pleaseLogin => 'Please login first';
 
   @override
-  String get mediaType_video => 'Video';
-
-  @override
-  String get mediaType_gif => 'GIF';
-
-  @override
   String get onlineGallery_copied => 'Copied';
 
   @override
-  String get onlineGallery_copyTags => 'Copy Tags';
-
-  @override
   String get onlineGallery_sendToTextToImage => 'Send to Text to Image';
-
-  @override
-  String get onlineGallery_sentToTextToImage => 'Sent to text-to-image';
 
   @override
   String get onlineGallery_noTagInfo => 'This image has no tag information';
@@ -1218,34 +1158,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onlineGallery_chooseDownloadDirectory =>
       'Choose Download Directory';
-
-  @override
-  String get onlineGallery_downloadStarted => 'Download started...';
-
-  @override
-  String onlineGallery_savedToPath(Object path) {
-    return 'Saved to: $path';
-  }
-
-  @override
-  String onlineGallery_downloadFailed(Object error) {
-    return 'Download failed: $error';
-  }
-
-  @override
-  String get onlineGallery_downloadOriginal => 'Download original image';
-
-  @override
-  String get onlineGallery_ratingGeneral => 'General';
-
-  @override
-  String get onlineGallery_ratingSensitive => 'Sensitive';
-
-  @override
-  String get onlineGallery_ratingQuestionable => 'Questionable';
-
-  @override
-  String get onlineGallery_ratingExplicit => 'Explicit';
 
   @override
   String onlineGallery_downloadSelectedCompleted(
@@ -1318,9 +1230,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onlineGallery_imageUnavailable =>
       'This image is currently unavailable.';
-
-  @override
-  String get onlineGallery_gelbooruReadOnly => 'Read-only favorites';
 
   @override
   String get tooltip_decreaseWeight => 'Decrease Weight [-5%]';
@@ -1440,16 +1349,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get qualityTags_positive => 'Quality (Prompt)';
 
   @override
-  String get qualityTags_disabled => 'Quality tags disabled\nClick to enable';
-
-  @override
   String get qualityTags_addToEnd => 'Add to prompt end:';
 
   @override
   String get qualityTags_addToStart => 'Add to prompt start:';
-
-  @override
-  String get qualityTags_naiDefault => 'NAI Default';
 
   @override
   String get qualityTags_standard => 'Standard';
@@ -1485,15 +1388,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ucPreset_none => 'None';
 
   @override
-  String get ucPreset_disabled => 'Undesired content preset disabled';
-
-  @override
   String get ucPreset_addToNegative =>
       'Added to the beginning of Undesired Content:';
-
-  @override
-  String get ucPreset_nsfwHint =>
-      '💡 To generate adult content, add nsfw to your prompt. The nsfw tag will be auto-removed from Undesired Content';
 
   @override
   String get warmup_networkCheck => 'Checking network connection...';
@@ -1709,20 +1605,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get drop_processingSubtitle => 'Choose a use after loading';
-
-  @override
-  String get characterEditor_clearAllTitle => 'Clear All Characters';
-
-  @override
-  String get characterEditor_clearAllConfirm =>
-      'Are you sure you want to delete all characters? This action cannot be undone.';
-
-  @override
-  String get characterEditor_nameHint => 'Enter character name';
-
-  @override
-  String get characterEditor_negativePromptHint =>
-      'Enter Undesired Content for this character...';
 
   @override
   String get characterCanvas_aiChoice => 'AI\'s Choice';
@@ -2601,25 +2483,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autocomplete_categoryGeneral => 'General';
 
   @override
-  String get promptToken_webCalibration => 'Web calibration';
-
-  @override
-  String get promptToken_prompt => 'Prompt';
-
-  @override
-  String get promptToken_qualityPreset => 'Quality Preset';
-
-  @override
-  String get promptToken_character => 'Character';
-
-  @override
-  String get promptToken_negativePrompt => 'Undesired Content';
-
-  @override
   String get promptToken_negativePreset => 'Undesired Content Preset';
-
-  @override
-  String get promptToken_characterNegative => 'Character Undesired Content';
 
   @override
   String get common_rename => 'Rename';
@@ -2631,25 +2495,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetToDefault => 'Reset to Default';
 
   @override
-  String get metadataImport_title => 'Select Parameters to Import';
-
-  @override
-  String get metadataImport_promptsSection => 'Prompts';
-
-  @override
   String get metadataImport_generationSection => 'Generation Parameters';
-
-  @override
-  String get metadataImport_selectAll => 'Select All';
-
-  @override
-  String get metadataImport_promptsOnly => 'Prompts Only';
-
-  @override
-  String get metadataImport_generationOnly => 'Parameters Only';
-
-  @override
-  String get metadataImport_clear => 'Clear';
 
   @override
   String get metadataImport_prompt => 'Prompt';
@@ -2658,25 +2504,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadataImport_mainPrompt => 'Main Prompt';
 
   @override
-  String metadataImport_qualityTagsCount(int count) {
-    return 'Quality Tags ($count)';
-  }
-
-  @override
   String get metadataImport_negativePrompt => 'Undesired Content';
 
   @override
   String get metadataImport_characterPrompts => 'Character Prompts';
-
-  @override
-  String metadataImport_characterPromptsCount(int count) {
-    return 'Character Prompts ($count)';
-  }
-
-  @override
-  String metadataImport_characterIndex(int index, Object text) {
-    return 'Character $index: $text';
-  }
 
   @override
   String get metadataImport_referenceSection => 'References';
@@ -2684,26 +2515,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String metadataImport_countUnit(int count) {
     return '$count';
-  }
-
-  @override
-  String metadataImport_preciseReferenceCount(int count) {
-    return 'Precise Reference ($count)';
-  }
-
-  @override
-  String metadataImport_vibeDetail(Object name, Object strength, Object info) {
-    return '$name (Reference Strength $strength%, Information Extracted $info%)';
-  }
-
-  @override
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  ) {
-    return 'Reference $index: $type (strength $strength%, fidelity $fidelity%)';
   }
 
   @override
@@ -2744,11 +2555,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataImport_noData => '(no data)';
-
-  @override
-  String metadataImport_selectedCount(int count) {
-    return '$count selected';
-  }
 
   @override
   String get metadataImport_noDataFound => 'No NovelAI metadata found';
@@ -3820,9 +3626,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editor_enterNumber => 'Enter a number';
 
   @override
-  String get onlineGallery_videoLoadFailed => 'Failed to load video';
-
-  @override
   String router_pageNotFound(String error) {
     return 'Page not found: $error';
   }
@@ -3930,12 +3733,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_clearSelection => 'Clear selection';
-
-  @override
-  String get promptBlockLibrary_empty => 'No prompt blocks yet';
-
-  @override
-  String get promptBlockLibrary_noSearchResults => 'No matching blocks';
 
   @override
   String promptBlockLibrary_deleteFolderTitle(Object name) {
@@ -4108,9 +3905,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get styleExplore_adoptBlockEmpty =>
       'The selected candidates have no artist strings or positive prompts to save';
-
-  @override
-  String get promptBlockPicker_title => 'Select Block';
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'Save to Block Library';
@@ -5037,30 +4831,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get img2img_enhanceAction => 'Enhance!';
-
-  @override
-  String promptToken_usage(int used, int limit) {
-    return 'Token usage: $used / $limit';
-  }
-
-  @override
-  String promptToken_promptShare(int used, int total, int limit) {
-    return 'This prompt: $used tokens; total usage: $total / $limit';
-  }
-
-  @override
-  String get promptToken_blockReferenceHint =>
-      'This block\'s progress is a guide; the total depends on how blocks are combined.';
-
-  @override
-  String get settings_geistDark => 'Geist Dark';
-
-  @override
-  String get settings_geistLight => 'Geist Light';
-
-  @override
-  String get settings_geistDescription =>
-      'One appearance across your studio. Black or white surfaces, with blue accents.';
 
   @override
   String get updateWaitForTask =>
@@ -7976,21 +7746,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get library_unavailable => 'Unavailable';
-
-  @override
-  String get viewer_fit => 'Fit';
-
-  @override
-  String get viewer_showInfo => 'Show information panel (I)';
-
-  @override
-  String get viewer_hideInfo => 'Hide information panel (I)';
-
-  @override
-  String get viewer_originalSize => 'Original size (1)';
-
-  @override
-  String get viewer_fullscreen => 'Fullscreen (F11)';
 
   @override
   String get shortcut_action_toggle_info_panel => 'Toggle information panel';

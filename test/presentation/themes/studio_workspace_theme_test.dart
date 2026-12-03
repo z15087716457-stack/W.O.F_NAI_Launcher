@@ -53,7 +53,6 @@ import 'package:nai_launcher/presentation/providers/theme_provider.dart';
 import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_screen.dart';
 
 import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
-import 'package:nai_launcher/presentation/widgets/settings/studio_theme_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/light_theme_contrast.dart';
@@ -204,12 +203,6 @@ void main() {
       ('online', const OnlineWiring()),
       ('precise', const PreciseRefLibraryWiring()),
       ('blocks', const BlocksLibraryWiring()),
-      (
-        'appearance',
-        const Scaffold(
-          body: Center(child: SizedBox(width: 420, child: StudioThemePicker())),
-        ),
-      ),
     ]) {
       testWidgets('$name uses ${brightness.name} surfaces and readable text', (
         tester,

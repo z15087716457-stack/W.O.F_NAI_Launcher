@@ -1,4 +1,3 @@
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/viewer_top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,42 +177,6 @@ void main() {
       expect((calls.last.arguments as Map)['reservedRight'], 227);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
-    },
-  );
-
-  testWidgets(
-    'full-image controls stay below window captions and can close only the viewer',
-    (tester) async {
-      var viewerClosed = 0;
-      await tester.pumpWidget(
-        host(
-          Scaffold(
-            backgroundColor: Colors.black,
-            body: Align(
-              alignment: Alignment.topCenter,
-              child: ViewerTopBar(
-                backLabel: 'Local gallery',
-                position: const Text('1 / 1'),
-                onBack: () => viewerClosed++,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final viewerClose = find.byKey(const Key('viewer-back'));
-      final captionRect = tester.getRect(
-        find.byKey(const Key('window-caption-controls')),
-      );
-      expect(tester.getRect(viewerClose).overlaps(captionRect), isFalse);
-      await tester.tap(viewerClose);
-      expect(viewerClosed, 1);
-      expect(windowCalls, isNot(contains('close')));
-      expect(
-        find.byKey(const Key('window-header-background-drag')),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
     },
   );
 

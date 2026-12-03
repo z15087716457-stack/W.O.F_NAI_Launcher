@@ -103,7 +103,6 @@
   "common_error": "错误",
   "common_success": "成功",
   "common_retry": "重试",
-  "common_select": "选择",
   "common_reset": "重置",
   "common_add": "添加",
   "common_confirmDelete": "确认删除",
@@ -346,16 +345,7 @@
   "generation_failedStreamSnapshot": "失败快照",
   "generation_failedStreamSnapshotHint": "生成未完成，仅保留最后一帧预览；不可保存、收藏或用于图生图",
   "generation_model": "模型",
-  "generation_imageSize": "图像尺寸",
-  "generation_sampler": "采样器",
-  "generation_steps": "步数: {steps}",
-  "generation_cfgScale": "提示词引导：{scale}",
-  "generation_seed": "种子",
   "generation_seedRandom": "随机",
-  "generation_smea": "SMEA",
-  "generation_smeaDyn": "SMEA DYN",
-  "generation_cfgRescale": "提示词引导重缩放：{value}",
-  "generation_noiseSchedule": "噪声调度",
   "generation_modelDesc_v5Curated": "NovelAI 的最新模型，基于精选图像子集训练。推荐用于流式传输。",
   "generation_modelDesc_v5Full": "NovelAI 最新且最强的模型。",
   "generation_modelDesc_v45Curated": "基于精选图像子集训练的 V4.5 模型。不再推荐使用。",
@@ -364,10 +354,6 @@
   "generation_modelDesc_v4Full": "NovelAI 的 V4 全量模型。",
   "anlas_subscription": "订阅赠送",
   "anlas_purchased": "付费购买",
-  "prompt_positive": "正面",
-  "prompt_negativeTab": "负面",
-  "qualityTags_presetChip": "质量词预设",
-  "ucPreset_presetChip": "负面词预设",
   "prompt_positivePrompt": "正向提示词",
   "prompt_negativePrompt": "负向提示词",
   "prompt_mainPositive": "主提示词（正面）",
@@ -535,32 +521,10 @@
     }
   },
   "onlineGallery_pleaseLogin": "请先登录",
-  "mediaType_video": "视频",
-  "mediaType_gif": "动图",
   "onlineGallery_copied": "已复制",
-  "onlineGallery_copyTags": "复制标签",
   "onlineGallery_sendToTextToImage": "发送到文生图",
-  "onlineGallery_sentToTextToImage": "已发送到文生图",
   "onlineGallery_noTagInfo": "此图片没有标签信息",
   "onlineGallery_chooseDownloadDirectory": "选择下载目录",
-  "onlineGallery_downloadStarted": "开始下载...",
-  "onlineGallery_savedToPath": "已保存到: {path}",
-  "@onlineGallery_savedToPath": {
-    "placeholders": {
-      "path": {}
-    }
-  },
-  "onlineGallery_downloadFailed": "下载失败: {error}",
-  "@onlineGallery_downloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "onlineGallery_downloadOriginal": "下载原图",
-  "onlineGallery_ratingGeneral": "全年龄",
-  "onlineGallery_ratingSensitive": "敏感",
-  "onlineGallery_ratingQuestionable": "可疑",
-  "onlineGallery_ratingExplicit": "限制级",
   "onlineGallery_downloadSelectedCompleted": "下载完成: 成功 {success}, 失败 {failed}",
   "@onlineGallery_downloadSelectedCompleted": {
     "placeholders": {
@@ -584,7 +548,6 @@
   "onlineGallery_sourceMalformedResponse": "来源返回的数据结构已变化，暂时无法解析。",
   "onlineGallery_detailNotFound": "作品不存在或已被删除。",
   "onlineGallery_imageUnavailable": "图片当前不可用。",
-  "onlineGallery_gelbooruReadOnly": "只读收藏",
   "tooltip_decreaseWeight": "减少权重 [-5%]",
   "tooltip_increaseWeight": "增加权重 [+5%]",
   "tooltip_resetWeight": "点击重置为100%",
@@ -621,10 +584,8 @@
   "tag_addTag": "添加标签",
   "qualityTags_label": "质量词",
   "qualityTags_positive": "质量词（正面）",
-  "qualityTags_disabled": "质量标签已关闭\n点击开启",
   "qualityTags_addToEnd": "添加到提示词末尾:",
   "qualityTags_addToStart": "添加到提示词开头:",
-  "qualityTags_naiDefault": "NAI 默认",
   "qualityTags_standard": "标准",
   "qualityTags_light": "轻量",
   "qualityTags_none": "无",
@@ -636,9 +597,7 @@
   "ucPreset_lowQuality": "低质量",
   "ucPreset_badAnatomy": "解剖错误",
   "ucPreset_none": "无",
-  "ucPreset_disabled": "负面提示词预设已关闭",
   "ucPreset_addToNegative": "添加到负面提示词开头:",
-  "ucPreset_nsfwHint": "💡 如需生成成人内容，请在正面提示词中添加 nsfw，负面提示词中的 nsfw 将自动移除",
   "warmup_networkCheck": "检测网络连接...",
   "warmup_networkCheck_noProxy": "无法连接到 NovelAI，请开启VPN或启用代理设置",
   "warmup_networkCheck_noSystemProxy": "已启用代理但未检测到系统代理，请开启VPN",
@@ -760,10 +719,6 @@
       }
     }
   },
-  "characterEditor_clearAllTitle": "清空所有角色",
-  "characterEditor_clearAllConfirm": "确定要删除所有角色吗？此操作无法撤销。",
-  "characterEditor_nameHint": "输入角色名称",
-  "characterEditor_negativePromptHint": "输入角色的负面提示词...",
   "characterCanvas_aiChoice": "AI 选择",
   "characterCanvas_custom": "自定义",
   "nav_generate": "生成",
@@ -1304,52 +1259,15 @@
   "autocomplete_categoryLore": "设定",
   "autocomplete_categoryLibrary": "词库",
   "autocomplete_categoryGeneral": "通用",
-  "promptToken_webCalibration": "网页端校准",
-  "promptToken_prompt": "提示词",
-  "promptToken_qualityPreset": "质量预设",
-  "promptToken_character": "角色",
-  "promptToken_negativePrompt": "负面提示词",
   "promptToken_negativePreset": "负面预设",
-  "promptToken_characterNegative": "角色负面",
   "common_rename": "重命名",
   "tagLibrary_tags": "标签",
   "resetToDefault": "重置为默认",
-  "metadataImport_title": "选择要套用的参数",
-  "metadataImport_promptsSection": "提示词",
   "metadataImport_generationSection": "生成参数",
-  "metadataImport_selectAll": "全选",
-  "metadataImport_promptsOnly": "仅提示词",
-  "metadataImport_generationOnly": "仅参数",
-  "metadataImport_clear": "清空",
   "metadataImport_prompt": "正向提示词",
   "metadataImport_mainPrompt": "主提示词",
-  "metadataImport_qualityTagsCount": "质量词 ({count}个)",
-  "@metadataImport_qualityTagsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_negativePrompt": "负向提示词",
   "metadataImport_characterPrompts": "多角色提示词",
-  "metadataImport_characterPromptsCount": "角色提示词 ({count}个)",
-  "@metadataImport_characterPromptsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_characterIndex": "角色{index}: {text}",
-  "@metadataImport_characterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "text": {}
-    }
-  },
   "metadataImport_referenceSection": "参考图",
   "metadataImport_countUnit": "{count}个",
   "@metadataImport_countUnit": {
@@ -1357,33 +1275,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "metadataImport_preciseReferenceCount": "精准参考 ({count}个)",
-  "@metadataImport_preciseReferenceCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_vibeDetail": "{name} (强度 {strength}%, 信息提取 {info}%)",
-  "@metadataImport_vibeDetail": {
-    "placeholders": {
-      "name": {},
-      "strength": {},
-      "info": {}
-    }
-  },
-  "metadataImport_preciseReferenceDetail": "参考{index}: {type} (强度 {strength}%, 保真 {fidelity}%)",
-  "@metadataImport_preciseReferenceDetail": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "type": {},
-      "strength": {},
-      "fidelity": {}
     }
   },
   "metadataImport_seed": "种子 (Seed)",
@@ -1399,14 +1290,6 @@
   "metadataImport_qualityToggle": "质量标签",
   "metadataImport_ucPreset": "UC 预设",
   "metadataImport_noData": "（无数据）",
-  "metadataImport_selectedCount": "已选择 {count} 项",
-  "@metadataImport_selectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_noDataFound": "未找到 NovelAI 元数据",
   "metadataImport_appliedCount": "已应用 {count} 项参数",
   "@metadataImport_appliedCount": {
@@ -1984,21 +1867,6 @@
       "index": {}
     }
   },
-  "@generation_cfgRescale": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "@generation_cfgScale": {
-    "placeholders": {
-      "scale": {}
-    }
-  },
-  "@generation_steps": {
-    "placeholders": {
-      "steps": {}
-    }
-  },
   "@image_copyFailed": {
     "placeholders": {
       "error": {}
@@ -2069,7 +1937,6 @@
   "editor_edgeTop": "上",
   "editor_edgeBottom": "下",
   "editor_enterNumber": "请输入数字",
-  "onlineGallery_videoLoadFailed": "视频加载失败",
   "router_pageNotFound": "页面未找到: {error}",
   "@router_pageNotFound": {
     "placeholders": {
@@ -2143,8 +2010,6 @@
   },
   "promptBlockLibrary_selectAllVisible": "全选",
   "promptBlockLibrary_clearSelection": "清空选择",
-  "promptBlockLibrary_empty": "还没有提示词块",
-  "promptBlockLibrary_noSearchResults": "没有匹配的块",
   "promptBlockLibrary_deleteFolderTitle": "删除文件夹“{name}”？",
   "@promptBlockLibrary_deleteFolderTitle": {
     "placeholders": {
@@ -2268,7 +2133,6 @@
     }
   },
   "styleExplore_adoptBlockEmpty": "所选候选没有可保存的画师串或正向提示词",
-  "promptBlockPicker_title": "选择块",
   "promptBlockLibrary_saveToLibrary": "保存到块库",
   "subscriptionExpiresOn": "到期 {date}",
   "@subscriptionExpiresOn": {
@@ -3059,35 +2923,6 @@
   "img2img_generated": "生成结果",
   "img2img_blend": "混合结果",
   "img2img_enhanceAction": "增强！",
-  "promptToken_usage": "Token 用量：{used} / {limit}",
-  "promptToken_promptShare": "此提示词：{used} Token；总用量：{total} / {limit}",
-  "promptToken_blockReferenceHint": "单块进度仅供参考；插入后的总量取决于组合使用。",
-  "@promptToken_usage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "@promptToken_promptShare": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_geistDark": "Geist 深色",
-  "settings_geistLight": "Geist 浅色",
-  "settings_geistDescription": "全工作室统一外观：黑白灰底色，蓝色作为操作强调。",
   "updateWaitForTask": "任务进行中，结束后即可重启更新",
   "updateLater": "稍后",
   "nav_tagWiki": "标签百科",
@@ -4392,11 +4227,6 @@
   "localUpscale_scrollDown": "向下滚动",
   "wiki_exampleImagesUnavailable": "示例图片暂时无法加载",
   "library_unavailable": "不能用",
-  "viewer_fit": "适应",
-  "viewer_showInfo": "显示信息栏（I）",
-  "viewer_hideInfo": "隐藏信息栏（I）",
-  "viewer_originalSize": "原始大小（1）",
-  "viewer_fullscreen": "全屏（F11）",
   "shortcut_action_toggle_info_panel": "显示 / 隐藏信息栏",
   "styleExplore_autoRunName": "{blocks} · {time}",
   "@styleExplore_autoRunName": {

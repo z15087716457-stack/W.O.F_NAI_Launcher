@@ -19,7 +19,6 @@ import 'package:nai_launcher/presentation/router/app_router.dart';
 import 'package:nai_launcher/presentation/widgets/branding/brand_entry_scene.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/widgets/common/themed_button.dart';
-import 'package:nai_launcher/presentation/widgets/settings/studio_theme_picker.dart';
 import 'package:nai_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -181,10 +180,15 @@ void main() {
                   child: FilledButton(
                     onPressed: () => showDialog<void>(
                       context: context,
-                      builder: (_) => const AlertDialog(
-                        content: SizedBox(
-                          width: 420,
-                          child: StudioThemePicker(),
+                      builder: (_) => AlertDialog(
+                        content: Consumer(
+                          builder: (_, ref, _) => TextButton(
+                            key: const ValueKey('studio_theme_light'),
+                            onPressed: () => ref
+                                .read(themeNotifierProvider.notifier)
+                                .setTheme(Brightness.light),
+                            child: const Text('light'),
+                          ),
                         ),
                       ),
                     ),

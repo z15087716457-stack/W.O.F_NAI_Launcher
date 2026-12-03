@@ -102,7 +102,6 @@
   "common_error": "エラー",
   "common_success": "成功",
   "common_retry": "再試行",
-  "common_select": "選択してください",
   "common_reset": "リセット",
   "common_add": "追加",
   "common_confirmDelete": "削除の確認",
@@ -350,31 +349,7 @@
   "generation_failedStreamSnapshot": "スナップショットが失敗しました",
   "generation_failedStreamSnapshotHint": "生成が完了しませんでした。最後のプレビュー フレームのみが保持されます。保存したり、お気に入りに登録したり、画像ワークフローに使用したりすることはできません。",
   "generation_model": "モデル",
-  "generation_imageSize": "画像サイズ",
-  "generation_sampler": "サンプラー",
-  "generation_steps": "ステップ: {steps}",
-  "@generation_steps": {
-    "placeholders": {
-      "steps": {}
-    }
-  },
-  "generation_cfgScale": "プロンプトガイダンス: {scale}",
-  "@generation_cfgScale": {
-    "placeholders": {
-      "scale": {}
-    }
-  },
-  "generation_seed": "シード",
   "generation_seedRandom": "ランダム",
-  "generation_smea": "SMEA",
-  "generation_smeaDyn": "SMEA DYN",
-  "generation_cfgRescale": "プロンプトガイダンスリスケール: {value}",
-  "@generation_cfgRescale": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "generation_noiseSchedule": "ノイズスケジュール",
   "generation_modelDesc_v5Curated": "画像の厳選サブセットで学習した最新モデル。ストリーミングにおすすめです。",
   "generation_modelDesc_v5Full": "最新かつ最高のモデルです。",
   "generation_modelDesc_v45Curated": "厳選画像サブセットで学習した V4.5 モデル。現在は非推奨です。",
@@ -383,10 +358,6 @@
   "generation_modelDesc_v4Full": "V4 フルモデルです。",
   "anlas_subscription": "サブスク",
   "anlas_purchased": "購入済み",
-  "prompt_positive": "プロンプト",
-  "prompt_negativeTab": "除外したい要素",
-  "qualityTags_presetChip": "品質タグ",
-  "ucPreset_presetChip": "除外したい要素プリセット",
   "prompt_positivePrompt": "プロンプト",
   "prompt_negativePrompt": "除外したい要素",
   "prompt_mainPositive": "メイン プロンプト (正)",
@@ -582,32 +553,10 @@
     }
   },
   "onlineGallery_pleaseLogin": "まずログインしてください",
-  "mediaType_video": "ビデオ",
-  "mediaType_gif": "GIF",
   "onlineGallery_copied": "コピーされました",
-  "onlineGallery_copyTags": "タグをコピー",
   "onlineGallery_sendToTextToImage": "テキストから画像へ送信",
-  "onlineGallery_sentToTextToImage": "text-to-image に送信されました",
   "onlineGallery_noTagInfo": "この画像にはタグ情報がありません",
   "onlineGallery_chooseDownloadDirectory": "ダウンロード ディレクトリを選択してください",
-  "onlineGallery_downloadStarted": "ダウンロードが開始されました...",
-  "onlineGallery_savedToPath": "保存先: {path}",
-  "@onlineGallery_savedToPath": {
-    "placeholders": {
-      "path": {}
-    }
-  },
-  "onlineGallery_downloadFailed": "ダウンロードに失敗しました: {error}",
-  "@onlineGallery_downloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "onlineGallery_downloadOriginal": "元の画像をダウンロード",
-  "onlineGallery_ratingGeneral": "一般",
-  "onlineGallery_ratingSensitive": "センシティブ",
-  "onlineGallery_ratingQuestionable": "疑問あり",
-  "onlineGallery_ratingExplicit": "露骨",
   "onlineGallery_downloadSelectedCompleted": "ダウンロード完了: {success} 成功、{failed} 失敗",
   "@onlineGallery_downloadSelectedCompleted": {
     "placeholders": {
@@ -631,7 +580,6 @@
   "onlineGallery_sourceMalformedResponse": "ソースのレスポンス形式が変更され、解析できません。",
   "onlineGallery_detailNotFound": "作品が存在しないか、削除されています。",
   "onlineGallery_imageUnavailable": "画像は現在利用できません。",
-  "onlineGallery_gelbooruReadOnly": "読み取り専用のお気に入り",
   "tooltip_decreaseWeight": "ウェイトを下げる [-5%]",
   "tooltip_increaseWeight": "ウェイトを上げる [+5%]",
   "tooltip_resetWeight": "クリックして 100% にリセットします",
@@ -668,10 +616,8 @@
   "tag_addTag": "タグを追加",
   "qualityTags_label": "品質",
   "qualityTags_positive": "品質 (プロンプト)",
-  "qualityTags_disabled": "品質タグが無効です\nクリックして有効にします",
   "qualityTags_addToEnd": "プロンプトの最後に追加:",
   "qualityTags_addToStart": "プロンプトの先頭に追加:",
-  "qualityTags_naiDefault": "NAI のデフォルト",
   "qualityTags_standard": "標準",
   "qualityTags_light": "ライト",
   "qualityTags_none": "なし",
@@ -683,9 +629,7 @@
   "ucPreset_lowQuality": "低品質",
   "ucPreset_badAnatomy": "不正確な体の構造",
   "ucPreset_none": "なし",
-  "ucPreset_disabled": "除外したい要素プリセットが無効です",
   "ucPreset_addToNegative": "除外したい要素の先頭に追加:",
-  "ucPreset_nsfwHint": "💡 アダルト コンテンツを生成するには、プロンプトに nsfw を追加します。nsfw タグは除外したい要素から自動的に削除されます",
   "warmup_networkCheck": "ネットワーク接続を確認しています...",
   "warmup_networkCheck_noProxy": "NovelAI に接続できません。VPN またはプロキシ設定を有効にしてください",
   "warmup_networkCheck_noSystemProxy": "プロキシは有効ですが、システム プロキシが検出されませんでした。VPN を有効にしてください。",
@@ -768,10 +712,6 @@
   "common_close": "閉じる",
   "drop_processing": "画像を準備中",
   "drop_processingSubtitle": "読み込み後に用途を選択",
-  "characterEditor_clearAllTitle": "すべてのキャラクターをクリア",
-  "characterEditor_clearAllConfirm": "すべてのキャラクターを削除しますか？この操作は元に戻せません。",
-  "characterEditor_nameHint": "キャラクター名を入力してください",
-  "characterEditor_negativePromptHint": "このキャラクターの除外したい要素を入力してください...",
   "characterCanvas_aiChoice": "AIにおまかせ",
   "characterCanvas_custom": "カスタム",
   "nav_generate": "生成",
@@ -1304,52 +1244,15 @@
   "autocomplete_categoryLore": "設定",
   "autocomplete_categoryLibrary": "ライブラリ",
   "autocomplete_categoryGeneral": "一般",
-  "promptToken_webCalibration": "Web キャリブレーション",
-  "promptToken_prompt": "プロンプト",
-  "promptToken_qualityPreset": "品質プリセット",
-  "promptToken_character": "キャラクター",
-  "promptToken_negativePrompt": "除外したい要素",
   "promptToken_negativePreset": "除外したい要素プリセット",
-  "promptToken_characterNegative": "キャラクター除外要素",
   "common_rename": "名前の変更",
   "tagLibrary_tags": "タグ",
   "resetToDefault": "デフォルトにリセット",
-  "metadataImport_title": "インポートするパラメータを選択してください",
-  "metadataImport_promptsSection": "プロンプト",
   "metadataImport_generationSection": "生成パラメータ",
-  "metadataImport_selectAll": "すべて選択",
-  "metadataImport_promptsOnly": "プロンプトのみ",
-  "metadataImport_generationOnly": "パラメータのみ",
-  "metadataImport_clear": "クリア",
   "metadataImport_prompt": "プロンプト",
   "metadataImport_mainPrompt": "メイン プロンプト",
-  "metadataImport_qualityTagsCount": "品質タグ ({count})",
-  "@metadataImport_qualityTagsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_negativePrompt": "除外したい要素",
   "metadataImport_characterPrompts": "キャラクタープロンプト",
-  "metadataImport_characterPromptsCount": "キャラクタープロンプト ({count})",
-  "@metadataImport_characterPromptsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_characterIndex": "キャラクター {index}: {text}",
-  "@metadataImport_characterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "text": {}
-    }
-  },
   "metadataImport_referenceSection": "参照",
   "metadataImport_countUnit": "{count}",
   "@metadataImport_countUnit": {
@@ -1357,33 +1260,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "metadataImport_preciseReferenceCount": "精密参照 ({count})",
-  "@metadataImport_preciseReferenceCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_vibeDetail": "{name} (参照強度 {strength}%、抽出情報 {info}%)",
-  "@metadataImport_vibeDetail": {
-    "placeholders": {
-      "name": {},
-      "strength": {},
-      "info": {}
-    }
-  },
-  "metadataImport_preciseReferenceDetail": "参照 {index}: {type} (強度 {strength}%、忠実度 {fidelity}%)",
-  "@metadataImport_preciseReferenceDetail": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "type": {},
-      "strength": {},
-      "fidelity": {}
     }
   },
   "metadataImport_seed": "シード",
@@ -1399,14 +1275,6 @@
   "metadataImport_qualityToggle": "品質切り替え",
   "metadataImport_ucPreset": "除外したい要素プリセット",
   "metadataImport_noData": "(データなし)",
-  "metadataImport_selectedCount": "{count} が選択されました",
-  "@metadataImport_selectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_noDataFound": "NovelAI メタデータが見つかりませんでした",
   "metadataImport_appliedCount": "適用された {count} パラメータ",
   "@metadataImport_appliedCount": {
@@ -2069,7 +1937,6 @@
   "editor_edgeTop": "上",
   "editor_edgeBottom": "下",
   "editor_enterNumber": "数値を入力してください",
-  "onlineGallery_videoLoadFailed": "動画を読み込めませんでした",
   "router_pageNotFound": "ページが見つかりません: {error}",
   "@router_pageNotFound": {
     "placeholders": {
@@ -2143,8 +2010,6 @@
   },
   "promptBlockLibrary_selectAllVisible": "すべて選択",
   "promptBlockLibrary_clearSelection": "選択をクリア",
-  "promptBlockLibrary_empty": "プロンプトブロックはまだありません",
-  "promptBlockLibrary_noSearchResults": "一致するブロックがありません",
   "promptBlockLibrary_deleteFolderTitle": "フォルダー「{name}」を削除しますか？",
   "@promptBlockLibrary_deleteFolderTitle": {
     "placeholders": {
@@ -2268,7 +2133,6 @@
     }
   },
   "styleExplore_adoptBlockEmpty": "保存できる絵師の組み合わせや正のプロンプトがありません",
-  "promptBlockPicker_title": "ブロックを選択",
   "promptBlockLibrary_saveToLibrary": "ブロックライブラリに保存",
   "subscriptionExpiresOn": "期限 {date}",
   "@subscriptionExpiresOn": {
@@ -3059,35 +2923,6 @@
   "img2img_generated": "生成結果",
   "img2img_blend": "合成結果",
   "img2img_enhanceAction": "強化！",
-  "promptToken_usage": "トークン使用量：{used} / {limit}",
-  "promptToken_promptShare": "このプロンプト：{used} トークン；合計：{total} / {limit}",
-  "promptToken_blockReferenceHint": "このブロックの進捗は目安です。合計はブロックの組み合わせによって変わります。",
-  "@promptToken_usage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "@promptToken_promptShare": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_geistDark": "Geist ダーク",
-  "settings_geistLight": "Geist ライト",
-  "settings_geistDescription": "スタジオ全体で共通の外観。白黒の背景にブルーのアクセント。",
   "updateWaitForTask": "タスク完了後に再起動して更新できます",
   "updateLater": "後で",
   "nav_tagWiki": "タグ百科",
@@ -4392,11 +4227,6 @@
   "localUpscale_scrollDown": "下へスクロール",
   "wiki_exampleImagesUnavailable": "作例画像を読み込めませんでした",
   "library_unavailable": "利用不可",
-  "viewer_fit": "フィット",
-  "viewer_showInfo": "情報パネルを表示 (I)",
-  "viewer_hideInfo": "情報パネルを隠す (I)",
-  "viewer_originalSize": "原寸 (1)",
-  "viewer_fullscreen": "全画面 (F11)",
   "shortcut_action_toggle_info_panel": "情報パネルの切り替え",
   "styleExplore_autoRunName": "{blocks} · {time}",
   "@styleExplore_autoRunName": {

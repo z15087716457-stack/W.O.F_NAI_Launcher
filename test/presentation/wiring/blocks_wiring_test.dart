@@ -16,7 +16,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_actions.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_instance_wiring.dart';
-import 'package:nai_launcher/presentation/widgets/common/prompt_block_picker_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/rag/rag_client.dart';
 import 'package:nai_launcher/core/rag/rag_settings.dart';
@@ -1021,42 +1020,6 @@ void main() {
       },
     );
   }
-
-  testWidgets('block picker shows semantic results after literal matches', (
-    tester,
-  ) async {
-    late String semanticId;
-    await tester.runAsync(() async {
-      semanticId = (await backend.save(
-        const BlockDraft(title: 'Storm', text: 'umbrella, rain'),
-      )).id;
-      await container
-          .read(ragSettingsProvider.notifier)
-          .update(const RagSettings(enabled: true));
-    });
-    final rag = container.read(ragControllerProvider.notifier) as MemoryRag;
-    rag.ids.add(semanticId);
-    await mount(tester, const PromptBlockPickerDialog());
-    await tester.enterText(find.byType(TextField).first, 'weather');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await flush(tester);
-    expect(find.text('Storm'), findsOneWidget);
-    expect(find.text('Style'), findsNothing);
-    expect(rag.requests.last.allowed, containsAll([blockId, semanticId]));
-    await tester.enterText(find.byType(TextField).first, 'Style');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await flush(tester);
-    final styleTitle = find.text('Style', findRichText: false).last;
-    expect(styleTitle, findsOneWidget);
-    expect(find.text('Storm'), findsOneWidget);
-    expect(
-      tester.getTopLeft(styleTitle).dx,
-      lessThan(tester.getTopLeft(find.text('Storm')).dx),
-    );
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('dock follows the library tree and filters a whole subtree', (
     tester,

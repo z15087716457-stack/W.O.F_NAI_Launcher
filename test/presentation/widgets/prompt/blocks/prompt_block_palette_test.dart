@@ -524,7 +524,7 @@ void main() {
                   ),
                 PromptBlock.create(
                   id: 'capture-translation',
-                  title: l10n.generation_imageSize,
+                  title: l10n.gen_img2img,
                   content: 'synthetic tag',
                   appearance: 'translation',
                   readingTranslationZh: List.filled(

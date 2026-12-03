@@ -289,12 +289,6 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get common_retry;
 
-  /// No description provided for @common_select.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get common_select;
-
   /// No description provided for @common_reset.
   ///
   /// In en, this message translates to:
@@ -1332,65 +1326,11 @@ abstract class AppLocalizations {
   /// **'Model'**
   String get generation_model;
 
-  /// No description provided for @generation_imageSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Image Size'**
-  String get generation_imageSize;
-
-  /// No description provided for @generation_sampler.
-  ///
-  /// In en, this message translates to:
-  /// **'Sampler'**
-  String get generation_sampler;
-
-  /// No description provided for @generation_steps.
-  ///
-  /// In en, this message translates to:
-  /// **'Steps: {steps}'**
-  String generation_steps(Object steps);
-
-  /// No description provided for @generation_cfgScale.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompt Guidance: {scale}'**
-  String generation_cfgScale(Object scale);
-
-  /// No description provided for @generation_seed.
-  ///
-  /// In en, this message translates to:
-  /// **'Seed'**
-  String get generation_seed;
-
   /// No description provided for @generation_seedRandom.
   ///
   /// In en, this message translates to:
   /// **'Random'**
   String get generation_seedRandom;
-
-  /// No description provided for @generation_smea.
-  ///
-  /// In en, this message translates to:
-  /// **'SMEA'**
-  String get generation_smea;
-
-  /// No description provided for @generation_smeaDyn.
-  ///
-  /// In en, this message translates to:
-  /// **'SMEA DYN'**
-  String get generation_smeaDyn;
-
-  /// No description provided for @generation_cfgRescale.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompt Guidance Rescale: {value}'**
-  String generation_cfgRescale(Object value);
-
-  /// No description provided for @generation_noiseSchedule.
-  ///
-  /// In en, this message translates to:
-  /// **'Noise Schedule'**
-  String get generation_noiseSchedule;
 
   /// No description provided for @generation_modelDesc_v5Curated.
   ///
@@ -1439,30 +1379,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Purchased'**
   String get anlas_purchased;
-
-  /// No description provided for @prompt_positive.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompt'**
-  String get prompt_positive;
-
-  /// No description provided for @prompt_negativeTab.
-  ///
-  /// In en, this message translates to:
-  /// **'Undesired Content'**
-  String get prompt_negativeTab;
-
-  /// No description provided for @qualityTags_presetChip.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality Tags'**
-  String get qualityTags_presetChip;
-
-  /// No description provided for @ucPreset_presetChip.
-  ///
-  /// In en, this message translates to:
-  /// **'Undesired Content Preset'**
-  String get ucPreset_presetChip;
 
   /// No description provided for @prompt_positivePrompt.
   ///
@@ -2250,41 +2166,17 @@ abstract class AppLocalizations {
   /// **'Please login first'**
   String get onlineGallery_pleaseLogin;
 
-  /// No description provided for @mediaType_video.
-  ///
-  /// In en, this message translates to:
-  /// **'Video'**
-  String get mediaType_video;
-
-  /// No description provided for @mediaType_gif.
-  ///
-  /// In en, this message translates to:
-  /// **'GIF'**
-  String get mediaType_gif;
-
   /// No description provided for @onlineGallery_copied.
   ///
   /// In en, this message translates to:
   /// **'Copied'**
   String get onlineGallery_copied;
 
-  /// No description provided for @onlineGallery_copyTags.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Tags'**
-  String get onlineGallery_copyTags;
-
   /// No description provided for @onlineGallery_sendToTextToImage.
   ///
   /// In en, this message translates to:
   /// **'Send to Text to Image'**
   String get onlineGallery_sendToTextToImage;
-
-  /// No description provided for @onlineGallery_sentToTextToImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent to text-to-image'**
-  String get onlineGallery_sentToTextToImage;
 
   /// No description provided for @onlineGallery_noTagInfo.
   ///
@@ -2297,54 +2189,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose Download Directory'**
   String get onlineGallery_chooseDownloadDirectory;
-
-  /// No description provided for @onlineGallery_downloadStarted.
-  ///
-  /// In en, this message translates to:
-  /// **'Download started...'**
-  String get onlineGallery_downloadStarted;
-
-  /// No description provided for @onlineGallery_savedToPath.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved to: {path}'**
-  String onlineGallery_savedToPath(Object path);
-
-  /// No description provided for @onlineGallery_downloadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Download failed: {error}'**
-  String onlineGallery_downloadFailed(Object error);
-
-  /// No description provided for @onlineGallery_downloadOriginal.
-  ///
-  /// In en, this message translates to:
-  /// **'Download original image'**
-  String get onlineGallery_downloadOriginal;
-
-  /// No description provided for @onlineGallery_ratingGeneral.
-  ///
-  /// In en, this message translates to:
-  /// **'General'**
-  String get onlineGallery_ratingGeneral;
-
-  /// No description provided for @onlineGallery_ratingSensitive.
-  ///
-  /// In en, this message translates to:
-  /// **'Sensitive'**
-  String get onlineGallery_ratingSensitive;
-
-  /// No description provided for @onlineGallery_ratingQuestionable.
-  ///
-  /// In en, this message translates to:
-  /// **'Questionable'**
-  String get onlineGallery_ratingQuestionable;
-
-  /// No description provided for @onlineGallery_ratingExplicit.
-  ///
-  /// In en, this message translates to:
-  /// **'Explicit'**
-  String get onlineGallery_ratingExplicit;
 
   /// No description provided for @onlineGallery_downloadSelectedCompleted.
   ///
@@ -2447,12 +2291,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This image is currently unavailable.'**
   String get onlineGallery_imageUnavailable;
-
-  /// No description provided for @onlineGallery_gelbooruReadOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Read-only favorites'**
-  String get onlineGallery_gelbooruReadOnly;
 
   /// No description provided for @tooltip_decreaseWeight.
   ///
@@ -2670,12 +2508,6 @@ abstract class AppLocalizations {
   /// **'Quality (Prompt)'**
   String get qualityTags_positive;
 
-  /// No description provided for @qualityTags_disabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality tags disabled\nClick to enable'**
-  String get qualityTags_disabled;
-
   /// No description provided for @qualityTags_addToEnd.
   ///
   /// In en, this message translates to:
@@ -2687,12 +2519,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to prompt start:'**
   String get qualityTags_addToStart;
-
-  /// No description provided for @qualityTags_naiDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'NAI Default'**
-  String get qualityTags_naiDefault;
 
   /// No description provided for @qualityTags_standard.
   ///
@@ -2760,23 +2586,11 @@ abstract class AppLocalizations {
   /// **'None'**
   String get ucPreset_none;
 
-  /// No description provided for @ucPreset_disabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Undesired content preset disabled'**
-  String get ucPreset_disabled;
-
   /// No description provided for @ucPreset_addToNegative.
   ///
   /// In en, this message translates to:
   /// **'Added to the beginning of Undesired Content:'**
   String get ucPreset_addToNegative;
-
-  /// No description provided for @ucPreset_nsfwHint.
-  ///
-  /// In en, this message translates to:
-  /// **'💡 To generate adult content, add nsfw to your prompt. The nsfw tag will be auto-removed from Undesired Content'**
-  String get ucPreset_nsfwHint;
 
   /// No description provided for @warmup_networkCheck.
   ///
@@ -3167,30 +2981,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a use after loading'**
   String get drop_processingSubtitle;
-
-  /// No description provided for @characterEditor_clearAllTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear All Characters'**
-  String get characterEditor_clearAllTitle;
-
-  /// No description provided for @characterEditor_clearAllConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure you want to delete all characters? This action cannot be undone.'**
-  String get characterEditor_clearAllConfirm;
-
-  /// No description provided for @characterEditor_nameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter character name'**
-  String get characterEditor_nameHint;
-
-  /// No description provided for @characterEditor_negativePromptHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter Undesired Content for this character...'**
-  String get characterEditor_negativePromptHint;
 
   /// No description provided for @characterCanvas_aiChoice.
   ///
@@ -4632,47 +4422,11 @@ abstract class AppLocalizations {
   /// **'General'**
   String get autocomplete_categoryGeneral;
 
-  /// No description provided for @promptToken_webCalibration.
-  ///
-  /// In en, this message translates to:
-  /// **'Web calibration'**
-  String get promptToken_webCalibration;
-
-  /// No description provided for @promptToken_prompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompt'**
-  String get promptToken_prompt;
-
-  /// No description provided for @promptToken_qualityPreset.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality Preset'**
-  String get promptToken_qualityPreset;
-
-  /// No description provided for @promptToken_character.
-  ///
-  /// In en, this message translates to:
-  /// **'Character'**
-  String get promptToken_character;
-
-  /// No description provided for @promptToken_negativePrompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Undesired Content'**
-  String get promptToken_negativePrompt;
-
   /// No description provided for @promptToken_negativePreset.
   ///
   /// In en, this message translates to:
   /// **'Undesired Content Preset'**
   String get promptToken_negativePreset;
-
-  /// No description provided for @promptToken_characterNegative.
-  ///
-  /// In en, this message translates to:
-  /// **'Character Undesired Content'**
-  String get promptToken_characterNegative;
 
   /// No description provided for @common_rename.
   ///
@@ -4692,47 +4446,11 @@ abstract class AppLocalizations {
   /// **'Reset to Default'**
   String get resetToDefault;
 
-  /// No description provided for @metadataImport_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Parameters to Import'**
-  String get metadataImport_title;
-
-  /// No description provided for @metadataImport_promptsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompts'**
-  String get metadataImport_promptsSection;
-
   /// No description provided for @metadataImport_generationSection.
   ///
   /// In en, this message translates to:
   /// **'Generation Parameters'**
   String get metadataImport_generationSection;
-
-  /// No description provided for @metadataImport_selectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select All'**
-  String get metadataImport_selectAll;
-
-  /// No description provided for @metadataImport_promptsOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Prompts Only'**
-  String get metadataImport_promptsOnly;
-
-  /// No description provided for @metadataImport_generationOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Parameters Only'**
-  String get metadataImport_generationOnly;
-
-  /// No description provided for @metadataImport_clear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get metadataImport_clear;
 
   /// No description provided for @metadataImport_prompt.
   ///
@@ -4746,12 +4464,6 @@ abstract class AppLocalizations {
   /// **'Main Prompt'**
   String get metadataImport_mainPrompt;
 
-  /// No description provided for @metadataImport_qualityTagsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality Tags ({count})'**
-  String metadataImport_qualityTagsCount(int count);
-
   /// No description provided for @metadataImport_negativePrompt.
   ///
   /// In en, this message translates to:
@@ -4764,18 +4476,6 @@ abstract class AppLocalizations {
   /// **'Character Prompts'**
   String get metadataImport_characterPrompts;
 
-  /// No description provided for @metadataImport_characterPromptsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Character Prompts ({count})'**
-  String metadataImport_characterPromptsCount(int count);
-
-  /// No description provided for @metadataImport_characterIndex.
-  ///
-  /// In en, this message translates to:
-  /// **'Character {index}: {text}'**
-  String metadataImport_characterIndex(int index, Object text);
-
   /// No description provided for @metadataImport_referenceSection.
   ///
   /// In en, this message translates to:
@@ -4787,29 +4487,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count}'**
   String metadataImport_countUnit(int count);
-
-  /// No description provided for @metadataImport_preciseReferenceCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Precise Reference ({count})'**
-  String metadataImport_preciseReferenceCount(int count);
-
-  /// No description provided for @metadataImport_vibeDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} (Reference Strength {strength}%, Information Extracted {info}%)'**
-  String metadataImport_vibeDetail(Object name, Object strength, Object info);
-
-  /// No description provided for @metadataImport_preciseReferenceDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'Reference {index}: {type} (strength {strength}%, fidelity {fidelity}%)'**
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  );
 
   /// No description provided for @metadataImport_seed.
   ///
@@ -4888,12 +4565,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'(no data)'**
   String get metadataImport_noData;
-
-  /// No description provided for @metadataImport_selectedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} selected'**
-  String metadataImport_selectedCount(int count);
 
   /// No description provided for @metadataImport_noDataFound.
   ///
@@ -6725,12 +6396,6 @@ abstract class AppLocalizations {
   /// **'Enter a number'**
   String get editor_enterNumber;
 
-  /// No description provided for @onlineGallery_videoLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to load video'**
-  String get onlineGallery_videoLoadFailed;
-
   /// No description provided for @router_pageNotFound.
   ///
   /// In en, this message translates to:
@@ -6916,18 +6581,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear selection'**
   String get promptBlockLibrary_clearSelection;
-
-  /// No description provided for @promptBlockLibrary_empty.
-  ///
-  /// In en, this message translates to:
-  /// **'No prompt blocks yet'**
-  String get promptBlockLibrary_empty;
-
-  /// No description provided for @promptBlockLibrary_noSearchResults.
-  ///
-  /// In en, this message translates to:
-  /// **'No matching blocks'**
-  String get promptBlockLibrary_noSearchResults;
 
   /// No description provided for @promptBlockLibrary_deleteFolderTitle.
   ///
@@ -7197,12 +6850,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The selected candidates have no artist strings or positive prompts to save'**
   String get styleExplore_adoptBlockEmpty;
-
-  /// No description provided for @promptBlockPicker_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Block'**
-  String get promptBlockPicker_title;
 
   /// No description provided for @promptBlockLibrary_saveToLibrary.
   ///
@@ -8673,42 +8320,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enhance!'**
   String get img2img_enhanceAction;
-
-  /// No description provided for @promptToken_usage.
-  ///
-  /// In en, this message translates to:
-  /// **'Token usage: {used} / {limit}'**
-  String promptToken_usage(int used, int limit);
-
-  /// No description provided for @promptToken_promptShare.
-  ///
-  /// In en, this message translates to:
-  /// **'This prompt: {used} tokens; total usage: {total} / {limit}'**
-  String promptToken_promptShare(int used, int total, int limit);
-
-  /// No description provided for @promptToken_blockReferenceHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This block\'s progress is a guide; the total depends on how blocks are combined.'**
-  String get promptToken_blockReferenceHint;
-
-  /// No description provided for @settings_geistDark.
-  ///
-  /// In en, this message translates to:
-  /// **'Geist Dark'**
-  String get settings_geistDark;
-
-  /// No description provided for @settings_geistLight.
-  ///
-  /// In en, this message translates to:
-  /// **'Geist Light'**
-  String get settings_geistLight;
-
-  /// No description provided for @settings_geistDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'One appearance across your studio. Black or white surfaces, with blue accents.'**
-  String get settings_geistDescription;
 
   /// No description provided for @updateWaitForTask.
   ///
@@ -13765,36 +13376,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unavailable'**
   String get library_unavailable;
-
-  /// No description provided for @viewer_fit.
-  ///
-  /// In en, this message translates to:
-  /// **'Fit'**
-  String get viewer_fit;
-
-  /// No description provided for @viewer_showInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'Show information panel (I)'**
-  String get viewer_showInfo;
-
-  /// No description provided for @viewer_hideInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide information panel (I)'**
-  String get viewer_hideInfo;
-
-  /// No description provided for @viewer_originalSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Original size (1)'**
-  String get viewer_originalSize;
-
-  /// No description provided for @viewer_fullscreen.
-  ///
-  /// In en, this message translates to:
-  /// **'Fullscreen (F11)'**
-  String get viewer_fullscreen;
 
   /// No description provided for @shortcut_action_toggle_info_panel.
   ///

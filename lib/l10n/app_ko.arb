@@ -102,7 +102,6 @@
   "common_error": "오류",
   "common_success": "성공",
   "common_retry": "다시 시도",
-  "common_select": "선택",
   "common_reset": "초기화",
   "common_add": "추가",
   "common_confirmDelete": "삭제 확인",
@@ -350,31 +349,7 @@
   "generation_failedStreamSnapshot": "실패한 스냅숏",
   "generation_failedStreamSnapshotHint": "생성이 끝나지 않아 마지막 미리 보기 프레임만 남았습니다. 저장, 즐겨찾기, 이미지 작업에 사용할 수 없습니다.",
   "generation_model": "모델",
-  "generation_imageSize": "이미지 크기",
-  "generation_sampler": "샘플러",
-  "generation_steps": "스텝: {steps}",
-  "@generation_steps": {
-    "placeholders": {
-      "steps": {}
-    }
-  },
-  "generation_cfgScale": "프롬프트 가이던스: {scale}",
-  "@generation_cfgScale": {
-    "placeholders": {
-      "scale": {}
-    }
-  },
-  "generation_seed": "시드",
   "generation_seedRandom": "무작위",
-  "generation_smea": "SMEA",
-  "generation_smeaDyn": "SMEA DYN",
-  "generation_cfgRescale": "프롬프트 가이던스 리스케일: {value}",
-  "@generation_cfgRescale": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "generation_noiseSchedule": "노이즈 스케줄",
   "generation_modelDesc_v5Curated": "선별된 이미지 하위 집합으로 학습한 NovelAI의 최신 모델입니다. 스트리밍에 추천합니다.",
   "generation_modelDesc_v5Full": "NovelAI의 최신이자 최고 성능 모델입니다.",
   "generation_modelDesc_v45Curated": "선별된 이미지 하위 집합으로 학습한 NovelAI V4.5 모델입니다. 더 이상 사용을 권장하지 않습니다.",
@@ -383,10 +358,6 @@
   "generation_modelDesc_v4Full": "NovelAI V4 전체 모델입니다.",
   "anlas_subscription": "구독",
   "anlas_purchased": "구매",
-  "prompt_positive": "프롬프트",
-  "prompt_negativeTab": "네거티브",
-  "qualityTags_presetChip": "품질 태그",
-  "ucPreset_presetChip": "네거티브 프리셋",
   "prompt_positivePrompt": "프롬프트",
   "prompt_negativePrompt": "네거티브 프롬프트",
   "prompt_mainPositive": "메인 프롬프트",
@@ -582,32 +553,10 @@
     }
   },
   "onlineGallery_pleaseLogin": "먼저 로그인하세요",
-  "mediaType_video": "동영상",
-  "mediaType_gif": "GIF",
   "onlineGallery_copied": "복사했습니다",
-  "onlineGallery_copyTags": "태그 복사",
   "onlineGallery_sendToTextToImage": "텍스트로 이미지 생성으로 보내기",
-  "onlineGallery_sentToTextToImage": "텍스트로 이미지 생성으로 보냈습니다",
   "onlineGallery_noTagInfo": "이 이미지에는 태그 정보가 없습니다",
   "onlineGallery_chooseDownloadDirectory": "다운로드 폴더 선택",
-  "onlineGallery_downloadStarted": "다운로드를 시작했습니다...",
-  "onlineGallery_savedToPath": "저장 위치: {path}",
-  "@onlineGallery_savedToPath": {
-    "placeholders": {
-      "path": {}
-    }
-  },
-  "onlineGallery_downloadFailed": "다운로드하지 못했습니다: {error}",
-  "@onlineGallery_downloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "onlineGallery_downloadOriginal": "원본 이미지 다운로드",
-  "onlineGallery_ratingGeneral": "전체 연령",
-  "onlineGallery_ratingSensitive": "민감",
-  "onlineGallery_ratingQuestionable": "의심",
-  "onlineGallery_ratingExplicit": "성인",
   "onlineGallery_downloadSelectedCompleted": "다운로드 완료: 성공 {success}, 실패 {failed}",
   "@onlineGallery_downloadSelectedCompleted": {
     "placeholders": {
@@ -631,7 +580,6 @@
   "onlineGallery_sourceMalformedResponse": "소스 응답 형식이 바뀌어 분석할 수 없습니다.",
   "onlineGallery_detailNotFound": "작품이 존재하지 않거나 삭제되었습니다.",
   "onlineGallery_imageUnavailable": "지금은 이 이미지를 사용할 수 없습니다.",
-  "onlineGallery_gelbooruReadOnly": "읽기 전용 즐겨찾기",
   "tooltip_decreaseWeight": "가중치 낮추기 [-5%]",
   "tooltip_increaseWeight": "가중치 높이기 [+5%]",
   "tooltip_resetWeight": "클릭하면 100%로 초기화",
@@ -668,10 +616,8 @@
   "tag_addTag": "태그 추가",
   "qualityTags_label": "품질",
   "qualityTags_positive": "품질(프롬프트)",
-  "qualityTags_disabled": "품질 태그가 꺼져 있습니다\n클릭하여 켜기",
   "qualityTags_addToEnd": "프롬프트 끝에 추가:",
   "qualityTags_addToStart": "프롬프트 앞에 추가:",
-  "qualityTags_naiDefault": "NAI 기본값",
   "qualityTags_standard": "표준",
   "qualityTags_light": "가볍게",
   "qualityTags_none": "없음",
@@ -683,9 +629,7 @@
   "ucPreset_lowQuality": "저품질",
   "ucPreset_badAnatomy": "잘못된 해부학",
   "ucPreset_none": "없음",
-  "ucPreset_disabled": "네거티브 프리셋이 꺼져 있습니다",
   "ucPreset_addToNegative": "네거티브 프롬프트 맨 앞에 추가:",
-  "ucPreset_nsfwHint": "💡 성인 콘텐츠를 생성하려면 프롬프트에 nsfw를 추가하세요. 네거티브의 nsfw 태그는 자동으로 제거됩니다",
   "warmup_networkCheck": "네트워크 연결 확인 중...",
   "warmup_networkCheck_noProxy": "NovelAI에 연결할 수 없습니다. VPN을 켜거나 프록시를 설정하세요",
   "warmup_networkCheck_noSystemProxy": "프록시를 사용하도록 설정했지만 시스템 프록시가 감지되지 않았습니다. VPN을 켜세요",
@@ -768,10 +712,6 @@
   "common_close": "닫기",
   "drop_processing": "이미지 준비 중",
   "drop_processingSubtitle": "읽기가 끝나면 용도를 선택하세요",
-  "characterEditor_clearAllTitle": "모든 캐릭터 지우기",
-  "characterEditor_clearAllConfirm": "모든 캐릭터를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-  "characterEditor_nameHint": "캐릭터 이름 입력",
-  "characterEditor_negativePromptHint": "이 캐릭터의 네거티브 입력...",
   "characterCanvas_aiChoice": "AI 선택",
   "characterCanvas_custom": "사용자 지정",
   "nav_generate": "생성",
@@ -1304,52 +1244,15 @@
   "autocomplete_categoryLore": "설정",
   "autocomplete_categoryLibrary": "라이브러리",
   "autocomplete_categoryGeneral": "일반",
-  "promptToken_webCalibration": "웹 보정",
-  "promptToken_prompt": "프롬프트",
-  "promptToken_qualityPreset": "품질 프리셋",
-  "promptToken_character": "캐릭터",
-  "promptToken_negativePrompt": "네거티브",
   "promptToken_negativePreset": "네거티브 프리셋",
-  "promptToken_characterNegative": "캐릭터 네거티브",
   "common_rename": "이름 변경",
   "tagLibrary_tags": "태그",
   "resetToDefault": "기본값으로 초기화",
-  "metadataImport_title": "가져올 매개변수 선택",
-  "metadataImport_promptsSection": "프롬프트",
   "metadataImport_generationSection": "생성 매개변수",
-  "metadataImport_selectAll": "모두 선택",
-  "metadataImport_promptsOnly": "프롬프트만",
-  "metadataImport_generationOnly": "매개변수만",
-  "metadataImport_clear": "지우기",
   "metadataImport_prompt": "프롬프트",
   "metadataImport_mainPrompt": "메인 프롬프트",
-  "metadataImport_qualityTagsCount": "품질 태그({count})",
-  "@metadataImport_qualityTagsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_negativePrompt": "네거티브 프롬프트",
   "metadataImport_characterPrompts": "캐릭터 프롬프트",
-  "metadataImport_characterPromptsCount": "캐릭터 프롬프트({count})",
-  "@metadataImport_characterPromptsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_characterIndex": "캐릭터 {index}: {text}",
-  "@metadataImport_characterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "text": {}
-    }
-  },
   "metadataImport_referenceSection": "참조",
   "metadataImport_countUnit": "{count}개",
   "@metadataImport_countUnit": {
@@ -1357,33 +1260,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "metadataImport_preciseReferenceCount": "정밀 참조({count})",
-  "@metadataImport_preciseReferenceCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_vibeDetail": "{name}(참조 강도 {strength}%, 정보 추출량 {info}%)",
-  "@metadataImport_vibeDetail": {
-    "placeholders": {
-      "name": {},
-      "strength": {},
-      "info": {}
-    }
-  },
-  "metadataImport_preciseReferenceDetail": "참조 {index}: {type}(강도 {strength}%, 충실도 {fidelity}%)",
-  "@metadataImport_preciseReferenceDetail": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "type": {},
-      "strength": {},
-      "fidelity": {}
     }
   },
   "metadataImport_seed": "시드",
@@ -1399,14 +1275,6 @@
   "metadataImport_qualityToggle": "품질 전환",
   "metadataImport_ucPreset": "네거티브 프리셋",
   "metadataImport_noData": "(데이터 없음)",
-  "metadataImport_selectedCount": "{count}개 선택됨",
-  "@metadataImport_selectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_noDataFound": "NovelAI 메타데이터를 찾을 수 없습니다",
   "metadataImport_appliedCount": "매개변수 {count}개를 적용했습니다",
   "@metadataImport_appliedCount": {
@@ -2069,7 +1937,6 @@
   "editor_edgeTop": "위",
   "editor_edgeBottom": "아래",
   "editor_enterNumber": "숫자를 입력하세요",
-  "onlineGallery_videoLoadFailed": "동영상을 불러오지 못했습니다",
   "router_pageNotFound": "페이지를 찾을 수 없습니다: {error}",
   "@router_pageNotFound": {
     "placeholders": {
@@ -2143,8 +2010,6 @@
   },
   "promptBlockLibrary_selectAllVisible": "모두 선택",
   "promptBlockLibrary_clearSelection": "선택 해제",
-  "promptBlockLibrary_empty": "아직 프롬프트 블록이 없습니다",
-  "promptBlockLibrary_noSearchResults": "일치하는 블록이 없습니다",
   "promptBlockLibrary_deleteFolderTitle": "\"{name}\" 폴더를 삭제하시겠습니까?",
   "@promptBlockLibrary_deleteFolderTitle": {
     "placeholders": {
@@ -2268,7 +2133,6 @@
     }
   },
   "styleExplore_adoptBlockEmpty": "선택한 후보에 저장할 작가 조합이나 긍정 프롬프트가 없습니다",
-  "promptBlockPicker_title": "블록 선택",
   "promptBlockLibrary_saveToLibrary": "블록 라이브러리에 저장",
   "subscriptionExpiresOn": "{date} 만료",
   "@subscriptionExpiresOn": {
@@ -3059,35 +2923,6 @@
   "img2img_generated": "생성 결과",
   "img2img_blend": "혼합",
   "img2img_enhanceAction": "향상!",
-  "promptToken_usage": "토큰 사용량: {used} / {limit}",
-  "promptToken_promptShare": "이 프롬프트: {used}토큰, 전체 사용량: {total} / {limit}",
-  "promptToken_blockReferenceHint": "블록별 진행률은 참고용이며, 전체 사용량은 블록을 조합하는 방식에 따라 달라집니다.",
-  "@promptToken_usage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "@promptToken_promptShare": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_geistDark": "Geist 다크",
-  "settings_geistLight": "Geist 라이트",
-  "settings_geistDescription": "스튜디오 전체에 하나의 외관. 검정 또는 흰색 바탕에 파란색 강조.",
   "updateWaitForTask": "현재 작업이 끝난 뒤 다시 시작하세요",
   "updateLater": "나중에",
   "nav_tagWiki": "태그 백과",
@@ -4392,11 +4227,6 @@
   "localUpscale_scrollDown": "아래로 스크롤",
   "wiki_exampleImagesUnavailable": "예시 이미지를 불러올 수 없습니다",
   "library_unavailable": "사용 불가",
-  "viewer_fit": "맞춤",
-  "viewer_showInfo": "정보 패널 표시 (I)",
-  "viewer_hideInfo": "정보 패널 숨기기 (I)",
-  "viewer_originalSize": "원본 크기 (1)",
-  "viewer_fullscreen": "전체 화면 (F11)",
   "shortcut_action_toggle_info_panel": "정보 패널 전환",
   "styleExplore_autoRunName": "{blocks} · {time}",
   "@styleExplore_autoRunName": {

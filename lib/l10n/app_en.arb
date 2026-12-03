@@ -51,7 +51,6 @@
   "common_error": "Error",
   "common_success": "Success",
   "common_retry": "Retry",
-  "common_select": "Select",
   "common_reset": "Reset",
   "common_add": "Add",
   "common_confirmDelete": "Confirm Delete",
@@ -299,31 +298,7 @@
   "generation_failedStreamSnapshot": "Failed snapshot",
   "generation_failedStreamSnapshotHint": "Generation did not finish; only the last preview frame is kept. It cannot be saved, favorited, or used for image workflows.",
   "generation_model": "Model",
-  "generation_imageSize": "Image Size",
-  "generation_sampler": "Sampler",
-  "generation_steps": "Steps: {steps}",
-  "@generation_steps": {
-    "placeholders": {
-      "steps": {}
-    }
-  },
-  "generation_cfgScale": "Prompt Guidance: {scale}",
-  "@generation_cfgScale": {
-    "placeholders": {
-      "scale": {}
-    }
-  },
-  "generation_seed": "Seed",
   "generation_seedRandom": "Random",
-  "generation_smea": "SMEA",
-  "generation_smeaDyn": "SMEA DYN",
-  "generation_cfgRescale": "Prompt Guidance Rescale: {value}",
-  "@generation_cfgRescale": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "generation_noiseSchedule": "Noise Schedule",
   "generation_modelDesc_v5Curated": "NovelAI's newest model, trained on a curated subset of images. Recommended for streaming.",
   "generation_modelDesc_v5Full": "NovelAI's newest and best model.",
   "generation_modelDesc_v45Curated": "NovelAI's V4.5 model trained on a curated subset of images. No longer recommended for use.",
@@ -332,10 +307,6 @@
   "generation_modelDesc_v4Full": "NovelAI's V4 full model.",
   "anlas_subscription": "Subscription",
   "anlas_purchased": "Purchased",
-  "prompt_positive": "Prompt",
-  "prompt_negativeTab": "Undesired Content",
-  "qualityTags_presetChip": "Quality Tags",
-  "ucPreset_presetChip": "Undesired Content Preset",
   "prompt_positivePrompt": "Prompt",
   "prompt_negativePrompt": "Undesired Content",
   "prompt_mainPositive": "Main Prompt",
@@ -531,32 +502,10 @@
     }
   },
   "onlineGallery_pleaseLogin": "Please login first",
-  "mediaType_video": "Video",
-  "mediaType_gif": "GIF",
   "onlineGallery_copied": "Copied",
-  "onlineGallery_copyTags": "Copy Tags",
   "onlineGallery_sendToTextToImage": "Send to Text to Image",
-  "onlineGallery_sentToTextToImage": "Sent to text-to-image",
   "onlineGallery_noTagInfo": "This image has no tag information",
   "onlineGallery_chooseDownloadDirectory": "Choose Download Directory",
-  "onlineGallery_downloadStarted": "Download started...",
-  "onlineGallery_savedToPath": "Saved to: {path}",
-  "@onlineGallery_savedToPath": {
-    "placeholders": {
-      "path": {}
-    }
-  },
-  "onlineGallery_downloadFailed": "Download failed: {error}",
-  "@onlineGallery_downloadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "onlineGallery_downloadOriginal": "Download original image",
-  "onlineGallery_ratingGeneral": "General",
-  "onlineGallery_ratingSensitive": "Sensitive",
-  "onlineGallery_ratingQuestionable": "Questionable",
-  "onlineGallery_ratingExplicit": "Explicit",
   "onlineGallery_downloadSelectedCompleted": "Download complete: {success} succeeded, {failed} failed",
   "@onlineGallery_downloadSelectedCompleted": {
     "placeholders": {
@@ -580,7 +529,6 @@
   "onlineGallery_sourceMalformedResponse": "The source response format has changed and cannot be parsed.",
   "onlineGallery_detailNotFound": "This work does not exist or has been removed.",
   "onlineGallery_imageUnavailable": "This image is currently unavailable.",
-  "onlineGallery_gelbooruReadOnly": "Read-only favorites",
   "tooltip_decreaseWeight": "Decrease Weight [-5%]",
   "tooltip_increaseWeight": "Increase Weight [+5%]",
   "tooltip_resetWeight": "Click to reset to 100%",
@@ -617,10 +565,8 @@
   "tag_addTag": "Add Tag",
   "qualityTags_label": "Quality",
   "qualityTags_positive": "Quality (Prompt)",
-  "qualityTags_disabled": "Quality tags disabled\nClick to enable",
   "qualityTags_addToEnd": "Add to prompt end:",
   "qualityTags_addToStart": "Add to prompt start:",
-  "qualityTags_naiDefault": "NAI Default",
   "qualityTags_standard": "Standard",
   "qualityTags_light": "Light",
   "qualityTags_none": "None",
@@ -632,9 +578,7 @@
   "ucPreset_lowQuality": "Low Quality",
   "ucPreset_badAnatomy": "Bad Anatomy",
   "ucPreset_none": "None",
-  "ucPreset_disabled": "Undesired content preset disabled",
   "ucPreset_addToNegative": "Added to the beginning of Undesired Content:",
-  "ucPreset_nsfwHint": "💡 To generate adult content, add nsfw to your prompt. The nsfw tag will be auto-removed from Undesired Content",
   "warmup_networkCheck": "Checking network connection...",
   "warmup_networkCheck_noProxy": "Cannot connect to NovelAI, please enable VPN or proxy settings",
   "warmup_networkCheck_noSystemProxy": "Proxy enabled but no system proxy detected, please enable VPN",
@@ -716,10 +660,6 @@
   "api_error_network_hint": "Cannot connect to server. Please check your network",
   "drop_processing": "Preparing image",
   "drop_processingSubtitle": "Choose a use after loading",
-  "characterEditor_clearAllTitle": "Clear All Characters",
-  "characterEditor_clearAllConfirm": "Are you sure you want to delete all characters? This action cannot be undone.",
-  "characterEditor_nameHint": "Enter character name",
-  "characterEditor_negativePromptHint": "Enter Undesired Content for this character...",
   "characterCanvas_aiChoice": "AI's Choice",
   "characterCanvas_custom": "Custom",
   "nav_generate": "Generate",
@@ -1252,52 +1192,15 @@
   "autocomplete_categoryLore": "Lore",
   "autocomplete_categoryLibrary": "Library",
   "autocomplete_categoryGeneral": "General",
-  "promptToken_webCalibration": "Web calibration",
-  "promptToken_prompt": "Prompt",
-  "promptToken_qualityPreset": "Quality Preset",
-  "promptToken_character": "Character",
-  "promptToken_negativePrompt": "Undesired Content",
   "promptToken_negativePreset": "Undesired Content Preset",
-  "promptToken_characterNegative": "Character Undesired Content",
   "common_rename": "Rename",
   "tagLibrary_tags": "Tags",
   "resetToDefault": "Reset to Default",
-  "metadataImport_title": "Select Parameters to Import",
-  "metadataImport_promptsSection": "Prompts",
   "metadataImport_generationSection": "Generation Parameters",
-  "metadataImport_selectAll": "Select All",
-  "metadataImport_promptsOnly": "Prompts Only",
-  "metadataImport_generationOnly": "Parameters Only",
-  "metadataImport_clear": "Clear",
   "metadataImport_prompt": "Prompt",
   "metadataImport_mainPrompt": "Main Prompt",
-  "metadataImport_qualityTagsCount": "Quality Tags ({count})",
-  "@metadataImport_qualityTagsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_negativePrompt": "Undesired Content",
   "metadataImport_characterPrompts": "Character Prompts",
-  "metadataImport_characterPromptsCount": "Character Prompts ({count})",
-  "@metadataImport_characterPromptsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_characterIndex": "Character {index}: {text}",
-  "@metadataImport_characterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "text": {}
-    }
-  },
   "metadataImport_referenceSection": "References",
   "metadataImport_countUnit": "{count}",
   "@metadataImport_countUnit": {
@@ -1305,33 +1208,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "metadataImport_preciseReferenceCount": "Precise Reference ({count})",
-  "@metadataImport_preciseReferenceCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataImport_vibeDetail": "{name} (Reference Strength {strength}%, Information Extracted {info}%)",
-  "@metadataImport_vibeDetail": {
-    "placeholders": {
-      "name": {},
-      "strength": {},
-      "info": {}
-    }
-  },
-  "metadataImport_preciseReferenceDetail": "Reference {index}: {type} (strength {strength}%, fidelity {fidelity}%)",
-  "@metadataImport_preciseReferenceDetail": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "type": {},
-      "strength": {},
-      "fidelity": {}
     }
   },
   "metadataImport_seed": "Seed",
@@ -1347,14 +1223,6 @@
   "metadataImport_qualityToggle": "Quality Toggle",
   "metadataImport_ucPreset": "Undesired Content Preset",
   "metadataImport_noData": "(no data)",
-  "metadataImport_selectedCount": "{count} selected",
-  "@metadataImport_selectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "metadataImport_noDataFound": "No NovelAI metadata found",
   "metadataImport_appliedCount": "Applied {count} parameters",
   "@metadataImport_appliedCount": {
@@ -2017,7 +1885,6 @@
   "editor_edgeTop": "Top",
   "editor_edgeBottom": "Bottom",
   "editor_enterNumber": "Enter a number",
-  "onlineGallery_videoLoadFailed": "Failed to load video",
   "router_pageNotFound": "Page not found: {error}",
   "@router_pageNotFound": {
     "placeholders": {
@@ -2091,8 +1958,6 @@
   },
   "promptBlockLibrary_selectAllVisible": "Select all",
   "promptBlockLibrary_clearSelection": "Clear selection",
-  "promptBlockLibrary_empty": "No prompt blocks yet",
-  "promptBlockLibrary_noSearchResults": "No matching blocks",
   "promptBlockLibrary_deleteFolderTitle": "Delete folder \"{name}\"?",
   "@promptBlockLibrary_deleteFolderTitle": {
     "placeholders": {
@@ -2216,7 +2081,6 @@
     }
   },
   "styleExplore_adoptBlockEmpty": "The selected candidates have no artist strings or positive prompts to save",
-  "promptBlockPicker_title": "Select Block",
   "promptBlockLibrary_saveToLibrary": "Save to Block Library",
   "subscriptionExpiresOn": "Expires {date}",
   "@subscriptionExpiresOn": {
@@ -3007,35 +2871,6 @@
   "img2img_generated": "Generated",
   "img2img_blend": "Blend",
   "img2img_enhanceAction": "Enhance!",
-  "promptToken_usage": "Token usage: {used} / {limit}",
-  "promptToken_promptShare": "This prompt: {used} tokens; total usage: {total} / {limit}",
-  "promptToken_blockReferenceHint": "This block's progress is a guide; the total depends on how blocks are combined.",
-  "@promptToken_usage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "@promptToken_promptShare": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_geistDark": "Geist Dark",
-  "settings_geistLight": "Geist Light",
-  "settings_geistDescription": "One appearance across your studio. Black or white surfaces, with blue accents.",
   "updateWaitForTask": "Wait for the current task to finish before restarting",
   "updateLater": "Later",
   "nav_tagWiki": "Tag Wiki",
@@ -4342,11 +4177,6 @@
   "localUpscale_scrollDown": "Scroll down",
   "wiki_exampleImagesUnavailable": "Example images are temporarily unavailable",
   "library_unavailable": "Unavailable",
-  "viewer_fit": "Fit",
-  "viewer_showInfo": "Show information panel (I)",
-  "viewer_hideInfo": "Hide information panel (I)",
-  "viewer_originalSize": "Original size (1)",
-  "viewer_fullscreen": "Fullscreen (F11)",
   "shortcut_action_toggle_info_panel": "Toggle information panel",
   "styleExplore_autoRunName": "{blocks} · {time}",
   "@styleExplore_autoRunName": {

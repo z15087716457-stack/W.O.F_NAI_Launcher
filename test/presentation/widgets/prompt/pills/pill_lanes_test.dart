@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
-import 'package:nai_launcher/presentation/widgets/character/inline_character_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
 
@@ -163,110 +159,6 @@ void main() {
     expect(target?.scope, PillScopes.negative);
     expect(target?.caret, isNotNull);
   });
-
-  group('character lanes', () {
-    testWidgets('seeds existing text, inserts block, writes projection back', (
-      tester,
-    ) async {
-      const character = CharacterPrompt(
-        id: 'c1',
-        name: 'C1',
-        prompt: '1girl, standing',
-        negativePrompt: 'bad hands',
-      );
-      final container = await _pumpCharacterEditor(tester, character);
-
-      // 播种：pill lane 用角色存量文本重建
-      await tester.pump();
-      final posDoc = container
-          .read(pillWorkspaceProvider(PillScopes.charPos('c1')))
-          .document;
-      expect(posDoc.text, '1girl, standing');
-
-      // 插入块 → 投影写回 updateCharacter
-      container
-          .read(pillWorkspaceProvider(PillScopes.charPos('c1')).notifier)
-          .insertBlockAt(offset: posDoc.text.length, blockId: 'style');
-      await tester.pump();
-      await tester.pump();
-
-      final updated = container
-          .read(characterPromptNotifierProvider)
-          .characters
-          .single;
-      expect(updated.prompt, '1girl, standingCONTENT');
-      // 文档层仍是标记字符，未被压扁
-      expect(
-        container
-            .read(pillWorkspaceProvider(PillScopes.charPos('c1')))
-            .document
-            .text,
-        '1girl, standing$markerA',
-      );
-      expect(find.text('画风1'), findsOneWidget);
-    });
-
-    testWidgets('external updateCharacter rebuilds the pill document', (
-      tester,
-    ) async {
-      const character = CharacterPrompt(id: 'c1', name: 'C1', prompt: 'old');
-      final container = await _pumpCharacterEditor(tester, character);
-      await tester.pump();
-
-      container
-          .read(characterPromptNotifierProvider.notifier)
-          .updateCharacter(character.copyWith(prompt: 'external write'));
-      await tester.pump();
-      await tester.pump();
-
-      final doc = container
-          .read(pillWorkspaceProvider(PillScopes.charPos('c1')))
-          .document;
-      expect(doc.text, 'external write');
-      expect(find.text('external write'), findsOneWidget);
-    });
-
-    testWidgets('negative tab edits write to negativePrompt', (tester) async {
-      const character = CharacterPrompt(id: 'c1', name: 'C1');
-      final container = await _pumpCharacterEditor(tester, character);
-      await tester.pump();
-
-      // 切到负向 tab 并插入块
-      await tester.tap(find.text('负面'));
-      await tester.pump();
-      await tester.pump();
-      container
-          .read(pillWorkspaceProvider(PillScopes.charNeg('c1')).notifier)
-          .insertBlockAt(offset: 0, blockId: 'style');
-      await tester.pump();
-      await tester.pump();
-
-      final updated = container
-          .read(characterPromptNotifierProvider)
-          .characters
-          .single;
-      expect(updated.negativePrompt, 'CONTENT');
-      expect(updated.prompt, isEmpty);
-    });
-
-    testWidgets('removing a character deletes its pill lane archives', (
-      tester,
-    ) async {
-      const character = CharacterPrompt(id: 'c1', name: 'C1', prompt: 'x');
-      final container = await _pumpCharacterEditor(tester, character);
-      await tester.pump();
-
-      // 无 Hive 的测试环境下 deleteScope 安全跳过，这里验证调用链不炸
-      container
-          .read(characterPromptNotifierProvider.notifier)
-          .removeCharacter('c1');
-      await tester.pump();
-      expect(
-        container.read(characterPromptNotifierProvider).characters,
-        isEmpty,
-      );
-    });
-  });
 }
 
 // ==================== 测试搭建 ====================
@@ -325,71 +217,6 @@ Widget _editorAppBody({
   );
 }
 
-Future<ProviderContainer> _pumpCharacterEditor(
-  WidgetTester tester,
-  CharacterPrompt character,
-) async {
-  tester.view.physicalSize = const Size(1200, 900);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        promptBlockLibraryNotifierProvider.overrideWith(
-          () => _FakeLibraryNotifier(
-            PromptBlockLibraryState(
-              blocks: [_block('style', '画风1', 'CONTENT')],
-              folders: const [],
-            ),
-          ),
-        ),
-        characterPromptNotifierProvider.overrideWith(
-          () => _FakeCharacterPromptNotifier(
-            CharacterPromptConfig(characters: [character]),
-          ),
-        ),
-        localStorageServiceProvider.overrideWith(
-          (ref) => _TestLocalStorageService(),
-        ),
-      ],
-      child: MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: SizedBox(
-            width: 600,
-            height: 500,
-            // 与真实应用一致：父组件 watch provider，角色变更随 widget 下发
-            child: Consumer(
-              builder: (context, ref, _) {
-                final current = ref
-                    .watch(characterPromptNotifierProvider)
-                    .characters
-                    .where((c) => c.id == character.id)
-                    .firstOrNull;
-                if (current == null) {
-                  return const SizedBox.shrink();
-                }
-                return SingleChildScrollView(
-                  child: CharacterPromptEditor(
-                    character: current,
-                    compact: true,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  await tester.pump();
-  await tester.pump();
-  return ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
-}
-
 class _FakeLibraryNotifier extends PromptBlockLibraryNotifier {
   _FakeLibraryNotifier(this.initialState);
 
@@ -397,46 +224,6 @@ class _FakeLibraryNotifier extends PromptBlockLibraryNotifier {
 
   @override
   Future<PromptBlockLibraryState> build() async => initialState;
-}
-
-/// 绕开仓库持久化的角色 notifier（Hive 不在测试环境打开）。
-class _FakeCharacterPromptNotifier extends CharacterPromptNotifier {
-  _FakeCharacterPromptNotifier(this._initial);
-
-  final CharacterPromptConfig _initial;
-
-  @override
-  CharacterPromptConfig build() => _initial;
-
-  @override
-  void updateCharacter(CharacterPrompt character) {
-    state = state.updateCharacter(character);
-  }
-
-  @override
-  void removeCharacter(String id) {
-    state = state.removeCharacter(id);
-  }
-}
-
-class _TestLocalStorageService extends LocalStorageService {
-  @override
-  bool getEnablePromptWeightScroll() => true;
-
-  @override
-  bool getEnableAutocomplete() => false;
-
-  @override
-  bool getAutoFormatPrompt() => false;
-
-  @override
-  bool getHighlightEmphasis() => false;
-
-  @override
-  bool getSdSyntaxAutoConvert() => false;
-
-  @override
-  bool getEnableCooccurrenceRecommendation() => false;
 }
 
 PromptBlock _block(String id, String title, String content) {

@@ -109,9 +109,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get common_retry => '다시 시도';
 
   @override
-  String get common_select => '선택';
-
-  @override
   String get common_reset => '초기화';
 
   @override
@@ -673,40 +670,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get generation_model => '모델';
 
   @override
-  String get generation_imageSize => '이미지 크기';
-
-  @override
-  String get generation_sampler => '샘플러';
-
-  @override
-  String generation_steps(Object steps) {
-    return '스텝: $steps';
-  }
-
-  @override
-  String generation_cfgScale(Object scale) {
-    return '프롬프트 가이던스: $scale';
-  }
-
-  @override
-  String get generation_seed => '시드';
-
-  @override
   String get generation_seedRandom => '무작위';
-
-  @override
-  String get generation_smea => 'SMEA';
-
-  @override
-  String get generation_smeaDyn => 'SMEA DYN';
-
-  @override
-  String generation_cfgRescale(Object value) {
-    return '프롬프트 가이던스 리스케일: $value';
-  }
-
-  @override
-  String get generation_noiseSchedule => '노이즈 스케줄';
 
   @override
   String get generation_modelDesc_v5Curated =>
@@ -734,18 +698,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get anlas_purchased => '구매';
-
-  @override
-  String get prompt_positive => '프롬프트';
-
-  @override
-  String get prompt_negativeTab => '네거티브';
-
-  @override
-  String get qualityTags_presetChip => '품질 태그';
-
-  @override
-  String get ucPreset_presetChip => '네거티브 프리셋';
 
   @override
   String get prompt_positivePrompt => '프롬프트';
@@ -1171,56 +1123,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get onlineGallery_pleaseLogin => '먼저 로그인하세요';
 
   @override
-  String get mediaType_video => '동영상';
-
-  @override
-  String get mediaType_gif => 'GIF';
-
-  @override
   String get onlineGallery_copied => '복사했습니다';
 
   @override
-  String get onlineGallery_copyTags => '태그 복사';
-
-  @override
   String get onlineGallery_sendToTextToImage => '텍스트로 이미지 생성으로 보내기';
-
-  @override
-  String get onlineGallery_sentToTextToImage => '텍스트로 이미지 생성으로 보냈습니다';
 
   @override
   String get onlineGallery_noTagInfo => '이 이미지에는 태그 정보가 없습니다';
 
   @override
   String get onlineGallery_chooseDownloadDirectory => '다운로드 폴더 선택';
-
-  @override
-  String get onlineGallery_downloadStarted => '다운로드를 시작했습니다...';
-
-  @override
-  String onlineGallery_savedToPath(Object path) {
-    return '저장 위치: $path';
-  }
-
-  @override
-  String onlineGallery_downloadFailed(Object error) {
-    return '다운로드하지 못했습니다: $error';
-  }
-
-  @override
-  String get onlineGallery_downloadOriginal => '원본 이미지 다운로드';
-
-  @override
-  String get onlineGallery_ratingGeneral => '전체 연령';
-
-  @override
-  String get onlineGallery_ratingSensitive => '민감';
-
-  @override
-  String get onlineGallery_ratingQuestionable => '의심';
-
-  @override
-  String get onlineGallery_ratingExplicit => '성인';
 
   @override
   String onlineGallery_downloadSelectedCompleted(
@@ -1289,9 +1201,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get onlineGallery_imageUnavailable => '지금은 이 이미지를 사용할 수 없습니다.';
-
-  @override
-  String get onlineGallery_gelbooruReadOnly => '읽기 전용 즐겨찾기';
 
   @override
   String get tooltip_decreaseWeight => '가중치 낮추기 [-5%]';
@@ -1405,16 +1314,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get qualityTags_positive => '품질(프롬프트)';
 
   @override
-  String get qualityTags_disabled => '품질 태그가 꺼져 있습니다\n클릭하여 켜기';
-
-  @override
   String get qualityTags_addToEnd => '프롬프트 끝에 추가:';
 
   @override
   String get qualityTags_addToStart => '프롬프트 앞에 추가:';
-
-  @override
-  String get qualityTags_naiDefault => 'NAI 기본값';
 
   @override
   String get qualityTags_standard => '표준';
@@ -1450,14 +1353,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ucPreset_none => '없음';
 
   @override
-  String get ucPreset_disabled => '네거티브 프리셋이 꺼져 있습니다';
-
-  @override
   String get ucPreset_addToNegative => '네거티브 프롬프트 맨 앞에 추가:';
-
-  @override
-  String get ucPreset_nsfwHint =>
-      '💡 성인 콘텐츠를 생성하려면 프롬프트에 nsfw를 추가하세요. 네거티브의 nsfw 태그는 자동으로 제거됩니다';
 
   @override
   String get warmup_networkCheck => '네트워크 연결 확인 중...';
@@ -1664,19 +1560,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get drop_processingSubtitle => '읽기가 끝나면 용도를 선택하세요';
-
-  @override
-  String get characterEditor_clearAllTitle => '모든 캐릭터 지우기';
-
-  @override
-  String get characterEditor_clearAllConfirm =>
-      '모든 캐릭터를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.';
-
-  @override
-  String get characterEditor_nameHint => '캐릭터 이름 입력';
-
-  @override
-  String get characterEditor_negativePromptHint => '이 캐릭터의 네거티브 입력...';
 
   @override
   String get characterCanvas_aiChoice => 'AI 선택';
@@ -2526,25 +2409,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autocomplete_categoryGeneral => '일반';
 
   @override
-  String get promptToken_webCalibration => '웹 보정';
-
-  @override
-  String get promptToken_prompt => '프롬프트';
-
-  @override
-  String get promptToken_qualityPreset => '품질 프리셋';
-
-  @override
-  String get promptToken_character => '캐릭터';
-
-  @override
-  String get promptToken_negativePrompt => '네거티브';
-
-  @override
   String get promptToken_negativePreset => '네거티브 프리셋';
-
-  @override
-  String get promptToken_characterNegative => '캐릭터 네거티브';
 
   @override
   String get common_rename => '이름 변경';
@@ -2556,25 +2421,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get resetToDefault => '기본값으로 초기화';
 
   @override
-  String get metadataImport_title => '가져올 매개변수 선택';
-
-  @override
-  String get metadataImport_promptsSection => '프롬프트';
-
-  @override
   String get metadataImport_generationSection => '생성 매개변수';
-
-  @override
-  String get metadataImport_selectAll => '모두 선택';
-
-  @override
-  String get metadataImport_promptsOnly => '프롬프트만';
-
-  @override
-  String get metadataImport_generationOnly => '매개변수만';
-
-  @override
-  String get metadataImport_clear => '지우기';
 
   @override
   String get metadataImport_prompt => '프롬프트';
@@ -2583,25 +2430,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get metadataImport_mainPrompt => '메인 프롬프트';
 
   @override
-  String metadataImport_qualityTagsCount(int count) {
-    return '품질 태그($count)';
-  }
-
-  @override
   String get metadataImport_negativePrompt => '네거티브 프롬프트';
 
   @override
   String get metadataImport_characterPrompts => '캐릭터 프롬프트';
-
-  @override
-  String metadataImport_characterPromptsCount(int count) {
-    return '캐릭터 프롬프트($count)';
-  }
-
-  @override
-  String metadataImport_characterIndex(int index, Object text) {
-    return '캐릭터 $index: $text';
-  }
 
   @override
   String get metadataImport_referenceSection => '참조';
@@ -2609,26 +2441,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String metadataImport_countUnit(int count) {
     return '$count개';
-  }
-
-  @override
-  String metadataImport_preciseReferenceCount(int count) {
-    return '정밀 참조($count)';
-  }
-
-  @override
-  String metadataImport_vibeDetail(Object name, Object strength, Object info) {
-    return '$name(참조 강도 $strength%, 정보 추출량 $info%)';
-  }
-
-  @override
-  String metadataImport_preciseReferenceDetail(
-    int index,
-    Object type,
-    Object strength,
-    Object fidelity,
-  ) {
-    return '참조 $index: $type(강도 $strength%, 충실도 $fidelity%)';
   }
 
   @override
@@ -2669,11 +2481,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataImport_noData => '(데이터 없음)';
-
-  @override
-  String metadataImport_selectedCount(int count) {
-    return '$count개 선택됨';
-  }
 
   @override
   String get metadataImport_noDataFound => 'NovelAI 메타데이터를 찾을 수 없습니다';
@@ -3719,9 +3526,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editor_enterNumber => '숫자를 입력하세요';
 
   @override
-  String get onlineGallery_videoLoadFailed => '동영상을 불러오지 못했습니다';
-
-  @override
   String router_pageNotFound(String error) {
     return '페이지를 찾을 수 없습니다: $error';
   }
@@ -3827,12 +3631,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get promptBlockLibrary_clearSelection => '선택 해제';
-
-  @override
-  String get promptBlockLibrary_empty => '아직 프롬프트 블록이 없습니다';
-
-  @override
-  String get promptBlockLibrary_noSearchResults => '일치하는 블록이 없습니다';
 
   @override
   String promptBlockLibrary_deleteFolderTitle(Object name) {
@@ -3997,9 +3795,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get styleExplore_adoptBlockEmpty =>
       '선택한 후보에 저장할 작가 조합이나 긍정 프롬프트가 없습니다';
-
-  @override
-  String get promptBlockPicker_title => '블록 선택';
 
   @override
   String get promptBlockLibrary_saveToLibrary => '블록 라이브러리에 저장';
@@ -4901,30 +4696,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get img2img_enhanceAction => '향상!';
-
-  @override
-  String promptToken_usage(int used, int limit) {
-    return '토큰 사용량: $used / $limit';
-  }
-
-  @override
-  String promptToken_promptShare(int used, int total, int limit) {
-    return '이 프롬프트: $used토큰, 전체 사용량: $total / $limit';
-  }
-
-  @override
-  String get promptToken_blockReferenceHint =>
-      '블록별 진행률은 참고용이며, 전체 사용량은 블록을 조합하는 방식에 따라 달라집니다.';
-
-  @override
-  String get settings_geistDark => 'Geist 다크';
-
-  @override
-  String get settings_geistLight => 'Geist 라이트';
-
-  @override
-  String get settings_geistDescription =>
-      '스튜디오 전체에 하나의 외관. 검정 또는 흰색 바탕에 파란색 강조.';
 
   @override
   String get updateWaitForTask => '현재 작업이 끝난 뒤 다시 시작하세요';
@@ -7721,21 +7492,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get library_unavailable => '사용 불가';
-
-  @override
-  String get viewer_fit => '맞춤';
-
-  @override
-  String get viewer_showInfo => '정보 패널 표시 (I)';
-
-  @override
-  String get viewer_hideInfo => '정보 패널 숨기기 (I)';
-
-  @override
-  String get viewer_originalSize => '원본 크기 (1)';
-
-  @override
-  String get viewer_fullscreen => '전체 화면 (F11)';
 
   @override
   String get shortcut_action_toggle_info_panel => '정보 패널 전환';
