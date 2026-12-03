@@ -67,11 +67,19 @@ abstract final class ExploreFormat {
   static String scale(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(1) : '$v';
 
-  /// 偏好值：两位以内小数，去掉多余的 0（3.0 → “3.0”，0.75 → “0.75”）。
-  static String pref(double v) {
-    final s = v.toStringAsFixed(2);
-    return s.endsWith('0') ? v.toStringAsFixed(1) : s;
-  }
+  static String modeLabel(AppLocalizations l, ExploreEvolutionMode mode) =>
+      switch (mode) {
+        ExploreEvolutionMode.explore => l.explore_modeExplore,
+        ExploreEvolutionMode.balanced => l.explore_modeBalanced,
+        ExploreEvolutionMode.refine => l.explore_modeRefine,
+      };
+
+  static String modeTip(AppLocalizations l, ExploreEvolutionMode mode) =>
+      switch (mode) {
+        ExploreEvolutionMode.explore => l.explore_modeExploreTip,
+        ExploreEvolutionMode.balanced => l.explore_modeBalancedTip,
+        ExploreEvolutionMode.refine => l.explore_modeRefineTip,
+      };
 
   /// 画师串（复制、父本串）：原始片段逗号连接。
   static String atomsRaw(Iterable<ExploreAtom> atoms) =>

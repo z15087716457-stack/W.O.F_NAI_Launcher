@@ -69,6 +69,11 @@ abstract class ExploreController {
   void setSelecting(bool value);
   void toggleSelect(String key);
 
+  /// 进化页签当前代勾选保留到下一代的老父本 id 集合。
+  Set<String> get retainedParentIds;
+  void toggleRetainParent(String parentId);
+  void clearRetainedParents();
+
   /// Shift + 单击：从上一次点的到这张整段勾上。
   void selectRange(String key);
   void setSelected(Iterable<String> keys);
@@ -107,7 +112,6 @@ abstract class ExploreController {
 
   void startEvolution(List<String> keys);
   void saveBlock(List<String> keys);
-  void compare(String lineId);
   void confirmDeleteRun(String runId);
   void confirmDeleteLine(String lineId);
   void delete(List<String> keys);
@@ -177,7 +181,7 @@ class StyleExplorePage extends StatefulWidget {
   State<StyleExplorePage> createState() => _StyleExplorePageState();
 }
 
-enum _Dialog { none, evolution, block, compare, deleteRun, deleteLine }
+enum _Dialog { none, evolution, block, deleteRun, deleteLine }
 
 class _StyleExplorePageState extends State<StyleExplorePage>
     implements ExploreController {
@@ -188,6 +192,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   var _selecting = false;
   final _selected = <String>[];
   final _selectedSet = <String>{};
+  final _retainedParents = <String>{};
   String? _anchor;
   String? _focus;
   String? _line;
@@ -272,6 +277,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   void _clearSelection() {
     _selected.clear();
     _selectedSet.clear();
+    _retainedParents.clear();
   }
 
   UiPopoverAnchor? _popAnchor;
@@ -334,13 +340,18 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         _focus = null;
         _detailKey = null;
       } else if (_activeLine case final l?
-          when (before[l.id] ?? 0) < l.generations.length) {
+          when (before[l.id] ?? 0) != l.generations.length) {
         _selecting = false;
         _clearSelection();
       }
     }
     _selected.removeWhere((k) => !_candidatesByKey.containsKey(k));
     _selectedSet.retainWhere(_candidatesByKey.containsKey);
+    final activeParentIds = {
+      for (final p in _activeLine?.current.parents ?? const <ExploreParent>[])
+        p.id,
+    };
+    _retainedParents.retainWhere(activeParentIds.contains);
     if (_tab == ExploreTab.evolution && _selected.isEmpty) {
       _selecting = false;
     }
@@ -411,6 +422,19 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   List<String> get selected => _selected;
   @override
   Set<String> get selectedSet => _selectedSet;
+
+  @override
+  Set<String> get retainedParentIds => _retainedParents;
+
+  @override
+  void toggleRetainParent(String parentId) => setState(() {
+    if (!_retainedParents.remove(parentId)) {
+      _retainedParents.add(parentId);
+    }
+  });
+
+  @override
+  void clearRetainedParents() => setState(() => _retainedParents.clear());
 
   @override
   void setSelecting(bool value) => setState(() {
@@ -682,9 +706,6 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   }
 
   @override
-  void compare(String lineId) => _openDialog(_Dialog.compare, id: lineId);
-
-  @override
   void confirmDeleteRun(String runId) =>
       _openDialog(_Dialog.deleteRun, id: runId);
 
@@ -811,6 +832,15 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         toggleSelect(f);
         return KeyEventResult.handled;
       }
+    } else if (k == LogicalKeyboardKey.space && !ctrl) {
+      // 大图模式按 Space：当前代子代一键选入/取消下一代，候选页也可直接勾选。
+      final cur = _detailKey;
+      if (cur != null &&
+          _isDone(cur) &&
+          (_tab == ExploreTab.candidates || _kidKeys.contains(cur))) {
+        toggleSelect(cur);
+        return KeyEventResult.handled;
+      }
     }
     final t = targets;
     if (t.isEmpty || ctrl && k != LogicalKeyboardKey.keyC) {
@@ -882,10 +912,6 @@ class _StyleExplorePageState extends State<StyleExplorePage>
           _closeDialog();
           _actions.onSaveBlock(draft);
         },
-      ),
-      _Dialog.compare => (_) => ExploreCompareDialog(
-        lineId: _dialogId!,
-        onClose: _closeDialog,
       ),
       _Dialog.deleteRun => (_) => ExploreConfirmDialog.deleteRun(
         runId: _dialogId!,

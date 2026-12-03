@@ -6482,9 +6482,8 @@
   "explore_deleteGroup": "그룹 삭제 (구성원은 그룹 없음으로)",
   "explore_newLine": "새 진화 라인",
   "explore_deleteLine": "진화 라인 삭제",
-  "explore_compareShort": "비교",
   "explore_evoHelp": "사용법",
-  "explore_evoHelpBody": "1. 마음에 드는 후보를 골라 진화를 시작하면 작가 문자열이 1세대 부모가 됩니다.\n2. 자손은 교차, 변이, 새 작가 주입으로 만들어집니다.\n3. 마음에 드는 자손을 골라 다음 세대를 키웁니다. 둘씩 비교하면 부모 선호도를 조정합니다.",
+  "explore_evoHelpBody": "1. 마음에 드는 후보를 골라 1세대 부모로 진화 라인을 시작합니다.\n2. '발산 / 균형 / 수렴'으로 탐색과 마무리를 전환하고, 왼쪽 유전자를 눌러 고정하거나 제외할 수 있습니다.\n3. 남길 자손(유지할 부모 포함)을 체크해 다음 세대를 육성하면 나머지는 자연 도태됩니다.",
   "explore_select": "여러 개 선택",
   "explore_selectAll": "모두 선택",
   "explore_selectDone": "완료",
@@ -6631,9 +6630,6 @@
       "picked": {}
     }
   },
-  "explore_backcross": "1세대 역교배",
-  "explore_compare": "둘씩 비교해 순위",
-  "explore_compareTip": "부모를 둘씩 보고 더 좋은 쪽을 고릅니다. 선호도가 높을수록 자주 선택됩니다",
   "explore_generateChildren": "자손 {count}장 생성",
   "@explore_generateChildren": {
     "placeholders": {
@@ -6652,7 +6648,7 @@
       "count": {}
     }
   },
-  "explore_breedHint": "마음에 드는 자손을 골라 다음 세대로",
+  "explore_breedHint": "남길 자손(또는 왼쪽 부모)을 체크하세요. 나머지는 도태됩니다",
   "explore_breed": "선택한 {count}장으로 {next}세대 키우기",
   "@explore_breed": {
     "placeholders": {
@@ -6660,13 +6656,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "아직 자손이 없습니다 · \"생성\"으로 첫 배치 만들기",
-  "explore_parentsByPref": "부모 · 선호도순 · {count}",
-  "@explore_parentsByPref": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_noChildren": "아직 자손이 없습니다 · 모드와 장수를 정한 뒤 생성을 누르세요",
   "explore_opMutation": "변이",
   "explore_opCrossover": "교차",
   "explore_opInjection": "주입",
@@ -6776,13 +6766,6 @@
       "number": {}
     }
   },
-  "explore_lineGen": "{line} · {gen}세대",
-  "@explore_lineGen": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
   "explore_evoParents": "1세대 부모 · {count}",
   "@explore_evoParents": {
     "placeholders": {
@@ -6801,7 +6784,6 @@
   "explore_targetAfter": "추출 결과를 합쳐 부모 프롬프트를 만듭니다",
   "explore_noTarget": "유전 대상이 없습니다. 순차 또는 랜덤 블록에서 유전을 켜 주세요.",
   "explore_firstBatch": "첫 자손",
-  "explore_atLeast4": "장 (최소 4)",
   "explore_createOnly": "만들기만",
   "explore_joinOnly": "추가만",
   "explore_createGenerate": "만들고 {count}장 생성",
@@ -6848,25 +6830,58 @@
   "explore_blockFolder": "저장 위치",
   "explore_blockRoot": "블록 라이브러리 (루트)",
   "explore_blockFooter": "저장 후 블록 라이브러리에서 프롬프트로 끌어올 수 있습니다",
-  "explore_compareTitle": "둘씩 비교 · 부모 순위 정하기",
-  "explore_compareNote": "결과는 바로 저장됩니다",
-  "explore_compareQuestion": "어느 쪽이 원하는 화풍에 더 가깝나요?",
-  "explore_comparePairs": "{index} / {total}쌍",
-  "@explore_comparePairs": {
+  "explore_keySpace": "Space",
+  "explore_parentsCount": "현재 세대 부모 · {count}",
+  "@explore_parentsCount": {
     "placeholders": {
-      "index": {},
+      "count": {}
+    }
+  },
+  "explore_genRetained": "이전 부모 {count}개 유지",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "자손 {count}장 생성",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "발산",
+  "explore_modeExploreTip": "높은 교차와 교체 주입, 넓은 가중치 변화로 초반 방향을 넓게 탐색합니다",
+  "explore_modeBalanced": "균형",
+  "explore_modeBalancedTip": "작가 수를 안정적으로 유지하며 교차·미세조정·소량 교체를 균형 있게 진행합니다",
+  "explore_modeRefine": "수렴",
+  "explore_modeRefineTip": "신규 주입·삭제 없이 현재 조합의 가중치만 세밀하게 다듬습니다",
+  "explore_undoGeneration": "세대 취소",
+  "explore_undoGenerationTip": "아직 생성하지 않은 빈 세대를 지우고 이전 세대로 돌아갑니다",
+  "explore_retainParentTip": "체크하면 선택한 자손과 함께 다음 세대로 유지합니다",
+  "explore_addParentInline": "사용자 지정 부모 추가",
+  "explore_genesTitle": "세대 유전자",
+  "explore_genesHint": "클릭해 고정 / 제외",
+  "explore_geneNormalTip": "부모 {count}/{total}개에 포함 · 클릭해 필수 고정",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
       "total": {}
     }
   },
-  "explore_leftBetter": "왼쪽이 더 좋음",
-  "explore_rightBetter": "오른쪽이 더 좋음",
-  "explore_neither": "둘 다 아님",
-  "explore_skip": "건너뛰기",
-  "explore_keySpace": "Space",
-  "explore_ranking": "현재 순위 · 실시간",
-  "explore_rankingNote": "선호도가 높을수록 다음 세대에서 부모로 자주 선택됩니다.",
-  "explore_compareDone": "순위 정리 완료",
-  "explore_compareDoneBody": "새 선호도가 저장되어 다음 자손 생성에 사용됩니다.",
+  "explore_genePinnedTip": "고정됨: 다음 자손에서 항상 유지 · 클릭해 제외로 전환",
+  "explore_geneExcludedTip": "제외됨: 자손과 풀에서 제외 · 클릭해 복원",
+  "explore_pickNextGen": "다음 세대로 선택",
+  "explore_pickedNextGen": "다음 세대에 선택됨",
+  "explore_enableTarget": "유전 대상 켜기",
+  "explore_disableTarget": "유전 대상 끄기",
+  "explore_enableTargetQuick": "'{name}' 유전 켜기",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "제거됨",
+  "explore_genBatchUnit": "장",
   "gen_cancel": "취소",
   "gen_close": "닫기",
   "gen_done": "완료",

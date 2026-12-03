@@ -469,12 +469,6 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               selectedInk: c.onEvo,
               onTap: () => ctrl.setLine(line.id),
               onSecondaryTap: (p) => ctrl.openMenu(UiPopoverAnchor(p), [
-                if (line.current.parents.length >= 2)
-                  UiMenuItem(
-                    label: l.explore_compareShort,
-                    glyph: UiGlyphs.sort,
-                    onTap: () => ctrl.compare(line.id),
-                  ),
                 _renameItem(line.id),
                 UiMenuItem(
                   label: l.explore_deleteLine,

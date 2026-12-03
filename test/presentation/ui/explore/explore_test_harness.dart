@@ -133,15 +133,23 @@ class RecordingExploreActions {
     ),
     onStartEvolution: (p) => _c(
       'evolution:${p.candidateKeys.join(',')}:${p.customParents.join('|')}:'
-      '${p.newLineName}:${p.joinLineId}:${p.generate}',
+      '${p.newLineName}:${p.joinLineId}:${p.generate}:${p.mode.name}',
     ),
-    onCompare: (line, a, b, r) => _c('compare:$line:$a:$b:${r.name}'),
-    onUndoCompare: (line) => _c('undoCompare:$line'),
-    onBreed: (line, k) => _c('breed:$line:${k.join(',')}'),
-    onGenerateChildren: (line, n) => _c('children:$line:$n'),
+    onBreed: (line, k, retained) => _c(
+      retained.isEmpty
+          ? 'breed:$line:${k.join(',')}'
+          : 'breed:$line:${k.join(',')}|${retained.join(',')}',
+    ),
+    onGenerateChildren: (line, n, mode) =>
+        _c('children:$line:$n:${mode.name}'),
+    onRemoveParent: (line, pid) => _c('removeParent:$line:$pid'),
+    onAddCustomParent: (line, text) => _c('addParent:$line:$text'),
+    onUndoGeneration: (line) => _c('undoGen:$line'),
+    onSetGeneState: (line, key, st) => _c('gene:$line:$key:${st.name}'),
     onRenameLine: (id, n) => _c('renameLine:$id:$n'),
     onDeleteLine: (id) => _c('deleteLine:$id'),
     onOpenVariable: (i) => _c('variable:$i'),
+    onToggleVariableEvolution: (i) => _c('toggleVarEvo:$i'),
     onOpenBlockLibrary: () => _c('library'),
     onCardSizeChanged: (s) => _c('size:${s.name}'),
     onInspectorChanged: (v) => _c('inspector:$v'),

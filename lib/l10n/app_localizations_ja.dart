@@ -11275,14 +11275,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_deleteLine => '進化ラインを削除';
 
   @override
-  String get explore_compareShort => '比較';
-
-  @override
   String get explore_evoHelp => '使い方';
 
   @override
   String get explore_evoHelpBody =>
-      '1. 気に入った候補を選んで進化を開始すると、その絵師列が第 1 世代の親になります。\n2. 子は交叉・変異・新しい絵師の注入で作られます。\n3. 気に入った子を選んで次の世代を育てます。2 枚比較で親の優先度を調整できます。';
+      '1. 気に入った候補を選んで進化ラインを作成し、第 1 世代の親にします。\n2. 「発散 / 均衡 / 収束」で探索と絞り込みを切り替え、左の遺伝子をクリックして固定・除外できます。\n3. 残したい子（残したい親も含む）をチェックして次世代を育成します。選ばれなかった個体は自然に淘汰されます。';
 
   @override
   String get explore_select => '複数選択';
@@ -11517,15 +11514,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_backcross => '第 1 世代と戻し交配';
-
-  @override
-  String get explore_compare => '2 枚比較で並べ替え';
-
-  @override
-  String get explore_compareTip => '親を 2 枚ずつ見て良い方を選びます。優先度が高いほど選ばれやすくなります';
-
-  @override
   String explore_generateChildren(Object count) {
     return '子を $count 枚生成';
   }
@@ -11541,7 +11529,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_breedHint => '気に入った子を選んで次の世代へ';
+  String get explore_breedHint => '残す子（または左の親）をチェック。それ以外は淘汰されます';
 
   @override
   String explore_breed(Object count, Object next) {
@@ -11549,12 +11537,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => 'まだ子はありません · 「生成」で最初のバッチを作成';
-
-  @override
-  String explore_parentsByPref(Object count) {
-    return '親 · 優先度順 · $count';
-  }
+  String get explore_noChildren => 'まだ子がありません · モードと枚数を選んで「生成」をクリック';
 
   @override
   String get explore_opMutation => '変異';
@@ -11700,11 +11683,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String explore_lineGen(Object line, Object gen) {
-    return '$line · 第 $gen 世代';
-  }
-
-  @override
   String explore_evoParents(Object count) {
     return '第 1 世代の親 · $count';
   }
@@ -11732,9 +11710,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get explore_firstBatch => '最初の子';
-
-  @override
-  String get explore_atLeast4 => '枚（4 枚以上）';
 
   @override
   String get explore_createOnly => '作成のみ';
@@ -11804,45 +11779,92 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_blockFooter => '保存後、ブロックライブラリからプロンプトにドラッグできます';
 
   @override
-  String get explore_compareTitle => '2 枚比較 · 親を並べ替え';
-
-  @override
-  String get explore_compareNote => '結果はその都度保存されます';
-
-  @override
-  String get explore_compareQuestion => 'どちらが求める画風に近いですか？';
-
-  @override
-  String explore_comparePairs(Object index, Object total) {
-    return '$index / $total 組';
-  }
-
-  @override
-  String get explore_leftBetter => '左が良い';
-
-  @override
-  String get explore_rightBetter => '右が良い';
-
-  @override
-  String get explore_neither => 'どちらも違う';
-
-  @override
-  String get explore_skip => 'スキップ';
-
-  @override
   String get explore_keySpace => 'Space';
 
   @override
-  String get explore_ranking => '現在の順位 · リアルタイム';
+  String explore_parentsCount(Object count) {
+    return 'この世代の親 · $count';
+  }
 
   @override
-  String get explore_rankingNote => '優先度が高いほど、次の世代で親に選ばれやすくなります。';
+  String explore_genRetained(Object count) {
+    return '前世代の親 $count 件を保持';
+  }
 
   @override
-  String get explore_compareDone => '並べ替え完了';
+  String explore_generateFirstChildren(Object count) {
+    return '$count 枚の子を生成';
+  }
 
   @override
-  String get explore_compareDoneBody => '新しい優先度は保存され、次の子の生成に使われます。';
+  String get explore_modeExplore => '発散';
+
+  @override
+  String get explore_modeExploreTip => '高い交叉・入れ替え注入と大きめの重み変化で方向性を広く探ります';
+
+  @override
+  String get explore_modeBalanced => '均衡';
+
+  @override
+  String get explore_modeBalancedTip => '作家数を安定させたまま交叉・重み調整・少量の入れ替えを行います';
+
+  @override
+  String get explore_modeRefine => '収束';
+
+  @override
+  String get explore_modeRefineTip => '新規注入・削除を行わず、現在の構成のまま重みだけを細かく詰めます';
+
+  @override
+  String get explore_undoGeneration => 'この世代を取消';
+
+  @override
+  String get explore_undoGenerationTip => '未生成の空世代を削除して前の世代に戻ります';
+
+  @override
+  String get explore_retainParentTip => 'チェックすると選択した子と一緒に次世代へ残します';
+
+  @override
+  String get explore_addParentInline => 'カスタム親を追加';
+
+  @override
+  String get explore_genesTitle => 'この世代の遺伝子';
+
+  @override
+  String get explore_genesHint => 'クリックで固定 / 除外';
+
+  @override
+  String explore_geneNormalTip(Object count, Object total) {
+    return '親 $count/$total 件に出現 · クリックで必須固定';
+  }
+
+  @override
+  String get explore_genePinnedTip => '固定中：次の子で必ず保持（削除・置換されません）· クリックで除外へ';
+
+  @override
+  String get explore_geneExcludedTip => '除外中：子から外しプールからも引きません · クリックで解除';
+
+  @override
+  String get explore_pickNextGen => '次世代に選ぶ';
+
+  @override
+  String get explore_pickedNextGen => '次世代に選択済み';
+
+  @override
+  String get explore_enableTarget => '遺伝ターゲットを有効化';
+
+  @override
+  String get explore_disableTarget => '遺伝ターゲットを無効化';
+
+  @override
+  String explore_enableTargetQuick(Object name) {
+    return '「$name」の遺伝を有効化';
+  }
+
+  @override
+  String get explore_removedAtoms => '除外';
+
+  @override
+  String get explore_genBatchUnit => '枚';
 
   @override
   String get gen_cancel => 'キャンセル';

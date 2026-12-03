@@ -6482,9 +6482,8 @@
   "explore_deleteGroup": "删除分组（成员回到未分组）",
   "explore_newLine": "新进化线",
   "explore_deleteLine": "删除进化线",
-  "explore_compareShort": "两两比较",
   "explore_evoHelp": "怎么用",
-  "explore_evoHelpBody": "1. 在候选里挑几张喜欢的，开始进化，它们的画师串就是第 1 代父本。\n2. 子代由父本交叉、变异、注入新画师得到。\n3. 勾选喜欢的子代培育下一代；两两比较能调整父本的偏好。",
+  "explore_evoHelpBody": "1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；在左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代（也可顺手勾上想留的老父本）培育下一代，未选中的自然淘汰。",
   "explore_select": "多选",
   "explore_selectAll": "全选",
   "explore_selectDone": "完成",
@@ -6631,9 +6630,6 @@
       "picked": {}
     }
   },
-  "explore_backcross": "第 1 代回交",
-  "explore_compare": "两两比较排序",
-  "explore_compareTip": "一次看两张父本，选更好的那张，偏好越高越常被选中",
   "explore_generateChildren": "再生成 {count} 张子代",
   "@explore_generateChildren": {
     "placeholders": {
@@ -6652,7 +6648,7 @@
       "count": {}
     }
   },
-  "explore_breedHint": "勾选喜欢的子代，培育下一代",
+  "explore_breedHint": "勾选留下的子代（或左侧老父本），其余自然淘汰",
   "explore_breed": "用选中的 {count} 张培育第 {next} 代",
   "@explore_breed": {
     "placeholders": {
@@ -6660,13 +6656,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "还没有子代 · 点“再生成”出第一批",
-  "explore_parentsByPref": "父本 · 按偏好排序 · {count}",
-  "@explore_parentsByPref": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_noChildren": "还没有子代 · 选好进化节奏与张数后点“生成”",
   "explore_opMutation": "变异",
   "explore_opCrossover": "交叉",
   "explore_opInjection": "注入",
@@ -6776,13 +6766,6 @@
       "number": {}
     }
   },
-  "explore_lineGen": "{line} · 第 {gen} 代",
-  "@explore_lineGen": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
   "explore_evoParents": "第 1 代父本 · {count}",
   "@explore_evoParents": {
     "placeholders": {
@@ -6801,7 +6784,6 @@
   "explore_targetAfter": "合并抽取结果，组成父本串",
   "explore_noTarget": "还没有遗传目标。请在顺序或随机块上开启遗传。",
   "explore_firstBatch": "第一批子代",
-  "explore_atLeast4": "张（至少 4）",
   "explore_createOnly": "只创建",
   "explore_joinOnly": "只加入",
   "explore_createGenerate": "创建并生成 {count} 张",
@@ -6848,25 +6830,58 @@
   "explore_blockFolder": "放到块库",
   "explore_blockRoot": "块库（根目录）",
   "explore_blockFooter": "存好后可以在块库里拖进提示词",
-  "explore_compareTitle": "两两比较 · 给父本排个序",
-  "explore_compareNote": "结果随时保存，可以中途关掉",
-  "explore_compareQuestion": "哪张更接近你想要的画风？",
-  "explore_comparePairs": "{index} / {total} 对",
-  "@explore_comparePairs": {
+  "explore_keySpace": "空格",
+  "explore_parentsCount": "本代父本 · {count}",
+  "@explore_parentsCount": {
     "placeholders": {
-      "index": {},
+      "count": {}
+    }
+  },
+  "explore_genRetained": "保留 {count} 个上代父本",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "生成 {count} 张子代",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "发散",
+  "explore_modeExploreTip": "高交叉与较多换血注入、较大幅度权重扰动，适合前期寻找方向",
+  "explore_modeBalanced": "均衡",
+  "explore_modeBalancedTip": "画师数量保持稳定，交叉、权重微调与少量换血均衡推进",
+  "explore_modeRefine": "收口",
+  "explore_modeRefineTip": "0 注入、0 删画师，锁定现有画师组合，仅做精细权重微调",
+  "explore_undoGeneration": "撤销本代",
+  "explore_undoGenerationTip": "删除这个尚未生图的空世代，退回上一代重新挑选",
+  "explore_retainParentTip": "勾选可随选中子代一起保留到下一代",
+  "explore_addParentInline": "加自定义父本",
+  "explore_genesTitle": "本代基因",
+  "explore_genesHint": "点击锁定 / 排除",
+  "explore_geneNormalTip": "本代出现 {count}/{total} 次 · 点击锁定为必保基因",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
       "total": {}
     }
   },
-  "explore_leftBetter": "左边更好",
-  "explore_rightBetter": "右边更好",
-  "explore_neither": "两张都不行",
-  "explore_skip": "跳过",
-  "explore_keySpace": "空格",
-  "explore_ranking": "当前排名 · 实时",
-  "explore_rankingNote": "偏好越高，培育下一代时越常被选为父本。",
-  "explore_compareDone": "排好了",
-  "explore_compareDoneBody": "新的偏好已经保存，下次生成子代就会用上。",
+  "explore_genePinnedTip": "已锁定：下批子代必保留，不被删除或换血 · 点击改为排除",
+  "explore_geneExcludedTip": "已排除：下批子代剥离且不再注入 · 点击恢复",
+  "explore_pickNextGen": "选入下一代",
+  "explore_pickedNextGen": "已选入下一代",
+  "explore_enableTarget": "开启遗传目标",
+  "explore_disableTarget": "关闭遗传目标",
+  "explore_enableTargetQuick": "开启「{name}」遗传",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "已移除",
+  "explore_genBatchUnit": "张",
   "gen_cancel": "取消",
   "gen_close": "关闭",
   "gen_done": "完成",

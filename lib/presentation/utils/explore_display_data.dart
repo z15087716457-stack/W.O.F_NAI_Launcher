@@ -1,3 +1,4 @@
+import '../../core/utils/explore_mutation_engine.dart';
 import '../../core/utils/pill_roll_engine.dart';
 import '../../data/models/style_explore/explore_run.dart';
 
@@ -80,6 +81,54 @@ List<String> exploreNewLineageAtoms(
   return PillRollEngine.splitTopLevelAtoms(
     candidate.lineage.mutatedText ?? exploreInspectorArtists(candidate),
   ).where((a) => !parentAtoms.contains(a)).toSet().toList();
+}
+
+/// 相比父本被删除或替换掉的原子（仅对单父本变异/注入展示，交叉重组不做误报）。
+List<String> exploreRemovedLineageAtoms(
+  ExploreRun run,
+  ExploreCandidate candidate, {
+  Map<String, ExploreCandidate>? candidatesById,
+  ExploreParentSet? parentSet,
+}) {
+  if (candidate.lineage.operation != ExploreLineageOperation.mutation &&
+      candidate.lineage.operation != ExploreLineageOperation.injection) {
+    return const [];
+  }
+  final parentAtoms = <String>[];
+  final seenParentKeys = <String>{};
+  for (final id in candidate.lineage.parentCandidateIds) {
+    final p = candidatesById?[id] ?? run.candidateById(id);
+    if (p == null) continue;
+    for (final atom in PillRollEngine.splitTopLevelAtoms(
+      p.lineage.mutatedText ?? exploreInspectorArtists(p),
+    )) {
+      if (seenParentKeys.add(ExploreMutationEngine.baseAtomKey(atom))) {
+        parentAtoms.add(atom);
+      }
+    }
+  }
+  if (parentAtoms.isEmpty &&
+      parentSet != null &&
+      parentSet.parents.length == 1) {
+    for (final atom in PillRollEngine.splitTopLevelAtoms(
+      parentSet.parents.first.artistString,
+    )) {
+      if (seenParentKeys.add(ExploreMutationEngine.baseAtomKey(atom))) {
+        parentAtoms.add(atom);
+      }
+    }
+  }
+  if (parentAtoms.isEmpty) return const [];
+  final childKeys = {
+    for (final atom in PillRollEngine.splitTopLevelAtoms(
+      candidate.lineage.mutatedText ?? exploreInspectorArtists(candidate),
+    ))
+      ExploreMutationEngine.baseAtomKey(atom),
+  };
+  return [
+    for (final atom in parentAtoms)
+      if (!childKeys.contains(ExploreMutationEngine.baseAtomKey(atom))) atom,
+  ];
 }
 
 bool _isPromptBoundary(String text, int index) {

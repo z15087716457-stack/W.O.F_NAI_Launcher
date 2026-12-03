@@ -6432,9 +6432,8 @@
   "explore_deleteGroup": "Delete group (members become ungrouped)",
   "explore_newLine": "New line",
   "explore_deleteLine": "Delete line",
-  "explore_compareShort": "Compare",
   "explore_evoHelp": "How it works",
-  "explore_evoHelpBody": "1. Pick candidates you like and start evolution — their artist strings become generation 1.\n2. Offspring come from crossover, mutation and injecting new artists.\n3. Tick the offspring you like to breed the next generation; pairwise comparison tunes parent preference.",
+  "explore_evoHelpBody": "1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.",
   "explore_select": "Select",
   "explore_selectAll": "Select all",
   "explore_selectDone": "Done",
@@ -6581,9 +6580,6 @@
       "picked": {}
     }
   },
-  "explore_backcross": "G1 backcross",
-  "explore_compare": "Rank by comparing",
-  "explore_compareTip": "See two parents at a time and pick the better one; higher preference means picked more often",
   "explore_generateChildren": "Generate {count} offspring",
   "@explore_generateChildren": {
     "placeholders": {
@@ -6602,7 +6598,7 @@
       "count": {}
     }
   },
-  "explore_breedHint": "Tick offspring you like to breed the next generation",
+  "explore_breedHint": "Check children (or left parents) to keep; the rest are eliminated",
   "explore_breed": "Breed G{next} from {count}",
   "@explore_breed": {
     "placeholders": {
@@ -6610,13 +6606,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "No offspring yet · press Generate for the first batch",
-  "explore_parentsByPref": "Parents by preference · {count}",
-  "@explore_parentsByPref": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_noChildren": "No children yet · Choose a mode and count, then click Generate",
   "explore_opMutation": "Mutation",
   "explore_opCrossover": "Crossover",
   "explore_opInjection": "Injection",
@@ -6726,13 +6716,6 @@
       "number": {}
     }
   },
-  "explore_lineGen": "{line} · G{gen}",
-  "@explore_lineGen": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
   "explore_evoParents": "Generation 1 parents · {count}",
   "@explore_evoParents": {
     "placeholders": {
@@ -6751,7 +6734,6 @@
   "explore_targetAfter": "combine their draws into the parent prompt",
   "explore_noTarget": "No genetic targets yet. Enable genetics on a sequential or random block.",
   "explore_firstBatch": "First batch",
-  "explore_atLeast4": "images (at least 4)",
   "explore_createOnly": "Create only",
   "explore_joinOnly": "Add only",
   "explore_createGenerate": "Create & generate {count}",
@@ -6798,25 +6780,58 @@
   "explore_blockFolder": "Folder",
   "explore_blockRoot": "Block library (root)",
   "explore_blockFooter": "Drag it into the prompt from the block library afterwards",
-  "explore_compareTitle": "Pairwise · rank the parents",
-  "explore_compareNote": "Saved as you go — close any time",
-  "explore_compareQuestion": "Which is closer to the style you want?",
-  "explore_comparePairs": "Pair {index} / {total}",
-  "@explore_comparePairs": {
+  "explore_keySpace": "Space",
+  "explore_parentsCount": "Parents · {count}",
+  "@explore_parentsCount": {
     "placeholders": {
-      "index": {},
+      "count": {}
+    }
+  },
+  "explore_genRetained": "kept {count} parent(s)",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "Generate {count} children",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "Explore",
+  "explore_modeExploreTip": "High crossover & pool swap-in with wider weight shifts — best for early discovery",
+  "explore_modeBalanced": "Balanced",
+  "explore_modeBalancedTip": "Keeps artist count steady while balancing crossover, tuning, and light swap-ins",
+  "explore_modeRefine": "Refine",
+  "explore_modeRefineTip": "No new artists or deletions — fine-tunes weights only to lock in your style",
+  "explore_undoGeneration": "Undo gen",
+  "explore_undoGenerationTip": "Remove this empty generation and return to the previous one",
+  "explore_retainParentTip": "Check to carry this parent along into the next generation",
+  "explore_addParentInline": "Add custom parent",
+  "explore_genesTitle": "Genes",
+  "explore_genesHint": "Click to pin / exclude",
+  "explore_geneNormalTip": "In {count}/{total} parents · Click to pin (always keep)",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
       "total": {}
     }
   },
-  "explore_leftBetter": "Left is better",
-  "explore_rightBetter": "Right is better",
-  "explore_neither": "Neither",
-  "explore_skip": "Skip",
-  "explore_keySpace": "Space",
-  "explore_ranking": "Live ranking",
-  "explore_rankingNote": "Higher preference means picked more often as a parent when breeding.",
-  "explore_compareDone": "All ranked",
-  "explore_compareDoneBody": "New preferences are saved and used for the next offspring.",
+  "explore_genePinnedTip": "Pinned: always kept in next children · Click to exclude instead",
+  "explore_geneExcludedTip": "Excluded: dropped from children and pool · Click to restore",
+  "explore_pickNextGen": "Pick for next gen",
+  "explore_pickedNextGen": "Picked for next gen",
+  "explore_enableTarget": "Enable genetic target",
+  "explore_disableTarget": "Disable genetic target",
+  "explore_enableTargetQuick": "Enable {name}",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "Removed",
+  "explore_genBatchUnit": "images",
   "gen_cancel": "Cancel",
   "gen_close": "Close",
   "gen_done": "Done",

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/local_storage_service.dart';
+import '../../core/utils/explore_mutation_engine.dart' as engine;
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/style_explore/explore_run.dart' as domain;
 import '../providers/generation/image_workflow_controller.dart';
@@ -130,33 +131,12 @@ class StyleExploreBackend {
     return family.id;
   }
 
-  Future<void> compare(
+  Future<void> generateChildren(
     String id,
     String lineId,
-    String left,
-    String right,
-    ui.ExploreCompareResult result,
-  ) async {
-    final current = await run(id);
-    final set = current.familyById(lineId)?.activeParentSetId;
-    if (set == null) throw StateError(currentL10n.styleExplore_operationFailed);
-    await notifier.recordComparison(
-      id,
-      set,
-      leftParentId: left,
-      rightParentId: right,
-      result: domain.ExploreComparisonResult.values.byName(result.name),
-    );
-  }
-
-  Future<void> undoCompare(String id, String lineId) async {
-    final current = await run(id);
-    final set = current.familyById(lineId)?.activeParentSetId;
-    if (set == null) throw StateError(currentL10n.styleExplore_operationFailed);
-    await notifier.undoLastComparison(id, set);
-  }
-
-  Future<void> generateChildren(String id, String lineId, int count) async {
+    int count, {
+    ui.ExploreEvolutionMode mode = ui.ExploreEvolutionMode.balanced,
+  }) async {
     final runner = ref.read(exploreRunRunnerProvider.notifier);
     await runner.ready;
     final current = await run(id);
@@ -169,6 +149,7 @@ class StyleExploreBackend {
       familyId: lineId,
       parentSetId: family.activeParentSetId,
       count: count,
+      mode: engine.ExploreEvolutionMode.values.byName(mode.name),
     );
     if (!started) throw StateError(currentL10n.styleExplore_runBusy);
   }
@@ -176,12 +157,57 @@ class StyleExploreBackend {
   Future<domain.ExploreParentSet> breed(
     String id,
     String lineId,
-    List<String> keys,
-  ) {
+    List<String> keys, {
+    List<String> retainedParentIds = const [],
+  }) {
     return notifier.createBranch(
       id,
       familyId: lineId,
       selectedCandidateIds: keys.toSet().toList(),
+      retainedParentIds: retainedParentIds.toSet().toList(),
+    );
+  }
+
+  Future<domain.ExploreParentSet> removeParent(
+    String id,
+    String lineId,
+    String parentId,
+  ) {
+    return notifier.removeParentFromActiveSet(
+      id,
+      familyId: lineId,
+      parentId: parentId,
+    );
+  }
+
+  Future<domain.ExploreParentSet> addCustomParent(
+    String id,
+    String lineId,
+    String text,
+  ) {
+    return notifier.addParentsToActiveSet(
+      id,
+      familyId: lineId,
+      parents: [(sourceCandidateId: null, artistString: text)],
+    );
+  }
+
+  Future<domain.ExploreParentSet> undoGeneration(String id, String lineId) {
+    return notifier.undoEmptyGeneration(id, familyId: lineId);
+  }
+
+  Future<domain.ExploreParentSet> setGeneState(
+    String id,
+    String lineId,
+    String geneKey,
+    ui.ExploreGeneState next,
+  ) {
+    return notifier.setActiveSetGeneState(
+      id,
+      familyId: lineId,
+      geneKey: geneKey,
+      pinned: next == ui.ExploreGeneState.pinned,
+      excluded: next == ui.ExploreGeneState.excluded,
     );
   }
 

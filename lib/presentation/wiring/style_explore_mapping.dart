@@ -215,6 +215,17 @@ ui.ExploreCandidate _styleExploreCandidateIndexed(
               ui.ExploreAtom.parse(atom),
           ]
         : const [],
+    removedAtoms: exploreHasLineage(candidate)
+        ? [
+            for (final atom in exploreRemovedLineageAtoms(
+              run,
+              candidate,
+              candidatesById: index.candidatesById,
+              parentSet: set,
+            ))
+              ui.ExploreAtom.parse(atom),
+          ]
+        : const [],
     inEvolution: index.inEvolutionIds.contains(candidate.id),
   );
 }
@@ -351,72 +362,84 @@ ui.ExploreRunView styleExploreRunView(
       for (final family in run.families)
         if (run.parentSets.any((set) => set.familyId == family.id))
           (() {
-            final rootParents = {
-              for (final rp
-                  in index.parentSetsById[family.rootParentSetId]?.parents ??
-                      const <domain.ExploreParent>[])
-                rp.artistString,
-            };
+            final gens = exploreFamilyGenerations(run, family);
             return ui.ExploreLine(
               id: family.id,
               name: family.name,
               generations: [
-                for (final generation in exploreFamilyGenerations(run, family))
-                  ui.ExploreGeneration(
-                    number: generation.parentSet.generation,
-                    parents: [
-                      for (final parent in generation.parentSet.parents)
-                        (() {
-                          final srcPath = parent.sourceCandidateId == null
-                              ? null
-                              : index
-                                    .candidatesById[parent.sourceCandidateId!]
-                                    ?.generation
-                                    .filePath;
-                          return ui.ExploreParent(
-                            id: parent.id,
-                            candidateKey: parent.sourceCandidateId,
-                            atoms: [
-                              for (final atom
-                                  in PillRollEngine.splitTopLevelAtoms(
-                                    parent.artistString,
-                                  ))
-                                ui.ExploreAtom.parse(atom),
-                            ],
-                            image: styleExploreImage(srcPath, thumbnail: true),
-                            fullImage: styleExploreImage(srcPath),
-                            preference: parent.preference,
-                          );
-                        })(),
-                    ],
-                    childKeys: generation.pile
-                        .map((candidate) => candidate.id)
-                        .toList(),
-                    fromGeneration: generation.parentSet.generation == 1
-                        ? null
-                        : generation.parentSet.generation - 1,
-                    picked: generation.parentSet.parents.where((parent) {
-                      final sourceId = parent.sourceCandidateId;
-                      if (sourceId == null) return false;
-                      if (generation.parentSet.generation == 1) return true;
-                      final op =
-                          index.candidatesById[sourceId]?.lineage.operation;
-                      return op != domain.ExploreLineageOperation.basicRoll &&
-                          op != domain.ExploreLineageOperation.manual;
-                    }).length,
-                    backcross:
-                        generation.parentSet.generation > 1 &&
-                        generation.parentSet.parents.any(
-                          (parent) => rootParents.contains(parent.artistString),
-                        ),
-                    comparedPairs: {
-                      for (final cmp in generation.parentSet.comparisons)
-                        ui.ExploreGeneration.pairKey(
-                          cmp.leftParentId,
-                          cmp.rightParentId,
-                        ),
-                    },
-                  ),
+                for (var i = 0; i < gens.length; i++)
+                  (() {
+                    final generation = gens[i];
+                    final prev = i > 0 ? gens[i - 1] : null;
+                    final prevChildIds = prev == null
+                        ? const <String>{}
+                        : {for (final c in prev.pile) c.id};
+                    final prevParentStrings = prev == null
+                        ? const <String>{}
+                        : {for (final p in prev.parentSet.parents) p.artistString};
+                    final pickedCount = generation.parentSet.generation == 1
+                        ? generation.parentSet.parents
+                              .where((p) => p.sourceCandidateId != null)
+                              .length
+                        : generation.parentSet.parents
+                              .where(
+                                (p) =>
+                                    p.sourceCandidateId != null &&
+                                    prevChildIds.contains(p.sourceCandidateId),
+                              )
+                              .length;
+                    final retainedCount = prev == null
+                        ? 0
+                        : generation.parentSet.parents
+                              .where(
+                                (p) =>
+                                    (p.sourceCandidateId == null ||
+                                        !prevChildIds.contains(
+                                          p.sourceCandidateId,
+                                        )) &&
+                                    prevParentStrings.contains(p.artistString),
+                              )
+                              .length;
+                    return ui.ExploreGeneration(
+                      number: generation.parentSet.generation,
+                      parents: [
+                        for (final parent in generation.parentSet.parents)
+                          (() {
+                            final srcPath = parent.sourceCandidateId == null
+                                ? null
+                                : index
+                                      .candidatesById[parent.sourceCandidateId!]
+                                      ?.generation
+                                      .filePath;
+                            return ui.ExploreParent(
+                              id: parent.id,
+                              candidateKey: parent.sourceCandidateId,
+                              atoms: [
+                                for (final atom
+                                    in PillRollEngine.splitTopLevelAtoms(
+                                      parent.artistString,
+                                    ))
+                                  ui.ExploreAtom.parse(atom),
+                              ],
+                              image: styleExploreImage(
+                                srcPath,
+                                thumbnail: true,
+                              ),
+                            );
+                          })(),
+                      ],
+                      childKeys: generation.pile
+                          .map((candidate) => candidate.id)
+                          .toList(),
+                      fromGeneration: generation.parentSet.generation == 1
+                          ? null
+                          : generation.parentSet.generation - 1,
+                      picked: pickedCount,
+                      retainedCount: retainedCount,
+                      pinnedGenes: generation.parentSet.pinnedGenes.toSet(),
+                      excludedGenes: generation.parentSet.excludedGenes.toSet(),
+                    );
+                  })(),
               ],
             );
           })(),

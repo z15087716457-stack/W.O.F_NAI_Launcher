@@ -302,22 +302,84 @@ void main() {
   });
 
   group('进化', () {
-    testWidgets('进化页签：勾子代 → 培育下一代', (t) async {
+    testWidgets('进化页签：勾子代（可选附带保留老父本）→ 培育下一代', (t) async {
       await pump(t);
       await tapKey(t, 'explore-tab-evolution');
       expect(find.byKey(const Key('explore-evo')), findsOneWidget);
       await tapKey(t, 'explore-kid-check-k3-2');
       await tapKey(t, 'explore-kid-check-k3-5');
+      await tapKey(t, 'explore-parent-retain-p3-1');
       await tapKey(t, 'explore-breed');
-      expect(rec.calls.last, 'breed:l1:k3-2,k3-5');
+      expect(rec.calls.last, 'breed:l1:k3-2,k3-5|p3-1');
     });
 
-    testWidgets('再生成 N 张子代，张数可调', (t) async {
+    testWidgets('再生成 N 张子代：支持任意张数（含 1 张）与三档进化节奏切换', (t) async {
       await pump(t);
       await tapKey(t, 'explore-tab-evolution');
+      await tapKey(t, 'explore-mode-refine');
       await tapKey(t, 'explore-kids-count-up');
       await tapKey(t, 'explore-generate-children');
-      expect(rec.calls.last, 'children:l1:9');
+      expect(rec.calls.last, 'children:l1:9:refine');
+
+      // 支持调低到小于父本数的 1 张。
+      for (var i = 0; i < 8; i++) {
+        await tapKey(t, 'explore-kids-count-down');
+      }
+      await tapKey(t, 'explore-mode-explore');
+      await tapKey(t, 'explore-generate-children');
+      expect(rec.calls.last, 'children:l1:1:explore');
+    });
+
+    testWidgets('基因锁排、父本移除、原地加自定义父本与空代撤销', (t) async {
+      await pump(t);
+      await tapKey(t, 'explore-tab-evolution');
+      expect(find.byKey(const Key('explore-gene-pool')), findsOneWidget);
+      // Fixture 第 3 代默认锁定了 artist:ciloranko → 点击一次切为 excluded。
+      await tapKey(t, 'explore-gene-artist:ciloranko');
+      expect(rec.calls.last, 'gene:l1:artist:ciloranko:excluded');
+
+      // 悬停父本可移除单个父本。
+      await hoverOver(t, find.byKey(const Key('explore-parent-p3-2')));
+      await tapKey(t, 'explore-parent-remove-p3-2');
+      expect(rec.calls.last, 'removeParent:l1:p3-2');
+
+      // 原地添加自定义父本。
+      await tapKey(t, 'explore-add-parent-inline');
+      await t.enterText(
+        find.descendant(
+          of: find.byKey(const Key('explore-add-parent-input')),
+          matching: find.byType(EditableText),
+        ),
+        '0.8::artist:wlop::',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(rec.calls.last, 'addParent:l1:0.8::artist:wlop::');
+
+      // 切到 l2（第 2 代暂无子代）应出现“撤销本代”与空态生成按钮。
+      await tapKey(t, 'explore-line-l2');
+      expect(text('第 2 代'), findsOneWidget);
+      expect(find.byKey(const Key('explore-undo-gen')), findsOneWidget);
+      await tapKey(t, 'explore-undo-gen');
+      expect(rec.calls.last, 'undoGen:l2');
+    });
+
+    testWidgets('大图查看子代支持 Space / 按钮一键选入下一代，检查器显示移除基因 Diff', (t) async {
+      await pump(t);
+      await tapKey(t, 'explore-tab-evolution');
+      // k3-4 为 injection，带 removedAtoms。
+      await tapKey(t, 'explore-kid-k3-4');
+      expect(find.byKey(const Key('explore-inspector-removed')), findsOneWidget);
+      expect(find.byKey(const Key('explore-act-pick-next')), findsOneWidget);
+
+      await tapKey(t, 'explore-act-open');
+      expect(find.byKey(const Key('explore-detail')), findsOneWidget);
+      expect(find.byKey(const Key('explore-detail-pick-next')), findsOneWidget);
+      // 按 Space 选入下一代，退出大图后已勾选可直接培育。
+      await key(t, LogicalKeyboardKey.space);
+      await key(t, LogicalKeyboardKey.escape);
+      await tapKey(t, 'explore-breed');
+      expect(rec.calls.last, 'breed:l1:k3-4');
     });
 
     testWidgets('历史代默认折叠，点开只读', (t) async {
@@ -329,36 +391,7 @@ void main() {
       expect(find.byKey(const Key('explore-kid-check-k1-1')), findsNothing);
     });
 
-    testWidgets('切到另一条进化线', (t) async {
-      await pump(t);
-      await tapKey(t, 'explore-tab-evolution');
-      await tapKey(t, 'explore-line-l2');
-      expect(text('第 2 代'), findsOneWidget);
-      expect(find.byKey(const Key('explore-compare')), findsOneWidget);
-    });
-
-    testWidgets('两两比较：方向键作答，全部比完显示完成', (t) async {
-      await pump(t);
-      await tapKey(t, 'explore-tab-evolution');
-      await tapKey(t, 'explore-compare');
-      expect(find.byKey(const Key('explore-compare-dialog')), findsOneWidget);
-      await key(t, LogicalKeyboardKey.arrowLeft);
-      expect(rec.calls.last, startsWith('compare:l1:'));
-      expect(rec.calls.last, endsWith(':left'));
-      await tapKey(t, 'explore-compare-right');
-      expect(rec.calls.last, endsWith(':right'));
-      await key(t, LogicalKeyboardKey.arrowDown);
-      expect(rec.calls.last, endsWith(':neither'));
-      // 5 个父本 = 10 对。
-      for (var i = 0; i < 7; i++) {
-        await key(t, LogicalKeyboardKey.space);
-      }
-      expect(find.byKey(const Key('explore-compare-done')), findsOneWidget);
-      await tapKey(t, 'explore-compare-finish');
-      expect(find.byKey(const Key('explore-compare-dialog')), findsNothing);
-    });
-
-    testWidgets('开始进化：去掉一个父本、加自定义串、创建并生成', (t) async {
+    testWidgets('开始进化：去掉一个父本、加自定义串、切模式、创建并生成', (t) async {
       await pump(t);
       await tapKey(t, 'explore-select');
       for (final n in [27, 29, 30]) {
@@ -384,9 +417,34 @@ void main() {
       );
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
+      await tapKey(t, 'explore-seg-ExploreEvolutionMode.explore');
       await tapKey(t, 'explore-evo-create-generate');
-      expect(rec.calls.last, 'evolution:c27,c30:artist:rella:进化线 3:null:8');
+      expect(
+        rec.calls.last,
+        'evolution:c27,c30:artist:rella:进化线 3:null:8:explore',
+      );
       expect(find.byKey(const Key('explore-evolution-dialog')), findsNothing);
+    });
+
+    testWidgets('开始进化：无遗传目标时可一键快捷开启，编辑区随机变量也可直切遗传开关', (t) async {
+      final base = ExploreFixture.view(
+        vars: const [
+          ExploreVariable(
+            title: '画师池',
+            color: ExploreFixture.pink,
+            poolSize: 100,
+            evolution: false,
+          ),
+        ],
+      );
+      await pump(t, data: base);
+      await tapKey(t, 'explore-variable-genetic-toggle-0');
+      expect(rec.calls.last, 'toggleVarEvo:0');
+
+      await tapKey(t, 'explore-card-c28');
+      await key(t, LogicalKeyboardKey.keyE);
+      await tapKey(t, 'explore-evo-enable-target-0');
+      expect(rec.calls.last, 'toggleVarEvo:0');
     });
 
     testWidgets('开始进化：加入现有线的当前代', (t) async {
@@ -395,7 +453,7 @@ void main() {
       await key(t, LogicalKeyboardKey.keyE);
       await tapKey(t, 'explore-seg-_EvoMode.join');
       await tapKey(t, 'explore-evo-create');
-      expect(rec.calls.last, 'evolution:c28::null:l2:null');
+      expect(rec.calls.last, 'evolution:c28::null:l2:null:balanced');
     });
 
     testWidgets('没有进化线时进化页签引导去候选里挑', (t) async {
@@ -684,52 +742,10 @@ void main() {
       );
       await t.pumpAndSettle();
       await tapKey(t, 'explore-evo-create');
-      expect(rec.calls.last, 'evolution:c28:artist:unsubmitted:null:l1:null');
-    });
-
-    testWidgets('两两比较：跳过已比对组合、支持撤销且多父本右侧排名不溢出', (t) async {
-      final now = DateTime(2026, 10, 26);
-      final parents = [
-        for (var i = 1; i <= 10; i++)
-          ExploreParent(
-            id: 'p$i',
-            atoms: [ExploreAtom.parse('artist:a$i')],
-            preference: 1.0 + i * 0.1,
-          ),
-      ];
-      final data = ExploreViewData(
-        now: now,
-        run: ExploreRunView(
-          id: 'cmp',
-          name: 'Compare',
-          createdAt: now,
-          lines: [
-            ExploreLine(
-              id: 'l1',
-              name: 'L1',
-              generations: [
-                ExploreGeneration(
-                  number: 1,
-                  parents: parents,
-                  comparedPairs: {ExploreGeneration.pairKey('p1', 'p2')},
-                ),
-              ],
-            ),
-          ],
-        ),
+      expect(
+        rec.calls.last,
+        'evolution:c28:artist:unsubmitted:null:l1:null:balanced',
       );
-      await pump(t, data: data, window: 1280, height: 760);
-      await tapKey(t, 'explore-tab-evolution');
-      await tapKey(t, 'explore-compare');
-      expect(find.byKey(const Key('explore-compare-dialog')), findsOneWidget);
-      // 10 个父本共 45 对，跳过已比的 (p1, p2) 剩 44 对。
-      expect(text('1 / 44 对'), findsOneWidget);
-      await key(t, LogicalKeyboardKey.arrowLeft);
-      expect(text('2 / 44 对'), findsOneWidget);
-      await tapKey(t, 'explore-compare-undo');
-      expect(rec.calls.last, 'undoCompare:l1');
-      expect(text('1 / 44 对'), findsOneWidget);
-      expect(t.takeException(), isNull);
     });
 
     testWidgets('窄窗生成中、小卡片悬停与进化页签均无布局溢出', (t) async {
@@ -765,6 +781,73 @@ void main() {
       await tapKey(t, 'explore-evo-clear-picked');
       expect(find.byKey(const Key('explore-evo-clear-picked')), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('进化当前代：悬停自定义父本（无候选图）仍显示移除按钮并可移除', (t) async {
+      final now = DateTime(2026, 10, 26);
+      final data = ExploreViewData(
+        now: now,
+        run: ExploreRunView(
+          id: 'custom-parent',
+          name: 'Custom Parent',
+          createdAt: now,
+          candidates: [
+            ExploreCandidate(
+              key: 'c1',
+              roundId: 'r1',
+              number: 1,
+              draws: [
+                ExploreDraw(
+                  title: 'Pool',
+                  color: Colors.pink,
+                  atoms: [ExploreAtom.parse('artist:rurudo')],
+                ),
+              ],
+            ),
+          ],
+          rounds: [
+            ExploreRound(
+              id: 'r1',
+              number: 1,
+              createdAt: now,
+              keys: const ['c1'],
+            ),
+          ],
+          lines: [
+            ExploreLine(
+              id: 'l1',
+              name: 'Line 1',
+              generations: [
+                ExploreGeneration(
+                  number: 1,
+                  parents: [
+                    ExploreParent(
+                      id: 'p1',
+                      candidateKey: 'c1',
+                      atoms: [ExploreAtom.parse('artist:rurudo')],
+                    ),
+                    ExploreParent(
+                      id: 'p-custom',
+                      atoms: [ExploreAtom.parse('artist:custom_only')],
+                    ),
+                  ],
+                  childKeys: const [],
+                  picked: 1,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await pump(t, data: data);
+      await tapKey(t, 'explore-tab-evolution');
+      await hoverOver(t, find.byKey(const Key('explore-parent-p-custom')));
+      expect(
+        find.byKey(const Key('explore-parent-remove-p-custom')),
+        findsOneWidget,
+      );
+      await tapKey(t, 'explore-parent-remove-p-custom');
+      expect(rec.calls.last, 'removeParent:l1:p-custom');
     });
   });
 }

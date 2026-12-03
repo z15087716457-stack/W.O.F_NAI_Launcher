@@ -333,7 +333,6 @@ class ReadmeData {
                       candidateKey: 'c$i',
                       atoms: atoms(i),
                       image: candidates[i - 1].image,
-                      preference: 5 - i.toDouble(),
                     ),
                 ],
                 childKeys: [for (var i = 21; i <= 32; i++) 'c$i'],

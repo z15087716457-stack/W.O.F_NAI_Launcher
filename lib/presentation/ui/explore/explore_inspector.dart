@@ -354,6 +354,26 @@ class _SingleState extends State<_Single> {
                   ),
               ],
             ),
+            if (x.removedAtoms.isNotEmpty) ...[
+              Row(
+                spacing: 5,
+                children: [
+                  Text(
+                    l.explore_removedAtoms,
+                    style: UiText.sans(11, color: c.faint),
+                  ),
+                ],
+              ),
+              Wrap(
+                key: const Key('explore-inspector-removed'),
+                spacing: 5,
+                runSpacing: 5,
+                children: [
+                  for (final atom in x.removedAtoms)
+                    ExploreAtomChip(atom, struck: true),
+                ],
+              ),
+            ],
           ],
         ),
       ];
@@ -372,6 +392,14 @@ class _SingleState extends State<_Single> {
       ];
     }
 
+    final currentLine = scope.data.run?.lines
+        .where((e) => e.id == ctrl.lineId)
+        .firstOrNull;
+    final isCurrentGenChild =
+        ctrl.tab == ExploreTab.evolution &&
+        (currentLine?.current.childKeys.contains(x.key) ?? false);
+    final pickedNext = ctrl.selectedSet.contains(x.key);
+
     final acts = [
       ExploreActTile(
         key: const Key('explore-act-favorite'),
@@ -382,15 +410,24 @@ class _SingleState extends State<_Single> {
         keyLabel: 'F',
         onTap: () => a.onSetFavorite([x.key], !x.favorite),
       ),
-      if (!child)
+      if (isCurrentGenChild)
         ExploreActTile(
-          key: const Key('explore-act-evolution'),
-          glyph: UiGlyphs.evo,
+          key: const Key('explore-act-pick-next'),
+          glyph: UiGlyphs.check,
           color: c.evo,
-          label: l.explore_addToEvolution,
-          keyLabel: 'E',
-          onTap: () => ctrl.startEvolution([x.key]),
+          on: pickedNext,
+          label: pickedNext ? l.explore_pickedNextGen : l.explore_pickNextGen,
+          keyLabel: l.explore_keySpace,
+          onTap: () => ctrl.toggleSelect(x.key),
         ),
+      ExploreActTile(
+        key: const Key('explore-act-evolution'),
+        glyph: UiGlyphs.evo,
+        color: c.evo,
+        label: l.explore_addToEvolution,
+        keyLabel: 'E',
+        onTap: () => ctrl.startEvolution([x.key]),
+      ),
       ExploreActTile(
         key: const Key('explore-act-block'),
         glyph: UiGlyphs.archive,

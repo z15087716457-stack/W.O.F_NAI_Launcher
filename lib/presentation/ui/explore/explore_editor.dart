@@ -155,11 +155,20 @@ class ExploreRandomVariables extends StatelessWidget {
                           l.explore_poolSize(v.poolSize!),
                           style: UiText.sans(12, color: c.muted),
                         ),
-                      if (v.evolution)
-                        Text(
-                          '· ${l.explore_evolutionTarget}',
-                          key: Key('explore-variable-genetic-$i'),
-                          style: UiText.sans(12, color: c.faint),
+                      if (!v.missing &&
+                          (v.evolution ||
+                              scope.actions.onToggleVariableEvolution != null))
+                        _GeneticToggle(
+                          key: Key(
+                            v.evolution
+                                ? 'explore-variable-genetic-$i'
+                                : 'explore-variable-genetic-toggle-$i',
+                          ),
+                          enabled: v.evolution,
+                          onTap: scope.actions.onToggleVariableEvolution == null
+                              ? null
+                              : () =>
+                                    scope.actions.onToggleVariableEvolution!(i),
                         ),
                     ],
                   ),
@@ -167,6 +176,62 @@ class ExploreRandomVariables extends StatelessWidget {
               ),
         ],
       ),
+    );
+  }
+}
+
+/// 随机变量行尾的“遗传目标”快捷开关：开启时显示紫色 DNA 胶囊，未开启时显示轻量 DNA 图标。
+class _GeneticToggle extends StatelessWidget {
+  const _GeneticToggle({super.key, required this.enabled, required this.onTap});
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final tip = enabled ? l.explore_disableTarget : l.explore_enableTarget;
+    if (enabled) {
+      return Tooltip(
+        message: tip,
+        child: UiPressable(
+          onTap: onTap,
+          builder: (context, hover) => Container(
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            decoration: BoxDecoration(
+              color: hover
+                  ? Color.alphaBlend(c.evo.withValues(alpha: .12), c.evoBg)
+                  : c.evoBg,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                UiGlyph(UiGlyphs.evo, size: 12, color: c.evo),
+                Text(
+                  l.explore_evolutionTarget,
+                  style: UiText.sans(
+                    11,
+                    weight: FontWeight.w600,
+                    color: c.evo,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (onTap == null) return const SizedBox.shrink();
+    return UiIconBox(
+      glyph: UiGlyphs.evo,
+      size: 24,
+      glyphSize: 13,
+      tooltip: tip,
+      onTap: onTap,
     );
   }
 }

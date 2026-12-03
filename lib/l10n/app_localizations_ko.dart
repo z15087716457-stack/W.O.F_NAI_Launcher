@@ -11303,14 +11303,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_deleteLine => '진화 라인 삭제';
 
   @override
-  String get explore_compareShort => '비교';
-
-  @override
   String get explore_evoHelp => '사용법';
 
   @override
   String get explore_evoHelpBody =>
-      '1. 마음에 드는 후보를 골라 진화를 시작하면 작가 문자열이 1세대 부모가 됩니다.\n2. 자손은 교차, 변이, 새 작가 주입으로 만들어집니다.\n3. 마음에 드는 자손을 골라 다음 세대를 키웁니다. 둘씩 비교하면 부모 선호도를 조정합니다.';
+      '1. 마음에 드는 후보를 골라 1세대 부모로 진화 라인을 시작합니다.\n2. \'발산 / 균형 / 수렴\'으로 탐색과 마무리를 전환하고, 왼쪽 유전자를 눌러 고정하거나 제외할 수 있습니다.\n3. 남길 자손(유지할 부모 포함)을 체크해 다음 세대를 육성하면 나머지는 자연 도태됩니다.';
 
   @override
   String get explore_select => '여러 개 선택';
@@ -11545,15 +11542,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_backcross => '1세대 역교배';
-
-  @override
-  String get explore_compare => '둘씩 비교해 순위';
-
-  @override
-  String get explore_compareTip => '부모를 둘씩 보고 더 좋은 쪽을 고릅니다. 선호도가 높을수록 자주 선택됩니다';
-
-  @override
   String explore_generateChildren(Object count) {
     return '자손 $count장 생성';
   }
@@ -11569,7 +11557,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_breedHint => '마음에 드는 자손을 골라 다음 세대로';
+  String get explore_breedHint => '남길 자손(또는 왼쪽 부모)을 체크하세요. 나머지는 도태됩니다';
 
   @override
   String explore_breed(Object count, Object next) {
@@ -11577,12 +11565,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => '아직 자손이 없습니다 · \"생성\"으로 첫 배치 만들기';
-
-  @override
-  String explore_parentsByPref(Object count) {
-    return '부모 · 선호도순 · $count';
-  }
+  String get explore_noChildren => '아직 자손이 없습니다 · 모드와 장수를 정한 뒤 생성을 누르세요';
 
   @override
   String get explore_opMutation => '변이';
@@ -11730,11 +11713,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String explore_lineGen(Object line, Object gen) {
-    return '$line · $gen세대';
-  }
-
-  @override
   String explore_evoParents(Object count) {
     return '1세대 부모 · $count';
   }
@@ -11762,9 +11740,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get explore_firstBatch => '첫 자손';
-
-  @override
-  String get explore_atLeast4 => '장 (최소 4)';
 
   @override
   String get explore_createOnly => '만들기만';
@@ -11834,45 +11809,94 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_blockFooter => '저장 후 블록 라이브러리에서 프롬프트로 끌어올 수 있습니다';
 
   @override
-  String get explore_compareTitle => '둘씩 비교 · 부모 순위 정하기';
-
-  @override
-  String get explore_compareNote => '결과는 바로 저장됩니다';
-
-  @override
-  String get explore_compareQuestion => '어느 쪽이 원하는 화풍에 더 가깝나요?';
-
-  @override
-  String explore_comparePairs(Object index, Object total) {
-    return '$index / $total쌍';
-  }
-
-  @override
-  String get explore_leftBetter => '왼쪽이 더 좋음';
-
-  @override
-  String get explore_rightBetter => '오른쪽이 더 좋음';
-
-  @override
-  String get explore_neither => '둘 다 아님';
-
-  @override
-  String get explore_skip => '건너뛰기';
-
-  @override
   String get explore_keySpace => 'Space';
 
   @override
-  String get explore_ranking => '현재 순위 · 실시간';
+  String explore_parentsCount(Object count) {
+    return '현재 세대 부모 · $count';
+  }
 
   @override
-  String get explore_rankingNote => '선호도가 높을수록 다음 세대에서 부모로 자주 선택됩니다.';
+  String explore_genRetained(Object count) {
+    return '이전 부모 $count개 유지';
+  }
 
   @override
-  String get explore_compareDone => '순위 정리 완료';
+  String explore_generateFirstChildren(Object count) {
+    return '자손 $count장 생성';
+  }
 
   @override
-  String get explore_compareDoneBody => '새 선호도가 저장되어 다음 자손 생성에 사용됩니다.';
+  String get explore_modeExplore => '발산';
+
+  @override
+  String get explore_modeExploreTip =>
+      '높은 교차와 교체 주입, 넓은 가중치 변화로 초반 방향을 넓게 탐색합니다';
+
+  @override
+  String get explore_modeBalanced => '균형';
+
+  @override
+  String get explore_modeBalancedTip =>
+      '작가 수를 안정적으로 유지하며 교차·미세조정·소량 교체를 균형 있게 진행합니다';
+
+  @override
+  String get explore_modeRefine => '수렴';
+
+  @override
+  String get explore_modeRefineTip => '신규 주입·삭제 없이 현재 조합의 가중치만 세밀하게 다듬습니다';
+
+  @override
+  String get explore_undoGeneration => '세대 취소';
+
+  @override
+  String get explore_undoGenerationTip => '아직 생성하지 않은 빈 세대를 지우고 이전 세대로 돌아갑니다';
+
+  @override
+  String get explore_retainParentTip => '체크하면 선택한 자손과 함께 다음 세대로 유지합니다';
+
+  @override
+  String get explore_addParentInline => '사용자 지정 부모 추가';
+
+  @override
+  String get explore_genesTitle => '세대 유전자';
+
+  @override
+  String get explore_genesHint => '클릭해 고정 / 제외';
+
+  @override
+  String explore_geneNormalTip(Object count, Object total) {
+    return '부모 $count/$total개에 포함 · 클릭해 필수 고정';
+  }
+
+  @override
+  String get explore_genePinnedTip => '고정됨: 다음 자손에서 항상 유지 · 클릭해 제외로 전환';
+
+  @override
+  String get explore_geneExcludedTip => '제외됨: 자손과 풀에서 제외 · 클릭해 복원';
+
+  @override
+  String get explore_pickNextGen => '다음 세대로 선택';
+
+  @override
+  String get explore_pickedNextGen => '다음 세대에 선택됨';
+
+  @override
+  String get explore_enableTarget => '유전 대상 켜기';
+
+  @override
+  String get explore_disableTarget => '유전 대상 끄기';
+
+  @override
+  String explore_enableTargetQuick(Object name) {
+    return '\'$name\' 유전 켜기';
+  }
+
+  @override
+  String get explore_removedAtoms => '제거됨';
+
+  @override
+  String get explore_genBatchUnit => '장';
 
   @override
   String get gen_cancel => '취소';

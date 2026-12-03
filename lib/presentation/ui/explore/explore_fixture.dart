@@ -114,6 +114,7 @@ abstract final class ExploreFixture {
     int? generation,
     List<String> parentKeys = const [],
     List<ExploreAtom> changed = const [],
+    List<ExploreAtom> removed = const [],
     String? opNote,
     bool inEvolution = false,
     String? error,
@@ -182,6 +183,7 @@ abstract final class ExploreFixture {
       generation: generation,
       parentKeys: parentKeys,
       changedAtoms: changed,
+      removedAtoms: removed,
       opNote: opNote,
       inEvolution: inEvolution,
     );
@@ -270,10 +272,13 @@ abstract final class ExploreFixture {
                 : op == ExploreOp.injection
                 ? [bl.first]
                 : const [],
+            removed: op == ExploreOp.injection && pk.isNotEmpty
+                ? [ExploreAtom.parse(atomRaw('0.7', 'kawacy'))]
+                : const [],
             opNote: switch (op) {
-              ExploreOp.mutation => '替换 1 位画师、调整 1 个权重',
-              ExploreOp.injection => '从池里注入 1 位新画师',
-              ExploreOp.crossover => '两个父本各取一半',
+              ExploreOp.mutation => '微调权重',
+              ExploreOp.injection => '从池中换血替换 1 位画师',
+              ExploreOp.crossover => '共同画师保留、差异基因重组',
             },
           ),
         );
@@ -282,22 +287,21 @@ abstract final class ExploreFixture {
       return keys;
     }
 
-    ExploreParent parent(int index, String id, double pref) {
+    ExploreParent parent(int index, String id) {
       final (name, pk, bl) = _raw[index];
       return ExploreParent(
         id: id,
         candidateKey: basicKey(index + 1),
         image: img(name),
         atoms: [...pk, ...bl],
-        preference: pref,
       );
     }
 
     final g1 = [
-      parent(26, 'p1-1', 1),
-      parent(28, 'p1-2', 1),
-      parent(29, 'p1-3', 1),
-      parent(32, 'p1-4', 1),
+      parent(26, 'p1-1'),
+      parent(28, 'p1-2'),
+      parent(29, 'p1-3'),
+      parent(32, 'p1-4'),
     ];
     final g1Kids = children(
       'l1',
@@ -307,10 +311,10 @@ abstract final class ExploreFixture {
       [for (final p in g1) p.candidateKey!],
     );
     final g2 = [
-      parent(4, 'p2-1', 1.5),
-      parent(6, 'p2-2', 1),
-      parent(8, 'p2-3', 1),
-      parent(26, 'p2-4', 1),
+      parent(4, 'p2-1'),
+      parent(6, 'p2-2'),
+      parent(8, 'p2-3'),
+      parent(26, 'p2-4'),
     ];
     final g2Kids = children(
       'l1',
@@ -320,11 +324,10 @@ abstract final class ExploreFixture {
       [for (final p in g2) p.candidateKey!],
     );
     final g3 = [
-      parent(26, 'p3-1', 3),
-      parent(28, 'p3-2', 2),
-      parent(29, 'p3-3', 1.5),
-      parent(32, 'p3-4', 1),
-      parent(17, 'p3-5', .75),
+      parent(26, 'p3-1'),
+      parent(28, 'p3-2'),
+      parent(29, 'p3-3'),
+      parent(32, 'p3-4'),
     ];
     final g3Kids = running
         ? const <String>[]
@@ -335,7 +338,7 @@ abstract final class ExploreFixture {
             DateTime(2026, 10, 6, 18, 48),
             [for (final p in g3) p.candidateKey!],
           );
-    final cold1 = [parent(30, 'q1-1', 1), parent(37, 'q1-2', 1)];
+    final cold1 = [parent(30, 'q1-1'), parent(37, 'q1-2')];
     final coldKids = children(
       'l2',
       1,
@@ -343,7 +346,7 @@ abstract final class ExploreFixture {
       DateTime(2026, 10, 6, 17, 40),
       [for (final p in cold1) p.candidateKey!],
     );
-    final cold2 = [parent(9, 'q2-1', 1), parent(13, 'q2-2', 1)];
+    final cold2 = [parent(9, 'q2-1'), parent(13, 'q2-2')];
 
     final rounds = [
       ExploreRound(
@@ -405,7 +408,7 @@ abstract final class ExploreFixture {
               childKeys: g2Kids,
               fromGeneration: 1,
               picked: 3,
-              backcross: true,
+              retainedCount: 1,
             ),
             ExploreGeneration(
               number: 3,
@@ -413,7 +416,8 @@ abstract final class ExploreFixture {
               childKeys: g3Kids,
               fromGeneration: 2,
               picked: 3,
-              backcross: true,
+              retainedCount: 1,
+              pinnedGenes: const {'artist:ciloranko'},
             ),
           ],
         ),

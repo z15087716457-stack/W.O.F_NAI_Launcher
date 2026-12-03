@@ -321,11 +321,10 @@ class NaiAgentExploreBinding {
           parents == null ||
           parents.familyId != family.id ||
           parents.parents.isEmpty ||
-          count < parents.parents.length ||
           run.pendingCandidates.isNotEmpty) {
         throw const NaiAgentToolError(
           'invalid_parents',
-          'Use an existing family/parent set and count >= parents.length (up to 999)',
+          'Use an existing family/parent set and count 1..999',
         );
       }
     }

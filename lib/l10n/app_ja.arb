@@ -6482,9 +6482,8 @@
   "explore_deleteGroup": "グループを削除（メンバーは未分類へ）",
   "explore_newLine": "新しい進化ライン",
   "explore_deleteLine": "進化ラインを削除",
-  "explore_compareShort": "比較",
   "explore_evoHelp": "使い方",
-  "explore_evoHelpBody": "1. 気に入った候補を選んで進化を開始すると、その絵師列が第 1 世代の親になります。\n2. 子は交叉・変異・新しい絵師の注入で作られます。\n3. 気に入った子を選んで次の世代を育てます。2 枚比較で親の優先度を調整できます。",
+  "explore_evoHelpBody": "1. 気に入った候補を選んで進化ラインを作成し、第 1 世代の親にします。\n2. 「発散 / 均衡 / 収束」で探索と絞り込みを切り替え、左の遺伝子をクリックして固定・除外できます。\n3. 残したい子（残したい親も含む）をチェックして次世代を育成します。選ばれなかった個体は自然に淘汰されます。",
   "explore_select": "複数選択",
   "explore_selectAll": "すべて選択",
   "explore_selectDone": "完了",
@@ -6631,9 +6630,6 @@
       "picked": {}
     }
   },
-  "explore_backcross": "第 1 世代と戻し交配",
-  "explore_compare": "2 枚比較で並べ替え",
-  "explore_compareTip": "親を 2 枚ずつ見て良い方を選びます。優先度が高いほど選ばれやすくなります",
   "explore_generateChildren": "子を {count} 枚生成",
   "@explore_generateChildren": {
     "placeholders": {
@@ -6652,7 +6648,7 @@
       "count": {}
     }
   },
-  "explore_breedHint": "気に入った子を選んで次の世代へ",
+  "explore_breedHint": "残す子（または左の親）をチェック。それ以外は淘汰されます",
   "explore_breed": "選んだ {count} 枚で第 {next} 世代を育てる",
   "@explore_breed": {
     "placeholders": {
@@ -6660,13 +6656,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "まだ子はありません · 「生成」で最初のバッチを作成",
-  "explore_parentsByPref": "親 · 優先度順 · {count}",
-  "@explore_parentsByPref": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_noChildren": "まだ子がありません · モードと枚数を選んで「生成」をクリック",
   "explore_opMutation": "変異",
   "explore_opCrossover": "交叉",
   "explore_opInjection": "注入",
@@ -6776,13 +6766,6 @@
       "number": {}
     }
   },
-  "explore_lineGen": "{line} · 第 {gen} 世代",
-  "@explore_lineGen": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
   "explore_evoParents": "第 1 世代の親 · {count}",
   "@explore_evoParents": {
     "placeholders": {
@@ -6801,7 +6784,6 @@
   "explore_targetAfter": "の抽選結果を結合して親のプロンプトにします",
   "explore_noTarget": "遺伝対象がありません。順番またはランダムブロックで遺伝を有効にしてください。",
   "explore_firstBatch": "最初の子",
-  "explore_atLeast4": "枚（4 枚以上）",
   "explore_createOnly": "作成のみ",
   "explore_joinOnly": "追加のみ",
   "explore_createGenerate": "作成して {count} 枚生成",
@@ -6848,25 +6830,58 @@
   "explore_blockFolder": "保存先",
   "explore_blockRoot": "ブロックライブラリ（ルート）",
   "explore_blockFooter": "保存後、ブロックライブラリからプロンプトにドラッグできます",
-  "explore_compareTitle": "2 枚比較 · 親を並べ替え",
-  "explore_compareNote": "結果はその都度保存されます",
-  "explore_compareQuestion": "どちらが求める画風に近いですか？",
-  "explore_comparePairs": "{index} / {total} 組",
-  "@explore_comparePairs": {
+  "explore_keySpace": "Space",
+  "explore_parentsCount": "この世代の親 · {count}",
+  "@explore_parentsCount": {
     "placeholders": {
-      "index": {},
+      "count": {}
+    }
+  },
+  "explore_genRetained": "前世代の親 {count} 件を保持",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "{count} 枚の子を生成",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "発散",
+  "explore_modeExploreTip": "高い交叉・入れ替え注入と大きめの重み変化で方向性を広く探ります",
+  "explore_modeBalanced": "均衡",
+  "explore_modeBalancedTip": "作家数を安定させたまま交叉・重み調整・少量の入れ替えを行います",
+  "explore_modeRefine": "収束",
+  "explore_modeRefineTip": "新規注入・削除を行わず、現在の構成のまま重みだけを細かく詰めます",
+  "explore_undoGeneration": "この世代を取消",
+  "explore_undoGenerationTip": "未生成の空世代を削除して前の世代に戻ります",
+  "explore_retainParentTip": "チェックすると選択した子と一緒に次世代へ残します",
+  "explore_addParentInline": "カスタム親を追加",
+  "explore_genesTitle": "この世代の遺伝子",
+  "explore_genesHint": "クリックで固定 / 除外",
+  "explore_geneNormalTip": "親 {count}/{total} 件に出現 · クリックで必須固定",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
       "total": {}
     }
   },
-  "explore_leftBetter": "左が良い",
-  "explore_rightBetter": "右が良い",
-  "explore_neither": "どちらも違う",
-  "explore_skip": "スキップ",
-  "explore_keySpace": "Space",
-  "explore_ranking": "現在の順位 · リアルタイム",
-  "explore_rankingNote": "優先度が高いほど、次の世代で親に選ばれやすくなります。",
-  "explore_compareDone": "並べ替え完了",
-  "explore_compareDoneBody": "新しい優先度は保存され、次の子の生成に使われます。",
+  "explore_genePinnedTip": "固定中：次の子で必ず保持（削除・置換されません）· クリックで除外へ",
+  "explore_geneExcludedTip": "除外中：子から外しプールからも引きません · クリックで解除",
+  "explore_pickNextGen": "次世代に選ぶ",
+  "explore_pickedNextGen": "次世代に選択済み",
+  "explore_enableTarget": "遺伝ターゲットを有効化",
+  "explore_disableTarget": "遺伝ターゲットを無効化",
+  "explore_enableTargetQuick": "「{name}」の遺伝を有効化",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "除外",
+  "explore_genBatchUnit": "枚",
   "gen_cancel": "キャンセル",
   "gen_close": "閉じる",
   "gen_done": "完了",

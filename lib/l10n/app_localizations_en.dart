@@ -11614,14 +11614,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explore_deleteLine => 'Delete line';
 
   @override
-  String get explore_compareShort => 'Compare';
-
-  @override
   String get explore_evoHelp => 'How it works';
 
   @override
   String get explore_evoHelpBody =>
-      '1. Pick candidates you like and start evolution — their artist strings become generation 1.\n2. Offspring come from crossover, mutation and injecting new artists.\n3. Tick the offspring you like to breed the next generation; pairwise comparison tunes parent preference.';
+      '1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.';
 
   @override
   String get explore_select => 'Select';
@@ -11861,16 +11858,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get explore_backcross => 'G1 backcross';
-
-  @override
-  String get explore_compare => 'Rank by comparing';
-
-  @override
-  String get explore_compareTip =>
-      'See two parents at a time and pick the better one; higher preference means picked more often';
-
-  @override
   String explore_generateChildren(Object count) {
     return 'Generate $count offspring';
   }
@@ -11887,7 +11874,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explore_breedHint =>
-      'Tick offspring you like to breed the next generation';
+      'Check children (or left parents) to keep; the rest are eliminated';
 
   @override
   String explore_breed(Object count, Object next) {
@@ -11896,12 +11883,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explore_noChildren =>
-      'No offspring yet · press Generate for the first batch';
-
-  @override
-  String explore_parentsByPref(Object count) {
-    return 'Parents by preference · $count';
-  }
+      'No children yet · Choose a mode and count, then click Generate';
 
   @override
   String get explore_opMutation => 'Mutation';
@@ -12053,11 +12035,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String explore_lineGen(Object line, Object gen) {
-    return '$line · G$gen';
-  }
-
-  @override
   String explore_evoParents(Object count) {
     return 'Generation 1 parents · $count';
   }
@@ -12087,9 +12064,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explore_firstBatch => 'First batch';
-
-  @override
-  String get explore_atLeast4 => 'images (at least 4)';
 
   @override
   String get explore_createOnly => 'Create only';
@@ -12161,48 +12135,99 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag it into the prompt from the block library afterwards';
 
   @override
-  String get explore_compareTitle => 'Pairwise · rank the parents';
-
-  @override
-  String get explore_compareNote => 'Saved as you go — close any time';
-
-  @override
-  String get explore_compareQuestion =>
-      'Which is closer to the style you want?';
-
-  @override
-  String explore_comparePairs(Object index, Object total) {
-    return 'Pair $index / $total';
-  }
-
-  @override
-  String get explore_leftBetter => 'Left is better';
-
-  @override
-  String get explore_rightBetter => 'Right is better';
-
-  @override
-  String get explore_neither => 'Neither';
-
-  @override
-  String get explore_skip => 'Skip';
-
-  @override
   String get explore_keySpace => 'Space';
 
   @override
-  String get explore_ranking => 'Live ranking';
+  String explore_parentsCount(Object count) {
+    return 'Parents · $count';
+  }
 
   @override
-  String get explore_rankingNote =>
-      'Higher preference means picked more often as a parent when breeding.';
+  String explore_genRetained(Object count) {
+    return 'kept $count parent(s)';
+  }
 
   @override
-  String get explore_compareDone => 'All ranked';
+  String explore_generateFirstChildren(Object count) {
+    return 'Generate $count children';
+  }
 
   @override
-  String get explore_compareDoneBody =>
-      'New preferences are saved and used for the next offspring.';
+  String get explore_modeExplore => 'Explore';
+
+  @override
+  String get explore_modeExploreTip =>
+      'High crossover & pool swap-in with wider weight shifts — best for early discovery';
+
+  @override
+  String get explore_modeBalanced => 'Balanced';
+
+  @override
+  String get explore_modeBalancedTip =>
+      'Keeps artist count steady while balancing crossover, tuning, and light swap-ins';
+
+  @override
+  String get explore_modeRefine => 'Refine';
+
+  @override
+  String get explore_modeRefineTip =>
+      'No new artists or deletions — fine-tunes weights only to lock in your style';
+
+  @override
+  String get explore_undoGeneration => 'Undo gen';
+
+  @override
+  String get explore_undoGenerationTip =>
+      'Remove this empty generation and return to the previous one';
+
+  @override
+  String get explore_retainParentTip =>
+      'Check to carry this parent along into the next generation';
+
+  @override
+  String get explore_addParentInline => 'Add custom parent';
+
+  @override
+  String get explore_genesTitle => 'Genes';
+
+  @override
+  String get explore_genesHint => 'Click to pin / exclude';
+
+  @override
+  String explore_geneNormalTip(Object count, Object total) {
+    return 'In $count/$total parents · Click to pin (always keep)';
+  }
+
+  @override
+  String get explore_genePinnedTip =>
+      'Pinned: always kept in next children · Click to exclude instead';
+
+  @override
+  String get explore_geneExcludedTip =>
+      'Excluded: dropped from children and pool · Click to restore';
+
+  @override
+  String get explore_pickNextGen => 'Pick for next gen';
+
+  @override
+  String get explore_pickedNextGen => 'Picked for next gen';
+
+  @override
+  String get explore_enableTarget => 'Enable genetic target';
+
+  @override
+  String get explore_disableTarget => 'Disable genetic target';
+
+  @override
+  String explore_enableTargetQuick(Object name) {
+    return 'Enable $name';
+  }
+
+  @override
+  String get explore_removedAtoms => 'Removed';
+
+  @override
+  String get explore_genBatchUnit => 'images';
 
   @override
   String get gen_cancel => 'Cancel';

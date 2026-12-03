@@ -9,6 +9,7 @@ import '../../widgets/common/studio_icons.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
+import '../kit/ui_inputs.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
@@ -18,8 +19,9 @@ import 'explore_page.dart';
 import 'explore_parts.dart';
 import 'explore_wall.dart';
 
-/// 进化页签：当前进化线按代从新到旧排。当前代展开（父本按偏好排 │ 子代可勾选培育下一代），
-/// 历史代折叠成一行（点开只读）。
+/// 进化页签：当前进化线按代从新到旧排。
+/// 当前代展开（左栏：本代父本可勾选留种/删除/加自定义 + 本代基因锁定/排除 │
+/// 右栏：子代网格勾选培育下一代，未勾选自然淘汰），历史代折叠成一行（点开只读）。
 class ExploreEvolutionBody extends StatefulWidget {
   const ExploreEvolutionBody({super.key});
 
@@ -117,12 +119,12 @@ String _summary(BuildContext context, ExploreGeneration g) {
   final l = context.l10n;
   final kids = g.childKeys.length;
   if (g.fromGeneration == null) {
-    return l.explore_genFirst(g.picked, kids);
+    return l.explore_genFirst(g.picked > 0 ? g.picked : g.parents.length, kids);
   }
   return [
     l.explore_genFrom(g.parents.length, kids, g.fromGeneration!, g.picked),
-    if (g.backcross) l.explore_backcross,
-  ].join(' + ');
+    if (g.retainedCount > 0) l.explore_genRetained(g.retainedCount),
+  ].join(' · ');
 }
 
 /// 代卡外框（原型 `.gen`）：圆角 12、描边、抬起底，内容按圆角裁。
@@ -153,6 +155,72 @@ class _GenFrame extends StatelessWidget {
   }
 }
 
+/// 进化节奏三段切换（发散 / 均衡 / 收口）。
+class _ModeSeg extends StatelessWidget {
+  const _ModeSeg({required this.value, required this.onChanged});
+  final ExploreEvolutionMode value;
+  final ValueChanged<ExploreEvolutionMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final enabled = onChanged != null;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
+        children: [
+          for (final mode in ExploreEvolutionMode.values)
+            Tooltip(
+              message: ExploreFormat.modeTip(l, mode),
+              child: UiPressable(
+                key: Key('explore-mode-${mode.name}'),
+                onTap: !enabled || mode == value ? null : () => onChanged!(mode),
+                builder: (context, hover) {
+                  final on = mode == value;
+                  return Container(
+                    height: 26,
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: on ? (c.dark ? c.hover : c.raised) : null,
+                      borderRadius: BorderRadius.circular(5),
+                      boxShadow: on && !c.dark
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x14000000),
+                                blurRadius: 2,
+                                offset: Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      ExploreFormat.modeLabel(l, mode),
+                      style: UiText.sans(
+                        12,
+                        weight: on ? FontWeight.w600 : FontWeight.w500,
+                        color: !enabled
+                            ? c.faint
+                            : (on ? c.evo : (hover ? c.ink : c.muted)),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CurrentGen extends StatefulWidget {
   const _CurrentGen({super.key, required this.line, required this.gen});
   final ExploreLine line;
@@ -164,6 +232,7 @@ class _CurrentGen extends StatefulWidget {
 
 class _CurrentGenState extends State<_CurrentGen> {
   var _count = 8;
+  var _mode = ExploreEvolutionMode.balanced;
 
   bool _isBusy(ExploreScope scope, ExploreLine line) {
     final p = scope.data.run?.progress;
@@ -193,27 +262,47 @@ class _CurrentGenState extends State<_CurrentGen> {
     final g = widget.gen;
     final line = widget.line;
     final busy = _isBusy(scope, line);
-    final minCount = math.max(1, g.parents.length).clamp(1, 32);
-    final count = _count.clamp(minCount, 32);
-    final picked = [
+    final count = _count.clamp(1, 32);
+    final pickedKids = [
       for (final k in ctrl.selected)
         if (g.childKeys.contains(k)) k,
     ];
-    final stacked = width < 660;
+    final retainedParents = [
+      for (final p in g.parents)
+        if (ctrl.retainedParentIds.contains(p.id)) p.id,
+    ];
+    final totalBreed = pickedKids.length + retainedParents.length;
+    final stacked = width < 720;
+    final canUndoGen =
+        g.number > 1 &&
+        g.childKeys.isEmpty &&
+        !busy &&
+        a.onUndoGeneration != null;
+    final headerStacked = width < (canUndoGen ? 860 : 760);
+
+    final genLabel = g.childKeys.isEmpty
+        ? l.explore_generateFirstChildren(count)
+        : l.explore_generateChildren(count);
 
     final actionWidgets = <Widget>[
-      UiBtn(
-        key: const Key('explore-compare'),
-        tooltip: l.explore_compareTip,
-        onTap: g.parents.length < 2 ? null : () => ctrl.compare(line.id),
-        children: [
-          const UiGlyph(UiGlyphs.sort, size: 14),
-          Text(l.explore_compare),
-        ],
+      if (canUndoGen)
+        UiBtn(
+          key: const Key('explore-undo-gen'),
+          tone: UiBtnTone.ghost,
+          tooltip: l.explore_undoGenerationTip,
+          onTap: () => a.onUndoGeneration!(line.id),
+          children: [
+            const UiGlyph(UiGlyphs.undo, size: 13),
+            Text(l.explore_undoGeneration),
+          ],
+        ),
+      _ModeSeg(
+        value: _mode,
+        onChanged: busy ? null : (m) => setState(() => _mode = m),
       ),
       ExploreStepper(
         value: count,
-        min: minCount,
+        min: 1,
         max: 32,
         height: 30,
         bordered: true,
@@ -223,10 +312,10 @@ class _CurrentGenState extends State<_CurrentGen> {
       UiBtn(
         key: const Key('explore-generate-children'),
         tone: UiBtnTone.evo,
-        onTap: busy ? null : () => a.onGenerateChildren(line.id, count),
+        onTap: busy ? null : () => a.onGenerateChildren(line.id, count, _mode),
         children: [
           UiGlyph(UiGlyphs.play, size: 12, filled: true, color: c.onEvo),
-          Text(l.explore_generateChildren(count)),
+          Text(genLabel),
         ],
       ),
     ];
@@ -236,7 +325,7 @@ class _CurrentGenState extends State<_CurrentGen> {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
       ),
-      child: stacked
+      child: headerStacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
@@ -273,7 +362,7 @@ class _CurrentGenState extends State<_CurrentGen> {
               ],
             )
           : Row(
-              spacing: 10,
+              spacing: 8,
               children: [
                 ExploreGenTag(l.explore_gen(g.number)),
                 Text(
@@ -297,6 +386,23 @@ class _CurrentGenState extends State<_CurrentGen> {
             ),
     );
 
+    final leftColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Parents(
+          lineId: line.id,
+          gen: g,
+          editable: !busy,
+          selectable: g.childKeys.isNotEmpty && !busy,
+        ),
+        _GenePool(
+          lineId: line.id,
+          gen: g,
+          editable: !busy && a.onSetGeneState != null,
+        ),
+      ],
+    );
+
     final kidsSection = Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Column(
@@ -307,10 +413,10 @@ class _CurrentGenState extends State<_CurrentGen> {
             spacing: 8,
             children: [
               ExploreSect(l.explore_children(g.childKeys.length)),
-              const Spacer(),
-              if (picked.isNotEmpty) ...[
+              if (totalBreed > 0) ...[
+                const Spacer(),
                 Text(
-                  l.explore_pickedN(picked.length),
+                  l.explore_pickedN(totalBreed),
                   style: UiText.sans(12, color: c.muted),
                 ),
                 UiIconBox(
@@ -319,30 +425,37 @@ class _CurrentGenState extends State<_CurrentGen> {
                   size: 22,
                   glyphSize: 12,
                   tooltip: l.explore_selectExit,
-                  onTap: () => ctrl.setSelecting(false),
+                  onTap: () {
+                    ctrl.setSelecting(false);
+                    ctrl.clearRetainedParents();
+                  },
                 ),
               ] else if (g.childKeys.isNotEmpty)
-                Flexible(
+                Expanded(
                   child: Text(
                     l.explore_breedHint,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
                     style: UiText.sans(12, color: c.faint),
                   ),
-                ),
+                )
+              else
+                const Spacer(),
               UiBtn(
                 key: const Key('explore-breed'),
                 tone: UiBtnTone.evo,
                 size: UiBtnSize.small,
-                onTap: picked.isEmpty || busy
+                onTap: totalBreed == 0 || busy
                     ? null
                     : () {
-                        a.onBreed(line.id, picked);
+                        a.onBreed(line.id, pickedKids, retainedParents);
                         ctrl.setSelecting(false);
+                        ctrl.clearRetainedParents();
                       },
                 children: [
                   UiGlyph(UiGlyphs.branch, size: 13, color: c.onEvo),
-                  Text(l.explore_breed(picked.length, g.number + 1)),
+                  Text(l.explore_breed(totalBreed, g.number + 1)),
                 ],
               ),
             ],
@@ -350,14 +463,38 @@ class _CurrentGenState extends State<_CurrentGen> {
           if (g.childKeys.isEmpty)
             Container(
               height: 160,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: c.panel,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(
-                l.explore_noChildren,
-                style: UiText.sans(12.5, color: c.muted),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  Text(
+                    l.explore_noChildren,
+                    textAlign: TextAlign.center,
+                    style: UiText.sans(12.5, color: c.muted),
+                  ),
+                  UiBtn(
+                    key: const Key('explore-generate-children-empty'),
+                    tone: UiBtnTone.evo,
+                    onTap: busy
+                        ? null
+                        : () => a.onGenerateChildren(line.id, count, _mode),
+                    children: [
+                      UiGlyph(
+                        UiGlyphs.play,
+                        size: 12,
+                        filled: true,
+                        color: c.onEvo,
+                      ),
+                      Text(genLabel),
+                    ],
+                  ),
+                ],
               ),
             )
           else
@@ -379,7 +516,7 @@ class _CurrentGenState extends State<_CurrentGen> {
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.line)),
             ),
-            child: _Parents(gen: g),
+            child: leftColumn,
           ),
           kidsSection,
         ] else
@@ -392,7 +529,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                     width: 270,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-                      child: _Parents(gen: g),
+                      child: leftColumn,
                     ),
                   ),
                   const SizedBox(width: 1),
@@ -413,92 +550,459 @@ class _CurrentGenState extends State<_CurrentGen> {
   }
 }
 
-/// 父本列表（原型 `.pp`）：按偏好从高到低；缩略图 36 × 52、画师串、偏好条 + 权重。点一行看来源候选。
-class _Parents extends StatelessWidget {
-  const _Parents({required this.gen});
+/// 本代父本列表：缩略图 36 × 52 + 画师串；
+/// 当前代支持勾选留种到下一代、悬停移除单个父本、原地加自定义父本。
+class _Parents extends StatefulWidget {
+  const _Parents({
+    required this.gen,
+    this.lineId,
+    this.editable = false,
+    this.selectable = false,
+  });
   final ExploreGeneration gen;
+  final String? lineId;
+  final bool editable;
+  final bool selectable;
+
+  @override
+  State<_Parents> createState() => _ParentsState();
+}
+
+class _ParentsState extends State<_Parents> {
+  var _adding = false;
+  var _draft = '';
+
+  void _commit(ExploreActions a, [String? raw]) {
+    final text = (raw ?? _draft).trim();
+    setState(() {
+      _adding = false;
+      _draft = '';
+    });
+    if (text.isNotEmpty && widget.lineId != null) {
+      a.onAddCustomParent?.call(widget.lineId!, text);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
-    final ctrl = ExploreScope.of(context).controller;
-    final parents = [...gen.parents]
-      ..sort((a, b) => b.preference.compareTo(a.preference));
-    final top = parents.map((p) => p.preference).fold(0.0, math.max);
+    final scope = ExploreScope.of(context);
+    final ctrl = scope.controller;
+    final a = scope.actions;
+    final parents = widget.gen.parents;
+    final canRemove =
+        widget.editable &&
+        widget.lineId != null &&
+        parents.length > 1 &&
+        a.onRemoveParent != null;
+    final canAdd =
+        widget.editable &&
+        widget.lineId != null &&
+        a.onAddCustomParent != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-          child: ExploreSect(l.explore_parentsByPref(parents.length)),
+          child: ExploreSect(l.explore_parentsCount(parents.length)),
         ),
         for (final p in parents)
-          UiPressable(
+          _ParentRow(
             key: Key('explore-parent-${p.id}'),
-            onTap: p.candidateKey == null
+            parent: p,
+            retained: widget.selectable && ctrl.retainedParentIds.contains(p.id),
+            selectable: widget.selectable,
+            canRemove: canRemove,
+            onFocus: p.candidateKey == null
                 ? null
                 : () => ctrl.focus(p.candidateKey!),
-            builder: (context, hover) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              decoration: BoxDecoration(
-                color: hover && p.candidateKey != null ? c.hover : null,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                spacing: 9,
-                children: [
-                  SizedBox(
-                    width: 36,
-                    height: 52,
-                    child: p.image == null
-                        ? Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: c.control,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: UiGlyph(
-                              UiGlyphs.pencil,
-                              size: 14,
-                              color: c.faint,
-                            ),
-                          )
-                        : ExploreImage(
-                            p.image,
-                            radius: 5,
-                            cacheWidth: 96,
-                            cacheHeight: 128,
-                          ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 6,
-                      children: [
-                        ExploreArtistsText(p.atoms, maxLines: 2, size: 12),
-                        Row(
-                          spacing: 6,
-                          children: [
-                            Expanded(
-                              child: ExplorePrefBar(
-                                top <= 0 ? 0 : p.preference / top,
-                              ),
-                            ),
-                            Text(
-                              ExploreFormat.pref(p.preference),
-                              style: UiText.mono(11, color: c.muted),
-                            ),
-                          ],
+            onToggleRetain: () => ctrl.toggleRetainParent(p.id),
+            onRemove: () {
+              if (ctrl.retainedParentIds.contains(p.id)) {
+                ctrl.toggleRetainParent(p.id);
+              }
+              a.onRemoveParent!(widget.lineId!, p.id);
+            },
+          ),
+        if (canAdd)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
+            child: _adding
+                ? Row(
+                    spacing: 4,
+                    children: [
+                      Expanded(
+                        child: UiTextInput(
+                          key: const Key('explore-add-parent-input'),
+                          value: _draft,
+                          autofocus: true,
+                          height: 30,
+                          hint: l.explore_customHint,
+                          style: UiText.mono(11.5, color: c.ink),
+                          onChanged: (v) => setState(() => _draft = v),
+                          onSubmitted: (v) {
+                            if (!_adding) return;
+                            _commit(a, v);
+                          },
                         ),
-                      ],
+                      ),
+                      UiIconBox(
+                        key: const Key('explore-add-parent-confirm'),
+                        glyph: UiGlyphs.check,
+                        size: 26,
+                        glyphSize: 13,
+                        color: _draft.trim().isNotEmpty ? c.evo : c.faint,
+                        tooltip: l.explore_done,
+                        onTap: _draft.trim().isNotEmpty
+                            ? () => _commit(a)
+                            : null,
+                      ),
+                      UiIconBox(
+                        key: const Key('explore-add-parent-cancel'),
+                        glyph: UiGlyphs.close,
+                        size: 26,
+                        glyphSize: 13,
+                        tooltip: l.explore_cancel,
+                        onTap: () => setState(() {
+                          _adding = false;
+                          _draft = '';
+                        }),
+                      ),
+                    ],
+                  )
+                : UiPressable(
+                    key: const Key('explore-add-parent-inline'),
+                    onTap: () => setState(() => _adding = true),
+                    builder: (context, hover) => Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: hover ? c.hover : null,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        spacing: 5,
+                        children: [
+                          UiGlyph(UiGlyphs.plus, size: 12, color: c.muted),
+                          Text(
+                            l.explore_addParentInline,
+                            style: UiText.sans(11.5, color: c.muted),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
-              ),
-            ),
           ),
       ],
+    );
+  }
+}
+
+/// 单个父本行：独立追踪鼠标悬停，确保自定义父本（无候选图可点聚焦）悬停也能显示移除按钮。
+class _ParentRow extends StatefulWidget {
+  const _ParentRow({
+    super.key,
+    required this.parent,
+    required this.retained,
+    required this.selectable,
+    required this.canRemove,
+    required this.onFocus,
+    required this.onToggleRetain,
+    required this.onRemove,
+  });
+
+  final ExploreParent parent;
+  final bool retained;
+  final bool selectable;
+  final bool canRemove;
+  final VoidCallback? onFocus;
+  final VoidCallback onToggleRetain;
+  final VoidCallback onRemove;
+
+  @override
+  State<_ParentRow> createState() => _ParentRowState();
+}
+
+class _ParentRowState extends State<_ParentRow> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final p = widget.parent;
+    return MouseRegion(
+      cursor: widget.onFocus != null
+          ? SystemMouseCursors.click
+          : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onFocus,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: widget.retained
+                ? c.evoBg
+                : (_hover && (widget.onFocus != null || widget.canRemove)
+                      ? c.hover
+                      : null),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              if (widget.selectable)
+                Tooltip(
+                  message: l.explore_retainParentTip,
+                  child: _KidCheck(
+                    key: Key('explore-parent-retain-${p.id}'),
+                    on: widget.retained,
+                    onSurface: true,
+                    onTap: widget.onToggleRetain,
+                  ),
+                ),
+              SizedBox(
+                width: 34,
+                height: 48,
+                child: p.image == null
+                    ? Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.control,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: UiGlyph(
+                          UiGlyphs.pencil,
+                          size: 13,
+                          color: c.faint,
+                        ),
+                      )
+                    : ExploreImage(
+                        p.image,
+                        radius: 5,
+                        cacheWidth: 96,
+                        cacheHeight: 128,
+                      ),
+              ),
+              Expanded(
+                child: ExploreArtistsText(p.atoms, maxLines: 2, size: 12),
+              ),
+              if (widget.canRemove && _hover)
+                UiIconBox(
+                  key: Key('explore-parent-remove-${p.id}'),
+                  glyph: UiGlyphs.close,
+                  size: 22,
+                  glyphSize: 12,
+                  tooltip: l.explore_remove,
+                  onTap: widget.onRemove,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 本代基因统计与锁排面板：一眼看清基因收敛频次，点击切换 普通 → 锁定🔒 → 排除🚫。
+class _GenePool extends StatelessWidget {
+  const _GenePool({
+    required this.lineId,
+    required this.gen,
+    required this.editable,
+  });
+  final String lineId;
+  final ExploreGeneration gen;
+  final bool editable;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final a = ExploreScope.of(context).actions;
+    final total = gen.parents.length;
+    final counts = <String, int>{};
+    final labels = <String, String>{};
+    final order = <String>[];
+    for (final parent in gen.parents) {
+      final seenInParent = <String>{};
+      for (final atom in parent.atoms) {
+        final key = atom.geneKey;
+        if (key.isEmpty) continue;
+        labels.putIfAbsent(key, () => atom.text);
+        if (seenInParent.add(key)) {
+          if (!counts.containsKey(key)) order.add(key);
+          counts[key] = (counts[key] ?? 0) + 1;
+        }
+      }
+    }
+    for (final key in gen.excludedGenes) {
+      if (key.isEmpty) continue;
+      if (!counts.containsKey(key)) {
+        counts[key] = 0;
+        labels[key] = ExploreAtom.parse(key).text;
+        order.add(key);
+      }
+    }
+    if (order.isEmpty) return const SizedBox.shrink();
+
+    ExploreGeneState stateOf(String key) {
+      if (gen.pinnedGenes.contains(key)) return ExploreGeneState.pinned;
+      if (gen.excludedGenes.contains(key)) return ExploreGeneState.excluded;
+      return ExploreGeneState.normal;
+    }
+
+    ExploreGeneState nextState(ExploreGeneState cur) => switch (cur) {
+      ExploreGeneState.normal => ExploreGeneState.pinned,
+      ExploreGeneState.pinned => ExploreGeneState.excluded,
+      ExploreGeneState.excluded => ExploreGeneState.normal,
+    };
+
+    final sorted = [...order]
+      ..sort((x, y) {
+        int rank(ExploreGeneState s) => switch (s) {
+          ExploreGeneState.pinned => 0,
+          ExploreGeneState.normal => 1,
+          ExploreGeneState.excluded => 2,
+        };
+        final r = rank(stateOf(x)).compareTo(rank(stateOf(y)));
+        if (r != 0) return r;
+        final cnt = (counts[y] ?? 0).compareTo(counts[x] ?? 0);
+        if (cnt != 0) return cnt;
+        return order.indexOf(x).compareTo(order.indexOf(y));
+      });
+
+    return Container(
+      key: const Key('explore-gene-pool'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 2),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          ExploreSect(
+            l.explore_genesTitle,
+            trailing: Text(
+              l.explore_genesHint,
+              style: UiText.sans(10.5, color: c.faint),
+            ),
+          ),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (final key in sorted)
+                (() {
+                  final st = stateOf(key);
+                  final count = counts[key] ?? 0;
+                  final converged =
+                      st == ExploreGeneState.normal &&
+                      total >= 2 &&
+                      count == total;
+                  final tip = switch (st) {
+                    ExploreGeneState.pinned => l.explore_genePinnedTip,
+                    ExploreGeneState.excluded => l.explore_geneExcludedTip,
+                    ExploreGeneState.normal =>
+                      l.explore_geneNormalTip(count, total),
+                  };
+                  final bg = switch (st) {
+                    ExploreGeneState.pinned => c.evoBg,
+                    ExploreGeneState.excluded => c.error.withValues(alpha: .08),
+                    ExploreGeneState.normal =>
+                      converged ? c.evoBg.withValues(alpha: .55) : c.control,
+                  };
+                  final borderColor = switch (st) {
+                    ExploreGeneState.pinned => c.evo.withValues(alpha: .5),
+                    ExploreGeneState.excluded => c.error.withValues(alpha: .35),
+                    ExploreGeneState.normal =>
+                      converged ? c.evo.withValues(alpha: .25) : null,
+                  };
+                  final ink = switch (st) {
+                    ExploreGeneState.pinned => c.evo,
+                    ExploreGeneState.excluded => c.error.withValues(alpha: .8),
+                    ExploreGeneState.normal => converged ? c.evo : c.ink,
+                  };
+                  return Tooltip(
+                    message: tip,
+                    child: UiPressable(
+                      key: Key('explore-gene-$key'),
+                      onTap: !editable
+                          ? null
+                          : () => a.onSetGeneState!(lineId, key, nextState(st)),
+                      builder: (context, hover) => Container(
+                        height: 22,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: hover && editable
+                              ? Color.alphaBlend(
+                                  c.ink.withValues(alpha: .06),
+                                  bg,
+                                )
+                              : bg,
+                          border: borderColor == null
+                              ? null
+                              : Border.all(color: borderColor),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            if (st == ExploreGeneState.pinned)
+                              UiGlyph(UiGlyphs.lock, size: 10.5, color: ink)
+                            else if (st == ExploreGeneState.excluded)
+                              UiGlyph(UiGlyphs.ban, size: 10.5, color: ink),
+                            Flexible(
+                              child: Text(
+                                labels[key] ?? key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    UiText.sans(
+                                      11,
+                                      weight: st == ExploreGeneState.pinned ||
+                                              converged
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: ink,
+                                      height: 1.1,
+                                    ).copyWith(
+                                      decoration:
+                                          st == ExploreGeneState.excluded
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      decorationColor: ink,
+                                    ),
+                              ),
+                            ),
+                            if (total >= 2 && count > 0)
+                              Text(
+                                '$count/$total',
+                                style: UiText.mono(
+                                  10,
+                                  color: st == ExploreGeneState.pinned
+                                      ? c.evo.withValues(alpha: .85)
+                                      : c.faint,
+                                  height: 1.1,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                })(),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -693,11 +1197,18 @@ class _KidState extends State<_Kid> with ExploreQuickOpen {
   }
 }
 
-/// 子代勾选（20 圆，勾上紫色）。
+/// 子代 / 父本留种勾选（20 圆，勾上紫色）。
+/// [onSurface] 用于普通卡片底色（如父本行），浅色模式下用描边空心圆而非白边灰底。
 class _KidCheck extends StatelessWidget {
-  const _KidCheck({super.key, required this.on, required this.onTap});
+  const _KidCheck({
+    super.key,
+    required this.on,
+    required this.onTap,
+    this.onSurface = false,
+  });
   final bool on;
   final VoidCallback onTap;
+  final bool onSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -709,9 +1220,20 @@ class _KidCheck extends StatelessWidget {
         height: 20,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? c.evo : Colors.black.withValues(alpha: hover ? .4 : .25),
+          color: on
+              ? c.evo
+              : onSurface
+              ? (hover ? c.hover : Colors.transparent)
+              : Colors.black.withValues(alpha: hover ? .4 : .25),
           shape: BoxShape.circle,
-          border: Border.all(color: on ? c.evo : Colors.white, width: 2),
+          border: Border.all(
+            color: on
+                ? c.evo
+                : onSurface
+                ? (hover ? c.evo : c.strong)
+                : Colors.white,
+            width: onSurface && !on ? 1.5 : 2,
+          ),
         ),
         child: on
             ? UiGlyph(UiGlyphs.check, size: 11, strokeWidth: 3, color: c.onEvo)
@@ -750,7 +1272,7 @@ class _OldGenState extends State<_OldGen> {
     final c = context.ui;
     final l = context.l10n;
     final g = widget.gen;
-    final stacked = width < 660;
+    final stacked = width < 720;
     final kidsBody = Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Column(

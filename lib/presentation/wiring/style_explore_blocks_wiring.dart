@@ -124,3 +124,27 @@ Future<void> openStyleExploreVariable(
     ),
   );
 }
+
+/// 快捷切换探索页主提示词中第 [index] 个随机变量的「遗传目标」开关。
+Future<void> toggleStyleExploreVariableEvolution(
+  BuildContext context,
+  WidgetRef ref,
+  int index,
+) async {
+  final doc = ref.read(pillWorkspaceProvider(PillScopes.main)).document;
+  final instances = styleExploreVariableInstances(doc);
+  if (index < 0 || index >= instances.length) return;
+  final marker = instances[index].key;
+  final write = ref
+      .read(styleExploreBackendProvider)
+      .captureDraft(
+        alive: () =>
+            context.mounted &&
+            ref.read(pillWorkspaceProvider(PillScopes.main)).document == doc,
+      );
+  await write(() {
+    ref
+        .read(pillWorkspaceProvider(PillScopes.main).notifier)
+        .toggleEvolution(marker);
+  });
+}

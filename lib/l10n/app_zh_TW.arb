@@ -6482,9 +6482,8 @@
   "explore_deleteGroup": "刪除分組（成員回到未分組）",
   "explore_newLine": "新進化線",
   "explore_deleteLine": "刪除進化線",
-  "explore_compareShort": "兩兩比較",
   "explore_evoHelp": "怎麼用",
-  "explore_evoHelpBody": "1. 在候選裡挑幾張喜歡的，開始進化，它們的畫師串就是第 1 代父本。\n2. 子代由父本交叉、變異、注入新畫師得到。\n3. 勾選喜歡的子代培育下一代；兩兩比較能調整父本的偏好。",
+  "explore_evoHelpBody": "1. 挑幾張喜歡的候選開一條進化線，它們就是第 1 代父本。\n2. 選「發散 / 均衡 / 收口」控制探索或定型；在左欄點基因可鎖定必保或排除搭便車畫師。\n3. 勾選喜歡的子代（也可順手勾上想留的老父本）培育下一代，未選中的自然淘汰。",
   "explore_select": "多選",
   "explore_selectAll": "全選",
   "explore_selectDone": "完成",
@@ -6631,9 +6630,6 @@
       "picked": {}
     }
   },
-  "explore_backcross": "第 1 代回交",
-  "explore_compare": "兩兩比較排序",
-  "explore_compareTip": "一次看兩張父本，選更好的那張，偏好越高越常被選中",
   "explore_generateChildren": "再生成 {count} 張子代",
   "@explore_generateChildren": {
     "placeholders": {
@@ -6652,7 +6648,7 @@
       "count": {}
     }
   },
-  "explore_breedHint": "勾選喜歡的子代，培育下一代",
+  "explore_breedHint": "勾選留下的子代（或左側老父本），其餘自然淘汰",
   "explore_breed": "用選中的 {count} 張培育第 {next} 代",
   "@explore_breed": {
     "placeholders": {
@@ -6660,13 +6656,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "還沒有子代 · 點“再生成”出第一批",
-  "explore_parentsByPref": "父本 · 按偏好排序 · {count}",
-  "@explore_parentsByPref": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_noChildren": "還沒有子代 · 選好進化節奏與張數後點“生成”",
   "explore_opMutation": "變異",
   "explore_opCrossover": "交叉",
   "explore_opInjection": "注入",
@@ -6776,13 +6766,6 @@
       "number": {}
     }
   },
-  "explore_lineGen": "{line} · 第 {gen} 代",
-  "@explore_lineGen": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
   "explore_evoParents": "第 1 代父本 · {count}",
   "@explore_evoParents": {
     "placeholders": {
@@ -6801,7 +6784,6 @@
   "explore_targetAfter": "合併抽取結果，組成父本串",
   "explore_noTarget": "還沒有遺傳目標。請在順序或隨機塊上開啟遺傳。",
   "explore_firstBatch": "第一批子代",
-  "explore_atLeast4": "張（至少 4）",
   "explore_createOnly": "只建立",
   "explore_joinOnly": "只加入",
   "explore_createGenerate": "建立並生成 {count} 張",
@@ -6848,25 +6830,58 @@
   "explore_blockFolder": "放到塊庫",
   "explore_blockRoot": "塊庫（根目錄）",
   "explore_blockFooter": "存好後可以在塊庫裡拖進提示詞",
-  "explore_compareTitle": "兩兩比較 · 給父本排個序",
-  "explore_compareNote": "結果隨時儲存，可以中途關掉",
-  "explore_compareQuestion": "哪張更接近你想要的畫風？",
-  "explore_comparePairs": "{index} / {total} 對",
-  "@explore_comparePairs": {
+  "explore_keySpace": "空格",
+  "explore_parentsCount": "本代父本 · {count}",
+  "@explore_parentsCount": {
     "placeholders": {
-      "index": {},
+      "count": {}
+    }
+  },
+  "explore_genRetained": "保留 {count} 個上代父本",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "生成 {count} 張子代",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "發散",
+  "explore_modeExploreTip": "高交叉與較多換血注入、較大幅度權重擾動，適合前期尋找方向",
+  "explore_modeBalanced": "均衡",
+  "explore_modeBalancedTip": "畫師數量保持穩定，交叉、權重微調與少量換血均衡推進",
+  "explore_modeRefine": "收口",
+  "explore_modeRefineTip": "0 注入、0 刪畫師，鎖定現有畫師組合，僅做精細權重微調",
+  "explore_undoGeneration": "復原本代",
+  "explore_undoGenerationTip": "刪除這個尚未生圖的空世代，退回上一代重新挑選",
+  "explore_retainParentTip": "勾選可隨選中子代一起保留到下一代",
+  "explore_addParentInline": "加自訂父本",
+  "explore_genesTitle": "本代基因",
+  "explore_genesHint": "點選鎖定 / 排除",
+  "explore_geneNormalTip": "本代出現 {count}/{total} 次 · 點選鎖定為必保基因",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
       "total": {}
     }
   },
-  "explore_leftBetter": "左邊更好",
-  "explore_rightBetter": "右邊更好",
-  "explore_neither": "兩張都不行",
-  "explore_skip": "跳過",
-  "explore_keySpace": "空格",
-  "explore_ranking": "當前排名 · 即時",
-  "explore_rankingNote": "偏好越高，培育下一代時越常被選為父本。",
-  "explore_compareDone": "排好了",
-  "explore_compareDoneBody": "新的偏好已經儲存，下次生成子代就會用上。",
+  "explore_genePinnedTip": "已鎖定：下批子代必保留，不被刪除或換血 · 點選改為排除",
+  "explore_geneExcludedTip": "已排除：下批子代剝離且不再注入 · 點選恢復",
+  "explore_pickNextGen": "選入下一代",
+  "explore_pickedNextGen": "已選入下一代",
+  "explore_enableTarget": "開啟遺傳目標",
+  "explore_disableTarget": "關閉遺傳目標",
+  "explore_enableTargetQuick": "開啟「{name}」遺傳",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "已移除",
+  "explore_genBatchUnit": "張",
   "gen_cancel": "取消",
   "gen_close": "關閉",
   "gen_done": "完成",

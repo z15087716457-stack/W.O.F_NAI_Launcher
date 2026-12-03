@@ -205,8 +205,12 @@ void main() {
       expect(view.candidates.last.generation, 1);
       expect(view.candidates.last.op, ui.ExploreOp.mutation);
       expect(view.candidates.last.changedAtoms.single.raw, 'artist:c');
+      expect(
+        view.candidates.last.removedAtoms.single.raw,
+        '1.2::artist:a, artist:b::',
+      );
       expect(view.lines.single.current.childKeys, ['child']);
-      expect(view.lines.single.current.parents.single.preference, 2);
+      expect(view.lines.single.current.parents.single.id, 'parent');
       expect(
         view.rounds
             .where((round) => round.kind == ui.ExploreRoundKind.basic)

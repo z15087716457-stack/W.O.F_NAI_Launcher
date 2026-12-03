@@ -346,10 +346,16 @@ class ExploreParentSet with _$ExploreParentSet {
     @Default([])
     List<ExploreParent> parents,
 
-    /// 两两比较记录（偏好排序的审计轨迹）。
+    /// 两两比较记录（历史存档兼容字段）。
     @JsonSerializable(explicitToJson: true)
     @Default([])
     List<ExplorePairwiseComparison> comparisons,
+
+    /// 本代锁定的基因基础键（`baseAtomKey`）：下批子代必保留，不被删除或替换。
+    @Default([]) List<String> pinnedGenes,
+
+    /// 本代排除的基因基础键（`baseAtomKey`）：下批子代剥离，且不从注入池抽取。
+    @Default([]) List<String> excludedGenes,
   }) = _ExploreParentSet;
 
   factory ExploreParentSet.fromJson(Map<String, dynamic> json) =>

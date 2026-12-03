@@ -130,18 +130,6 @@ void main() {
           },
         ),
         (
-          'compare',
-          ExploreFixture.view(),
-          1600,
-          1000,
-          true,
-          false,
-          (t) async {
-            await tapKey(t, 'explore-tab-evolution');
-            await tapKey(t, 'explore-compare');
-          },
-        ),
-        (
           'start-evolution',
           ExploreFixture.view(),
           1600,

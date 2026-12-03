@@ -28,13 +28,21 @@ enum ExploreRunState { idle, running, paused, failed }
 
 enum ExploreCardSize { small, large }
 
-/// 两两比较的结果（`ExploreComparisonResult`）。
-enum ExploreCompareResult { left, right, neither, skip }
+/// 进化节奏模式（对齐 `ExploreEvolutionMode`）。
+enum ExploreEvolutionMode { explore, balanced, refine }
+
+/// 本代基因状态：普通 / 锁定（必保）/ 排除（剔除且不注入）。
+enum ExploreGeneState { normal, pinned, excluded }
 
 /// 一个画师（或任意提示词片段）：`1.2::artist:sincos::` → 权重 1.2、文字 sincos。
 @immutable
 class ExploreAtom {
-  const ExploreAtom({required this.raw, required this.text, this.weight});
+  const ExploreAtom({
+    required this.raw,
+    required this.text,
+    this.weight,
+    String? geneKey,
+  }) : _geneKey = geneKey;
 
   static final RegExp _weightRe = RegExp(
     r'^([+-]?(?:\d+(?:\.\d*)?|\.\d+))::(.*)::$',
@@ -44,9 +52,14 @@ class ExploreAtom {
   factory ExploreAtom.parse(String raw) {
     final s = raw.trim();
     final m = _weightRe.firstMatch(s);
-    var text = (m?.group(2) ?? s).trim();
-    if (text.startsWith('artist:')) text = text.substring(7).trim();
-    return ExploreAtom(raw: s, text: text, weight: m?.group(1));
+    final inner = (m?.group(2) ?? s).trim();
+    final text = inner.startsWith('artist:') ? inner.substring(7).trim() : inner;
+    return ExploreAtom(
+      raw: s,
+      text: text,
+      weight: m?.group(1),
+      geneKey: inner.toLowerCase(),
+    );
   }
 
   /// 原始片段（复制、存为块、父本串都用它）。
@@ -57,6 +70,13 @@ class ExploreAtom {
 
   /// 权重原文（保留 “1.0” 这种写法）；没有权重为 null。
   final String? weight;
+
+  final String? _geneKey;
+
+  /// 去外层权重后的小写基础基因键（对齐 `ExploreMutationEngine.baseAtomKey`）。
+  String get geneKey =>
+      _geneKey ??
+      ((_weightRe.firstMatch(raw.trim())?.group(2) ?? raw).trim().toLowerCase());
 
   @override
   bool operator ==(Object other) => other is ExploreAtom && other.raw == raw;
@@ -155,6 +175,7 @@ class ExploreCandidate {
     this.generation,
     this.parentKeys = const [],
     this.changedAtoms = const [],
+    this.removedAtoms = const [],
     this.opNote,
     this.inEvolution = false,
   });
@@ -197,12 +218,13 @@ class ExploreCandidate {
   /// 失败原因（`generation.error`）。
   final String? error;
 
-  /// 子代：怎么来的、属于哪条线的第几代、父本是谁、哪些画师是新的。
+  /// 子代：怎么来的、属于哪条线的第几代、父本是谁、哪些画师有新增/变动、哪些被删/替换。
   final ExploreOp? op;
   final String? lineId;
   final int? generation;
   final List<String> parentKeys;
   final List<ExploreAtom> changedAtoms;
+  final List<ExploreAtom> removedAtoms;
 
   /// 变化说明（“替换 1 位画师、调整 1 个权重”），接线方拼好；null 不写。
   final String? opNote;
@@ -253,6 +275,7 @@ class ExploreCandidate {
     generation: generation,
     parentKeys: parentKeys,
     changedAtoms: changedAtoms,
+    removedAtoms: removedAtoms,
     opNote: opNote,
     inEvolution: inEvolution ?? this.inEvolution,
   );
@@ -299,8 +322,6 @@ class ExploreParent {
     required this.atoms,
     this.candidateKey,
     this.image,
-    this.fullImage,
-    this.preference = 1,
   });
   final String id;
   final List<ExploreAtom> atoms;
@@ -308,15 +329,9 @@ class ExploreParent {
 
   /// 来源候选的缩略图（自定义串为 null）。
   final ImageProvider? image;
-
-  /// 来源候选的高清原图（两两比较大图使用，缺省回退 [image]）。
-  final ImageProvider? fullImage;
-
-  /// 偏好值（两两比较排序的结果，越大越常被选为父本）。
-  final double preference;
 }
 
-/// 进化线的一代：父本 + 由它们生成的子代。
+/// 进化线的一代：父本 + 由它们生成的子代 + 本代基因锁排状态。
 @immutable
 class ExploreGeneration {
   const ExploreGeneration({
@@ -325,8 +340,9 @@ class ExploreGeneration {
     this.childKeys = const [],
     this.fromGeneration,
     this.picked = 0,
-    this.backcross = false,
-    this.comparedPairs = const {},
+    this.retainedCount = 0,
+    this.pinnedGenes = const {},
+    this.excludedGenes = const {},
   });
 
   /// 第几代（1 起）。
@@ -342,14 +358,14 @@ class ExploreGeneration {
   /// 第 1 代：从候选里选了几张；之后：从上一代子代里挑了几张。
   final int picked;
 
-  /// 带了第 1 代父本回交。
-  final bool backcross;
+  /// 培育本代时一并保留的上一代老父本数。
+  final int retainedCount;
 
-  /// 已完成比较的无序父本对键集合（`pairKey(a, b)`），用于断点续比防重复加分。
-  final Set<String> comparedPairs;
+  /// 锁定的基因基础键集合（下批子代必保留）。
+  final Set<String> pinnedGenes;
 
-  static String pairKey(String a, String b) =>
-      a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+  /// 排除的基因基础键集合（下批子代剔除且不注入）。
+  final Set<String> excludedGenes;
 }
 
 @immutable
@@ -604,6 +620,7 @@ class ExploreEvolutionPlan {
     this.newLineName,
     this.joinLineId,
     this.generate,
+    this.mode = ExploreEvolutionMode.balanced,
   });
 
   /// 作为父本的候选（每张的画师串是一个父本）。
@@ -620,6 +637,9 @@ class ExploreEvolutionPlan {
 
   /// 创建后马上生成多少张子代；null = 只创建。
   final int? generate;
+
+  /// 创建并立即生成时使用的进化节奏。
+  final ExploreEvolutionMode mode;
 }
 
 /// 编辑列里本页自己的两块，接线方拼进生图页的组件之间。
@@ -667,13 +687,16 @@ class ExploreActions {
     required this.onApplyToEditor,
     required this.onSaveBlock,
     required this.onStartEvolution,
-    required this.onCompare,
-    this.onUndoCompare,
     required this.onBreed,
     required this.onGenerateChildren,
+    this.onRemoveParent,
+    this.onAddCustomParent,
+    this.onUndoGeneration,
+    this.onSetGeneState,
     required this.onRenameLine,
     required this.onDeleteLine,
     required this.onOpenVariable,
+    this.onToggleVariableEvolution,
     required this.onOpenBlockLibrary,
     required this.onCardSizeChanged,
     required this.onInspectorChanged,
@@ -730,23 +753,31 @@ class ExploreActions {
   final ValueChanged<ExploreBlockDraft> onSaveBlock;
   final ValueChanged<ExploreEvolutionPlan> onStartEvolution;
 
-  /// 两两比较的一对（父本 id）。结果马上保存。
+  /// 用选中的子代（及可选保留的当前代父本）培育下一代（仅建新代，不自动生图）。
   final void Function(
     String lineId,
-    String leftParentId,
-    String rightParentId,
-    ExploreCompareResult result,
+    List<String> childKeys,
+    List<String> retainedParentIds,
   )
-  onCompare;
+  onBreed;
 
-  /// 撤销当前代最近一次两两比较。
-  final ValueChanged<String>? onUndoCompare;
+  /// 用当前代父本生成 N 张子代（`startDeepRound`）。
+  final void Function(String lineId, int count, ExploreEvolutionMode mode)
+  onGenerateChildren;
 
-  /// 用选中的子代培育下一代（`createBranch`）。
-  final void Function(String lineId, List<String> childKeys) onBreed;
+  /// 从当前代移除单个父本（至少留 1 个）。
+  final void Function(String lineId, String parentId)? onRemoveParent;
 
-  /// 用当前代父本再生成 N 张子代（`startDeepRound`）。
-  final void Function(String lineId, int count) onGenerateChildren;
+  /// 向当前代直接添加一段自定义父本画师串。
+  final void Function(String lineId, String text)? onAddCustomParent;
+
+  /// 撤销刚建好且尚未生成任何子代的新一代，退回上一代。
+  final ValueChanged<String>? onUndoGeneration;
+
+  /// 切换本代某个基因的锁定 / 排除 / 普通状态。
+  final void Function(String lineId, String geneKey, ExploreGeneState state)?
+  onSetGeneState;
+
   final void Function(String lineId, String name) onRenameLine;
 
   /// 删除进化线（界面已经确认过；它生成的子代一起删）。
@@ -754,6 +785,9 @@ class ExploreActions {
 
   /// 点“随机变量”里的一行：在提示词里打开这个实例的实例卡。
   final ValueChanged<int> onOpenVariable;
+
+  /// 快捷切换“随机变量”某行的遗传目标开关。
+  final ValueChanged<int>? onToggleVariableEvolution;
 
   /// 打开块库侧栏（首次使用、没有随机块时）。
   final VoidCallback onOpenBlockLibrary;
@@ -791,9 +825,8 @@ class ExploreActions {
     onApplyToEditor: (_) {},
     onSaveBlock: (_) {},
     onStartEvolution: (_) {},
-    onCompare: (_, _, _, _) {},
-    onBreed: (_, _) {},
-    onGenerateChildren: (_, _) {},
+    onBreed: (_, _, _) {},
+    onGenerateChildren: (_, _, _) {},
     onRenameLine: (_, _) {},
     onDeleteLine: (_) {},
     onOpenVariable: (_) {},

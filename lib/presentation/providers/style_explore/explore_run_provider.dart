@@ -4,8 +4,10 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/storage/style_explore_run_storage.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/explore_mutation_engine.dart';
 import '../../../core/utils/nai_prompt_segments.dart';
 import '../../../core/utils/nai_prompt_syntax.dart';
+import '../../../core/utils/pill_roll_engine.dart';
 import '../../../data/models/style_explore/explore_run.dart';
 import '../../../data/models/style_explore/explore_candidate_deletion.dart';
 import '../../../data/repositories/style_explore_run_repository.dart';
@@ -887,17 +889,197 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     }).then((run) => run.parentSetById(activeId!)!);
   }
 
-  /// 建分支（阶段 D）：多选最新代优秀子代 + 第一代父本回交 →
-  /// 新父本集（generation+1，旧活跃集置 used，家族活跃指针前移）。
+  /// 从当前活跃代移除单个父本（至少保留 1 个；当前代轮次须全完成）。
+  /// 顺手裁剪不再出现在剩余父本中的锁定基因。
+  Future<ExploreParentSet> removeParentFromActiveSet(
+    String runId, {
+    required String familyId,
+    required String parentId,
+  }) {
+    String? activeId;
+    return _mutateRun(runId, (run) {
+      final family = run.familyById(familyId);
+      if (family == null) throw StateError('进化线不存在');
+      final active = run.parentSetById(family.activeParentSetId);
+      if (active == null) throw StateError('活跃父本集不存在');
+      if (!exploreParentSetRoundsComplete(run, active)) {
+        throw StateError('这一代还在生成');
+      }
+      if (active.parents.length <= 1) {
+        throw StateError('至少需要保留一个父本');
+      }
+      final nextParents = [
+        for (final p in active.parents)
+          if (p.id != parentId) p,
+      ];
+      if (nextParents.length == active.parents.length) {
+        throw StateError('父本不存在');
+      }
+      activeId = active.id;
+      final remainingKeys = _parentAtomBaseKeys(nextParents);
+      final nextPinned = [
+        for (final k in active.pinnedGenes)
+          if (remainingKeys.contains(k)) k,
+      ];
+      return run.copyWith(
+        parentSets: [
+          for (final set in run.parentSets)
+            if (set.id == active.id)
+              set.copyWith(parents: nextParents, pinnedGenes: nextPinned)
+            else
+              set,
+        ],
+      );
+    }).then((run) => run.parentSetById(activeId!)!);
+  }
+
+  /// 更新当前活跃代的锁定/排除基因集合（基础键规范化、互斥去重）。
+  Future<ExploreParentSet> updateActiveSetGenes(
+    String runId, {
+    required String familyId,
+    required List<String> pinnedGenes,
+    required List<String> excludedGenes,
+  }) {
+    String? activeId;
+    return _mutateRun(runId, (run) {
+      final family = run.familyById(familyId);
+      if (family == null) throw StateError('进化线不存在');
+      final active = run.parentSetById(family.activeParentSetId);
+      if (active == null) throw StateError('活跃父本集不存在');
+      activeId = active.id;
+
+      final nextPinned = <String>[];
+      final pinnedSet = <String>{};
+      for (final raw in pinnedGenes) {
+        final k = raw.trim().toLowerCase();
+        if (k.isNotEmpty && pinnedSet.add(k)) nextPinned.add(k);
+      }
+      final nextExcluded = <String>[];
+      final excludedSet = <String>{};
+      for (final raw in excludedGenes) {
+        final k = raw.trim().toLowerCase();
+        if (k.isNotEmpty && !pinnedSet.contains(k) && excludedSet.add(k)) {
+          nextExcluded.add(k);
+        }
+      }
+      return run.copyWith(
+        parentSets: [
+          for (final set in run.parentSets)
+            if (set.id == active.id)
+              set.copyWith(
+                pinnedGenes: nextPinned,
+                excludedGenes: nextExcluded,
+              )
+            else
+              set,
+        ],
+      );
+    }).then((run) => run.parentSetById(activeId!)!);
+  }
+
+  /// 原子切换当前活跃代单个基因的锁定/排除状态（在串行队列内读改写，防止连续快点丢状态）。
+  Future<ExploreParentSet> setActiveSetGeneState(
+    String runId, {
+    required String familyId,
+    required String geneKey,
+    required bool pinned,
+    required bool excluded,
+  }) {
+    String? activeId;
+    return _mutateRun(runId, (run) {
+      final family = run.familyById(familyId);
+      if (family == null) throw StateError('进化线不存在');
+      final active = run.parentSetById(family.activeParentSetId);
+      if (active == null) throw StateError('活跃父本集不存在');
+      activeId = active.id;
+
+      final normalized = geneKey.trim().toLowerCase();
+      if (normalized.isEmpty) return run;
+      final nextPinned = [...active.pinnedGenes]..remove(normalized);
+      final nextExcluded = [...active.excludedGenes]..remove(normalized);
+      if (pinned) {
+        nextPinned.add(normalized);
+      } else if (excluded) {
+        nextExcluded.add(normalized);
+      }
+      return run.copyWith(
+        parentSets: [
+          for (final set in run.parentSets)
+            if (set.id == active.id)
+              set.copyWith(
+                pinnedGenes: nextPinned,
+                excludedGenes: nextExcluded,
+              )
+            else
+              set,
+        ],
+      );
+    }).then((run) => run.parentSetById(activeId!)!);
+  }
+
+  /// 撤销刚建好且尚未生成任何子代的新一代（generation > 1），恢复上一代为活跃代。
+  Future<ExploreParentSet> undoEmptyGeneration(
+    String runId, {
+    required String familyId,
+  }) {
+    String? restoredId;
+    return _mutateRun(runId, (run) {
+      final family = run.familyById(familyId);
+      if (family == null) throw StateError('进化线不存在');
+      final active = run.parentSetById(family.activeParentSetId);
+      if (active == null) throw StateError('活跃父本集不存在');
+      if (active.generation <= 1) {
+        throw StateError('第 1 代不能撤销');
+      }
+      final hasRounds = run.rounds.any((r) => r.parentSetId == active.id);
+      if (hasRounds) {
+        throw StateError('这一代已经生成过子代，无法撤销');
+      }
+      final previous = run.parentSets
+          .where(
+            (set) =>
+                set.familyId == family.id &&
+                set.generation == active.generation - 1,
+          )
+          .lastOrNull;
+      if (previous == null) {
+        throw StateError('找不到上一代父本集');
+      }
+      restoredId = previous.id;
+      return run.copyWith(
+        parentSets: [
+          for (final set in run.parentSets)
+            if (set.id == active.id)
+              // 移出当前空代
+              ...const <ExploreParentSet>[]
+            else if (set.id == previous.id)
+              set.copyWith(status: ExploreParentSetStatus.active)
+            else
+              set,
+        ],
+        families: [
+          for (final entry in run.families)
+            entry.id == family.id
+                ? entry.copyWith(activeParentSetId: previous.id)
+                : entry,
+        ],
+      );
+    }).then((run) => run.parentSetById(restoredId!)!);
+  }
+
+  /// 选择育种培育下一代：仅保留勾选的子代 + 可选保留的当前代父本，
+  /// 未勾选的个体自然淘汰（不再强制并入第 1 代全员回交）。
   ///
-  /// 不变量（违反抛 [StateError]，消息为稳定语义串供测试断言）：
-  /// - 所选候选必须全部属于活跃父本集的深度轮（只能从最新代选）；
-  /// - 活跃集的所有深度轮必须全部完成（无 pending 候选/未完成轮次）；
-  /// - 子代串去重后不得与第一代回交父本串完全重复。
+  /// 不变量（违反抛 [StateError]）：
+  /// - 活跃集的所有深度轮必须全部完成；
+  /// - 所选子代必须属于活跃父本集的深度轮且已生成完成；
+  /// - 可选保留的父本必须属于当前活跃父本集；
+  /// - 最终至少有一个有效父本串。
   Future<ExploreParentSet> createBranch(
     String runId, {
     required String familyId,
     required List<String> selectedCandidateIds,
+    List<String> retainedParentIds = const [],
     String? branchName,
   }) {
     String? newParentSetId;
@@ -909,12 +1091,10 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         throw StateError('活跃父本集不存在: ${family.activeParentSetId}');
       }
 
-      // 当前代轮次全完成。
       if (!exploreParentSetRoundsComplete(run, activeSet)) {
         throw StateError('当前代还有未完成的候选轮');
       }
 
-      // 只能从最新代选：所选候选必须属于活跃集的深度轮。
       final activeRoundIds = {
         for (final round in run.rounds)
           if (round.parentSetId == activeSet.id) round.id,
@@ -931,11 +1111,23 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         }
         selected.add(candidate);
       }
-      if (selected.isEmpty) {
+
+      final activeParentsById = {
+        for (final parent in activeSet.parents) parent.id: parent,
+      };
+      final retained = <ExploreParent>[];
+      for (final pid in retainedParentIds) {
+        final parent = activeParentsById[pid];
+        if (parent == null) {
+          throw StateError('只能保留当前代的父本');
+        }
+        retained.add(parent);
+      }
+
+      if (selected.isEmpty && retained.isEmpty) {
         throw StateError('请选择至少一张子代候选');
       }
 
-      // 子代串：优先登记时的变异串，回退 roll 快照提取；按串去重。
       final newParents = <ExploreParent>[];
       final seenStrings = <String>{};
       for (final candidate in selected) {
@@ -951,31 +1143,31 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
           ),
         );
       }
+      for (final parent in retained) {
+        final text = parent.artistString.trim();
+        if (text.isEmpty || !seenStrings.add(text)) continue;
+        newParents.add(
+          ExploreParent(
+            id: const Uuid().v4(),
+            sourceCandidateId: parent.sourceCandidateId,
+            artistString: text,
+          ),
+        );
+      }
       if (newParents.isEmpty) {
         throw StateError('所选子代没有可用的串');
       }
 
-      // 回交：第一代父本全部并入（新 id、重置基准偏好 1.0 避免老一代高分压制新子代）；
-      // 子代串不得与其重复。
-      final rootSet = run.parentSetById(family.rootParentSetId);
-      final backcross = [
-        if (rootSet != null)
-          for (final parent in rootSet.parents)
-            ExploreParent(
-              id: const Uuid().v4(),
-              sourceCandidateId: parent.sourceCandidateId,
-              artistString: parent.artistString,
-              preference: 1.0,
-            ),
+      // 基因锁排继承：仍存在于新父本中的锁定基因继续锁定；排除基因延续（若用户显式保留含该基因的父本则自动解除排除）。
+      final nextKeys = _parentAtomBaseKeys(newParents);
+      final carriedPinned = [
+        for (final k in activeSet.pinnedGenes)
+          if (nextKeys.contains(k)) k,
       ];
-      final backcrossStrings = {
-        for (final parent in backcross) parent.artistString,
-      };
-      for (final child in newParents) {
-        if (backcrossStrings.contains(child.artistString)) {
-          throw StateError('所选子代与父本串完全重复');
-        }
-      }
+      final carriedExcluded = [
+        for (final k in activeSet.excludedGenes)
+          if (!nextKeys.contains(k)) k,
+      ];
 
       final trimmedBranch = branchName?.trim();
       final newSet = ExploreParentSet(
@@ -986,7 +1178,9 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         branchName: trimmedBranch == null || trimmedBranch.isEmpty
             ? null
             : trimmedBranch,
-        parents: [...newParents, ...backcross],
+        parents: newParents,
+        pinnedGenes: carriedPinned,
+        excludedGenes: carriedExcluded,
       );
       newParentSetId = newSet.id;
       return run.copyWith(
@@ -1007,101 +1201,17 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     }).then((run) => run.parentSetById(newParentSetId!)!);
   }
 
-  /// 两两比较登记（阶段 D 偏好排序简版）：
-  /// left/right 胜方 preference +1.0；neither 各 -0.25（下限 0.25）；
-  /// skip 只记录不改偏好。记录附加到父本集 comparisons。
-  Future<ExploreRun> recordComparison(
-    String runId,
-    String parentSetId, {
-    required String leftParentId,
-    required String rightParentId,
-    required ExploreComparisonResult result,
-  }) {
-    return _mutateRun(runId, (run) {
-      final set = run.parentSetById(parentSetId);
-      if (set == null) throw StateError('父本集不存在: $parentSetId');
-      if (leftParentId == rightParentId) {
-        throw StateError('比较双方不能是同一父本: $parentSetId');
+  static Set<String> _parentAtomBaseKeys(Iterable<ExploreParent> parents) {
+    final keys = <String>{};
+    for (final parent in parents) {
+      for (final atom in PillRollEngine.splitTopLevelAtoms(
+        parent.artistString,
+      )) {
+        final key = ExploreMutationEngine.baseAtomKey(atom);
+        if (key.isNotEmpty) keys.add(key);
       }
-      final ids = {for (final parent in set.parents) parent.id};
-      if (!ids.contains(leftParentId) || !ids.contains(rightParentId)) {
-        throw StateError('比较目标父本不在父本集中: $parentSetId');
-      }
-      final parents = [
-        for (final parent in set.parents)
-          if (parent.id == leftParentId &&
-              result == ExploreComparisonResult.left)
-            parent.copyWith(preference: parent.preference + 1.0)
-          else if (parent.id == rightParentId &&
-              result == ExploreComparisonResult.right)
-            parent.copyWith(preference: parent.preference + 1.0)
-          else if ((parent.id == leftParentId || parent.id == rightParentId) &&
-              result == ExploreComparisonResult.neither)
-            parent.copyWith(
-              preference: (parent.preference - 0.25)
-                  .clamp(0.25, double.infinity)
-                  .toDouble(),
-            )
-          else
-            parent,
-      ];
-      final comparison = ExplorePairwiseComparison(
-        leftParentId: leftParentId,
-        rightParentId: rightParentId,
-        result: result,
-        comparedAt: DateTime.now(),
-      );
-      final updated = set.copyWith(
-        parents: parents,
-        comparisons: [...set.comparisons, comparison],
-      );
-      return run.copyWith(
-        parentSets: [
-          for (final entry in run.parentSets)
-            entry.id == parentSetId ? updated : entry,
-        ],
-      );
-    });
-  }
-
-  /// 撤销最近一条两两比较记录，并按剩余比较记录精确重算偏好分（以 1.0 为基准）。
-  Future<ExploreRun> undoLastComparison(String runId, String parentSetId) {
-    return _mutateRun(runId, (run) {
-      final set = run.parentSetById(parentSetId);
-      if (set == null || set.comparisons.isEmpty) return run;
-      final last = set.comparisons.last;
-      final remaining = set.comparisons.sublist(0, set.comparisons.length - 1);
-      final parents = [
-        for (final parent in set.parents)
-          if (parent.id == last.leftParentId &&
-              last.result == ExploreComparisonResult.left)
-            parent.copyWith(
-              preference: (parent.preference - 1.0)
-                  .clamp(0.25, double.infinity)
-                  .toDouble(),
-            )
-          else if (parent.id == last.rightParentId &&
-              last.result == ExploreComparisonResult.right)
-            parent.copyWith(
-              preference: (parent.preference - 1.0)
-                  .clamp(0.25, double.infinity)
-                  .toDouble(),
-            )
-          else if ((parent.id == last.leftParentId ||
-                  parent.id == last.rightParentId) &&
-              last.result == ExploreComparisonResult.neither)
-            parent.copyWith(preference: parent.preference + 0.25)
-          else
-            parent,
-      ];
-      final updated = set.copyWith(parents: parents, comparisons: remaining);
-      return run.copyWith(
-        parentSets: [
-          for (final entry in run.parentSets)
-            entry.id == parentSetId ? updated : entry,
-        ],
-      );
-    });
+    }
+    return keys;
   }
 
   /// 变更尾链：读-改-写跨 await，并发变更若无序交错会读同一旧快照

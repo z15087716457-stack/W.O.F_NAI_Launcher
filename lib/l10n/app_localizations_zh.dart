@@ -11110,14 +11110,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_deleteLine => '删除进化线';
 
   @override
-  String get explore_compareShort => '两两比较';
-
-  @override
   String get explore_evoHelp => '怎么用';
 
   @override
   String get explore_evoHelpBody =>
-      '1. 在候选里挑几张喜欢的，开始进化，它们的画师串就是第 1 代父本。\n2. 子代由父本交叉、变异、注入新画师得到。\n3. 勾选喜欢的子代培育下一代；两两比较能调整父本的偏好。';
+      '1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；在左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代（也可顺手勾上想留的老父本）培育下一代，未选中的自然淘汰。';
 
   @override
   String get explore_select => '多选';
@@ -11350,15 +11347,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_backcross => '第 1 代回交';
-
-  @override
-  String get explore_compare => '两两比较排序';
-
-  @override
-  String get explore_compareTip => '一次看两张父本，选更好的那张，偏好越高越常被选中';
-
-  @override
   String explore_generateChildren(Object count) {
     return '再生成 $count 张子代';
   }
@@ -11374,7 +11362,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_breedHint => '勾选喜欢的子代，培育下一代';
+  String get explore_breedHint => '勾选留下的子代（或左侧老父本），其余自然淘汰';
 
   @override
   String explore_breed(Object count, Object next) {
@@ -11382,12 +11370,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => '还没有子代 · 点“再生成”出第一批';
-
-  @override
-  String explore_parentsByPref(Object count) {
-    return '父本 · 按偏好排序 · $count';
-  }
+  String get explore_noChildren => '还没有子代 · 选好进化节奏与张数后点“生成”';
 
   @override
   String get explore_opMutation => '变异';
@@ -11533,11 +11516,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String explore_lineGen(Object line, Object gen) {
-    return '$line · 第 $gen 代';
-  }
-
-  @override
   String explore_evoParents(Object count) {
     return '第 1 代父本 · $count';
   }
@@ -11565,9 +11543,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get explore_firstBatch => '第一批子代';
-
-  @override
-  String get explore_atLeast4 => '张（至少 4）';
 
   @override
   String get explore_createOnly => '只创建';
@@ -11637,45 +11612,92 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_blockFooter => '存好后可以在块库里拖进提示词';
 
   @override
-  String get explore_compareTitle => '两两比较 · 给父本排个序';
-
-  @override
-  String get explore_compareNote => '结果随时保存，可以中途关掉';
-
-  @override
-  String get explore_compareQuestion => '哪张更接近你想要的画风？';
-
-  @override
-  String explore_comparePairs(Object index, Object total) {
-    return '$index / $total 对';
-  }
-
-  @override
-  String get explore_leftBetter => '左边更好';
-
-  @override
-  String get explore_rightBetter => '右边更好';
-
-  @override
-  String get explore_neither => '两张都不行';
-
-  @override
-  String get explore_skip => '跳过';
-
-  @override
   String get explore_keySpace => '空格';
 
   @override
-  String get explore_ranking => '当前排名 · 实时';
+  String explore_parentsCount(Object count) {
+    return '本代父本 · $count';
+  }
 
   @override
-  String get explore_rankingNote => '偏好越高，培育下一代时越常被选为父本。';
+  String explore_genRetained(Object count) {
+    return '保留 $count 个上代父本';
+  }
 
   @override
-  String get explore_compareDone => '排好了';
+  String explore_generateFirstChildren(Object count) {
+    return '生成 $count 张子代';
+  }
 
   @override
-  String get explore_compareDoneBody => '新的偏好已经保存，下次生成子代就会用上。';
+  String get explore_modeExplore => '发散';
+
+  @override
+  String get explore_modeExploreTip => '高交叉与较多换血注入、较大幅度权重扰动，适合前期寻找方向';
+
+  @override
+  String get explore_modeBalanced => '均衡';
+
+  @override
+  String get explore_modeBalancedTip => '画师数量保持稳定，交叉、权重微调与少量换血均衡推进';
+
+  @override
+  String get explore_modeRefine => '收口';
+
+  @override
+  String get explore_modeRefineTip => '0 注入、0 删画师，锁定现有画师组合，仅做精细权重微调';
+
+  @override
+  String get explore_undoGeneration => '撤销本代';
+
+  @override
+  String get explore_undoGenerationTip => '删除这个尚未生图的空世代，退回上一代重新挑选';
+
+  @override
+  String get explore_retainParentTip => '勾选可随选中子代一起保留到下一代';
+
+  @override
+  String get explore_addParentInline => '加自定义父本';
+
+  @override
+  String get explore_genesTitle => '本代基因';
+
+  @override
+  String get explore_genesHint => '点击锁定 / 排除';
+
+  @override
+  String explore_geneNormalTip(Object count, Object total) {
+    return '本代出现 $count/$total 次 · 点击锁定为必保基因';
+  }
+
+  @override
+  String get explore_genePinnedTip => '已锁定：下批子代必保留，不被删除或换血 · 点击改为排除';
+
+  @override
+  String get explore_geneExcludedTip => '已排除：下批子代剥离且不再注入 · 点击恢复';
+
+  @override
+  String get explore_pickNextGen => '选入下一代';
+
+  @override
+  String get explore_pickedNextGen => '已选入下一代';
+
+  @override
+  String get explore_enableTarget => '开启遗传目标';
+
+  @override
+  String get explore_disableTarget => '关闭遗传目标';
+
+  @override
+  String explore_enableTargetQuick(Object name) {
+    return '开启「$name」遗传';
+  }
+
+  @override
+  String get explore_removedAtoms => '已移除';
+
+  @override
+  String get explore_genBatchUnit => '张';
 
   @override
   String get gen_cancel => '取消';
@@ -31100,14 +31122,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_deleteLine => '刪除進化線';
 
   @override
-  String get explore_compareShort => '兩兩比較';
-
-  @override
   String get explore_evoHelp => '怎麼用';
 
   @override
   String get explore_evoHelpBody =>
-      '1. 在候選裡挑幾張喜歡的，開始進化，它們的畫師串就是第 1 代父本。\n2. 子代由父本交叉、變異、注入新畫師得到。\n3. 勾選喜歡的子代培育下一代；兩兩比較能調整父本的偏好。';
+      '1. 挑幾張喜歡的候選開一條進化線，它們就是第 1 代父本。\n2. 選「發散 / 均衡 / 收口」控制探索或定型；在左欄點基因可鎖定必保或排除搭便車畫師。\n3. 勾選喜歡的子代（也可順手勾上想留的老父本）培育下一代，未選中的自然淘汰。';
 
   @override
   String get explore_select => '多選';
@@ -31340,15 +31359,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_backcross => '第 1 代回交';
-
-  @override
-  String get explore_compare => '兩兩比較排序';
-
-  @override
-  String get explore_compareTip => '一次看兩張父本，選更好的那張，偏好越高越常被選中';
-
-  @override
   String explore_generateChildren(Object count) {
     return '再生成 $count 張子代';
   }
@@ -31364,7 +31374,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_breedHint => '勾選喜歡的子代，培育下一代';
+  String get explore_breedHint => '勾選留下的子代（或左側老父本），其餘自然淘汰';
 
   @override
   String explore_breed(Object count, Object next) {
@@ -31372,12 +31382,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_noChildren => '還沒有子代 · 點“再生成”出第一批';
-
-  @override
-  String explore_parentsByPref(Object count) {
-    return '父本 · 按偏好排序 · $count';
-  }
+  String get explore_noChildren => '還沒有子代 · 選好進化節奏與張數後點“生成”';
 
   @override
   String get explore_opMutation => '變異';
@@ -31523,11 +31528,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String explore_lineGen(Object line, Object gen) {
-    return '$line · 第 $gen 代';
-  }
-
-  @override
   String explore_evoParents(Object count) {
     return '第 1 代父本 · $count';
   }
@@ -31555,9 +31555,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get explore_firstBatch => '第一批子代';
-
-  @override
-  String get explore_atLeast4 => '張（至少 4）';
 
   @override
   String get explore_createOnly => '只建立';
@@ -31627,45 +31624,92 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_blockFooter => '存好後可以在塊庫裡拖進提示詞';
 
   @override
-  String get explore_compareTitle => '兩兩比較 · 給父本排個序';
-
-  @override
-  String get explore_compareNote => '結果隨時儲存，可以中途關掉';
-
-  @override
-  String get explore_compareQuestion => '哪張更接近你想要的畫風？';
-
-  @override
-  String explore_comparePairs(Object index, Object total) {
-    return '$index / $total 對';
-  }
-
-  @override
-  String get explore_leftBetter => '左邊更好';
-
-  @override
-  String get explore_rightBetter => '右邊更好';
-
-  @override
-  String get explore_neither => '兩張都不行';
-
-  @override
-  String get explore_skip => '跳過';
-
-  @override
   String get explore_keySpace => '空格';
 
   @override
-  String get explore_ranking => '當前排名 · 即時';
+  String explore_parentsCount(Object count) {
+    return '本代父本 · $count';
+  }
 
   @override
-  String get explore_rankingNote => '偏好越高，培育下一代時越常被選為父本。';
+  String explore_genRetained(Object count) {
+    return '保留 $count 個上代父本';
+  }
 
   @override
-  String get explore_compareDone => '排好了';
+  String explore_generateFirstChildren(Object count) {
+    return '生成 $count 張子代';
+  }
 
   @override
-  String get explore_compareDoneBody => '新的偏好已經儲存，下次生成子代就會用上。';
+  String get explore_modeExplore => '發散';
+
+  @override
+  String get explore_modeExploreTip => '高交叉與較多換血注入、較大幅度權重擾動，適合前期尋找方向';
+
+  @override
+  String get explore_modeBalanced => '均衡';
+
+  @override
+  String get explore_modeBalancedTip => '畫師數量保持穩定，交叉、權重微調與少量換血均衡推進';
+
+  @override
+  String get explore_modeRefine => '收口';
+
+  @override
+  String get explore_modeRefineTip => '0 注入、0 刪畫師，鎖定現有畫師組合，僅做精細權重微調';
+
+  @override
+  String get explore_undoGeneration => '復原本代';
+
+  @override
+  String get explore_undoGenerationTip => '刪除這個尚未生圖的空世代，退回上一代重新挑選';
+
+  @override
+  String get explore_retainParentTip => '勾選可隨選中子代一起保留到下一代';
+
+  @override
+  String get explore_addParentInline => '加自訂父本';
+
+  @override
+  String get explore_genesTitle => '本代基因';
+
+  @override
+  String get explore_genesHint => '點選鎖定 / 排除';
+
+  @override
+  String explore_geneNormalTip(Object count, Object total) {
+    return '本代出現 $count/$total 次 · 點選鎖定為必保基因';
+  }
+
+  @override
+  String get explore_genePinnedTip => '已鎖定：下批子代必保留，不被刪除或換血 · 點選改為排除';
+
+  @override
+  String get explore_geneExcludedTip => '已排除：下批子代剝離且不再注入 · 點選恢復';
+
+  @override
+  String get explore_pickNextGen => '選入下一代';
+
+  @override
+  String get explore_pickedNextGen => '已選入下一代';
+
+  @override
+  String get explore_enableTarget => '開啟遺傳目標';
+
+  @override
+  String get explore_disableTarget => '關閉遺傳目標';
+
+  @override
+  String explore_enableTargetQuick(Object name) {
+    return '開啟「$name」遺傳';
+  }
+
+  @override
+  String get explore_removedAtoms => '已移除';
+
+  @override
+  String get explore_genBatchUnit => '張';
 
   @override
   String get gen_cancel => '取消';

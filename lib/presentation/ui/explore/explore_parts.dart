@@ -456,7 +456,8 @@ class ExploreActTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final ink = on ? c.fav : (color ?? c.ink);
+    final active = color ?? c.fav;
+    final ink = on ? active : (color ?? c.ink);
     return UiPressable(
       onTap: onTap,
       builder: (context, hover) => Container(
@@ -464,9 +465,11 @@ class ExploreActTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: on
-              ? Color.alphaBlend(c.fav.withValues(alpha: .06), c.raised)
+              ? Color.alphaBlend(active.withValues(alpha: .08), c.raised)
               : (hover ? c.hover : c.raised),
-          border: Border.all(color: on ? c.fav.withValues(alpha: .4) : c.line),
+          border: Border.all(
+            color: on ? active.withValues(alpha: .45) : c.line,
+          ),
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(

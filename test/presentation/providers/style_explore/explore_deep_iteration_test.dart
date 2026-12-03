@@ -463,8 +463,8 @@ void main() {
     });
   });
 
-  group('createBranch（建分支）', () {
-    test('优秀子代 + 第一代父本回交 → 新父本集，旧置 used', () async {
+  group('createBranch（选择育种建下一代）', () {
+    test('默认仅保留勾选子代（自然淘汰老父本，不强制回交第 1 代），旧置 used', () async {
       final c = container();
       final run = await seedFamilyRun(c);
       final newSet = await c
@@ -479,18 +479,12 @@ void main() {
       expect(newSet.generation, 2);
       expect(newSet.status, ExploreParentSetStatus.active);
       expect(newSet.branchName, '支线');
-      // 新父本 = 两个子代 + 回交两个第一代父本。
-      expect(newSet.parents, hasLength(4));
+      // 仅含选中的两个子代，不再强行塞入 root:a / root:b。
+      expect(newSet.parents, hasLength(2));
       expect(newSet.parents[0].artistString, 'mut:a');
       expect(newSet.parents[0].sourceCandidateId, 'c-1');
-      expect(newSet.parents[0].preference, 1.0);
       expect(newSet.parents[1].artistString, 'mut:c');
-      // 回交父本重置为公平基准偏好 1.0（避免初代高分压制新一代子代），id 换新。
-      expect(newSet.parents[2].artistString, 'root:a');
-      expect(newSet.parents[2].preference, 1.0);
-      expect(newSet.parents[2].id, isNot('rp-1'));
-      expect(newSet.parents[2].sourceCandidateId, 'src-1');
-      expect(newSet.parents[3].artistString, 'root:b');
+      expect(newSet.parents[1].sourceCandidateId, 'c-3');
 
       final after = await reload(c, run.id);
       expect(
@@ -500,6 +494,36 @@ void main() {
       );
       expect(after.familyById('fam-1')!.activeParentSetId, newSet.id);
       expect(after.familyById('fam-1')!.rootParentSetId, 'ps-1');
+    });
+
+    test('支持可选保留当前代指定父本（精英留种）并继承基因锁排', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final notifier = c.read(exploreRunListNotifierProvider.notifier);
+      await notifier.updateActiveSetGenes(
+        run.id,
+        familyId: 'fam-1',
+        pinnedGenes: const ['mut:a', 'root:a', 'ghost:gone'],
+        excludedGenes: const ['artist:banned', 'mut:c'],
+      );
+      final newSet = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-1', 'c-3'],
+        retainedParentIds: const ['rp-1'],
+      );
+
+      expect(newSet.parents.map((p) => p.artistString), [
+        'mut:a',
+        'mut:c',
+        'root:a',
+      ]);
+      expect(newSet.parents[2].id, isNot('rp-1'));
+      expect(newSet.parents[2].sourceCandidateId, 'src-1');
+      // 仍存在的锁定基因保留，已消失的裁剪；被显式选入的排除基因解除，其余排除延续。
+      expect(newSet.pinnedGenes, containsAll(['mut:a', 'root:a']));
+      expect(newSet.pinnedGenes, isNot(contains('ghost:gone')));
+      expect(newSet.excludedGenes, ['artist:banned']);
     });
 
     test('建分支在缺少 mutatedText 时消费完整多池父本串', () async {
@@ -564,7 +588,6 @@ void main() {
       final c = container();
       final run = await seedFamilyRun(c);
       final notifier = c.read(exploreRunListNotifierProvider.notifier);
-      // 混入手动轮候选。
       final manual = await notifier.addManualCandidates(run.id, count: 1);
       await expectLater(
         notifier.createBranch(
@@ -616,32 +639,6 @@ void main() {
       );
     });
 
-    test('不变量：子代串不与第一代父本完全重复', () async {
-      final c = container();
-      final candidates = [
-        doneCandidate('c-1', 'dr-1', mutatedText: 'root:a'),
-        doneCandidate('c-2', 'dr-1', mutatedText: 'mut:b'),
-        doneCandidate('c-3', 'dr-1', mutatedText: 'mut:c'),
-      ];
-      final run = await seedFamilyRun(c, deepCandidates: candidates);
-      await expectLater(
-        c
-            .read(exploreRunListNotifierProvider.notifier)
-            .createBranch(
-              run.id,
-              familyId: 'fam-1',
-              selectedCandidateIds: const ['c-1'],
-            ),
-        throwsA(
-          isA<StateError>().having(
-            (e) => e.message,
-            'message',
-            contains('完全重复'),
-          ),
-        ),
-      );
-    });
-
     test('不变量：空选择拒绝', () async {
       final c = container();
       final run = await seedFamilyRun(c);
@@ -660,95 +657,102 @@ void main() {
     });
   });
 
-  group('recordComparison（两两排序）', () {
-    Future<ExploreRun> seed(ProviderContainer c) => seedFamilyRun(c);
-
-    test('left/right 胜方 +1.0', () async {
+  group('父本删减、空代撤销与基因锁排', () {
+    test('removeParentFromActiveSet 移除父本并裁剪失效锁定基因，剩 1 个时拒绝', () async {
       final c = container();
-      final run = await seed(c);
-      await c
-          .read(exploreRunListNotifierProvider.notifier)
-          .recordComparison(
-            run.id,
-            'ps-1',
-            leftParentId: 'rp-1',
-            rightParentId: 'rp-2',
-            result: ExploreComparisonResult.left,
-          );
-      var set = (await reload(c, run.id)).parentSetById('ps-1')!;
-      expect(set.parents[0].preference, 2.5);
-      expect(set.parents[1].preference, 1.0);
-      expect(set.comparisons, hasLength(1));
-      expect(set.comparisons.single.result, ExploreComparisonResult.left);
-
-      await c
-          .read(exploreRunListNotifierProvider.notifier)
-          .recordComparison(
-            run.id,
-            'ps-1',
-            leftParentId: 'rp-1',
-            rightParentId: 'rp-2',
-            result: ExploreComparisonResult.right,
-          );
-      set = (await reload(c, run.id)).parentSetById('ps-1')!;
-      expect(set.parents[0].preference, 2.5);
-      expect(set.parents[1].preference, 2.0);
-    });
-
-    test('neither 各 -0.25，下限 0.25', () async {
-      final c = container();
-      final run = await seed(c);
+      final run = await seedFamilyRun(c);
       final notifier = c.read(exploreRunListNotifierProvider.notifier);
-      // rp-2 起始 1.0：1.0 → 0.75 → 0.5 → 0.25 → 0.25（下限）。
-      for (var i = 0; i < 4; i++) {
-        await notifier.recordComparison(
-          run.id,
-          'ps-1',
-          leftParentId: 'rp-1',
-          rightParentId: 'rp-2',
-          result: ExploreComparisonResult.neither,
-        );
-      }
-      final set = (await reload(c, run.id)).parentSetById('ps-1')!;
-      expect(set.parents[1].preference, 0.25, reason: 'rp-2 触底 0.25 不再降');
-      expect(set.parents[0].preference, 0.5, reason: 'rp-1 从 1.5 连降四次');
-      expect(set.comparisons, hasLength(4));
-    });
+      await notifier.updateActiveSetGenes(
+        run.id,
+        familyId: 'fam-1',
+        pinnedGenes: const ['root:a', 'root:b'],
+        excludedGenes: const [],
+      );
+      final afterRemove = await notifier.removeParentFromActiveSet(
+        run.id,
+        familyId: 'fam-1',
+        parentId: 'rp-1',
+      );
+      expect(afterRemove.parents.map((p) => p.id), ['rp-2']);
+      expect(afterRemove.pinnedGenes, ['root:b']);
 
-    test('skip 只记录不改偏好', () async {
-      final c = container();
-      final run = await seed(c);
-      await c
-          .read(exploreRunListNotifierProvider.notifier)
-          .recordComparison(
-            run.id,
-            'ps-1',
-            leftParentId: 'rp-1',
-            rightParentId: 'rp-2',
-            result: ExploreComparisonResult.skip,
-          );
-      final set = (await reload(c, run.id)).parentSetById('ps-1')!;
-      expect(set.parents[0].preference, 1.5);
-      expect(set.parents[1].preference, 1.0);
-      expect(set.comparisons, hasLength(1));
-      expect(set.comparisons.single.result, ExploreComparisonResult.skip);
-    });
-
-    test('比较目标不在父本集抛 StateError', () async {
-      final c = container();
-      final run = await seed(c);
       await expectLater(
-        c
-            .read(exploreRunListNotifierProvider.notifier)
-            .recordComparison(
-              run.id,
-              'ps-1',
-              leftParentId: 'no-such',
-              rightParentId: 'rp-2',
-              result: ExploreComparisonResult.left,
-            ),
+        notifier.removeParentFromActiveSet(
+          run.id,
+          familyId: 'fam-1',
+          parentId: 'rp-2',
+        ),
         throwsStateError,
       );
+    });
+
+    test('undoEmptyGeneration 撤销尚未生图的新一代并恢复上一代为活跃代', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final notifier = c.read(exploreRunListNotifierProvider.notifier);
+      // 第 1 代拒绝撤销。
+      await expectLater(
+        notifier.undoEmptyGeneration(run.id, familyId: 'fam-1'),
+        throwsStateError,
+      );
+
+      final gen2 = await notifier.createBranch(
+        run.id,
+        familyId: 'fam-1',
+        selectedCandidateIds: const ['c-1'],
+      );
+      expect(gen2.generation, 2);
+
+      final restored = await notifier.undoEmptyGeneration(
+        run.id,
+        familyId: 'fam-1',
+      );
+      expect(restored.id, 'ps-1');
+      expect(restored.status, ExploreParentSetStatus.active);
+      final latest = await reload(c, run.id);
+      expect(latest.familyById('fam-1')!.activeParentSetId, 'ps-1');
+      expect(latest.parentSets, hasLength(1));
+    });
+
+    test('updateActiveSetGenes 规范化小写去重并保持锁定与排除互斥', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final updated = await c
+          .read(exploreRunListNotifierProvider.notifier)
+          .updateActiveSetGenes(
+            run.id,
+            familyId: 'fam-1',
+            pinnedGenes: const [' Artist:A ', 'artist:a'],
+            excludedGenes: const ['artist:a', 'ARTIST:B', ''],
+          );
+      expect(updated.pinnedGenes, ['artist:a']);
+      expect(updated.excludedGenes, ['artist:b']);
+    });
+
+    test('setActiveSetGeneState 并发连续切换不同基因不会互相覆盖', () async {
+      final c = container();
+      final run = await seedFamilyRun(c);
+      final notifier = c.read(exploreRunListNotifierProvider.notifier);
+      await Future.wait([
+        notifier.setActiveSetGeneState(
+          run.id,
+          familyId: 'fam-1',
+          geneKey: 'root:a',
+          pinned: true,
+          excluded: false,
+        ),
+        notifier.setActiveSetGeneState(
+          run.id,
+          familyId: 'fam-1',
+          geneKey: 'root:b',
+          pinned: false,
+          excluded: true,
+        ),
+      ]);
+      final after = await reload(c, run.id);
+      final active = after.parentSetById('ps-1')!;
+      expect(active.pinnedGenes, ['root:a']);
+      expect(active.excludedGenes, ['root:b']);
     });
   });
 

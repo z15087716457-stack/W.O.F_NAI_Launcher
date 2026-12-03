@@ -10,6 +10,7 @@ import 'package:hive/hive.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/pill_workspace_storage.dart';
 import 'package:nai_launcher/core/storage/style_explore_run_storage.dart';
+import 'package:nai_launcher/core/utils/explore_mutation_engine.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
@@ -1186,6 +1187,95 @@ void main() {
       final after = await runStorage.getRun(cancelled.id);
       expect(after!.status, ExploreRunStatus.generated);
       expect(after.rounds.any((r) => r.phase == ExploreRoundPhase.deep), isTrue);
+    });
+
+    test('深度轮尊重已锁定种子（seed >= 0），且支持 count < parents.length 与基因锁排', () async {
+      final block = PromptBlock(
+        id: 'b-1',
+        title: '画风池',
+        content: 'artist:a, artist:b, artist:c, artist:bad, artist:fresh',
+        createdAt: DateTime.utc(2026, 8, 31),
+        updatedAt: DateTime.utc(2026, 8, 31),
+      );
+      final base = await seedRun(targetCount: 1);
+      final seeded = base.copyWith(
+        status: ExploreRunStatus.generated,
+        families: [
+          ExploreFamily(
+            id: 'fam-1',
+            name: 'Line',
+            createdAt: DateTime.utc(2026, 9, 1),
+            rootParentSetId: 'ps-1',
+            activeParentSetId: 'ps-1',
+          ),
+        ],
+        parentSets: const [
+          ExploreParentSet(
+            id: 'ps-1',
+            familyId: 'fam-1',
+            generation: 1,
+            status: ExploreParentSetStatus.active,
+            parents: [
+              ExploreParent(id: 'p1', artistString: '0.8::artist:a::, artist:bad'),
+              ExploreParent(id: 'p2', artistString: 'artist:b, artist:bad'),
+              ExploreParent(id: 'p3', artistString: 'artist:c, artist:bad'),
+              ExploreParent(id: 'p4', artistString: '0.9::artist:a::, artist:c'),
+            ],
+            pinnedGenes: ['artist:a'],
+            excludedGenes: ['artist:bad'],
+          ),
+        ],
+      );
+      await runStorage.putRun(seeded);
+
+      final sent = <ImageParams>[];
+      final c = container(
+        blocks: [block],
+        generateFn: (params) async {
+          sent.add(params);
+          return okResult(params.seed >= 0 ? params.seed : sent.length);
+        },
+      );
+      c.read(exploreRunRunnerProvider);
+      await Future<void>.delayed(Duration.zero);
+      await c.read(promptBlockLibraryNotifierProvider.future);
+      c.read(generationParamsNotifierProvider.notifier).updateSeed(424242);
+      c
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .restoreDocument(
+            const PillDocument(
+              text: 'base, \uE000',
+              instances: {
+                '\uE000': PillInstance(
+                  blockId: 'b-1',
+                  evolutionEnabled: true,
+                  settings: PillInstanceSettings(
+                    mode: PillRollMode.random,
+                    countMin: 2,
+                    countMax: 2,
+                  ),
+                ),
+              },
+            ),
+          );
+
+      ExploreRunRunner.deepRng = Random(123);
+      final started = await c
+          .read(exploreRunRunnerProvider.notifier)
+          .startDeepRound(
+            seeded.id,
+            familyId: 'fam-1',
+            parentSetId: 'ps-1',
+            count: 2, // 4 个父本只生 2 张
+            mode: ExploreEvolutionMode.refine,
+          );
+      expect(started, isTrue);
+      expect(sent, hasLength(2));
+      for (final p in sent) {
+        expect(p.seed, 424242, reason: '已锁定种子时深度轮应保持同一张种子');
+        expect(p.prompt, contains('artist:a'));
+        expect(p.prompt, isNot(contains('artist:bad')));
+      }
     });
   });
 

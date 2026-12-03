@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -158,7 +157,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
     String id,
     String lineId,
     int count, {
-    List<String>? breed,
+    ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
   }) async {
     if (_generating) return;
     final backend = ref.read(styleExploreBackendProvider);
@@ -173,13 +172,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final parentSet = family == null
           ? null
           : original.parentSetById(family.activeParentSetId);
-      // 保证生成张数 ≥ 新一代父本数（含第一代回交父本），彻底避免 count < parents.length 报错。
-      final expectedParents = breed != null && family != null
-          ? breed.toSet().length +
-                (original.parentSetById(family.rootParentSetId)?.parents.length ??
-                    0)
-          : (parentSet?.parents.length ?? 0);
-      final effectiveCount = math.max(count, math.max(1, expectedParents));
+      final effectiveCount = count.clamp(1, 100);
       final cost = ref.read(styleExploreCostForCountProvider(effectiveCount));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
         context: context,
@@ -195,12 +188,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           ref.read(styleExploreCostForCountProvider(effectiveCount)) != cost) {
         throw StateError(l10n.bridge_conflict);
       }
-      var finalCount = effectiveCount;
-      if (breed != null) {
-        final created = await backend.breed(id, lineId, breed);
-        finalCount = math.max(effectiveCount, created.parents.length);
-      }
-      await backend.generateChildren(id, lineId, finalCount);
+      await backend.generateChildren(id, lineId, effectiveCount, mode: mode);
     } finally {
       _generating = false;
     }
@@ -535,22 +523,36 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       onStartEvolution: (plan) => withRun((id) async {
         final line = await backend.startEvolution(id, plan);
         if (plan.generate != null && mounted) {
-          await _children(id, line, plan.generate!);
+          await _children(id, line, plan.generate!, mode: plan.mode);
         }
       }),
-      onCompare: (line, left, right, result) =>
-          withRun((id) => backend.compare(id, line, left, right, result)),
-      onUndoCompare: (line) => withRun((id) => backend.undoCompare(id, line)),
-      onBreed: (line, keys) =>
-          withRun((id) => _children(id, line, 8, breed: keys)),
-      onGenerateChildren: (line, count) =>
-          withRun((id) => _children(id, line, count)),
+      onBreed: (line, keys, retainedParentIds) => withRun(
+        (id) => backend.breed(
+          id,
+          line,
+          keys,
+          retainedParentIds: retainedParentIds,
+        ),
+      ),
+      onGenerateChildren: (line, count, mode) =>
+          withRun((id) => _children(id, line, count, mode: mode)),
+      onRemoveParent: (line, parentId) =>
+          withRun((id) => backend.removeParent(id, line, parentId)),
+      onAddCustomParent: (line, text) =>
+          withRun((id) => backend.addCustomParent(id, line, text)),
+      onUndoGeneration: (line) =>
+          withRun((id) => backend.undoGeneration(id, line)),
+      onSetGeneState: (line, geneKey, state) =>
+          withRun((id) => backend.setGeneState(id, line, geneKey, state)),
       onRenameLine: (line, name) => withRun((id) async {
         await backend.notifier.renameFamily(id, line, name);
       }),
       onDeleteLine: (line) => withRun((id) => backend.deleteLine(id, line)),
       onOpenVariable: (index) =>
           unawaited(_run(() => openStyleExploreVariable(context, ref, index))),
+      onToggleVariableEvolution: (index) => unawaited(
+        _run(() => toggleStyleExploreVariableEvolution(context, ref, index)),
+      ),
       onOpenBlockLibrary: () => unawaited(
         _run(
           () => ref

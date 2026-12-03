@@ -20089,12 +20089,6 @@ abstract class AppLocalizations {
   /// **'Delete line'**
   String get explore_deleteLine;
 
-  /// No description provided for @explore_compareShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Compare'**
-  String get explore_compareShort;
-
   /// No description provided for @explore_evoHelp.
   ///
   /// In en, this message translates to:
@@ -20104,7 +20098,7 @@ abstract class AppLocalizations {
   /// No description provided for @explore_evoHelpBody.
   ///
   /// In en, this message translates to:
-  /// **'1. Pick candidates you like and start evolution — their artist strings become generation 1.\n2. Offspring come from crossover, mutation and injecting new artists.\n3. Tick the offspring you like to breed the next generation; pairwise comparison tunes parent preference.'**
+  /// **'1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children (and any parent you want to keep) to breed the next generation; the rest are eliminated.'**
   String get explore_evoHelpBody;
 
   /// No description provided for @explore_select.
@@ -20502,24 +20496,6 @@ abstract class AppLocalizations {
     Object picked,
   );
 
-  /// No description provided for @explore_backcross.
-  ///
-  /// In en, this message translates to:
-  /// **'G1 backcross'**
-  String get explore_backcross;
-
-  /// No description provided for @explore_compare.
-  ///
-  /// In en, this message translates to:
-  /// **'Rank by comparing'**
-  String get explore_compare;
-
-  /// No description provided for @explore_compareTip.
-  ///
-  /// In en, this message translates to:
-  /// **'See two parents at a time and pick the better one; higher preference means picked more often'**
-  String get explore_compareTip;
-
   /// No description provided for @explore_generateChildren.
   ///
   /// In en, this message translates to:
@@ -20541,7 +20517,7 @@ abstract class AppLocalizations {
   /// No description provided for @explore_breedHint.
   ///
   /// In en, this message translates to:
-  /// **'Tick offspring you like to breed the next generation'**
+  /// **'Check children (or left parents) to keep; the rest are eliminated'**
   String get explore_breedHint;
 
   /// No description provided for @explore_breed.
@@ -20553,14 +20529,8 @@ abstract class AppLocalizations {
   /// No description provided for @explore_noChildren.
   ///
   /// In en, this message translates to:
-  /// **'No offspring yet · press Generate for the first batch'**
+  /// **'No children yet · Choose a mode and count, then click Generate'**
   String get explore_noChildren;
-
-  /// No description provided for @explore_parentsByPref.
-  ///
-  /// In en, this message translates to:
-  /// **'Parents by preference · {count}'**
-  String explore_parentsByPref(Object count);
 
   /// No description provided for @explore_opMutation.
   ///
@@ -20796,12 +20766,6 @@ abstract class AppLocalizations {
   /// **'Line {number}'**
   String explore_lineDefault(Object number);
 
-  /// No description provided for @explore_lineGen.
-  ///
-  /// In en, this message translates to:
-  /// **'{line} · G{gen}'**
-  String explore_lineGen(Object line, Object gen);
-
   /// No description provided for @explore_evoParents.
   ///
   /// In en, this message translates to:
@@ -20849,12 +20813,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First batch'**
   String get explore_firstBatch;
-
-  /// No description provided for @explore_atLeast4.
-  ///
-  /// In en, this message translates to:
-  /// **'images (at least 4)'**
-  String get explore_atLeast4;
 
   /// No description provided for @explore_createOnly.
   ///
@@ -20970,83 +20928,161 @@ abstract class AppLocalizations {
   /// **'Drag it into the prompt from the block library afterwards'**
   String get explore_blockFooter;
 
-  /// No description provided for @explore_compareTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairwise · rank the parents'**
-  String get explore_compareTitle;
-
-  /// No description provided for @explore_compareNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved as you go — close any time'**
-  String get explore_compareNote;
-
-  /// No description provided for @explore_compareQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Which is closer to the style you want?'**
-  String get explore_compareQuestion;
-
-  /// No description provided for @explore_comparePairs.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair {index} / {total}'**
-  String explore_comparePairs(Object index, Object total);
-
-  /// No description provided for @explore_leftBetter.
-  ///
-  /// In en, this message translates to:
-  /// **'Left is better'**
-  String get explore_leftBetter;
-
-  /// No description provided for @explore_rightBetter.
-  ///
-  /// In en, this message translates to:
-  /// **'Right is better'**
-  String get explore_rightBetter;
-
-  /// No description provided for @explore_neither.
-  ///
-  /// In en, this message translates to:
-  /// **'Neither'**
-  String get explore_neither;
-
-  /// No description provided for @explore_skip.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip'**
-  String get explore_skip;
-
   /// No description provided for @explore_keySpace.
   ///
   /// In en, this message translates to:
   /// **'Space'**
   String get explore_keySpace;
 
-  /// No description provided for @explore_ranking.
+  /// No description provided for @explore_parentsCount.
   ///
   /// In en, this message translates to:
-  /// **'Live ranking'**
-  String get explore_ranking;
+  /// **'Parents · {count}'**
+  String explore_parentsCount(Object count);
 
-  /// No description provided for @explore_rankingNote.
+  /// No description provided for @explore_genRetained.
   ///
   /// In en, this message translates to:
-  /// **'Higher preference means picked more often as a parent when breeding.'**
-  String get explore_rankingNote;
+  /// **'kept {count} parent(s)'**
+  String explore_genRetained(Object count);
 
-  /// No description provided for @explore_compareDone.
+  /// No description provided for @explore_generateFirstChildren.
   ///
   /// In en, this message translates to:
-  /// **'All ranked'**
-  String get explore_compareDone;
+  /// **'Generate {count} children'**
+  String explore_generateFirstChildren(Object count);
 
-  /// No description provided for @explore_compareDoneBody.
+  /// No description provided for @explore_modeExplore.
   ///
   /// In en, this message translates to:
-  /// **'New preferences are saved and used for the next offspring.'**
-  String get explore_compareDoneBody;
+  /// **'Explore'**
+  String get explore_modeExplore;
+
+  /// No description provided for @explore_modeExploreTip.
+  ///
+  /// In en, this message translates to:
+  /// **'High crossover & pool swap-in with wider weight shifts — best for early discovery'**
+  String get explore_modeExploreTip;
+
+  /// No description provided for @explore_modeBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get explore_modeBalanced;
+
+  /// No description provided for @explore_modeBalancedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps artist count steady while balancing crossover, tuning, and light swap-ins'**
+  String get explore_modeBalancedTip;
+
+  /// No description provided for @explore_modeRefine.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine'**
+  String get explore_modeRefine;
+
+  /// No description provided for @explore_modeRefineTip.
+  ///
+  /// In en, this message translates to:
+  /// **'No new artists or deletions — fine-tunes weights only to lock in your style'**
+  String get explore_modeRefineTip;
+
+  /// No description provided for @explore_undoGeneration.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo gen'**
+  String get explore_undoGeneration;
+
+  /// No description provided for @explore_undoGenerationTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this empty generation and return to the previous one'**
+  String get explore_undoGenerationTip;
+
+  /// No description provided for @explore_retainParentTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check to carry this parent along into the next generation'**
+  String get explore_retainParentTip;
+
+  /// No description provided for @explore_addParentInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom parent'**
+  String get explore_addParentInline;
+
+  /// No description provided for @explore_genesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Genes'**
+  String get explore_genesTitle;
+
+  /// No description provided for @explore_genesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to pin / exclude'**
+  String get explore_genesHint;
+
+  /// No description provided for @explore_geneNormalTip.
+  ///
+  /// In en, this message translates to:
+  /// **'In {count}/{total} parents · Click to pin (always keep)'**
+  String explore_geneNormalTip(Object count, Object total);
+
+  /// No description provided for @explore_genePinnedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned: always kept in next children · Click to exclude instead'**
+  String get explore_genePinnedTip;
+
+  /// No description provided for @explore_geneExcludedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded: dropped from children and pool · Click to restore'**
+  String get explore_geneExcludedTip;
+
+  /// No description provided for @explore_pickNextGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick for next gen'**
+  String get explore_pickNextGen;
+
+  /// No description provided for @explore_pickedNextGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked for next gen'**
+  String get explore_pickedNextGen;
+
+  /// No description provided for @explore_enableTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable genetic target'**
+  String get explore_enableTarget;
+
+  /// No description provided for @explore_disableTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable genetic target'**
+  String get explore_disableTarget;
+
+  /// No description provided for @explore_enableTargetQuick.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable {name}'**
+  String explore_enableTargetQuick(Object name);
+
+  /// No description provided for @explore_removedAtoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get explore_removedAtoms;
+
+  /// No description provided for @explore_genBatchUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'images'**
+  String get explore_genBatchUnit;
 
   /// No description provided for @gen_cancel.
   ///

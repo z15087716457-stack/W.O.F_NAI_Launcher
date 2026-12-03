@@ -159,6 +159,13 @@ class _DetailInfoState extends State<_DetailInfo> {
     if (x == null) return const SizedBox(width: 340);
     final round = run.rounds.where((r) => r.id == x.roundId).firstOrNull;
     final child = x.op != null;
+    final currentLine = run.lines
+        .where((e) => e.id == ctrl.lineId)
+        .firstOrNull;
+    final isCurrentGenChild =
+        ctrl.tab == ExploreTab.evolution &&
+        (currentLine?.current.childKeys.contains(x.key) ?? false);
+    final pickedNext = ctrl.selectedSet.contains(x.key);
     final chrome = WindowChromeScope.activeOf(context);
 
     final kv = <(String, String)>[
@@ -242,6 +249,20 @@ class _DetailInfoState extends State<_DetailInfo> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (isCurrentGenChild) ...[
+                    ExploreActTile(
+                      key: const Key('explore-detail-pick-next'),
+                      glyph: UiGlyphs.check,
+                      color: c.evo,
+                      on: pickedNext,
+                      label: pickedNext
+                          ? l.explore_pickedNextGen
+                          : l.explore_pickNextGen,
+                      keyLabel: l.explore_keySpace,
+                      onTap: () => ctrl.toggleSelect(x.key),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   ExploreActGrid(
                     children: [
                       ExploreActTile(

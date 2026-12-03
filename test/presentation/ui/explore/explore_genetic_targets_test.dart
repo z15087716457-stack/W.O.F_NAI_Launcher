@@ -65,7 +65,7 @@ void main() {
           final l = tester
               .element(find.byKey(const Key('explore-variables')))
               .l10n;
-          expect(find.text('· ${l.explore_evolutionTarget}'), findsNWidgets(2));
+          expect(find.text(l.explore_evolutionTarget), findsNWidgets(2));
           expect(
             find.byKey(const Key('explore-variable-genetic-0')),
             findsNothing,

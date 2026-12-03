@@ -14,6 +14,7 @@ import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_dock.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_preferences.dart';
+import 'package:nai_launcher/core/utils/explore_mutation_engine.dart' as engine;
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/pill_workspace_storage.dart';
 import 'package:nai_launcher/core/storage/style_explore_run_storage.dart';
@@ -223,9 +224,10 @@ class _Runner extends ExploreRunRunner {
     String? familyId,
     String? parentSetId,
     int? count,
+    engine.ExploreEvolutionMode mode = engine.ExploreEvolutionMode.balanced,
     void Function(ImageParams)? beforeGenerate,
   }) async {
-    calls.add('children:$id:$familyId:$parentSetId:$count');
+    calls.add('children:$id:$familyId:$parentSetId:$count:${mode.name}');
     return true;
   }
 }
@@ -1046,7 +1048,7 @@ void main() {
   );
 
   testWidgets(
-    'evolution callbacks create, compare, generate, rename and delete the explicit line',
+    'evolution callbacks create, manage parents/genes, generate, rename and delete the explicit line',
     (tester) async {
       await mount(tester);
       actions(tester).onStartEvolution(
@@ -1055,6 +1057,7 @@ void main() {
           newLineName: 'Line',
           customParents: ['artist:x', 'artist:y'],
           generate: 2,
+          mode: ExploreEvolutionMode.explore,
         ),
       );
       await tester.pumpAndSettle();
@@ -1062,30 +1065,40 @@ void main() {
       final parentSet = storage.runs['first']!.parentSetById(
         family.activeParentSetId,
       )!;
-      expect(runner.calls, ['children:first:${family.id}:${parentSet.id}:2']);
-      actions(tester).onCompare(
+      expect(runner.calls, [
+        'children:first:${family.id}:${parentSet.id}:2:explore',
+      ]);
+      actions(tester).onSetGeneState!(
         family.id,
-        parentSet.parents[0].id,
-        parentSet.parents[1].id,
-        ExploreCompareResult.left,
+        'artist:x',
+        ExploreGeneState.pinned,
       );
       await tester.pumpAndSettle();
       expect(
-        storage.runs['first']!.parentSetById(parentSet.id)!.comparisons,
-        hasLength(1),
+        storage.runs['first']!.parentSetById(parentSet.id)!.pinnedGenes,
+        ['artist:x'],
       );
+      actions(tester).onAddCustomParent!(family.id, 'artist:z');
+      await tester.pumpAndSettle();
       expect(
-        storage.runs['first']!
-            .parentSetById(parentSet.id)!
-            .parents[0]
-            .preference,
-        parentSet.parents[0].preference + 1,
+        storage.runs['first']!.parentSetById(parentSet.id)!.parents,
+        hasLength(3),
       );
-      actions(tester).onGenerateChildren(family.id, 4);
+      actions(tester).onRemoveParent!(family.id, parentSet.parents[1].id);
+      await tester.pumpAndSettle();
+      expect(
+        storage.runs['first']!.parentSetById(parentSet.id)!.parents,
+        hasLength(2),
+      );
+      actions(tester).onGenerateChildren(
+        family.id,
+        1,
+        ExploreEvolutionMode.refine,
+      );
       await tester.pumpAndSettle();
       expect(
         runner.calls.last,
-        'children:first:${family.id}:${parentSet.id}:4',
+        'children:first:${family.id}:${parentSet.id}:1:refine',
       );
       actions(tester).onRenameLine(family.id, 'New line');
       await tester.pumpAndSettle();

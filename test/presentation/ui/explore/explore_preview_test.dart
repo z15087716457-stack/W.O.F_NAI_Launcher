@@ -77,15 +77,17 @@ void main() {
     await tapKey(t, 'explore-kid-check-${kids[1]}');
     await tapKey(t, 'explore-breed');
     expect(sim.data.run!.lines.last.generations, hasLength(2));
+    expect(sim.data.run!.lines.last.current.parents, hasLength(2));
+    expect(sim.data.run!.lines.last.current.childKeys, isEmpty);
+
+    await tapKey(t, 'explore-mode-refine');
+    await tapKey(t, 'explore-generate-children');
     for (var i = 0; i < 10; i++) {
       await t.pump(const Duration(milliseconds: 700));
     }
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
-
-    await tapKey(t, 'explore-compare');
-    await tapKey(t, 'explore-compare-left');
-    await tapKey(t, 'explore-dialog-close');
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
     await t.pumpWidget(const SizedBox());
   });
 }

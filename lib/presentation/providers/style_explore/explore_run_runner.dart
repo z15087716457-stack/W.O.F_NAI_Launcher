@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/network/generation_failure.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/explore_mutation_engine.dart';
+import '../../../core/utils/pill_roll_engine.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/style_explore/explore_run.dart';
@@ -251,6 +252,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     required String familyId,
     required String parentSetId,
     required int count,
+    ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
     FutureOr<void> Function(ImageParams)? beforeGenerate,
   }) async {
     final session = _claim(runId, beforeGenerate: beforeGenerate);
@@ -262,6 +264,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
         familyId: familyId,
         parentSetId: parentSetId,
         count: count,
+        mode: mode,
       ),
     );
   }
@@ -466,6 +469,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     required String familyId,
     required String parentSetId,
     required int count,
+    ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
   }) async {
     final repository = ref.read(styleExploreRunRepositoryProvider);
     final loaded = await repository.getRun(session.runId);
@@ -507,7 +511,11 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     }
 
     final targetSettings = initialMainDocument.instances[targetMarker]?.settings;
-    final mutationConfig = _mutationConfigFor(targetSettings);
+    final mutationConfig = _mutationConfigFor(
+      targetSettings,
+      mode: mode,
+      parentSet: parentSet,
+    );
     final children = ExploreMutationEngine.generateDeepCandidates(
       parents: [
         for (final parent in parentSet.parents)
@@ -608,26 +616,79 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
   }
 
   static ExploreMutationConfig _mutationConfigFor(
-    PillInstanceSettings? settings,
-  ) {
-    if (settings == null || !settings.weightEnabled) {
-      return const ExploreMutationConfig();
+    PillInstanceSettings? settings, {
+    ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
+    required ExploreParentSet parentSet,
+  }) {
+    var weightMin = 0.1;
+    var weightMax = 2.0;
+    var assignWeightMode = 0.8;
+    var dispersion = 0.5;
+    if (settings != null && settings.weightEnabled) {
+      final lo = min(settings.weightMin, settings.weightMax);
+      final hi = max(settings.weightMin, settings.weightMax);
+      if ((hi - lo).abs() >= 0.05) {
+        weightMin = lo;
+        weightMax = hi;
+        assignWeightMode = settings.weightAverage.clamp(lo, hi).toDouble();
+        dispersion = ((settings.leftDispersion + settings.rightDispersion) / 2)
+            .clamp(0.05, 1.0)
+            .toDouble();
+      }
     }
-    final lo = min(settings.weightMin, settings.weightMax);
-    final hi = max(settings.weightMin, settings.weightMax);
-    if ((hi - lo).abs() < 0.05) {
-      return const ExploreMutationConfig();
+
+    // 长度护栏：参考目标随机块抽取数量与现有父本长度，既不截断自定义长父本，也不让子代无限拉长。
+    final parentLens = [
+      for (final parent in parentSet.parents)
+        max(1, PillRollEngine.splitTopLevelAtoms(parent.artistString).length),
+    ];
+    final minParentLen = parentLens.reduce(min);
+    final maxParentLen = parentLens.reduce(max);
+    int? minAtoms;
+    int? maxAtoms;
+    if (settings != null && settings.hasRoll && settings.countMax > 0) {
+      final blockMin = min(settings.countMin, settings.countMax).clamp(1, 9999);
+      final blockMax = max(settings.countMin, settings.countMax).clamp(1, 9999);
+      maxAtoms = max(blockMax, maxParentLen);
+      minAtoms = min(blockMin, minParentLen).clamp(1, maxAtoms);
+    } else {
+      maxAtoms = maxParentLen;
+      minAtoms = minParentLen;
     }
-    final mode = settings.weightAverage.clamp(lo, hi).toDouble();
-    final dispersion = ((settings.leftDispersion + settings.rightDispersion) /
-            2)
-        .clamp(0.05, 1.0)
-        .toDouble();
-    return ExploreMutationConfig(
-      weightMin: lo,
-      weightMax: hi,
-      assignWeightMode: mode,
+
+    // 把本代锁定的基因键映射到父本里的代表原子串（优先沿用父本中已有的权重/原写法）。
+    final representativeByKey = <String, String>{};
+    for (final parent in parentSet.parents) {
+      for (final atom in PillRollEngine.splitTopLevelAtoms(
+        parent.artistString,
+      )) {
+        final key = ExploreMutationEngine.baseAtomKey(atom);
+        if (key.isNotEmpty) {
+          representativeByKey.putIfAbsent(key, () => atom);
+        }
+      }
+    }
+    final pinnedGenes = <String, String>{};
+    for (final rawKey in parentSet.pinnedGenes) {
+      final key = rawKey.trim().toLowerCase();
+      if (key.isEmpty) continue;
+      pinnedGenes[key] = representativeByKey[key] ?? key;
+    }
+    final excludedGenes = {
+      for (final rawKey in parentSet.excludedGenes)
+        if (rawKey.trim().isNotEmpty) rawKey.trim().toLowerCase(),
+    };
+
+    return ExploreMutationConfig.forMode(
+      mode,
+      weightMin: weightMin,
+      weightMax: weightMax,
+      assignWeightMode: assignWeightMode,
       dispersion: dispersion,
+      minAtoms: minAtoms,
+      maxAtoms: maxAtoms,
+      pinnedGenes: pinnedGenes,
+      excludedGenes: excludedGenes,
     );
   }
 
@@ -742,7 +803,8 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
             prompt: rollSnapshot.positive,
             negativePrompt: rollSnapshot.negative,
             nSamples: 1,
-            seed: -1,
+            // 编辑区锁定种子（>= 0）时沿用锁定种子，便于控制变量对比画风；未锁定时照常随机。
+            seed: baseParams.seed >= 0 ? baseParams.seed : -1,
           )
           .withCompatiblePreciseReferenceModel
           .constrainedForModel;

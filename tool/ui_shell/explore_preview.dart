@@ -1,5 +1,5 @@
 // 画风探索预览：一个本地模拟器，按契约回调改假数据，让每个按钮在预览里都“真的”起作用
-// （抽候选、收藏、归组、删除撤销、进化、两两比较、培育下一代……出图用定时器假装）。
+// （抽候选、收藏、归组、删除撤销、进化、基因锁排、培育下一代……出图用定时器假装）。
 // 只给 preview_main.dart 用，不进应用。
 import 'dart:async';
 import 'dart:io';
@@ -167,13 +167,17 @@ class ExplorePreviewSim extends ChangeNotifier {
     ExploreGeneration g, {
     List<ExploreParent>? parents,
     List<String>? childKeys,
+    Set<String>? pinnedGenes,
+    Set<String>? excludedGenes,
   }) => ExploreGeneration(
     number: g.number,
     parents: parents ?? g.parents,
     childKeys: childKeys ?? g.childKeys,
     fromGeneration: g.fromGeneration,
     picked: g.picked,
-    backcross: g.backcross,
+    retainedCount: g.retainedCount,
+    pinnedGenes: pinnedGenes ?? g.pinnedGenes,
+    excludedGenes: excludedGenes ?? g.excludedGenes,
   );
 
   /// 用已有的一张候选当模板造一张新的（同一套抽取结果，换个 key / 序号 / 状态）。
@@ -659,55 +663,15 @@ class ExplorePreviewSim extends ChangeNotifier {
       }
       if (plan.generate case final n?) _children(lineId, n);
     }),
-    onCompare: (lineId, a, b, result) => _set(() {
-      double delta(String id) => switch (result) {
-        ExploreCompareResult.left => id == a ? .25 : -.1,
-        ExploreCompareResult.right => id == b ? .25 : -.1,
-        ExploreCompareResult.neither => -.1,
-        ExploreCompareResult.skip => 0,
-      };
-      _update(
-        (r) => _with(
-          r,
-          lines: [
-            for (final l in r.lines)
-              l.id == lineId
-                  ? _lineWith(
-                      l,
-                      generations: [
-                        ...l.generations.take(l.generations.length - 1),
-                        _genWith(
-                          l.current,
-                          parents: [
-                            for (final p in l.current.parents)
-                              p.id == a || p.id == b
-                                  ? ExploreParent(
-                                      id: p.id,
-                                      atoms: p.atoms,
-                                      candidateKey: p.candidateKey,
-                                      image: p.image,
-                                      preference: math.max(
-                                        .25,
-                                        p.preference + delta(p.id),
-                                      ),
-                                    )
-                                  : p,
-                          ],
-                        ),
-                      ],
-                    )
-                  : l,
-          ],
-        ),
-      );
-      log('比较：${result.name}');
-    }),
-    onBreed: (lineId, keys) => _set(() {
+    onBreed: (lineId, keys, retainedIds) => _set(() {
       final r = _run!;
       final line = r.lines.firstWhere((l) => l.id == lineId);
+      final retained = {for (final p in line.current.parents) p.id: p};
       final parents = [
         for (final k in keys)
           if (r.candidate(k) case final c?) _parentOf(c),
+        for (final pid in retainedIds)
+          if (retained[pid] case final p?) p,
       ];
       _update(
         (r) => _with(
@@ -724,6 +688,7 @@ class ExplorePreviewSim extends ChangeNotifier {
                           parents: parents,
                           fromGeneration: line.current.number,
                           picked: keys.length,
+                          retainedCount: retainedIds.length,
                         ),
                       ],
                     )
@@ -731,9 +696,114 @@ class ExplorePreviewSim extends ChangeNotifier {
           ],
         ),
       );
-      _children(lineId, 8);
+      log('培育第 ${line.current.number + 1} 代（${parents.length} 个父本）');
     }),
-    onGenerateChildren: (lineId, n) => _set(() => _children(lineId, n)),
+    onGenerateChildren: (lineId, n, mode) => _set(() {
+      log('生成子代：$n 张（${mode.name}）');
+      _children(lineId, n);
+    }),
+    onRemoveParent: (lineId, parentId) => _set(() {
+      _update(
+        (r) => _with(
+          r,
+          lines: [
+            for (final l in r.lines)
+              l.id == lineId
+                  ? _lineWith(
+                      l,
+                      generations: [
+                        ...l.generations.take(l.generations.length - 1),
+                        _genWith(
+                          l.current,
+                          parents: [
+                            for (final p in l.current.parents)
+                              if (p.id != parentId) p,
+                          ],
+                        ),
+                      ],
+                    )
+                  : l,
+          ],
+        ),
+      );
+    }),
+    onAddCustomParent: (lineId, text) => _set(() {
+      _update(
+        (r) => _with(
+          r,
+          lines: [
+            for (final l in r.lines)
+              l.id == lineId
+                  ? _lineWith(
+                      l,
+                      generations: [
+                        ...l.generations.take(l.generations.length - 1),
+                        _genWith(
+                          l.current,
+                          parents: [
+                            ...l.current.parents,
+                            ExploreParent(
+                              id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+                              atoms: [ExploreAtom.parse(text)],
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : l,
+          ],
+        ),
+      );
+    }),
+    onUndoGeneration: (lineId) => _set(() {
+      _update(
+        (r) => _with(
+          r,
+          lines: [
+            for (final l in r.lines)
+              l.id == lineId && l.generations.length > 1
+                  ? _lineWith(
+                      l,
+                      generations: l.generations
+                          .take(l.generations.length - 1)
+                          .toList(),
+                    )
+                  : l,
+          ],
+        ),
+      );
+    }),
+    onSetGeneState: (lineId, geneKey, st) => _set(() {
+      _update(
+        (r) => _with(
+          r,
+          lines: [
+            for (final l in r.lines)
+              l.id == lineId
+                  ? _lineWith(
+                      l,
+                      generations: [
+                        ...l.generations.take(l.generations.length - 1),
+                        _genWith(
+                          l.current,
+                          pinnedGenes: {
+                            ...l.current.pinnedGenes.where((k) => k != geneKey),
+                            if (st == ExploreGeneState.pinned) geneKey,
+                          },
+                          excludedGenes: {
+                            ...l.current.excludedGenes.where(
+                              (k) => k != geneKey,
+                            ),
+                            if (st == ExploreGeneState.excluded) geneKey,
+                          },
+                        ),
+                      ],
+                    )
+                  : l,
+          ],
+        ),
+      );
+    }),
     onRenameLine: (id, name) => _set(() {
       _update(
         (r) => _with(
