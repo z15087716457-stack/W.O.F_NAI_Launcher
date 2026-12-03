@@ -1147,6 +1147,46 @@ void main() {
         first.lineage.mutatedText,
       );
     });
+
+    test('已取消的 Run 仍可正常发起新的深度进化轮', () async {
+      final seeded = await seedRunWithFamily();
+      final cancelled = seeded.copyWith(status: ExploreRunStatus.cancelled);
+      await runStorage.putRun(cancelled);
+      final c = container(
+        blocks: [poolBlock()],
+        generateFn: (_) async => okResult(1),
+      );
+      c.read(exploreRunRunnerProvider);
+      await Future<void>.delayed(Duration.zero);
+      await c.read(promptBlockLibraryNotifierProvider.future);
+      c
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .restoreDocument(
+            const PillDocument(
+              text: 'base, \uE000',
+              instances: {
+                '\uE000': PillInstance(
+                  blockId: 'b-1',
+                  evolutionEnabled: true,
+                  settings: PillInstanceSettings(mode: PillRollMode.random),
+                ),
+              },
+            ),
+          );
+
+      final started = await c
+          .read(exploreRunRunnerProvider.notifier)
+          .startDeepRound(
+            cancelled.id,
+            familyId: 'fam-1',
+            parentSetId: 'ps-1',
+            count: 1,
+          );
+      expect(started, isTrue);
+      final after = await runStorage.getRun(cancelled.id);
+      expect(after!.status, ExploreRunStatus.generated);
+      expect(after.rounds.any((r) => r.phase == ExploreRoundPhase.deep), isTrue);
+    });
   });
 
   group('roll ownership（runner 独占 roll 时机）', () {

@@ -136,6 +136,7 @@ class RecordingExploreActions {
       '${p.newLineName}:${p.joinLineId}:${p.generate}',
     ),
     onCompare: (line, a, b, r) => _c('compare:$line:$a:$b:${r.name}'),
+    onUndoCompare: (line) => _c('undoCompare:$line'),
     onBreed: (line, k) => _c('breed:$line:${k.join(',')}'),
     onGenerateChildren: (line, n) => _c('children:$line:$n'),
     onRenameLine: (id, n) => _c('renameLine:$id:$n'),

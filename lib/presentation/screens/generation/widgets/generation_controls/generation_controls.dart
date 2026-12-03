@@ -286,7 +286,7 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
     if (widget.canGenerate?.call() == false) return;
     final explore = widget.exploreMode;
     final params = explore
-        ? ref.read(generationParamsNotifierProvider)
+        ? ref.read(exploreRequestParamsProvider)
         : ref.read(generationRequestParamsProvider);
     if (params.prompt.isEmpty) {
       AppToast.warning(context, context.l10n.generation_pleaseInputPrompt);
@@ -319,20 +319,27 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
         (!explore && count != ref.read(imagesPerRequestProvider)) ||
         params !=
             (explore
-                ? ref.read(generationParamsNotifierProvider)
+                ? ref.read(exploreRequestParamsProvider)
                 : ref.read(generationRequestParamsProvider))) {
       AppToast.info(context, context.l10n.bridge_conflict);
       return;
     }
 
-    // 生成（探索模式在真实批次 start 前完成布防，并强制逐张请求）。
-    ref
-        .read(imageGenerationNotifierProvider.notifier)
-        .generate(
-          params,
-          onBatchEvent: widget.onBatchEvent,
-          imagesPerRequestOverride: count,
-        );
+    // 生成（探索模式在真实批次 start 前完成布防，并强制逐张请求且不继承主画布增强工具）。
+    final generation = ref.read(imageGenerationNotifierProvider.notifier);
+    if (explore && workflow != ref.read(imageWorkflowControllerProvider)) {
+      generation.generateForExploreManual(
+        params,
+        onBatchEvent: widget.onBatchEvent,
+        workflow: workflow,
+      );
+    } else {
+      generation.generate(
+        params,
+        onBatchEvent: widget.onBatchEvent,
+        imagesPerRequestOverride: count,
+      );
+    }
     widget.onGenerateInvoked?.call();
   }
 }

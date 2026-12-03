@@ -20,6 +20,7 @@ class GeneratedImage {
   final int height;
   final GeneratedImageKind kind;
   final NaiImageMetadata? metadata;
+  final int? seed;
   final ImageOperation? operation;
   final Uint8List? originalBytes;
 
@@ -47,6 +48,7 @@ class GeneratedImage {
     DateTime? createdAt,
     this.kind = GeneratedImageKind.completed,
     this.metadata,
+    this.seed,
     this.operation,
     this.originalBytes,
     this.inpaintMaskBytes,
@@ -78,6 +80,11 @@ class GeneratedImage {
       height: encodedSize?.$2 ?? height,
       kind: kind,
       metadata: metadata,
+      seed:
+          metadata?.seed ??
+          (sourceParams != null && sourceParams.seed >= 0
+              ? sourceParams.seed
+              : null),
       operation:
           operation ??
           (sourceParams == null
@@ -103,6 +110,7 @@ class GeneratedImage {
       createdAt: createdAt,
       kind: kind,
       metadata: metadata,
+      seed: seed,
       filePath: path,
       operation: operation,
       originalBytes: originalBytes,
@@ -128,6 +136,7 @@ class GeneratedImage {
       createdAt: createdAt,
       kind: kind,
       metadata: metadata,
+      seed: seed,
       filePath: filePath,
       operation: operation,
       originalBytes: clearComparisonBytes ? null : originalBytes,
@@ -187,6 +196,7 @@ class GenerationBatchEvent {
     required this.slotCount,
     required this.totalSlots,
     this.images = const [],
+    this.actualParams,
     this.error,
     this.elapsedMs,
   });
@@ -198,6 +208,7 @@ class GenerationBatchEvent {
   final int slotCount;
   final int totalSlots;
   final List<GeneratedImage> images;
+  final ImageParams? actualParams;
   final Object? error;
   final int? elapsedMs;
 }

@@ -161,14 +161,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
                   ],
                 ),
               ),
-              if (current)
-                UiGlyph(
-                  UiGlyphs.check,
-                  size: 16,
-                  strokeWidth: 2.4,
-                  color: c.accent,
-                )
-              else if (hover || _menuFor == r.id)
+              if (hover || _menuFor == r.id)
                 _RunMore(
                   run: r,
                   open: _menuFor == r.id,
@@ -360,7 +353,13 @@ class _Mosaic extends StatelessWidget {
         spacing: 2,
         children: [
           for (var i = 0; i < 3; i++)
-            Expanded(child: ExploreImage(i < thumbs.length ? thumbs[i] : null)),
+            Expanded(
+              child: ExploreImage(
+                i < thumbs.length ? thumbs[i] : null,
+                cacheWidth: 96,
+                cacheHeight: 96,
+              ),
+            ),
         ],
       ),
     );
@@ -415,6 +414,14 @@ class _RunMore extends StatelessWidget {
           color: c.error,
           tooltip: l.explore_deleteRun,
           onTap: onDelete,
+        ),
+        UiIconBox(
+          key: Key('explore-run-more-close-${run.id}'),
+          glyph: UiGlyphs.close,
+          size: 24,
+          glyphSize: 12,
+          tooltip: l.explore_cancel,
+          onTap: () => onOpen(false),
         ),
       ],
     );

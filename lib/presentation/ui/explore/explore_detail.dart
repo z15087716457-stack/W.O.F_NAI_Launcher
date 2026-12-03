@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
@@ -77,7 +76,7 @@ class _ExploreDetailState extends State<ExploreDetail> {
       backLabel: l.explore_back,
       items: [
         for (final k in keys)
-          if (run.candidate(k) case final x?)
+          if (scope.controller.candidateByKey(k) case final x?)
             ViewerItem(
               key: x.key,
               width: x.width,
@@ -104,7 +103,7 @@ class _ExploreDetailState extends State<ExploreDetail> {
       onSetFavorite: (k, v) => a.onSetFavorite([k], v),
       onToggleCollection: (_, _, _) {},
       onCreateCollection: (_) {},
-      onDelete: (k) => a.onDeleteCandidates([k]),
+      onDelete: (k) => scope.controller.delete([k]),
       onUndoDelete: a.onUndoDelete,
       onDismissUndo: a.onDismissUndo,
       onAction: (_, _) {},
@@ -156,7 +155,7 @@ class _DetailInfoState extends State<_DetailInfo> {
     final run = scope.data.run!;
     final a = scope.actions;
     final ctrl = scope.controller;
-    final x = run.candidate(widget.candidateKey);
+    final x = ctrl.candidateByKey(widget.candidateKey);
     if (x == null) return const SizedBox(width: 340);
     final round = run.rounds.where((r) => r.id == x.roundId).firstOrNull;
     final child = x.op != null;
@@ -243,39 +242,41 @@ class _DetailInfoState extends State<_DetailInfo> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _grid([
-                    ExploreActTile(
-                      key: const Key('explore-detail-favorite'),
-                      glyph: UiGlyphs.heartLib,
-                      filled: x.favorite,
-                      on: x.favorite,
-                      label: x.favorite
-                          ? l.explore_favorited
-                          : l.explore_favorite,
-                      keyLabel: 'F',
-                      onTap: () => a.onSetFavorite([x.key], !x.favorite),
-                    ),
-                    ExploreActTile(
-                      key: const Key('explore-detail-evolution'),
-                      glyph: UiGlyphs.evo,
-                      color: c.evo,
-                      label: l.explore_addToEvolution,
-                      keyLabel: 'E',
-                      onTap: () => ctrl.startEvolution([x.key]),
-                    ),
-                    ExploreActTile(
-                      key: const Key('explore-detail-block'),
-                      glyph: UiGlyphs.archive,
-                      label: l.explore_saveBlock,
-                      onTap: () => ctrl.saveBlock([x.key]),
-                    ),
-                    ExploreActTile(
-                      key: const Key('explore-detail-apply'),
-                      glyph: UiGlyphs.enter,
-                      label: l.explore_applyToEditor,
-                      onTap: () => a.onApplyToEditor(x.key),
-                    ),
-                  ]),
+                  ExploreActGrid(
+                    children: [
+                      ExploreActTile(
+                        key: const Key('explore-detail-favorite'),
+                        glyph: UiGlyphs.heartLib,
+                        filled: x.favorite,
+                        on: x.favorite,
+                        label: x.favorite
+                            ? l.explore_favorited
+                            : l.explore_favorite,
+                        keyLabel: 'F',
+                        onTap: () => a.onSetFavorite([x.key], !x.favorite),
+                      ),
+                      ExploreActTile(
+                        key: const Key('explore-detail-evolution'),
+                        glyph: UiGlyphs.evo,
+                        color: c.evo,
+                        label: l.explore_addToEvolution,
+                        keyLabel: 'E',
+                        onTap: () => ctrl.startEvolution([x.key]),
+                      ),
+                      ExploreActTile(
+                        key: const Key('explore-detail-block'),
+                        glyph: UiGlyphs.archive,
+                        label: l.explore_saveBlock,
+                        onTap: () => ctrl.saveBlock([x.key]),
+                      ),
+                      ExploreActTile(
+                        key: const Key('explore-detail-apply'),
+                        glyph: UiGlyphs.enter,
+                        label: l.explore_applyToEditor,
+                        onTap: () => a.onApplyToEditor(x.key),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   ExploreSect(
                     l.explore_drawn,
@@ -293,16 +294,15 @@ class _DetailInfoState extends State<_DetailInfo> {
                   const SizedBox(height: 10),
                   ExploreSect(
                     l.explore_fullPrompt,
-                    trailing: ExploreLink(
+                    trailing: ExploreCopyLink(
                       label: l.explore_copy,
-                      glyph: UiGlyphs.copy,
-                      onTap: () =>
-                          Clipboard.setData(ClipboardData(text: x.prompt)),
+                      text: x.prompt,
                     ),
                   ),
                   const SizedBox(height: 6),
                   _Fold(
                     key: const Key('explore-detail-prompt'),
+                    text: x.prompt,
                     open: _full,
                     onToggle: () => setState(() => _full = !_full),
                     child: ExplorePromptText(text: x.prompt, hits: x.hits),
@@ -357,28 +357,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                   ),
                   const SizedBox(height: 16),
                   for (final (k, v) in kv)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 44,
-                            child: Text(
-                              k,
-                              style: UiText.sans(12, color: c.muted),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              v,
-                              style: UiText.mono(12, color: c.ink),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ExploreKVRow(label: k, value: v, bottomPadding: 4),
                 ],
               ),
             ),
@@ -389,7 +368,7 @@ class _DetailInfoState extends State<_DetailInfo> {
               key: const Key('explore-detail-delete'),
               expand: true,
               color: c.error,
-              onTap: () => a.onDeleteCandidates([x.key]),
+              onTap: () => ctrl.delete([x.key]),
               children: [
                 UiGlyph(UiGlyphs.trash, size: 14, color: c.error),
                 Text(l.explore_deleteThis),
@@ -405,30 +384,18 @@ class _DetailInfoState extends State<_DetailInfo> {
   void _closeDrawer(BuildContext context) {
     ViewerPageScope.of(context).controller.closeDrawer();
   }
-
-  static Widget _grid(List<Widget> children) => Column(
-    spacing: 6,
-    children: [
-      for (var i = 0; i < children.length; i += 2)
-        Row(
-          spacing: 6,
-          children: [
-            Expanded(child: children[i]),
-            Expanded(child: children[i + 1]),
-          ],
-        ),
-    ],
-  );
 }
 
-/// 提示词框：最多 150 高，超出底部渐隐 + “展开全部”。
+/// 提示词框：最多 150 高，仅在真实超出时显示底部渐隐 + “展开全部”。
 class _Fold extends StatelessWidget {
   const _Fold({
     super.key,
+    required this.text,
     required this.open,
     required this.onToggle,
     required this.child,
   });
+  final String text;
   final bool open;
   final VoidCallback onToggle;
   final Widget child;
@@ -438,45 +405,59 @@ class _Fold extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       decoration: BoxDecoration(
         color: c.raised,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (open)
-            child
-          else
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 150),
-              child: ShaderMask(
-                shaderCallback: (r) => const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black, Colors.black, Colors.transparent],
-                  stops: [0, .7, 1],
-                ).createShader(r),
-                blendMode: BlendMode.dstIn,
-                child: ClipRect(
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: child,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: UiText.sans(12, color: c.ink, height: 1.6),
+            ),
+            textDirection: Directionality.of(context),
+          )..layout(maxWidth: box.maxWidth);
+          final overflows = tp.height > 150;
+          if (!overflows) return child;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (open)
+                child
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  child: ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.black, Colors.black, Colors.transparent],
+                      stops: [0, .7, 1],
+                    ).createShader(r),
+                    blendMode: BlendMode.dstIn,
+                    child: ClipRect(
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ExploreLink(
+                  key: const Key('explore-detail-prompt-toggle'),
+                  label: open ? l.explore_collapse : l.explore_expandAll,
+                  onTap: onToggle,
+                ),
               ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ExploreLink(
-              key: const Key('explore-detail-prompt-toggle'),
-              label: open ? l.explore_collapse : l.explore_expandAll,
-              onTap: onToggle,
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

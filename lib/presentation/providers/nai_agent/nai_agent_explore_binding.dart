@@ -106,22 +106,23 @@ class NaiAgentExploreBinding {
               'requests': 1,
               'images_per_request': 1,
             });
+            ImageParams normalizeParams(ImageParams raw) => raw.copyWith(
+              prompt: '',
+              negativePrompt: '',
+              seed: -1,
+              nSamples: 1,
+              // 首张生成可能把未编码的原始 Vibe 编出 vibeEncoding 并回写草稿，
+              // 忽略编码缓存字段本身，避免多图探索在第 2 张误报 explore_changed。
+              vibeReferencesV4: [
+                for (final v in raw.vibeReferencesV4)
+                  v.copyWith(vibeEncoding: ''),
+              ],
+            );
             if (current.accountId != input.accountId ||
                 current.endpoint != input.endpoint ||
                 _libraryVersion() != input.promptContextVersion ||
                 _documentsVersion() != config['documents'] ||
-                current.raw.copyWith(
-                      prompt: '',
-                      negativePrompt: '',
-                      seed: -1,
-                      nSamples: 1,
-                    ) !=
-                    input.raw.copyWith(
-                      prompt: '',
-                      negativePrompt: '',
-                      seed: -1,
-                      nSamples: 1,
-                    )) {
+                normalizeParams(current.raw) != normalizeParams(input.raw)) {
               throw const NaiAgentToolError(
                 'explore_changed',
                 'Settings, recipe or account changed; stopped before the next request',
@@ -179,7 +180,17 @@ class NaiAgentExploreBinding {
           return NaiAgentGenerationRun(
             id: session,
             cancel: () => runner.cancelOwned(session),
-            completion: completion.then((started) async {
+            completion: completion
+                .catchError((Object error, StackTrace stackTrace) {
+                  if (error is ExploreDeepRoundException) {
+                    throw NaiAgentToolError(
+                      'invalid_parents',
+                      'Deep round rejected: ${error.reason.name}',
+                    );
+                  }
+                  Error.throwWithStackTrace(error, stackTrace);
+                })
+                .then((started) async {
               final run = await ref
                   .read(styleExploreRunRepositoryProvider)
                   .getRun(input.sourceImageId!);
@@ -281,7 +292,8 @@ class NaiAgentExploreBinding {
           ExploreRunStatus.draft,
           ExploreRunStatus.paused,
           ExploreRunStatus.generated,
-          if (mode == 'deep') ExploreRunStatus.completed,
+          if (mode == 'deep' || mode == 'retry') ExploreRunStatus.completed,
+          if (mode == 'deep' || mode == 'retry') ExploreRunStatus.cancelled,
         }.contains(run.status)) {
       throw const NaiAgentToolError(
         'invalid_state',
@@ -309,10 +321,11 @@ class NaiAgentExploreBinding {
           parents == null ||
           parents.familyId != family.id ||
           parents.parents.isEmpty ||
+          count < parents.parents.length ||
           run.pendingCandidates.isNotEmpty) {
         throw const NaiAgentToolError(
           'invalid_parents',
-          'Use an existing family/parent set and count 1..999',
+          'Use an existing family/parent set and count >= parents.length (up to 999)',
         );
       }
     }
@@ -441,9 +454,12 @@ class NaiAgentExploreBinding {
     }
     final run = _find(id);
     if (action == 'read') {
+      final runWithoutAllCandidates = run
+          .copyWith(candidates: const [])
+          .toJson();
       return naiAgentTextResult({
         'run': {
-          ...run.toJson(),
+          ...runWithoutAllCandidates,
           'candidates': [
             for (final c in run.candidates.skip(offset).take(limit))
               _candidate(run, c),

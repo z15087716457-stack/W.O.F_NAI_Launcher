@@ -535,6 +535,27 @@ final draftImageWorkflowProvider = Provider<ImageWorkflowState>((ref) {
   return ref.read(imageWorkflowControllerProvider.notifier).draftWorkflow;
 });
 
+/// Style Explore request/cost projection: honors the draft img2img toggle
+/// (stripping source/mask/action when img2img is off) and never inherits a
+/// main-page canvas enhance/upscale tool.
+final exploreRequestParamsProvider = Provider<ImageParams>((ref) {
+  final params = ref.watch(generationParamsNotifierProvider);
+  final enabled = ref.watch(generationImg2ImgEnabledProvider);
+  final base = enabled
+      ? params.copyWith(enhanceWorkflow: false, upscaledEnhance: false)
+      : params.copyWith(
+          model: ImageModels.resolveBaseModel(params.model),
+          action: ImageGenerationAction.generate,
+          sourceImage: null,
+          maskImage: null,
+          inpaintFocusRegion: null,
+          isOutpaint: false,
+          enhanceWorkflow: false,
+          upscaledEnhance: false,
+        );
+  return base.withCompatiblePreciseReferenceModel.constrainedForModel;
+});
+
 final generationImg2ImgEnabledProvider =
     NotifierProvider<GenerationImg2ImgEnabled, bool>(
       GenerationImg2ImgEnabled.new,

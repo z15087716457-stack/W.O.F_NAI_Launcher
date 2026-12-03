@@ -12,7 +12,7 @@ class StyleExploreRunRepository {
 
   /// 读取全部 Run，按更新时间新→旧排列。
   Future<List<ExploreRun>> load() async => [
-    for (final run in await _storage.getRuns()) await _normalize(run),
+    for (final run in await _storage.getRuns()) _normalize(run),
   ];
 
   Future<ExploreRun?> getRun(String id) async {
@@ -20,29 +20,34 @@ class StyleExploreRunRepository {
     return run == null ? null : _normalize(run);
   }
 
-  Future<ExploreRun> _normalize(ExploreRun run) async {
+  ExploreRun _normalize(ExploreRun run) {
     var next = run.nextCandidateNumber;
     for (final candidate in run.candidates) {
       if (candidate.number >= next) next = candidate.number + 1;
     }
+    final roundCreated = {
+      for (final round in run.rounds) round.id: round.createdAt,
+    };
     final candidates = [
       for (final candidate in run.candidates)
         candidate.copyWith(
           number: candidate.number > 0 ? candidate.number : next++,
           createdAt:
               candidate.createdAt ??
-              run.roundById(candidate.roundId)?.createdAt ??
+              roundCreated[candidate.roundId] ??
               run.createdAt,
         ),
     ];
-    final normalized = run.copyWith(
+    return run.copyWith(
       candidates: candidates,
       nextCandidateNumber: next,
     );
-    return normalized;
   }
 
-  ExploreRun? currentRun(String id) => _storage.currentRun(id);
+  ExploreRun? currentRun(String id) {
+    final run = _storage.currentRun(id);
+    return run == null ? null : _normalize(run);
+  }
 
   /// 创建草稿 Run（快照由调用方捕获）。
   Future<ExploreRun> create({
@@ -66,17 +71,27 @@ class StyleExploreRunRepository {
   Future<ExploreRun> transform(
     String id,
     ExploreRun Function(ExploreRun) update,
-  ) => _storage.transformRun(
-    id,
-    (current) => update(current).copyWith(updatedAt: DateTime.now()),
-  );
+  ) => _storage.transformRun(id, (current) {
+    final normalizedCurrent = _normalize(current);
+    final updated = update(normalizedCurrent);
+    final nextNumber =
+        updated.nextCandidateNumber < normalizedCurrent.nextCandidateNumber
+        ? normalizedCurrent.nextCandidateNumber
+        : updated.nextCandidateNumber;
+    return _normalize(
+      updated.copyWith(
+        updatedAt: DateTime.now(),
+        nextCandidateNumber: nextNumber,
+      ),
+    );
+  });
 
   Future<ExploreRun> overwrite(ExploreRun run) async {
     final existing = await _storage.getRun(run.id);
     if (existing == null) {
       throw StateError('Style explore run does not exist: ${run.id}');
     }
-    final updated = await _normalize(
+    final updated = _normalize(
       run.copyWith(
         updatedAt: DateTime.now(),
         nextCandidateNumber:
@@ -91,13 +106,11 @@ class StyleExploreRunRepository {
 
   /// 重命名。
   Future<ExploreRun> rename(String id, String name) async {
-    final run = await _storage.getRun(id);
-    if (run == null) {
-      throw StateError('Style explore run does not exist: $id');
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw StateError('Explore run name cannot be empty');
     }
-    final updated = run.copyWith(name: name.trim(), updatedAt: DateTime.now());
-    await _storage.putRun(updated);
-    return updated;
+    return transform(id, (run) => run.copyWith(name: trimmed));
   }
 
   /// 删除 Run 记录；不存在时保持幂等。run 目录副本的删除由调用方连带。

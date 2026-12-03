@@ -78,6 +78,7 @@ class ExploreRunImageStore {
   }
 
   Future<void> moveCandidateImages(Map<String, String> images) async {
+    final moved = <String, String>{};
     try {
       for (final entry in images.entries) {
         if (!await _managedPath(entry.key) ||
@@ -89,9 +90,19 @@ class ExploreRunImageStore {
           throw StateError('Explore deletion destination already exists');
         }
         await File(entry.key).rename(entry.value);
+        moved[entry.key] = entry.value;
       }
     } catch (_) {
-      await restoreCandidateImages(images);
+      if (moved.isNotEmpty) {
+        try {
+          await restoreCandidateImages(moved);
+        } catch (rollbackError) {
+          AppLogger.w(
+            'Rollback moved explore images failed: $rollbackError',
+            'ExploreRunImageStore',
+          );
+        }
+      }
       rethrow;
     }
   }
@@ -132,6 +143,7 @@ class ExploreRunImageStore {
     for (final entry in pending) {
       await File(entry.value).rename(entry.key);
     }
+    await _cleanupEmptyDeletedDirs(pending.map((e) => e.value));
   }
 
   Future<void> discardCandidateImages(Map<String, String> images) async {
@@ -141,6 +153,26 @@ class ExploreRunImageStore {
         throw StateError('Explore image is outside managed storage');
       }
       await File(path).delete();
+    }
+    await _cleanupEmptyDeletedDirs(images.values);
+  }
+
+  Future<void> _cleanupEmptyDeletedDirs(Iterable<String> filePaths) async {
+    final parents = <String>{for (final path in filePaths) p.dirname(path)};
+    for (final dirPath in parents) {
+      try {
+        var dir = Directory(dirPath);
+        for (var depth = 0; depth < 2; depth++) {
+          if (!p.split(dir.path).contains('.deleted')) break;
+          if (!await dir.exists()) break;
+          if (await dir.list().isEmpty) {
+            await dir.delete();
+            dir = dir.parent;
+          } else {
+            break;
+          }
+        }
+      } catch (_) {}
     }
   }
 
@@ -160,6 +192,7 @@ class ExploreRunImageStore {
     required Uint8List bytes,
     String? sourceFilePath,
   }) async {
+    _checkId(candidateId);
     final dirPath = await runDirectory(runId);
     if (dirPath == null) return null;
     try {
@@ -168,12 +201,14 @@ class ExploreRunImageStore {
         await dir.create(recursive: true);
       }
       final targetPath = p.join(dirPath, '$candidateId.png');
+      final tmpPath = p.join(dirPath, '.$candidateId.tmp');
       final source = sourceFilePath;
       if (source != null && await File(source).exists()) {
-        await File(source).copy(targetPath);
+        await File(source).copy(tmpPath);
       } else {
-        await File(targetPath).writeAsBytes(bytes, flush: true);
+        await File(tmpPath).writeAsBytes(bytes, flush: true);
       }
+      await File(tmpPath).rename(targetPath);
       return targetPath;
     } catch (error) {
       AppLogger.e(

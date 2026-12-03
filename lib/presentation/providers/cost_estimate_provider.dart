@@ -67,7 +67,7 @@ int _calculateEstimatedCost(
 }) {
   final params = includeCanvasTool
       ? ref.watch(generationRequestParamsProvider)
-      : ref.watch(generationParamsNotifierProvider);
+      : ref.watch(exploreRequestParamsProvider);
   final workflow = includeCanvasTool
       ? ref.watch(imageWorkflowControllerProvider)
       : ref.watch(draftImageWorkflowProvider);

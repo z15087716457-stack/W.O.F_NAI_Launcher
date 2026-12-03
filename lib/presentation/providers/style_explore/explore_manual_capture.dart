@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/app_logger.dart';
+import '../../../data/models/image/image_params.dart';
 import '../../../data/models/style_explore/explore_run.dart';
 import '../generation/generation_models.dart';
-import '../generation/generation_params_notifier.dart';
+import '../generation/image_workflow_controller.dart';
 import '../pill_workspace_provider.dart';
 import 'explore_roll_capture.dart';
 import 'explore_run_provider.dart';
@@ -90,13 +91,13 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     int? generationRunId,
     String? activeRunId,
   }) async {
+    final incomingId = generationRunId != null && generationRunId >= 0
+        ? generationRunId
+        : null;
     if (state.armed) {
       // 直接调用方撞上异 id 旧会话同样先收尸（事件路径已在
       // _handleBatchEvent 顶部处理；id 不可判定时维持忽略语义）。
       final staleId = state.generationRunId;
-      final incomingId = generationRunId != null && generationRunId >= 0
-          ? generationRunId
-          : null;
       if (staleId == null || incomingId == null || staleId == incomingId) {
         return;
       }
@@ -105,14 +106,13 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     final rollSnapshot = captureExploreRollSnapshot(ref);
     final selectionEpoch = ref.read(exploreRunSelectionEpochProvider);
     final paramsSnapshot = ExploreParamsSnapshot.fromImageParams(
-      ref.read(generationParamsNotifierProvider),
+      ref.read(exploreRequestParamsProvider),
     );
     final sessionId = ++_sessionCounter;
     state = ExploreManualCaptureState(
       armed: true,
-      generationRunId: generationRunId != null && generationRunId >= 0
-          ? generationRunId
-          : null,
+      runId: activeRunId,
+      generationRunId: incomingId,
       sessionId: sessionId,
       rollSnapshots: [rollSnapshot],
       armedAt: DateTime.now(),
@@ -124,7 +124,7 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
         activeRunId,
         selectionEpoch,
       );
-      if (!_isSessionActive(sessionId, generationRunId)) return;
+      if (!_isSessionActive(sessionId, incomingId)) return;
       final shells = await ref
           .read(exploreRunListNotifierProvider.notifier)
           .addManualCandidates(
@@ -133,7 +133,7 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
             rollSnapshots: [rollSnapshot],
             paramsSnapshot: paramsSnapshot,
           );
-      if (!_isSessionActive(sessionId, generationRunId)) {
+      if (!_isSessionActive(sessionId, incomingId)) {
         await _failShells(runId, [
           for (final shell in shells) shell.id,
         ], 'cancelled');
@@ -150,7 +150,9 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
         stackTrace,
         'ExploreManualCapture',
       );
-      state = const ExploreManualCaptureState();
+      if (_isSessionActive(sessionId, incomingId)) {
+        state = const ExploreManualCaptureState();
+      }
     }
   }
 
@@ -176,7 +178,7 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
       }
       return activeRunId;
     }
-    final params = ref.read(generationParamsNotifierProvider);
+    final params = ref.read(exploreRequestParamsProvider);
     final created = await ref
         .read(exploreRunListNotifierProvider.notifier)
         .create(
@@ -331,7 +333,7 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     final runId = capture.runId;
     if (runId == null) return;
     final paramsSnapshot = ExploreParamsSnapshot.fromImageParams(
-      ref.read(generationParamsNotifierProvider),
+      ref.read(exploreRequestParamsProvider),
     );
 
     final snapshots = [...capture.rollSnapshots];
@@ -419,6 +421,15 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
           bytes: image.bytes,
           sourceFilePath: image.filePath,
         );
+        final rawSeed =
+            image.metadata?.seed ?? image.seed ?? event.actualParams?.seed;
+        final resolvedSeed = rawSeed != null && rawSeed >= 0 ? rawSeed : null;
+        final resolvedParams = event.actualParams == null
+            ? null
+            : ExploreParamsSnapshot.fromImageParams(
+                event.actualParams!.withCompatiblePreciseReferenceModel
+                    .constrainedForModel,
+              );
         await listNotifier.updateCandidate(
           runId,
           candidateId,
@@ -426,10 +437,11 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
               current.generation.status ==
                   ExploreCandidateGenerationStatus.pending
               ? current.copyWith(
+                  paramsSnapshot: resolvedParams ?? current.paramsSnapshot,
                   generation: ExploreCandidateGeneration(
                     status: ExploreCandidateGenerationStatus.done,
                     filePath: storedPath,
-                    seed: image.metadata?.seed,
+                    seed: resolvedSeed,
                     elapsedMs: event.elapsedMs,
                   ),
                 )
@@ -457,12 +469,13 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     final updated = await ref
         .read(styleExploreRunRepositoryProvider)
         .getRun(runId);
-    if (updated == null ||
-        !capture.candidateIds.any(
-          (id) =>
-              updated.candidateById(id)?.generation.status ==
-              ExploreCandidateGenerationStatus.pending,
-        )) {
+    if (_isSessionActive(capture.sessionId, capture.generationRunId) &&
+        (updated == null ||
+            !capture.candidateIds.any(
+              (id) =>
+                  updated.candidateById(id)?.generation.status ==
+                  ExploreCandidateGenerationStatus.pending,
+            ))) {
       state = const ExploreManualCaptureState();
     }
   }
@@ -472,24 +485,32 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     List<String> candidateIds,
     String error,
   ) async {
+    if (candidateIds.isEmpty) return;
     try {
-      final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
-      for (final candidateId in candidateIds) {
-        await listNotifier.updateCandidate(
-          runId,
-          candidateId,
-          (current) =>
-              current.generation.status ==
-                  ExploreCandidateGenerationStatus.pending
-              ? current.copyWith(
-                  generation: ExploreCandidateGeneration(
-                    status: ExploreCandidateGenerationStatus.failed,
-                    error: error,
-                  ),
-                )
-              : current,
-        );
-      }
+      final targets = candidateIds.toSet();
+      await ref
+          .read(exploreRunListNotifierProvider.notifier)
+          .transform(runId, (run) {
+            var changed = false;
+            final next = [
+              for (final candidate in run.candidates)
+                if (targets.contains(candidate.id) &&
+                    candidate.generation.status ==
+                        ExploreCandidateGenerationStatus.pending)
+                  (() {
+                    changed = true;
+                    return candidate.copyWith(
+                      generation: ExploreCandidateGeneration(
+                        status: ExploreCandidateGenerationStatus.failed,
+                        error: error,
+                      ),
+                    );
+                  })()
+                else
+                  candidate,
+            ];
+            return changed ? run.copyWith(candidates: next) : run;
+          });
     } catch (error, stackTrace) {
       AppLogger.e(
         'Fail explore manual capture shells failed',
@@ -500,40 +521,42 @@ class ExploreManualCaptureNotifier extends Notifier<ExploreManualCaptureState> {
     }
   }
 
-  /// 应用被杀遗留的 pending 手动壳 → failed(interrupted)。
+  /// 应用被杀遗留的 pending 手动壳 → failed(interrupted)（经串行队列避免写覆盖）。
   Future<void> _sweepOrphanedManualCandidates() async {
     try {
       final repository = ref.read(styleExploreRunRepositoryProvider);
+      final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
       final runs = await repository.load();
-      var swept = false;
       for (final run in runs) {
-        final orphans = [
-          for (final candidate in run.candidates)
-            if (candidate.lineage.operation == ExploreLineageOperation.manual &&
-                candidate.generation.status ==
-                    ExploreCandidateGenerationStatus.pending)
-              candidate,
-        ];
-        if (orphans.isEmpty) continue;
-        swept = true;
-        await repository.overwrite(
-          run.copyWith(
-            candidates: [
-              for (final candidate in run.candidates)
-                orphans.contains(candidate)
-                    ? candidate.copyWith(
-                        generation: const ExploreCandidateGeneration(
-                          status: ExploreCandidateGenerationStatus.failed,
-                          error: 'interrupted',
-                        ),
-                      )
-                    : candidate,
-            ],
-          ),
+        final hasOrphans = run.candidates.any(
+          (candidate) =>
+              candidate.lineage.operation == ExploreLineageOperation.manual &&
+              candidate.generation.status ==
+                  ExploreCandidateGenerationStatus.pending,
         );
-      }
-      if (swept) {
-        await ref.read(exploreRunListNotifierProvider.notifier).refresh();
+        if (!hasOrphans) continue;
+        await listNotifier.transform(run.id, (current) {
+          var changed = false;
+          final next = [
+            for (final candidate in current.candidates)
+              if (candidate.lineage.operation ==
+                      ExploreLineageOperation.manual &&
+                  candidate.generation.status ==
+                      ExploreCandidateGenerationStatus.pending)
+                (() {
+                  changed = true;
+                  return candidate.copyWith(
+                    generation: const ExploreCandidateGeneration(
+                      status: ExploreCandidateGenerationStatus.failed,
+                      error: 'interrupted',
+                    ),
+                  );
+                })()
+              else
+                candidate,
+          ];
+          return changed ? current.copyWith(candidates: next) : current;
+        });
       }
     } catch (error) {
       AppLogger.w(

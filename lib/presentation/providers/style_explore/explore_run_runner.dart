@@ -11,6 +11,8 @@ import '../../../core/utils/explore_mutation_engine.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/style_explore/explore_run.dart';
+import '../character_prompt_provider.dart';
+import '../generation/image_workflow_controller.dart';
 import '../image_generation_provider.dart';
 import '../pill_roll_coordinator.dart';
 import '../pill_workspace_provider.dart';
@@ -138,6 +140,12 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
 
   @override
   ExploreRunRunnerState build() {
+    ref.onDispose(() {
+      if (_suppressionHeld) {
+        PillRollCoordinator.releaseRollSuppression();
+        _suppressionHeld = false;
+      }
+    });
     _recoveryPending = true;
     _recoveryFuture = Future<void>.microtask(() async {
       try {
@@ -149,44 +157,47 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     return const ExploreRunRunnerState();
   }
 
+  static ExploreRun _normalizeInterruptedRun(
+    ExploreRun run, {
+    required bool pauseIfPending,
+  }) {
+    final normalizedRounds = [
+      for (final round in run.rounds)
+        round.status == ExploreRoundStatus.generating
+            ? round.copyWith(
+                status: _roundHasPending(run, round)
+                    ? ExploreRoundStatus.pending
+                    : ExploreRoundStatus.generated,
+              )
+            : round,
+    ];
+    return run.copyWith(
+      status: pauseIfPending && run.pendingCandidates.isNotEmpty
+          ? ExploreRunStatus.paused
+          : ExploreRunStatus.generated,
+      rounds: normalizedRounds,
+    );
+  }
+
   Future<void> _recoverInterruptedRuns() async {
     // 恢复与立即 start 互斥：恢复在第一次 await 前占用 claim，start 只能等
-    // 本次恢复结束后再尝试，不会在检查和 overwrite 之间插入。
+    // 本次恢复结束后再尝试，不会在检查和写入之间插入。
     if (_session != null || state.isRunning || _recoveryClaimed) return;
     _recoveryClaimed = true;
     try {
       final repository = ref.read(styleExploreRunRepositoryProvider);
+      final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
       final runs = await repository.load();
       if (_session != null || state.isRunning) return;
-      var recovered = false;
       for (final run in runs) {
         if (_session != null || state.isRunning) return;
         if (run.status != ExploreRunStatus.generating) continue;
-        final normalizedRounds = [
-          for (final round in run.rounds)
-            round.status == ExploreRoundStatus.generating
-                ? round.copyWith(
-                    status: _roundHasPending(run, round)
-                        ? ExploreRoundStatus.pending
-                        : ExploreRoundStatus.generated,
-                  )
-                : round,
-        ];
-        // 无 pending 候选的 run 已无工作可续：落 generated 而非 paused，
-        // 避免点「继续」白白新建一轮多出一批图。
-        await repository.overwrite(
-          run.copyWith(
-            status: run.pendingCandidates.isNotEmpty
-                ? ExploreRunStatus.paused
-                : ExploreRunStatus.generated,
-            rounds: normalizedRounds,
-          ),
-        );
-        recovered = true;
+        // 通过串行队列原子更新，避免与并发的用户修改或手动孤儿清扫互相覆盖。
+        await listNotifier.transform(run.id, (current) {
+          if (current.status != ExploreRunStatus.generating) return current;
+          return _normalizeInterruptedRun(current, pauseIfPending: true);
+        });
         if (_session != null || state.isRunning) return;
-      }
-      if (recovered && _session == null && !state.isRunning) {
-        await ref.read(exploreRunListNotifierProvider.notifier).refresh();
       }
     } catch (error) {
       AppLogger.w(
@@ -261,11 +272,15 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     _pauseRequested = true;
   }
 
-  /// 取消：中断在途生成，剩余 pending 标 failed(cancelled)，run → cancelled。
+  /// 取消：仅中断归属当前会话的在途生成，剩余 pending 标 failed(cancelled)，run → cancelled。
   void cancel() {
-    if (!state.isRunning) return;
+    final session = _session;
+    if (!state.isRunning || session == null) return;
     _cancelRequested = true;
-    if (ref.read(imageGenerationNotifierProvider).isGenerating) {
+    final native = ref.read(imageGenerationNotifierProvider);
+    if (native.isGenerating &&
+        (session.activeGenerationId == null ||
+            native.generationRunId == session.activeGenerationId)) {
       ref.read(imageGenerationNotifierProvider.notifier).cancel();
     }
   }
@@ -334,12 +349,10 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
       );
       final runWasPersisted =
           persistedGenerating || session.persistedGenerating;
-      if (error is ExploreDeepRoundException && !runWasPersisted) {
+      if (!runWasPersisted) {
         rethrow;
       }
-      if (runWasPersisted) {
-        await _normalizeAfterException(session.runId, error, stackTrace);
-      }
+      await _normalizeAfterException(session.runId, error, stackTrace);
       return true;
     } finally {
       await _cleanupSession(session);
@@ -351,7 +364,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     bool resetFailed = false,
   }) async {
     final repository = ref.read(styleExploreRunRepositoryProvider);
-    var run = await repository.getRun(session.runId);
+    final run = await repository.getRun(session.runId);
     if (run == null) return null;
 
     const startable = {
@@ -359,69 +372,84 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
       ExploreRunStatus.paused,
       ExploreRunStatus.generated,
     };
-    if (!startable.contains(run.status) &&
-        !(resetFailed &&
-            (run.status == ExploreRunStatus.cancelled ||
-                run.status == ExploreRunStatus.completed))) {
-      return null;
-    }
-    if (resetFailed) {
-      if (run.failedCount == 0) return null;
-      run = run.copyWith(
-        candidates: [
-          for (final candidate in run.candidates)
-            candidate.generation.status ==
-                    ExploreCandidateGenerationStatus.failed
-                ? candidate.copyWith(
-                    generation: const ExploreCandidateGeneration(
-                      status: ExploreCandidateGenerationStatus.pending,
-                    ),
-                  )
-                : candidate,
-        ],
-      );
-    }
-
-    var pending = run.pendingCandidates;
-    if (pending.isEmpty) {
-      final round = ExploreRound(
-        id: const Uuid().v4(),
-        number: run.rounds.length + 1,
-        phase: ExploreRoundPhase.basic,
-        status: ExploreRoundStatus.generating,
-        createdAt: DateTime.now(),
-        targetCount: run.targetCount,
-      );
-      final shells = [
-        for (var i = 0; i < run.targetCount; i++)
-          ExploreCandidate.shell(roundId: round.id),
-      ];
-      run = run.copyWith(
-        rounds: [
-          ...run.rounds,
-          round.copyWith(candidateIds: [for (final shell in shells) shell.id]),
-        ],
-        candidates: [...run.candidates, ...shells],
-      );
-      pending = shells;
-    } else {
-      final pendingRoundIds = pending.map((c) => c.roundId).toSet();
-      run = run.copyWith(
-        rounds: [
-          for (final round in run.rounds)
-            pendingRoundIds.contains(round.id)
-                ? round.copyWith(status: ExploreRoundStatus.generating)
-                : round,
-        ],
-      );
-    }
-
+    var rejected = false;
+    List<String> pendingIds = const [];
     final saved = await ref
         .read(exploreRunListNotifierProvider.notifier)
-        .overwrite(run.copyWith(status: ExploreRunStatus.generating));
+        .transform(session.runId, (current) {
+          var run = current;
+          if (!startable.contains(run.status) &&
+              !(resetFailed &&
+                  (run.status == ExploreRunStatus.cancelled ||
+                      run.status == ExploreRunStatus.completed))) {
+            rejected = true;
+            return current;
+          }
+          if (resetFailed) {
+            if (run.failedCount == 0) {
+              rejected = true;
+              return current;
+            }
+            run = run.copyWith(
+              candidates: [
+                for (final candidate in run.candidates)
+                  candidate.generation.status ==
+                          ExploreCandidateGenerationStatus.failed
+                      ? candidate.copyWith(
+                          generation: const ExploreCandidateGeneration(
+                            status: ExploreCandidateGenerationStatus.pending,
+                          ),
+                        )
+                      : candidate,
+              ],
+            );
+          }
+
+          var pending = run.pendingCandidates;
+          if (pending.isEmpty) {
+            final round = ExploreRound(
+              id: const Uuid().v4(),
+              number: run.rounds.length + 1,
+              phase: ExploreRoundPhase.basic,
+              status: ExploreRoundStatus.generating,
+              createdAt: DateTime.now(),
+              targetCount: run.targetCount,
+            );
+            final shells = [
+              for (var i = 0; i < run.targetCount; i++)
+                ExploreCandidate.shell(roundId: round.id),
+            ];
+            run = run.copyWith(
+              rounds: [
+                ...run.rounds,
+                round.copyWith(
+                  candidateIds: [for (final shell in shells) shell.id],
+                ),
+              ],
+              candidates: [...run.candidates, ...shells],
+            );
+            pending = shells;
+          } else {
+            final pendingRoundIds = pending.map((c) => c.roundId).toSet();
+            run = run.copyWith(
+              rounds: [
+                for (final round in run.rounds)
+                  pendingRoundIds.contains(round.id)
+                      ? round.copyWith(status: ExploreRoundStatus.generating)
+                      : round,
+              ],
+            );
+          }
+          pendingIds = [for (final candidate in pending) candidate.id];
+          return run.copyWith(status: ExploreRunStatus.generating);
+        });
+    if (rejected) return null;
     session.persistedGenerating = true;
-    if (pending.isNotEmpty) {
-      final firstPendingRound = saved.roundById(pending.first.roundId);
+    if (pendingIds.isNotEmpty) {
+      final firstPending = saved.candidateById(pendingIds.first);
+      final firstPendingRound = firstPending == null
+          ? null
+          : saved.roundById(firstPending.roundId);
       if (firstPendingRound?.phase == ExploreRoundPhase.deep) {
         await _ensureDeepGuard(session, firstPendingRound!.id);
       } else {
@@ -430,10 +458,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     } else {
       _clearGuardForSession(session);
     }
-    return _PreparedExploreRun(
-      run: saved,
-      pendingIds: [for (final candidate in pending) candidate.id],
-    );
+    return _PreparedExploreRun(run: saved, pendingIds: pendingIds);
   }
 
   Future<_PreparedExploreRun?> _prepareDeep(
@@ -445,11 +470,13 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     final repository = ref.read(styleExploreRunRepositoryProvider);
     final loaded = await repository.getRun(session.runId);
     if (loaded == null) return null;
+    // 允许从 cancelled 状态再次发起深度轮：取消过一轮不应永久锁死整条 Run 的进化。
     const startable = {
       ExploreRunStatus.draft,
       ExploreRunStatus.paused,
       ExploreRunStatus.generated,
       ExploreRunStatus.completed,
+      ExploreRunStatus.cancelled,
     };
     if (!startable.contains(loaded.status) ||
         loaded.pendingCandidates.isNotEmpty) {
@@ -479,6 +506,8 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
       );
     }
 
+    final targetSettings = initialMainDocument.instances[targetMarker]?.settings;
+    final mutationConfig = _mutationConfigFor(targetSettings);
     final children = ExploreMutationEngine.generateDeepCandidates(
       parents: [
         for (final parent in parentSet.parents)
@@ -490,7 +519,12 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
           ),
       ],
       count: count,
-      injectionPool: buildExploreInjectionPool(ref, loaded),
+      injectionPool: buildExploreInjectionPool(
+        ref,
+        loaded,
+        liveMainDocument: initialMainDocument,
+      ),
+      config: mutationConfig,
       rng: deepRng,
     );
     if (children.isEmpty) {
@@ -500,22 +534,12 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     }
 
     final childGeneration = parentSet.generation + 1;
-    final round = ExploreRound(
-      id: const Uuid().v4(),
-      number: loaded.rounds.length + 1,
-      phase: ExploreRoundPhase.deep,
-      status: ExploreRoundStatus.generating,
-      createdAt: DateTime.now(),
-      targetCount: children.length,
-      familyId: family.id,
-      parentSetId: parentSet.id,
-      generation: childGeneration,
-    );
+    late ExploreRound persistedRound;
     final candidates = [
       for (final child in children)
         ExploreCandidate(
           id: const Uuid().v4(),
-          roundId: round.id,
+          roundId: '',
           lineage: ExploreLineage(
             parentCandidateIds: [
               ...{
@@ -533,16 +557,30 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
 
     final saved = await ref
         .read(exploreRunListNotifierProvider.notifier)
-        .overwrite(
-          loaded.copyWith(
+        .transform(session.runId, (current) {
+          final roundId = const Uuid().v4();
+          final bound = [
+            for (final c in candidates) c.copyWith(roundId: roundId),
+          ];
+          persistedRound = ExploreRound(
+            id: roundId,
+            number: current.rounds.length + 1,
+            phase: ExploreRoundPhase.deep,
+            status: ExploreRoundStatus.generating,
+            createdAt: DateTime.now(),
+            targetCount: bound.length,
+            candidateIds: [for (final c in bound) c.id],
+            familyId: family.id,
+            parentSetId: parentSet.id,
+            generation: childGeneration,
+          );
+          return current.copyWith(
             status: ExploreRunStatus.generating,
-            rounds: [
-              ...loaded.rounds,
-              round.copyWith(candidateIds: [for (final c in candidates) c.id]),
-            ],
-            candidates: [...loaded.candidates, ...candidates],
-          ),
-        );
+            rounds: [...current.rounds, persistedRound],
+            candidates: [...current.candidates, ...bound],
+          );
+        });
+    final round = persistedRound;
     session.persistedGenerating = true;
 
     // Capture raw/current documents before either lane is first built under the
@@ -566,6 +604,30 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     return _PreparedExploreRun(
       run: saved,
       pendingIds: [for (final candidate in candidates) candidate.id],
+    );
+  }
+
+  static ExploreMutationConfig _mutationConfigFor(
+    PillInstanceSettings? settings,
+  ) {
+    if (settings == null || !settings.weightEnabled) {
+      return const ExploreMutationConfig();
+    }
+    final lo = min(settings.weightMin, settings.weightMax);
+    final hi = max(settings.weightMin, settings.weightMax);
+    if ((hi - lo).abs() < 0.05) {
+      return const ExploreMutationConfig();
+    }
+    final mode = settings.weightAverage.clamp(lo, hi).toDouble();
+    final dispersion = ((settings.leftDispersion + settings.rightDispersion) /
+            2)
+        .clamp(0.05, 1.0)
+        .toDouble();
+    return ExploreMutationConfig(
+      weightMin: lo,
+      weightMax: hi,
+      assignWeightMode: mode,
+      dispersion: dispersion,
     );
   }
 
@@ -659,16 +721,31 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
       ref
           .read(pillWorkspaceProvider(PillScopes.negative).notifier)
           .rollAllRandom();
+      if (ref.exists(characterPromptNotifierProvider)) {
+        final characters = ref.read(characterPromptNotifierProvider).characters;
+        for (final character in characters) {
+          final posScope = PillScopes.charPos(character.id);
+          final negScope = PillScopes.charNeg(character.id);
+          if (ref.exists(pillWorkspaceProvider(posScope))) {
+            ref.read(pillWorkspaceProvider(posScope).notifier).rollAllRandom();
+          }
+          if (ref.exists(pillWorkspaceProvider(negScope))) {
+            ref.read(pillWorkspaceProvider(negScope).notifier).rollAllRandom();
+          }
+        }
+      }
 
       final rollSnapshot = captureExploreRollSnapshot(ref);
-      final tempParams = ref
-          .read(generationParamsNotifierProvider)
+      final baseParams = ref.read(exploreRequestParamsProvider);
+      final tempParams = baseParams
           .copyWith(
             prompt: rollSnapshot.positive,
             negativePrompt: rollSnapshot.negative,
             nSamples: 1,
             seed: -1,
-          );
+          )
+          .withCompatiblePreciseReferenceModel
+          .constrainedForModel;
 
       await listNotifier.updateCandidate(
         session.runId,
@@ -810,55 +887,36 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
 
   Future<void> _finalize(_ExploreRunSession session) async {
     final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
-    final run = await ref
-        .read(styleExploreRunRepositoryProvider)
-        .getRun(session.runId);
-    if (run == null) throw StateError('Run disappeared during finalize');
-    var currentRun = run;
-
-    if (_cancelRequested) {
-      for (final candidate in currentRun.pendingCandidates) {
-        currentRun = await listNotifier.updateGeneration(
-          session.runId,
-          candidate.id,
-          const ExploreCandidateGeneration(
-            status: ExploreCandidateGenerationStatus.failed,
-            error: 'cancelled',
-          ),
+    await listNotifier.transform(session.runId, (currentRun) {
+      if (_cancelRequested) {
+        return currentRun.copyWith(
+          status: ExploreRunStatus.cancelled,
+          candidates: [
+            for (final candidate in currentRun.candidates)
+              candidate.generation.status ==
+                      ExploreCandidateGenerationStatus.pending
+                  ? candidate.copyWith(
+                      generation: const ExploreCandidateGeneration(
+                        status: ExploreCandidateGenerationStatus.failed,
+                        error: 'cancelled',
+                      ),
+                    )
+                  : candidate,
+          ],
+          rounds: [
+            for (final round in currentRun.rounds)
+              round.status == ExploreRoundStatus.generating ||
+                      round.status == ExploreRoundStatus.pending
+                  ? round.copyWith(status: ExploreRoundStatus.cancelled)
+                  : round,
+          ],
         );
       }
-      currentRun = currentRun.copyWith(
-        status: ExploreRunStatus.cancelled,
-        rounds: [
-          for (final round in currentRun.rounds)
-            round.status == ExploreRoundStatus.generating ||
-                    round.status == ExploreRoundStatus.pending
-                ? round.copyWith(status: ExploreRoundStatus.cancelled)
-                : round,
-        ],
+      return _normalizeInterruptedRun(
+        currentRun,
+        pauseIfPending: _pauseRequested,
       );
-      await listNotifier.overwrite(currentRun);
-      return;
-    }
-
-    final paused = _pauseRequested;
-    final rounds = [
-      for (final round in currentRun.rounds)
-        round.status == ExploreRoundStatus.generating
-            ? round.copyWith(
-                status: _roundHasPending(currentRun, round)
-                    ? ExploreRoundStatus.pending
-                    : ExploreRoundStatus.generated,
-              )
-            : round,
-    ];
-    final normalized = currentRun.copyWith(
-      status: paused && currentRun.pendingCandidates.isNotEmpty
-          ? ExploreRunStatus.paused
-          : ExploreRunStatus.generated,
-      rounds: rounds,
-    );
-    await listNotifier.overwrite(normalized);
+    });
   }
 
   Future<void> _normalizeAfterException(
@@ -867,27 +925,10 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     StackTrace stackTrace,
   ) async {
     try {
-      final repository = ref.read(styleExploreRunRepositoryProvider);
       final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
-      final run = await repository.getRun(runId);
-      if (run == null) return;
-      final rounds = [
-        for (final round in run.rounds)
-          round.status == ExploreRoundStatus.generating
-              ? round.copyWith(
-                  status: _roundHasPending(run, round)
-                      ? ExploreRoundStatus.pending
-                      : ExploreRoundStatus.generated,
-                )
-              : round,
-      ];
-      await listNotifier.overwrite(
-        run.copyWith(
-          status: run.pendingCandidates.isNotEmpty
-              ? ExploreRunStatus.paused
-              : ExploreRunStatus.generated,
-          rounds: rounds,
-        ),
+      await listNotifier.transform(
+        runId,
+        (run) => _normalizeInterruptedRun(run, pauseIfPending: true),
       );
     } catch (normalizationError, normalizationStack) {
       AppLogger.e(

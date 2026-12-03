@@ -35,20 +35,13 @@ class ExploreStageHeader extends StatelessWidget {
     final run = data.run!;
     final reserve = !ctrl.inspectorDocked;
     final chrome = WindowChromeScope.activeOf(context);
-    final basic = [
-      for (final r in run.rounds)
-        if (r.kind == ExploreRoundKind.basic) r,
-    ];
-    final keys = {for (final r in basic) ...r.keys};
-    final cands = run.candidates.where((x) => keys.contains(x.key));
-    final favs = cands.where((x) => x.favorite).length;
     final p = run.progress;
 
     final meta = [
-      l.explore_count(keys.length),
-      l.explore_favoritesCount(favs),
+      l.explore_count(ctrl.basicCandidateCount),
+      l.explore_favoritesCount(ctrl.basicFavoriteCount),
       if (p == null) ...[
-        l.explore_roundsCount(basic.length),
+        l.explore_roundsCount(ctrl.orderedBasicRounds.length),
         if (run.lines.isNotEmpty) l.explore_linesCount(run.lines.length),
       ],
     ];
@@ -66,46 +59,64 @@ class ExploreStageHeader extends StatelessWidget {
       child: Container(
         height: 60,
         padding: EdgeInsets.only(left: 14, right: reserve && chrome ? 0 : 12),
-        child: Row(
-          spacing: 10,
-          children: [
-            const _RunButton(),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    for (final (i, m) in meta.indexed) ...[
-                      if (i > 0)
-                        TextSpan(
-                          text: '  ·  ',
-                          style: TextStyle(color: c.strong),
-                        ),
-                      TextSpan(text: m),
-                    ],
-                  ],
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final tight = box.maxWidth < 680;
+            final compactHeader = tight && p != null;
+            return Row(
+              spacing: tight ? 6 : 10,
+              children: [
+                if (compactHeader)
+                  Expanded(
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        const Flexible(child: _RunButton(maxWidth: 160)),
+                        Flexible(child: _Progress(p, tight: true)),
+                      ],
+                    ),
+                  )
+                else ...[
+                  const _RunButton(),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          for (final (i, m) in meta.indexed) ...[
+                            if (i > 0)
+                              TextSpan(
+                                text: '  ·  ',
+                                style: TextStyle(color: c.strong),
+                              ),
+                            TextSpan(text: m),
+                          ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(12, color: c.muted),
+                    ),
+                  ),
+                  if (p != null) _Progress(p),
+                ],
+                _SizeSeg(
+                  value: data.cardSize,
+                  onChanged: scope.actions.onCardSizeChanged,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(12, color: c.muted),
-              ),
-            ),
-            if (p != null) _Progress(p),
-            _SizeSeg(
-              value: data.cardSize,
-              onChanged: scope.actions.onCardSizeChanged,
-            ),
-            UiIconBox(
-              key: const Key('explore-inspector-toggle'),
-              glyph: UiGlyphs.panel,
-              size: 28,
-              glyphSize: 16,
-              tone: ctrl.inspectorVisible
-                  ? UiIconBoxTone.on
-                  : UiIconBoxTone.plain,
-              tooltip: l.explore_inspector,
-              onTap: ctrl.toggleInspector,
-            ),
-          ],
+                UiIconBox(
+                  key: const Key('explore-inspector-toggle'),
+                  glyph: UiGlyphs.panel,
+                  size: 28,
+                  glyphSize: 16,
+                  tone: ctrl.inspectorVisible
+                      ? UiIconBoxTone.on
+                      : UiIconBoxTone.plain,
+                  tooltip: l.explore_inspector,
+                  onTap: ctrl.toggleInspector,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -113,9 +124,10 @@ class ExploreStageHeader extends StatelessWidget {
 }
 
 /// 探索切换按钮（原型 `.runbtn`）：34 高、圆角 8、描边 + 抬起底、14 / w700、最宽 300；
-/// 打开下拉时强调色描边 + 3px 浅环。双击名称原地改名。
+/// 打开下拉时强调色描边 + 3px 浅环。右键可原地改名或删除。
 class _RunButton extends StatelessWidget {
-  const _RunButton();
+  const _RunButton({this.maxWidth = 300});
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +183,7 @@ class _RunButton extends StatelessWidget {
           },
           builder: (context, hover) => Container(
             height: 34,
-            constraints: const BoxConstraints(maxWidth: 300),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.only(left: 10, right: 8),
             decoration: BoxDecoration(
               color: hover ? c.hover : c.raised,
@@ -230,8 +242,9 @@ class _RunButton extends StatelessWidget {
 
 /// 进度胶囊（原型 `.prog`）：34 高、圆角 8、强调色 8% 底、12.5 / w600；转圈 · 第 3 轮 · 9 / 12 · 进度条 90 · 暂停 · 停止。
 class _Progress extends StatelessWidget {
-  const _Progress(this.p);
+  const _Progress(this.p, {this.tight = false});
   final ExploreProgress p;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -267,52 +280,55 @@ class _Progress extends StatelessWidget {
     return Container(
       key: const Key('explore-progress'),
       height: 34,
-      padding: const EdgeInsets.only(left: 12, right: 4),
+      padding: EdgeInsets.only(left: tight ? 8 : 12, right: 4),
       decoration: BoxDecoration(
         color: ink.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 10,
+        spacing: tight ? 6 : 10,
         children: [
           if (p.paused)
             UiGlyph(UiGlyphs.pause, size: 14, strokeWidth: 2.4, color: ink)
           else
             const UiSpinner(size: 14),
-          Text(
-            p.paused ? l.explore_paused(where) : where,
-            style: UiText.sans(12.5, weight: FontWeight.w600, color: ink),
-          ),
-          SizedBox(
-            width: 90,
-            child: Theme(
-              data: Theme.of(context),
-              child: _Bar(
-                value: p.total == 0 ? 0 : p.done / p.total,
-                color: ink,
-              ),
+          Flexible(
+            child: Text(
+              p.paused ? l.explore_paused(where) : where,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(12.5, weight: FontWeight.w600, color: ink),
             ),
           ),
+          if (!tight)
+            SizedBox(
+              width: 90,
+              child: ExplorePrefBar(
+                p.total == 0 ? 0 : p.done / p.total,
+                color: ink,
+                background: ink.withValues(alpha: .18),
+              ),
+            ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (p.round == null)
-                p.paused
-                    ? btn(
-                        UiGlyphs.play,
-                        l.explore_resume,
-                        actions.onResume,
-                        'explore-resume',
-                        fill: true,
-                        size: 13,
-                      )
-                    : btn(
-                        UiGlyphs.pause,
-                        l.explore_pause,
-                        actions.onPause,
-                        'explore-pause',
-                      ),
+              if (p.paused)
+                btn(
+                  UiGlyphs.play,
+                  l.explore_resume,
+                  actions.onResume,
+                  'explore-resume',
+                  fill: true,
+                  size: 13,
+                )
+              else if (p.round == null)
+                btn(
+                  UiGlyphs.pause,
+                  l.explore_pause,
+                  actions.onPause,
+                  'explore-pause',
+                ),
               btn(
                 UiGlyphs.stop,
                 l.explore_stop,
@@ -327,28 +343,6 @@ class _Progress extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.value, required this.color});
-  final double value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(2),
-    child: SizedBox(
-      height: 4,
-      child: ColoredBox(
-        color: color.withValues(alpha: .18),
-        child: FractionallySizedBox(
-          alignment: Alignment.centerLeft,
-          widthFactor: value.clamp(0, 1),
-          child: ColoredBox(color: color),
-        ),
-      ),
-    ),
-  );
 }
 
 /// 卡片大小（原型 `.seg2`）：控件底、内边距 2、圆角 7；项 28 高、内边距 9、圆角 5。
@@ -455,14 +449,6 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
     final ctrl = scope.controller;
     final run = scope.data.run!;
     final evo = ctrl.tab == ExploreTab.evolution;
-    final basicKeys = {
-      for (final r in run.rounds)
-        if (r.kind == ExploreRoundKind.basic) ...r.keys,
-    };
-    final cands = [
-      for (final x in run.candidates)
-        if (basicKeys.contains(x.key)) x,
-    ];
 
     final List<Widget> chips;
     if (evo) {
@@ -483,11 +469,12 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               selectedInk: c.onEvo,
               onTap: () => ctrl.setLine(line.id),
               onSecondaryTap: (p) => ctrl.openMenu(UiPopoverAnchor(p), [
-                UiMenuItem(
-                  label: l.explore_compareShort,
-                  glyph: UiGlyphs.sort,
-                  onTap: () => ctrl.compare(line.id),
-                ),
+                if (line.current.parents.length >= 2)
+                  UiMenuItem(
+                    label: l.explore_compareShort,
+                    glyph: UiGlyphs.sort,
+                    onTap: () => ctrl.compare(line.id),
+                  ),
                 _renameItem(line.id),
                 UiMenuItem(
                   label: l.explore_deleteLine,
@@ -498,6 +485,17 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
                 ),
               ]),
             ),
+        if (ctrl.addingGroup)
+          ExploreInlineInput(
+            key: const Key('explore-group-input'),
+            hint: l.explore_groupName,
+            onSubmit: (v) {
+              final keys = ctrl.addingGroupKeys;
+              ctrl.endAddGroup();
+              scope.actions.onCreateGroup(v, keys);
+            },
+            onCancel: ctrl.endAddGroup,
+          ),
         ExploreChip(
           key: const Key('explore-new-line'),
           label: l.explore_newLine,
@@ -510,22 +508,19 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
         ),
       ];
     } else {
-      final groupCount = {
-        for (final g in run.groups)
-          g.id: cands.where((x) => x.groupId == g.id).length,
-      };
+      final groupCount = ctrl.groupCounts;
       chips = [
         ExploreChip(
           key: const Key('explore-filter-all'),
           label: l.explore_filterAll,
-          count: cands.length,
+          count: ctrl.basicCandidateCount,
           selected: ctrl.filter == ExploreFilter.all,
           onTap: () => ctrl.setFilter(ExploreFilter.all),
         ),
         ExploreChip(
           key: const Key('explore-filter-favorites'),
           label: l.explore_filterFavorites,
-          count: cands.where((x) => x.favorite).length,
+          count: ctrl.basicFavoriteCount,
           selected: ctrl.filter == ExploreFilter.favorites,
           leading: Icon(
             StudioIcons.galleryHeartFilled,
@@ -537,7 +532,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
         ExploreChip(
           key: const Key('explore-filter-ungrouped'),
           label: l.explore_filterUngrouped,
-          count: cands.where((x) => x.groupId == null).length,
+          count: ctrl.basicUngroupedCount,
           selected: ctrl.filter == ExploreFilter.ungrouped,
           leading: UiGlyph(
             UiGlyphs.inbox,
@@ -556,7 +551,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
             ExploreChip(
               key: Key('explore-filter-${g.id}'),
               label: g.name,
-              count: groupCount[g.id],
+              count: groupCount[g.id] ?? 0,
               selected: ctrl.filter == ExploreFilter.group(g.id),
               leading: UiGlyph(
                 UiGlyphs.folder,
@@ -614,7 +609,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               color: evo ? c.muted : c.ink,
             ),
             label: l.explore_tabCandidates,
-            count: cands.length,
+            count: ctrl.basicCandidateCount,
             on: !evo,
             onTap: () => ctrl.setTab(ExploreTab.candidates),
           ),
@@ -635,25 +630,39 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: _FadeScroll(child: Row(spacing: 6, children: chips)),
+            child: _FadeScroll(
+              scrollToEnd: ctrl.addingGroup,
+              child: Row(spacing: 6, children: chips),
+            ),
           ),
           const SizedBox(width: 6),
           if (evo)
-            UiBtn(
+            Tooltip(
               key: const Key('explore-evo-help'),
-              tone: UiBtnTone.ghost,
-              tooltip: l.explore_evoHelpBody,
-              children: [
-                const UiGlyph(UiGlyphs.infoCircle, size: 14),
-                Text(l.explore_evoHelp),
-              ],
+              message: l.explore_evoHelpBody,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    UiGlyph(UiGlyphs.infoCircle, size: 14, color: c.muted),
+                    Text(
+                      l.explore_evoHelp,
+                      style: UiText.sans(12.5, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
             )
           else if (ctrl.selecting) ...[
             UiBtn(
               key: const Key('explore-select-all'),
               tone: UiBtnTone.ghost,
               onTap: () => ctrl.setSelected(
-                ctrl.visibleKeys.where((k) => run.candidate(k)?.done ?? false),
+                ctrl.visibleKeys.where(
+                  (k) => ctrl.candidateByKey(k)?.done ?? false,
+                ),
               ),
               children: [Text(l.explore_selectAll)],
             ),
@@ -692,8 +701,9 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
 
 /// 横向滚动、两端渐隐（筛选胶囊多了放不下时）。
 class _FadeScroll extends StatefulWidget {
-  const _FadeScroll({required this.child});
+  const _FadeScroll({required this.child, this.scrollToEnd = false});
   final Widget child;
+  final bool scrollToEnd;
 
   @override
   State<_FadeScroll> createState() => _FadeScrollState();
@@ -709,6 +719,19 @@ class _FadeScrollState extends State<_FadeScroll> {
     super.initState();
     _ctrl.addListener(_sync);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  void didUpdateWidget(covariant _FadeScroll old) {
+    super.didUpdateWidget(old);
+    if (widget.scrollToEnd && !old.scrollToEnd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _ctrl.hasClients) {
+          _ctrl.jumpTo(_ctrl.position.maxScrollExtent);
+          _sync();
+        }
+      });
+    }
   }
 
   @override
@@ -732,11 +755,16 @@ class _FadeScrollState extends State<_FadeScroll> {
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
-    final list = SingleChildScrollView(
-      controller: _ctrl,
-      scrollDirection: Axis.horizontal,
-      child: widget.child,
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _sync();
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _ctrl,
+        scrollDirection: Axis.horizontal,
+        child: widget.child,
+      ),
     );
     if (!_left && !_right) return list;
     return ShaderMask(
@@ -1186,7 +1214,8 @@ class ExploreLoadingStage extends StatelessWidget {
           builder: (context, box) {
             final cols = math.max(2, ((box.maxWidth - 28 + 12) / 192).floor());
             final w = (box.maxWidth - 28 - 12 * (cols - 1)) / cols;
-            return Padding(
+            return SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 60, 14, 0),
               child: Wrap(
                 spacing: 12,

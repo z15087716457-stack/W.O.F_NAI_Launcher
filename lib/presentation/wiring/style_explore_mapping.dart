@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/pill_roll_engine.dart';
 import '../../data/models/prompt_block/pill_document.dart';
+import '../../data/models/prompt_block/prompt_block.dart';
 import '../../data/models/style_explore/explore_run.dart' as domain;
 import '../providers/generation/generation_models.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../providers/style_explore/explore_manual_capture.dart';
-import '../providers/style_explore/explore_roll_capture.dart';
 import '../providers/style_explore/explore_run_runner.dart';
 import '../providers/style_explore/explore_run_provider.dart';
 import '../utils/explore_display_data.dart';
@@ -28,6 +28,37 @@ ImageProvider? styleExploreImage(String? path, {bool thumbnail = false}) {
           allowUpscaling: false,
         )
       : image;
+}
+
+class _ExploreRunIndex {
+  _ExploreRunIndex(this.run, PromptBlockLibraryState? library)
+    : roundsById = {for (final r in run.rounds) r.id: r},
+      parentSetsById = {for (final s in run.parentSets) s.id: s},
+      familiesById = {for (final f in run.families) f.id: f},
+      candidatesById = {for (final c in run.candidates) c.id: c},
+      candidatePosById = {
+        for (var i = 0; i < run.candidates.length; i++) run.candidates[i].id: i,
+      },
+      inEvolutionIds = {
+        for (final set in run.parentSets)
+          for (final parent in set.parents)
+            if (parent.sourceCandidateId case final sourceId?) sourceId,
+      },
+      blocksById = library == null
+          ? const {}
+          : {for (final b in library.blocks) b.id: b};
+
+  final domain.ExploreRun run;
+  final Map<String, domain.ExploreRound> roundsById;
+  final Map<String, domain.ExploreParentSet> parentSetsById;
+  final Map<String, domain.ExploreFamily> familiesById;
+  final Map<String, domain.ExploreCandidate> candidatesById;
+  final Map<String, int> candidatePosById;
+  final Set<String> inEvolutionIds;
+  final Map<String, PromptBlock> blocksById;
+
+  Color colorFor(String blockId) =>
+      promptBlockColorFromString(blocksById[blockId]?.color ?? '#FF607D8B');
 }
 
 List<MapEntry<String, PillInstance>> styleExploreVariableInstances(
@@ -53,20 +84,22 @@ List<ui.ExploreVariable> styleExploreVariables(
   PromptBlockLibraryState? library, {
   required String missingLabel,
 }) {
+  final blocksById = library == null
+      ? const <String, PromptBlock>{}
+      : {for (final b in library.blocks) b.id: b};
   return [
     for (final entry in styleExploreVariableInstances(document))
-      ui.ExploreVariable(
-        title:
-            library?.blockById(entry.value.blockId)?.displayTitle ??
-            missingLabel,
-        color: promptBlockColorFromString(
-          library?.blockById(entry.value.blockId)?.color ?? '#FF607D8B',
-        ),
-        icon: library?.blockById(entry.value.blockId)?.iconName,
-        poolSize: library?.blockById(entry.value.blockId)?.atomsOrSplit.length,
-        evolution: entry.value.evolutionEnabled,
-        missing: library?.blockById(entry.value.blockId) == null,
-      ),
+      (() {
+        final block = blocksById[entry.value.blockId];
+        return ui.ExploreVariable(
+          title: block?.displayTitle ?? missingLabel,
+          color: promptBlockColorFromString(block?.color ?? '#FF607D8B'),
+          icon: block?.iconName,
+          poolSize: block?.atomsOrSplit.length,
+          evolution: entry.value.evolutionEnabled,
+          missing: block == null,
+        );
+      })(),
   ];
 }
 
@@ -75,23 +108,38 @@ ui.ExploreCandidate styleExploreCandidate(
   domain.ExploreCandidate candidate, {
   PromptBlockLibraryState? library,
   String? runningId,
+}) => _styleExploreCandidateIndexed(
+  _ExploreRunIndex(run, library),
+  candidate,
+  runningId: runningId,
+);
+
+ui.ExploreCandidate _styleExploreCandidateIndexed(
+  _ExploreRunIndex index,
+  domain.ExploreCandidate candidate, {
+  String? runningId,
 }) {
+  final run = index.run;
   final snapshot = candidate.rollSnapshot;
   final params = candidate.paramsSnapshot ?? run.paramsSnapshot;
-  final round = run.roundById(candidate.roundId);
-  final set = run.parentSetById(round?.parentSetId ?? '');
-  final family = run.familyById(set?.familyId ?? round?.familyId ?? '');
-  final target =
-      candidate.lineage.targetBlockId ??
-      (set == null ? null : exploreTargetBlockIdForParentSet(run, set));
-  Color color(String id) =>
-      promptBlockColorFromString(library?.blockById(id)?.color ?? '#FF607D8B');
+  final round = index.roundsById[candidate.roundId];
+  final set = round?.parentSetId == null
+      ? null
+      : index.parentSetsById[round!.parentSetId!];
+  final familyId = set?.familyId ?? round?.familyId;
+  final family = familyId == null ? null : index.familiesById[familyId];
+  final posRolls = snapshot == null
+      ? const <domain.ExploreInstanceRoll>[]
+      : [
+          for (final roll in snapshot.instanceRolls)
+            if (roll.lane == 'pos') roll,
+        ];
   return ui.ExploreCandidate(
     key: candidate.id,
     roundId: candidate.roundId,
     number: candidate.number > 0
         ? candidate.number
-        : run.candidates.indexOf(candidate) + 1,
+        : (index.candidatePosById[candidate.id] ?? 0) + 1,
     state:
         candidate.id == runningId &&
             candidate.generation.status ==
@@ -112,24 +160,19 @@ ui.ExploreCandidate styleExploreCandidate(
     favorite: candidate.review.heart,
     groupId: candidate.folderId,
     draws: [
-      if (snapshot != null)
-        for (final roll in snapshot.instanceRolls)
-          ui.ExploreDraw(
-            title: roll.blockTitle,
-            color: color(roll.blockId),
-            icon: library?.blockById(roll.blockId)?.iconName,
-            evolution:
-                roll.lane == 'pos' &&
-                (target == null
-                    ? identical(roll, snapshot.instanceRolls.firstOrNull)
-                    : roll.blockId == target),
-            atoms: [
-              for (final atom in PillRollEngine.splitTopLevelAtoms(
-                roll.rolledText,
-              ))
-                ui.ExploreAtom.parse(atom),
-            ],
-          ),
+      for (final roll in posRolls)
+        ui.ExploreDraw(
+          title: roll.blockTitle,
+          color: index.colorFor(roll.blockId),
+          icon: index.blocksById[roll.blockId]?.iconName,
+          evolution: true,
+          atoms: [
+            for (final atom in PillRollEngine.splitTopLevelAtoms(
+              roll.rolledText,
+            ))
+              ui.ExploreAtom.parse(atom),
+          ],
+        ),
     ],
     prompt: snapshot?.positive ?? '',
     negative: snapshot?.negative ?? '',
@@ -139,7 +182,7 @@ ui.ExploreCandidate styleExploreCandidate(
           ui.ExploreHit(
             start: hit.start,
             end: hit.end,
-            color: color(hit.blockId),
+            color: index.colorFor(hit.blockId),
           ),
     ],
     seed: candidate.generation.seed,
@@ -163,14 +206,16 @@ ui.ExploreCandidate styleExploreCandidate(
     parentKeys: candidate.lineage.parentCandidateIds,
     changedAtoms: exploreHasLineage(candidate)
         ? [
-            for (final atom in exploreNewLineageAtoms(run, candidate))
+            for (final atom in exploreNewLineageAtoms(
+              run,
+              candidate,
+              candidatesById: index.candidatesById,
+              parentSet: set,
+            ))
               ui.ExploreAtom.parse(atom),
           ]
-        : [],
-    inEvolution: run.parentSets.any(
-      (set) =>
-          set.parents.any((parent) => parent.sourceCandidateId == candidate.id),
-    ),
+        : const [],
+    inEvolution: index.inEvolutionIds.contains(candidate.id),
   );
 }
 
@@ -250,6 +295,7 @@ ui.ExploreProgress? styleExploreProgress(
     round: round.phase == domain.ExploreRoundPhase.deep
         ? null
         : basics.indexWhere((entry) => entry.id == round.id) + 1,
+    lineId: family?.id,
     lineName: family?.name,
     generation: set?.generation,
     paused: !running && !manual && run.status == domain.ExploreRunStatus.paused,
@@ -262,6 +308,7 @@ ui.ExploreRunView styleExploreRunView(
   ExploreRunRunnerState runner = const ExploreRunRunnerState(),
   ExploreManualCaptureState capture = const ExploreManualCaptureState(),
 }) {
+  final index = _ExploreRunIndex(run, library);
   final runningId = styleExploreRunningCandidate(run, runner, capture);
   var basicNumber = 0;
   final rounds = [...run.rounds]
@@ -272,34 +319,29 @@ ui.ExploreRunView styleExploreRunView(
     createdAt: run.createdAt,
     candidates: [
       for (final candidate in run.candidates)
-        styleExploreCandidate(
-          run,
-          candidate,
-          library: library,
-          runningId: runningId,
-        ),
+        _styleExploreCandidateIndexed(index, candidate, runningId: runningId),
     ],
     rounds: [
       for (final round in rounds)
-        ui.ExploreRound(
-          id: round.id,
-          number: round.phase == domain.ExploreRoundPhase.deep
-              ? round.number
-              : ++basicNumber,
-          createdAt: round.createdAt,
-          keys: round.candidateIds,
-          kind: round.phase == domain.ExploreRoundPhase.deep
-              ? ui.ExploreRoundKind.deep
-              : ui.ExploreRoundKind.basic,
-          lineName: run
-              .familyById(
-                run.parentSetById(round.parentSetId ?? '')?.familyId ??
-                    round.familyId ??
-                    '',
-              )
-              ?.name,
-          generation: run.parentSetById(round.parentSetId ?? '')?.generation,
-        ),
+        (() {
+          final parentSet = round.parentSetId == null
+              ? null
+              : index.parentSetsById[round.parentSetId!];
+          final famId = parentSet?.familyId ?? round.familyId;
+          return ui.ExploreRound(
+            id: round.id,
+            number: round.phase == domain.ExploreRoundPhase.deep
+                ? round.number
+                : ++basicNumber,
+            createdAt: round.createdAt,
+            keys: round.candidateIds,
+            kind: round.phase == domain.ExploreRoundPhase.deep
+                ? ui.ExploreRoundKind.deep
+                : ui.ExploreRoundKind.basic,
+            lineName: famId == null ? null : index.familiesById[famId]?.name,
+            generation: parentSet?.generation,
+          );
+        })(),
     ],
     groups: [
       for (final folder in run.folders)
@@ -308,79 +350,76 @@ ui.ExploreRunView styleExploreRunView(
     lines: [
       for (final family in run.families)
         if (run.parentSets.any((set) => set.familyId == family.id))
-          ui.ExploreLine(
-            id: family.id,
-            name: family.name,
-            generations: [
-              for (final generation in exploreFamilyGenerations(run, family))
-                ui.ExploreGeneration(
-                  number: generation.parentSet.generation,
-                  parents: [
-                    for (final parent in generation.parentSet.parents)
-                      ui.ExploreParent(
-                        id: parent.id,
-                        candidateKey: parent.sourceCandidateId,
-                        atoms: [
-                          for (final atom in PillRollEngine.splitTopLevelAtoms(
-                            parent.artistString,
-                          ))
-                            ui.ExploreAtom.parse(atom),
-                        ],
-                        image: styleExploreImage(
-                          run
-                              .candidateById(parent.sourceCandidateId ?? '')
-                              ?.generation
-                              .filePath,
-                          thumbnail: true,
+          (() {
+            final rootParents = {
+              for (final rp
+                  in index.parentSetsById[family.rootParentSetId]?.parents ??
+                      const <domain.ExploreParent>[])
+                rp.artistString,
+            };
+            return ui.ExploreLine(
+              id: family.id,
+              name: family.name,
+              generations: [
+                for (final generation in exploreFamilyGenerations(run, family))
+                  ui.ExploreGeneration(
+                    number: generation.parentSet.generation,
+                    parents: [
+                      for (final parent in generation.parentSet.parents)
+                        (() {
+                          final srcPath = parent.sourceCandidateId == null
+                              ? null
+                              : index
+                                    .candidatesById[parent.sourceCandidateId!]
+                                    ?.generation
+                                    .filePath;
+                          return ui.ExploreParent(
+                            id: parent.id,
+                            candidateKey: parent.sourceCandidateId,
+                            atoms: [
+                              for (final atom
+                                  in PillRollEngine.splitTopLevelAtoms(
+                                    parent.artistString,
+                                  ))
+                                ui.ExploreAtom.parse(atom),
+                            ],
+                            image: styleExploreImage(srcPath, thumbnail: true),
+                            fullImage: styleExploreImage(srcPath),
+                            preference: parent.preference,
+                          );
+                        })(),
+                    ],
+                    childKeys: generation.pile
+                        .map((candidate) => candidate.id)
+                        .toList(),
+                    fromGeneration: generation.parentSet.generation == 1
+                        ? null
+                        : generation.parentSet.generation - 1,
+                    picked: generation.parentSet.parents.where((parent) {
+                      final sourceId = parent.sourceCandidateId;
+                      if (sourceId == null) return false;
+                      if (generation.parentSet.generation == 1) return true;
+                      final op =
+                          index.candidatesById[sourceId]?.lineage.operation;
+                      return op != domain.ExploreLineageOperation.basicRoll &&
+                          op != domain.ExploreLineageOperation.manual;
+                    }).length,
+                    backcross:
+                        generation.parentSet.generation > 1 &&
+                        generation.parentSet.parents.any(
+                          (parent) => rootParents.contains(parent.artistString),
                         ),
-                        preference: parent.preference,
-                      ),
-                  ],
-                  childKeys: generation.pile
-                      .map((candidate) => candidate.id)
-                      .toList(),
-                  fromGeneration: generation.parentSet.generation == 1
-                      ? null
-                      : generation.parentSet.generation - 1,
-                  picked: generation.parentSet.parents
-                      .where(
-                        (parent) =>
-                            parent.sourceCandidateId != null &&
-                            (generation.parentSet.generation == 1 ||
-                                run
-                                            .candidateById(
-                                              parent.sourceCandidateId!,
-                                            )
-                                            ?.lineage
-                                            .operation !=
-                                        domain
-                                            .ExploreLineageOperation
-                                            .basicRoll &&
-                                    run
-                                            .candidateById(
-                                              parent.sourceCandidateId!,
-                                            )
-                                            ?.lineage
-                                            .operation !=
-                                        domain.ExploreLineageOperation.manual),
-                      )
-                      .length,
-                  backcross:
-                      generation.parentSet.generation > 1 &&
-                      generation.parentSet.parents.any(
-                        (parent) =>
-                            run
-                                .parentSetById(family.rootParentSetId)
-                                ?.parents
-                                .any(
-                                  (root) =>
-                                      root.artistString == parent.artistString,
-                                ) ==
-                            true,
-                      ),
-                ),
-            ],
-          ),
+                    comparedPairs: {
+                      for (final cmp in generation.parentSet.comparisons)
+                        ui.ExploreGeneration.pairKey(
+                          cmp.leftParentId,
+                          cmp.rightParentId,
+                        ),
+                    },
+                  ),
+              ],
+            );
+          })(),
     ],
     progress: styleExploreProgress(run, runner, capture),
   );
@@ -391,13 +430,15 @@ ui.ExploreRunSummary styleExploreRunSummary(
   ExploreRunRunnerState runner = const ExploreRunRunnerState(),
   ExploreManualCaptureState capture = const ExploreManualCaptureState(),
 }) {
-  final basic = run.candidates
-      .where(
-        (candidate) =>
-            run.roundById(candidate.roundId)?.phase !=
-            domain.ExploreRoundPhase.deep,
-      )
-      .toList();
+  final roundPhases = {for (final r in run.rounds) r.id: r.phase};
+  var basicCount = 0;
+  var favoriteCount = 0;
+  for (final candidate in run.candidates) {
+    if (roundPhases[candidate.roundId] != domain.ExploreRoundPhase.deep) {
+      basicCount++;
+    }
+    if (candidate.review.heart) favoriteCount++;
+  }
   final latest = [...run.candidates]
     ..sort((a, b) => b.number.compareTo(a.number));
   final thumbs = <ImageProvider?>[];
@@ -419,10 +460,8 @@ ui.ExploreRunSummary styleExploreRunSummary(
     id: run.id,
     name: run.displayName,
     updatedAt: run.updatedAt,
-    total: basic.length,
-    favorites: run.candidates
-        .where((candidate) => candidate.review.heart)
-        .length,
+    total: basicCount,
+    favorites: favoriteCount,
     lines: run.families.length,
     thumbs: thumbs,
     state:

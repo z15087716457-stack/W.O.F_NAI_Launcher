@@ -725,4 +725,44 @@ void main() {
       expect(after.candidates.single.generation.error, 'interrupted');
     },
   );
+
+  test('manual capture records real image seed instead of null', () async {
+    final c = container();
+    final notifier = c.read(exploreManualCaptureProvider.notifier);
+
+    await notifier.arm(autoRunName: '种子记录', expectedCount: 1);
+    final capture = c.read(exploreManualCaptureProvider);
+    await notifier.handleBatchEvent(
+      const GenerationBatchEvent(
+        kind: GenerationBatchEventKind.start,
+        batchIndex: 0,
+        slotStart: 1,
+        slotCount: 1,
+        totalSlots: 1,
+      ),
+      autoRunName: '种子记录',
+    );
+    await notifier.handleBatchEvent(
+      GenerationBatchEvent(
+        kind: GenerationBatchEventKind.complete,
+        batchIndex: 0,
+        slotStart: 1,
+        slotCount: 1,
+        totalSlots: 1,
+        images: [
+          GeneratedImage(
+            id: 'img-seed',
+            bytes: Uint8List.fromList([1, 2, 3, 4]),
+            width: 832,
+            height: 1216,
+            seed: 424242,
+          ),
+        ],
+      ),
+      autoRunName: '种子记录',
+    );
+
+    final run = await reloadRun(c, capture.runId!);
+    expect(run.candidates.single.generation.seed, 424242);
+  });
 }

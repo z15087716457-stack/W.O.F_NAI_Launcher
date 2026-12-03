@@ -9,6 +9,7 @@ import '../../core/utils/localization_extension.dart';
 import '../../core/utils/pill_roll_engine.dart';
 import '../../data/models/prompt_block/pill_document.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
+import '../providers/pill_roll_coordinator.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../ui/blocks/blocks_contract.dart';
@@ -28,6 +29,13 @@ List<BlockDrawn> blockDrawnOf(String text) => [
       BlockDrawn(atom),
 ];
 
+typedef BlockInstanceCommit =
+    Future<bool> Function(
+      FutureOr<void> Function() write, {
+      required bool Function() alive,
+      required bool Function() unchanged,
+    });
+
 class BlockInstanceWiring extends ConsumerWidget {
   const BlockInstanceWiring({
     super.key,
@@ -36,12 +44,14 @@ class BlockInstanceWiring extends ConsumerWidget {
     required this.onDismiss,
     this.allowEvolutionToggle = false,
     this.occurrence = 0,
+    this.commitWrite,
   });
   final String scope;
   final String marker;
   final int occurrence;
   final VoidCallback onDismiss;
   final bool allowEvolutionToggle;
+  final BlockInstanceCommit? commitWrite;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,7 +60,10 @@ class BlockInstanceWiring extends ConsumerWidget {
     final library =
         ref.watch(promptBlockLibraryNotifierProvider).valueOrNull ??
         PromptBlockLibraryState(blocks: const [], folders: const []);
-    if (instance == null) return const SizedBox.shrink();
+    if (instance == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onDismiss());
+      return const SizedBox.shrink();
+    }
     final bundle = readPromptBlockInstanceBundle(ref, scope, marker);
     for (final member in bundle.members) {
       ref.watch(pillWorkspaceProvider(member.scope));
@@ -93,6 +106,19 @@ class BlockInstanceWiring extends ConsumerWidget {
             entry.$3,
           ),
         );
+    void syncLanes() {
+      final coordinator = ref.read(pillRollCoordinatorProvider);
+      for (final entry in updates) {
+        final laneProvider = pillWorkspaceProvider(entry.$4);
+        if (ref.exists(laneProvider)) {
+          coordinator.syncLaneProjection(
+            entry.$4,
+            ref.read(laneProvider).projection,
+          );
+        }
+      }
+    }
+
     void each(
       void Function(PillWorkspaceNotifier, String, PillInstance) action,
     ) {
@@ -100,6 +126,21 @@ class BlockInstanceWiring extends ConsumerWidget {
       for (final entry in updates) {
         action(entry.$1, entry.$2, entry.$3);
       }
+      syncLanes();
+    }
+
+    Future<bool> commit(
+      FutureOr<void> Function() write, {
+      required bool Function() alive,
+      required bool Function() unchanged,
+    }) {
+      final custom = commitWrite;
+      if (custom != null) {
+        return custom(write, alive: alive, unchanged: unchanged);
+      }
+      return ref
+          .read(blocksGenerationTargetProvider)
+          .commit(write, alive: alive, unchanged: unchanged);
     }
 
     final standalone = isStandaloneTemp(instance);
@@ -112,20 +153,21 @@ class BlockInstanceWiring extends ConsumerWidget {
           );
     Future<void> expand([String? content, String? negative]) =>
         host.run(() async {
-          final applied = await ref
-              .read(blocksGenerationTargetProvider)
-              .commit(
-                () => ref
-                    .read(pillWorkspaceProvider(scope).notifier)
-                    .expandMarker(
-                      marker,
-                      occurrence: occurrence,
-                      tempContent: content,
-                      tempNegativeContent: negative,
-                    ),
-                alive: () => context.mounted,
-                unchanged: current,
-              );
+          final applied = await commit(
+            () {
+              ref
+                  .read(pillWorkspaceProvider(scope).notifier)
+                  .expandMarker(
+                    marker,
+                    occurrence: occurrence,
+                    tempContent: content,
+                    tempNegativeContent: negative,
+                  );
+              syncLanes();
+            },
+            alive: () => context.mounted,
+            unchanged: current,
+          );
           if (applied && context.mounted) onDismiss();
         });
     return Material(
@@ -188,38 +230,36 @@ class BlockInstanceWiring extends ConsumerWidget {
         ),
         actions: BlockInstanceActions(
           onEditTempContent: (content, negative) => host.run(() async {
-            await ref
-                .read(blocksGenerationTargetProvider)
-                .commit(
-                  () {
-                    ref
-                        .read(pillWorkspaceProvider(scope).notifier)
-                        .editTempContent(
-                          marker,
-                          content,
-                          negative,
-                          occurrence: occurrence,
-                        );
-                  },
-                  alive: () => context.mounted,
-                  unchanged: current,
-                );
+            await commit(
+              () {
+                ref
+                    .read(pillWorkspaceProvider(scope).notifier)
+                    .editTempContent(
+                      marker,
+                      content,
+                      negative,
+                      occurrence: occurrence,
+                    );
+                syncLanes();
+              },
+              alive: () => context.mounted,
+              unchanged: current,
+            );
             if (context.mounted) onDismiss();
           }),
           onRevertTemp: !instance.temporary || standalone
               ? null
               : () => host.run(() async {
-                  await ref
-                      .read(blocksGenerationTargetProvider)
-                      .commit(
-                        () {
-                          ref
-                              .read(pillWorkspaceProvider(scope).notifier)
-                              .revertTemp(marker);
-                        },
-                        alive: () => context.mounted,
-                        unchanged: current,
-                      );
+                  await commit(
+                    () {
+                      ref
+                          .read(pillWorkspaceProvider(scope).notifier)
+                          .revertTemp(marker);
+                      syncLanes();
+                    },
+                    alive: () => context.mounted,
+                    unchanged: current,
+                  );
                 }),
           onSaveTempAsNewBlock: !instance.temporary
               ? null
@@ -227,13 +267,11 @@ class BlockInstanceWiring extends ConsumerWidget {
                   final notifier = ref.read(
                     pillWorkspaceProvider(scope).notifier,
                   );
-                  final allowed = await ref
-                      .read(blocksGenerationTargetProvider)
-                      .commit(
-                        () {},
-                        alive: () => context.mounted,
-                        unchanged: current,
-                      );
+                  final allowed = await commit(
+                    () {},
+                    alive: () => context.mounted,
+                    unchanged: current,
+                  );
                   if (allowed) {
                     await notifier.saveTempAsNewBlock(
                       marker,
@@ -243,19 +281,80 @@ class BlockInstanceWiring extends ConsumerWidget {
                   }
                 }),
           onReroll: () {
-            if (current()) rollPromptBlockBundle(ref, scope, marker);
-          },
-          onStep: (delta) {
-            if (current()) {
-              rollPromptBlockBundle(ref, scope, marker, direction: delta);
+            if (!current()) return;
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(
+                    () {
+                      rollPromptBlockBundle(ref, scope, marker);
+                      syncLanes();
+                    },
+                    alive: () => context.mounted,
+                    unchanged: current,
+                  ),
+                ),
+              );
+            } else {
+              rollPromptBlockBundle(ref, scope, marker);
+              syncLanes();
             }
           },
-          onLockChanged: (value) => each((n, marker, i) {
-            if (i.locked != value) n.toggleLocked(marker);
-          }),
-          onEnabledChanged: (value) => each((n, marker, i) {
-            if (i.enabled != value) n.toggleEnabled(marker);
-          }),
+          onStep: (delta) {
+            if (!current()) return;
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(
+                    () {
+                      rollPromptBlockBundle(
+                        ref,
+                        scope,
+                        marker,
+                        direction: delta,
+                      );
+                      syncLanes();
+                    },
+                    alive: () => context.mounted,
+                    unchanged: current,
+                  ),
+                ),
+              );
+            } else {
+              rollPromptBlockBundle(ref, scope, marker, direction: delta);
+              syncLanes();
+            }
+          },
+          onLockChanged: (value) {
+            if (!current()) return;
+            void apply() => each((n, marker, i) {
+              if (i.locked != value) n.toggleLocked(marker);
+            });
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(apply, alive: () => context.mounted, unchanged: current),
+                ),
+              );
+            } else {
+              apply();
+            }
+          },
+          onEnabledChanged: (value) {
+            if (!current()) return;
+            void apply() => each((n, marker, i) {
+              if (i.enabled != value) n.toggleEnabled(marker);
+            });
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(apply, alive: () => context.mounted, unchanged: current),
+                ),
+              );
+            } else {
+              apply();
+            }
+          },
           onEvolutionChanged: !allowEvolutionToggle
               ? null
               : (value) {
@@ -264,46 +363,73 @@ class BlockInstanceWiring extends ConsumerWidget {
                   }
                   unawaited(
                     host.run(
-                      () => ref
-                          .read(blocksGenerationTargetProvider)
-                          .commit(
-                            () => each((n, marker, i) {
-                              if (i.evolutionEnabled != value) {
-                                n.toggleEvolution(marker);
-                              }
-                            }),
-                            alive: () => context.mounted,
-                            unchanged: current,
-                          ),
+                      () => commit(
+                        () {
+                          // 仅在正向主框启用遗传标记，禁止向负向 UC 框传播。
+                          for (final entry in updates) {
+                            if (entry.$4 == PillScopes.main &&
+                                entry.$3.evolutionEnabled != value) {
+                              entry.$1.toggleEvolution(entry.$2);
+                            }
+                          }
+                        },
+                        alive: () => context.mounted,
+                        unchanged: current,
+                      ),
                     ),
                   );
                 },
-          onModeChanged: (mode) => each(
-            (n, marker, i) => n.updateInstanceSettings(
-              marker,
-              settings.copyWith(
-                mode:
-                    bundle.isPaired &&
-                        bundle.mask & (i.useNegativeContent ? 2 : 1) == 0
-                    ? PillRollMode.fixed
-                    : PillRollMode.values.byName(mode.name),
+          onModeChanged: (mode) {
+            if (!current()) return;
+            void apply() => each(
+              (n, marker, i) => n.updateInstanceSettings(
+                marker,
+                settings.copyWith(
+                  mode:
+                      bundle.isPaired &&
+                          bundle.mask & (i.useNegativeContent ? 2 : 1) == 0
+                      ? PillRollMode.fixed
+                      : PillRollMode.values.byName(mode.name),
+                ),
               ),
-            ),
-          ),
-          onSaveSettings: (value) => each(
-            (n, marker, i) => n.updateInstanceSettings(
-              marker,
-              toPillSettings(value).copyWith(
-                mode:
-                    bundle.isPaired &&
-                        bundle.mask & (i.useNegativeContent ? 2 : 1) == 0
-                    ? PillRollMode.fixed
-                    : PillRollMode.values.byName(value.mode.name),
+            );
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(apply, alive: () => context.mounted, unchanged: current),
+                ),
+              );
+            } else {
+              apply();
+            }
+          },
+          onSaveSettings: (value) {
+            if (!current()) return;
+            void apply() => each(
+              (n, marker, i) => n.updateInstanceSettings(
+                marker,
+                toPillSettings(value).copyWith(
+                  mode:
+                      bundle.isPaired &&
+                          bundle.mask & (i.useNegativeContent ? 2 : 1) == 0
+                      ? PillRollMode.fixed
+                      : PillRollMode.values.byName(value.mode.name),
+                ),
               ),
-            ),
-          ),
+            );
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(apply, alive: () => context.mounted, unchanged: current),
+                ),
+              );
+            } else {
+              apply();
+            }
+          },
           onSideChanged: (side) {
-            if (current()) {
+            if (!current()) return;
+            void apply() {
               updatePromptBlockBundleScope(
                 ref,
                 scope,
@@ -314,6 +440,17 @@ class BlockInstanceWiring extends ConsumerWidget {
                     ? 2
                     : 1,
               );
+              syncLanes();
+            }
+
+            if (commitWrite != null) {
+              unawaited(
+                host.run(
+                  () => commit(apply, alive: () => context.mounted, unchanged: current),
+                ),
+              );
+            } else {
+              apply();
             }
           },
           onEditBlock: () {

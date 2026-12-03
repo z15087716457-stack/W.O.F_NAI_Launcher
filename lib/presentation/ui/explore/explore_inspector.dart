@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/common/studio_icons.dart';
@@ -31,7 +30,7 @@ class ExploreInspector extends StatelessWidget {
     final multi = ctrl.selecting && ctrl.selected.length > 1;
     final x = multi
         ? null
-        : run.candidate(
+        : ctrl.candidateByKey(
             ctrl.selecting && ctrl.selected.length == 1
                 ? ctrl.selected.first
                 : ctrl.focusKey ?? '',
@@ -83,9 +82,10 @@ class ExploreInspector extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           WindowHeader(
+            enabled: !drawer,
             minimumInlineWidth: 0,
             inlineDragWidth: 8,
-            dragBackground: true,
+            dragBackground: !drawer,
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.line)),
             ),
@@ -94,7 +94,9 @@ class ExploreInspector extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.only(
                   left: 14,
-                  right: WindowChromeScope.activeOf(context) ? 0 : 10,
+                  right: !drawer && WindowChromeScope.activeOf(context)
+                      ? 0
+                      : 10,
                 ),
                 child: Row(
                   children: [
@@ -203,11 +205,12 @@ class _Image extends StatelessWidget {
             ),
           ),
         );
+    final resolvedHeight = (312 / x.aspect).clamp(180.0, height);
     return GestureDetector(
       onTap: () => ctrl.openDetail(x.key),
       child: Container(
         key: const Key('explore-inspector-image'),
-        height: height,
+        height: resolvedHeight,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: c.control,
@@ -216,7 +219,12 @@ class _Image extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ExploreImage(x.image ?? x.thumb, fit: BoxFit.contain),
+            ExploreImage(
+              x.image ?? x.thumb,
+              fit: BoxFit.contain,
+              cacheWidth: 640,
+              cacheHeight: 768,
+            ),
             Positioned(
               top: 8,
               right: 8,
@@ -278,7 +286,6 @@ class _SingleState extends State<_Single> {
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
     final a = scope.actions;
-    final run = scope.data.run!;
     final x = widget.candidate;
     final child = x.op != null;
 
@@ -286,7 +293,7 @@ class _SingleState extends State<_Single> {
     if (child) {
       final parents = [
         for (final k in x.parentKeys)
-          if (run.candidate(k) case final p?) p,
+          if (ctrl.candidateByKey(k) case final p?) p,
       ];
       final color = ExploreFormat.opColor(x.op!);
       origin = [
@@ -307,7 +314,11 @@ class _SingleState extends State<_Single> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: ExploreImage(p.thumb ?? p.image),
+                      child: ExploreImage(
+                        p.thumb ?? p.image,
+                        cacheWidth: 96,
+                        cacheHeight: 128,
+                      ),
                     ),
                     Expanded(
                       child: ExploreArtistsText(
@@ -402,6 +413,7 @@ class _SingleState extends State<_Single> {
     ];
 
     final kv = <(String, String)>[
+      if (x.model != null) (l.explore_model, x.model!),
       if (x.seed != null) (l.explore_seed, '${x.seed}'),
       if (x.elapsed != null)
         (l.explore_elapsed, ExploreFormat.seconds(x.elapsed!)),
@@ -430,7 +442,7 @@ class _SingleState extends State<_Single> {
                 const SizedBox(height: 14),
                 ...origin.expand((w) => [w, const SizedBox(height: 6)]),
                 const SizedBox(height: 8),
-                _Grid(children: acts),
+                ExploreActGrid(children: acts),
                 const SizedBox(height: 14),
                 ExploreSect(
                   l.explore_groups,
@@ -442,35 +454,14 @@ class _SingleState extends State<_Single> {
                 const SizedBox(height: 6),
                 _GroupChips(keys: [x.key], current: x.groupId),
                 const SizedBox(height: 14),
-                for (final (k, v) in kv)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 44,
-                          child: Text(
-                            k,
-                            style: UiText.sans(12, color: c.muted),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(v, style: UiText.mono(12, color: c.ink)),
-                        ),
-                      ],
-                    ),
-                  ),
+                for (final (k, v) in kv) ExploreKVRow(label: k, value: v),
                 if (_prompt) ...[
                   const SizedBox(height: 14),
                   ExploreSect(
                     l.explore_fullPrompt,
-                    trailing: ExploreLink(
+                    trailing: ExploreCopyLink(
                       label: l.explore_copy,
-                      glyph: UiGlyphs.copy,
-                      onTap: () =>
-                          Clipboard.setData(ClipboardData(text: x.prompt)),
+                      text: x.prompt,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -531,31 +522,6 @@ class _SingleState extends State<_Single> {
       ],
     );
   }
-}
-
-/// 2 列网格（间距 6）。
-class _Grid extends StatelessWidget {
-  const _Grid({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    spacing: 6,
-    children: [
-      for (var i = 0; i < children.length; i += 2)
-        Row(
-          spacing: 6,
-          children: [
-            Expanded(child: children[i]),
-            Expanded(
-              child: i + 1 < children.length
-                  ? children[i + 1]
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-    ],
-  );
 }
 
 /// 分组胶囊（原型 `.fc`）：26 高、圆角 13、描边 + 抬起底、12 次要色；当前组强调色描边 + 7% 底 + 勾。
@@ -740,6 +706,17 @@ class _State extends StatelessWidget {
                 Text(l.explore_retryFailed),
               ],
             ),
+            UiBtn(
+              key: const Key('explore-inspector-delete'),
+              expand: true,
+              tone: UiBtnTone.ghost,
+              color: c.error,
+              onTap: () => ExploreScope.of(context).controller.delete([x.key]),
+              children: [
+                UiGlyph(UiGlyphs.trash, size: 14, color: c.error),
+                Text(l.explore_delete),
+              ],
+            ),
           ] else
             Text(
               l.explore_waitHint,
@@ -762,11 +739,12 @@ class _Multi extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     final scope = ExploreScope.of(context);
-    final run = scope.data.run!;
+    final ctrl = scope.controller;
     final cands = [
       for (final k in keys)
-        if (run.candidate(k) case final x?) x,
+        if (ctrl.candidateByKey(k) case final x?) x,
     ];
+    if (cands.isEmpty) return const _Empty();
     final shown = cands.take(cands.length > 6 ? 5 : 6).toList();
     final more = cands.length - shown.length;
     final atoms = {for (final x in cands) ...x.atoms}.toList();
@@ -774,7 +752,12 @@ class _Multi extends StatelessWidget {
       for (final x in shown)
         AspectRatio(
           aspectRatio: x.aspect,
-          child: ExploreImage(x.thumb ?? x.image, radius: 8),
+          child: ExploreImage(
+            x.thumb ?? x.image,
+            radius: 8,
+            cacheWidth: 280,
+            cacheHeight: 360,
+          ),
         ),
       if (more > 0)
         AspectRatio(
@@ -799,7 +782,7 @@ class _Multi extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          _Grid(children: cells),
+          ExploreActGrid(children: cells),
           ExploreSect(
             l.explore_mergedArtists(atoms.length),
             trailing: ExploreLink(

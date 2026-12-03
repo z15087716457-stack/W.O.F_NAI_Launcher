@@ -36,12 +36,14 @@ enum ExploreCompareResult { left, right, neither, skip }
 class ExploreAtom {
   const ExploreAtom({required this.raw, required this.text, this.weight});
 
+  static final RegExp _weightRe = RegExp(
+    r'^([+-]?(?:\d+(?:\.\d*)?|\.\d+))::(.*)::$',
+    dotAll: true,
+  );
+
   factory ExploreAtom.parse(String raw) {
     final s = raw.trim();
-    final m = RegExp(
-      r'^([+-]?\d+(?:\.\d+)?)::(.*)::$',
-      dotAll: true,
-    ).firstMatch(s);
+    final m = _weightRe.firstMatch(s);
     var text = (m?.group(2) ?? s).trim();
     if (text.startsWith('artist:')) text = text.substring(7).trim();
     return ExploreAtom(raw: s, text: text, weight: m?.group(1));
@@ -297,6 +299,7 @@ class ExploreParent {
     required this.atoms,
     this.candidateKey,
     this.image,
+    this.fullImage,
     this.preference = 1,
   });
   final String id;
@@ -305,6 +308,9 @@ class ExploreParent {
 
   /// 来源候选的缩略图（自定义串为 null）。
   final ImageProvider? image;
+
+  /// 来源候选的高清原图（两两比较大图使用，缺省回退 [image]）。
+  final ImageProvider? fullImage;
 
   /// 偏好值（两两比较排序的结果，越大越常被选为父本）。
   final double preference;
@@ -320,6 +326,7 @@ class ExploreGeneration {
     this.fromGeneration,
     this.picked = 0,
     this.backcross = false,
+    this.comparedPairs = const {},
   });
 
   /// 第几代（1 起）。
@@ -337,6 +344,12 @@ class ExploreGeneration {
 
   /// 带了第 1 代父本回交。
   final bool backcross;
+
+  /// 已完成比较的无序父本对键集合（`pairKey(a, b)`），用于断点续比防重复加分。
+  final Set<String> comparedPairs;
+
+  static String pairKey(String a, String b) =>
+      a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
 }
 
 @immutable
@@ -362,6 +375,7 @@ class ExploreProgress {
     required this.done,
     required this.total,
     this.round,
+    this.lineId,
     this.lineName,
     this.generation,
     this.paused = false,
@@ -371,6 +385,7 @@ class ExploreProgress {
 
   /// 手动抽取：第几轮；子代：哪条线第几代。
   final int? round;
+  final String? lineId;
   final String? lineName;
   final int? generation;
 
@@ -653,6 +668,7 @@ class ExploreActions {
     required this.onSaveBlock,
     required this.onStartEvolution,
     required this.onCompare,
+    this.onUndoCompare,
     required this.onBreed,
     required this.onGenerateChildren,
     required this.onRenameLine,
@@ -722,6 +738,9 @@ class ExploreActions {
     ExploreCompareResult result,
   )
   onCompare;
+
+  /// 撤销当前代最近一次两两比较。
+  final ValueChanged<String>? onUndoCompare;
 
   /// 用选中的子代培育下一代（`createBranch`）。
   final void Function(String lineId, List<String> childKeys) onBreed;

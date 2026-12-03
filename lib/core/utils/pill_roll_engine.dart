@@ -12,33 +12,114 @@ import 'nai_weight_syntax.dart';
 /// 左右区间长度加权选侧 → 距离分布 Beta(1, 12-11·离散) → 软平衡整串均值
 /// 向「平均权重」回拉 → 0.1 四舍五入离散化。
 abstract final class PillRollEngine {
-  /// 权重段起始：`N::`（含负数/小数，允许前导空白）。
-  static final RegExp _weightPrefix = RegExp(r'^\s*[-+]?\d+(?:\.\d+)?::');
+  /// 权重段起始：`N::`（含负数/小数，允许 `.8::` / `1.::` 及前导空白）。
+  static final RegExp _weightPrefix = RegExp(
+    r'^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)::',
+  );
+  static final RegExp _xmlOpenTag = RegExp(r'^<([A-Za-z][A-Za-z0-9_-]*)>');
 
   /// 按顶层逗号切分块内容为原子列表。
   ///
-  /// `N::...::` 权重段内部的逗号不切断（如 `0.5::artist:a, 1girl::` 整体
-  /// 是一个原子）。各原子 trim，空原子丢弃。
+  /// 保护 `N::...::` 权重段、`{...}`/`[...]`/`(...)` 括号、`"..."`、`||...||`
+  /// 以及 V5 `<tag>...</tag>` 容器内部逗号不被切断；兼容中英文逗号。
   static List<String> splitTopLevelAtoms(String content) {
     final raw = <String>[];
     final buffer = StringBuffer();
     var i = 0;
-    var atAtomStart = true; // 起始或刚越过顶层逗号（允许先导空白）
+    var atAtomStart = true;
+    var curlyDepth = 0;
+    var squareDepth = 0;
+    var parenDepth = 0;
+    var inQuotes = false;
+    var inChoice = false;
+    final xmlStack = <String>[];
+
+    bool atTopLevel() =>
+        curlyDepth == 0 &&
+        squareDepth == 0 &&
+        parenDepth == 0 &&
+        !inQuotes &&
+        !inChoice &&
+        xmlStack.isEmpty;
+
     while (i < content.length) {
-      if (atAtomStart) {
+      if (atAtomStart && atTopLevel()) {
         final match = _weightPrefix.firstMatch(content.substring(i));
         if (match != null) {
-          // 权重段：整体消费到闭合 ::；无闭合则剩余全算普通文本
-          final close = content.indexOf('::', i + match.end);
-          final end = close < 0 ? content.length : close + 2;
-          buffer.write(content.substring(i, end));
-          i = end;
+          final spanEnd = _findWeightSpanEnd(content, i + match.end);
+          buffer.write(content.substring(i, spanEnd));
+          i = spanEnd;
           atAtomStart = false;
           continue;
         }
       }
+
+      if (!inQuotes &&
+          content.startsWith('||', i) &&
+          curlyDepth == 0 &&
+          squareDepth == 0 &&
+          parenDepth == 0) {
+        buffer.write('||');
+        inChoice = !inChoice;
+        i += 2;
+        atAtomStart = false;
+        continue;
+      }
+
+      if (!inQuotes && content[i] == '<') {
+        if (xmlStack.isNotEmpty) {
+          final expectedClose = '</${xmlStack.last}>';
+          if (content.startsWith(expectedClose, i)) {
+            buffer.write(expectedClose);
+            xmlStack.removeLast();
+            i += expectedClose.length;
+            atAtomStart = false;
+            continue;
+          }
+        }
+        final openMatch = _xmlOpenTag.firstMatch(content.substring(i));
+        if (openMatch != null) {
+          final tagName = openMatch.group(1)!;
+          if (content.contains('</$tagName>', i + openMatch.end)) {
+            buffer.write(openMatch.group(0)!);
+            xmlStack.add(tagName);
+            i += openMatch.end;
+            atAtomStart = false;
+            continue;
+          }
+        }
+      }
+
       final ch = content[i];
-      if (ch == ',') {
+      if (ch == '"' && (i == 0 || content[i - 1] != r'\')) {
+        inQuotes = !inQuotes;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == '{') {
+        curlyDepth++;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == '}' && curlyDepth > 0) {
+        curlyDepth--;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == '[') {
+        squareDepth++;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == ']' && squareDepth > 0) {
+        squareDepth--;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == '(') {
+        parenDepth++;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if (!inQuotes && ch == ')' && parenDepth > 0) {
+        parenDepth--;
+        buffer.write(ch);
+        atAtomStart = false;
+      } else if ((ch == ',' || ch == '，') && atTopLevel()) {
         raw.add(buffer.toString());
         buffer.clear();
         atAtomStart = true;
@@ -53,6 +134,21 @@ abstract final class PillRollEngine {
       for (final atom in raw)
         if (atom.trim().isNotEmpty) atom.trim(),
     ];
+  }
+
+  /// 查找权重段结束位置：消费到闭合 `::`，但不在未闭合时吞掉逗号后紧跟的新权重前缀。
+  static int _findWeightSpanEnd(String content, int bodyStart) {
+    final close = content.indexOf('::', bodyStart);
+    if (close < 0) return content.length;
+    // 检查 `::` 之前是否是另一个紧跟在逗号后的权重前缀（如 `1.2::a, 0.8::b::`）
+    final segment = content.substring(bodyStart, close + 2);
+    final innerStart = RegExp(
+      r'[,，]\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)::$',
+    ).firstMatch(segment);
+    if (innerStart != null) {
+      return bodyStart + innerStart.start;
+    }
+    return close + 2;
   }
 
   /// 原子是否自带顶层权重前缀（`N::` 开头）；带则不重复包装随机权重。

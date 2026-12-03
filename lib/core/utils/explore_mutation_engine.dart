@@ -108,8 +108,18 @@ class ExploreMutatedCandidate {
 /// - 局部变异 = 权重扰动（Split-Beta 以父权重为众数重采样）+ 小概率删除 +
 ///   按概率给无权重原子赋权，不做 PromptCard 的 ID 替换（文本原子无池映射）。
 abstract final class ExploreMutationEngine {
-  /// 带权重原子的解析：`N::内容::`（splitTopLevelAtoms 保证权重段完整）。
-  static final RegExp _weightedAtom = RegExp(r'^([-+]?\d+(?:\.\d+)?)::(.*)::$');
+  /// 带权重原子的解析：`N::内容::`（含 `.8::` / `1.::`，splitTopLevelAtoms 保证权重段完整）。
+  static final RegExp _weightedAtom = RegExp(
+    r'^([-+]?(?:\d+(?:\.\d*)?|\.\d+))::(.*)::$',
+  );
+
+  /// 去掉外层权重包装后的规范化基础标签键（用于交叉与注入去重，防止同画师带不同权重重复出现）。
+  static String baseAtomKey(String atom) {
+    final trimmed = atom.trim();
+    final match = _weightedAtom.firstMatch(trimmed);
+    final inner = match == null ? trimmed : match.group(2)!.trim();
+    return inner.toLowerCase();
+  }
 
   /// 生成一轮深度子代串。要求 [count] ≥ 父本数（保底约束），
   /// 否则抛 [ArgumentError]；返回数量可能少于 [count]（去重空间耗尽）。
@@ -140,7 +150,12 @@ abstract final class ExploreMutationEngine {
       if (poolSeen.add(atom)) pool.add(atom);
     }
 
-    final parentTexts = {for (final parent in parents) parent.text};
+    final parentTexts = {
+      for (final parent in parents) ...[
+        parent.text,
+        parentAtoms[parent.id]!.join(', '),
+      ],
+    };
     final seen = <String>{};
     final results = <ExploreMutatedCandidate>[];
 
@@ -174,15 +189,20 @@ abstract final class ExploreMutationEngine {
       }
     }
 
-    // 剩余名额：交叉或加权变异；去重空间耗尽即提前收尾。
+    // 剩余名额：交叉或加权变异；交叉空间耗尽时自动回退加权变异，不提前腰斩整批。
+    var crossoverExhausted = parents.length <= 1;
     while (results.length < count) {
-      final filled =
-          parents.length > 1 && rng.nextDouble() < config.crossoverProbability
-          ? appendUnique(() => _crossover(parents, parentAtoms, rng))
-          : appendUnique(() {
-              final parent = _weightedParent(parents, rng);
-              return _mutate(parent, parentAtoms[parent.id]!, config, rng);
-            });
+      var filled = false;
+      if (!crossoverExhausted && rng.nextDouble() < config.crossoverProbability) {
+        filled = appendUnique(() => _crossover(parents, parentAtoms, rng));
+        if (!filled) crossoverExhausted = true;
+      }
+      if (!filled) {
+        filled = appendUnique(() {
+          final parent = _weightedParent(parents, rng);
+          return _mutate(parent, parentAtoms[parent.id]!, config, rng);
+        });
+      }
       if (!filled) break;
     }
     return results;
@@ -229,8 +249,9 @@ abstract final class ExploreMutationEngine {
       kept.add(_perturbAtom(atoms[rng.nextInt(atoms.length)], config, rng));
     }
     var text = kept.join(', ');
+    final normalizedParent = atoms.join(', ');
     // 与父本完全一致时强制改一处：有权重原子强制扰动，否则随机赋权。
-    if (text == parent.text && kept.isNotEmpty) {
+    if ((text == parent.text || text == normalizedParent) && kept.isNotEmpty) {
       final weightedIndexes = [
         for (var i = 0; i < kept.length; i++)
           if (_weightedAtom.hasMatch(kept[i])) i,
@@ -363,9 +384,9 @@ abstract final class ExploreMutationEngine {
     }
 
     final deduped = <String>[];
-    final seenAtoms = <String>{};
+    final seenBaseKeys = <String>{};
     for (final atom in child) {
-      if (seenAtoms.add(atom)) deduped.add(atom);
+      if (seenBaseKeys.add(baseAtomKey(atom))) deduped.add(atom);
     }
     return ExploreMutatedCandidate(
       text: deduped.join(', '),
@@ -374,7 +395,7 @@ abstract final class ExploreMutationEngine {
     );
   }
 
-  /// 随机注入：父本原子 + 池中无放回抽 1~2 个新原子，随机位置插入。
+  /// 随机注入：父本原子 + 池中无放回抽 1~2 个新原子（按去权重基础标签判重），随机位置插入。
   /// 池已被该父本覆盖时返回原文（去重层拒绝并重试）。
   static ExploreMutatedCandidate _inject(
     ExploreMutationParent parent,
@@ -383,9 +404,10 @@ abstract final class ExploreMutationEngine {
     math.Random rng,
   ) {
     final atoms = List<String>.of(parentAtoms[parent.id]!);
+    final existingBaseKeys = {for (final atom in atoms) baseAtomKey(atom)};
     final available = [
       for (final atom in pool)
-        if (!atoms.contains(atom)) atom,
+        if (!existingBaseKeys.contains(baseAtomKey(atom))) atom,
     ];
     if (available.isEmpty) {
       return ExploreMutatedCandidate(

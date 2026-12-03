@@ -28,8 +28,21 @@ int exploreColumns(double width, ExploreCardSize size) {
 }
 
 /// 候选墙：按轮分组（默认新的在上），每轮一个标题行 + 卡片网格（按需构建）。
-class ExploreWall extends StatelessWidget {
+class ExploreWall extends StatefulWidget {
   const ExploreWall({super.key});
+
+  @override
+  State<ExploreWall> createState() => _ExploreWallState();
+}
+
+class _ExploreWallState extends State<ExploreWall> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +50,8 @@ class ExploreWall extends StatelessWidget {
     final l = context.l10n;
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
-    final run = scope.data.run!;
     final visible = ctrl.visibleKeys.toSet();
-    final byKey = {for (final x in run.candidates) x.key: x};
-    final rounds = [
-      for (final r in run.rounds)
-        if (r.kind == ExploreRoundKind.basic) r,
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final ordered = ctrl.newestFirst ? rounds.reversed.toList() : rounds;
+    final ordered = ctrl.orderedBasicRounds;
 
     if (visible.isEmpty) {
       return Center(
@@ -78,10 +85,14 @@ class ExploreWall extends StatelessWidget {
               if (visible.contains(k)) k,
           ];
           if (keys.isEmpty) continue;
-          final first = byKey[keys.first];
+          final first = ctrl.candidateByKey(keys.first);
           final aspect = first?.aspect ?? 832 / 1216;
           slivers
-            ..add(SliverToBoxAdapter(child: _RoundHeader(round: r)))
+            ..add(
+              SliverToBoxAdapter(
+                child: _RoundHeader(round: r, visibleKeys: keys),
+              ),
+            )
             ..add(
               SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -93,27 +104,32 @@ class ExploreWall extends StatelessWidget {
                 delegate: SliverChildBuilderDelegate(
                   (context, i) => ExploreCard(
                     key: ValueKey(keys[i]),
-                    candidate: byKey[keys[i]]!,
+                    candidate: ctrl.candidateByKey(keys[i])!,
                   ),
                   childCount: keys.length,
                 ),
               ),
             );
         }
-        return Scrollbar(
-          child: CustomScrollView(
-            key: const Key('explore-wall'),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  14,
-                  4,
-                  14,
-                  ctrl.selecting ? 84 : 18,
+        return KeyedSubtree(
+          key: const Key('explore-wall'),
+          child: Scrollbar(
+            controller: _scroll,
+            child: CustomScrollView(
+              key: PageStorageKey('explore-wall-${scope.data.run!.id}'),
+              controller: _scroll,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    4,
+                    14,
+                    ctrl.selecting ? 84 : 18,
+                  ),
+                  sliver: SliverMainAxisGroup(slivers: slivers),
                 ),
-                sliver: SliverMainAxisGroup(slivers: slivers),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -123,8 +139,9 @@ class ExploreWall extends StatelessWidget {
 
 /// 轮标题（原型 `.rh`）：上 14 下 10、间距 10；“第 3 轮”13 / w700 · 时间和张数 12 次要色 · 细线 · 挑几张去进化。
 class _RoundHeader extends StatelessWidget {
-  const _RoundHeader({required this.round});
+  const _RoundHeader({required this.round, required this.visibleKeys});
   final ExploreRound round;
+  final List<String> visibleKeys;
 
   @override
   Widget build(BuildContext context) {
@@ -133,13 +150,16 @@ class _RoundHeader extends StatelessWidget {
     final scope = ExploreScope.of(context);
     final run = scope.data.run!;
     final ctrl = scope.controller;
-    final cands = [
-      for (final k in round.keys)
-        if (run.candidate(k) case final x?) x,
+    final visibleCands = [
+      for (final k in visibleKeys)
+        if (ctrl.candidateByKey(k) case final x?) x,
     ];
-    final failed = cands
-        .where((x) => x.state == ExploreCandidateState.failed)
-        .length;
+    var failed = 0;
+    for (final k in round.keys) {
+      if (ctrl.candidateByKey(k)?.state == ExploreCandidateState.failed) {
+        failed++;
+      }
+    }
     final p = run.progress;
     final live = p != null && p.round == round.number;
     final meta = [
@@ -193,7 +213,7 @@ class _RoundHeader extends StatelessWidget {
                 size: UiBtnSize.small,
                 tooltip: l.explore_pickTip,
                 onTap: () => ctrl.setSelected([
-                  for (final x in cands)
+                  for (final x in visibleCands)
                     if (x.favorite && x.done) x.key,
                 ]),
                 children: [
@@ -206,6 +226,31 @@ class _RoundHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 失败候选右键菜单：仅暴露重试与删除，避免无效的大图/套用/收藏项。
+List<UiMenuItem> exploreFailedCandidateMenu(
+  BuildContext context,
+  ExploreCandidate x,
+) {
+  final l = context.l10n;
+  final scope = ExploreScope.of(context);
+  return [
+    UiMenuItem(
+      key: const Key('explore-menu-retry'),
+      label: l.explore_retryFailed,
+      glyph: UiGlyphs.retry,
+      onTap: scope.actions.onRetryFailed,
+    ),
+    UiMenuItem(
+      key: const Key('explore-menu-delete'),
+      label: l.explore_delete,
+      glyph: UiGlyphs.trash,
+      danger: true,
+      divider: true,
+      onTap: () => scope.controller.delete([x.key]),
+    ),
+  ];
 }
 
 /// 候选右键 / “更多”菜单：大图 · 收藏 · 进化 · 存为块 · 套用 · 复制 │ 分组（勾选）· 新分组 · 移出 │ 删除。
@@ -306,9 +351,8 @@ class ExploreCard extends StatefulWidget {
   State<ExploreCard> createState() => _ExploreCardState();
 }
 
-class _ExploreCardState extends State<ExploreCard> {
+class _ExploreCardState extends State<ExploreCard> with ExploreQuickOpen {
   var _hover = false;
-  DateTime? _lastTap;
 
   void _tap() {
     final scope = ExploreScope.of(context);
@@ -319,17 +363,7 @@ class _ExploreCardState extends State<ExploreCard> {
     if ((hw.isPrimaryOrWindowsMetaPressed || ctrl.selecting) && x.done) {
       return ctrl.toggleSelect(x.key);
     }
-    final now = DateTime.now();
-    final again =
-        _lastTap != null &&
-        now.difference(_lastTap!) < const Duration(milliseconds: 300);
-    _lastTap = now;
-    if (again && ctrl.focusKey == x.key) {
-      _lastTap = null;
-      ctrl.openDetail(x.key);
-    } else {
-      ctrl.focus(x.key);
-    }
+    quickTap(ctrl, x.key);
   }
 
   @override
@@ -340,11 +374,10 @@ class _ExploreCardState extends State<ExploreCard> {
     final ctrl = scope.controller;
     final x = widget.candidate;
     final focused = ctrl.focusKey == x.key && !ctrl.selecting;
-    final selected = ctrl.selected.contains(x.key);
-    final group = scope.data.run!.groups
-        .where((g) => g.id == x.groupId)
-        .firstOrNull;
+    final selected = ctrl.selectedSet.contains(x.key);
+    final group = x.groupId == null ? null : ctrl.groupsById[x.groupId!];
     final showHover = _hover && x.done;
+    final showHoverBar = showHover && !ctrl.selecting;
 
     final Widget image = switch (x.state) {
       ExploreCandidateState.done => ExploreImage(x.thumb ?? x.image),
@@ -353,7 +386,9 @@ class _ExploreCardState extends State<ExploreCard> {
         color: c.faint,
         text: l.explore_queued(x.number),
       ),
-      ExploreCandidateState.running => _Running(number: x.number),
+      ExploreCandidateState.running => RepaintBoundary(
+        child: _Running(number: x.number),
+      ),
       ExploreCandidateState.failed => Tooltip(
         message: x.error ?? l.explore_failed,
         child: _StateFace(
@@ -387,7 +422,9 @@ class _ExploreCardState extends State<ExploreCard> {
                         image,
                         if (selected)
                           ColoredBox(color: c.accent.withValues(alpha: .14)),
-                        if (x.done && (x.favorite || showHover))
+                        if (x.done &&
+                            !showHoverBar &&
+                            (x.favorite || showHover))
                           Positioned(
                             top: 6,
                             right: 6,
@@ -403,7 +440,7 @@ class _ExploreCardState extends State<ExploreCard> {
                               onTap: () => ctrl.toggleSelect(x.key),
                             ),
                           ),
-                        if (!showHover && x.inEvolution)
+                        if (!showHoverBar && x.inEvolution)
                           Positioned(
                             left: 6,
                             bottom: 6,
@@ -426,7 +463,7 @@ class _ExploreCardState extends State<ExploreCard> {
                               ),
                             ),
                           ),
-                        if (!showHover && group != null)
+                        if (!showHoverBar && group != null)
                           Positioned(
                             right: 6,
                             bottom: 6,
@@ -437,7 +474,7 @@ class _ExploreCardState extends State<ExploreCard> {
                               ink: const Color(0xFF222222),
                             ),
                           ),
-                        if (showHover && !ctrl.selecting)
+                        if (showHoverBar)
                           Positioned(
                             left: 6,
                             right: 6,
@@ -479,18 +516,27 @@ class _ExploreCardState extends State<ExploreCard> {
       ],
     );
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        key: Key('explore-card-${x.key}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: _tap,
-        onSecondaryTapUp: (d) => ctrl.openMenu(
-          UiPopoverAnchor(d.globalPosition),
-          exploreCandidateMenu(context, x),
+    return RepaintBoundary(
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          key: Key('explore-card-${x.key}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _tap,
+          onSecondaryTapUp: x.done
+              ? (d) => ctrl.openMenu(
+                  UiPopoverAnchor(d.globalPosition),
+                  exploreCandidateMenu(context, x),
+                )
+              : x.state == ExploreCandidateState.failed
+              ? (d) => ctrl.openMenu(
+                  UiPopoverAnchor(d.globalPosition),
+                  exploreFailedCandidateMenu(context, x),
+                )
+              : null,
+          child: card,
         ),
-        child: card,
       ),
     );
   }
@@ -735,81 +781,91 @@ class _HoverBar extends StatelessWidget {
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
     final x = candidate;
-    Widget b(String tip, Widget icon, VoidCallback onTap, String key) =>
-        Tooltip(
-          message: tip,
-          child: UiPressable(
-            key: Key('explore-hover-$key-${x.key}'),
-            onTap: onTap,
-            builder: (context, hover) => Container(
-              width: 30,
-              height: 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: hover ? const Color(0x2EFFFFFF) : null,
-                borderRadius: BorderRadius.circular(6),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxWidth < 156;
+        final iconSize = compact ? 13.5 : 15.0;
+        Widget b(String tip, Widget icon, VoidCallback onTap, String key) {
+          final button = Tooltip(
+            message: tip,
+            child: UiPressable(
+              key: Key('explore-hover-$key-${x.key}'),
+              onTap: onTap,
+              builder: (context, hover) => Container(
+                width: compact ? null : 30,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: hover ? const Color(0x2EFFFFFF) : null,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: icon,
               ),
-              child: icon,
             ),
+          );
+          return compact ? Expanded(child: button) : button;
+        }
+
+        return Container(
+          height: compact ? 30 : 34,
+          padding: compact ? const EdgeInsets.symmetric(horizontal: 2) : null,
+          decoration: BoxDecoration(
+            color: const Color(0xB8141414),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              b(
+                x.favorite ? l.explore_unfavorite : l.explore_favorite,
+                Icon(
+                  x.favorite
+                      ? StudioIcons.galleryHeartFilled
+                      : StudioIcons.galleryHeart,
+                  size: iconSize,
+                  color: x.favorite ? context.ui.fav : Colors.white,
+                ),
+                () => scope.actions.onSetFavorite([x.key], !x.favorite),
+                'fav',
+              ),
+              b(
+                l.explore_addToEvolution,
+                UiGlyph(UiGlyphs.evo, size: iconSize, color: Colors.white),
+                () => ctrl.startEvolution([x.key]),
+                'evo',
+              ),
+              b(
+                l.explore_saveBlock,
+                UiGlyph(UiGlyphs.archive, size: iconSize, color: Colors.white),
+                () => ctrl.saveBlock([x.key]),
+                'block',
+              ),
+              b(
+                l.explore_openLarge,
+                UiGlyph(UiGlyphs.expand, size: iconSize, color: Colors.white),
+                () => ctrl.openDetail(x.key),
+                'open',
+              ),
+              Builder(
+                builder: (bctx) => b(
+                  l.explore_more,
+                  UiGlyph(UiGlyphs.more, size: iconSize, color: Colors.white),
+                  () {
+                    final box = bctx.findRenderObject()! as RenderBox;
+                    ctrl.openMenu(
+                      UiPopoverAnchor(
+                        box.localToGlobal(Offset(0, box.size.height + 4)),
+                      ),
+                      exploreCandidateMenu(context, x),
+                    );
+                  },
+                  'more',
+                ),
+              ),
+            ],
           ),
         );
-    return Container(
-      height: 34,
-      decoration: BoxDecoration(
-        color: const Color(0xB8141414),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          b(
-            x.favorite ? l.explore_unfavorite : l.explore_favorite,
-            Icon(
-              x.favorite
-                  ? StudioIcons.galleryHeartFilled
-                  : StudioIcons.galleryHeart,
-              size: 15,
-              color: x.favorite ? context.ui.fav : Colors.white,
-            ),
-            () => scope.actions.onSetFavorite([x.key], !x.favorite),
-            'fav',
-          ),
-          b(
-            l.explore_addToEvolution,
-            const UiGlyph(UiGlyphs.evo, size: 15, color: Colors.white),
-            () => ctrl.startEvolution([x.key]),
-            'evo',
-          ),
-          b(
-            l.explore_saveBlock,
-            const UiGlyph(UiGlyphs.archive, size: 15, color: Colors.white),
-            () => ctrl.saveBlock([x.key]),
-            'block',
-          ),
-          b(
-            l.explore_openLarge,
-            const UiGlyph(UiGlyphs.expand, size: 15, color: Colors.white),
-            () => ctrl.openDetail(x.key),
-            'open',
-          ),
-          Builder(
-            builder: (bctx) => b(
-              l.explore_more,
-              const UiGlyph(UiGlyphs.more, size: 15, color: Colors.white),
-              () {
-                final box = bctx.findRenderObject()! as RenderBox;
-                ctrl.openMenu(
-                  UiPopoverAnchor(
-                    box.localToGlobal(Offset(0, box.size.height + 4)),
-                  ),
-                  exploreCandidateMenu(context, x),
-                );
-              },
-              'more',
-            ),
-          ),
-        ],
-      ),
+      },
     );
   }
 }
@@ -828,7 +884,7 @@ class ExploreSelectionBar extends StatelessWidget {
     final keys = [...ctrl.selected];
     final any = keys.isNotEmpty;
     final allFav =
-        any && keys.every((k) => run.candidate(k)?.favorite ?? false);
+        any && keys.every((k) => ctrl.candidateByKey(k)?.favorite ?? false);
     final fg = c.bg;
 
     Widget sep() => Container(
@@ -846,33 +902,37 @@ class ExploreSelectionBar extends StatelessWidget {
       Color? ink,
       String? tip,
     }) {
+      final baseInk = ink ?? fg;
+      final resolvedInk = any ? baseInk : baseInk.withValues(alpha: .45);
+      final resolvedBg = bg == null
+          ? null
+          : (any ? bg : bg.withValues(alpha: .45));
       final w = UiPressable(
         key: Key('explore-sel-$key'),
         onTap: any ? onTap : null,
-        builder: (context, hover) => Opacity(
-          opacity: any ? 1 : .45,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            decoration: BoxDecoration(
-              color: bg != null
-                  ? (hover ? Color.lerp(bg, Colors.black, .08) : bg)
-                  : (hover ? fg.withValues(alpha: .14) : null),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: IconTheme.merge(
-              data: IconThemeData(color: ink ?? fg),
-              child: DefaultTextStyle.merge(
-                style: UiText.sans(
-                  12.5,
-                  weight: FontWeight.w500,
-                  color: ink ?? fg,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: children,
-                ),
+        builder: (context, hover) => Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: resolvedBg != null
+                ? (hover && any
+                      ? Color.lerp(resolvedBg, Colors.black, .08)
+                      : resolvedBg)
+                : (hover && any ? fg.withValues(alpha: .14) : null),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: IconTheme.merge(
+            data: IconThemeData(color: resolvedInk),
+            child: DefaultTextStyle.merge(
+              style: UiText.sans(
+                12.5,
+                weight: FontWeight.w500,
+                color: resolvedInk,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: children,
               ),
             ),
           ),
@@ -881,120 +941,149 @@ class ExploreSelectionBar extends StatelessWidget {
       return tip == null ? w : Tooltip(message: tip, child: w);
     }
 
-    return Container(
-      key: const Key('explore-selection-bar'),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: ExploreFormat.shadow(c),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Text(
-            any ? l.explore_selectedN(keys.length) : l.explore_selectHint,
-            style: UiText.sans(12.5, weight: FontWeight.w600, color: fg),
-          ),
-          const SizedBox(width: 4),
-          sep(),
-          b('fav', [
-            Icon(
-              allFav
-                  ? StudioIcons.galleryHeartFilled
-                  : StudioIcons.galleryHeart,
-              size: 15,
-              color: fg,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(
+        key: const Key('explore-selection-bar'),
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: c.ink,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: ExploreFormat.shadow(c),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
             ),
-            Text(allFav ? l.explore_unfavorite : l.explore_favorite),
-          ], () => scope.actions.onSetFavorite(keys, !allFav)),
-          Builder(
-            builder: (bctx) => b(
-              'group',
-              [
-                UiGlyph(UiGlyphs.folder, size: 15, color: fg),
-                Text(l.explore_group),
-                UiGlyph(UiGlyphs.chevronDown, size: 12, color: fg),
-              ],
-              () {
-                final box = bctx.findRenderObject()! as RenderBox;
-                ctrl.openMenu(
-                  UiPopoverAnchor(
-                    box.localToGlobal(Offset.zero) - const Offset(0, 6),
-                    alignBottom: true,
-                  ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Text(
+                any ? l.explore_selectedN(keys.length) : l.explore_selectHint,
+                style: UiText.sans(12.5, weight: FontWeight.w600, color: fg),
+              ),
+              const SizedBox(width: 4),
+              sep(),
+              b('fav', [
+                Icon(
+                  allFav
+                      ? StudioIcons.galleryHeartFilled
+                      : StudioIcons.galleryHeart,
+                  size: 15,
+                  color: any ? fg : fg.withValues(alpha: .45),
+                ),
+                Text(allFav ? l.explore_unfavorite : l.explore_favorite),
+              ], () => scope.actions.onSetFavorite(keys, !allFav)),
+              Builder(
+                builder: (bctx) => b(
+                  'group',
                   [
-                    for (final (i, g) in run.groups.indexed)
-                      UiMenuItem(
-                        key: Key('explore-sel-group-${g.id}'),
-                        label: g.name,
-                        glyph: UiGlyphs.folder,
-                        trailing: i < 9 ? '${i + 1}' : null,
-                        onTap: () => scope.actions.onAssignGroup(keys, g.id),
-                      ),
-                    UiMenuItem(
-                      label: l.explore_newGroup,
-                      glyph: UiGlyphs.folderPlus,
-                      divider: run.groups.isNotEmpty,
-                      onTap: () => ctrl.beginAddGroup(keys),
+                    UiGlyph(
+                      UiGlyphs.folder,
+                      size: 15,
+                      color: any ? fg : fg.withValues(alpha: .45),
                     ),
-                    UiMenuItem(
-                      label: l.explore_ungroup,
-                      glyph: UiGlyphs.inbox,
-                      trailing: '0',
-                      onTap: () => scope.actions.onAssignGroup(keys, null),
+                    Text(l.explore_group),
+                    UiGlyph(
+                      UiGlyphs.chevronDown,
+                      size: 12,
+                      color: any ? fg : fg.withValues(alpha: .45),
                     ),
                   ],
-                );
-              },
-            ),
-          ),
-          b('block', [
-            UiGlyph(UiGlyphs.archive, size: 15, color: fg),
-            Text(l.explore_saveBlock),
-          ], () => ctrl.saveBlock(keys)),
-          b(
-            'evo',
-            [
-              UiGlyph(UiGlyphs.evo, size: 15, color: c.onEvo),
-              Text(l.explore_startEvolution),
-            ],
-            () => ctrl.startEvolution(keys),
-            bg: c.evo,
-            ink: c.onEvo,
-          ),
-          sep(),
-          b(
-            'delete',
-            [UiGlyph(UiGlyphs.trash, size: 15, color: c.fav)],
-            () => ctrl.delete(keys),
-            tip: l.explore_deleteN(keys.length),
-          ),
-          UiPressable(
-            key: const Key('explore-sel-close'),
-            onTap: () => ctrl.setSelecting(false),
-            builder: (context, hover) => Tooltip(
-              message: l.explore_selectExit,
-              child: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: hover ? fg.withValues(alpha: .14) : null,
-                  borderRadius: BorderRadius.circular(7),
+                  () {
+                    final box = bctx.findRenderObject()! as RenderBox;
+                    ctrl.openMenu(
+                      UiPopoverAnchor(
+                        box.localToGlobal(Offset.zero) - const Offset(0, 6),
+                        alignBottom: true,
+                      ),
+                      [
+                        for (final (i, g) in run.groups.indexed)
+                          UiMenuItem(
+                            key: Key('explore-sel-group-${g.id}'),
+                            label: g.name,
+                            glyph: UiGlyphs.folder,
+                            trailing: i < 9 ? '${i + 1}' : null,
+                            onTap: () =>
+                                scope.actions.onAssignGroup(keys, g.id),
+                          ),
+                        UiMenuItem(
+                          label: l.explore_newGroup,
+                          glyph: UiGlyphs.folderPlus,
+                          divider: run.groups.isNotEmpty,
+                          onTap: () => ctrl.beginAddGroup(keys),
+                        ),
+                        UiMenuItem(
+                          label: l.explore_ungroup,
+                          glyph: UiGlyphs.inbox,
+                          trailing: '0',
+                          onTap: () => scope.actions.onAssignGroup(keys, null),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                child: UiGlyph(UiGlyphs.close, size: 14, color: fg),
               ),
-            ),
+              b('block', [
+                UiGlyph(
+                  UiGlyphs.archive,
+                  size: 15,
+                  color: any ? fg : fg.withValues(alpha: .45),
+                ),
+                Text(l.explore_saveBlock),
+              ], () => ctrl.saveBlock(keys)),
+              b(
+                'evo',
+                [
+                  UiGlyph(
+                    UiGlyphs.evo,
+                    size: 15,
+                    color: any ? c.onEvo : c.onEvo.withValues(alpha: .45),
+                  ),
+                  Text(l.explore_startEvolution),
+                ],
+                () => ctrl.startEvolution(keys),
+                bg: c.evo,
+                ink: c.onEvo,
+              ),
+              sep(),
+              b(
+                'delete',
+                [
+                  UiGlyph(
+                    UiGlyphs.trash,
+                    size: 15,
+                    color: any ? c.fav : c.fav.withValues(alpha: .45),
+                  ),
+                ],
+                () => ctrl.delete(keys),
+                tip: l.explore_deleteN(keys.length),
+              ),
+              UiPressable(
+                key: const Key('explore-sel-close'),
+                onTap: () => ctrl.setSelecting(false),
+                builder: (context, hover) => Tooltip(
+                  message: l.explore_selectExit,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: hover ? fg.withValues(alpha: .14) : null,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: UiGlyph(UiGlyphs.close, size: 14, color: fg),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

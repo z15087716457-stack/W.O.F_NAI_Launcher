@@ -2,38 +2,55 @@ import '../../core/utils/pill_roll_engine.dart';
 import '../../data/models/style_explore/explore_run.dart';
 
 typedef ExploreArtistAtom = ({String? weight, String text});
+final RegExp _artistAtomRe = RegExp(
+  r'^([+-]?(?:\d+(?:\.\d*)?|\.\d+))::(.*)::$',
+  dotAll: true,
+);
+
 ExploreArtistAtom parseExploreArtistAtom(String value) {
-  final match = RegExp(
-    r'^([+-]?\d+(?:\.\d+)?)::(.*)::$',
-    dotAll: true,
-  ).firstMatch(value.trim());
-  final text = match?.group(2) ?? value.trim();
+  final trimmed = value.trim();
+  final match = _artistAtomRe.firstMatch(trimmed);
+  final text = (match?.group(2) ?? trimmed).trim();
   return (
     weight: match?.group(1),
     text: text.startsWith('artist:') ? text.substring(7) : text,
   );
 }
 
-List<String> exploreRawArtistAtoms(ExploreCandidate candidate) =>
-    candidate.rollSnapshot == null
-    ? []
-    : candidate.rollSnapshot!.instanceRolls.isEmpty
-    ? PillRollEngine.splitTopLevelAtoms(candidate.rollSnapshot!.positive)
-    : [
-        for (final roll in candidate.rollSnapshot!.instanceRolls)
-          ...PillRollEngine.splitTopLevelAtoms(roll.rolledText),
-      ];
+List<ExploreInstanceRoll> _positiveRolls(ExploreRollSnapshot snapshot) => [
+  for (final roll in snapshot.instanceRolls)
+    if (roll.lane == 'pos') roll,
+];
+
+List<String> exploreRawArtistAtoms(ExploreCandidate candidate) {
+  final snapshot = candidate.rollSnapshot;
+  if (snapshot == null) return const [];
+  final pos = _positiveRolls(snapshot);
+  if (pos.isEmpty) {
+    return PillRollEngine.splitTopLevelAtoms(snapshot.positive);
+  }
+  return [
+    for (final roll in pos) ...PillRollEngine.splitTopLevelAtoms(roll.rolledText),
+  ];
+}
+
 List<String> exploreMergedArtistAtoms(Iterable<ExploreCandidate> candidates) =>
     {
       for (final candidate in candidates) ...exploreRawArtistAtoms(candidate),
     }.toList();
-String exploreInspectorArtists(ExploreCandidate candidate) =>
-    candidate.rollSnapshot?.instanceRolls.isNotEmpty == true
-    ? candidate.rollSnapshot!.instanceRolls
-          .map((r) => r.rolledText)
-          .where((s) => s.trim().isNotEmpty)
-          .join(', ')
-    : candidate.rollSnapshot?.positive ?? '';
+
+String exploreInspectorArtists(ExploreCandidate candidate) {
+  final snapshot = candidate.rollSnapshot;
+  if (snapshot == null) return '';
+  final pos = _positiveRolls(snapshot);
+  if (pos.isNotEmpty) {
+    return pos
+        .map((r) => r.rolledText)
+        .where((s) => s.trim().isNotEmpty)
+        .join(', ');
+  }
+  return snapshot.positive;
+}
 
 bool exploreHasLineage(ExploreCandidate c) => switch (c.lineage.operation) {
   ExploreLineageOperation.crossover ||
@@ -41,39 +58,59 @@ bool exploreHasLineage(ExploreCandidate c) => switch (c.lineage.operation) {
   ExploreLineageOperation.injection => true,
   _ => false,
 };
+
 List<String> exploreNewLineageAtoms(
   ExploreRun run,
-  ExploreCandidate candidate,
-) {
-  final parentAtoms = {
+  ExploreCandidate candidate, {
+  Map<String, ExploreCandidate>? candidatesById,
+  ExploreParentSet? parentSet,
+}) {
+  final parentAtoms = <String>{
     for (final id in candidate.lineage.parentCandidateIds)
-      if (run.candidateById(id) case final p?)
+      if ((candidatesById?[id] ?? run.candidateById(id)) case final p?)
         ...PillRollEngine.splitTopLevelAtoms(
           p.lineage.mutatedText ?? exploreInspectorArtists(p),
         ),
   };
+  if (parentAtoms.isEmpty && parentSet != null) {
+    for (final parent in parentSet.parents) {
+      parentAtoms.addAll(PillRollEngine.splitTopLevelAtoms(parent.artistString));
+    }
+  }
   return PillRollEngine.splitTopLevelAtoms(
     candidate.lineage.mutatedText ?? exploreInspectorArtists(candidate),
   ).where((a) => !parentAtoms.contains(a)).toSet().toList();
+}
+
+bool _isPromptBoundary(String text, int index) {
+  if (index < 0 || index >= text.length) return true;
+  final ch = text[index];
+  return ch == ',' ||
+      ch == '，' ||
+      ch == '\n' ||
+      ch == '\r' ||
+      ch == '\t' ||
+      ch == ' ';
 }
 
 List<({int start, int end, String blockId})> explorePromptMatches(
   ExploreRollSnapshot snapshot,
 ) {
   final matches = <({int start, int end, String blockId})>[];
-  for (final roll in snapshot.instanceRolls.where(
-    (r) => r.lane == 'pos' && r.rolledText.isNotEmpty,
-  )) {
+  for (final roll in snapshot.instanceRolls) {
+    if (roll.lane != 'pos' || roll.rolledText.isEmpty) continue;
     var from = 0;
     while (from < snapshot.positive.length) {
       final start = snapshot.positive.indexOf(roll.rolledText, from);
       if (start < 0) break;
-      matches.add((
-        start: start,
-        end: start + roll.rolledText.length,
-        blockId: roll.blockId,
-      ));
-      from = start + roll.rolledText.length;
+      final end = start + roll.rolledText.length;
+      if (_isPromptBoundary(snapshot.positive, start - 1) &&
+          _isPromptBoundary(snapshot.positive, end)) {
+        matches.add((start: start, end: end, blockId: roll.blockId));
+        from = end;
+      } else {
+        from = start + 1;
+      }
     }
   }
   matches.sort((a, b) => a.start.compareTo(b.start));

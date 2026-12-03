@@ -1,6 +1,7 @@
 import '../../data/models/prompt_block/pill_document.dart';
 import '../../l10n/app_localizations.dart';
 import '../providers/prompt_block_library_provider.dart';
+import '../providers/style_explore/explore_roll_capture.dart';
 
 /// Uses the same enabled rolling/evolution instances as roll snapshot capture.
 String exploreAutoRunName({
@@ -15,11 +16,8 @@ String exploreAutoRunName({
       '${two(time.month)}-${two(time.day)} '
       '${two(time.hour)}:${two(time.minute)}';
   final titles = [
-    for (final instance in document.instances.values)
-      if (instance.enabled &&
-          instance.settings.hasRoll &&
-          instance.evolutionEnabled)
-        library?.blockById(instance.blockId)?.title.trim() ?? '',
+    for (final entry in exploreGeneticInstances(document))
+      library?.blockById(entry.value.blockId)?.title.trim() ?? '',
   ].where((title) => title.isNotEmpty).toList();
   if (titles.isEmpty) return l10n.styleExplore_manualRunName(stamp);
   final blocks =

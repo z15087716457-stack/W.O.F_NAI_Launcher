@@ -65,6 +65,7 @@ abstract class ExploreController {
   /// 多选模式：候选页签勾候选，进化页签勾子代。
   bool get selecting;
   List<String> get selected;
+  Set<String> get selectedSet;
   void setSelecting(bool value);
   void toggleSelect(String key);
 
@@ -79,6 +80,15 @@ abstract class ExploreController {
   /// 进化页签当前看的进化线。
   String? get lineId;
   void setLine(String id);
+
+  /// 缓存的 O(1) 索引与统计，避免每个子组件在 build 中重复全量扫描。
+  ExploreCandidate? candidateByKey(String key);
+  Map<String, ExploreGroup> get groupsById;
+  List<ExploreRound> get orderedBasicRounds;
+  int get basicCandidateCount;
+  int get basicFavoriteCount;
+  int get basicUngroupedCount;
+  Map<String, int> get groupCounts;
 
   /// 候选页签当前筛选下的候选，按显示顺序（含排队 / 失败）。
   List<String> get visibleKeys;
@@ -177,6 +187,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   var _newestFirst = true;
   var _selecting = false;
   final _selected = <String>[];
+  final _selectedSet = <String>{};
   String? _anchor;
   String? _focus;
   String? _line;
@@ -188,6 +199,80 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   var _drawer = false;
   double? _committedWidth;
   final _widthPreview = DragPreviewController();
+
+  ExploreRunView? _indexedRun;
+  Map<String, ExploreCandidate> _candidatesByKey = const {};
+  Map<String, ExploreGroup> _groupsById = const {};
+  List<ExploreRound> _basicRoundsAsc = const [];
+  List<ExploreRound> _basicRoundsDesc = const [];
+  var _basicCount = 0;
+  var _basicFavorites = 0;
+  var _basicUngrouped = 0;
+  Map<String, int> _groupCounts = const {};
+
+  ExploreRunView? _visibleKeysRun;
+  ExploreFilter? _visibleKeysFilter;
+  bool? _visibleKeysNewest;
+  List<String> _visibleKeysCache = const [];
+
+  void _ensureIndex() {
+    final run = _run;
+    if (identical(run, _indexedRun)) return;
+    _indexedRun = run;
+    if (run == null) {
+      _candidatesByKey = const {};
+      _groupsById = const {};
+      _basicRoundsAsc = const [];
+      _basicRoundsDesc = const [];
+      _basicCount = 0;
+      _basicFavorites = 0;
+      _basicUngrouped = 0;
+      _groupCounts = const {};
+      return;
+    }
+    final byKey = <String, ExploreCandidate>{
+      for (final c in run.candidates) c.key: c,
+    };
+    final groups = <String, ExploreGroup>{
+      for (final g in run.groups) g.id: g,
+    };
+    final asc = [
+      for (final r in run.rounds)
+        if (r.kind == ExploreRoundKind.basic) r,
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final basicKeySet = <String>{
+      for (final r in asc) ...r.keys,
+    };
+    var count = 0;
+    var favs = 0;
+    var ungrouped = 0;
+    final counts = <String, int>{for (final g in run.groups) g.id: 0};
+    for (final k in basicKeySet) {
+      final c = byKey[k];
+      if (c == null) continue;
+      count++;
+      if (c.favorite) favs++;
+      final gid = c.groupId;
+      if (gid == null) {
+        ungrouped++;
+      } else if (counts.containsKey(gid)) {
+        counts[gid] = counts[gid]! + 1;
+      }
+    }
+    _candidatesByKey = byKey;
+    _groupsById = groups;
+    _basicRoundsAsc = asc;
+    _basicRoundsDesc = asc.reversed.toList();
+    _basicCount = count;
+    _basicFavorites = favs;
+    _basicUngrouped = ungrouped;
+    _groupCounts = counts;
+  }
+
+  void _clearSelection() {
+    _selected.clear();
+    _selectedSet.clear();
+  }
 
   UiPopoverAnchor? _popAnchor;
   var _runMenu = false;
@@ -219,17 +304,23 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     final hadDetail = _detailKey != null;
     if (old.data.editorWidth != _data.editorWidth) _committedWidth = null;
     final run = _run;
+    _ensureIndex();
     if (old.data.run?.id != run?.id) {
       _selecting = false;
-      _selected.clear();
+      _clearSelection();
+      _anchor = null;
       _focus = null;
       _line = null;
       _filter = ExploreFilter.all;
       _detailKey = null;
       _dialog = _Dialog.none;
       _renamingRun = false;
+      _addingGroup = false;
+      _addingKeys = const [];
+      _popAnchor = null;
+      _drawer = false;
     } else if (run != null) {
-      // 刚建的进化线：切到进化页签看它；培育出新一代：清掉上一代的勾选。
+      // 刚建的进化线：切到进化页签看它，并收起旧上下文的大图；培育出新一代：清掉上一代的勾选。
       final before = {
         for (final l in old.data.run?.lines ?? const <ExploreLine>[])
           l.id: l.generations.length,
@@ -239,26 +330,33 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         _line = added.last.id;
         _tab = ExploreTab.evolution;
         _selecting = false;
-        _selected.clear();
+        _clearSelection();
         _focus = null;
+        _detailKey = null;
       } else if (_activeLine case final l?
           when (before[l.id] ?? 0) < l.generations.length) {
         _selecting = false;
-        _selected.clear();
+        _clearSelection();
       }
     }
-    final keys = {for (final c in run?.candidates ?? const []) c.key};
-    _selected.removeWhere((k) => !keys.contains(k));
-    if (_focus != null && !keys.contains(_focus)) _focus = null;
+    _selected.removeWhere((k) => !_candidatesByKey.containsKey(k));
+    _selectedSet.retainWhere(_candidatesByKey.containsKey);
+    if (_tab == ExploreTab.evolution && _selected.isEmpty) {
+      _selecting = false;
+    }
+    if (_focus != null && !_candidatesByKey.containsKey(_focus)) _focus = null;
     if (_filter.kind == ExploreFilterKind.group &&
-        !(run?.groups.any((g) => g.id == _filter.groupId) ?? false)) {
+        !_groupsById.containsKey(_filter.groupId)) {
       _filter = ExploreFilter.all;
     }
-    if (_detailKey != null && !keys.contains(_detailKey)) {
+    if (_detailKey != null) {
       final list = _detailList;
-      _detailKey = list.isEmpty
-          ? null
-          : list[_detailIndex.clamp(0, list.length - 1)];
+      if (!_candidatesByKey.containsKey(_detailKey) ||
+          !list.contains(_detailKey)) {
+        _detailKey = list.isEmpty
+            ? null
+            : list[_detailIndex.clamp(0, list.length - 1)];
+      }
     }
     if (hadDetail && _detailKey == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -294,7 +392,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     if (_tab == tab) return;
     _tab = tab;
     _selecting = false;
-    _selected.clear();
+    _clearSelection();
   });
 
   @override
@@ -311,17 +409,27 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   bool get selecting => _selecting;
   @override
   List<String> get selected => _selected;
+  @override
+  Set<String> get selectedSet => _selectedSet;
 
   @override
   void setSelecting(bool value) => setState(() {
     _selecting = value;
-    if (!value) _selected.clear();
+    if (!value) _clearSelection();
   });
 
   @override
   void toggleSelect(String key) => setState(() {
-    _selecting = true;
-    if (!_selected.remove(key)) _selected.add(key);
+    if (_selectedSet.remove(key)) {
+      _selected.remove(key);
+      if (_tab == ExploreTab.evolution && _selected.isEmpty) {
+        _selecting = false;
+      }
+    } else {
+      _selecting = true;
+      _selected.add(key);
+      _selectedSet.add(key);
+    }
     _anchor = key;
   });
 
@@ -335,7 +443,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
       _selecting = true;
       final (a, b) = from <= to ? (from, to) : (to, from);
       for (final k in list.sublist(a, b + 1)) {
-        if (!_selected.contains(k) && _isDone(k)) _selected.add(k);
+        if (_isDone(k) && _selectedSet.add(k)) _selected.add(k);
       }
     });
   }
@@ -343,12 +451,55 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   @override
   void setSelected(Iterable<String> keys) => setState(() {
     _selecting = true;
-    _selected
-      ..clear()
-      ..addAll(keys);
+    _clearSelection();
+    for (final k in keys) {
+      if (_selectedSet.add(k)) _selected.add(k);
+    }
   });
 
-  bool _isDone(String key) => _run?.candidate(key)?.done ?? false;
+  bool _isDone(String key) => candidateByKey(key)?.done ?? false;
+
+  @override
+  ExploreCandidate? candidateByKey(String key) {
+    _ensureIndex();
+    return _candidatesByKey[key];
+  }
+
+  @override
+  Map<String, ExploreGroup> get groupsById {
+    _ensureIndex();
+    return _groupsById;
+  }
+
+  @override
+  List<ExploreRound> get orderedBasicRounds {
+    _ensureIndex();
+    return _newestFirst ? _basicRoundsDesc : _basicRoundsAsc;
+  }
+
+  @override
+  int get basicCandidateCount {
+    _ensureIndex();
+    return _basicCount;
+  }
+
+  @override
+  int get basicFavoriteCount {
+    _ensureIndex();
+    return _basicFavorites;
+  }
+
+  @override
+  int get basicUngroupedCount {
+    _ensureIndex();
+    return _basicUngrouped;
+  }
+
+  @override
+  Map<String, int> get groupCounts {
+    _ensureIndex();
+    return _groupCounts;
+  }
 
   @override
   String? get focusKey => _focus ?? _defaultFocus;
@@ -377,7 +528,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   void setLine(String id) => setState(() {
     _line = id;
     _selecting = false;
-    _selected.clear();
+    _clearSelection();
     _focus = null;
   });
 
@@ -390,17 +541,23 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   List<String> get visibleKeys {
     final run = _run;
     if (run == null) return const [];
-    final rounds = [
-      for (final r in run.rounds)
-        if (r.kind == ExploreRoundKind.basic) r,
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final ordered = _newestFirst ? rounds.reversed : rounds;
-    final byKey = {for (final c in run.candidates) c.key: c};
-    return [
+    _ensureIndex();
+    if (identical(_visibleKeysRun, run) &&
+        _visibleKeysFilter == _filter &&
+        _visibleKeysNewest == _newestFirst) {
+      return _visibleKeysCache;
+    }
+    final ordered = _newestFirst ? _basicRoundsDesc : _basicRoundsAsc;
+    final list = [
       for (final r in ordered)
         for (final k in r.keys)
-          if (byKey[k] case final c? when _filter.accepts(c)) k,
+          if (_candidatesByKey[k] case final c? when _filter.accepts(c)) k,
     ];
+    _visibleKeysRun = run;
+    _visibleKeysFilter = _filter;
+    _visibleKeysNewest = _newestFirst;
+    _visibleKeysCache = list;
+    return list;
   }
 
   @override
@@ -609,6 +766,10 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     final hw = HardwareKeyboard.instance;
     final ctrl = hw.isPrimaryOrWindowsMetaPressed;
     final detail = _detailKey != null;
+    if (ctrl && k == LogicalKeyboardKey.keyZ && _data.undo != null) {
+      _actions.onUndoDelete();
+      return KeyEventResult.handled;
+    }
     if (!detail && k == LogicalKeyboardKey.escape) {
       if (_drawer) {
         closeDrawer();
@@ -658,7 +819,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     if (ctrl && k == LogicalKeyboardKey.keyC) {
       _actions.onCopyArtists(t);
     } else if (k == LogicalKeyboardKey.keyF && !detail) {
-      final all = t.every((x) => run.candidate(x)?.favorite ?? false);
+      final all = t.every((x) => candidateByKey(x)?.favorite ?? false);
       _actions.onSetFavorite(t, !all);
     } else if (k == LogicalKeyboardKey.keyE) {
       startEvolution(t);
@@ -669,7 +830,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         _actions.onAssignGroup(t, null);
       } else if (d <= run.groups.length) {
         final g = run.groups[d - 1].id;
-        final all = t.every((x) => run.candidate(x)?.groupId == g);
+        final all = t.every((x) => candidateByKey(x)?.groupId == g);
         _actions.onAssignGroup(t, all ? null : g);
       } else {
         return KeyEventResult.ignored;
@@ -852,7 +1013,13 @@ class _StyleExplorePageState extends State<StyleExplorePage>
                   return Listener(
                     behavior: HitTestBehavior.translucent,
                     onPointerDown: (_) {
-                      if (!_typing()) _focusNode.requestFocus();
+                      // 大图或弹窗打开时把焦点留给子层（避免劫持 Esc/方向键）。
+                      if (_detailKey == null &&
+                          _dialog == _Dialog.none &&
+                          _popAnchor == null &&
+                          !_typing()) {
+                        _focusNode.requestFocus();
+                      }
                     },
                     child: Stack(
                       children: [
@@ -910,7 +1077,15 @@ class _StyleExplorePageState extends State<StyleExplorePage>
                           controller: _widthPreview,
                           color: c.accent,
                         ),
-                        if (_narrow && _drawer && _hasRun)
+                        if (_narrow && _drawer && _hasRun) ...[
+                          Positioned.fill(
+                            child: GestureDetector(
+                              key: const Key('explore-drawer-scrim'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: closeDrawer,
+                              child: const ColoredBox(color: Color(0x2E000000)),
+                            ),
+                          ),
                           Positioned(
                             right: 0,
                             top: 0,
@@ -929,6 +1104,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
                               child: const ExploreInspector(drawer: true),
                             ),
                           ),
+                        ],
                         if (_detailKey != null)
                           Positioned.fill(
                             child: ExploreDetail(
@@ -947,7 +1123,11 @@ class _StyleExplorePageState extends State<StyleExplorePage>
                             right: _detailKey == null && docked
                                 ? StyleExplorePage.inspectorWidth
                                 : 0,
-                            bottom: _selecting ? 76 : 18,
+                            bottom: _detailKey != null
+                                ? 96
+                                : (_selecting && _tab == ExploreTab.candidates
+                                      ? 76
+                                      : 18),
                             child: Center(child: ExploreUndoToast(undo: u)),
                           ),
                       ],

@@ -584,5 +584,187 @@ void main() {
       await tapKey(t, 'explore-detail-delete');
       expect(rec.calls.last, 'delete:c28');
     });
+
+    testWidgets('大图内点击不会劫持焦点，Esc 与方向键仍可用', (t) async {
+      await pump(t);
+      await key(t, LogicalKeyboardKey.enter);
+      expect(find.byKey(const Key('explore-detail')), findsOneWidget);
+      await t.tap(find.byKey(const Key('explore-detail-info')));
+      await t.pumpAndSettle();
+      await key(t, LogicalKeyboardKey.arrowRight);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('explore-detail-info')),
+          matching: find.text('#28'),
+        ),
+        findsOneWidget,
+      );
+      await key(t, LogicalKeyboardKey.escape);
+      expect(find.byKey(const Key('explore-detail')), findsNothing);
+    });
+  });
+
+  group('交互与窄屏回归', () {
+    testWidgets('当前激活的探索在切换菜单悬停时可打开改名/删除', (t) async {
+      await pump(t);
+      await tapKey(t, 'explore-run-button');
+      await hoverOver(t, find.byKey(const Key('explore-run-run1')));
+      expect(find.byKey(const Key('explore-run-more-run1')), findsOneWidget);
+      await tapKey(t, 'explore-run-more-run1');
+      expect(find.byKey(const Key('explore-run-rename-run1')), findsOneWidget);
+      expect(find.byKey(const Key('explore-run-delete-run1')), findsOneWidget);
+    });
+
+    testWidgets('存为块弹窗中同画师不同权重不会触发重复 Key 崩溃', (t) async {
+      final now = DateTime(2026, 10, 26);
+      final data = ExploreViewData(
+        now: now,
+        run: ExploreRunView(
+          id: 'dup-key',
+          name: 'Dup',
+          createdAt: now,
+          candidates: [
+            ExploreCandidate(
+              key: 'c1',
+              roundId: 'r1',
+              number: 1,
+              draws: [
+                ExploreDraw(
+                  title: 'Pool',
+                  color: Colors.pink,
+                  atoms: [ExploreAtom.parse('0.8::artist:rurudo::')],
+                ),
+              ],
+            ),
+            ExploreCandidate(
+              key: 'c2',
+              roundId: 'r1',
+              number: 2,
+              draws: [
+                ExploreDraw(
+                  title: 'Pool',
+                  color: Colors.pink,
+                  atoms: [ExploreAtom.parse('1.2::artist:rurudo::')],
+                ),
+              ],
+            ),
+          ],
+          rounds: [
+            ExploreRound(
+              id: 'r1',
+              number: 1,
+              createdAt: now,
+              keys: const ['c1', 'c2'],
+            ),
+          ],
+        ),
+      );
+      await pump(t, data: data);
+      await tapKey(t, 'explore-select');
+      await tapKey(t, 'explore-card-c1');
+      await tapKey(t, 'explore-card-c2');
+      await tapKey(t, 'explore-sel-block');
+      expect(find.byKey(const Key('explore-block-dialog')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('开始进化：未按回车的新自定义父本自动提交，并可切换目标进化线', (t) async {
+      await pump(t);
+      await tapKey(t, 'explore-card-c28');
+      await key(t, LogicalKeyboardKey.keyE);
+      await tapKey(t, 'explore-seg-_EvoMode.join');
+      await tapKey(t, 'explore-evo-join-line-l1');
+      await tapKey(t, 'explore-evo-add-custom');
+      await t.enterText(
+        find.descendant(
+          of: find.byKey(const Key('explore-evo-custom-input')),
+          matching: find.byType(EditableText),
+        ),
+        'artist:unsubmitted',
+      );
+      await t.pumpAndSettle();
+      await tapKey(t, 'explore-evo-create');
+      expect(rec.calls.last, 'evolution:c28:artist:unsubmitted:null:l1:null');
+    });
+
+    testWidgets('两两比较：跳过已比对组合、支持撤销且多父本右侧排名不溢出', (t) async {
+      final now = DateTime(2026, 10, 26);
+      final parents = [
+        for (var i = 1; i <= 10; i++)
+          ExploreParent(
+            id: 'p$i',
+            atoms: [ExploreAtom.parse('artist:a$i')],
+            preference: 1.0 + i * 0.1,
+          ),
+      ];
+      final data = ExploreViewData(
+        now: now,
+        run: ExploreRunView(
+          id: 'cmp',
+          name: 'Compare',
+          createdAt: now,
+          lines: [
+            ExploreLine(
+              id: 'l1',
+              name: 'L1',
+              generations: [
+                ExploreGeneration(
+                  number: 1,
+                  parents: parents,
+                  comparedPairs: {ExploreGeneration.pairKey('p1', 'p2')},
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await pump(t, data: data, window: 1280, height: 760);
+      await tapKey(t, 'explore-tab-evolution');
+      await tapKey(t, 'explore-compare');
+      expect(find.byKey(const Key('explore-compare-dialog')), findsOneWidget);
+      // 10 个父本共 45 对，跳过已比的 (p1, p2) 剩 44 对。
+      expect(text('1 / 44 对'), findsOneWidget);
+      await key(t, LogicalKeyboardKey.arrowLeft);
+      expect(text('2 / 44 对'), findsOneWidget);
+      await tapKey(t, 'explore-compare-undo');
+      expect(rec.calls.last, 'undoCompare:l1');
+      expect(text('1 / 44 对'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('窄窗生成中、小卡片悬停与进化页签均无布局溢出', (t) async {
+      await pump(
+        t,
+        data: ExploreFixture.view(
+          running: true,
+          cardSize: ExploreCardSize.small,
+        ),
+        window: 960,
+        height: 760,
+      );
+      await hoverOver(t, find.byKey(const Key('explore-card-c28')));
+      expect(t.takeException(), isNull);
+      await pump(
+        t,
+        data: ExploreFixture.view(cardSize: ExploreCardSize.small),
+        window: 960,
+        height: 760,
+      );
+      await tapKey(t, 'explore-tab-evolution');
+      await t.scrollUntilVisible(
+        find.byKey(const Key('explore-kid-check-k3-2')),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('explore-evo')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tapKey(t, 'explore-kid-check-k3-2');
+      await t.ensureVisible(find.byKey(const Key('explore-evo-clear-picked')));
+      expect(find.byKey(const Key('explore-evo-clear-picked')), findsOneWidget);
+      await tapKey(t, 'explore-evo-clear-picked');
+      expect(find.byKey(const Key('explore-evo-clear-picked')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
   });
 }

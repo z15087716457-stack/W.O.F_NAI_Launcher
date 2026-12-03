@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../../data/models/style_explore/explore_run.dart'
-    show ExploreRunStatus, ExploreCandidateGenerationStatus;
+    show ExploreRun, ExploreRunStatus, ExploreCandidateGenerationStatus;
 import '../../core/utils/localization_extension.dart';
 import '../providers/cost_estimate_provider.dart';
 import '../providers/generation/image_workflow_controller.dart';
@@ -62,6 +63,18 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
   String? _manualRunId;
   String _manualRunName = '';
   bool Function()? _manualGuard;
+
+  // 缓存映射结果：打字/调参数/冷却倒计时等高频重建不再反复 O(C) 重建全部 Run 与候选。
+  List<ExploreRun>? _lastRunsInput;
+  ExploreRunRunnerState? _lastSummariesRunner;
+  ExploreManualCaptureState? _lastSummariesCapture;
+  List<ExploreRunSummary> _cachedSummaries = const [];
+
+  ExploreRun? _lastRunInput;
+  PromptBlockLibraryState? _lastRunLibrary;
+  ExploreRunRunnerState? _lastRunRunner;
+  ExploreManualCaptureState? _lastRunCapture;
+  ExploreRunView? _cachedRunView;
 
   @override
   void initState() {
@@ -160,7 +173,14 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final parentSet = family == null
           ? null
           : original.parentSetById(family.activeParentSetId);
-      final cost = ref.read(styleExploreCostForCountProvider(count));
+      // 保证生成张数 ≥ 新一代父本数（含第一代回交父本），彻底避免 count < parents.length 报错。
+      final expectedParents = breed != null && family != null
+          ? breed.toSet().length +
+                (original.parentSetById(family.rootParentSetId)?.parents.length ??
+                    0)
+          : (parentSet?.parents.length ?? 0);
+      final effectiveCount = math.max(count, math.max(1, expectedParents));
+      final cost = ref.read(styleExploreCostForCountProvider(effectiveCount));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
         context: context,
         ref: ref,
@@ -172,11 +192,15 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           latest.familyById(lineId) != family ||
           (family != null &&
               latest.parentSetById(family.activeParentSetId) != parentSet) ||
-          ref.read(styleExploreCostForCountProvider(count)) != cost) {
+          ref.read(styleExploreCostForCountProvider(effectiveCount)) != cost) {
         throw StateError(l10n.bridge_conflict);
       }
-      if (breed != null) await backend.breed(id, lineId, breed);
-      await backend.generateChildren(id, lineId, count);
+      var finalCount = effectiveCount;
+      if (breed != null) {
+        final created = await backend.breed(id, lineId, breed);
+        finalCount = math.max(effectiveCount, created.parents.length);
+      }
+      await backend.generateChildren(id, lineId, finalCount);
     } finally {
       _generating = false;
     }
@@ -188,6 +212,9 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
     _generating = true;
     final l10n = context.l10n;
     try {
+      final runner = ref.read(exploreRunRunnerProvider.notifier);
+      await runner.ready;
+      if (!mounted) return;
       final valid = backend.captureGeneration(id, alive: () => mounted);
       final original = await backend.run(id);
       if (!mounted) return;
@@ -204,7 +231,11 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           (resume && original.status != ExploreRunStatus.paused)) {
         return;
       }
-      final cost = ref.read(styleExploreCostForCountProvider(targets.length));
+      // retryFailed 会把失败候选重置为 pending 并连同已有 pending 一并跑完，报价按实际总数核算。
+      final billedCount = resume
+          ? targets.length
+          : targets.length + original.pendingCandidates.length;
+      final cost = ref.read(styleExploreCostForCountProvider(billedCount));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
         context: context,
         ref: ref,
@@ -217,10 +248,9 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           !targets.every(
             (candidate) => latest.candidateById(candidate.id) == candidate,
           ) ||
-          ref.read(styleExploreCostForCountProvider(targets.length)) != cost) {
+          ref.read(styleExploreCostForCountProvider(billedCount)) != cost) {
         throw StateError(l10n.bridge_conflict);
       }
-      final runner = ref.read(exploreRunRunnerProvider.notifier);
       final started = await (resume
           ? runner.start(id)
           : runner.retryFailed(id));
@@ -277,61 +307,124 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
     final library = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
     final runner = ref.watch(exploreRunRunnerProvider);
     final capture = ref.watch(exploreManualCaptureProvider);
-    final generation = ref.watch(imageGenerationNotifierProvider);
-    final params = ref.watch(generationParamsNotifierProvider);
-    final layout = ref.watch(layoutStateNotifierProvider);
+    // 收窄高频订阅：流式预览帧与打字不再触发整个探索页重建。
+    final genSnap = ref.watch(
+      imageGenerationNotifierProvider.select(
+        (s) => (
+          status: s.status,
+          currentImage: s.currentImage,
+          totalImages: s.totalImages,
+        ),
+      ),
+    );
+    final nSamples = ref.watch(
+      generationParamsNotifierProvider.select((p) => p.nSamples),
+    );
+    final layoutSnap = ref.watch(
+      layoutStateNotifierProvider.select(
+        (l) => (
+          inspectorVisible: l.styleExploreInspectorVisible,
+          editorWidth: l.styleExploreEditorWidth,
+          dockExpanded: l.blockLibraryPanelExpanded,
+        ),
+      ),
+    );
     final window = ref.watch(styleExploreWindowProvider);
     final agentExpanded =
         NaiAgentIntegrationScope.activeOf(context) &&
-        (ref.watch(naiAgentWindowControllerProvider).presentationExpanded ??
-            ref.watch(naiAgentUiPreferencesProvider).settings.panelExpanded);
+        (ref.watch(
+              naiAgentWindowControllerProvider.select(
+                (s) => s.presentationExpanded,
+              ),
+            ) ??
+            ref.watch(
+              naiAgentUiPreferencesProvider.select(
+                (s) => s.settings.panelExpanded,
+              ),
+            ));
     final backend = ref.read(styleExploreBackendProvider);
     final undo = current == null
         ? null
         : list.valueOrNull?.undoForRun(current.id);
     final runId = current?.id;
-    final activeId = ref.watch(exploreActiveRunIdProvider);
     void withRun(FutureOr<void> Function(String id) action) {
       if (runId != null) unawaited(_run(() => action(runId)));
     }
 
+    final runsRaw = list.valueOrNull?.runs ?? const <ExploreRun>[];
+    if (!identical(_lastRunsInput, runsRaw) ||
+        _lastSummariesRunner != runner ||
+        _lastSummariesCapture != capture) {
+      _lastRunsInput = runsRaw;
+      _lastSummariesRunner = runner;
+      _lastSummariesCapture = capture;
+      _cachedSummaries = [
+        for (final run in runsRaw)
+          styleExploreRunSummary(run, runner: runner, capture: capture),
+      ];
+    }
+
+    if (current == null) {
+      _lastRunInput = null;
+      _cachedRunView = null;
+    } else if (!identical(_lastRunInput, current) ||
+        !identical(_lastRunLibrary, library) ||
+        _lastRunRunner != runner ||
+        _lastRunCapture != capture) {
+      _lastRunInput = current;
+      _lastRunLibrary = library;
+      _lastRunRunner = runner;
+      _lastRunCapture = capture;
+      _cachedRunView = styleExploreRunView(
+        current,
+        library: library,
+        runner: runner,
+        capture: capture,
+      );
+    }
+
+    final cooldown = ref.watch(
+      generationCooldownProvider.select((s) => s.remainingSeconds),
+    );
+    final otherBusy =
+        ref.watch(localUpscaleTaskProvider.select((s) => s.running)) ||
+        ref.watch(
+          imageWorkflowControllerProvider.select((s) => s.isToolRunning),
+        ) ||
+        ref.watch(
+          kritaBridgeNotifierProvider.select((s) => s.isBridgeGenerating),
+        );
+
     final data = ExploreViewData(
       now: DateTime.now(),
-      loading: list.isLoading,
-      runs: [
-        for (final run in list.valueOrNull?.runs ?? [])
-          styleExploreRunSummary(run, runner: runner, capture: capture),
-      ],
-      run: current == null
-          ? null
-          : styleExploreRunView(
-              current,
-              library: library,
-              runner: runner,
-              capture: capture,
-            ),
+      loading: list.isLoading && !list.hasValue,
+      runs: _cachedSummaries,
+      run: _cachedRunView,
       variables: styleExploreVariables(
-        ref.watch(pillWorkspaceProvider(PillScopes.main)).document,
+        ref.watch(
+          pillWorkspaceProvider(PillScopes.main).select((s) => s.document),
+        ),
         library,
         missingLabel: context.l10n.blocks_missing,
       ),
       generate: styleExploreGenerate(
-        count: params.nSamples,
+        count: nSamples,
         cost: ref.watch(estimatedCostForBatchSizeProvider(1)),
         balance: ref.watch(anlasBalanceProvider),
-        generation: generation,
+        generation: ImageGenerationState(
+          status: genSnap.status,
+          currentImage: genSnap.currentImage,
+          totalImages: genSnap.totalImages,
+        ),
         runner: runner,
         capture: capture,
         activeRunId: runId,
-        cooldown: ref.watch(generationCooldownProvider).remainingSeconds,
-        otherBusy:
-            ref.watch(localUpscaleTaskProvider).running ||
-            ref.watch(imageWorkflowControllerProvider).isToolRunning ||
-            ref.watch(kritaBridgeNotifierProvider).isBridgeGenerating,
+        cooldown: cooldown,
+        otherBusy: otherBusy,
       ),
       cardSize: ref.watch(styleExploreCardSizeProvider),
-      inspectorOpen: layout.styleExploreInspectorVisible ?? true,
-      editorWidth: layout.styleExploreEditorWidth,
+      inspectorOpen: layoutSnap.inspectorVisible ?? true,
+      editorWidth: layoutSnap.editorWidth,
       blockFolders: styleExploreBlockFolders(
         library,
         context.l10n.promptBlockLibrary_title,
@@ -356,11 +449,11 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         }),
       ),
       onDeleteRun: (id) => unawaited(_run(() => backend.deleteRun(id))),
-      onGenerate: () => unawaited(_run(() => _generate(activeId))),
+      onGenerate: () => unawaited(_run(() => _generate(runId))),
       onStop: () => unawaited(
         _run(
           () => backend.stop(
-            activeId,
+            runId,
             runnerOwnerId: runner.ownerId,
             captureSessionId: capture.sessionId,
           ),
@@ -447,6 +540,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       }),
       onCompare: (line, left, right, result) =>
           withRun((id) => backend.compare(id, line, left, right, result)),
+      onUndoCompare: (line) => withRun((id) => backend.undoCompare(id, line)),
       onBreed: (line, keys) =>
           withRun((id) => _children(id, line, 8, breed: keys)),
       onGenerateChildren: (line, count) =>
@@ -511,7 +605,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           child: StyleExplorePage(
             data: data,
             actions: actions,
-            dock: layout.blockLibraryPanelExpanded
+            dock: layoutSnap.dockExpanded
                 ? BlocksDockWiring(
                     onInsert: (id) async {
                       await insertStyleExploreBlock(context, ref, id);

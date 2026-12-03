@@ -223,6 +223,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     required int slotCount,
     required int totalSlots,
     List<GeneratedImage> images = const [],
+    ImageParams? actualParams,
     Object? error,
     int? elapsedMs,
   }) async {
@@ -237,6 +238,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         slotCount: slotCount,
         totalSlots: totalSlots,
         images: images,
+        actualParams: actualParams,
         error: error,
         elapsedMs: elapsedMs,
       ),
@@ -772,6 +774,20 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ),
   );
 
+  /// 探索页手动生成：不继承主画布临时工具（增强/超分），并强制单张请求。
+  Future<void> generateForExploreManual(
+    ImageParams params, {
+    GenerationBatchCallback? onBatchEvent,
+    required ImageWorkflowState workflow,
+  }) => _withPostBillingRefresh(
+    () => _generate(
+      params,
+      onBatchEvent: onBatchEvent,
+      imagesPerRequestOverride: 1,
+      workflowOverride: workflow,
+    ),
+  );
+
   /// Official source-based action. Batch preferences and draft prompt lanes
   /// do not participate, and the original is displayed without saving it again.
   Future<void> generateOfficialVariations(
@@ -1271,7 +1287,20 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           generationRunId,
           offset: slotStart - 1,
         );
-        if (_shouldAbortGenerationRun(generationRunId)) return;
+        if (_shouldAbortGenerationRun(generationRunId)) {
+          batchStopwatch.stop();
+          await _emitUnsentBatchEvents(
+            callback: onBatchEvent,
+            completedBatches: completedBatches,
+            generationRunId: generationRunId,
+            firstBatch: batch,
+            batchCount: batchCount,
+            batchSize: batchSize,
+            totalSlots: totalImages,
+          );
+          return;
+        }
+        var emittedImages = generatedList;
         if (generatedList.isNotEmpty) {
           // 将字节数据包装成带唯一ID的 GeneratedImage
           // 立即更新显示和历史
@@ -1281,9 +1310,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             clearStreamPreview: true,
           );
           _retainSharePreparationCacheForCurrentHistory();
-          allImages.addAll(
-            await _autoSaveIfEnabled(generatedList, actualParams),
-          );
+          emittedImages = await _autoSaveIfEnabled(generatedList, actualParams);
+          allImages.addAll(emittedImages);
         }
         generatedImages += generatedList.length;
         batchStopwatch.stop();
@@ -1295,11 +1323,23 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           slotStart: slotStart,
           slotCount: batchSize,
           totalSlots: totalImages,
-          images: generatedList,
+          images: emittedImages,
+          actualParams: actualParams,
           error: interruption,
           elapsedMs: batchStopwatch.elapsedMilliseconds,
         );
-        if (_shouldAbortGenerationRun(generationRunId)) return;
+        if (_shouldAbortGenerationRun(generationRunId)) {
+          await _emitUnsentBatchEvents(
+            callback: onBatchEvent,
+            completedBatches: completedBatches,
+            generationRunId: generationRunId,
+            firstBatch: batch + 1,
+            batchCount: batchCount,
+            batchSize: batchSize,
+            totalSlots: totalImages,
+          );
+          return;
+        }
         if (interruption != null) {
           lastBatchError = interruption;
           break;

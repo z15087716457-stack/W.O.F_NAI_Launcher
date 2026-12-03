@@ -1,3 +1,4 @@
+import '../../../core/utils/primary_activator.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -235,9 +236,20 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
   late var _keys = [...widget.keys];
   final _custom = <String>[];
   var _adding = false;
+  var _customDraft = '';
   var _count = 8;
   late var _mode = widget.lineId != null ? _EvoMode.join : _EvoMode.create;
+  late String? _joinLineId = widget.lineId;
   String? _name;
+
+  void _commitCustom([String? raw]) {
+    final trimmed = (raw ?? _customDraft).trim();
+    setState(() {
+      _adding = false;
+      _customDraft = '';
+      if (trimmed.isNotEmpty) _custom.add(trimmed);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +258,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
     final scope = ExploreScope.of(context);
     final run = scope.data.run!;
     final line =
-        run.lines.where((e) => e.id == widget.lineId).firstOrNull ??
+        run.lines.where((e) => e.id == _joinLineId).firstOrNull ??
         run.lines.lastOrNull;
     final join = _mode == _EvoMode.join && line != null;
     final name = _name ?? l.explore_lineDefault(run.lines.length + 1);
@@ -254,9 +266,14 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
     final targets = vars.where((v) => v.evolution).toList();
     final cands = [
       for (final k in _keys)
-        if (run.candidate(k) case final x?) x,
+        if (scope.controller.candidateByKey(k) case final x?) x,
     ];
-    final parents = cands.length + _custom.length;
+    final pendingCustom = _adding && _customDraft.trim().isNotEmpty ? 1 : 0;
+    final parents = cands.length + _custom.length + pendingCustom;
+    final totalLineParents =
+        join ? line.current.parents.length + parents : parents;
+    final minCount = math.max(4, totalLineParents).clamp(4, 32);
+    final effectiveCount = _count.clamp(minCount, 32);
     final ok =
         targets.isNotEmpty && parents > 0 && (join || name.trim().isNotEmpty);
 
@@ -372,16 +389,43 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     ),
                   ),
                   if (line != null)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: _Seg<_EvoMode>(
-                        values: _EvoMode.values,
-                        value: _mode,
-                        labelOf: (m) => m == _EvoMode.create
-                            ? l.explore_evoNewLine
-                            : l.explore_evoJoin(line.name, line.current.number),
-                        onChanged: (m) => setState(() => _mode = m),
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        _Seg<_EvoMode>(
+                          values: _EvoMode.values,
+                          value: _mode,
+                          labelOf: (m) => m == _EvoMode.create
+                              ? l.explore_evoNewLine
+                              : l.explore_evoJoin(
+                                  line.name,
+                                  line.current.number,
+                                ),
+                          onChanged: (m) => setState(() => _mode = m),
+                        ),
+                        if (join && run.lines.length > 1)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final candidateLine in run.lines)
+                                ExploreChip(
+                                  key: Key(
+                                    'explore-evo-join-line-${candidateLine.id}',
+                                  ),
+                                  label: candidateLine.name,
+                                  countText: 'G${candidateLine.current.number}',
+                                  selected: candidateLine.id == line.id,
+                                  selectedColor: c.evo,
+                                  selectedInk: c.onEvo,
+                                  onTap: () => setState(
+                                    () => _joinLineId = candidateLine.id,
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
                     ),
                   if (!join)
                     Column(
@@ -452,27 +496,60 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                           Key('explore-evo-custom-$i'),
                         ),
                       if (_adding)
-                        UiTextInput(
-                          key: const Key('explore-evo-custom-input'),
-                          value: '',
-                          autofocus: true,
-                          height: 46,
-                          hint: l.explore_customHint,
-                          style: UiText.mono(12, color: c.ink),
-                          onSubmitted: (v) {
-                            if (!_adding) return;
-                            setState(() {
-                              _adding = false;
-                              if (v.trim().isNotEmpty) _custom.add(v.trim());
-                            });
-                          },
+                        Row(
+                          spacing: 6,
+                          children: [
+                            Expanded(
+                              child: UiTextInput(
+                                key: const Key('explore-evo-custom-input'),
+                                value: _customDraft,
+                                autofocus: true,
+                                height: 46,
+                                hint: l.explore_customHint,
+                                style: UiText.mono(12, color: c.ink),
+                                onChanged: (v) =>
+                                    setState(() => _customDraft = v),
+                                onSubmitted: (v) {
+                                  if (!_adding) return;
+                                  _commitCustom(v);
+                                },
+                              ),
+                            ),
+                            UiIconBox(
+                              key: const Key('explore-evo-custom-confirm'),
+                              glyph: UiGlyphs.check,
+                              size: 32,
+                              color: _customDraft.trim().isNotEmpty
+                                  ? c.evo
+                                  : c.faint,
+                              tooltip: l.explore_done,
+                              onTap: _customDraft.trim().isNotEmpty
+                                  ? () => _commitCustom()
+                                  : null,
+                            ),
+                            UiIconBox(
+                              key: const Key('explore-evo-custom-cancel'),
+                              glyph: UiGlyphs.close,
+                              size: 32,
+                              tooltip: l.explore_cancel,
+                              onTap: () => setState(() {
+                                _adding = false;
+                                _customDraft = '';
+                              }),
+                            ),
+                          ],
                         )
                       else
                         UiPressable(
                           key: const Key('explore-evo-add-custom'),
                           onTap: () => setState(() => _adding = true),
                           builder: (context, hover) => CustomPaint(
-                            foregroundPainter: _Dash(c.strong, 9),
+                            foregroundPainter: ExploreDashBorder(
+                              c.strong,
+                              radius: 9,
+                              dash: 4,
+                              gap: 3,
+                            ),
                             child: Container(
                               height: 46,
                               alignment: Alignment.center,
@@ -562,8 +639,8 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                 style: UiText.sans(12, color: c.muted),
               ),
               ExploreStepper(
-                value: _count,
-                min: 4,
+                value: effectiveCount,
+                min: minCount,
                 max: 32,
                 bordered: true,
                 keyPrefix: 'explore-evo-count',
@@ -586,7 +663,8 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                 size: UiBtnSize.large,
                 tone: UiBtnTone.evo,
                 onTap: ok
-                    ? () => _confirm(join ? line.id : null, name, _count)
+                    ? () =>
+                          _confirm(join ? line.id : null, name, effectiveCount)
                     : null,
                 children: [
                   UiGlyph(
@@ -595,7 +673,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     filled: true,
                     color: c.onEvo,
                   ),
-                  Text(l.explore_createGenerate(_count)),
+                  Text(l.explore_createGenerate(effectiveCount)),
                 ],
               ),
             ],
@@ -605,43 +683,21 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
     );
   }
 
-  void _confirm(String? lineId, String name, int? generate) => widget.onConfirm(
-    ExploreEvolutionPlan(
-      candidateKeys: _keys,
-      customParents: [..._custom],
-      newLineName: lineId == null ? name.trim() : null,
-      joinLineId: lineId,
-      generate: generate,
-    ),
-  );
-}
-
-class _Dash extends CustomPainter {
-  _Dash(this.color, this.radius);
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(.5),
-          Radius.circular(radius),
-        ),
-      );
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = color;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 7) {
-        canvas.drawPath(m.extractPath(d, d + 4), p);
-      }
-    }
+  void _confirm(String? lineId, String name, int? generate) {
+    final extra = _adding ? _customDraft.trim() : '';
+    widget.onConfirm(
+      ExploreEvolutionPlan(
+        candidateKeys: _keys,
+        customParents: [
+          ..._custom,
+          if (extra.isNotEmpty) extra,
+        ],
+        newLineName: lineId == null ? name.trim() : null,
+        joinLineId: lineId,
+        generate: generate,
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_Dash old) => old.color != color;
 }
 
 // ───────────────────────────── 存为块 ─────────────────────────────
@@ -763,7 +819,12 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                           SizedBox(
                             width: 44,
                             height: 64,
-                            child: ExploreImage(x.thumb ?? x.image, radius: 6),
+                            child: ExploreImage(
+                              x.thumb ?? x.image,
+                              radius: 6,
+                              cacheWidth: 120,
+                              cacheHeight: 160,
+                            ),
                           ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -836,31 +897,40 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                               border: Border.all(color: c.line),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final a in atoms)
-                                  ExploreAtomChip(
-                                    a,
-                                    key: Key('explore-block-atom-${a.text}'),
-                                    background: c.raised,
-                                    border: c.line,
-                                    struck: _removed.contains(a.raw),
-                                    onTap: () => setState(() {
-                                      if (!_removed.remove(a.raw)) {
-                                        _removed.add(a.raw);
-                                      }
-                                    }),
-                                    trailing: UiGlyph(
-                                      _removed.contains(a.raw)
-                                          ? UiGlyphs.retry
-                                          : UiGlyphs.close,
-                                      size: 11,
-                                      color: c.faint,
-                                    ),
-                                  ),
-                              ],
+                            child: Builder(
+                              builder: (context) {
+                                final seenTexts = <String>{};
+                                return Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final a in atoms)
+                                      ExploreAtomChip(
+                                        a,
+                                        key: Key(
+                                          seenTexts.add(a.text)
+                                              ? 'explore-block-atom-${a.text}'
+                                              : 'explore-block-atom-${a.raw}',
+                                        ),
+                                        background: c.raised,
+                                        border: c.line,
+                                        struck: _removed.contains(a.raw),
+                                        onTap: () => setState(() {
+                                          if (!_removed.remove(a.raw)) {
+                                            _removed.add(a.raw);
+                                          }
+                                        }),
+                                        trailing: UiGlyph(
+                                          _removed.contains(a.raw)
+                                              ? UiGlyphs.retry
+                                              : UiGlyphs.close,
+                                          size: 11,
+                                          color: c.faint,
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -1039,6 +1109,7 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
   final _focus = FocusNode(debugLabel: 'explore-compare');
   List<(String, String)>? _pairs;
   var _index = 0;
+  final _history = <ExploreCompareResult>[];
 
   @override
   void initState() {
@@ -1066,12 +1137,34 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
     return out;
   }
 
+  List<(String, String)> _buildRemainingPairs(ExploreGeneration gen) {
+    final all = schedule(gen.parents);
+    if (gen.comparedPairs.isEmpty) return all;
+    return [
+      for (final (a, b) in all)
+        if (!gen.comparedPairs.contains(ExploreGeneration.pairKey(a, b)))
+          (a, b),
+    ];
+  }
+
   void _answer(ExploreCompareResult r) {
     final pairs = _pairs!;
     if (_index >= pairs.length) return;
     final (a, b) = pairs[_index];
     ExploreScope.of(context).actions.onCompare(widget.lineId, a, b, r);
-    setState(() => _index++);
+    setState(() {
+      _history.add(r);
+      _index++;
+    });
+  }
+
+  void _undo() {
+    if (_history.isEmpty || _index <= 0) return;
+    final last = _history.removeLast();
+    if (last != ExploreCompareResult.skip) {
+      ExploreScope.of(context).actions.onUndoCompare?.call(widget.lineId);
+    }
+    setState(() => _index = math.max(0, _index - 1));
   }
 
   @override
@@ -1079,78 +1172,108 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
     final c = context.ui;
     final l = context.l10n;
     final scope = ExploreScope.of(context);
-    final line = scope.data.run!.lines
+    final run = scope.data.run!;
+    final line = run.lines
         .where((e) => e.id == widget.lineId)
         .firstOrNull;
     if (line == null) return const SizedBox.shrink();
     final gen = line.current;
-    final pairs = _pairs ??= schedule(gen.parents);
     final byId = {for (final p in gen.parents) p.id: p};
+    var pairs = _pairs ??= _buildRemainingPairs(gen);
+    if (_index < pairs.length) {
+      final (a, b) = pairs[_index];
+      if (!byId.containsKey(a) || !byId.containsKey(b)) {
+        pairs = _pairs = _buildRemainingPairs(gen);
+        _index = _index.clamp(0, pairs.length);
+      }
+    }
     final done = _index >= pairs.length;
+    final canUndo =
+        _history.isNotEmpty &&
+        _index > 0 &&
+        (_history.last == ExploreCompareResult.skip ||
+            scope.actions.onUndoCompare != null);
     final ranked = [...gen.parents]
       ..sort((a, b) => b.preference.compareTo(a.preference));
     final top = ranked.map((p) => p.preference).fold(0.0, math.max);
     final size = MediaQuery.sizeOf(context);
 
-    Widget side(ExploreParent p, bool left) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          Expanded(
-            child: UiPressable(
-              key: Key('explore-compare-${left ? 'left' : 'right'}-image'),
+    Widget side(ExploreParent p, bool left) {
+      final preview =
+          p.fullImage ??
+          (p.candidateKey == null
+              ? null
+              : scope.controller.candidateByKey(p.candidateKey!)?.image) ??
+          p.image;
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Expanded(
+              child: UiPressable(
+                key: Key('explore-compare-${left ? 'left' : 'right'}-image'),
+                onTap: () => _answer(
+                  left ? ExploreCompareResult.left : ExploreCompareResult.right,
+                ),
+                builder: (context, hover) => Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: c.panel,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: hover ? c.evo : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: preview == null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              ExploreFormat.atomsRaw(p.atoms),
+                              textAlign: TextAlign.center,
+                              style: UiText.mono(
+                                14,
+                                color: c.muted,
+                                height: 1.6,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ExploreImage(
+                          preview,
+                          fit: BoxFit.contain,
+                          cacheWidth: 960,
+                          cacheHeight: 960,
+                        ),
+                ),
+              ),
+            ),
+            ExploreArtistsText(
+              p.atoms,
+              maxLines: 1,
+              size: 12.5,
+              textAlign: TextAlign.center,
+            ),
+            UiBtn(
+              key: Key('explore-compare-${left ? 'left' : 'right'}'),
+              size: UiBtnSize.large,
+              expand: true,
               onTap: () => _answer(
                 left ? ExploreCompareResult.left : ExploreCompareResult.right,
               ),
-              builder: (context, hover) => Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: c.panel,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: hover ? c.evo : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: p.image == null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            ExploreFormat.atomsRaw(p.atoms),
-                            textAlign: TextAlign.center,
-                            style: UiText.mono(14, color: c.muted, height: 1.6),
-                          ),
-                        ),
-                      )
-                    : ExploreImage(p.image, fit: BoxFit.contain),
-              ),
+              children: [
+                if (left) const UiGlyph(UiGlyphs.arrowLeft, size: 15),
+                Text(left ? l.explore_leftBetter : l.explore_rightBetter),
+                if (!left) const UiGlyph(UiGlyphs.arrowRight, size: 15),
+                UiKeycap(left ? '←' : '→'),
+              ],
             ),
-          ),
-          ExploreArtistsText(
-            p.atoms,
-            maxLines: 1,
-            size: 12.5,
-            textAlign: TextAlign.center,
-          ),
-          UiBtn(
-            key: Key('explore-compare-${left ? 'left' : 'right'}'),
-            size: UiBtnSize.large,
-            expand: true,
-            onTap: () => _answer(
-              left ? ExploreCompareResult.left : ExploreCompareResult.right,
-            ),
-            children: [
-              if (left) const UiGlyph(UiGlyphs.arrowLeft, size: 15),
-              Text(left ? l.explore_leftBetter : l.explore_rightBetter),
-              if (!left) const UiGlyph(UiGlyphs.arrowRight, size: 15),
-              UiKeycap(left ? '←' : '→'),
-            ],
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    }
 
     final Widget main;
     if (done) {
@@ -1181,12 +1304,28 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
               style: UiText.sans(12.5, color: c.muted),
             ),
             const SizedBox(height: 4),
-            UiBtn(
-              key: const Key('explore-compare-finish'),
-              size: UiBtnSize.large,
-              tone: UiBtnTone.evo,
-              onTap: widget.onClose,
-              children: [Text(l.explore_done)],
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                if (canUndo)
+                  UiBtn(
+                    key: const Key('explore-compare-undo'),
+                    size: UiBtnSize.large,
+                    onTap: _undo,
+                    children: [
+                      const UiGlyph(UiGlyphs.retry, size: 14),
+                      Text(l.explore_undo),
+                    ],
+                  ),
+                UiBtn(
+                  key: const Key('explore-compare-finish'),
+                  size: UiBtnSize.large,
+                  tone: UiBtnTone.evo,
+                  onTap: widget.onClose,
+                  children: [Text(l.explore_done)],
+                ),
+              ],
             ),
           ],
         ),
@@ -1226,6 +1365,17 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 8,
             children: [
+              if (canUndo)
+                UiBtn(
+                  key: const Key('explore-compare-undo'),
+                  tone: UiBtnTone.ghost,
+                  onTap: _undo,
+                  children: [
+                    const UiGlyph(UiGlyphs.retry, size: 13),
+                    Text(l.explore_undo),
+                    const UiKeycap('Ctrl Z'),
+                  ],
+                ),
               UiBtn(
                 key: const Key('explore-compare-neither'),
                 onTap: () => _answer(ExploreCompareResult.neither),
@@ -1254,7 +1404,14 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
     return Focus(
       focusNode: _focus,
       onKeyEvent: (_, e) {
-        if (e is! KeyDownEvent || done) return KeyEventResult.ignored;
+        if (e is! KeyDownEvent) return KeyEventResult.ignored;
+        if (HardwareKeyboard.instance.isPrimaryOrWindowsMetaPressed &&
+            e.logicalKey == LogicalKeyboardKey.keyZ &&
+            canUndo) {
+          _undo();
+          return KeyEventResult.handled;
+        }
+        if (done) return KeyEventResult.ignored;
         final r = switch (e.logicalKey) {
           LogicalKeyboardKey.arrowLeft => ExploreCompareResult.left,
           LogicalKeyboardKey.arrowRight => ExploreCompareResult.right,
@@ -1306,49 +1463,66 @@ class _ExploreCompareDialogState extends State<ExploreCompareDialog> {
                         children: [
                           ExploreSect(l.explore_ranking),
                           const SizedBox(height: 4),
-                          for (final (i, p) in ranked.indexed)
-                            Padding(
-                              key: Key('explore-rank-${p.id}'),
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                spacing: 9,
-                                children: [
-                                  SizedBox(
-                                    width: 14,
-                                    child: Text(
-                                      '${i + 1}',
-                                      style: UiText.mono(11, color: c.faint),
-                                    ),
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: ranked.length,
+                              itemBuilder: (context, i) {
+                                final p = ranked[i];
+                                return Padding(
+                                  key: Key('explore-rank-${p.id}'),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
                                   ),
-                                  SizedBox(
-                                    width: 30,
-                                    height: 44,
-                                    child: ExploreImage(p.image, radius: 4),
-                                  ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      spacing: 6,
-                                      children: [
-                                        ExploreArtistsText(
-                                          p.atoms,
-                                          maxLines: 1,
-                                          size: 12,
+                                  child: Row(
+                                    spacing: 9,
+                                    children: [
+                                      SizedBox(
+                                        width: 14,
+                                        child: Text(
+                                          '${i + 1}',
+                                          style: UiText.mono(
+                                            11,
+                                            color: c.faint,
+                                          ),
                                         ),
-                                        ExplorePrefBar(
-                                          top <= 0 ? 0 : p.preference / top,
+                                      ),
+                                      SizedBox(
+                                        width: 30,
+                                        height: 44,
+                                        child: ExploreImage(
+                                          p.image,
+                                          radius: 4,
+                                          cacheWidth: 96,
+                                          cacheHeight: 96,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          spacing: 6,
+                                          children: [
+                                            ExploreArtistsText(
+                                              p.atoms,
+                                              maxLines: 1,
+                                              size: 12,
+                                            ),
+                                            ExplorePrefBar(
+                                              top <= 0 ? 0 : p.preference / top,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        ExploreFormat.pref(p.preference),
+                                        style: UiText.mono(11, color: c.muted),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    ExploreFormat.pref(p.preference),
-                                    style: UiText.mono(11, color: c.muted),
-                                  ),
-                                ],
-                              ),
+                                );
+                              },
                             ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             l.explore_rankingNote,

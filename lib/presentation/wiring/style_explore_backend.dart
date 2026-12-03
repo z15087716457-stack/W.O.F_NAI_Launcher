@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../core/storage/local_storage_service.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/style_explore/explore_run.dart' as domain;
 import '../providers/generation/image_workflow_controller.dart';
+import '../providers/generation/local_upscale_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/krita/bridge_draft_snapshot.dart';
@@ -52,11 +55,8 @@ class StyleExploreBackend {
   }
 
   Future<void> setFavorite(String id, List<String> keys, bool value) async {
-    for (final key in keys.toSet()) {
-      if ((await run(id)).candidateById(key)?.review.heart != value) {
-        await notifier.updateReview(id, key, heart: value);
-      }
-    }
+    if (keys.isEmpty) return;
+    await notifier.updateReviews(id, keys, heart: value);
   }
 
   Future<void> createGroup(String id, String name, List<String> keys) async {
@@ -70,11 +70,7 @@ class StyleExploreBackend {
     final deletion = await notifier.softDeleteCandidates(id, keys);
     final previous = (await ref.read(exploreRunListNotifierProvider.future))
         .deletions
-        .where(
-          (entry) =>
-              entry.before.id == id &&
-              entry.createdAt.isBefore(deletion.createdAt),
-        )
+        .where((entry) => entry.before.id == id && entry.id != deletion.id)
         .toList();
     for (final entry in previous) {
       await notifier.dismissCandidateDeletion(entry.id);
@@ -153,25 +149,36 @@ class StyleExploreBackend {
     );
   }
 
+  Future<void> undoCompare(String id, String lineId) async {
+    final current = await run(id);
+    final set = current.familyById(lineId)?.activeParentSetId;
+    if (set == null) throw StateError(currentL10n.styleExplore_operationFailed);
+    await notifier.undoLastComparison(id, set);
+  }
+
   Future<void> generateChildren(String id, String lineId, int count) async {
+    final runner = ref.read(exploreRunRunnerProvider.notifier);
+    await runner.ready;
     final current = await run(id);
     final family = current.familyById(lineId);
     if (family == null || count < 1 || count > 100) {
       throw StateError(currentL10n.styleExplore_operationFailed);
     }
-    final started = await ref
-        .read(exploreRunRunnerProvider.notifier)
-        .startDeepRound(
-          id,
-          familyId: lineId,
-          parentSetId: family.activeParentSetId,
-          count: count,
-        );
+    final started = await runner.startDeepRound(
+      id,
+      familyId: lineId,
+      parentSetId: family.activeParentSetId,
+      count: count,
+    );
     if (!started) throw StateError(currentL10n.styleExplore_runBusy);
   }
 
-  Future<void> breed(String id, String lineId, List<String> keys) async {
-    await notifier.createBranch(
+  Future<domain.ExploreParentSet> breed(
+    String id,
+    String lineId,
+    List<String> keys,
+  ) {
+    return notifier.createBranch(
       id,
       familyId: lineId,
       selectedCandidateIds: keys.toSet().toList(),
@@ -292,6 +299,8 @@ class StyleExploreBackend {
       ref.read(exploreRunRunnerProvider).isRunning ||
       ref.read(imageGenerationNotifierProvider).isGenerating ||
       ref.read(imageWorkflowControllerProvider).isToolRunning ||
+      (ref.exists(localUpscaleTaskProvider) &&
+          ref.read(localUpscaleTaskProvider).running) ||
       (ref.exists(kritaBridgeNotifierProvider) &&
           ref.read(kritaBridgeNotifierProvider).isBridgeGenerating);
 
@@ -313,37 +322,53 @@ class StyleExploreBackend {
 
     check();
     final draft = readBridgeDraft(ref).toJson();
+    final paramsJson = params.toJson();
+    final sourceImage = params.sourceImage;
+    final maskImage = params.maskImage;
+    final vibesPayload = [
+      for (final vibe in params.vibeReferencesV4)
+        (
+          json: vibe.toJson(),
+          raw: vibe.rawImageData,
+          thumb: vibe.thumbnail,
+        ),
+    ];
+    final precisePayload = [
+      for (final refItem in params.preciseReferences)
+        (
+          json: <String, dynamic>{
+            'type': refItem.type.name,
+            'preferSameOutfit': refItem.preferSameOutfit,
+            'strength': refItem.strength,
+            'fidelity': refItem.fidelity,
+            'enabled': refItem.enabled,
+          },
+          bytes: refItem.image,
+        ),
+    ];
     return (write) async {
       if (_writing) throw StateError(currentL10n.bridge_conflict);
       _writing = true;
       try {
         check();
-        await ref
-            .read(styleExplorePlatformProvider)
-            .backupDraft(
-              jsonEncode({
-                ...draft,
-                'generation': params.toJson(),
-                'sourceImage': params.sourceImage == null
-                    ? null
-                    : base64Encode(params.sourceImage!),
-                'maskImage': params.maskImage == null
-                    ? null
-                    : base64Encode(params.maskImage!),
-                'vibes': [
-                  for (final vibe in params.vibeReferencesV4)
-                    {
-                      ...vibe.toJson(),
-                      'rawImageData': vibe.rawImageData == null
-                          ? null
-                          : base64Encode(vibe.rawImageData!),
-                      'thumbnail': vibe.thumbnail == null
-                          ? null
-                          : base64Encode(vibe.thumbnail!),
-                    },
-                ],
-              }),
-            );
+        final hasLargeBytes =
+            (sourceImage?.length ?? 0) + (maskImage?.length ?? 0) >= 64 * 1024 ||
+            vibesPayload.any(
+              (v) => (v.raw?.length ?? 0) + (v.thumb?.length ?? 0) >= 64 * 1024,
+            ) ||
+            precisePayload.any((p) => p.bytes.length >= 64 * 1024);
+        final payload = (
+          draft: draft,
+          generation: paramsJson,
+          sourceImage: sourceImage,
+          maskImage: maskImage,
+          vibes: vibesPayload,
+          precise: precisePayload,
+        );
+        final encoded = hasLargeBytes
+            ? await Isolate.run(() => _encodeExploreDraftBackup(payload))
+            : _encodeExploreDraftBackup(payload);
+        await ref.read(styleExplorePlatformProvider).backupDraft(encoded);
         check();
         await write();
       } finally {
@@ -374,4 +399,38 @@ class StyleExploreBackend {
           );
     });
   }
+}
+
+typedef _ExploreBackupPayload = ({
+  Map<String, dynamic> draft,
+  Map<String, dynamic> generation,
+  Uint8List? sourceImage,
+  Uint8List? maskImage,
+  List<({Map<String, dynamic> json, Uint8List? raw, Uint8List? thumb})> vibes,
+  List<({Map<String, dynamic> json, Uint8List bytes})> precise,
+});
+
+String _encodeExploreDraftBackup(_ExploreBackupPayload payload) {
+  return jsonEncode({
+    ...payload.draft,
+    'generation': payload.generation,
+    'sourceImage': payload.sourceImage == null
+        ? null
+        : base64Encode(payload.sourceImage!),
+    'maskImage': payload.maskImage == null
+        ? null
+        : base64Encode(payload.maskImage!),
+    'vibes': [
+      for (final vibe in payload.vibes)
+        {
+          ...vibe.json,
+          'rawImageData': vibe.raw == null ? null : base64Encode(vibe.raw!),
+          'thumbnail': vibe.thumb == null ? null : base64Encode(vibe.thumb!),
+        },
+    ],
+    'preciseReferences': [
+      for (final refItem in payload.precise)
+        {...refItem.json, 'image': base64Encode(refItem.bytes)},
+    ],
+  });
 }

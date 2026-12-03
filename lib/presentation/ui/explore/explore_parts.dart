@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -254,6 +256,111 @@ class ExploreLink extends StatelessWidget {
               weight: FontWeight.w500,
               color: c.accent,
             ).copyWith(decoration: hover ? TextDecoration.underline : null),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 带短暂勾选反馈的复制链接（用于完整提示词复制等无外部 Toast 的场景）。
+class ExploreCopyLink extends StatefulWidget {
+  const ExploreCopyLink({
+    super.key,
+    required this.label,
+    required this.text,
+  });
+  final String label;
+  final String text;
+
+  @override
+  State<ExploreCopyLink> createState() => _ExploreCopyLinkState();
+}
+
+class _ExploreCopyLinkState extends State<ExploreCopyLink> {
+  var _copied = false;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _copy() {
+    Clipboard.setData(ClipboardData(text: widget.text));
+    _timer?.cancel();
+    setState(() => _copied = true);
+    _timer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ExploreLink(
+    label: widget.label,
+    glyph: _copied ? UiGlyphs.check : UiGlyphs.copy,
+    onTap: _copy,
+  );
+}
+
+/// 2 列操作网格（检查器与大图信息栏共用）。
+class ExploreActGrid extends StatelessWidget {
+  const ExploreActGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 6,
+    children: [
+      for (var i = 0; i < children.length; i += 2)
+        Row(
+          spacing: 6,
+          children: [
+            Expanded(child: children[i]),
+            Expanded(
+              child: i + 1 < children.length
+                  ? children[i + 1]
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+    ],
+  );
+}
+
+/// 参数键值行（自适应标签宽度，避免英文/日文标签在 44px 处折行）。
+class ExploreKVRow extends StatelessWidget {
+  const ExploreKVRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.bottomPadding = 3,
+  });
+  final String label;
+  final String value;
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, maxWidth: 84),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(12, color: c.muted),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(value, style: UiText.mono(12, color: c.ink)),
           ),
         ],
       ),
@@ -555,27 +662,36 @@ class ExploreGenTag extends StatelessWidget {
   }
 }
 
-/// 偏好条（原型 `.pref`）：4 高、圆角 2、控件底、紫色填充。
+/// 偏好 / 进度条（原型 `.pref`）：4 高、圆角 2、控件底、紫色（或自定义色）填充。
 class ExplorePrefBar extends StatelessWidget {
-  const ExplorePrefBar(this.value, {super.key, this.height = 4});
+  const ExplorePrefBar(
+    this.value, {
+    super.key,
+    this.height = 4,
+    this.color,
+    this.background,
+  });
 
   /// 0–1。
   final double value;
   final double height;
+  final Color? color;
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final fill = color ?? c.evo;
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(
         height: height,
         child: ColoredBox(
-          color: c.control,
+          color: background ?? c.control,
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: value.clamp(0, 1),
-            child: ColoredBox(color: c.evo),
+            child: ColoredBox(color: fill),
           ),
         ),
       ),
@@ -584,21 +700,41 @@ class ExplorePrefBar extends StatelessWidget {
 }
 
 /// 图片（[fit] 铺满或完整显示），没有图时控件底。
+/// 传入 [cacheWidth]/[cacheHeight] 时自动对磁盘 [FileImage] 下采样，避免小图/检查器解码整张原图。
 class ExploreImage extends StatelessWidget {
   const ExploreImage(
     this.image, {
     super.key,
     this.fit = BoxFit.cover,
     this.radius = 0,
+    this.cacheWidth,
+    this.cacheHeight,
   });
   final ImageProvider? image;
   final BoxFit fit;
   final double radius;
+  final int? cacheWidth;
+  final int? cacheHeight;
+
+  ImageProvider? _resolvedProvider() {
+    final img = image;
+    if (img == null) return null;
+    if ((cacheWidth != null || cacheHeight != null) && img is FileImage) {
+      return ResizeImage(
+        img,
+        width: cacheWidth,
+        height: cacheHeight,
+        policy: ResizeImagePolicy.fit,
+        allowUpscaling: false,
+      );
+    }
+    return img;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final img = image;
+    final img = _resolvedProvider();
     final child = img == null
         ? ColoredBox(color: c.control)
         : Image(
@@ -719,11 +855,12 @@ class ExploreChip extends StatelessWidget {
                   ),
                 ),
                 if (n != null)
-                  Opacity(
-                    opacity: .75,
-                    child: Text(
-                      n,
-                      style: UiText.mono(11, color: fg, height: 1.2),
+                  Text(
+                    n,
+                    style: UiText.mono(
+                      11,
+                      color: fg.withValues(alpha: .75),
+                      height: 1.2,
                     ),
                   ),
               ],
@@ -731,7 +868,7 @@ class ExploreChip extends StatelessWidget {
           );
           return dashed
               ? CustomPaint(
-                  foregroundPainter: _DashPainter(c.strong),
+                  foregroundPainter: ExploreDashBorder(c.strong),
                   child: chip,
                 )
               : chip;
@@ -741,32 +878,47 @@ class ExploreChip extends StatelessWidget {
   }
 }
 
-class _DashPainter extends CustomPainter {
-  _DashPainter(this.color);
+/// 虚线圆角描边（芯片、添加自定义父本等共用）。[radius] 缺省时取胶囊圆角（height / 2）。
+class ExploreDashBorder extends CustomPainter {
+  const ExploreDashBorder(
+    this.color, {
+    this.radius,
+    this.dash = 3,
+    this.gap = 3,
+  });
   final Color color;
+  final double? radius;
+  final double dash;
+  final double gap;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final r = radius ?? size.height / 2;
     final path = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
           (Offset.zero & size).deflate(.5),
-          Radius.circular(size.height / 2),
+          Radius.circular(r),
         ),
       );
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
       ..color = color;
+    final step = dash + gap;
     for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 6) {
-        canvas.drawPath(m.extractPath(d, d + 3), p);
+      for (var d = 0.0; d < m.length; d += step) {
+        canvas.drawPath(m.extractPath(d, d + dash), p);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_DashPainter old) => old.color != color;
+  bool shouldRepaint(ExploreDashBorder old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.dash != dash ||
+      old.gap != gap;
 }
 
 /// 输入胶囊（新分组 / 改名）：28 高、圆角 14、强调色描边；回车提交、Esc 或失焦取消（失焦时有字也提交）。

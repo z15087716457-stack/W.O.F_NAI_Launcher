@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/prompt_block/pill_document.dart';
+import 'explore_roll_capture.dart';
 
 /// A runtime-only snapshot of one instance that is managed by a deep round.
 ///
@@ -57,14 +58,8 @@ class DeepRoundRollGuard {
       final lane = <String, DeepRoundManagedInstance>{};
       final laneOverlay = <String, String?>{};
       final laneKinds = <String, DeepRoundRollOverrideKind>{};
-      for (final instanceEntry in entry.value.instances.entries) {
+      for (final instanceEntry in exploreGeneticInstances(entry.value)) {
         final instance = instanceEntry.value;
-        if (instance.temporary ||
-            !instance.enabled ||
-            !instance.settings.hasRoll ||
-            !instance.evolutionEnabled) {
-          continue;
-        }
         lane[instanceEntry.key] = DeepRoundManagedInstance(
           scope: entry.key,
           marker: instanceEntry.key,

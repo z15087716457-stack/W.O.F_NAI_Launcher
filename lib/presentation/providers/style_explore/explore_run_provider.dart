@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/storage/style_explore_run_storage.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_prompt_segments.dart';
 import '../../../core/utils/nai_prompt_syntax.dart';
 import '../../../data/models/style_explore/explore_run.dart';
@@ -53,16 +54,37 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     final runs = await ref.watch(styleExploreRunRepositoryProvider).load();
     final storage = ref.read(styleExploreRunStorageProvider);
     final deletions = await storage.getCandidateDeletions();
+    final runIds = {for (final r in runs) r.id};
     for (final deletion in deletions) {
-      final run = runs
-          .where((entry) => entry.id == deletion.before.id)
-          .firstOrNull;
-      if (run != null &&
-          deletion.candidateIds.every((id) => run.candidateById(id) != null)) {
-        await ref
-            .read(exploreRunImageStoreProvider)
-            .restoreCandidateImages(deletion.images);
-        await storage.deleteCandidateDeletion(deletion.id);
+      try {
+        final run = runs
+            .where((entry) => entry.id == deletion.before.id)
+            .firstOrNull;
+        if (run == null && !runIds.contains(deletion.before.id)) {
+          // 对应 Run 已被删除，安全清理残留撤销记录，避免永久阻塞。
+          try {
+            await ref
+                .read(exploreRunImageStoreProvider)
+                .discardCandidateImages(deletion.images);
+          } catch (_) {}
+          await storage.deleteCandidateDeletion(deletion.id);
+          continue;
+        }
+        if (run != null &&
+            deletion.candidateIds.every((id) => run.candidateById(id) != null)) {
+          await ref
+              .read(exploreRunImageStoreProvider)
+              .restoreCandidateImages(deletion.images);
+          await storage.deleteCandidateDeletion(deletion.id);
+        }
+      } catch (error) {
+        AppLogger.w(
+          'Recover explore undo entry ${deletion.id} failed, dropping stale record: $error',
+          'ExploreRunListNotifier',
+        );
+        try {
+          await storage.deleteCandidateDeletion(deletion.id);
+        } catch (_) {}
       }
     }
     return ExploreRunListState(
@@ -71,9 +93,13 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     );
   }
 
-  Future<void> refresh() async {
+  /// 串行刷新列表；已有数据时就地平滑替换，避免把画廊闪成 Loading 骨架并丢失滚动位置。
+  Future<void> refresh() => _serializeMutation(() async {
     final repository = ref.read(styleExploreRunRepositoryProvider);
-    state = const AsyncLoading();
+    final previous = state.valueOrNull;
+    if (previous == null) {
+      state = const AsyncLoading();
+    }
     try {
       state = AsyncData(
         ExploreRunListState(
@@ -84,10 +110,12 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         ),
       );
     } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+      state = previous == null
+          ? AsyncError(error, stackTrace)
+          : AsyncData(previous);
       rethrow;
     }
-  }
+  });
 
   Future<ExploreRun> create({
     required String name,
@@ -144,9 +172,28 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     );
   });
 
-  /// 删除 Run，连带删除候选图副本目录（源图不动）。
+  /// 删除 Run，连带清理该 Run 的撤销记录与候选图副本目录（源图不动）。
   Future<void> delete(String id) async {
-    await _mutate((repository) => repository.delete(id));
+    await _serializeMutation(
+      () => _performMutation(
+        (repository) async {
+          final storage = ref.read(styleExploreRunStorageProvider);
+          final deletions = await storage.getCandidateDeletions();
+          for (final deletion in deletions) {
+            if (deletion.before.id != id) continue;
+            try {
+              await ref
+                  .read(exploreRunImageStoreProvider)
+                  .discardCandidateImages(deletion.images);
+            } catch (_) {}
+            await storage.deleteCandidateDeletion(deletion.id);
+          }
+          await repository.delete(id);
+        },
+        deletedRunId: id,
+        reloadDeletions: true,
+      ),
+    );
     await ref.read(exploreRunImageStoreProvider).deleteRunDir(id);
   }
 
@@ -199,13 +246,17 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
             for (final candidate in candidates) candidate.id,
           ],
         );
-        await repository.overwrite(
+        final saved = await repository.overwrite(
           run.copyWith(
             rounds: rounds,
             candidates: [...run.candidates, ...candidates],
           ),
         );
-        return candidates;
+        final addedIds = {for (final c in candidates) c.id};
+        return [
+          for (final c in saved.candidates)
+            if (addedIds.contains(c.id)) c,
+        ];
       }),
     );
   }
@@ -238,6 +289,34 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
       var review = candidate.review;
       if (heart != null) review = review.copyWith(heart: heart);
       return candidate.copyWith(review: review);
+    });
+  }
+
+  /// 批量更新多张候选的收藏标记（单次原子落盘，避免 N+1 写库）。
+  Future<ExploreRun> updateReviews(
+    String runId,
+    Iterable<String> candidateIds, {
+    required bool heart,
+  }) {
+    final targets = candidateIds.toSet();
+    if (targets.isEmpty) {
+      return _mutateRun(runId, (run) => run);
+    }
+    return _mutateRun(runId, (run) {
+      var changed = false;
+      final next = [
+        for (final candidate in run.candidates)
+          if (targets.contains(candidate.id) && candidate.review.heart != heart)
+            (() {
+              changed = true;
+              return candidate.copyWith(
+                review: candidate.review.copyWith(heart: heart),
+              );
+            })()
+          else
+            candidate,
+      ];
+      return changed ? run.copyWith(candidates: next) : run;
     });
   }
 
@@ -434,74 +513,108 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
   /// - 族内任一深度轮处于 pending/generating，或轮内还有 pending
   ///   候选（在途删除会中断生成会话，先取消/续跑完再删）。
   Future<ExploreRun> deleteFamily(String runId, String familyId) {
-    return _mutateRun(runId, (run) {
-      if (run.familyById(familyId) == null) {
-        throw StateError('家族不存在: $familyId');
-      }
-      // 与 exploreFamilyGenerations 同口径：轮归属按 parentSetId 判定
-      // （familyId 字段只是冗余标注，归组真源是 parentSetId）。
-      final setIds = {
-        for (final set in run.parentSets)
-          if (set.familyId == familyId) set.id,
-      };
-      final roundIds = {
-        for (final round in run.rounds)
-          if (round.parentSetId != null && setIds.contains(round.parentSetId))
-            round.id,
-      };
-      for (final round in run.rounds) {
-        if (roundIds.contains(round.id) &&
-            (round.status == ExploreRoundStatus.pending ||
-                round.status == ExploreRoundStatus.generating)) {
-          throw StateError('家族内还有未完成的候选轮');
-        }
-      }
-      final removedCandidateIds = {
-        for (final candidate in run.candidates)
-          if (roundIds.contains(candidate.roundId)) candidate.id,
-      };
-      if (run.candidates.any(
-        (candidate) =>
-            removedCandidateIds.contains(candidate.id) &&
-            candidate.generation.status ==
-                ExploreCandidateGenerationStatus.pending,
-      )) {
-        throw StateError('家族内还有未完成的候选轮');
-      }
-      return run.copyWith(
-        families: [
-          for (final family in run.families)
-            if (family.id != familyId) family,
-        ],
-        parentSets: [
-          for (final set in run.parentSets)
-            if (!setIds.contains(set.id)) set,
-        ],
-        rounds: [
-          for (final round in run.rounds)
-            if (!roundIds.contains(round.id)) round,
-        ],
-        candidates: [
-          for (final candidate in run.candidates)
-            if (!removedCandidateIds.contains(candidate.id))
-              candidate.lineage.parentCandidateIds.any(
-                    removedCandidateIds.contains,
-                  )
-                  ? candidate.copyWith(
-                      lineage: candidate.lineage.copyWith(
-                        parentCandidateIds: [
-                          for (final pid
-                              in candidate.lineage.parentCandidateIds)
-                            if (!removedCandidateIds.contains(pid)) pid,
-                        ],
-                      ),
-                    )
-                  : candidate,
-        ],
-      );
-    }).then((updated) {
-      // 谱系面板正指着被删家族时清指针（面板本身有 ?? families.last 兜底，
-      // 显式清掉避免悬空 id 残留）。
+    Set<String> removedRoundIds = const {};
+    return _serializeMutation(
+      () => _performMutation(
+        (repository) async {
+          final run = await repository.getRun(runId);
+          if (run == null) {
+            throw StateError('Style explore run does not exist: $runId');
+          }
+          if (run.familyById(familyId) == null) {
+            throw StateError('家族不存在: $familyId');
+          }
+          // 与 exploreFamilyGenerations 同口径：轮归属按 parentSetId 判定
+          // （familyId 字段只是冗余标注，归组真源是 parentSetId）。
+          final setIds = {
+            for (final set in run.parentSets)
+              if (set.familyId == familyId) set.id,
+          };
+          final roundIds = {
+            for (final round in run.rounds)
+              if (round.parentSetId != null &&
+                  setIds.contains(round.parentSetId))
+                round.id,
+          };
+          for (final round in run.rounds) {
+            if (roundIds.contains(round.id) &&
+                (round.status == ExploreRoundStatus.pending ||
+                    round.status == ExploreRoundStatus.generating)) {
+              throw StateError('家族内还有未完成的候选轮');
+            }
+          }
+          final removedCandidateIds = {
+            for (final candidate in run.candidates)
+              if (roundIds.contains(candidate.roundId)) candidate.id,
+          };
+          if (run.candidates.any(
+            (candidate) =>
+                removedCandidateIds.contains(candidate.id) &&
+                candidate.generation.status ==
+                    ExploreCandidateGenerationStatus.pending,
+          )) {
+            throw StateError('家族内还有未完成的候选轮');
+          }
+          removedRoundIds = roundIds;
+          final saved = await repository.overwrite(
+            run.copyWith(
+              families: [
+                for (final family in run.families)
+                  if (family.id != familyId) family,
+              ],
+              parentSets: [
+                for (final set in run.parentSets)
+                  if (!setIds.contains(set.id)) set,
+              ],
+              rounds: [
+                for (final round in run.rounds)
+                  if (!roundIds.contains(round.id)) round,
+              ],
+              candidates: [
+                for (final candidate in run.candidates)
+                  if (!removedCandidateIds.contains(candidate.id))
+                    candidate.lineage.parentCandidateIds.any(
+                          removedCandidateIds.contains,
+                        )
+                        ? candidate.copyWith(
+                            lineage: candidate.lineage.copyWith(
+                              parentCandidateIds: [
+                                for (final pid
+                                    in candidate.lineage.parentCandidateIds)
+                                  if (!removedCandidateIds.contains(pid)) pid,
+                              ],
+                            ),
+                          )
+                        : candidate,
+              ],
+            ),
+          );
+          // 清理引用已删轮次的挂起撤销快照，避免后续点撤销崩溃。
+          if (removedRoundIds.isNotEmpty) {
+            final storage = ref.read(styleExploreRunStorageProvider);
+            final store = ref.read(exploreRunImageStoreProvider);
+            final deletions = await storage.getCandidateDeletions();
+            for (final deletion in deletions) {
+              if (deletion.before.id != runId) continue;
+              final referencesDeletedRound = deletion.candidateIds.any((cid) {
+                final deletedRoundId = deletion.before
+                    .candidateById(cid)
+                    ?.roundId;
+                return deletedRoundId != null &&
+                    removedRoundIds.contains(deletedRoundId);
+              });
+              if (!referencesDeletedRound) continue;
+              try {
+                await store.discardCandidateImages(deletion.images);
+              } catch (_) {}
+              await storage.deleteCandidateDeletion(deletion.id);
+            }
+          }
+          return saved;
+        },
+        reloadDeletions: true,
+      ),
+    ).then((updated) {
       if (ref.read(exploreActiveFamilyIdProvider) == familyId) {
         ref.read(exploreActiveFamilyIdProvider.notifier).state = null;
       }
@@ -572,7 +685,7 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         rethrow;
       }
       return deletion;
-    }),
+    }, reloadDeletions: true),
   );
 
   Future<void> undoCandidateDeletion(String id) => _serializeMutation(
@@ -592,7 +705,7 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
           .restoreCandidateImages(deletion.images);
       await repository.overwrite(restored);
       await storage.deleteCandidateDeletion(id);
-    }),
+    }, reloadRuns: true, reloadDeletions: true),
   );
 
   Future<void> dismissCandidateDeletion(String id) => _serializeMutation(
@@ -607,16 +720,30 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
           deletion.candidateIds.any(
             (id) => current.candidateById(id) != null,
           )) {
-        await ref
-            .read(exploreRunImageStoreProvider)
-            .restoreCandidateImages(deletion.images);
+        try {
+          await ref
+              .read(exploreRunImageStoreProvider)
+              .restoreCandidateImages(deletion.images);
+        } catch (error) {
+          AppLogger.w(
+            'Restore on dismiss deletion $id failed: $error',
+            'ExploreRunListNotifier',
+          );
+        }
       } else {
-        await ref
-            .read(exploreRunImageStoreProvider)
-            .discardCandidateImages(deletion.images);
+        try {
+          await ref
+              .read(exploreRunImageStoreProvider)
+              .discardCandidateImages(deletion.images);
+        } catch (error) {
+          AppLogger.w(
+            'Discard explore deletion $id images failed (dropping record): $error',
+            'ExploreRunListNotifier',
+          );
+        }
       }
       await storage.deleteCandidateDeletion(id);
-    }),
+    }, reloadDeletions: true),
   );
 
   Future<ExploreRun> renameFamily(String runId, String familyId, String name) =>
@@ -747,6 +874,7 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         );
       }
       if (seen.isEmpty) throw StateError('至少需要一个有效父本串');
+      if (added.isEmpty) return run;
       return run.copyWith(
         parentSets: [
           for (final set in run.parentSets)
@@ -797,6 +925,10 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         if (candidate == null || !activeRoundIds.contains(candidate.roundId)) {
           throw StateError('只能从最新代候选堆建分支');
         }
+        if (candidate.generation.status !=
+            ExploreCandidateGenerationStatus.done) {
+          throw StateError('只能从已生成的子代建分支');
+        }
         selected.add(candidate);
       }
       if (selected.isEmpty) {
@@ -823,7 +955,8 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
         throw StateError('所选子代没有可用的串');
       }
 
-      // 回交：第一代父本全部并入（新 id、保留偏好）；子代串不得与其重复。
+      // 回交：第一代父本全部并入（新 id、重置基准偏好 1.0 避免老一代高分压制新子代）；
+      // 子代串不得与其重复。
       final rootSet = run.parentSetById(family.rootParentSetId);
       final backcross = [
         if (rootSet != null)
@@ -832,7 +965,7 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
               id: const Uuid().v4(),
               sourceCandidateId: parent.sourceCandidateId,
               artistString: parent.artistString,
-              preference: parent.preference,
+              preference: 1.0,
             ),
       ];
       final backcrossStrings = {
@@ -931,6 +1064,46 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     });
   }
 
+  /// 撤销最近一条两两比较记录，并按剩余比较记录精确重算偏好分（以 1.0 为基准）。
+  Future<ExploreRun> undoLastComparison(String runId, String parentSetId) {
+    return _mutateRun(runId, (run) {
+      final set = run.parentSetById(parentSetId);
+      if (set == null || set.comparisons.isEmpty) return run;
+      final last = set.comparisons.last;
+      final remaining = set.comparisons.sublist(0, set.comparisons.length - 1);
+      final parents = [
+        for (final parent in set.parents)
+          if (parent.id == last.leftParentId &&
+              last.result == ExploreComparisonResult.left)
+            parent.copyWith(
+              preference: (parent.preference - 1.0)
+                  .clamp(0.25, double.infinity)
+                  .toDouble(),
+            )
+          else if (parent.id == last.rightParentId &&
+              last.result == ExploreComparisonResult.right)
+            parent.copyWith(
+              preference: (parent.preference - 1.0)
+                  .clamp(0.25, double.infinity)
+                  .toDouble(),
+            )
+          else if ((parent.id == last.leftParentId ||
+                  parent.id == last.rightParentId) &&
+              last.result == ExploreComparisonResult.neither)
+            parent.copyWith(preference: parent.preference + 0.25)
+          else
+            parent,
+      ];
+      final updated = set.copyWith(parents: parents, comparisons: remaining);
+      return run.copyWith(
+        parentSets: [
+          for (final entry in run.parentSets)
+            entry.id == parentSetId ? updated : entry,
+        ],
+      );
+    });
+  }
+
   /// 变更尾链：读-改-写跨 await，并发变更若无序交错会读同一旧快照
   /// 互相覆盖（lost update）。所有变更（_mutate/_mutateRun/
   /// addManualCandidates）都经同一尾链串行。
@@ -965,24 +1138,59 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     Future<T> Function(StyleExploreRunRepository repository) action,
   ) => _serializeMutation(() => _performMutation(action));
 
+  static List<ExploreRun> _upsertRun(
+    List<ExploreRun> runs,
+    ExploreRun updated,
+  ) {
+    final normalized = updated.status == ExploreRunStatus.reviewing
+        ? updated.copyWith(status: ExploreRunStatus.generated)
+        : updated;
+    final next = [
+      for (final r in runs)
+        if (r.id != normalized.id) r,
+      normalized,
+    ];
+    next.sort((a, b) {
+      final comparison = b.updatedAt.compareTo(a.updatedAt);
+      if (comparison != 0) return comparison;
+      return a.id.compareTo(b.id);
+    });
+    return next;
+  }
+
   Future<T> _performMutation<T>(
-    Future<T> Function(StyleExploreRunRepository repository) action,
-  ) async {
+    Future<T> Function(StyleExploreRunRepository repository) action, {
+    String? deletedRunId,
+    bool reloadRuns = false,
+    bool reloadDeletions = false,
+  }) async {
     final repository = ref.read(styleExploreRunRepositoryProvider);
     try {
       final result = await action(repository);
-      state = AsyncData(
-        ExploreRunListState(
-          runs: await repository.load(),
-          deletions: await ref
-              .read(styleExploreRunStorageProvider)
-              .getCandidateDeletions(),
-        ),
-      );
+      final previous = state.valueOrNull;
+      final List<ExploreRun> runs;
+      if (previous == null || reloadRuns) {
+        runs = await repository.load();
+      } else if (deletedRunId != null) {
+        runs = [
+          for (final r in previous.runs)
+            if (r.id != deletedRunId) r,
+        ];
+      } else if (result is ExploreRun) {
+        runs = _upsertRun(previous.runs, result);
+      } else {
+        runs = await repository.load();
+      }
+      final deletions = previous == null || reloadDeletions
+          ? await ref
+                .read(styleExploreRunStorageProvider)
+                .getCandidateDeletions()
+          : previous.deletions;
+      state = AsyncData(ExploreRunListState(runs: runs, deletions: deletions));
       return result;
     } catch (error, stackTrace) {
-      // 单次变更失败不污染列表：保留既有数据快照让 UI 继续可用（错误
-      // 由调用方 toast），仅在还没有任何数据时才落 AsyncError。
+      // 单次变更失败不污染列表：从持久层同步最新已提交状态，保证部分提交与内存一致；
+      // 仅在加载也失败且无既有快照时才落 AsyncError。
       final previous = state.valueOrNull;
       try {
         state = AsyncData(

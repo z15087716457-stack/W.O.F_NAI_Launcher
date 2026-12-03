@@ -70,8 +70,14 @@ class StyleExploreRunStorage {
 
   Future<void> _initialize() async {
     await HiveStartupBoxOpener.openBox<String>(boxName, hivePath: _hivePath);
-    _box = Hive.box<String>(boxName);
-    await _ensureSchema(_box!);
+    final opened = Hive.box<String>(boxName);
+    try {
+      await _ensureSchema(opened);
+    } catch (_) {
+      if (opened.isOpen) await opened.close();
+      rethrow;
+    }
+    _box = opened;
   }
 
   Future<void> _ensureSchema(Box<String> box) async {

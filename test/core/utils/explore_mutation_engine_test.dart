@@ -350,4 +350,62 @@ void main() {
       expect(hot, greaterThan(cold));
     });
   });
+
+  group('重构回归：同画师异权重去重、交叉枯竭兜底与 V5 XML 保护', () {
+    test('交叉与注入按裸画师名去重，不会产出同画师不同权重冲突', () {
+      final results = ExploreMutationEngine.generateDeepCandidates(
+        parents: [
+          _parent('p1', '0.8::artist:foo::, artist:bar'),
+          _parent('p2', '1.2::artist:foo::, artist:baz'),
+        ],
+        count: 8,
+        injectionPool: const ['artist:foo', '0.9::artist:foo::', 'artist:new'],
+        config: const ExploreMutationConfig(
+          crossoverProbability: 0.7,
+          injectionRatio: 0.3,
+        ),
+        rng: Random(77),
+      );
+      expect(results, hasLength(8));
+      for (final child in results) {
+        final keys = _atoms(child.text)
+            .map(ExploreMutationEngine.baseAtomKey)
+            .toList();
+        expect(
+          keys.toSet(),
+          hasLength(keys.length),
+          reason: '不应出现同名画师多权重冲突: ${child.text}',
+        );
+      }
+    });
+
+    test('交叉空间耗尽时自动回退变异补齐请求张数', () {
+      final results = ExploreMutationEngine.generateDeepCandidates(
+        parents: [
+          _parent('p1', 'artist:a, artist:b'),
+          _parent('p2', 'artist:a, artist:b'),
+        ],
+        count: 6,
+        config: const ExploreMutationConfig(
+          crossoverProbability: 1.0,
+          injectionRatio: 0.0,
+        ),
+        rng: Random(99),
+      );
+      expect(results, hasLength(6));
+      expect(results.map((c) => c.text).toSet(), hasLength(6));
+    });
+
+    test('V5 XML 容器内逗号与顶层权重 span 不被破坏', () {
+      final atoms = PillRollEngine.splitTopLevelAtoms(
+        '1.2::artist:a, 0.8::artist:b::, <artists>artist:c, artist:d</artists>, artist:e',
+      );
+      expect(atoms, [
+        '1.2::artist:a',
+        '0.8::artist:b::',
+        '<artists>artist:c, artist:d</artists>',
+        'artist:e',
+      ]);
+    });
+  });
 }

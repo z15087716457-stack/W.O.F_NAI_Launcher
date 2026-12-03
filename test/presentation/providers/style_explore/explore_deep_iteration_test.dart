@@ -198,7 +198,7 @@ void main() {
   }
 
   group('exploreParentStringFor（父本串提取）', () {
-    test('按 pos→neg 和实例创建序合并全部遗传实例', () {
+    test('仅合并正向遗传实例，负向 UC 块不混入正面父本', () {
       const candidate = ExploreCandidate(
         id: 'c',
         roundId: 'r',
@@ -225,7 +225,7 @@ void main() {
               marker: 'neg-1',
               blockId: 'b-3',
               blockTitle: '负向池',
-              rolledText: 'artist:d',
+              rolledText: 'bad hands, ugly',
             ),
           ],
         ),
@@ -234,7 +234,7 @@ void main() {
 
       expect(
         exploreParentStringFor(candidate),
-        'artist:a, artist:b, artist:c, artist:d',
+        'artist:a, artist:b, artist:c',
       );
     });
 
@@ -313,11 +313,18 @@ void main() {
               rolledText: ' ,  ',
             ),
             ExploreInstanceRoll(
-              lane: 'neg',
+              lane: 'pos',
               marker: 'm-3',
               blockId: 'b-3',
               blockTitle: '池 3',
               rolledText: ' artist:a , ',
+            ),
+            ExploreInstanceRoll(
+              lane: 'neg',
+              marker: 'm-4',
+              blockId: 'b-4',
+              blockTitle: '负向池',
+              rolledText: 'lowres',
             ),
           ],
         ),
@@ -399,8 +406,8 @@ void main() {
               rolledText: 'artist:personal',
             ),
             ExploreInstanceRoll(
-              lane: 'neg',
-              marker: 'neg-1',
+              lane: 'pos',
+              marker: 'pos-2',
               blockId: 'b-2',
               blockTitle: '精品池',
               rolledText: 'artist:curated',
@@ -478,9 +485,9 @@ void main() {
       expect(newSet.parents[0].sourceCandidateId, 'c-1');
       expect(newSet.parents[0].preference, 1.0);
       expect(newSet.parents[1].artistString, 'mut:c');
-      // 回交父本保留串与偏好，id 换新。
+      // 回交父本重置为公平基准偏好 1.0（避免初代高分压制新一代子代），id 换新。
       expect(newSet.parents[2].artistString, 'root:a');
-      expect(newSet.parents[2].preference, 1.5);
+      expect(newSet.parents[2].preference, 1.0);
       expect(newSet.parents[2].id, isNot('rp-1'));
       expect(newSet.parents[2].sourceCandidateId, 'src-1');
       expect(newSet.parents[3].artistString, 'root:b');
@@ -512,8 +519,8 @@ void main() {
               rolledText: 'artist:personal',
             ),
             ExploreInstanceRoll(
-              lane: 'neg',
-              marker: 'neg-1',
+              lane: 'pos',
+              marker: 'pos-2',
               blockId: 'b-2',
               blockTitle: '精品池',
               rolledText: 'artist:curated',

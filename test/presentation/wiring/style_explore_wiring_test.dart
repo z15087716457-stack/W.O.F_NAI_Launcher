@@ -79,6 +79,18 @@ class _Runs extends StyleExploreRunStorage {
   }
 
   @override
+  Future<domain.ExploreRun> transformRun(
+    String id,
+    domain.ExploreRun Function(domain.ExploreRun) update,
+  ) async {
+    final current = runs[id];
+    if (current == null) throw StateError('Explore run does not exist');
+    final next = update(current);
+    runs[id] = next;
+    return next;
+  }
+
+  @override
   Future<void> deleteRun(String id) async {
     runs.remove(id);
   }
@@ -150,6 +162,16 @@ class _Params extends GenerationParamsNotifier {
   @override
   void updatePromptImmediately(String prompt) {
     state = state.copyWith(prompt: prompt);
+  }
+
+  @override
+  void updatePromptFromPill(String prompt) {
+    state = state.copyWith(prompt: prompt);
+  }
+
+  @override
+  void updateNegativePromptFromPill(String negativePrompt) {
+    state = state.copyWith(negativePrompt: negativePrompt);
   }
 }
 
