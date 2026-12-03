@@ -95,6 +95,24 @@ void main() {
       if (item.type == 'IDAT') item.data,
   ];
 
+  for (final model in [
+    ImageModels.animeDiffusionV4Curated,
+    ImageModels.animeDiffusionV45Curated,
+    ImageModels.animeDiffusionV5Curated,
+  ]) {
+    test('launcher PNG preserves the Curated variant for $model', () async {
+      final output = await ImageSaveUtils.rebuildImageBytesWithMetadata(
+        imageBytes: plain,
+        params: updated.copyWith(model: model),
+      );
+      final metadata = UnifiedMetadataParser.parseFromImageBytes(
+        output,
+      ).metadata!;
+      expect(metadata.model, model);
+      expect(metadata.effectiveModel, model);
+    });
+  }
+
   test(
     'Unicode prompts, negatives and character captions round trip without changing pixels',
     () async {

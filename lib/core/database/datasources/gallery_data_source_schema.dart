@@ -22,9 +22,6 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
       // 迁移：添加 is_nsfw 列（如果缺失）
       await _migrateAddIsNsfw(db);
 
-      // 迁移：回填历史行的 model 列（一次性，gallery_meta 记完成标记）
-      await _migrateBackfillModelColumn(db);
-
       // 迁移：收藏集成员补写进收藏表（一次性，gallery_meta 记完成标记）
       await _migrateCollectionMembersToFavorites(db);
 
@@ -34,6 +31,7 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
       // 迁移：positive_prompt_text 列 + 正向化 FTS 重建（一次性，
       // gallery_meta 记完成标记）
       await _migratePositiveOnlySearchText(db);
+      await _migrateBackfillModelColumn(db);
       await _createStatisticsRevision(db);
 
       AppLogger.i('Gallery tables initialized', 'GalleryDS');
@@ -73,17 +71,9 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
     }
   });
 
-  /// 迁移：回填历史元数据行的 model 列（按版本一次性）。
-  ///
-  /// 旧扫描行 model 为空，但 source/software/raw_json 里带模型指纹
-  ///（V5 Source「NovelAI Diffusion V5 …」、params 新信封 model_name、
-  /// V3「Stable Diffusion XL <哈希>」、转存件指纹落 software 列、
-  /// 整 tEXt 表序列化进单个 Comment 字段的信封件指纹在 raw_json
-  /// 内层 Source 键等）；版本过滤直接读 model 列，必须落库。
-  /// 派生走与扫描一致的入口：source → raw_json（[NovelAiParser] 全信封
-  /// 规则）→ software 兜底。无法推导的行（如 stealth V4.5）保持 NULL，
-  /// 与新扫描结果一致。
+  /// 一次性回填缺失的模型，并纠正被通用 Source 归为 Full 的精选版记录。
   Future<void> _migrateBackfillModelColumn(Database db) async {
+    const key = 'model_backfill_v4';
     try {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS ${GalleryDataSource._galleryMetaTable} (
@@ -93,17 +83,18 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
       ''');
       final done = await db.rawQuery(
         "SELECT value FROM ${GalleryDataSource._galleryMetaTable} "
-        "WHERE key = 'model_backfill_v3'",
+        'WHERE key = ?',
+        [key],
       );
       if (done.isNotEmpty) return;
 
       final updated = await _backfillModelColumnImpl(db);
       await db.insert(GalleryDataSource._galleryMetaTable, {
-        'key': 'model_backfill_v3',
+        'key': key,
         'value': '$updated',
       });
       AppLogger.i(
-        '[Migration] model column backfill v3 done: $updated rows updated',
+        '[Migration] model column backfill v4 done: $updated rows updated',
         'GalleryDS',
       );
     } catch (e, stack) {
@@ -117,46 +108,85 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
     }
   }
 
-  /// 按 source/software/raw_json 指纹回填 model 列，返回更新行数。
+  /// 使用与读取图片相同的解析规则，并同步更新依赖模型的搜索索引。
   Future<int> _backfillModelColumnImpl(Database db) async {
-    final rows = await db.rawQuery('''
-      SELECT image_id, source, software, raw_json
-      FROM ${GalleryDataSource._metadataTable}
-      WHERE has_metadata = 1 AND (model IS NULL OR model = '')
-        AND (source LIKE '%Diffusion%' OR software LIKE '%Diffusion%'
-             OR raw_json LIKE '%model_name%' OR raw_json LIKE '%Diffusion%')
-    ''');
-    if (rows.isEmpty) return 0;
-
+    const curatedByFull = {
+      ImageModels.animeDiffusionV4Full: ImageModels.animeDiffusionV4Curated,
+      ImageModels.animeDiffusionV45Full: ImageModels.animeDiffusionV45Curated,
+      ImageModels.animeDiffusionV5Full: ImageModels.animeDiffusionV5Curated,
+    };
+    final source = this as GalleryDataSource;
     var updated = 0;
-    final batch = db.batch();
-    for (final row in rows) {
-      final source = row['source'] as String?;
-      final software = row['software'] as String?;
-      final rawJson = row['raw_json'] as String?;
-
-      String? derived;
-      if (source != null && source.isNotEmpty) {
-        derived = NaiImageMetadata.modelIdFromFingerprint(source);
-      }
-      if (derived == null && rawJson != null && rawJson.isNotEmpty) {
-        derived = NovelAiParser().parse({'Comment': rawJson})?.model;
-      }
-      if (derived == null && software != null && software.isNotEmpty) {
-        derived = NaiImageMetadata.modelIdFromFingerprint(software);
-      }
-      if (derived == null) continue;
-
-      batch.update(
-        GalleryDataSource._metadataTable,
-        {'model': derived},
-        where: 'image_id = ?',
-        whereArgs: [(row['image_id'] as num).toInt()],
+    var afterId = 0;
+    while (true) {
+      final rows = await db.rawQuery(
+        '''
+        SELECT image_id, prompt, negative_prompt, model, sampler, version,
+               NULLIF(source, '') AS source, NULLIF(software, '') AS software,
+               raw_json
+        FROM ${GalleryDataSource._metadataTable}
+        WHERE image_id > ? AND has_metadata = 1 AND (
+          ((model IS NULL OR model = '') AND
+           (source LIKE '%Diffusion%' OR software LIKE '%Diffusion%'
+            OR raw_json LIKE '%model_name%' OR raw_json LIKE '%Diffusion%'))
+          OR (model IN (?, ?, ?) AND
+              (source LIKE '%curated%' OR raw_json LIKE '%curated%'))
+        )
+        ORDER BY image_id LIMIT 500
+        ''',
+        [afterId, ...curatedByFull.keys],
       );
-      updated++;
-    }
-    if (updated > 0) {
-      await batch.commit(noResult: true);
+      if (rows.isEmpty) break;
+      afterId = rows.last['image_id'] as int;
+
+      final updates = <int, NaiImageMetadata>{};
+      for (final row in rows) {
+        final oldModel = row['model'] as String?;
+        final metadata = NaiImageMetadata(
+          model: oldModel == '' ? null : oldModel,
+          prompt: row['prompt'] as String? ?? '',
+          negativePrompt: row['negative_prompt'] as String? ?? '',
+          sampler: row['sampler'] as String?,
+          version: row['version'] as String?,
+          source: row['source'] as String?,
+          software: row['software'] as String?,
+          rawJson: row['raw_json'] as String?,
+        ).upgradeFromRawJsonIfNeeded();
+        final model =
+            metadata.model ??
+            NaiImageMetadata.modelIdFromFingerprint(metadata.software);
+        if (model == null || model == oldModel) continue;
+        if (oldModel != null &&
+            oldModel.isNotEmpty &&
+            curatedByFull[oldModel] != model) {
+          continue;
+        }
+        updates[row['image_id'] as int] = metadata.copyWith(model: model);
+      }
+      if (updates.isEmpty) continue;
+
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        final ftsUpdates = <int, String>{};
+        for (final entry in updates.entries) {
+          final metadata = entry.value;
+          final searchText = source._buildSearchablePromptText(metadata);
+          batch.update(
+            GalleryDataSource._metadataTable,
+            {
+              'model': metadata.model,
+              'full_prompt_text': source._buildFullPromptText(metadata),
+              'positive_prompt_text': searchText,
+            },
+            where: 'image_id = ?',
+            whereArgs: [entry.key],
+          );
+          ftsUpdates[entry.key] = searchText;
+        }
+        await batch.commit(noResult: true);
+        await source._batchUpdateFtsIndex(txn, ftsUpdates);
+      });
+      updated += updates.length;
     }
     return updated;
   }

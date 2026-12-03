@@ -33,10 +33,14 @@ extension GalleryDataSourceMetadataQueries on GalleryDataSource {
     }
   }
 
-  /// 直跑 model 列回填（迁移一次性闸门之外的入口，供测试与手动触发）。
+  /// 立即重跑模型索引修复，返回更新行数。
   ///
   /// 逻辑与启动迁移 [_migrateBackfillModelColumn] 完全一致，返回更新行数。
   Future<int> backfillModelColumn() {
-    return executeWrite('backfillModelColumn', _backfillModelColumnImpl);
+    return executeWrite('backfillModelColumn', (db) async {
+      final updated = await _backfillModelColumnImpl(db);
+      if (updated > 0) _markDataChanged();
+      return updated;
+    });
   }
 }

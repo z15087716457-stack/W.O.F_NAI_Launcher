@@ -12,6 +12,7 @@ import '../../../data/models/gallery/gallery_dashboard_snapshot.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
 import '../../../data/services/image_metadata_service.dart';
 import '../../../data/services/metadata/unified_metadata_parser.dart';
+import '../../constants/api_constants.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/gallery_path_utils.dart';
 import '../../utils/tag_normalizer.dart';
@@ -1295,7 +1296,11 @@ class GalleryDataSource extends EnhancedBaseDataSource
             ftsUpdates[imageId] = positivePromptText;
           }
 
-          await _batchUpdateFtsIndex(txn, ftsUpdates);
+          try {
+            await _batchUpdateFtsIndex(txn, ftsUpdates);
+          } catch (e) {
+            AppLogger.w('Failed to batch update FTS index: $e', 'GalleryDS');
+          }
         });
         _markDataChanged();
       }, timeout: const Duration(seconds: 60));
@@ -1317,24 +1322,20 @@ class GalleryDataSource extends EnhancedBaseDataSource
   ) async {
     if (updates.isEmpty) return;
 
-    try {
-      final placeholders = List.filled(updates.length, '?').join(',');
-      await txn.rawDelete(
-        'DELETE FROM $_ftsIndexTable WHERE image_id IN ($placeholders)',
-        updates.keys.toList(),
-      );
+    final placeholders = List.filled(updates.length, '?').join(',');
+    await txn.rawDelete(
+      'DELETE FROM $_ftsIndexTable WHERE image_id IN ($placeholders)',
+      updates.keys.toList(),
+    );
 
-      final batch = txn.batch();
-      for (final entry in updates.entries) {
-        batch.insert(_ftsIndexTable, {
-          'image_id': entry.key,
-          'prompt_text': entry.value,
-        });
-      }
-      await batch.commit(noResult: true);
-    } catch (e) {
-      AppLogger.w('Failed to batch update FTS index: $e', 'GalleryDS');
+    final batch = txn.batch();
+    for (final entry in updates.entries) {
+      batch.insert(_ftsIndexTable, {
+        'image_id': entry.key,
+        'prompt_text': entry.value,
+      });
     }
+    await batch.commit(noResult: true);
   }
 
   Future<GalleryMetadataRecord?> getMetadataByImageId(int imageId) async {

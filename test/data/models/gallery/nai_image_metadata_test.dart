@@ -307,6 +307,39 @@ void main() {
       expect(metadata.model, equals(ImageModels.animeDiffusionV45Full));
     });
 
+    test('cached Full recovers explicit Curated model from raw Comment', () {
+      const cached = NaiImageMetadata(
+        model: ImageModels.animeDiffusionV5Full,
+        source: 'NovelAI Diffusion V5',
+        rawJson: '{"prompt":"fixture","model":"nai-diffusion-5-curated"}',
+      );
+      final upgraded = cached.upgradeFromRawJsonIfNeeded();
+      expect(upgraded.model, ImageModels.animeDiffusionV5Curated);
+      expect(upgraded.effectiveModel, ImageModels.animeDiffusionV5Curated);
+      expect(
+        MetadataImportApplier.resolveImportableModel(upgraded),
+        ImageModels.animeDiffusionV5Curated,
+      );
+      expect(
+        cached
+            .copyWith(source: 'NovelAI Diffusion V5 (Full)')
+            .upgradeFromRawJsonIfNeeded()
+            .model,
+        ImageModels.animeDiffusionV5Full,
+      );
+    });
+
+    test('generic Source only accepts a variant from the same generation', () {
+      final metadata = NaiImageMetadata.fromNaiComment({
+        'Comment': jsonEncode({
+          'prompt': 'fixture',
+          'model': ImageModels.animeDiffusionV5Curated,
+        }),
+        'Source': 'NovelAI Diffusion V4.5',
+      });
+      expect(metadata.effectiveModel, ImageModels.animeDiffusionV45Full);
+    });
+
     test('source model should override stale cached model values', () {
       const metadata = NaiImageMetadata(
         source: 'NovelAI Diffusion V4.5 4BDE2A90',

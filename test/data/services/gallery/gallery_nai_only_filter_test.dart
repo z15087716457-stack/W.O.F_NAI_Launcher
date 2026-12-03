@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:nai_launcher/core/database/connection_pool_holder.dart';
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
 import 'package:nai_launcher/core/utils/app_logger.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
@@ -281,6 +283,120 @@ void main() {
       );
       expect(result.files.map((f) => f.path).toSet(), {'/n/v5_params.png'});
     });
+
+    test(
+      'startup repairs stale Curated model and search indexes once',
+      () async {
+        const v5Full = ImageModels.animeDiffusionV5Full;
+        const v5Curated = ImageModels.animeDiffusionV5Curated;
+        const v45Full = ImageModels.animeDiffusionV45Full;
+        const v45Curated = ImageModels.animeDiffusionV45Curated;
+        const v5Source = 'NovelAI Diffusion V5';
+        const v45Source = 'NovelAI Diffusion V4.5';
+        const prompt = 'blue sky';
+        const userNegative = 'lowres';
+        final v5Raw = jsonEncode({
+          'source': v5Source,
+          'software': 'NovelAI',
+          'params': {
+            'prompt': prompt,
+            'model_name': 'DiffusionModelMetaName.NAIv5Curated',
+          },
+        });
+        final v45Raw = jsonEncode({
+          'prompt': prompt,
+          'model': v45Curated,
+          'v4_prompt': {
+            'caption': {
+              'base_caption': prompt,
+              'char_captions': [
+                {'char_caption': 'green scarf'},
+              ],
+            },
+          },
+        });
+        final idsByPath = <String, int>{};
+        for (final (path, model, source, rawJson) in [
+          ('/n/v5_stale.png', v5Full, v5Source, v5Raw),
+          ('/n/v45_stale.png', v45Full, v45Source, v45Raw),
+          ('/n/v45_official_full.png', v45Full, '$v45Source 4BDE2A90', v45Raw),
+          (
+            '/n/v5_unknown.png',
+            v5Full,
+            v5Source,
+            '{"prompt":"curated gallery"}',
+          ),
+        ]) {
+          await addImage(path);
+          final id = (await dataSource.getImageIdByPath(path))!;
+          idsByPath[path] = id;
+          await dataSource.upsertMetadata(
+            id,
+            NaiImageMetadata(
+              prompt: prompt,
+              negativePrompt: userNegative,
+              model: model,
+              software: 'NovelAI',
+              source: source,
+              rawJson: rawJson,
+            ),
+          );
+        }
+        await dataSource.executeWrite('fixture before model migration', (
+          db,
+        ) async {
+          await db.delete(
+            'gallery_meta',
+            where: 'key = ?',
+            whereArgs: ['model_backfill_v4'],
+          );
+          await db.insert('gallery_meta', {
+            'key': 'model_backfill_v3',
+            'value': '0',
+          });
+        });
+        await dataSource.dispose();
+        await ConnectionPoolHolder.dispose();
+        await ConnectionPoolHolder.initialize(
+          dbPath: testDbPath,
+          maxConnections: 2,
+        );
+        dataSource = GalleryDataSource();
+        await dataSource.initialize();
+        filterService = GalleryFilterService(dataSource);
+
+        for (final (model, path) in [
+          (v5Curated, '/n/v5_stale.png'),
+          (v45Curated, '/n/v45_stale.png'),
+          (v45Full, '/n/v45_official_full.png'),
+          (v5Full, '/n/v5_unknown.png'),
+        ]) {
+          final result = await filterService.applyFilters(
+            allFiles(idsByPath.keys.toList()),
+            FilterCriteria(naiOnly: true, filterModels: [model]),
+          );
+          expect(result.files.map((file) => file.path), [path]);
+        }
+        final v45Id = idsByPath['/n/v45_stale.png']!;
+        final rows = await dataSource.getMetadataByImageIds([v45Id]);
+        expect(rows[v45Id]!.rawJson, v45Raw);
+        expect(rows[v45Id]!.negativePrompt, userNegative);
+        expect(rows[v45Id]!.fullPromptText, contains('green scarf'));
+        expect(await dataSource.searchFullText(v45Curated), [v45Id]);
+        expect(await dataSource.searchFullText('green scarf'), [v45Id]);
+        expect(await dataSource.searchFullText(userNegative), isEmpty);
+        final marker = await dataSource.execute(
+          'read model migration marker',
+          (db) => db.query(
+            'gallery_meta',
+            where: 'key = ?',
+            whereArgs: ['model_backfill_v4'],
+          ),
+        );
+        expect(marker.single['value'], '2');
+        expect(await dataSource.backfillModelColumn(), 0);
+      },
+    );
 
     test('backfillModelColumn leaves underivable rows untouched', () async {
       await addImage('/n/stealth45.png');
