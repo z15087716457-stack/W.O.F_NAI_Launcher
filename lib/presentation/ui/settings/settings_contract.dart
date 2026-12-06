@@ -109,7 +109,6 @@ enum SettingKey {
   agentMaxRequests, // 1–200
   agentCacheWarming,
   agentNextSuggestion,
-  agentSkipPaidConfirmation,
   // 语义检索
   ragEnabled,
   ragDevice, // auto / cuda / cpu
@@ -311,11 +310,6 @@ class SettingSpec {
       defaultValue: true,
     ),
     SettingKey.agentNextSuggestion: SettingSpec._(_t, _ag, defaultValue: true),
-    SettingKey.agentSkipPaidConfirmation: SettingSpec._(
-      _t,
-      _ag,
-      defaultValue: false,
-    ),
     SettingKey.agentCacheWarming: SettingSpec._(
       _c,
       _ag,

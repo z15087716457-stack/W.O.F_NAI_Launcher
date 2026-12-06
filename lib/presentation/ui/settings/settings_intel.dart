@@ -32,7 +32,6 @@ _AgentTab? _agentTabFor(String? anchor) => switch (anchor) {
   'agentModel' ||
   'agentEnterToSend' ||
   'agentMaxRequests' ||
-  'agentSkipPaidConfirmation' ||
   'agentQuick' => _AgentTab.general,
   'agentInstructions' ||
   'agentProjectRules' ||
@@ -832,12 +831,6 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
             SettingKey.agentMaxRequests,
             unit: l.set_agTimesUnit,
           ),
-        ),
-        SettingKeyRow(
-          SettingKey.agentSkipPaidConfirmation,
-          title: l.set_agSkipPaidConfirmation,
-          subtitle: l.set_agSkipPaidConfirmationSub,
-          control: const SetSwitch(SettingKey.agentSkipPaidConfirmation),
         ),
         SettingKeyRow(
           SettingKey.agentNextSuggestion,

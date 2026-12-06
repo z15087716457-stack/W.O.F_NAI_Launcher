@@ -17034,14 +17034,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_modeBypass => '完全权限';
 
   @override
-  String get ag_modeBypassHint => '所有操作直接执行；免费免确认，付费按 Agent 设置确认';
+  String get ag_modeBypassHint => '本地文件、命令与工具直接执行；生图与云端图像操作仍需每次手动确认';
 
   @override
   String get ag_bypassConfirmTitle => '切换到完全权限？';
 
   @override
   String get ag_bypassConfirmBody =>
-      'Agent 将不再询问，直接修改文件、运行命令、调用未知工具，也能操作工作区以外的文件。免费生成自动执行；付费操作默认确认，可在 Agent 设置中关闭确认。只在你信任当前任务时使用。';
+      'Agent 将不再询问，直接修改文件、运行命令、调用未知工具，也能操作工作区以外的文件。所有生图与云端图像操作仍需每次手动点击确认。只在你信任当前任务时使用。';
 
   @override
   String get ag_bypassConfirmOk => '切换';
@@ -18893,13 +18893,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_agNextSuggestion => '下一句建议';
-
-  @override
-  String get set_agSkipPaidConfirmation => '付费也无需确认';
-
-  @override
-  String get set_agSkipPaidConfirmationSub =>
-      '仅完全权限生效。免费操作自动执行；开启后，消耗 Anlas 的生成和图像操作也无需确认。';
 
   @override
   String get set_agNextSuggestionSub =>
@@ -37054,14 +37047,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ag_modeBypass => '完全權限';
 
   @override
-  String get ag_modeBypassHint => '所有操作直接執行；免費免確認，付費按 Agent 設定確認';
+  String get ag_modeBypassHint => '本地檔案、命令與工具直接執行；生圖與雲端影像操作仍需每次手動確認';
 
   @override
   String get ag_bypassConfirmTitle => '切換到完全權限？';
 
   @override
   String get ag_bypassConfirmBody =>
-      'Agent 將不再詢問，直接修改檔案、執行命令、呼叫未知工具，也能操作工作區以外的檔案。免費生成自動執行；付費操作預設確認，可在 Agent 設定中關閉確認。只在你信任當前任務時使用。';
+      'Agent 將不再詢問，直接修改檔案、執行命令、呼叫未知工具，也能操作工作區以外的檔案。所有生圖與雲端影像操作仍需每次手動點選確認。只在你信任當前任務時使用。';
 
   @override
   String get ag_bypassConfirmOk => '切換';
@@ -38913,13 +38906,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_agNextSuggestion => '下一句建議';
-
-  @override
-  String get set_agSkipPaidConfirmation => '付費也無需確認';
-
-  @override
-  String get set_agSkipPaidConfirmationSub =>
-      '僅完全權限生效。免費操作自動執行；開啟後，消耗 Anlas 的生成和影像操作也無需確認。';
 
   @override
   String get set_agNextSuggestionSub =>

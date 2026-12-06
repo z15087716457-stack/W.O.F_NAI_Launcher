@@ -30969,7 +30969,7 @@ abstract class AppLocalizations {
   /// No description provided for @ag_modeBypassHint.
   ///
   /// In en, this message translates to:
-  /// **'Runs actions directly; free actions skip confirmation, paid actions follow Agent settings'**
+  /// **'Local tools and commands run directly; generation and cloud image actions always ask'**
   String get ag_modeBypassHint;
 
   /// No description provided for @ag_bypassConfirmTitle.
@@ -30981,7 +30981,7 @@ abstract class AppLocalizations {
   /// No description provided for @ag_bypassConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'The Agent will stop asking: it edits files, runs commands, calls unknown tools and can touch files outside the workspace. Free generation runs automatically. Paid actions require confirmation by default; you can disable it in Agent settings. Use it only for tasks you trust.'**
+  /// **'The Agent will stop asking: it edits files, runs commands, calls unknown tools and can touch files outside the workspace. All generation and cloud image actions still require manual confirmation every time. Use it only for tasks you trust.'**
   String get ag_bypassConfirmBody;
 
   /// No description provided for @ag_bypassConfirmOk.
@@ -34295,18 +34295,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next-message suggestions'**
   String get set_agNextSuggestion;
-
-  /// No description provided for @set_agSkipPaidConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip paid-action confirmation'**
-  String get set_agSkipPaidConfirmation;
-
-  /// No description provided for @set_agSkipPaidConfirmationSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Full access only. Free actions run automatically; enable this to also run generation and image actions that spend Anlas without confirmation.'**
-  String get set_agSkipPaidConfirmationSub;
 
   /// No description provided for @set_agNextSuggestionSub.
   ///

@@ -79,7 +79,6 @@ String settingTitle(BuildContext context, SettingKey k) {
     SettingKey.agentEnterToSend => l.set_agEnter,
     SettingKey.agentMaxRequests => l.set_agMax,
     SettingKey.agentNextSuggestion => l.set_agNextSuggestion,
-    SettingKey.agentSkipPaidConfirmation => l.set_agSkipPaidConfirmation,
     SettingKey.agentCacheWarming => l.set_agCacheWarming,
     SettingKey.ragEnabled => l.set_pageRag,
     SettingKey.ragDevice => l.set_rgDevice,
@@ -152,7 +151,6 @@ String settingSection(BuildContext context, SettingKey k) {
     SettingKey.agentEnterToSend ||
     SettingKey.agentMaxRequests ||
     SettingKey.agentNextSuggestion ||
-    SettingKey.agentSkipPaidConfirmation ||
     SettingKey.agentCacheWarming => l.set_agModelSec,
     SettingKey.ragEnabled => l.set_pageRag,
     SettingKey.ragDevice ||
@@ -220,8 +218,6 @@ const _synonyms = <SettingKey, String>{
   SettingKey.thumbnailCacheLimitGb: 'thumbnail cache global limit GB GiB',
   SettingKey.costWarning: 'anlas cost',
   SettingKey.costThreshold: 'anlas cost',
-  SettingKey.agentSkipPaidConfirmation:
-      'anlas cost paid confirmation full access bypass 付费 确认 完全权限',
   SettingKey.intervalSeconds: 'delay rate limit',
   SettingKey.agentExternalGuidance:
       'external agent mcp guidance instructions skills prompt 外部 指引 提示词',

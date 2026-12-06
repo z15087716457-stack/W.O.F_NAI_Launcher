@@ -17809,14 +17809,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_modeBypassHint =>
-      'Runs actions directly; free actions skip confirmation, paid actions follow Agent settings';
+      'Local tools and commands run directly; generation and cloud image actions always ask';
 
   @override
   String get ag_bypassConfirmTitle => 'Switch to full access?';
 
   @override
   String get ag_bypassConfirmBody =>
-      'The Agent will stop asking: it edits files, runs commands, calls unknown tools and can touch files outside the workspace. Free generation runs automatically. Paid actions require confirmation by default; you can disable it in Agent settings. Use it only for tasks you trust.';
+      'The Agent will stop asking: it edits files, runs commands, calls unknown tools and can touch files outside the workspace. All generation and cloud image actions still require manual confirmation every time. Use it only for tasks you trust.';
 
   @override
   String get ag_bypassConfirmOk => 'Switch';
@@ -19817,13 +19817,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_agNextSuggestion => 'Next-message suggestions';
-
-  @override
-  String get set_agSkipPaidConfirmation => 'Skip paid-action confirmation';
-
-  @override
-  String get set_agSkipPaidConfirmationSub =>
-      'Full access only. Free actions run automatically; enable this to also run generation and image actions that spend Anlas without confirmation.';
 
   @override
   String get set_agNextSuggestionSub =>

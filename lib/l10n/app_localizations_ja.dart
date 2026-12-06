@@ -17240,14 +17240,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_modeBypass => 'フルアクセス';
 
   @override
-  String get ag_modeBypassHint => 'すべて直接実行。無料操作は確認不要、有料操作は Agent 設定に従います';
+  String get ag_modeBypassHint => 'ローカルツールとコマンドは直接実行。生成とクラウド画像操作は毎回手動確認します';
 
   @override
   String get ag_bypassConfirmTitle => 'フルアクセスに切り替えますか？';
 
   @override
   String get ag_bypassConfirmBody =>
-      'Agent は確認せずにファイルの変更、コマンドの実行、未知のツールの呼び出しを行い、ワークスペース外のファイルも操作できます。無料生成は自動実行します。有料操作は既定で確認しますが、Agent 設定で確認を無効にできます。信頼できる作業のときだけ使ってください。';
+      'Agent は確認せずにファイルの変更、コマンドの実行、未知のツールの呼び出しを行い、ワークスペース外のファイルも操作できます。すべての生成およびクラウド画像操作は引き続き毎回手動確認が必要です。信頼できる作業のときだけ使ってください。';
 
   @override
   String get ag_bypassConfirmOk => '切り替える';
@@ -19112,13 +19112,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_agNextSuggestion => '次のメッセージ候補';
-
-  @override
-  String get set_agSkipPaidConfirmation => '有料操作も確認せず実行';
-
-  @override
-  String get set_agSkipPaidConfirmationSub =>
-      '完全アクセス時のみ有効です。無料操作は自動実行されます。有効にすると、Anlas を消費する生成や画像操作も確認せず実行します。';
 
   @override
   String get set_agNextSuggestionSub =>

@@ -140,7 +140,6 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
         ? null
         : jsonEncode([agent.providerId, agent.modelId]),
     SettingKey.agentNextSuggestion: agent.nextSuggestion,
-    SettingKey.agentSkipPaidConfirmation: agent.skipPaidConfirmation,
     SettingKey.agentCacheWarming: agent.cacheWarming,
     SettingKey.agentEnterToSend: agent.enterToSend,
     SettingKey.agentMaxRequests: agent.maxRequestsPerRun.toDouble(),
@@ -373,10 +372,6 @@ class SettingsValueStore {
       case SettingKey.agentNextSuggestion:
         await ref.read(settingsAgentBackendProvider).update({
           'nextSuggestion': b,
-        });
-      case SettingKey.agentSkipPaidConfirmation:
-        await ref.read(settingsAgentBackendProvider).update({
-          'skipPaidConfirmation': b,
         });
       case SettingKey.agentCacheWarming:
         await ref.read(settingsAgentBackendProvider).update({

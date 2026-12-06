@@ -17304,14 +17304,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ag_modeBypassHint =>
-      '모두 바로 실행합니다. 무료 작업은 확인을 생략하고 유료 작업은 Agent 설정을 따릅니다';
+      '로컬 도구와 명령은 바로 실행하며, 생성 및 클라우드 이미지 작업은 항상 수동으로 확인합니다';
 
   @override
   String get ag_bypassConfirmTitle => '전체 권한으로 전환할까요?';
 
   @override
   String get ag_bypassConfirmBody =>
-      'Agent가 묻지 않고 파일 수정, 명령 실행, 알 수 없는 도구 호출을 하며 작업 공간 밖의 파일도 다룰 수 있습니다. 무료 생성은 자동 실행합니다. 유료 작업은 기본적으로 확인하며 Agent 설정에서 확인을 끌 수 있습니다. 믿을 수 있는 작업에만 사용하세요.';
+      'Agent가 묻지 않고 파일 수정, 명령 실행, 알 수 없는 도구 호출을 하며 작업 공간 밖의 파일도 다룰 수 있습니다. 모든 생성 및 클라우드 이미지 작업은 계속 매번 수동 확인이 필요합니다. 믿을 수 있는 작업에만 사용하세요.';
 
   @override
   String get ag_bypassConfirmOk => '전환';
@@ -19181,13 +19181,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_agNextSuggestion => '다음 메시지 제안';
-
-  @override
-  String get set_agSkipPaidConfirmation => '유료 작업도 확인 없이 실행';
-
-  @override
-  String get set_agSkipPaidConfirmationSub =>
-      '전체 권한에서만 적용됩니다. 무료 작업은 자동 실행하며, 이 옵션을 켜면 Anlas를 사용하는 생성 및 이미지 작업도 확인 없이 실행합니다.';
 
   @override
   String get set_agNextSuggestionSub =>

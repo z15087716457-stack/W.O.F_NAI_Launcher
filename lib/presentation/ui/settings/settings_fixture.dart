@@ -46,7 +46,6 @@ abstract final class SettingsFixture {
     SettingKey.imageSavePath: r'E:\A.I\NovelAI\outputs',
     SettingKey.agentModel: 'claude-sonnet-4.5',
     SettingKey.agentNextSuggestion: true,
-    SettingKey.agentSkipPaidConfirmation: false,
     SettingKey.agentCacheWarming: 'streaming',
     SettingKey.upscaleDefault: 'animeQuality',
     SettingKey.seedCpuOffload: 8.0,
