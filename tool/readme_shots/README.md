@@ -28,10 +28,10 @@ Python 导出需要 Pillow；工具不自动安装依赖。测试不需要 `pub 
 ### 输出
 
 - `.dart_tool/readme-shots/out/{zh,en}/`：2 倍 PNG，每个场景附 `.text.json`（隐私扫描内容）、`.images.json`（按 key 分配的映射）；需要精确取景的另附 `.frame.json`（渲染对象边界）。明确文件名选图不经过 key 分配表，不会列入 `.images.json`，对应关系见源码。
-- `docs/images/readme/{zh,en}/*.webp`：每语言 44 张，共 88 张（含各 10 张 Agent 卡片特写）。
+- `docs/images/readme/{zh,en}/*.webp`：每语言 45 张，共 90 张（含各 10 张 Agent 卡片特写）。
 - `docs/images/readme/manifest.json`：名称、语言、尺寸和字节数。
 - 默认总览 `.dart_tool/readme-shots/contact-{zh,en}.jpg`，另有中文十卡拼图 `contact-agent-cards.jpg`，总宽均精确为 **2000px**；`--contact-dir` 仅改变总览目录。
-- 只覆盖本轮产出，不删除旧文件。主题拼图只消费明确列出的六种主题，忽略旧 `theme-*` 中间图。
+- 只覆盖本轮产出，不删除旧文件。主题拼图由 `assets/channel_thumbs/` 的 10 张精选 GPU 实时世界缩略图与 5 张实绘 ASCII 字符艺术主题合成。
 
 导出使用有中文字符覆盖的工作区字体；最终图移除 EXIF／ICC／XMP／comment。hero／hero-dark 保持宽 2400px，主题拼图宽 2400px，普通整窗宽 1920px，积木实例和原有独立 Agent 面板宽 1600px；有体积压力时先把原有三张 Agent 面板降到 1200px，普通图最低宽 1600px。Agent 卡片特写固定 460 逻辑像素、2 倍采集，输出宽 **920px**，约 18px 逻辑边距，按真实卡片和 Tooltip 边界裁切；不含页头、输入区或用户消息。其他小面板会重采样到各自输出宽度，**不代表原生控件有更多细节**。
 
@@ -56,18 +56,18 @@ WebP 初始 quality 82（method 6），必要时逐级降低质量；硬检查 h
 
 | 输出名称 | 实现／状态 |
 |---|---|
-| `hero`、`hero-dark` | `GenerationPage` + `NavShell` + 自建提示词槽 + `ReadmeCanvas`；四张不同作品（2 横 2 竖），四组历史封面不重复，与画布不同 |
+| `hero`、`hero-dark`、`hero-collapsed` | `GenerationPage` + `NavShell` + 自建提示词槽 + `ReadmeCanvas`；四张不同作品（2 横 2 竖），四组历史封面不重复，与画布不同；`hero-collapsed` 展示左右栏折叠后的毛玻璃浮岛 |
 | `gen-agent` | 同上，旁置 460 逻辑像素 `AgentPanel`；图片附件使用另一张素材 |
 | `blocks-library` | `BlocksLibraryPage` + 自建积木库，复用 `RecordingBlocks` 的空操作 |
 | `blocks-dock` | 生成页 + 真实 `BlocksDock`，画布仍使用四张不同作品 |
 | `blocks-random`、`blocks-sequential`、`blocks-locked` | `BlockInstanceCard` 的随机、顺序、锁定状态；裁掉空白 |
 | `blocks-rules` | 同一实例组件打开规则页及高级分布；按 `block-rules` 实绘边界裁切，不压小英文；只保留规则面板，含标题中的实例药丸 |
-| `explore-main`、`explore-evolution`、`explore-compare` | `StyleExplorePage`，自建安全编辑器槽与候选数据；点击进化／比较入口 |
+| `explore-main`、`explore-evolution` | `StyleExplorePage`，自建安全编辑器槽与直接选育示范数据（含基因锁定/排除与自定义文本父本）；点击进化线入口 |
 | `channel`、`channel-dark` | 生成页的真实画布显示弹层，四作品混合画布 |
-| `channel-themes` | 独立 `ChannelFixtureCanvas` 近景实绘星图、像素电路、深海、地铁、乐谱、月相；每格不同素材，裁取两侧装饰，舍弃作品中段；中间细缝明确表示拼接，下标各自语言主题名 |
-| `gallery` | 真实三栏 `LocalGalleryScreen` + FakeGalleryServiceNotifier，点击图片展示详情；临时样例路径映射到本地素材 |
+| `channel-themes` | 10 张精选 GPU 实时世界预览（`assets/channel_thumbs/`）与 5 套实绘字符艺术主题（深海浮游、暮光云海、晴空云海、极光雪原、声纹潮汐）合成的全景展示图，附中英双语主题名 |
+| `gallery` | 真实三栏 `LocalGalleryScreen` + FakeGalleryServiceNotifier，点击图片展示详情；临时样例路径映射到本地素材与 v2 缩略图缓存 |
 | `viewer` | `ImageViewerPage` + 自建 ViewData，复用 `RecordingViewerActions` |
-| `online` | `OnlineGalleryPage` + 虚构标题／作者／通用标签，不联网 |
+| `online`、`online-codex` | `OnlineGalleryPage` 常规图站与原生「法典图鉴」（虚构书目、`sample_*` 单画师检视器与 Tag 中转站），不联网 |
 | `refs-vibe`、`refs-precise` | `RefsLibraryPage` + 自建两类参考图数据 |
 | `tools-upscale` | 生成页 `ToolsUpscaleSheet`，展开高级选项；背景同四图画布，不实际放大 |
 | `tools-director` | `ToolsDirectorPage` + 安全化 `ToolsFixture` 图片与结果名称，不实际运行 |

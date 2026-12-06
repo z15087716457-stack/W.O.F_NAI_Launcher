@@ -1,10 +1,10 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
 
 # FAQ
 
-### Windows says “Windows protected your PC” when I launch it
+### Windows / macOS warns that the app is unsigned or unverified
 
-The installer and program are not code-signed yet. Click “More info → Run anyway.” To check that a file has not been tampered with, compare its SHA-256 checksum with the one on the Release page.
+The packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it in System Settings → Privacy & Security). Compare the SHA-256 checksum on the Release page to verify file integrity.
 
 ### What is the difference between installer and portable versions?
 
@@ -18,19 +18,21 @@ They have exactly the same features. The installer uses `%LOCALAPPDATA%\Programs
 
 Copy all three locations for a complete backup. Updates and uninstallation do not delete `user-data/` or `agent-data/`.
 
-### Upgrading from an older version (1.x)
+### Upgrading from an older version or migrating from a previous folder
 
-Just install the new version. On first launch, data from the old AppData location is fully backed up, verified and migrated to `user-data/`. Older installed versions can also upgrade through in-app updates.
+- Upgrading from 1.x: Just install the new version; old AppData data is backed up, verified and migrated to `user-data/` automatically on first launch.
+- **Migrate from legacy folder (Windows)**: Under **Settings → Backup & Reset**, point to a previous installation directory to restore accounts, third-party endpoints, preferences, shortcuts and asset paths (moved gallery folders can be relinked in the preview).
+- **Launch at login (Windows)**: Toggle “Launch at login” under **Settings → Overview** to start minimized to the tray (off by default).
 
 ### How much Anlas does a generation actually cost?
 
-The generate button shows the total cost live (image count × per-image price, including reference encoding and similar costs). Enable “High Anlas cost warning” in settings to confirm above your threshold. Generation through NAI Agent or an external bridge also requires your confirmation on the price card.
+The generate button shows the total cost live (image count × per-image price, including reference encoding). Enable “High Anlas cost warning” in settings to confirm above your threshold. Per-request image counts follow pixel-based caps and continuous repeat loops have been removed. **Every NAI Agent generation or cloud image tool requires your manual click on a price card, even at 0 cost or Full permission.** External MCP and Krita bridges only read/write drafts and parameters; you trigger generation inside Studio.
 
 ### Which features access the network?
 
 - NovelAI APIs (generation, account, upscaling, Director Tools)
 - Model services you configure (translation, image-to-prompt, NAI Agent)
-- Online Gallery sources (Danbooru, Safebooru, Gelbooru, AI TAG)
+- Online Gallery sources (Codex Atlas, AI TAG, Danbooru, Safebooru, Gelbooru)
 - Update checks (this repository’s GitHub Releases)
 - Optional components you explicitly choose to download (semantic search models and runtime, upscaling models, magic-wand model)
 

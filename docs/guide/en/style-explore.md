@@ -1,72 +1,72 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
 # Style evolution (Style Explore)
 
-Style Explore helps answer one question: **which artists look best together?** Use a random artist pool to draw a batch of candidates, pick your favorites, and let the app create the next generation through “crossover and mutation.” You just choose, and the style moves toward what you want over generations.
+Style Explore answers a simple question: **which artists mix best together?** Draw candidates from a random artist pool, pick your favorites, and let crossover, mutation and injection produce the next generation. With direct breeding and gene controls, the style converges toward what you want generation by generation.
 
 <img src="../../images/readme/en/explore-main.webp" alt="Style Explore" width="100%">
 
-Open “Style Explore” in the left navigation. The explore and generation pages share the same prompt and settings.
+Open **Style Explore** from the left navigation bar. It shares your prompt and parameters with the generation page; evolution draws inherit any locked seed from the editor while isolating temporary canvas upscale/enhance settings.
 
-## Prepare: add a random block
+## Preparation: add a random block
 
-Insert a random-mode block into your prompt, such as a pool containing dozens of artists (see [Blocks](blocks.md)). For example:
+Insert a random (or sequential) block such as a pool of dozens of artists (see [Blocks](blocks.md)):
 
 ```
-1girl, solo, silver hair, starry sky, night, {画师池·示范}, very aesthetic, masterpiece
+1girl, solo, silver hair, starry sky, night, {Artists · Sample}, very aesthetic, masterpiece
 ```
 
-Set the artist pool to Random, drawing 2–3 artists each time with random weights.
+Configure the pool to draw 2–3 items with random weights and enable **Evolution target**.
 
 ## Step 1: draw candidates
 
-Click “Draw N candidates” at the bottom left. Each image draws artists again, so every image has a different style. The estimated Anlas cost appears beside the count; the button turns red if your balance is too low.
+Click the draw button at the bottom left (one candidate per click, letting you build your starting pool at your own pace). Estimated Anlas cost displays beside the button and turns red if your balance is insufficient.
 
-Once the candidates are ready:
+Once candidates arrive:
 
-- Click to view one. The inspector on the right shows **which artists it drew**, its seed and its full prompt.
-- Click the heart to favorite it; press `1`–`9` to quickly assign it to a group.
-- Change the card size if the grid feels crowded; double-click for a larger view.
+- Click a card to inspect **which artists were drawn**, the seed and the full prompt; offspring also highlight genes added or removed during mutation.
+- Favorite cards or press `1`–`9` to assign groups (right-click to rename candidate groups and evolution lines).
+- Adjust card size or double-click to open the full viewer (arrow keys navigate, `Esc` closes, and `Space` toggles selection for the breeding pool).
 
-## Step 2: start evolution
+## Step 2: direct breeding & gene control
 
-Select a few favorites (multi-select) and click “Start evolution”:
+Select a few favorites and click **Start evolution**, then open the **Evolution** tab:
 
-1. The artist string drawn for each candidate becomes a **parent**.
-2. Offspring come from **crossover** (taking parts from two parents), **mutation** (adjusting weights and occasionally removing an artist) and **injecting new artists**.
-3. Tick offspring you like and **breed the next generation**.
+<img src="../../images/readme/en/explore-evolution.webp" alt="Direct breeding and gene panel" width="100%">
 
-<img src="../../images/readme/en/explore-evolution.webp" alt="Evolution line" width="100%">
+1. **Direct selection:** Check favorite offspring and optionally keep parents from the current generation—the selected members become the next generation's parents (no pairwise scoring step needed). You can toggle membership from the inspector or full viewer as well.
+2. **Custom text parents:** Add custom artist strings directly as text parents (e.g., `0.8::artist:sample_alpha::, artist:sample_beta`), or remove individual parents from the current generation.
+3. **Gene panel (Pin / Exclude):** View how often each artist appears across current parents and toggle any gene between:
+   - **Normal:** Participates in crossover and mutation as usual.
+   - **Pinned:** Always kept in upcoming offspring.
+   - **Excluded:** Blocked from current-generation draws and future convergence.
+4. **Three strategies:**
+   - **Diverge:** Encourages broader exploration with stronger mutation and fresh artist injection.
+   - **Balanced:** Balances shared style retention with controlled variation.
+   - **Converge:** Reinforces shared genes to lock in a cohesive style.
+   Crossover preserves shared genes and blends weights; injection replaces existing genes first so artist strings do not bloat endlessly across generations.
+5. **Create generation first, then generate:** Clicking **Breed next generation** creates an empty generation first so you can review parents and gene pins before generating (1–32 images per batch). Click **Undo generation** on an empty generation to step back and adjust picks.
 
-A few rules:
+## Step 3: cross-generation history & extra draws
 
-- Each parent gets at least one offspring, so more parents mean more images needed per round.
-- You can build the next generation only from the latest one. Older generations remain viewable, but you cannot branch from the middle.
-- If you see “can’t produce enough distinct children,” the gene pool is too small. Add more artists to the pool.
-- Multiple blocks in a prompt can be set as a “Genetic target” (sequential or random). Their drawn results merge into a single parent string.
+- **Expand past generations:** Open any historical generation in the line to adjust its pinned/excluded genes and draw extra offspring using its original parents. Collapsed generations still show how many items are selected.
+- **Cross-generation mixing:** Pull historical offspring or parents into the current generation, or breed them alongside current picks.
+- **Branch new lines:** Start a fresh evolution line directly from any offspring in the inspector.
 
-> Want to add a parent manually? Click “Add a custom artist string” in the start-evolution dialog, for example `0.8::artist:sample_alpha::, artist:sample_beta`.
+## Step 4: harvest your style
 
-## Step 3: pairwise comparison (optional)
+When you find a style you love, click **Save as block**:
 
-If you cannot decide, click “Rank by comparing.” See two parent images side by side each time and choose the one closer to what you want. Higher-preference parents are selected more often when breeding the next generation. Results are saved as you go, so you can close it partway through.
+- **Drawn artists only:** Saves an artist block (multi-selecting merges and deduplicates).
+- **Full positive prompt:** Available when a single candidate is selected.
 
-<img src="../../images/readme/en/explore-compare.webp" alt="Pairwise comparison" width="100%">
-
-## Step 4: save the result
-
-When you find a style you like, click “Save as block”:
-
-- **Drawn artists only**: Saves an artist block; selecting multiple images merges and deduplicates them.
-- **Full positive prompt**: Available only with a single candidate.
-
-The saved block is ready to use back on the generation page.
+Saved blocks are immediately ready back on the generation page.
 
 ## FAQ
 
-- **The evolution button is disabled**: Your prompt has no enabled sequential or random block, or genetics is not enabled.
-- **Will deleting an exploration delete my images?** No. It removes only candidate copies in that exploration task; originals in Local Gallery are unaffected.
-- **The first generation looks bad**: That is normal. Try choosing through a few generations before deciding; mutations often bring surprises.
-- **Will exploration change my generation-page draft?** Evolution rounds run in separate data and do not change your current blocks’ locks or drawn results.
+- **Why is the evolve button disabled?** Your prompt needs an active sequential or random block marked as an evolution target.
+- **Does deleting an exploration delete my gallery images?** No. Deleting removes only the exploration record and candidate copies; Local Gallery originals remain untouched. You can delete explorations directly from the list even when none is open.
+- **The first generation looks rough:** Completely normal. Switch to **Diverge** for a couple of rounds and **Exclude** artists pulling the style off-target.
+- **Will Style Explore alter my generation draft?** Evolution runs in isolated state and does not overwrite your locked block rolls.
 
-The algorithm draws on ideas from [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0). This project uses an independent Dart implementation.
+Algorithmic inspiration from [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0); implemented independently in Dart with no copied source code.

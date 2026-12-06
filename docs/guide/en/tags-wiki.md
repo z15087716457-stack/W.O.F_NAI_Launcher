@@ -1,4 +1,4 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
 
 # Tag expansion and Tag Wiki
 
@@ -12,9 +12,11 @@ In a prompt field:
 
 - **Ctrl+click** a tag to open local tag search. Search tags and aliases in Chinese or English, press `Tab` to complete, and click to insert.
 - **Ctrl+drag-select** a passage to see “Related tags”—tags that often appear with it.
-- The popover also has a “Tag wiki” view to explain the tag right there.
+- The popover also includes an inline **Tag mini-Wiki** with section-matched example images (click to preview larger on the side).
 
-Autocomplete is enabled by default in prompt and character fields. It suggests local tags only while typing and searches from the first character of the current input. Imports, pastes and cursor movement do not open it; IME composition is queried after confirmation. Long tags and translations wrap, and the candidate list scrolls internally. Ctrl tag expansion is also enabled by default; use ⌘ on Mac. You can turn either feature off independently in Settings, and saved choices are preserved. Local Gallery search, Online Gallery search, the blacklist and the block library use the Ctrl tag search described above.
+Autocomplete is enabled by default in prompt and character fields (up to 80 candidates) with a **concise definition sidebar** and **local typo suggestions** (press `Tab` or click to adopt). It triggers only while typing, wraps long labels, and scrolls internally. Ctrl tag expansion (`⌘` on Mac) is also enabled by default; both can be toggled independently in Settings.
+
+In non-Chinese UI locales, English defaults to offline original Danbooru summaries and aliases, while Japanese and Korean prefer target-language caches with graceful English fallback instead of leaking Simplified Chinese.
 
 **Data sources**:
 

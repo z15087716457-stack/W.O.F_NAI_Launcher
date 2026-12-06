@@ -13,14 +13,25 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / '.dart_tool/readme-shots/out'
 DEST = ROOT / 'docs/images/readme'
 PANELS = {'blocks-random', 'blocks-sequential', 'blocks-locked', 'translation', 'tag-expansion'}
-THEMES = {
-    'stars': ('星图', 'Star chart'),
-    'circuit': ('像素电路', 'Pixel circuit'),
-    'abyss': ('深海', 'Deep sea'),
-    'metro': ('地铁', 'Metro'),
-    'score': ('乐谱', 'Music score'),
-    'moon': ('月相', 'Moon phases'),
+ASCII_THEMES = {
+    'pelagic': ('深海浮游', 'Pelagic'),
+    'nimbus': ('暮光云海', 'Nimbus Dusk'),
+    'cumulus': ('晴空云海', 'Cumulus Sky'),
+    'aurora': ('极光雪原', 'Aurora Snowfield'),
+    'strata': ('声纹潮汐', 'Acoustic Strata'),
 }
+SHADER_WORLDS = [
+    ('sunkenMegacity', '水淹废都', 'Sunken City'),
+    ('oneillColony', '奥尼尔殖民地', "O'Neill Colony"),
+    ('searail', '海上铁道', 'Sea Rail'),
+    ('lanterndrift', '浮灯古城', 'Lantern Drift'),
+    ('fogbound', '雾海灯塔', 'Fogbound Beacon'),
+    ('moonmeadow', '巨月草原', 'Giant Moon'),
+    ('leviathanWall', '隐雾利维坦', 'Unseen Titan'),
+    ('conservatory', '静滞温室', 'Conservatory'),
+    ('nuclearWinter', '核冬荒原', 'Nuclear Winter'),
+    ('level0', '后室黄廊', 'Backrooms Lv.0'),
+]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',
     'agent-card-gallery', 'agent-card-tags', 'agent-card-ask',
@@ -54,14 +65,15 @@ def content_frame(path: Path, image: Image.Image, padding: int) -> Image.Image:
 def encode(image: Image.Image, name: str, quality: int, agent_panel_width: int = 1600) -> bytes:
     card = name in AGENT_CARDS
     agent_panel = name.startswith('agent-') and not card
-    width = 2400 if name.startswith('hero') or name == 'channel-themes' else 1920
+    is_hero = name in {'hero', 'hero-dark'}
+    width = 2400 if is_hero or name == 'channel-themes' else 1920
     if card:
         width = 920
     elif agent_panel:
         width = agent_panel_width
     elif name.startswith('blocks-') and name not in {'blocks-library', 'blocks-dock'}:
         width = 1600
-    limit = 200_000 if card else 700_000 if name.startswith('hero') else 400_000
+    limit = 200_000 if card else 700_000 if is_hero else 500_000 if name == 'channel-themes' else 400_000
     image = image.convert('RGB')
     while True:
         content_width = width - 48 if agent_panel else width
@@ -70,7 +82,7 @@ def encode(image: Image.Image, name: str, quality: int, agent_panel_width: int =
             padded = Image.new('RGB', (width, resized.height + 48), '#f5f5f7')
             padded.paste(resized, (24, 24))
             resized = padded
-        for q in range(quality, 49, -4):
+        for q in range(quality, 45, -4):
             output = io.BytesIO()
             # Reconstruct pixels: remove all inherited metadata.
             clean = Image.frombytes('RGB', resized.size, resized.tobytes())
@@ -78,7 +90,7 @@ def encode(image: Image.Image, name: str, quality: int, agent_panel_width: int =
             data = output.getvalue()
             if len(data) <= limit:
                 return data
-        if card or agent_panel or width == 1600 or name.startswith('hero'):
+        if card or agent_panel or width == 1600 or is_hero or name == 'channel-themes':
             raise ValueError(f'{name}: cannot meet byte limit without sacrificing minimum resolution')
         width = max(1600, width - 160)
 
@@ -140,6 +152,106 @@ def theme_detail(image: Image.Image) -> Image.Image:
     return result
 
 
+def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
+    """Compose a showcase grid of 10 selected GPU real-time worlds + 5 ASCII themes."""
+    zh = locale == 'zh'
+    cols = 5
+    gap = 18
+    pad = 28
+    cell_w = 440
+    cell_h = 264  # 5:3 landscape card
+    label_h = 38
+    header_h = 46
+    sec_gap = 20
+    total_w = pad * 2 + cols * cell_w + (cols - 1) * gap
+    row_h = cell_h + label_h
+    total_h = (
+        pad
+        + header_h + 2 * row_h + gap
+        + sec_gap
+        + header_h + 1 * row_h
+        + pad
+    )
+    canvas = Image.new('RGB', (total_w, total_h), '#0f1117')
+    draw = ImageDraw.Draw(canvas)
+    title_font = font(26)
+    sub_font = font(18)
+    label_font = font(20)
+
+    def fit_cover(img: Image.Image, tw: int, th: int) -> Image.Image:
+        src_ratio = img.width / img.height
+        dst_ratio = tw / th
+        if src_ratio > dst_ratio:
+            nh = img.height
+            nw = round(nh * dst_ratio)
+            x0 = (img.width - nw) // 2
+            cropped = img.crop((x0, 0, x0 + nw, nh))
+        else:
+            nw = img.width
+            nh = round(nw / dst_ratio)
+            y0 = (img.height - nh) // 2
+            cropped = img.crop((0, y0, nw, y0 + nh))
+        return cropped.resize((tw, th), Image.Resampling.LANCZOS)
+
+    def paste_card(x: int, y: int, pic: Image.Image, text: str) -> None:
+        card = fit_cover(pic, cell_w, cell_h)
+        mask = Image.new('L', (cell_w, cell_h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, cell_w - 1, cell_h - 1), radius=12, fill=255)
+        canvas.paste(card, (x, y), mask)
+        draw.rounded_rectangle((x, y, x + cell_w - 1, y + cell_h - 1), radius=12, outline='#2a2f3d', width=1)
+        draw.text((x + 6, y + cell_h + 8), text, fill='#e6e9f2', font=label_font)
+
+    y = pad
+    draw.text(
+        (pad, y + 6),
+        'GPU 实时背景世界（14 景精选）' if zh else 'GPU Real-time Worlds (10 of 14)',
+        fill='#ffffff',
+        font=title_font,
+    )
+    draw.text(
+        (pad + (410 if zh else 455), y + 12),
+        '支持鼠标视差、默认随机切换与侧栏通透' if zh else 'Mouse parallax, startup shuffle & frosted sidebars',
+        fill='#8b93a7',
+        font=sub_font,
+    )
+    y += header_h
+
+    thumb_dir = ROOT / 'assets/channel_thumbs'
+    for idx, (stem, zh_name, en_name) in enumerate(SHADER_WORLDS):
+        thumb_path = thumb_dir / f'{stem}.webp'
+        with Image.open(thumb_path) as src:
+            pic = src.convert('RGB')
+        col = idx % cols
+        row = idx // cols
+        cx = pad + col * (cell_w + gap)
+        cy = y + row * (row_h + gap)
+        paste_card(cx, cy, pic, zh_name if zh else en_name)
+
+    y += 2 * row_h + gap + sec_gap
+    draw.text(
+        (pad, y + 6),
+        '字符艺术动态主题（5 景）' if zh else 'ASCII & Glyph Art Themes (5)',
+        fill='#ffffff',
+        font=title_font,
+    )
+    draw.text(
+        (pad + (330 if zh else 400), y + 12),
+        '矢量烘焙符号图集，生成期间持续流动' if zh else 'Vector-baked glyph atlas, continuously animated',
+        fill='#8b93a7',
+        font=sub_font,
+    )
+    y += header_h
+
+    for idx, (stem, labels) in enumerate(ASCII_THEMES.items()):
+        path = folder / f'theme-{stem}.png'
+        with Image.open(path) as src:
+            pic = content_frame(path, src.convert('RGB'), 0)
+        cx = pad + idx * (cell_w + gap)
+        paste_card(cx, y, pic, labels[0 if zh else 1])
+
+    return canvas
+
+
 def collect(locale: str) -> list[tuple[str, Image.Image]]:
     folder = SOURCE / locale
     if not folder.exists():
@@ -147,7 +259,7 @@ def collect(locale: str) -> list[tuple[str, Image.Image]]:
     outputs = []
     for path in sorted(folder.glob('*.png')):
         if path.stem.startswith('theme-'):
-            continue  # Only consume the six explicitly requested theme captures below.
+            continue  # Consumed in channel_themes_collage below.
         with Image.open(path) as source:
             image = source.convert('RGB')
         if path.stem in AGENT_CARDS:
@@ -163,15 +275,9 @@ def collect(locale: str) -> list[tuple[str, Image.Image]]:
         elif path.stem in PANELS:
             image = trim(image)
         outputs.append((path.stem, image))
-    panels = []
-    for name, labels in THEMES.items():
-        path = folder / f'theme-{name}.png'
-        with Image.open(path) as source:
-            image = content_frame(path, source.convert('RGB'), 0)
-        panels.append((labels[0 if locale == 'zh' else 1], theme_detail(image)))
-    outputs.append(('channel-themes', collage(panels, ratio=.90, label=64)))
-    if len(outputs) != 34 + len(AGENT_CARDS):
-        raise ValueError(f'{locale}: expected {34 + len(AGENT_CARDS)} scenes, got {len(outputs)}')
+    outputs.append(('channel-themes', channel_themes_collage(locale, folder)))
+    if len(outputs) != 35 + len(AGENT_CARDS):
+        raise ValueError(f'{locale}: expected {35 + len(AGENT_CARDS)} scenes, got {len(outputs)}')
     return outputs
 
 
@@ -183,10 +289,14 @@ def main():
     args = parser.parse_args()
     args.contact_dir.mkdir(parents=True, exist_ok=True)
     existing = DEST / 'manifest.json'
-    manifest = {(e['locale'], e['name']): e for e in json.loads(existing.read_text('utf-8'))} if existing.exists() else {}
+    manifest = {
+        (e['locale'], e['name']): e
+        for e in (json.loads(existing.read_text('utf-8')) if existing.exists() else [])
+        if (DEST / e['locale'] / f"{e['name']}.webp").exists()
+    }
     captures = {locale: collect(locale) for locale in ['zh', 'en']}
     # Keep existing resolution unless the new card set exceeds the total cap.
-    attempts = [(82, 1600)] + [(q, 1200) for q in [82, 78, 74, 70, 66]]
+    attempts = [(82, 1600)] + [(q, 1200) for q in [82, 78, 74, 70, 66, 62, 58]]
     for quality, agent_panel_width in attempts:
         encoded = {(locale, name): encode(image, name, quality, agent_panel_width)
                    for locale, scenes in captures.items() for name, image in scenes

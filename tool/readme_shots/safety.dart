@@ -54,7 +54,11 @@ String? forbiddenMatch(String text) {
   return null;
 }
 
-List<String> scanText(WidgetTester tester, String scene) {
+List<String> scanText(
+  WidgetTester tester,
+  String scene, {
+  Set<String> allowedExact = const {},
+}) {
   final texts = <String>{};
   for (final element
       in find.byWidgetPredicate((_) => true, skipOffstage: false).evaluate()) {
@@ -64,6 +68,7 @@ List<String> scanText(WidgetTester tester, String scene) {
     if (w is EditableText) texts.add(w.controller.text);
   }
   for (final text in texts) {
+    if (allowedExact.contains(text.trim())) continue;
     final word = forbiddenMatch(text);
     expect(word, isNull, reason: '$scene: forbidden [$word] in "$text"');
   }

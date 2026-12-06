@@ -1,38 +1,46 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
-# Infinite canvas and visual channel
+# Infinite canvas, frosted docks & visual backdrops
 
 ## Infinite canvas
 
-The middle of the generation page is an infinitely pannable canvas, with results laid out in batches.
+The center of the generation page is an infinite canvas where each batch of results is laid out cleanly.
 
 | Action | Control |
 | --- | --- |
-| Pan | Wheel for up/down, `Shift+wheel` for left/right; or drag with middle mouse / `Shift+left mouse` |
-| Zoom | `Ctrl+wheel` |
+| Pan | Scroll vertically, `Shift+scroll` horizontally, or middle-drag / `Shift+left-drag` |
+| Zoom | `Ctrl+scroll` |
 | Navigate | `W A S D` |
 | Fit all | `Ctrl+0` |
-| See original | For results with an original image, such as inpainting, hold the mouse button, Space or Enter to show the original and the current repaint area (marked OLD on the image) |
+| Compare original | For inpainting/img2img results, hold mouse button, Space or Enter to view the source image and mask region (marked `OLD`) |
 
-- Starting generation places a placeholder and moves to the newest batch; progress previews and final results appear in the same spot.
-- You can “Pin image” for images you like so they stay on the canvas even if history is cleared.
-- Choose a display background for transparent images (checkerboard, solid color and more). It affects only the display, not the image file.
-- “Canvas display” lets you toggle enlarging to fit the canvas, reduced motion and locking the canvas camera.
+- Generating places a slot and glides to the newest batch, displaying live previews and final images in place. Switching to Local Gallery, Blocks or Settings while generating will not cancel or lose active runs.
+- Pin favorite images to the canvas so they stay visible even if history is cleared.
+- Pick a transparency backdrop (checkerboard, solid color, etc.) for transparent PNGs—display-only, never baked into files.
+- Toggle **Fit to canvas**, **Reduce motion** and **Lock canvas camera** under **Canvas display**.
 
-Generation history uses **Linked preview** by default. Click a thumbnail to select that image on the canvas, or double-click to open its details. **Enlarge to fit canvas** is on by default. Focusing a new or historical image can enlarge it beyond 100%, preserving its proportions and keeping the whole image visible; when off, automatic fitting is capped at 100%. Saved preferences still apply. The image viewer has a separate [Fit mode](gallery.md#local-gallery).
+History defaults to **Linked preview**: single-clicking a thumbnail selects it on the canvas; double-clicking opens the full viewer. **Scale up to fit canvas** is enabled by default so focused images can exceed 100% proportionally to fill the viewport; disable it to cap auto-fit at 100%. The full viewer keeps its own [fit mode](gallery.md#local-gallery).
 
-## Visual channel
+## Collapsible sidebars & frosted floating docks
 
-<img src="../../images/readme/en/channel.webp" alt="Visual channel" width="100%">
+<img src="../../images/readme/en/hero-collapsed.webp" alt="Collapsible sidebars and frosted floating docks" width="100%">
 
-The visual channel is decoration that scrolls along both sides of the canvas. **It is drawn only outside your images and never covers them.**
+Drag either the left or right divider past the collapse threshold (“Release to collapse”) to reclaim the full window for viewing artwork or admiring the canvas backdrop:
 
-To enable it: gear at the bottom left of the canvas → “Canvas display” → “Visual channel.”
+- **Left frosted dock:** Quick expand, model switcher, seed lock and Generate / Stop button—keep rolling without reopening the full prompt panel.
+- **Right frosted dock:** Shows total history count and the 4 most recent thumbnails you can click to open immediately.
 
-- **Themes**: Circuit, Star atlas, Herbarium, Arcade, Abyss, Seigaiha, Caliber, Strata, Metro, Score and Luna—11 in total.
-- **Mode**: Off, One theme or Shuffle (keep at least two themes for Shuffle; use “Reshuffle” to change the selection).
-- **Strength**: Soft, Normal or Bold.
-- **Time marks**: Show batch times and date dividers.
-- **Idle motion**: Subtle movement when not generating; pauses automatically during generation.
+## Visual backdrops: 19 animated themes
 
-<img src="../../images/readme/en/channel-themes.webp" alt="Visual channel themes" width="100%">
+<img src="../../images/readme/en/channel-themes.webp" alt="19 Canvas Backdrop Themes" width="100%">
+
+Visual backdrops turn the generation workspace into an atmospheric stage with subtle mouse parallax and click ripples—**continuously animated even while generating**. Pair them with the **Sidebar transparency** slider for frosted-glass side panels.
+
+Open via the bottom-left gear icon → **Canvas display** → **Visual channel** (or **Settings → Canvas**).
+
+<img src="../../images/readme/en/channel.webp" alt="Canvas display settings" width="100%">
+
+- **14 GPU real-time shader worlds:** Backrooms Lv.0, Fogbound Beacon, Conservatory, 03:33 Broadcast, Eldritch Gaze, Unseen Titan, Sea Rail, Lantern Drift, Giant Moon, Nuclear Winter, Cistern Hall, Brutalist Dam, O'Neill Colony and Sunken City. **O'Neill Colony** (Overlook ⇄ Zenith) and **Sunken City** (Cruise ⇄ Hover) include dedicated alternate view toggles.
+- **5 ASCII / glyph art themes** (vector-baked glyph atlas): Pelagic, Nimbus Dusk, Cumulus Sky, Aurora Snowfield and Acoustic Strata.
+- **Modes:** Off, Fixed, or Shuffle on startup (enabled by default on fresh installs/upgrades, avoiding repeats from the previous session; click **Shuffle** anytime to switch).
+- **Controls:** Intensity (Soft / Standard / Strong), Sidebar transparency slider, Batch time ruler (timestamps and day dividers) and Idle motion (automatically pauses when OS “Reduce motion” is active).

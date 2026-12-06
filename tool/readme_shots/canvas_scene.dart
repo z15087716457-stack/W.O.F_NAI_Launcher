@@ -37,13 +37,13 @@ class ReadmeCanvas extends StatelessWidget {
       final data = ChannelViewData(
         settings: settings,
         camera: camera,
-        now: DateTime(2026, 10, 22, 16, 45),
+        now: DateTime(2026, 12, 6, 16, 45),
         batches: [
           for (var i = 0; i < rects.length; i++)
             ChannelBatch(
               id: 'readme-$i',
               rect: rects[i],
-              time: DateTime(2026, 10, 22, 16, 42 - i * 4),
+              time: DateTime(2026, 12, 6, 16, 42 - i * 4),
             ),
         ],
       );

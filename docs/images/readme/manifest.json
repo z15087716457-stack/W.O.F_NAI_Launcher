@@ -2,617 +2,631 @@
   {
     "name": "agent-approval",
     "locale": "en",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 116462
+    "w": 1200,
+    "h": 2552,
+    "bytes": 82634
   },
   {
     "name": "agent-card-ask",
     "locale": "en",
     "w": 920,
     "h": 636,
-    "bytes": 12990
+    "bytes": 11894
   },
   {
     "name": "agent-card-diff",
     "locale": "en",
     "w": 920,
     "h": 1016,
-    "bytes": 39026
+    "bytes": 35738
   },
   {
     "name": "agent-card-gallery",
     "locale": "en",
     "w": 920,
-    "h": 300,
-    "bytes": 19996
+    "h": 384,
+    "bytes": 11888
   },
   {
     "name": "agent-card-gate",
     "locale": "en",
     "w": 920,
     "h": 640,
-    "bytes": 22980
+    "bytes": 20978
   },
   {
     "name": "agent-card-images",
     "locale": "en",
     "w": 920,
     "h": 515,
-    "bytes": 30128
+    "bytes": 26264
   },
   {
     "name": "agent-card-position",
     "locale": "en",
     "w": 920,
     "h": 492,
-    "bytes": 13514
+    "bytes": 12420
   },
   {
     "name": "agent-card-promptset",
     "locale": "en",
     "w": 920,
     "h": 1504,
-    "bytes": 49060
+    "bytes": 44086
   },
   {
     "name": "agent-card-settings",
     "locale": "en",
     "w": 920,
     "h": 380,
-    "bytes": 9662
+    "bytes": 8794
   },
   {
     "name": "agent-card-tags",
     "locale": "en",
     "w": 920,
     "h": 418,
-    "bytes": 16736
+    "bytes": 15408
   },
   {
     "name": "agent-card-thinking",
     "locale": "en",
     "w": 920,
     "h": 388,
-    "bytes": 12934
+    "bytes": 11890
   },
   {
     "name": "agent-chat",
     "locale": "en",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 95658
+    "w": 1200,
+    "h": 2552,
+    "bytes": 67898
   },
   {
     "name": "agent-run",
     "locale": "en",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 93078
+    "w": 1200,
+    "h": 2552,
+    "bytes": 66318
   },
   {
     "name": "blocks-dock",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 173148
+    "bytes": 175086
   },
   {
     "name": "blocks-library",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 218538
+    "bytes": 191568
   },
   {
     "name": "blocks-locked",
     "locale": "en",
     "w": 1600,
     "h": 1918,
-    "bytes": 79508
+    "bytes": 68778
   },
   {
     "name": "blocks-random",
     "locale": "en",
     "w": 1600,
     "h": 1918,
-    "bytes": 79644
+    "bytes": 68852
   },
   {
     "name": "blocks-rules",
     "locale": "en",
     "w": 1600,
     "h": 3114,
-    "bytes": 117808
+    "bytes": 106200
   },
   {
     "name": "blocks-sequential",
     "locale": "en",
     "w": 1600,
     "h": 1963,
-    "bytes": 100848
+    "bytes": 87356
   },
   {
     "name": "channel",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 163920
+    "bytes": 183754
   },
   {
     "name": "channel-dark",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 163636
+    "bytes": 153432
   },
   {
     "name": "channel-themes",
     "locale": "en",
     "w": 2400,
-    "h": 1547,
-    "bytes": 125490
-  },
-  {
-    "name": "explore-compare",
-    "locale": "en",
-    "w": 1920,
-    "h": 1200,
-    "bytes": 151534
+    "h": 1126,
+    "bytes": 171758
   },
   {
     "name": "explore-evolution",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 98544
+    "bytes": 93110
   },
   {
     "name": "explore-main",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 239012
+    "bytes": 209128
   },
   {
     "name": "gallery",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 202296
+    "bytes": 176330
   },
   {
     "name": "gen-agent",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 157550
+    "bytes": 169824
   },
   {
     "name": "hero",
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 228260
+    "bytes": 272196
+  },
+  {
+    "name": "hero-collapsed",
+    "locale": "en",
+    "w": 1920,
+    "h": 1200,
+    "bytes": 225400
   },
   {
     "name": "hero-dark",
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 228656
+    "bytes": 298044
   },
   {
     "name": "online",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 245608
+    "bytes": 215860
+  },
+  {
+    "name": "online-codex",
+    "locale": "en",
+    "w": 1920,
+    "h": 1200,
+    "bytes": 193752
   },
   {
     "name": "refs-precise",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 246354
+    "bytes": 220714
   },
   {
     "name": "refs-vibe",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 238132
+    "bytes": 210270
   },
   {
     "name": "settings-agent",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 55394
+    "bytes": 51264
   },
   {
     "name": "settings-dictionaries",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 68176
+    "bytes": 59854
   },
   {
     "name": "settings-models",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 70760
+    "bytes": 65698
   },
   {
     "name": "settings-rag",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 78964
+    "bytes": 69554
   },
   {
     "name": "stats",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 100862
+    "bytes": 91348
   },
   {
     "name": "tag-expansion",
     "locale": "en",
     "w": 1920,
     "h": 1380,
-    "bytes": 41850
+    "bytes": 37882
   },
   {
     "name": "tools-director",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 169636
+    "bytes": 144854
   },
   {
     "name": "tools-inpaint",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 107928
+    "bytes": 90482
   },
   {
     "name": "tools-upscale",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 153142
+    "bytes": 174186
   },
   {
     "name": "translation",
     "locale": "en",
     "w": 1920,
     "h": 1433,
-    "bytes": 62832
+    "bytes": 55800
   },
   {
     "name": "viewer",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 117846
+    "bytes": 103678
   },
   {
     "name": "wiki",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 38384
+    "bytes": 34742
   },
   {
     "name": "agent-approval",
     "locale": "zh",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 114586
+    "w": 1200,
+    "h": 2552,
+    "bytes": 78948
   },
   {
     "name": "agent-card-ask",
     "locale": "zh",
     "w": 920,
     "h": 636,
-    "bytes": 11356
+    "bytes": 10444
   },
   {
     "name": "agent-card-diff",
     "locale": "zh",
     "w": 920,
     "h": 1016,
-    "bytes": 38816
+    "bytes": 35896
   },
   {
     "name": "agent-card-gallery",
     "locale": "zh",
     "w": 920,
-    "h": 300,
-    "bytes": 19234
+    "h": 384,
+    "bytes": 11188
   },
   {
     "name": "agent-card-gate",
     "locale": "zh",
     "w": 920,
     "h": 640,
-    "bytes": 21698
+    "bytes": 20140
   },
   {
     "name": "agent-card-images",
     "locale": "zh",
     "w": 920,
     "h": 515,
-    "bytes": 30590
+    "bytes": 26410
   },
   {
     "name": "agent-card-position",
     "locale": "zh",
     "w": 920,
     "h": 492,
-    "bytes": 11848
+    "bytes": 10880
   },
   {
     "name": "agent-card-promptset",
     "locale": "zh",
     "w": 920,
     "h": 1470,
-    "bytes": 45416
+    "bytes": 40834
   },
   {
     "name": "agent-card-settings",
     "locale": "zh",
     "w": 920,
     "h": 380,
-    "bytes": 8854
+    "bytes": 8014
   },
   {
     "name": "agent-card-tags",
     "locale": "zh",
     "w": 920,
     "h": 418,
-    "bytes": 14950
+    "bytes": 13826
   },
   {
     "name": "agent-card-thinking",
     "locale": "zh",
     "w": 920,
     "h": 388,
-    "bytes": 13352
+    "bytes": 12172
   },
   {
     "name": "agent-chat",
     "locale": "zh",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 92866
+    "w": 1200,
+    "h": 2552,
+    "bytes": 64142
   },
   {
     "name": "agent-run",
     "locale": "zh",
-    "w": 1600,
-    "h": 3422,
-    "bytes": 89700
+    "w": 1200,
+    "h": 2552,
+    "bytes": 62338
   },
   {
     "name": "blocks-dock",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 165836
+    "bytes": 171218
   },
   {
     "name": "blocks-library",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 213864
+    "bytes": 187290
   },
   {
     "name": "blocks-locked",
     "locale": "zh",
     "w": 1600,
     "h": 1951,
-    "bytes": 84426
+    "bytes": 73588
   },
   {
     "name": "blocks-random",
     "locale": "zh",
     "w": 1600,
     "h": 1951,
-    "bytes": 84636
+    "bytes": 73776
   },
   {
     "name": "blocks-rules",
     "locale": "zh",
     "w": 1600,
     "h": 3114,
-    "bytes": 115314
+    "bytes": 103566
   },
   {
     "name": "blocks-sequential",
     "locale": "zh",
     "w": 1600,
     "h": 1980,
-    "bytes": 104350
+    "bytes": 89836
   },
   {
     "name": "channel",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 159948
+    "bytes": 180536
   },
   {
     "name": "channel-dark",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 159878
+    "bytes": 149150
   },
   {
     "name": "channel-themes",
     "locale": "zh",
     "w": 2400,
-    "h": 1547,
-    "bytes": 124096
-  },
-  {
-    "name": "explore-compare",
-    "locale": "zh",
-    "w": 1920,
-    "h": 1200,
-    "bytes": 150838
+    "h": 1126,
+    "bytes": 171360
   },
   {
     "name": "explore-evolution",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 121574
+    "bytes": 116404
   },
   {
     "name": "explore-main",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 207820
+    "bytes": 181556
   },
   {
     "name": "gallery",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 199002
+    "bytes": 173002
   },
   {
     "name": "gen-agent",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 153578
+    "bytes": 165060
   },
   {
     "name": "hero",
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 226258
+    "bytes": 269796
+  },
+  {
+    "name": "hero-collapsed",
+    "locale": "zh",
+    "w": 1920,
+    "h": 1200,
+    "bytes": 225520
   },
   {
     "name": "hero-dark",
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 226792
+    "bytes": 296228
   },
   {
     "name": "online",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 239668
+    "bytes": 210340
+  },
+  {
+    "name": "online-codex",
+    "locale": "zh",
+    "w": 1920,
+    "h": 1200,
+    "bytes": 189684
   },
   {
     "name": "refs-precise",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 244212
+    "bytes": 218112
   },
   {
     "name": "refs-vibe",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 234452
+    "bytes": 206432
   },
   {
     "name": "settings-agent",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 46860
+    "bytes": 43250
   },
   {
     "name": "settings-dictionaries",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 59090
+    "bytes": 51758
   },
   {
     "name": "settings-models",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 65410
+    "bytes": 60684
   },
   {
     "name": "settings-rag",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 70614
+    "bytes": 61814
   },
   {
     "name": "stats",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 95670
+    "bytes": 87224
   },
   {
     "name": "tag-expansion",
     "locale": "zh",
     "w": 1920,
     "h": 1384,
-    "bytes": 39696
+    "bytes": 35652
   },
   {
     "name": "tools-director",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 165926
+    "bytes": 142798
   },
   {
     "name": "tools-inpaint",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 106856
+    "bytes": 89416
   },
   {
     "name": "tools-upscale",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 150276
+    "bytes": 171404
   },
   {
     "name": "translation",
     "locale": "zh",
     "w": 1920,
     "h": 1867,
-    "bytes": 78470
+    "bytes": 69518
   },
   {
     "name": "viewer",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 117128
+    "bytes": 102802
   },
   {
     "name": "wiki",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 35840
+    "bytes": 33172
   }
 ]

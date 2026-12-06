@@ -1,4 +1,4 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
 
 # Blocks
 
@@ -16,7 +16,8 @@ Blocks (labeled “Blocks” in the interface) let you save and reuse common pro
 
 ## Create a block
 
-- Press `Ctrl+N` in the block library to create one.
+- Press `Ctrl+N` in the block library to create one, or drag images straight into the library to create a block with previews.
+- Drag images into an open block editor to append previews; crop and drag-reorder multiple preview images at the bottom (the first serves as the cover).
 - Or select some prompt text, right-click and choose “Save as block.”
 
 A block can contain multiple items (for example, an artist pool with 30 artists), along with both **negative content** and **generation settings**. See [Style blocks](#style-blocks-positive-negative-and-settings-in-one-package) below.

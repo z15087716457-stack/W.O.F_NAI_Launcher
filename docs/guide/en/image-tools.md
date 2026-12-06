@@ -1,40 +1,42 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
 # Image tools
 
-## Vibe Transfer and Precise Reference
+## Vibe Transfer & Precise Reference
 
-- **Vibe Transfer (Vibe)**: Reference the style and mood of one or more images. Adjust strength and information extraction; once encoded, reuse a Vibe without additional Anlas costs.
-- **Precise Reference**: Reference a character or art style, with adjustable fidelity and per-image billing.
-- When both are set, Precise Reference takes priority and Vibe Transfer is not sent (the interface shows a notice).
+- **Vibe Transfer:** Transfer the style and mood of one or more images with adjustable strength and information extracted. Encode once and reuse freely without spending extra Anlas.
+- **Precise Reference (V4.5 / V5):**
+  - V4.5 supports Character, Style and Character + Style references.
+  - **Full V5 support:** Adds the V5-exclusive **Outfit** type and an **Include outfit** toggle on Character / Character + Style references; supports 0–5.0 strength and up to **16** active references. Drafts retain original images with separate V4.5 / V5 request caches. Precise references pause automatically during V5 inpainting, and Turbo switches to V5 Full when active references are attached.
+- When both are present, Precise Reference takes precedence and Vibes are skipped (indicated in the UI).
 
-“Vibe Library” and “Precise References” in the left navigation manage the two types of reference images. Search, group, and import or export Vibe bundles.
+Manage both libraries from **Vibe Library** and **Precise Reference Library** in the left navigation bar—or pop them out into pinned independent resource windows.
 
-<img src="../../images/readme/en/refs-vibe.webp" alt="Reference libraries" width="100%">
+<img src="../../images/readme/en/refs-vibe.webp" alt="Reference library" width="100%">
 
 ## Director Tools
 
 <img src="../../images/readme/en/tools-director.webp" alt="Director Tools" width="100%">
 
-NovelAI’s seven Director Tools: background removal, decluttering, line-art extraction, sketching, colorization, expression correction, and locally run pixel alignment. Most are free up to 1MP with an Opus subscription (background removal always costs Anlas). Copy or save results, add them to the input queue, or use them directly for image-to-image.
+Seven tools: Remove Background, Declutter, Line Art, Sketch, Colorize, Emotion and local Pixel Alignment. Most are free within 1 MP for Opus subscribers (Remove Background always costs Anlas). Copy, save, queue or send results straight to img2img.
 
-## Inpainting and editing
+## Inpainting & image editor
 
 <img src="../../images/readme/en/tools-inpaint.webp" alt="Inpainting editor" width="100%">
 
-A full-screen editor with a full set of tools: brush, eraser, fill, magic wand (optional smart-object mode downloads an approximately 133 MB model on first use), selection, lasso, clone stamp, blur, layers, canvas size, and hue/saturation.
+Full-screen editor with brush, eraser, fill, magic wand (optional Smart Object mode downloads a ~133 MB model on first use), selection, lasso, clone stamp, blur, layers, canvas resize and HSL adjustments.
 
-After painting a mask, choose “Apply” or go straight to “Apply and generate.” Hold on a generated result in the canvas to compare it with the original.
+Click **Apply** or **Apply & Generate** once your mask is ready, then hold Space on the canvas to compare with the original.
 
 ## Upscaling
 
 <img src="../../images/readme/en/tools-upscale.webp" alt="Upscaling" width="100%">
 
-| Method | Details | Requirements |
+| Method | Notes | Requirements |
 | --- | --- | --- |
-| NovelAI upscaling | Cloud 2× upscaling, charged by image size | Sign-in |
-| Local · Real-ESRGAN | Bundled engine and models (anime quality, anime fast, general photography), 1–4×, preserves transparency, no Anlas cost | Vulkan-capable GPU |
-| Local · RTX | Fast NVIDIA RTX Video upscaling; requires downloading about 64 MB of components | NVIDIA RTX GPU |
-| Local · SeedVR2 | High-quality upscaling with 3B / 7B / 7B Sharp variants (3.4–8.2 GB weights), plus advanced settings for color correction, VRAM strategy and more | NVIDIA GPU (INT8 requires Turing or newer) |
+| NovelAI Cloud | 2× cloud upscale priced by size; unavailable above the 3 MP source limit (shown clearly in the UI) | Signed in |
+| Local · Real-ESRGAN | Built-in engine & models (Anime Quality, Anime Fast, General Photo), 1–4×, preserves transparency, 0 Anlas | Vulkan-capable GPU |
+| Local · RTX | Fast NVIDIA RTX Video upscaling (~64 MB runtime download) | NVIDIA RTX GPU |
+| Local · SeedVR2 | High-fidelity 3B / 7B / 7B Sharp models (3.4–8.2 GB) with color correction and VRAM offload controls | NVIDIA GPU (Turing+ for INT8) |
 
-Download local upscaling components and models as needed in “Settings → Local upscale.” You can also choose a local option under “Enhance” on the generation page to upscale each generated image locally afterward.
+Download local runtimes and models on demand in **Settings → Local Upscale** (with stage, speed and proxy support). You can also pick a local upscaler under **Enhance** on the generation page to upscale outputs automatically on your machine.

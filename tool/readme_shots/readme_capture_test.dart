@@ -18,7 +18,7 @@ import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_page.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_parts.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
-import 'package:nai_launcher/presentation/ui/channel/channel_fixture.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
 import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
 import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
@@ -26,6 +26,7 @@ import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_preview_image.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_shell.dart';
+import 'package:nai_launcher/presentation/ui/online/codex_contract.dart';
 import 'package:nai_launcher/presentation/ui/online/online_contract.dart';
 import 'package:nai_launcher/presentation/ui/online/online_page.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_contract.dart';
@@ -165,7 +166,13 @@ Widget generation(
   );
   final dock = scene == 'blocks-dock';
   final agent = scene == 'gen-agent';
-  final data = d.gen(dockOpen: dock, compact: agent, channel: settings);
+  final collapsed = scene == 'hero-collapsed';
+  final data = d.gen(
+    dockOpen: dock,
+    compact: agent,
+    collapsed: collapsed,
+    channel: settings,
+  );
   final page = GenerationPage(
     data: scene == 'tools-upscale'
         ? data.copyWith(
@@ -272,7 +279,11 @@ Future<void> capture(
 ) async {
   await warmImages(t, images);
   await t.pump(const Duration(milliseconds: 250));
-  final texts = scanText(t, '$locale/$name');
+  final texts = scanText(
+    t,
+    '$locale/$name',
+    allowedExact: name == 'online-codex' ? const {'NSFW'} : const {},
+  );
   if (name == 'agent-card-promptset') {
     final card = find.byType(AgentPromptSetCard);
     expect(card, findsOneWidget);
@@ -487,6 +498,7 @@ void main() {
   const names = [
     'hero',
     'hero-dark',
+    'hero-collapsed',
     'gen-agent',
     'blocks-library',
     'blocks-dock',
@@ -496,12 +508,12 @@ void main() {
     'blocks-rules',
     'explore-main',
     'explore-evolution',
-    'explore-compare',
     'channel',
     'channel-dark',
     'gallery',
     'viewer',
     'online',
+    'online-codex',
     'refs-vibe',
     'refs-precise',
     'tools-upscale',
@@ -519,12 +531,11 @@ void main() {
     'tag-expansion',
     'wiki',
     'stats',
-    'theme-stars',
-    'theme-circuit',
-    'theme-abyss',
-    'theme-metro',
-    'theme-score',
-    'theme-moon',
+    'theme-pelagic',
+    'theme-nimbus',
+    'theme-cumulus',
+    'theme-aurora',
+    'theme-strata',
   ];
   for (final locale in ['zh', 'en']) {
     for (final name in names) {
@@ -554,6 +565,7 @@ void main() {
           if ([
                 'hero',
                 'hero-dark',
+                'hero-collapsed',
                 'gen-agent',
                 'blocks-dock',
                 'channel',
@@ -562,39 +574,38 @@ void main() {
               ].contains(name) ||
               name.startsWith('theme-')) {
             final theme = switch (name) {
-              'theme-pelagic' || 'theme-abyss' => ChannelTheme.pelagic,
-              'theme-nimbus' || 'theme-score' => ChannelTheme.nimbus,
-              'theme-cumulus' || 'theme-circuit' => ChannelTheme.cumulus,
-              'theme-strata' || 'theme-metro' => ChannelTheme.strata,
-              'theme-aurora' || 'theme-moon' => ChannelTheme.aurora,
+              'theme-pelagic' => ChannelTheme.pelagic,
+              'theme-nimbus' => ChannelTheme.nimbus,
+              'theme-cumulus' => ChannelTheme.cumulus,
+              'theme-strata' => ChannelTheme.strata,
+              'theme-aurora' => ChannelTheme.aurora,
+              'channel-dark' => ChannelTheme.pelagic,
               _ => ChannelTheme.aurora,
             };
             page = name.startsWith('theme-')
                 ? Center(
                     child: SizedBox(
+                      key: const Key('channel-fixture-canvas'),
                       width: 1100,
-                      height: 650,
-                      child: ChannelFixtureCanvas(
-                        settings: ChannelSettings(
-                          mode: ChannelMode.fixed,
-                          fixed: theme,
-                          level: ChannelLevel.strong,
-                          motion: false,
-                          ruler: false,
-                          seed: 7,
+                      height: 660,
+                      child: ClipRect(
+                        child: ChannelBackdrop(
+                          data: ChannelViewData(
+                            settings: ChannelSettings(
+                              mode: ChannelMode.fixed,
+                              fixed: theme,
+                              level: ChannelLevel.strong,
+                              motion: false,
+                              ruler: false,
+                              seed: 7,
+                            ),
+                            camera: ChannelCamera.welcome(
+                              const Size(1100, 660),
+                            ),
+                            now: ReadmeData.now,
+                            welcome: true,
+                          ),
                         ),
-                        images: (key) => key == 'canvas'
-                            ? images.fileImage(switch (theme) {
-                                ChannelTheme.cumulus => 's09.jpg',
-                                ChannelTheme.pelagic => 's13.jpg',
-                                ChannelTheme.strata => 's15.jpg',
-                                ChannelTheme.nimbus => 's16.jpg',
-                                ChannelTheme.aurora => 's17.jpg',
-                                _ => 's09.jpg',
-                              })
-                            : images.channel(key),
-                        focusScale: .82,
-                        focusY: 620,
                       ),
                     ),
                   )
@@ -641,10 +652,64 @@ void main() {
               actions: RecordingViewerActions().actions,
             );
             nav = NavPage.localGallery;
-          } else if (name == 'online') {
+          } else if (name == 'online' || name == 'online-codex') {
             page = OnlineGalleryPage(
-              data: d.online,
-              actions: OnlineActions.none,
+              data: name == 'online-codex' ? d.onlineCodex : d.online,
+              actions: name == 'online-codex'
+                  ? OnlineActions(
+                      codexActions: CodexActions.none,
+                      onSourceChanged: OnlineActions.none.onSourceChanged,
+                      onModeChanged: OnlineActions.none.onModeChanged,
+                      onSearch: OnlineActions.none.onSearch,
+                      onSuggest: OnlineActions.none.onSuggest,
+                      onRecent: OnlineActions.none.onRecent,
+                      onClearRecent: OnlineActions.none.onClearRecent,
+                      onNaiOnlyChanged: OnlineActions.none.onNaiOnlyChanged,
+                      onModelChanged: OnlineActions.none.onModelChanged,
+                      onTimeRangeChanged: OnlineActions.none.onTimeRangeChanged,
+                      onRatingsChanged: OnlineActions.none.onRatingsChanged,
+                      onDateRangeChanged: OnlineActions.none.onDateRangeChanged,
+                      onRankPeriodChanged:
+                          OnlineActions.none.onRankPeriodChanged,
+                      onRankScaleChanged: OnlineActions.none.onRankScaleChanged,
+                      onRankDateChanged: OnlineActions.none.onRankDateChanged,
+                      onCollectionSelected:
+                          OnlineActions.none.onCollectionSelected,
+                      onAuthorSelected: OnlineActions.none.onAuthorSelected,
+                      onCreateCollection: OnlineActions.none.onCreateCollection,
+                      onRenameCollection: OnlineActions.none.onRenameCollection,
+                      onDeleteCollection: OnlineActions.none.onDeleteCollection,
+                      onMoveToCollection: OnlineActions.none.onMoveToCollection,
+                      onUnfavoriteAuthor: OnlineActions.none.onUnfavoriteAuthor,
+                      onReturn: OnlineActions.none.onReturn,
+                      onBlacklistAdd: OnlineActions.none.onBlacklistAdd,
+                      onBlacklistRemove: OnlineActions.none.onBlacklistRemove,
+                      onDanbooruSyncChanged:
+                          OnlineActions.none.onDanbooruSyncChanged,
+                      onCardSizeChanged: OnlineActions.none.onCardSizeChanged,
+                      onSidebarChanged: OnlineActions.none.onSidebarChanged,
+                      onInspectorChanged: OnlineActions.none.onInspectorChanged,
+                      onSelect: OnlineActions.none.onSelect,
+                      onLoadMore: OnlineActions.none.onLoadMore,
+                      onRetryPage: OnlineActions.none.onRetryPage,
+                      onRetry: OnlineActions.none.onRetry,
+                      onJumpToPage: OnlineActions.none.onJumpToPage,
+                      onRefresh: OnlineActions.none.onRefresh,
+                      onScrollOffset: OnlineActions.none.onScrollOffset,
+                      onToggleFavorite: OnlineActions.none.onToggleFavorite,
+                      onFavoriteMany: OnlineActions.none.onFavoriteMany,
+                      onCopyPrompt: OnlineActions.none.onCopyPrompt,
+                      onDownload: OnlineActions.none.onDownload,
+                      onSend: OnlineActions.none.onSend,
+                      onOpenInBrowser: OnlineActions.none.onOpenInBrowser,
+                      onTagTap: OnlineActions.none.onTagTap,
+                      onToggleAuthorFavorite:
+                          OnlineActions.none.onToggleAuthorFavorite,
+                      onOnlyAuthor: OnlineActions.none.onOnlyAuthor,
+                      onLogin: OnlineActions.none.onLogin,
+                      onApiKeyHelp: OnlineActions.none.onApiKeyHelp,
+                    )
+                  : OnlineActions.none,
             );
             nav = NavPage.onlineGallery;
           } else if (name.startsWith('refs-')) {
@@ -767,10 +832,18 @@ void main() {
             page = name == 'wiki' ? wikiScene(d) : expansionScene(d);
             nav = name == 'wiki' ? NavPage.tagWiki : null;
           }
+          final darkTheme =
+              name.endsWith('-dark') ||
+              const {
+                'theme-pelagic',
+                'theme-nimbus',
+                'theme-aurora',
+                'theme-strata',
+              }.contains(name);
           final app = shotApp(
             page,
             d,
-            dark: name.endsWith('-dark'),
+            dark: darkTheme,
             tickers: name == 'agent-card-tags',
             nav: nav,
           );
@@ -790,10 +863,9 @@ void main() {
             }
             if (name == 'settings-agent') await tap(t, 'agent-tab-skills');
             if (name == 'blocks-rules') await tap(t, 'block-rules-advanced');
-            if (name == 'explore-evolution' || name == 'explore-compare') {
+            if (name == 'explore-evolution') {
               await tap(t, 'explore-tab-evolution');
             }
-            if (name == 'explore-compare') await tap(t, 'explore-compare');
             if (name.startsWith('channel')) await tap(t, 'gen-display');
             if (name == 'tools-upscale') await tap(t, 'tools-upscale-advanced');
             await capture(t, locale, name, images);

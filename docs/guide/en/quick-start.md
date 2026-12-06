@@ -1,4 +1,4 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
 
 # Quick start
 
@@ -6,18 +6,20 @@
 
 Download from [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest):
 
-- **Installer** `WOF_NAI_Studio_Windows_<version>_Setup.exe`: Double-click to install. The default location is `%LOCALAPPDATA%\Programs\W.O.F NAI Studio`; administrator rights are not required.
-- **Portable** `WOF_NAI_Studio_Windows_<version>_Portable.zip`: Extract to any folder and run `nai_launcher.exe` inside.
+- **Windows Installer** `WOF_NAI_Studio_Windows_<version>_Setup.exe`: Double-click to install. The default location is `%LOCALAPPDATA%\Programs\W.O.F NAI Studio`; administrator rights are not required.
+- **Windows Portable** `WOF_NAI_Studio_Windows_<version>_Portable.zip`: Extract to any folder and run `nai_launcher.exe` inside.
+- **macOS Universal** `WOF_NAI_Studio_macOS_<version>_Portable.zip`: Supports Apple silicon and Intel Macs on macOS 13.5 or later. Extract and drag to Applications.
 
-System requirements: Windows 10 or 11 (64-bit).
+System requirements: Windows 10 / 11 (64-bit) or macOS 13.5+.
 
-> The installer is not signed yet. If Windows says “Windows protected your PC,” click “More info → Run anyway.” To check that the file has not been tampered with, compare its SHA-256 checksum with the one on the Release page.
+> Packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it under System Settings → Privacy & Security). Every release ships with SHA-256 checksums.
 
 ## 2. Sign in
 
 - **API Token (recommended)**: Create a Persistent Token starting with `pst-` in your account settings on the NovelAI website, then paste it here.
 - **Account and password**: The same as on the website.
-- **Guest mode**: Skip sign-in on the login page to try local features such as the gallery, blocks and Tag Wiki. Generating images requires signing in.
+- **Compatible third-party endpoints**: Enter a compatible API / relay URL (auto-detects `/v1` and `/v1/novelai`); manual generation displays official estimated cost.
+- **Guest mode**: Skip sign-in on the login page to try local features such as the gallery, blocks, Tag Wiki and Codex Atlas. Generating images requires signing in.
 
 Tokens and passwords are kept in Windows secure storage and used only on your computer.
 
@@ -41,7 +43,9 @@ Results appear on the canvas in the middle, with history on the right. See [Infi
 - **Save blocks**: Select part of a prompt, right-click and choose “Save as block.” Later, click it in the block library to insert it again. See [Blocks](blocks.md).
 - **Drop in an image**: Drag an image into the window to use it for image-to-image, Vibe Transfer or Precise Reference, or just read its prompt and settings.
 - **Shortcuts**: `F1` shows all shortcuts; `Ctrl+1/2/3` switches between generation, Local Gallery and Online Gallery, and `Ctrl+,` opens settings.
-- **Avoid accidental Anlas spending**: Enable “High Anlas cost warning” in settings. You will be asked to confirm if the estimated cost of a single generation exceeds your threshold.
+- **Collapse sidebars**: Drag either the left or right divider past the collapse threshold to fold sidebars into frosted floating docks for full-window viewing.
+- **Unified UI scaling**: Scale text, icons and controls uniformly from 80% to 150% under **Settings → Appearance** (synced with resource windows).
+- **Avoid accidental Anlas spending**: Enable “High Anlas cost warning” in settings. Per-request image count is capped dynamically by total pixels (up to 6 at ≤ 640×640, up to 4 at ≤ 1536×1536, 1 for larger sizes).
 
 ## 5. Where your data lives
 

@@ -7,6 +7,7 @@ import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/model_providers/model_providers_contract.dart';
+import 'package:nai_launcher/presentation/ui/online/codex_contract.dart';
 import 'package:nai_launcher/presentation/ui/online/online_contract.dart';
 import 'package:nai_launcher/presentation/ui/refs/refs_contract.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
@@ -43,7 +44,7 @@ class ReadmeData {
   final String locale;
   final ShotImages images;
   String tr(String zh, String en) => locale == 'zh' ? zh : en;
-  static final now = DateTime(2026, 10, 22, 16, 45);
+  static final now = DateTime(2026, 12, 6, 16, 45);
 
   NavAccountData get account => const NavAccountData(
     current: NavAccount(id: 'sample', name: 'W.O.F'),
@@ -186,6 +187,7 @@ class ReadmeData {
   GenViewData gen({
     bool dockOpen = false,
     bool compact = false,
+    bool collapsed = false,
     ChannelSettings? channel,
   }) {
     // Replace the fixture history instead of cycling its nine portrait keys
@@ -224,7 +226,9 @@ class ReadmeData {
       models: const [GenModel(id: 'nai-diffusion-5', name: 'V5 Full')],
       quota: const GenQuota(opusPercent: 147, anlas: 2218),
       layout: GenLayout(
+        leftOpen: !collapsed,
         leftWidth: compact ? 352 : 420,
+        historyOpen: !collapsed,
         historyWidth: 200,
         dockOpen: dockOpen,
       ),
@@ -323,17 +327,29 @@ class ReadmeData {
           generations: [
             for (var g = 1; g <= 2; g++)
               ExploreGeneration(
+                id: 'ps-$g',
                 number: g,
                 picked: 4,
+                retainedCount: g == 2 ? 1 : 0,
+                crossGenCount: g == 2 ? 1 : 0,
                 fromGeneration: g == 2 ? 1 : null,
+                pinnedGenes: g == 2 ? const {'artist:sample_alpha'} : const {},
+                excludedGenes: g == 2 ? const {'artist:sample_zeta'} : const {},
                 parents: [
-                  for (var i = 1; i <= 4; i++)
+                  for (var i = 1; i <= 3; i++)
                     ExploreParent(
                       id: 'p$g-$i',
                       candidateKey: 'c$i',
                       atoms: atoms(i),
                       image: candidates[i - 1].image,
                     ),
+                  ExploreParent(
+                    id: 'p$g-custom',
+                    atoms: [
+                      ExploreAtom.parse('0.9::artist:sample_alpha::'),
+                      ExploreAtom.parse('artist:sample_delta'),
+                    ],
+                  ),
                 ],
                 childKeys: [for (var i = 21; i <= 32; i++) 'c$i'],
               ),
@@ -363,21 +379,31 @@ class ReadmeData {
           evolution: true,
         ),
       ],
-      generate: const ExploreGenerate(count: 12, cost: 0),
+      generate: const ExploreGenerate(count: 1, cost: 0),
     );
   }
 
   RefsViewData refs(RefsKind kind) {
+    const preciseTypes = [
+      RefsPreciseType.character,
+      RefsPreciseType.outfit,
+      RefsPreciseType.both,
+      RefsPreciseType.style,
+    ];
     final entries = [
       for (var i = 0; i < 16; i++)
         RefsEntry(
           key: 'ref$i',
-          name: '${tr('光影练习', 'Light study')} ${i + 1}',
+          name: kind == RefsKind.precise && i % 4 == 1
+              ? '${tr('服装参考', 'Outfit ref')} ${i + 1}'
+              : '${tr('光影练习', 'Light study')} ${i + 1}',
           thumb: images.image('refs/$i'),
           favorite: i % 3 == 0,
           inGeneration: i < 2,
           hasRaw: true,
-          encodedFor: 'V4.5',
+          encodedFor: kind == RefsKind.precise ? 'V5' : 'V4.5',
+          type: preciseTypes[i % preciseTypes.length],
+          preferSameOutfit: kind == RefsKind.precise && i % 4 == 0,
           usedCount: 32 - i,
           categoryId: 'sample',
           tags: const ['soft lighting', 'starry sky'],
@@ -390,12 +416,19 @@ class ReadmeData {
     return RefsViewData(
       kind: kind,
       now: now,
-      model: const RefsModel(
-        name: 'V4.5 Full',
-        shortName: 'V4.5',
-        vibeUsable: true,
-        preciseUsable: true,
-      ),
+      model: kind == RefsKind.precise
+          ? const RefsModel(
+              name: 'V5 Full',
+              shortName: 'V5',
+              vibeUsable: false,
+              preciseUsable: true,
+            )
+          : const RefsModel(
+              name: 'V4.5 Full',
+              shortName: 'V4.5',
+              vibeUsable: true,
+              preciseUsable: true,
+            ),
       entries: entries,
       counts: const RefsCounts(all: 16, favorites: 6),
       selectedKey: 'ref0',
@@ -431,6 +464,13 @@ class ReadmeData {
       source: OnlineSource.aiTag,
       sources: const [
         OnlineSourceStatus(
+          source: OnlineSource.codexAtlas,
+          favorites: true,
+          favoritesWritable: true,
+          favoritesLocal: true,
+          multiMedia: true,
+        ),
+        OnlineSourceStatus(
           source: OnlineSource.aiTag,
           promptQuery: true,
           ranking: true,
@@ -465,6 +505,328 @@ class ReadmeData {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  OnlineViewData get onlineCodex {
+    final books = [
+      CodexUiBook(
+        id: 'codex-v5',
+        volume: CodexUiVolume.codex,
+        title: tr('V5 单画师法典', 'V5 Single Artist Codex'),
+        version: 'v5.2',
+        author: 'Sample Curators',
+        entryCount: 4200,
+        imagedCount: 4200,
+        hasOriginal: true,
+        hasFullOriginal: true,
+        exampleModel: 'V5 Full',
+        cover: images.fileImage('s07.jpg'),
+        loaded: true,
+      ),
+      CodexUiBook(
+        id: 'string-v5',
+        volume: CodexUiVolume.string,
+        title: tr('画风串合集', 'Style Strings Collection'),
+        version: 'v4.8',
+        author: 'Sample Curators',
+        entryCount: 1680,
+        imagedCount: 1680,
+        hasOriginal: true,
+        exampleModel: 'V5 Full',
+        cover: images.fileImage('s02.jpg'),
+        loaded: true,
+      ),
+      CodexUiBook(
+        id: 'comp-v5',
+        volume: CodexUiVolume.composition,
+        title: tr('光影与构图卷', 'Lighting & Composition'),
+        version: 'v3.1',
+        author: 'Sample Curators',
+        entryCount: 840,
+        imagedCount: 840,
+        hasOriginal: true,
+        exampleModel: 'V5 Full',
+        cover: images.fileImage('s18.jpg'),
+        loaded: true,
+      ),
+      CodexUiBook(
+        id: 'pack-v5',
+        volume: CodexUiVolume.pack,
+        title: tr('氛围场景词典', 'Atmosphere & Scenes'),
+        version: 'v2.4',
+        author: 'Sample Curators',
+        entryCount: 520,
+        imagedCount: 520,
+        exampleModel: 'V5 Full',
+        cover: images.fileImage('s13.jpg'),
+        loaded: true,
+      ),
+    ];
+
+    final cards = [
+      for (var i = 0; i < 16; i++)
+        CodexUiCard(
+          key: 'codex-v5:a$i',
+          codexId: 'codex-v5',
+          entryId: 'a$i',
+          title: 'artist:${artists[i % artists.length]}',
+          prompt:
+              'artist:${artists[i % artists.length]}, starry sky, soft lighting, glowing flowers',
+          note: tr('通透冷调光影与细腻发丝表现', 'Luminous cool lighting and fine brushwork'),
+          bookTitle: books.first.title,
+          pathLabel: tr('厚涂光影 / 星夜清透', 'Painterly Light / Starlight'),
+          thumb: images.image(
+            'codex/$i',
+            direction: i % 3 == 0 ? 'landscape' : 'portrait',
+          ),
+          aspect: i % 3 == 0 ? 1.38 : 0.72,
+          hasOriginal: true,
+          mediaCount: i == 0 ? 2 : 1,
+          isNew: i < 2,
+          favorited: i % 4 == 0,
+          pickOrder: i == 0 ? 1 : (i == 2 ? 2 : null),
+          styleTag: tr('厚涂光影', 'Painterly'),
+          postCount: 2800 - i * 110,
+          isSingleArtist: true,
+        ),
+    ];
+
+    final first = cards.first;
+    final detail = CodexUiDetail(
+      card: first,
+      media: [
+        CodexUiMedia(
+          thumb: first.thumb,
+          display: first.thumb,
+          width: 832,
+          height: 1216,
+          hasOriginal: true,
+          prompt: first.prompt,
+          negative: negative,
+        ),
+        CodexUiMedia(
+          thumb: images.fileImage('s09.jpg'),
+          display: images.fileImage('s09.jpg'),
+          width: 1216,
+          height: 832,
+          hasOriginal: true,
+          prompt: first.prompt,
+          negative: negative,
+        ),
+      ],
+      specimens: [
+        CodexUiSpecimen(
+          entryKey: first.key,
+          codexId: 'codex-v5',
+          entryId: 'a0',
+          label: 'V5 Full',
+          thumb: first.thumb,
+          active: true,
+          hasOriginal: true,
+        ),
+        CodexUiSpecimen(
+          entryKey: 'codex-v5:a1',
+          codexId: 'codex-v5',
+          entryId: 'a1',
+          label: 'V4.5',
+          thumb: cards[1].thumb,
+          hasOriginal: true,
+        ),
+      ],
+      tokens: [
+        CodexUiToken(
+          index: 0,
+          raw: 'artist:${artists[0]}',
+          display: 'artist:${artists[0]}',
+          zh: tr('示范画师 Alpha', 'Sample Artist Alpha'),
+          tone: CodexUiTokenTone.artist,
+          selected: true,
+        ),
+        CodexUiToken(
+          index: 1,
+          raw: 'starry sky',
+          display: 'starry sky',
+          zh: tr('星空', 'Starry sky'),
+        ),
+        CodexUiToken(
+          index: 2,
+          raw: 'soft lighting',
+          display: 'soft lighting',
+          zh: tr('柔和光影', 'Soft lighting'),
+        ),
+        CodexUiToken(
+          index: 3,
+          raw: 'glowing flowers',
+          display: 'glowing flowers',
+          zh: tr('发光花朵', 'Glowing flowers'),
+        ),
+      ],
+      promptRaw: first.prompt,
+      promptDisplay: first.prompt,
+      negative: negative,
+      note: tr(
+        '冷暖光影层次清晰，适合星空夜景与半厚涂氛围表现。',
+        'Crisp cool-warm lighting hierarchy suited for starry night painterly scenes.',
+      ),
+      styleGroupName: tr('星夜清透', 'Starlight Painterly'),
+      styleGroupDesc: tr(
+        '柔焦氛围与冷色霓虹光点，人物边缘带细腻轮廓光。',
+        'Soft atmospheric glow with cool luminous highlights and crisp rim light.',
+      ),
+      styleTags: [tr('厚涂光影', 'Painterly'), tr('冷色调', 'Cool tones'), tr('通透', 'Luminous')],
+      isRepresentative: true,
+      postCount: 2800,
+      medianWeight: 0.85,
+      weightStringCount: 46,
+      artistRank: CodexUiArtistRank(
+        rank: 1,
+        seenAs: artists[0],
+        sampleEntryKey: first.key,
+        sampleSourceLabel: 'V5 Full',
+        isCurrentSample: true,
+      ),
+      usedInStrings: [
+        CodexUiStringRef(
+          codexId: 'string-v5',
+          entryId: 's1',
+          bookTitle: books[1].title,
+          weight: 0.9,
+          memberCount: 4,
+          title: tr('星夜柔光四画师串', 'Starlight Soft 4-Artist String'),
+          thumb: cards[2].thumb,
+        ),
+      ],
+      nearArtists: [
+        for (var i = 1; i <= 4; i++)
+          CodexUiNearArtist(
+            entryId: 'a$i',
+            title: artists[i],
+            tags: 'artist:${artists[i]}',
+            groupName: tr('星夜清透', 'Starlight Painterly'),
+            post: 2400 - i * 180,
+            thumb: cards[i].thumb,
+          ),
+      ],
+    );
+
+    final relay = CodexUiRelay(
+      open: true,
+      pool: [
+        CodexUiRelayPoolItem(
+          id: 'p1',
+          title: 'artist:${artists[0]}',
+          prompt: 'artist:${artists[0]}',
+          thumb: cards[0].thumb,
+        ),
+        CodexUiRelayPoolItem(
+          id: 'p2',
+          title: 'artist:${artists[2]}',
+          prompt: 'artist:${artists[2]}',
+          thumb: cards[2].thumb,
+        ),
+      ],
+      plans: [
+        CodexUiRelayPlan(
+          id: 'plan-1',
+          name: tr('星夜主串', 'Starlight mix'),
+          positive: [
+            CodexUiRelayBlock(
+              id: 'rb1',
+              label: artists[0],
+              tag: 'artist:${artists[0]}',
+              weight: 0.9,
+            ),
+            CodexUiRelayBlock(
+              id: 'rb2',
+              label: artists[2],
+              tag: 'artist:${artists[2]}',
+              weight: 1.1,
+            ),
+          ],
+        ),
+      ],
+      activePlanId: 'plan-1',
+      compiledPositive:
+          '0.9::artist:${artists[0]}::, 1.1::artist:${artists[2]}::',
+    );
+
+    return OnlineViewData(
+      source: OnlineSource.codexAtlas,
+      sources: const [
+        OnlineSourceStatus(
+          source: OnlineSource.codexAtlas,
+          favorites: true,
+          favoritesWritable: true,
+          favoritesLocal: true,
+          multiMedia: true,
+        ),
+        OnlineSourceStatus(
+          source: OnlineSource.aiTag,
+          promptQuery: true,
+          ranking: true,
+          favorites: true,
+          favoritesLocal: true,
+          multiMedia: true,
+        ),
+      ],
+      codex: CodexViewData(
+        releaseShort: '2026.12',
+        codexes: books,
+        activeBookId: books.first.id,
+        supportsV5Division: true,
+        division: CodexUiDivision.style,
+        tree: [
+          CodexUiTreeNode(
+            key: 'painterly',
+            label: tr('厚涂光影', 'Painterly Light'),
+            count: 640,
+            children: [
+              CodexUiTreeNode(
+                key: 'painterly/starlight',
+                label: tr('星夜清透', 'Starlight Painterly'),
+                count: 148,
+              ),
+              CodexUiTreeNode(
+                key: 'painterly/warm',
+                label: tr('暖光油画', 'Warm Impasto'),
+                count: 212,
+              ),
+            ],
+          ),
+          CodexUiTreeNode(
+            key: 'cel',
+            label: tr('赛璐璐清透', 'Cel & Anime'),
+            count: 920,
+          ),
+          CodexUiTreeNode(
+            key: 'watercolor',
+            label: tr('水彩与线稿', 'Watercolor & Lineart'),
+            count: 410,
+          ),
+        ],
+        selectedPath: 'painterly/starlight',
+        expandedNodes: const {'painterly'},
+        totalFiltered: 148,
+        items: cards,
+        selectedKey: first.key,
+        detail: detail,
+        showTagZh: locale == 'zh',
+        pickedKeys: [cards[0].key, cards[2].key],
+        relay: relay,
+        totalFavorites: 24,
+        styleBanner: CodexUiStyleBanner(
+          title: tr('星夜清透', 'Starlight Painterly'),
+          desc: tr(
+            '高对比柔光与冷暖星点，适合夜景角色与大场景氛围。',
+            'Luminous contrast and cool highlights for night portraits and scenes.',
+          ),
+          tags: [tr('厚涂光影', 'Painterly'), tr('冷色调', 'Cool tones'), tr('柔焦', 'Soft bloom')],
+          artistCount: 148,
+        ),
+        breadcrumbs: [tr('厚涂光影', 'Painterly Light'), tr('星夜清透', 'Starlight Painterly')],
+        totalSiteEntries: 15800,
       ),
     );
   }
@@ -643,7 +1005,7 @@ class ReadmeData {
         tagCount: 640000,
         wikiCount: 53860,
         cooccurrence: 2400000,
-        dataVersion: '2026-10-22',
+        dataVersion: '2026-12-06',
         caches: {
           SettingsCacheKind.translation: (1280, 320000),
           SettingsCacheKind.danbooru: (2400, 620000),
@@ -691,14 +1053,19 @@ class ReadmeData {
         embedder: SettingsRagStep(
           value: 'EmbeddingGemma 2',
           detail: tr('文字 + 图片', 'Text + images'),
+          tone: SettingsTone.ok,
         ),
-        device: const SettingsRagStep(value: 'NVIDIA GPU'),
+        device: const SettingsRagStep(
+          value: 'NVIDIA GPU',
+          tone: SettingsTone.ok,
+        ),
         indexBytes: 320 * 1024 * 1024,
         sources: [
           for (final kind in SettingsRagSourceKind.values)
             SettingsRagSource(
               kind: kind,
               state: SettingsRagState.ready,
+              searchable: true,
               done: kind == SettingsRagSourceKind.tags ? 53860 : 240,
               total: kind == SettingsRagSourceKind.tags ? 53860 : 240,
             ),

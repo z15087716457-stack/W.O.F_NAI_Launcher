@@ -111,7 +111,11 @@ Future<void> withGalleryFiles(Future<void> Function() action) {
 Widget galleryScene(ReadmeData d) {
   final dir = Directory('.dart_tool/readme-shots/gallery-cache/${d.locale}')
     ..createSync(recursive: true);
-  final thumbs = Directory('${dir.path}/.thumbs')..createSync(recursive: true);
+  // ignore: invalid_use_of_visible_for_testing_member
+  const cacheVer = ThumbnailCacheService.cacheVersionDirName;
+  final thumbs = Directory(
+    '${dir.path}/${ThumbnailCacheService.thumbsDirName}/$cacheVer',
+  )..createSync(recursive: true);
   final records = <LocalImageRecord>[];
   final dimensions = <String, (int, int)>{};
   for (final (i, e) in d.images.entries.indexed) {
@@ -121,15 +125,22 @@ Widget galleryScene(ReadmeData d) {
       '.dart_tool/readme-shots/images/${e['file']}',
     ).readAsBytesSync();
     File(path).writeAsBytesSync(bytes);
-    for (final size in ThumbnailSize.values) {
-      File(
-        // ignore: invalid_use_of_visible_for_testing_member
-        '${thumbs.path}/${ThumbnailCacheService.buildThumbnailFileNameForTest(path, size: size)}',
-      ).writeAsBytesSync(bytes);
-    }
     final w = e['w'] as int, h = e['h'] as int;
     final neutral = 'D:\\NAI Studio\\outputs\\sample-${i + 1}.jpg';
     galleryFiles[neutral] = File(path);
+    for (final size in ThumbnailSize.values) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final thumbName = ThumbnailCacheService.buildThumbnailFileNameForTest(
+        path,
+        size: size,
+      );
+      final thumbPath = '${thumbs.path}/$thumbName';
+      File(thumbPath).writeAsBytesSync(bytes);
+      galleryFiles['D:\\NAI Studio\\outputs\\${ThumbnailCacheService.thumbsDirName}\\$cacheVer\\$thumbName'] =
+          File(thumbPath);
+      galleryFiles['D:/NAI Studio/outputs/${ThumbnailCacheService.thumbsDirName}/$cacheVer/$thumbName'] =
+          File(thumbPath);
+    }
     dimensions[neutral] = (w, h);
     records.add(
       LocalImageRecord(

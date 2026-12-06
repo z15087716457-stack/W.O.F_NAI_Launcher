@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/z15087716457-stack/W.O.F_NAI_Launcher?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&color=2f80ed" alt="다운로드"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?logo=windows11&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/macOS-13.5%2B%20Universal-000000?logo=apple&logoColor=white" alt="macOS">
   <img src="https://img.shields.io/badge/%EC%9D%B8%ED%84%B0%ED%8E%98%EC%9D%B4%EC%8A%A4%20%EC%96%B8%EC%96%B4-%E7%AE%80%E4%B8%AD%20%2F%20%E7%B9%81%E4%B8%AD%20%2F%20EN%20%2F%20%E6%97%A5%E6%9C%AC%E8%AA%9E%20%2F%20%ED%95%9C%EA%B5%AD%EC%96%B4-555" alt="5가지 인터페이스 언어">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
@@ -23,107 +24,148 @@
   <img src="docs/images/readme/en/hero.webp" alt="W.O.F NAI Studio 이미지 생성 페이지" width="100%">
 </p>
 
-W.O.F NAI Studio는 Windows 데스크톱용 NovelAI 서드파티 클라이언트입니다. 단순히 공식 사이트를 데스크톱으로 옮긴 것이 아닙니다. 자주 쓰는 프롬프트를 **블록**으로 저장해 반복 사용하고, **화풍 유전**으로 작가 조합을 세대별로 골라낼 수 있습니다. 이해하기 어려운 태그는 **번역, 태그 백과, 로컬 시맨틱 검색**으로 알아볼 수 있으며, 생성·정리·이미지 편집 같은 자잘한 작업은 내장 **NAI Agent**에 맡길 수 있습니다.
+W.O.F NAI Studio는 Windows와 macOS를 지원하는 NovelAI 서드파티 데스크톱 클라이언트입니다. 단순히 공식 사이트를 데스크톱으로 옮긴 것이 아닙니다. 자주 쓰는 프롬프트를 **블록**으로 저장해 재사용하고, **화풍 유전**으로 작가 조합을 직접 선발·수렴하며, 네이티브 **법전 도감(Codex Atlas)**에서 화풍을 탐색하고 조합할 수 있습니다. 생소한 태그는 **경량 번역·태그 백과·로컬 시맨틱 검색**이 돕고, 19종의 동적 캔버스 배경과 접이식 프로스트 도크로 몰입감 있게 작업할 수 있습니다. 프롬프트 다듬기나 갤러리 정리는 내장 **NAI Agent**에 맡길 수도 있습니다.
 
-> NovelAI와 무관한 비공식 프로젝트입니다. 본인의 NovelAI 계정을 사용하고 NovelAI 이용약관을 준수하십시오.
-
-**2.4.5**는 DanbooruSearch 규칙과 전체 로컬 태그를 사용하는 의미 검색으로 재구성했습니다. 이전 색인의 명시적 업그레이드, 색인 작업 일시 정지·계속·재시도를 지원합니다. 기본 꺼짐인 경량 번역 자동 추가 번역을 도입하고 외부 API 연결, 프롬프트 전체 검색과 IME 편집 문제를 수정했습니다. Agent는 Pi 1.5.2로 업데이트했습니다. 생성 중에도 다음 프롬프트를 편집하고 리소스 창을 한 번에 다시 열 수 있습니다. 갤러리의 원본 크기 표시와 NAI 전용 필터를 수정했습니다. Windows에서는 이전 설치 폴더에서 계정과 자료 경로를 가져올 수 있습니다.
+> NovelAI와 무관한 비공식 프로젝트입니다. 본인의 NovelAI 계정을 사용하고 [NovelAI 이용약관](https://novelai.net/terms)을 준수하십시오.
 
 ## 다운로드
 
-[Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)에서 최신 버전을 다운로드합니다. 다음 두 가지 중 하나를 선택합니다.
+[Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)에서 시스템에 맞는 최신 버전을 다운로드하세요:
 
-| 파일 | 권장 대상 |
+| 파일 | 추천 대상 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_<버전>_Setup.exe` | **대부분은 이 버전을 선택하면 됩니다.** 현재 사용자 폴더에 설치하며 관리자 권한이 필요하지 않습니다. 시작 메뉴와 바탕 화면 바로 가기를 만듭니다. |
-| `WOF_NAI_Studio_Windows_<버전>_Portable.zip` | 원하는 폴더나 USB에 넣거나 여러 PC 사이에서 가지고 다닐 때 사용합니다. 압축을 푼 뒤 `nai_launcher.exe`를 실행합니다. |
+| `WOF_NAI_Studio_Windows_<version>_Setup.exe` | **대부분의 Windows 사용자에게 추천.** 관리자 권한 없이 사용자 폴더에 설치되며 시작 메뉴와 바탕 화면 바로가기를 만듭니다. |
+| `WOF_NAI_Studio_Windows_<version>_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
+| `WOF_NAI_Studio_macOS_<version>_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
 
-두 버전 모두 앱 내 업데이트를 지원합니다. 설정, 갤러리 데이터베이스, Agent 데이터는 프로그램 옆의 `user-data/`와 `agent-data/`에 저장하며, 업그레이드하거나 제거해도 삭제하지 않습니다.
+Windows 두 버전 모두 앱 내 업데이트를 지원하며 설정·갤러리 DB·Agent 데이터는 실행 파일 옆 `user-data/`와 `agent-data/`에 저장됩니다. macOS는 사용자의 Application Support 폴더에 데이터를 보관하고, 업데이트 다운로드 및 검증 후 Finder에서 앱을 교체합니다.
 
-> 설치 파일에는 아직 코드 서명이 없습니다. 처음 실행할 때 Windows에서 “Windows의 PC 보호”가 표시되면 “추가 정보 → 실행”을 클릭합니다. 각 버전에 SHA-256 체크섬이 함께 제공됩니다.
+> **미서명 빌드 안내**: Windows 및 macOS 패키지는 아직 정식 코드 서명/Apple 공증이 적용되지 않았습니다. Windows 첫 실행 시 SmartScreen 경고가 뜨면 “추가 정보 → 실행”을 선택하세요. macOS에서는 앱을 우클릭해 “열기”를 선택하거나 “시스템 설정 → 개인정보 보호 및 보안”에서 실행을 허용합니다. 모든 릴리스에는 SHA-256 체크섬이 포함됩니다.
+>
+> **Windows 포터블 2.2.3 이하에서 첫 업그레이드 시**: 앱을 완전히 종료한 뒤 `user-data/`와 `agent-data/`를 유지한 채 새 버전을 덮어쓰기하세요. 2.2.4 이후부터는 앱 내 업데이트를 바로 사용할 수 있습니다.
 
-## 세 단계로 시작하기
+## 2.8 주요 업데이트 하이라이트
 
-1. **로그인**: NovelAI API Token(권장) 또는 계정과 비밀번호로 로그인합니다. 게스트로 먼저 들어가 로컬 기능을 사용해 볼 수도 있습니다.
-2. **생성**: 왼쪽에 프롬프트를 작성하고 `Ctrl+Enter`를 누릅니다. 결과는 가운데 캔버스에 배치별로 표시됩니다.
-3. **쌓아 두기**: 자주 쓰는 작가 문자열과 품질 태그를 블록으로 저장합니다. 마음에 드는 이미지는 자동으로 로컬 갤러리에 들어가며 언제든 파라미터를 재사용할 수 있습니다.
+- **약관 준수 및 작업 공간 개선 (2.8.0)**: 연속 반복 생성 및 요청 간격 제어를 제거하고 픽셀 수 기준 1회 생성 장수 제한을 적용했습니다. Agent의 생성 및 클라우드 이미지 도구는 0 비용·전체 권한을 포함한 모든 모드에서 매번 가격 카드 수동 확인이 필요하며, 외부 MCP·Krita 브리지는 초안 읽기/쓰기와 파라미터 입력에 집중합니다(생성은 Studio 내에서 실행). **좌우 패널 드래그 접기 및 프로스트 플로팅 도크** 추가, 내장 **Pi 1.8.0** 업그레이드, 영·일·한 UI 자동완성·백과 요약 최적화도 포함되었습니다.
+- **화풍 유전 직접 선발 개편 (2.7.0)**: 기존 1:1 비교를 제거하고 마음에 드는 자손 직접 선택·부모 유지·커스텀 텍스트 부모 추가 방식으로 개편했습니다. **유전자 패널(일반/고정/제외)**, **발산/균형/수렴** 3단계 전략, 이전 세대 추가 추첨을 지원합니다.
+- **네이티브 「법전 도감」 (2.6.7)**: 온라인 갤러리에 15권의 커뮤니티 법전을 내장해 단일 작가 인스펙터(화풍 설명, 중앙 가중치, V5 재현도 평가, 화풍 스트링 역조회, 유사 작가 최대 20명)와 **Tag 릴레이 도크** 조합·즉시 전송을 제공합니다.
+- **19종 동적 캔버스 배경 (2.5.0 / 2.6.5)**: **14종 GPU 실시간 셰이더 월드**(오닐 콜로니, 침수 폐도시, 해상 철도 등)와 **5종 ASCII/기호 아트 테마**를 추가했으며 시작 시 랜덤 전환, 마우스 시차, 사이드바 투명도 조절을 지원합니다.
+- **V5 정밀 참조 및 편의성 강화 (2.4–2.6)**: V5 전용 「의상」 참조 및 「의상 동시 참조」(최대 16장, 강도 0–5.0) 완전 지원; 인라인 **경량 번역** 및 선택형 자동 보완 번역, **EmbeddingGemma 2** 원클릭 설치, 80%–150% 통합 UI 배율, 블록 다중 미리보기 정렬, 리소스 서브창 원클릭 호출, Windows 자동 시작 및 구버전 마이그레이션 지원.
 
-자세한 설명은 [빠른 시작](docs/guide/ko/quick-start.md)을 참고합니다.
+자세한 변경 내역은 [CHANGELOG.md](CHANGELOG.md#280---2026-12-06) 및 [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)에서 확인할 수 있습니다.
+
+## 3단계로 시작하기
+
+1. **로그인**: NovelAI API Token(권장), 계정 비밀번호 또는 호환 서드파티 API로 로그인합니다. 게스트 모드로 로컬 기능을 먼저 둘러볼 수도 있습니다.
+2. **생성**: 왼쪽에 프롬프트를 입력하고 `Ctrl+Enter`를 누르면 결과가 중앙 무한 캔버스에 배치됩니다. 좌우 경계선을 가장자리로 드래그하면 프로스트 도크로 접혀 화면 전체로 작품을 감상할 수 있습니다.
+3. **축적**: 자주 쓰는 작가 스트링과 품질 태그를 블록으로 저장하거나 법전 도감에서 바로 조합하세요. 생성된 이미지는 로컬 갤러리에 자동 저장되어 언제든 원클릭으로 파라미터를 재사용할 수 있습니다.
+
+자세한 안내는 [빠른 시작](docs/guide/ko/quick-start.md)을 참고하세요.
 
 ## 주요 기능
 
-### 블록: 한 번 작성하고 반복해서 사용합니다
+### 무한 캔버스, 프로스트 도크 & 19종 비주얼 배경
 
-<img src="docs/images/readme/en/blocks-library.webp" alt="블록 라이브러리" width="100%">
-
-작가 풀, 품질 태그, 네거티브 태그, 의상 목록 등 자주 쓰는 조각을 “블록”으로 저장하고 프롬프트로 끌어다 사용할 수 있습니다. 부정 내용과 생성 설정도 함께 담아 좋아하는 화풍 전체를 “화풍 블록”으로 저장하고, 삽입한 뒤 한 번의 클릭으로 설정을 적용할 수 있습니다. 블록마다 세 가지 방식을 설정할 수 있습니다.
-
-- **고정**: 매번 그대로 넣습니다. 품질 태그와 네거티브 태그에 적합합니다.
-- **순서**: 생성할 때마다 다음 항목으로 바꿉니다. 의상이나 장면을 하나씩 시험하거나, 이야기를 여러 장면으로 나누어 작성하고 한 장면씩 진행할 수 있습니다.
-- **무작위**: 매번 풀에서 몇 항목을 뽑습니다. 개수, 등장 확률, 무작위 가중치도 설정할 수 있어 작가 조합을 일괄 시험할 때 적합합니다.
-
-마음에 드는 결과가 나오면 **잠금**으로 유지하고 다른 블록만 다시 뽑을 수 있습니다. → [블록 사용 방법](docs/guide/ko/blocks.md)
-
-### 화풍 유전: 마음에 드는 조합을 “진화”시킵니다
-
-<img src="docs/images/readme/en/explore-evolution.webp" alt="화풍 탐색과 유전" width="100%">
-
-어떤 작가를 섞어야 좋을지 모르겠다면 화풍 탐색에 무작위 작가 풀을 넣고 한 번에 수십 장의 후보를 뽑습니다. 마음에 드는 몇 장을 골라 진화를 시작하면 프로그램이 작가 문자열을 교차·변이하고 새 작가를 주입해 다음 세대를 생성합니다. 고르기만 하면 몇 세대 뒤에는 원하는 화풍에 가까워집니다. 만족스러운 조합은 한 번의 클릭으로 블록에 저장할 수 있습니다. → [화풍 유전 사용 방법](docs/guide/ko/style-explore.md)
-
-### 번역 블록·태그 확장·태그 백과: 태그의 뜻을 이해합니다
+<img src="docs/images/readme/en/channel-themes.webp" alt="19종 캔버스 배경 테마 모음" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/en/translation.webp" alt="번역 블록"></td>
+    <td width="50%"><img src="docs/images/readme/en/hero-collapsed.webp" alt="좌우 접이식 패널과 프로스트 도크"></td>
+    <td width="50%"><img src="docs/images/readme/en/channel.webp" alt="캔버스 표시 설정"></td>
+  </tr>
+  <tr>
+    <td>
+      <b>접이식 프로스트 도크</b>: 좌우 패널을 임계선 밖으로 드래그해 접으면 양쪽에 반투명 프로스트 도크가 뜹니다. 왼쪽 도크에서 모델 전환·시드 잠금·생성, 오른쪽 도크에서 총 장수와 최근 4장 썸네일을 바로 확인할 수 있습니다.
+    </td>
+    <td>
+      <b>19종 동적 배경</b>: 14종 GPU 실시간 셰이더 월드와 5종 ASCII 아트 테마를 제공하며 시작 시 랜덤 전환, 사이드바 투명도 조절, 배치 타임스탬프를 지원하고 생성 중에도 부드럽게 움직입니다.
+    </td>
+  </tr>
+</table>
+
+생성 결과는 무한 팬/줌 캔버스에 배치별로 정리됩니다(스크롤 이동, `Ctrl+스크롤` 확대/축소, WASD 탐색, Space 길게 눌러 인페인트 원본 비교). → [캔버스 가이드](docs/guide/ko/canvas.md)
+
+### 블록: 한 번 만들고 계속 재사용
+
+<img src="docs/images/readme/en/blocks-library.webp" alt="블록 라이브러리" width="100%">
+
+작가 풀, 품질 태그, 네거티브, 의상 목록을 “블록”으로 저장해 클릭이나 드래그로 삽입합니다. 하나의 블록에 **네거티브, 생성 파라미터, 크롭·드래그 정렬 가능한 다중 미리보기 이미지**를 담아 “화풍 블록”으로 저장하고 한 번에 적용할 수 있으며, 이미지를 끌어다 놓아 바로 새 블록을 만들 수도 있습니다. 세 가지 모드를 지원합니다:
+
+- **고정**: 매번 그대로 삽입(품질·네거티브 태그에 적합).
+- **순서**: 생성할 때마다 다음 항목으로 진행(의상 순회, 다막 스토리 전개에 적합).
+- **랜덤**: 추출 수, 등장 확률, 가중치 분포로 추첨. 마음에 드는 결과가 나오면 **잠금**으로 고정하고 나머지 블록만 다시 추첨합니다.
+
+긴 프롬프트를 나눠 수정·비교·저장하는 **임시 블록**과 시맨틱 검색도 지원합니다. → [블록 가이드](docs/guide/ko/blocks.md)
+
+### 화풍 유전: 직접 선발과 유전자 제어
+
+<img src="docs/images/readme/en/explore-evolution.webp" alt="화풍 탐색과 직접 선발" width="100%">
+
+어떤 작가 조합이 가장 잘 어울릴지 찾을 때 랜덤 작가 풀에서 후보를 뽑아 마음에 드는 작품으로 진화 라인을 시작할 수 있습니다:
+
+- **직접 선발**: 마음에 드는 자손을 체크하고 현세대 부모를 유지하거나 커스텀 텍스트 부모를 추가해 다음 세대를 만든 뒤, 유전자를 확인하고 생성을 시작합니다.
+- **유전자 패널 & 3단계 전략**: 각 작가의 등장 빈도를 확인하며 핵심 작가를 **고정**하거나 원치 않는 작가를 **제외**하고, **발산 / 균형 / 수렴** 모드로 교차·변이·주입 강도를 조절합니다.
+- **세대 간 탐색**: 이전 세대를 펼쳐 고정/제외를 조정하거나 추가 추첨할 수 있으며, 이전 세대 후보를 현재 세대와 함께 교배할 수도 있습니다. 완성된 조합은 원클릭으로 블록 저장합니다.
+
+→ [화풍 유전 가이드](docs/guide/ko/style-explore.md)
+
+### 네이티브 법전 도감: 작가 탐색, V5 재현도 & 조합
+
+<img src="docs/images/readme/en/online-codex.webp" alt="온라인 갤러리 · 법전 도감" width="100%">
+
+온라인 갤러리에 네이티브 통합된 **법전 도감(Codex Atlas)**에서 15권의 커뮤니티 법전(단일 작가, 화풍 스트링 모음, 조명·구도집 등)을 바로 탐색합니다:
+
+- **단일 작가 인스펙터**: 화풍 요약, 작품 수, 중앙 가중치, **V5 재현도 평가**, 모델별 예시다중 비교, 수록 스트링 역조회, 최대 20명의 유사 작가를 한눈에 확인합니다.
+- **Tag 릴레이 도크**: 선택한 작가와 태그를 하단 릴레이 도크에 모아 가중치 조정·순서 변경·중복 제거·NAI/SD 문법 전환 후 원클릭으로 생성 페이지에 **덮어쓰기 또는 추가**하거나 블록으로 저장합니다.
+
+→ [갤러리 & 법전 가이드](docs/guide/ko/gallery.md)
+
+### 경량 번역, 태그 확장 & 태그 백과
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/en/translation.webp" alt="프롬프트 이중 언어 번역"></td>
     <td width="50%"><img src="docs/images/readme/en/tag-expansion.webp" alt="태그 확장"></td>
   </tr>
   <tr>
     <td>
-      <b>번역 블록</b>: 영어 프롬프트를 중국어로 번역해 원래 위치에 표시합니다. 마우스 가운데 버튼으로 클릭하면 원문과 번역문을 전환합니다. 생성에는 항상 원문을 사용하며 번역은 읽기만 돕습니다. 번역할 때 로컬 태그 라이브러리와 Wiki에서 일치하는 용어집을 함께 보내, 모델이 작가명이나 작품명을 일반 단어로 오해하지 않도록 돕습니다. → <a href="docs/guide/ko/translation.md">사용 방법</a>
+      <b>경량 번역 & 번역 블록</b>: 원문 아래에 항목별 경량 번역을 표시하면서(V5 XML 섹션, 산문, 선택형 자동 보완 지원) 원문을 그대로 편집할 수 있으며, 기존 가운데 클릭 번역 블록 모드도 유지됩니다. 생성에는 항상 원문이 사용되며 로컬 태그·Wiki 용어집으로 오역을 방지합니다. → <a href="docs/guide/ko/translation.md">가이드</a>
     </td>
     <td>
-      <b>태그 확장</b>: 프롬프트의 태그를 <code>Ctrl+클릭</code>하면 로컬 태그 라이브러리를 검색합니다. 범위를 <code>Ctrl+드래그 선택</code>하면 자주 함께 쓰는 태그를 확인합니다. → <a href="docs/guide/ko/tags-wiki.md">사용 방법</a>
+      <b>스마트 자동완성 & 태그 확장</b>: 요약 사이드바와 로컬 오타 교정이 포함된 자동완성을 제공합니다. <code>Ctrl+클릭</code>(Mac은 <code>⌘</code>)으로 로컬 검색, <code>Ctrl+드래그</code>로 연관 태그 탐색, 삽화가 포함된 미니 백과를 바로 볼 수 있습니다. → <a href="docs/guide/ko/tags-wiki.md">가이드</a>
     </td>
   </tr>
 </table>
 
 <img src="docs/images/readme/en/wiki.webp" alt="태그 백과" width="100%">
 
-**태그 백과**에는 로컬 Danbooru Wiki가 포함되어 있습니다. 오프라인에서도 태그의 뜻과 자주 쓰는 조합을 알아보고 한 번의 클릭으로 블록에 추가할 수 있습니다.
+**태그 백과**는 오프라인 Danbooru Wiki를 기본 내장해 의미·연관 태그·분류·온디맨드 예시 이미지를 확인하고 원클릭으로 블록에 추가할 수 있으며, 영·일·한 UI에서 대상 언어 캐시 및 영문 원문 요약을 자연스럽게 표시합니다.
 
-### 로컬 시맨틱 검색(RAG): 의미로 찾습니다
+### 로컬 시맨틱 검색(RAG): 의미로 찾기
 
 <img src="docs/images/readme/en/settings-rag.webp" alt="시맨틱 검색 설정" width="100%">
 
-<sub>이 스크린샷은 이전 버전입니다. 현재는 임베딩 모델과 RAG 전체 스위치가 각각 하나이므로 아래 설명과 현재 화면을 기준으로 사용하세요.</sub>
+선택형 구성 요소로 **EmbeddingGemma 2 원클릭 다운로드·설치**(진행률·검증·이어받기)를 지원합니다. 활성화하면 태그 추천, 태그 백과, 블록 라이브러리, 로컬 갤러리 모두 의미 기반 검색이 가능해 “비 오는 네온 거리” 같은 설명이나 이미지 유사 검색을 기기 내부에서 완전히 오프라인으로 실행합니다. → [시맨틱 검색 가이드](docs/guide/ko/rag.md)
 
-선택 기능입니다. 켜면 태그 추천, 태그 백과, 블록 라이브러리, 로컬 갤러리를 “의미”로 검색할 수 있습니다. “비 오는 거리”를 입력해 관련 영어 태그와 블록, 예전에 만든 이미지를 찾거나 이미지로 비슷한 이미지를 찾을 수 있습니다. 모두 본인의 PC에서 실행하며 어떤 내용도 업로드하지 않습니다. → [시맨틱 검색 사용 방법](docs/guide/ko/rag.md)
-
-### NAI Agent: 자잘한 작업을 AI 도우미에게 맡깁니다
+### NAI Agent: 번거로운 작업을 AI 비서에게
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/readme/en/gen-agent.webp" alt="이미지 생성 페이지의 NAI Agent"></td>
-    <td width="38%"><img src="docs/images/readme/en/agent-approval.webp" alt="Agent 작업 승인"></td>
+    <td width="62%"><img src="docs/images/readme/en/gen-agent.webp" alt="생성 페이지의 NAI Agent"></td>
+    <td width="38%"><img src="docs/images/readme/en/agent-approval.webp" alt="Agent 작업 확인 카드"></td>
   </tr>
 </table>
 
-이미지 생성 페이지나 화풍 탐색 페이지에서 사이드바를 열면 대화로 AI에게 프롬프트 수정, 태그와 백과 검색, 블록과 갤러리 정리, 참조 이미지 설정, 생성 준비 등을 요청할 수 있습니다. “모델과 API”에 직접 설정한 대규모 언어 모델 서비스를 사용합니다.
+**Pi 1.8.0** 기반 AI 비서를 생성 페이지나 화풍 탐색 우측에 도킹할 수 있습니다. 직접 설정한 LLM 서비스로 프롬프트 수정, 임시 블록 분할, 태그·백과·온라인 갤러리 조회, 블록/갤러리 일괄 정리, 참조 이미지 설정, 생성 준비를 대화로 처리합니다:
 
-- 수정·삭제·명령 실행 전에 먼저 확인합니다. 권한은 읽기 전용·확인·자동·전체 권한의 네 단계입니다.
-- **모델이 직접 생성을 시작할 때는 어떤 권한 단계에서도 가격 카드에서 승인해야 합니다.** 프롬프트 세트 카드의 “생성”을 직접 클릭하면 1장을 승인한 것으로 처리하며 다시 확인하지 않습니다.
-- 여러 프롬프트(이야기의 여러 장면, 입혀 볼 의상 세트, 스토리보드의 여러 컷)를 한 번에 작성하고, 프롬프트 세트 카드에서 항목을 하나씩 전환하거나 캔버스로 가져오거나 한 장씩 생성할 수 있습니다.
-- 스킬(Skill), MCP 서버, CodeMode를 지원하며 자신의 작업 흐름에 맞게 확장할 수 있습니다.
+- **투명하고 되돌리기 쉬운 변경**: 모든 수정이 diff 카드, 파라미터 카드, 캐릭터 위치 미니맵, 갤러리 배치 카드로 표시되며 개별 또는 일괄 실행 취소를 지원합니다.
+- **엄격한 확인 경계**: 읽기 전용/확인/자동/전체 4단계 권한을 제공하며, **Agent가 시작하는 생성 및 클라우드 이미지 도구는 0 비용·전체 권한을 포함해 매번 가격 카드에서 직접 확인**해야 합니다.
+- **프롬프트 세트 카드**: 다막 스토리·의상 세트·스토리보드를 한 번에 만들고 장면별로 프롬프트·캐릭터 위치·생성 파라미터를 편집하며, 카드의 “생성” 버튼으로 1장씩 바로 확인·생성합니다.
+- **확장성 & 긴 대화 최적화**: Skill, MCP 서버, CodeMode 및 긴 세션 온디맨드 로딩을 지원합니다.
 
-→ [NAI Agent 사용 방법](docs/guide/ko/nai-agent.md)
+→ [NAI Agent 가이드](docs/guide/ko/nai-agent.md)
 
-### 무한 캔버스와 비주얼 채널
-
-<img src="docs/images/readme/en/channel.webp" alt="무한 캔버스와 비주얼 채널" width="100%">
-
-생성 결과는 끝없이 끌어 이동할 수 있는 캔버스에 배치별로 놓입니다. 휠로 이동하고 `Ctrl+휠`로 확대·축소하며 WASD로 탐색합니다. 스페이스 키를 누르고 있으면 인페인트 전 원본을 확인합니다. 캔버스 양쪽에는 “비주얼 채널” 장식을 켤 수 있습니다. 성도, 회로, 심해, 지하철 등 11가지 테마가 있으며 이미지 바깥에만 그려 이미지를 가리지 않습니다. → [캔버스 사용 방법](docs/guide/ko/canvas.md)
-
-### 로컬 갤러리와 온라인 갤러리
+### 로컬 갤러리 & 온라인 갤러리
 
 <table>
   <tr>
@@ -132,64 +174,64 @@ W.O.F NAI Studio는 Windows 데스크톱용 NovelAI 서드파티 클라이언트
   </tr>
 </table>
 
-- **로컬 갤러리**: 여러 이미지 폴더를 한곳에서 탐색합니다. 일별·월별로 묶은 연속 타임라인, 프롬프트 검색, 컬렉션, 일괄 이동, 휴지통을 지원하며 NAI 이미지의 파라미터를 한 번의 클릭으로 재사용할 수 있습니다.
-- **온라인 갤러리**: Danbooru, Safebooru, Gelbooru, AI TAG 네 가지 소스를 지원합니다. 순위, 즐겨찾기, 블랙리스트를 사용할 수 있으며 마음에 드는 작품의 생성 파라미터를 바로 재사용할 수 있습니다.
+- **로컬 갤러리**: 탐색 소스와 저장 폴더를 분리 관리하며, 이동한 이미지의 분류와 즐겨찾기를 자동 유지합니다. 저스티파이/그리드/메이슨리 레이아웃, 날짜 타임라인, 전체 프롬프트·시맨틱 검색, 중첩 컬렉션, 슬라이드쇼, 2장 비교, 휴지통 복원, 원클릭 파라미터 재사용을 지원합니다.
+- **온라인 갤러리**: 네이티브 **법전 도감** 외에도 **AI TAG, Danbooru, Safebooru, Gelbooru**를 지원하며 다중 이미지 페이지별 메타데이터, 랭킹, 즐겨찾기 작가, 블랙리스트, 생성 페이지 전송을 제공합니다.
 
-→ [갤러리 사용 방법](docs/guide/ko/gallery.md)
+→ [갤러리 가이드](docs/guide/ko/gallery.md)
 
-### 참조 이미지·디렉터 도구·인페인트·업스케일
+### 참조 이미지, 디렉터 도구, 인페인트 & 업스케일
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/en/tools-inpaint.webp" alt="인페인트"></td>
+    <td width="50%"><img src="docs/images/readme/en/tools-inpaint.webp" alt="인페인트 편집기"></td>
     <td width="50%"><img src="docs/images/readme/en/tools-upscale.webp" alt="업스케일"></td>
   </tr>
 </table>
 
-- **Vibe 트랜스퍼와 정밀 참조**: 참조 라이브러리에서 Vibe와 정밀 참조를 함께 관리하고 인코딩한 Vibe를 재사용할 수 있습니다.
-- **디렉터 도구**: 배경 제거, 선화 추출, 채색, 표정 수정, 픽셀 정렬 등을 지원합니다.
-- **인페인트**: 브러시, 선택 영역, 마술봉, 레이어를 갖춘 전체 화면 편집기입니다. 그린 뒤 바로 “적용 후 생성”할 수 있습니다.
-- **업스케일**: NovelAI 클라우드 업스케일 또는 PC에서 Real-ESRGAN, NVIDIA RTX Video, SeedVR2를 이용한 업스케일을 사용할 수 있습니다. 로컬 처리에는 Anlas를 쓰지 않습니다.
+- **Vibe 전송 & V5 정밀 참조**: 전용 라이브러리에서 Vibe와 정밀 참조를 관리합니다. V5 전용 **의상** 참조, “의상 동시 참조” 토글, 0–5.0 강도, 최대 16장 활성 참조 및 V4.5/V5 독립 요청 캐시를 완전 지원합니다.
+- **디렉터 도구**: 배경 제거, 잡선 정리, 선화 추출, 스케치, 채색, 표정 보정 및 로컬 픽셀 정렬.
+- **인페인트 편집기**: 브러시, 스마트 마술봉, 선택 영역, 복제 도장, 레이어를 갖춘 전체 화면 편집기에서 바로 “적용 후 생성”.
+- **클라우드 & 로컬 업스케일**: NovelAI 클라우드 2× 업스케일(3MP 상한 정확 안내) 또는 Anlas 소모 없는 로컬 GPU 업스케일(**Real-ESRGAN, NVIDIA RTX Video, SeedVR2**).
 
-→ [이미지 도구 사용 방법](docs/guide/ko/image-tools.md)
+→ [이미지 도구 가이드](docs/guide/ko/image-tools.md)
 
 ### 그 밖의 기능
 
-- **NovelAI 전체 모델**: V1부터 V4.5, V5(Full / Curated), 여러 캐릭터 입력란과 위치 지정, 투명 배경, Anlas 실시간 예상 비용, 높은 비용 경고를 지원합니다.
-- **통계**: 창작 달력, 모델별 생성량, Anlas 소비를 확인하고 차트를 클릭해 해당 날짜의 이미지로 바로 이동합니다.
-- **로컬 브리지**: 외부 스크립트나 AI 도구가 포함된 `studio-bridge.exe`를 통해 파라미터를 읽고 쓸 수 있습니다. 생성 전에는 마찬가지로 견적 승인이 필요합니다. Krita 플러그인 연동도 지원합니다.
-- **단축키**: `F1`로 전체 단축키를 확인하며 모두 사용자 지정할 수 있습니다.
-- **5가지 인터페이스 언어, 밝은 테마와 어두운 테마**.
+- **전체 NovelAI 모델**: V1–V4.5 및 V5(Full / Curated), 다중 캐릭터 및 위치 지정, 투명 배경, 실시간 Anlas 견적, 고비용 경고, 서드파티 호환 API 엔드포인트 감지.
+- **독립 리소스 창**: 로컬 갤러리, 블록, Vibe, 정밀 참조를 별도 창으로 띄워 항상 위 고정·원클릭 호출·작업 공간 드래그 지원.
+- **통계**: 창작 캘린더, 모델별 출력, 작가 통계, Anlas 소비 차트에서 해당 날짜 작품으로 바로 이동.
+- **로컬 브리지 & 외부 Agent**: `studio-bridge`, 외부 MCP, Krita 연동을 제공해 초안 읽기/쓰기 및 Studio 도구·Skill 호출을 지원합니다(실제 생성은 Studio 내에서 실행).
+- **데스크톱 완성도**: 80%–150% 통합 UI 배율, Windows 로그인 시 자동 실행 및 구버전 폴더 마이그레이션, `F1` 단축키 커스터마이징, 5개 언어 UI 및 라이트/다크 테마.
 
-## 개인정보와 네트워크
+## 개인정보 및 네트워크
 
-- 계정 Token과 각 서비스의 API 키는 Windows 시스템 보안 저장소에 저장하며 이 PC에서만 사용합니다.
-- 네트워크는 다음 경우에만 사용합니다. NovelAI API 호출, 직접 설정한 번역 또는 Agent 모델 서비스 사용, 온라인 갤러리 탐색, 업데이트 확인, 직접 다운로드를 선택한 선택 구성요소(시맨틱 검색 모델, 업스케일 모델 등) 설치입니다.
-- 시맨틱 검색, 로컬 업스케일, 갤러리 정리는 모두 PC에서 처리합니다.
-- 자동 번역은 기본적으로 꺼져 있습니다. Danbooru 온라인 관련 태그에는 해당 태그만 보내며 전체 프롬프트는 보내지 않습니다.
+- 계정 Token, 비밀번호 및 LLM API 키는 OS 보안 저장소에 저장되며 로컬에서만 사용됩니다.
+- 네트워크 통신은 NovelAI(또는 설정한 호환 API) 호출, 사용자가 설정한 번역/Agent 모델 서비스, 온라인 갤러리·법전 도감 탐색, 업데이트 확인 및 사용자가 직접 시작한 선택형 구성 요소 다운로드 시에만 발생합니다.
+- 시맨틱 검색, 로컬 업스케일, 갤러리 정리는 모두 로컬에서 처리됩니다.
+- 자동 번역은 기본 꺼짐이며, 선택형 Danbooru 온라인 연관 태그는 해당 태그만 전송하고 전체 프롬프트는 전송하지 않습니다.
 
-더 궁금한 내용은 [자주 묻는 질문](docs/guide/ko/faq.md)을 참고합니다.
+자세한 내용은 [FAQ](docs/guide/ko/faq.md)를 참고하세요.
 
-## 사용 안내 목록
+## 가이드 목록
 
-| 안내 | 내용 |
+| 가이드 | 내용 |
 | --- | --- |
-| [빠른 시작](docs/guide/ko/quick-start.md) | 설치, 로그인, 첫 생성, 데이터 위치 |
-| [블록](docs/guide/ko/blocks.md) | 고정 / 순서 / 무작위, 잠금, 가중치 규칙, 활용 예 |
-| [화풍 유전](docs/guide/ko/style-explore.md) | 후보 뽑기, 진화 시작, 둘씩 비교, 블록으로 저장 |
-| [번역 블록](docs/guide/ko/translation.md) | 번역 모델 설정, 두 언어로 읽기, 전환과 복원 |
-| [태그 확장과 태그 백과](docs/guide/ko/tags-wiki.md) | 로컬 태그 검색, 관련 태그, 오프라인 백과 |
-| [로컬 시맨틱 검색](docs/guide/ko/rag.md) | 설치, 색인 만들기, 사용 위치 |
-| [NAI Agent](docs/guide/ko/nai-agent.md) | 모델 설정, 권한, 생성 승인, 스킬과 MCP |
-| [무한 캔버스와 비주얼 채널](docs/guide/ko/canvas.md) | 캔버스 조작, 원본 비교, 장식 테마 |
-| [갤러리](docs/guide/ko/gallery.md) | 로컬 갤러리 정리, 온라인 갤러리 탐색과 재사용 |
-| [이미지 도구](docs/guide/ko/image-tools.md) | 참조 이미지, 디렉터 도구, 인페인트, 업스케일 |
-| [자주 묻는 질문](docs/guide/ko/faq.md) | 설치 경고, 데이터 백업, 구버전 이전, 개인정보 |
+| [빠른 시작](docs/guide/ko/quick-start.md) | 설치, 로그인, 첫 생성, 프로스트 도크, 데이터 위치 |
+| [블록](docs/guide/ko/blocks.md) | 임시 블록, 고정/순서/랜덤, 잠금, 화풍 블록, 다중 미리보기 |
+| [화풍 유전](docs/guide/ko/style-explore.md) | 후보 추첨, 직접 선발, 유전자 고정/제외, 이전 세대 보충, 블록 저장 |
+| [프롬프트 번역](docs/guide/ko/translation.md) | 경량 번역, 자동 보완, 번역 블록, 용어집 오역 방지 |
+| [태그 확장과 태그 백과](docs/guide/ko/tags-wiki.md) | 자동완성, Ctrl 태그 확장, 삽화 미니 백과, 오프라인 백과 |
+| [로컬 시맨틱 검색](docs/guide/ko/rag.md) | EmbeddingGemma 2 원클릭 설치, 색인 구축, 유사 이미지 검색 |
+| [NAI Agent](docs/guide/ko/nai-agent.md) | 모델 설정, 권한과 가격 확인 카드, 프롬프트 세트, Skill·MCP |
+| [무한 캔버스와 비주얼 배경](docs/guide/ko/canvas.md) | 무한 캔버스, 프로스트 도크, 14 실시간 월드 & 5 ASCII 테마 |
+| [갤러리와 법전 도감](docs/guide/ko/gallery.md) | 로컬 갤러리 정리, 법전 도감 & Tag 릴레이, 온라인 갤러리 |
+| [이미지 도구](docs/guide/ko/image-tools.md) | Vibe·V5 정밀 참조, 디렉터 도구, 인페인트, 업스케일 |
+| [FAQ](docs/guide/ko/faq.md) | 미서명 실행 안내, 백업·마이그레이션, Anlas 계산, 개인정보 |
 
 <details>
 <summary><b>소스에서 빌드</b></summary>
 
-Windows 10/11 x64, Flutter 3.47.7(`tool/flutter-sdk.json` 참고), Visual Studio 2022의 “C++를 사용한 데스크톱 개발”, Git LFS, NuGet CLI가 필요합니다.
+Windows는 Windows 10/11 x64, Flutter 3.47.7(`tool/flutter-sdk.json` 참조), Visual Studio 2022 “C++를 사용한 데스크톱 개발”, Git LFS, NuGet CLI가 필요합니다. macOS 유니버설 빌드는 [DEVELOPMENT.md](DEVELOPMENT.md#macos-通用包)를 참고하세요.
 
 ```bash
 git clone https://github.com/z15087716457-stack/W.O.F_NAI_Launcher.git
@@ -201,15 +243,17 @@ flutter gen-l10n
 flutter build windows --release --no-tree-shake-icons
 ```
 
-설치형과 포터블 패키지는 `scripts/package_windows_release.ps1`로 만듭니다. 개발 규칙은 [DEVELOPMENT.md](DEVELOPMENT.md), 버전 기록은 [CHANGELOG.md](CHANGELOG.md)를 참고합니다.
+패키징은 Windows `scripts/package_windows_release.ps1`, macOS `scripts/build_macos.sh --release` 및 `scripts/package_macos_release.sh`를 사용합니다. 개발 규칙은 [DEVELOPMENT.md](DEVELOPMENT.md), 변경 기록은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
 
 </details>
 
-## 감사의 말과 라이선스
+## 감사의 글 및 라이선스
 
-- 이 프로젝트는 [Aaalice233/Aaalice_NAI_Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher)(MIT)에서 파생되었습니다. 원작자의 오픈 소스 작업에 감사드립니다. 이 포크는 원작자와 무관하며 문제는 이 저장소의 Issues에 제출해 주십시오.
-- 화풍 유전 알고리즘의 아이디어는 [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio)(GPL-3.0)를 참고했습니다. 독립적인 Dart 구현이며 소스 코드를 복사하지 않았습니다.
+- 본 프로젝트는 [Aaalice233/Aaalice_NAI_Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher)(MIT)에서 포크되었습니다. 원작자의 오픈소스 기여에 감사드립니다. 이 포크는 업스트림과 무관하며, 문제는 본 저장소의 Issues에 제보해 주세요.
+- macOS 지원, 갤러리 및 생성 개선 PR과 검증을 제공해 준 기여자 [Miint-Sunny](https://github.com/Miint-Sunny) 님께 감사드립니다.
+- 화풍 유전 알고리즘 아이디어는 [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio)(GPL-3.0)를 참고한 독립 Dart 구현이며 소스 코드를 복사하지 않았습니다.
+- 네이티브 법전 도감은 커뮤니티에서 관리하는 QuickTagCloud 법전 데이터를 활용합니다. 모든 정리자분들께 감사드립니다.
 - NAI Agent는 [Pi](https://github.com/earendil-works/pi)(MIT)를 기반으로 합니다.
-- 이 프로젝트는 [MIT License](LICENSE)로 공개됩니다. 포함된 데이터, 글꼴, 구성요소에는 각자의 라이선스가 적용됩니다. [서드파티 고지](THIRD_PARTY_NOTICES.md)를 참고합니다.
+- 본 프로젝트는 [MIT License](LICENSE)로 공개됩니다. 동봉된 데이터·글꼴·구성 요소의 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 확인하세요.
 
-README의 화면 이미지는 데모 데이터로 렌더링했습니다. 예시 프롬프트와 작가 이름은 모두 가상입니다.
+이 README의 UI 스크린샷은 격리된 샘플 데이터로 실제 프로덕션 위젯을 렌더링한 이미지입니다(내장 정적 배경 썸네일 합성 포함). 예시 프롬프트와 작가 이름은 모두 가상의 데이터입니다.
