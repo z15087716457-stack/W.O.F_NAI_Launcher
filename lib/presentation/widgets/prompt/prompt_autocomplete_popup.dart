@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utils/text_editing_projection.dart';
 
+import '../../../core/autocomplete/autocomplete_settings.dart';
 import '../../../core/autocomplete/completion_models.dart';
 import '../../../core/autocomplete/prompt_autocomplete_controller.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -128,7 +129,12 @@ class _PromptAutocompletePopupState
   /// 把弹层里的标签报给「自动翻译可见标签」：开关关着时它什么也不做，
   /// 开着才为词典里没有中文名的标签排队翻译（10-27 用户决定：不强制）。
   void _report(PromptAutocompleteState state) {
-    final next = state.visible ? state.visibleTags.toSet() : const <String>{};
+    final showTranslations = ref
+        .read(autocompleteSettingsProvider)
+        .showTranslations;
+    final next = state.visible && showTranslations
+        ? state.visibleTags.toSet()
+        : const <String>{};
     if (next.isEmpty && _observed.isEmpty) return;
     final t = _translation;
     for (final tag in _observed.difference(next)) {
@@ -205,7 +211,8 @@ class _PromptAutocompletePopupState
       ? '${(n / 1000).toStringAsFixed(1)}k'
       : '$n';
 
-  String? _zh(CompletionCandidate cand) {
+  String? _zh(CompletionCandidate cand, {required bool showTranslations}) {
+    if (!showTranslations) return null;
     final tr = _translation.nameFor(cand.canonicalTag) ?? cand.translation;
     return tr == null || tr.trim().isEmpty ? null : tr;
   }
@@ -314,7 +321,10 @@ class _PromptAutocompletePopupState
       ],
     );
 
-    final main = _CandidateList(
+      final showTranslations = ref.watch(
+        autocompleteSettingsProvider.select((s) => s.showTranslations),
+      );
+      final main = _CandidateList(
       key: const Key('prompt-autocomplete-list'),
       count: state.candidates.length,
       selected: state.selectedIndex,
@@ -324,13 +334,14 @@ class _PromptAutocompletePopupState
         state.selectedIndex,
         related,
         _readingRevision,
+        showTranslations,
       ),
       row: (context, i) {
         final cand = state.candidates[i];
         return _Row(
           key: Key('prompt-autocomplete-$i'),
           tag: TagNormalizer.toDisplay(cand.canonicalTag),
-          zh: _zh(cand),
+          zh: _zh(cand, showTranslations: showTranslations),
           count: cand.postCount > 0 ? _count(cand.postCount) : null,
           spelling: cand.matchKind == CompletionMatchKind.spelling,
           matchedAlias: cand.matchedAlias,
@@ -377,6 +388,7 @@ class _PromptAutocompletePopupState
                 state.relatedSelected,
                 state.relatedAdded,
                 _readingRevision,
+                showTranslations,
               ),
               row: (context, i) {
                 final cand = state.related[i];
@@ -384,7 +396,7 @@ class _PromptAutocompletePopupState
                 return _Row(
                   key: Key('prompt-autocomplete-related-$i'),
                   tag: TagNormalizer.toDisplay(cand.canonicalTag),
-                  zh: _zh(cand),
+                  zh: _zh(cand, showTranslations: showTranslations),
                   count: cand.postCount > 0 ? _count(cand.postCount) : null,
                   leading: SizedBox(
                     width: 12,

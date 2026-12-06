@@ -220,7 +220,6 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
   final _custom = <String>[];
   var _adding = false;
   var _customDraft = '';
-  var _count = 8;
   var _mode = ExploreEvolutionMode.balanced;
   late var _modeSel = widget.lineId != null ? _EvoMode.join : _EvoMode.create;
   late String? _joinLineId = widget.lineId;
@@ -258,7 +257,6 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
     ];
     final pendingCustom = _adding && _customDraft.trim().isNotEmpty ? 1 : 0;
     final parents = cands.length + _custom.length + pendingCustom;
-    final effectiveCount = _count.clamp(1, 32);
     final ok =
         targets.isNotEmpty && parents > 0 && (join || name.trim().isNotEmpty);
 
@@ -678,22 +676,6 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
           ),
           UiDialogFooter(
             children: [
-              Text(
-                l.explore_firstBatch,
-                style: UiText.sans(12, color: c.muted),
-              ),
-              ExploreStepper(
-                value: effectiveCount,
-                min: 1,
-                max: 32,
-                bordered: true,
-                keyPrefix: 'explore-evo-count',
-                onChanged: (v) => setState(() => _count = v),
-              ),
-              Text(
-                l.explore_genBatchUnit,
-                style: UiText.sans(12, color: c.faint),
-              ),
               const Spacer(),
               UiBtn(
                 key: const Key('explore-evo-create'),
@@ -710,8 +692,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                 size: UiBtnSize.large,
                 tone: UiBtnTone.evo,
                 onTap: ok
-                    ? () =>
-                          _confirm(join ? line.id : null, name, effectiveCount)
+                    ? () => _confirm(join ? line.id : null, name, 1)
                     : null,
                 children: [
                   UiGlyph(
@@ -720,7 +701,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     filled: true,
                     color: c.onEvo,
                   ),
-                  Text(l.explore_createGenerate(effectiveCount)),
+                  Text(l.explore_createGenerate(1)),
                 ],
               ),
             ],

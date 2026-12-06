@@ -9,6 +9,7 @@ import '../../models/danbooru/danbooru_user.dart';
 import '../../models/online_gallery/danbooru_post.dart';
 import '../../models/tag/danbooru_tag.dart';
 import '../../models/tag/tag_suggestion.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../services/danbooru_auth_service.dart';
 
@@ -49,7 +50,7 @@ class DanbooruApiService {
 
   Map<String, String> _getHeaders() => {
     'Accept': 'application/json',
-    'User-Agent': 'NAI-Launcher/1.0',
+    'User-Agent': ApiConstants.userAgent,
     if (_authHeader != null) 'Authorization': _authHeader!,
   };
 

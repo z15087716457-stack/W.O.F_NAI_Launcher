@@ -547,8 +547,8 @@ ui.ExploreGenerate styleExploreGenerate({
   required int cooldown,
   bool otherBusy = false,
 }) => ui.ExploreGenerate(
-  count: count,
-  maxCount: 100,
+  count: 1,
+  maxCount: 1,
   cost: cost,
   insufficient: balance != null && balance < cost,
   phase: capture.armed && capture.runId == activeRunId

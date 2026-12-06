@@ -317,6 +317,7 @@ class AutoTagTranslationController extends ChangeNotifier {
     }
     if (visible) {
       tags.add(canonical);
+      if (_reading == PromptTranslationLanguage.english) return;
       if (semantics != null && _referenceChecked.add(canonical)) {
         unawaited(_loadReference(canonical));
       }
@@ -337,7 +338,7 @@ class AutoTagTranslationController extends ChangeNotifier {
       final profile = await semantics?.find(tag);
       if (_disposed || epoch != _routeEpoch || profile == null) return;
       if (profile.complete) _semanticSettled.add(tag);
-      if (_reading.code == 'zh') {
+      if (_reading.isChinese) {
         if (profile.coreZh.isNotEmpty) {
           _names.putIfAbsent(tag, () => profile.coreZh);
         }
@@ -362,6 +363,10 @@ class AutoTagTranslationController extends ChangeNotifier {
     _visibleBySurface.putIfAbsent(surface, () => <String>{}).add(canonical);
     if (tagContext != null) _contexts[canonical] = tagContext;
     _wikiBySurface[surface] = canonical;
+    if (PromptTranslationLanguage.fromCode(_wikiReadingLanguage()) ==
+        PromptTranslationLanguage.english) {
+      return;
+    }
     if (_enabled && !_wikiBodies.containsKey(canonical)) {
       _enqueue(canonical, wiki: true);
     }
@@ -478,7 +483,7 @@ class AutoTagTranslationController extends ChangeNotifier {
       final route = _assistant.translateRouteFingerprint();
       if (!task.wiki &&
           !task.force &&
-          _reading.code == 'zh' &&
+          _reading.isChinese &&
           profile?.complete == true) {
         CachedVisibleTagTranslation? saved;
         if (route.isNotEmpty) {
@@ -583,7 +588,7 @@ class AutoTagTranslationController extends ChangeNotifier {
           ? null
           : cached?.nameZh ??
                 _names[task.tag] ??
-                (_reading.code == 'zh' && profile?.coreZh.isNotEmpty == true
+                (_reading.isChinese && profile?.coreZh.isNotEmpty == true
                     ? profile!.coreZh
                     : null);
       if (name != null) _names[task.tag] = name;

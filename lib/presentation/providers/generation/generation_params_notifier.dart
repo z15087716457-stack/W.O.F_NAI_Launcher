@@ -1635,7 +1635,8 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   /// 更新生成数量
   void updateNSamples(int nSamples) {
-    state = state.copyWith(nSamples: nSamples < 1 ? 1 : nSamples);
+    // 严格遵守单次人工点击 = 单次请求，不再允许重复请求循环。
+    state = state.copyWith(nSamples: 1);
   }
 
   // ==================== 高级参数 ====================

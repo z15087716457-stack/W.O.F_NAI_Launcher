@@ -203,21 +203,21 @@ void main() {
     assert(workspace.path.contains('nai-agent-image-actions-'));
     await workspace.delete(recursive: true);
   });
-  test('paid cloud actions use the current Full access setting', () async {
+  test('paid cloud actions always require explicit user confirmation even in bypass mode', () async {
     final preferences = container.read(naiAgentUiPreferencesProvider);
-    preferences.replace(const AgentSettings(permissionMode: 'bypass'));
-    final q = await quote('cloud_upscale');
-    expect(q['estimated_anlas'], greaterThan(0));
-    expect(q['authorization'], 'explicit_user_button_required');
     preferences.replace(
       const AgentSettings(permissionMode: 'bypass', skipPaidConfirmation: true),
     );
+    final q = await quote('cloud_upscale');
+    expect(q['estimated_anlas'], greaterThan(0));
+    expect(q['authorization'], 'explicit_user_button_required');
     final future = run({'action': 'run', 'quote_id': q['quote_id']});
+    final request = await waiting();
+    expect(api.calls, isEmpty);
+    container
+        .read(naiAgentImageApprovalsProvider)
+        .decide(request.id, run: true);
     await called();
-    expect(
-      container.read(naiAgentImageApprovalsProvider).forChat('chat'),
-      isEmpty,
-    );
     final result = await future;
     expect(result['ok'], true);
     expect(api.calls, hasLength(1));

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/autocomplete/completion_models.dart';
 import 'package:nai_launcher/core/tag_expansion/tag_semantics_repository.dart';
 import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/widgets/autocomplete/tag_category_visuals.dart';
 import 'package:nai_launcher/presentation/widgets/autocomplete/tag_meaning.dart';
@@ -123,4 +124,89 @@ void main() {
     expect(tester.getSize(find.byType(TagMeaning)), Size.zero);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('English locale uses offline Danbooru wiki excerpt, never Zh', (
+    tester,
+  ) async {
+    const enCandidate = CompletionCandidate(
+      canonicalTag: 'underwear',
+      category: TagCategory.general,
+      postCount: 100,
+      aliases: ['undergarment', 'lingerie'],
+      matchKind: CompletionMatchKind.englishExact,
+      sources: {CompletionSourceKind.base},
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tagMeaningProfileProvider.overrideWith(
+            (_, tag) async => meaningFixture(tag),
+          ),
+          tagWikiRepositoryProvider.overrideWithValue(
+            _FakeWikiRepo(
+              'Clothing worn directly under [[outerwear|outer clothes]].',
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SizedBox(width: 260, child: TagMeaning(candidate: enCandidate)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Clothing worn directly under outer clothes.'),
+      findsOneWidget,
+    );
+    expect(find.text('undergarment, lingerie'), findsOneWidget);
+    expect(find.textContaining('穿在衣服下面'), findsNothing);
+  });
+
+  testWidgets('Japanese locale falls back to English excerpt when untranslated', (
+    tester,
+  ) async {
+    final queue = _Queue();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          autoTagTranslationProvider.overrideWith((_) => queue),
+          tagMeaningProfileProvider.overrideWith(
+            (_, tag) async => meaningFixture(tag),
+          ),
+          tagWikiRepositoryProvider.overrideWithValue(
+            _FakeWikiRepo('English reference description.'),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('ja'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SizedBox(width: 260, child: TagMeaning(candidate: _candidate)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('English reference description.'), findsOneWidget);
+    expect(find.textContaining('穿在衣服下面'), findsNothing);
+
+    queue.definition = '衣服の下に着用する衣類。';
+    queue.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('衣服の下に着用する衣類。'), findsOneWidget);
+  });
+}
+
+class _FakeWikiRepo implements TagWikiRepository {
+  _FakeWikiRepo(this.body);
+  final String body;
+  @override
+  Future<TagWikiEntry?> find(String tag) async =>
+      TagWikiEntry(tag: tag, body: body, sourceUrl: 'https://example.test');
 }

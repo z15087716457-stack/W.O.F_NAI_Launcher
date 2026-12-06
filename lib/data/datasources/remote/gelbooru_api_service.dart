@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../models/online_gallery/danbooru_post.dart';
 import '../../models/online_gallery/gelbooru_credentials.dart';
 import '../../models/online_gallery/gelbooru_post_parser.dart';
@@ -104,9 +105,9 @@ class GelbooruApiService {
           'api_key': credentials.apiKey,
         },
         options: Options(
-          headers: const {
+          headers: {
             'Accept': 'application/json',
-            'User-Agent': 'NAI-Launcher/1.0',
+            'User-Agent': ApiConstants.userAgent,
           },
         ),
         cancelToken: cancelToken,

@@ -1324,5 +1324,32 @@ void main() {
       expect(controller.wikiFor('blue_eyes'), '缓存译文');
       expect(wikiCalls, 0);
     });
+
+    test('英文阅读语言跳过自动标签和 Wiki 翻译请求', () async {
+      final assistant = _Assistant();
+      var calls = 0;
+      _respond(assistant, (_) async {
+        calls++;
+        return const VisibleTagTranslationResult(
+          nameZh: 'blue eyes',
+          wikiZh: 'should not happen',
+        );
+      });
+      final cache = _Cache();
+      final controller = AutoTagTranslationController(
+        assistant: assistant,
+        wiki: _Wiki('A character with blue eyes.'),
+        cache: cache,
+        readingLanguage: () => 'en',
+      );
+      addTearDown(controller.dispose);
+      await controller.setEnabled(true);
+      controller.observe(surface: 'fixture', tag: 'blue_eyes', visible: true);
+      controller.requestWiki(surface: 'expansion', tag: 'blue_eyes');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(calls, 0);
+      expect(controller.activeRequests, 0);
+      expect(controller.activityFor('blue_eyes'), isNull);
+    });
   });
 }

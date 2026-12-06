@@ -38,7 +38,7 @@ class NaiAgentExploreBinding {
         readInput: (params) {
           final run = _quotedRun(params);
           final mode = params['mode'] ?? 'basic';
-          final count = switch (mode) {
+          final requestedCount = switch (mode) {
             'deep' => params['count'] as int,
             'retry' => run.pendingCandidates.length + run.failedCount,
             _ =>
@@ -46,12 +46,19 @@ class NaiAgentExploreBinding {
                   ? run.targetCount
                   : run.pendingCandidates.length,
           };
-          if (count < 1 || count > 999) {
+          if (requestedCount < 1) {
             throw const NaiAgentToolError(
               'invalid_count',
-              'Quote requires 1 to 999 candidates',
+              'Quote requires 1 candidate',
             );
           }
+          if (requestedCount > 1) {
+            throw const NaiAgentToolError(
+              'single_request_only',
+              'Automated multi-candidate generation is disabled; only 1 candidate per confirmation is allowed',
+            );
+          }
+          const count = 1;
           final input = base.readInput({
             'requests': count,
             'images_per_request': 1,

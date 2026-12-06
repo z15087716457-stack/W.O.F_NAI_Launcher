@@ -20,6 +20,7 @@ import '../../../core/autocomplete/autocomplete_providers.dart';
 import '../../../core/autocomplete/completion_models.dart';
 import '../../../core/tag_expansion/tag_expansion_providers.dart';
 import '../../../core/utils/localization_extension.dart';
+import '../../../core/utils/prompt_translation_language.dart';
 import '../../../core/utils/tag_normalizer.dart';
 import '../../../core/wiki/tag_wiki_repository.dart';
 import '../../../core/wiki/auto_tag_translation_controller.dart';
@@ -207,7 +208,13 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
         _scope = WikiScope(WikiScopeKind.all, null, context.l10n.wiki_allTags);
         _fontSize = prefs.getDouble('wiki_text_size') ?? 14;
         _wideArticle = prefs.getBool('wiki_wide_article') ?? false;
-        _readingMode = (prefs.getBool('wiki_show_translation') ?? true)
+        final defaultShowTranslation =
+            PromptTranslationLanguage.forLocale(
+              Localizations.localeOf(context),
+            ) !=
+            PromptTranslationLanguage.english;
+        _readingMode =
+            (prefs.getBool('wiki_show_translation') ?? defaultShowTranslation)
             ? (prefs.getBool('wiki_bilingual') ?? false)
                   ? WikiReadingMode.bilingual
                   : WikiReadingMode.translation

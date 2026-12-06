@@ -222,7 +222,7 @@ void main() {
     for (final skipPaid in [false, true]) {
       for (final paid in [false, true]) {
         test(
-          '$mode skipPaid=$skipPaid paid=$paid uses the full quoted total',
+          '$mode skipPaid=$skipPaid paid=$paid always requires explicit user confirmation',
           () async {
             container
                 .read(naiAgentUiPreferencesProvider)
@@ -238,29 +238,13 @@ void main() {
               'images_per_request': paid ? 2 : 1,
             });
             expect(q['estimated_anlas'], paid ? greaterThan(0) : 0);
-            final automatic = mode == 'bypass' && (!paid || skipPaid);
-            expect(
-              q['authorization'],
-              automatic
-                  ? 'full_access_policy'
-                  : 'explicit_user_button_required',
-            );
+            expect(q['authorization'], 'explicit_user_button_required');
             final future = execute(service, q);
             final broker = container.read(naiAgentGenerationApprovalsProvider);
-            if (automatic) {
-              await waitForAgentStart(native());
-              expect(broker.forChat('chat'), isEmpty);
-              native().finish();
-              expect(
-                (await future)['authorization']['source'],
-                'full_access_policy',
-              );
-            } else {
-              expect(broker.forChat('chat'), hasLength(1));
-              expect(native().requests, isEmpty);
-              decide(generate: false);
-              expect((await future)['status'], 'cancelled');
-            }
+            expect(broker.forChat('chat'), hasLength(1));
+            expect(native().requests, isEmpty);
+            decide(generate: false);
+            expect((await future)['status'], 'cancelled');
           },
         );
       }
@@ -268,11 +252,15 @@ void main() {
   }
 
   test(
-    'quote uses native batch billing and loaded balance without API refresh or draft mutation',
+    'quote uses native single-request billing and loaded balance without API refresh or draft mutation',
     () async {
       final service = tools(),
           before = container.read(generationParamsNotifierProvider);
-      final q = await quote(service, {'requests': 3, 'images_per_request': 2});
+      await expectLater(
+        quote(service, {'requests': 3, 'images_per_request': 2}),
+        throwsA(error('single_request_only')),
+      );
+      final q = await quote(service, {'requests': 1, 'images_per_request': 2});
       final expected = AnlasCalculator.calculateRequestCost(
         width: before.width,
         height: before.height,
@@ -281,13 +269,13 @@ void main() {
         subscriptionTier: 3,
         smea: before.effectiveSmea,
         smeaDyn: before.effectiveSmeaDyn,
-        batchCount: 3,
+        batchCount: 1,
         batchSize: 2,
       );
       expect(q['estimated_anlas'], expected);
-      expect(q['per_request_anlas'] * 3 + q['encoding_anlas'], expected);
+      expect(q['per_request_anlas'] + q['encoding_anlas'], expected);
       expect(q['balance_anlas'], 10000);
-      expect(q['samples'], 6);
+      expect(q['samples'], 2);
       expect(q['can_generate'], true);
       expect(container.exists(subscriptionNotifierProvider), false);
       expect(container.read(generationParamsNotifierProvider), before);
@@ -296,16 +284,16 @@ void main() {
   );
 
   test(
-    'human button starts frozen native counts after full backup and returns real images',
+    'human button starts frozen single-request count after full backup and returns real images',
     () async {
       final service = tools(),
           before = container.read(generationParamsNotifierProvider);
-      final q = await quote(service, {'requests': 2, 'images_per_request': 3});
+      final q = await quote(service, {'requests': 1, 'images_per_request': 3});
       final future = execute(service, q);
       expect(native().requests, isEmpty);
       decide();
       await waitForAgentStart(native());
-      expect(native().requests.single.nSamples, 2);
+      expect(native().requests.single.nSamples, 1);
       expect(native().sizes, [3]);
       native().finish();
       final result = await future;

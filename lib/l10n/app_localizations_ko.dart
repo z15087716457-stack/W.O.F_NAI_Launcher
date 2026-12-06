@@ -11739,9 +11739,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_noTarget => '유전 대상이 없습니다. 순차 또는 랜덤 블록에서 유전을 켜 주세요.';
 
   @override
-  String get explore_firstBatch => '첫 자손';
-
-  @override
   String get explore_createOnly => '만들기만';
 
   @override
@@ -11896,9 +11893,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_removedAtoms => '제거됨';
 
   @override
-  String get explore_genBatchUnit => '장';
-
-  @override
   String get gen_cancel => '취소';
 
   @override
@@ -11939,6 +11933,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gen_collapse => '접기';
+
+  @override
+  String get gen_releaseToCollapse => '놓으면 접기';
+
+  @override
+  String gen_switchModelTip(String model) {
+    return '모델 전환 ($model)';
+  }
 
   @override
   String get gen_copied => '복사됨';
@@ -12432,17 +12434,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gen_countTip => '요청 1회당 장수 (1–4)';
-
-  @override
-  String get gen_repeat => '반복';
-
-  @override
-  String get gen_repeatTip => '연속으로 보낼 요청 수';
-
-  @override
-  String gen_repeatTotal(Object times, Object total) {
-    return '$times회, 총 $total장 · 누른 채 좌우로 드래그하여 조절';
-  }
 
   @override
   String get gen_steps => '스텝';
@@ -19018,11 +19009,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '조정이 중단되었거나 실패했습니다. 다시 시도하기 전에 블록을 읽으세요.';
 
   @override
-  String gen_repeatDragTotal(int times, int total) {
-    return '$times회 · 총 $total장';
-  }
-
-  @override
   String get set_cvGroupBatches => '일괄 생성 결과를 그룹으로 표시';
 
   @override
@@ -19129,9 +19115,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gen_menuNew => '신규';
-
-  @override
-  String get gen_repeatDragHint => '숫자를 좌우로 드래그 · 더블클릭하여 입력';
 
   @override
   String get gen_groupBatchesOn => '배치별 묶음 · 클릭하면 한 장씩';

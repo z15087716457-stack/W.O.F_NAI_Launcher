@@ -140,7 +140,7 @@ void main() {
         final rec = GenRecorder();
         await pumpGen(
           t,
-          window: keepHistory ? 848 : 988,
+          window: keepHistory ? 848 : 948,
           data: GenFixture.view(layout: const GenLayout(leftWidth: 352)),
           actions: rec.actions,
           slots: GenSlots(
@@ -184,10 +184,16 @@ void main() {
         final line = previewPainter(t, key)!.position;
         await g.up();
         await t.pumpAndSettle();
-        final actual = find.byKey(
-          Key(keepHistory ? 'gen-history' : 'gen-history-strip'),
-        );
-        expect(t.getRect(actual).left, line);
+        if (keepHistory) {
+          expect(t.getRect(find.byKey(const Key('gen-history'))).left, line);
+        } else {
+          expect(find.byKey(const Key('gen-history')), findsNothing);
+          expect(find.byKey(const Key('gen-history-strip')), findsOneWidget);
+          expect(
+            t.getRect(find.byKey(const Key('gen-canvas-host'))).right,
+            line,
+          );
+        }
         expect(
           rec.calls.where((c) => c.startsWith('onLayoutChanged')),
           hasLength(1),
@@ -195,4 +201,44 @@ void main() {
       },
     );
   }
+
+  testWidgets('dragging left divider past threshold snaps and collapses preserving width', (
+    t,
+  ) async {
+    final rec = GenRecorder();
+    await pumpGen(
+      t,
+      data: GenFixture.view(layout: const GenLayout(leftWidth: 420)),
+      actions: rec.actions,
+      slots: GenSlots(editor: (_, __) => const SizedBox(height: 50)),
+    );
+    const key = 'gen-left-resize';
+    final g = await beginDividerDrag(t, key);
+    // 420 -> 120 (< 140 collapse threshold) snaps preview to left edge (4.0) with cue.
+    await g.moveBy(const Offset(-300, 0));
+    await t.pump();
+    expect(previewPainter(t, key)!.position, 4.0);
+    expect(find.byKey(const Key('drag-collapse-cue')), findsOneWidget);
+    // Moving right slightly inside hysteresis (+30 -> 150 < 140 + 28) stays collapsed.
+    await g.moveBy(const Offset(30, 0));
+    await t.pump();
+    expect(previewPainter(t, key)!.position, 4.0);
+    expect(find.byKey(const Key('drag-collapse-cue')), findsOneWidget);
+    // Moving past hysteresis (+30 -> 180 >= 168) exits collapse state.
+    await g.moveBy(const Offset(30, 0));
+    await t.pump();
+    expect(previewPainter(t, key)!.position, 352.0);
+    expect(find.byKey(const Key('drag-collapse-cue')), findsNothing);
+    // Drag back past threshold and release -> commits leftOpen: false, preserves leftWidth: 420.0.
+    await g.moveBy(const Offset(-60, 0));
+    await t.pump();
+    expect(previewPainter(t, key)!.position, 4.0);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(
+      rec.last('onLayoutChanged'),
+      allOf(contains('leftOpen: false'), contains('leftWidth: 420.0')),
+    );
+    expect(find.byKey(const Key('gen-left-strip')), findsOneWidget);
+  });
 }

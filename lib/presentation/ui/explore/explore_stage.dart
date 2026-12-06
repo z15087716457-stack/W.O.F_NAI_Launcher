@@ -1062,7 +1062,7 @@ class ExploreOnboarding extends StatelessWidget {
                   step(
                     2,
                     l.explore_step2,
-                    l.explore_step2Body(data.generate.count),
+                    l.explore_step2Body(1),
                     _ScaleDown(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

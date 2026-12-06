@@ -37,6 +37,11 @@ abstract final class GenGlyphs {
       'M10 20a6 6 0 100-12 6 6 0 000 12zM14.5 9.5L20 4M15 4h5v5';
   static const reveal = 'M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5L12 16l2.5-2.5';
   static const zip = 'M6 3h8l4 4v14H6zM11 7h2M11 10h2M11 13h2M11 16h2v2h-2z';
+  static const panelLeftOpen =
+      'M4 5h16v14H4zM9 5v14M13 9.5l2.5 2.5-2.5 2.5';
+  static const panelRightOpen =
+      'M4 5h16v14H4zM15 5v14M11 9.5L8.5 12l2.5 2.5';
+  static const lockOpen = 'M6 11h12v9H6zM9 11V8a3 3 0 015.4-1.8';
 }
 
 /// NAI 官方图标（`assets/icons/nai-icon-*.svg`），按 [color] 着色。

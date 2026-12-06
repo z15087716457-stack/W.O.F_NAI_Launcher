@@ -333,4 +333,15 @@ class AnlasCalculator {
     if (pixels <= 1536 * 1536) return 'Large';
     return 'Wallpaper';
   }
+
+  /// 对齐 NovelAI 官网单次请求最大张数（`n_samples`）上限：
+  /// - Small（≤ 640×640 = 409,600 px，含 512×768 / 768×512 / 640×640）：最多 6 张
+  /// - Normal / Large（≤ 1536×1536）：最多 4 张
+  /// - Wallpaper / 超大分辨率（> 1536×1536）：1 张
+  static int maxImagesPerRequest(int width, int height) {
+    final pixels = width * height;
+    if (pixels <= 640 * 640) return 6;
+    if (pixels <= 1536 * 1536) return 4;
+    return 1;
+  }
 }

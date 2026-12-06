@@ -4,18 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
-import '../../widgets/navigation/window_chrome_layout.dart';
 import '../../widgets/common/drag_preview_divider.dart';
 import '../channel/channel_contract.dart';
 import '../channel/channel_layer.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_dialog.dart';
-import '../kit/ui_glyph.dart';
 import '../kit/ui_menu.dart';
 import '../kit/ui_popover.dart';
-import '../kit/ui_text.dart';
 import 'gen_canvas.dart';
 import 'gen_character.dart';
+import 'gen_collapsed_dock.dart';
 import 'gen_contract.dart';
 import 'gen_generate.dart';
 import 'gen_header.dart';
@@ -274,6 +272,16 @@ UiPopoverAnchor genAbove(
   );
 }
 
+/// 贴在组件右侧（经整体矩形换算，适配 UI 缩放）。
+UiPopoverAnchor genBeside(
+  BuildContext context, {
+  double dx = 12,
+  double dy = 0,
+}) {
+  final r = genRectOf(context);
+  return UiPopoverAnchor(r.topRight + Offset(dx, dy));
+}
+
 /// 生图页的界面宿主：菜单、弹层、弹窗、参数抽屉都挂在这里，[child] 里的部件通过 [GenScope] 拿到。
 /// 画风探索页的编辑列也用它包 [GenEditorColumn]。
 class GenHost extends StatefulWidget {
@@ -427,8 +435,11 @@ class GenerationPage extends StatelessWidget {
   final GenSlots slots;
 
   static const minCanvas = 360.0;
-  static const strip = 40.0;
+  /// 折叠态改为悬浮迷你功能岛，不再占据侧边实体列宽。
+  static const strip = 0.0;
   static const dockWidth = 300.0;
+  static const leftCollapseThreshold = 140.0;
+  static const leftCollapseHysteresis = 28.0;
 
   @override
   Widget build(BuildContext context) => GenHost(
@@ -588,46 +599,20 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
             if (layout.leftOpen)
               SizedBox(
                 width: left,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Offstage(
-                      offstage: !leftOpen,
-                      child: ExcludeFocus(
-                        excluding: !leftOpen,
-                        child: OverflowBox(
-                          alignment: Alignment.topLeft,
-                          minWidth: leftOpen ? left : layout.leftWidth,
-                          maxWidth: leftOpen ? left : layout.leftWidth,
-                          child: GenLeftPanel(
-                            width: leftOpen ? left : layout.leftWidth,
-                          ),
-                        ),
+                child: Offstage(
+                  offstage: !leftOpen,
+                  child: ExcludeFocus(
+                    excluding: !leftOpen,
+                    child: OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: leftOpen ? left : layout.leftWidth,
+                      maxWidth: leftOpen ? left : layout.leftWidth,
+                      child: GenLeftPanel(
+                        width: leftOpen ? left : layout.leftWidth,
                       ),
                     ),
-                    if (!leftOpen && left > 0)
-                      _Strip(
-                        key: const Key('gen-left-strip'),
-                        glyph: GenGlyphs.editNote,
-                        label: context.l10n.gen_params,
-                        expandGlyph: UiGlyphs.chevronRight,
-                        onExpand: () => actions.onLayoutChanged(
-                          layout.copyWith(leftOpen: true),
-                        ),
-                        side: _StripSide.left,
-                      ),
-                  ],
+                  ),
                 ),
-              )
-            else if (left > 0)
-              _Strip(
-                key: const Key('gen-left-strip'),
-                glyph: GenGlyphs.editNote,
-                label: context.l10n.gen_params,
-                expandGlyph: UiGlyphs.chevronRight,
-                onExpand: () =>
-                    actions.onLayoutChanged(layout.copyWith(leftOpen: true)),
-                side: _StripSide.left,
               ),
             if (dock > 0)
               Container(
@@ -662,21 +647,35 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                 ),
               ),
             ),
-            if (historyOpen)
-              GenHistoryPanel(width: history)
-            else
-              _Strip(
-                key: const Key('gen-history-strip'),
-                glyph: GenGlyphs.history,
-                label: context.l10n.gen_history,
-                count: scope.data.history.total,
-                expandGlyph: UiGlyphs.chevronLeft,
-                onExpand: () =>
-                    actions.onLayoutChanged(layout.copyWith(historyOpen: true)),
-                side: _StripSide.right,
-              ),
+            if (historyOpen) GenHistoryPanel(width: history),
           ],
         ),
+        if (!leftOpen && canvasVisible)
+          Positioned(
+            left: left + dock + 10,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: GenLeftCollapsedDock(
+                key: const Key('gen-left-strip'),
+                onExpand: () =>
+                    actions.onLayoutChanged(layout.copyWith(leftOpen: true)),
+              ),
+            ),
+          ),
+        if (!historyOpen)
+          Positioned(
+            right: 10,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: GenHistoryCollapsedDock(
+                key: const Key('gen-history-strip'),
+                onExpand: () =>
+                    actions.onLayoutChanged(layout.copyWith(historyOpen: true)),
+              ),
+            ),
+          ),
         if (leftOpen)
           Positioned(
             left: left - 4,
@@ -693,11 +692,19 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                   layout.copyWith(leftWidth: v),
                   isLeft: true,
                 ),
+                collapseThreshold: GenerationPage.leftCollapseThreshold,
+                collapseHysteresis: GenerationPage.leftCollapseHysteresis,
+                collapsePosition: 4.0,
               ),
               onCancel: _leftPreview.cancel,
               onEnd: () {
+                final collapse = _leftPreview.willCollapse;
                 final v = _leftPreview.finish();
-                if (v != null) _commit(scope, layout.copyWith(leftWidth: v));
+                if (collapse) {
+                  _commit(scope, layout.copyWith(leftOpen: false));
+                } else if (v != null) {
+                  _commit(scope, layout.copyWith(leftWidth: v));
+                }
               },
             ),
           ),
@@ -730,6 +737,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
           key: const Key('gen-left-resize-preview'),
           controller: _leftPreview,
           color: context.ui.accent,
+          collapseLabel: context.l10n.gen_releaseToCollapse,
         ),
         DragPreviewDivider(
           key: const Key('gen-history-resize-preview'),
@@ -768,7 +776,6 @@ class GenEditorColumn extends StatelessWidget {
     this.afterPrompt,
     this.bottom,
     this.showCount = true,
-    this.collapsible = true,
   });
 
   /// 插在提示词模块下面（画风探索的“随机变量”）。
@@ -777,11 +784,8 @@ class GenEditorColumn extends StatelessWidget {
   /// 代替生成条（画风探索的“抽 N 张候选”）。
   final Widget? bottom;
 
-  /// 图像模块里显示张数 / 重复（画风探索把张数挪到了生成条）。
+  /// 图像模块里显示张数（画风探索用自己的单抽生成条）。
   final bool showCount;
-
-  /// 顶栏显示收起按钮。
-  final bool collapsible;
 
   @override
   Widget build(BuildContext context) {
@@ -790,7 +794,7 @@ class GenEditorColumn extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GenHeader(collapsible: collapsible),
+        const GenHeader(),
         Expanded(
           child: GenParamDrawerHost(
             child: ClipRect(
@@ -815,79 +819,6 @@ class GenEditorColumn extends StatelessWidget {
         const GenParamStrip(),
         bottom ?? const GenGenerateBar(),
       ],
-    );
-  }
-}
-
-enum _StripSide { left, right }
-
-/// 收起后的竖条：40 宽；展开钮 + 图标 + 竖排标题（+ 数量）。整条可点。
-class _Strip extends StatelessWidget {
-  const _Strip({
-    super.key,
-    required this.glyph,
-    required this.label,
-    required this.expandGlyph,
-    required this.onExpand,
-    required this.side,
-    this.count,
-  });
-
-  final String glyph;
-  final String label;
-  final String expandGlyph;
-  final VoidCallback onExpand;
-  final _StripSide side;
-  final int? count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final top =
-        side == _StripSide.right &&
-            GenScope.of(context, GenAspect.layout).slots.historyCaptionInset &&
-            WindowChromeScope.activeOf(context)
-        ? WindowChromeScope.heightOf(context)
-        : 0.0;
-    return GenPanelSurface(
-      width: GenerationPage.strip,
-      enabled:
-          GenScope.of(context, GenAspect.layout).slots.panelBackdrop != null,
-      border: side == _StripSide.left
-          ? Border(right: BorderSide(color: c.line))
-          : Border(left: BorderSide(color: c.line)),
-      padding: EdgeInsets.only(top: top + 6),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onExpand,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Column(
-            spacing: 10,
-            children: [
-              GenIb(
-                glyph: expandGlyph,
-                glyphSize: 14,
-                onTap: onExpand,
-                tooltip: context.l10n.gen_expand,
-              ),
-              UiGlyph(glyph, size: 16, color: c.muted),
-              RotatedBox(
-                quarterTurns: 1,
-                child: Text(
-                  label,
-                  style: UiText.sans(
-                    12.5,
-                    weight: FontWeight.w600,
-                    color: c.muted,
-                  ),
-                ),
-              ),
-              if (count != null && count! > 0) GenCount('$count'),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

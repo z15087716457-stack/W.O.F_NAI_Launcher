@@ -251,29 +251,38 @@ void main() {
       expect((await call('list'))['total'], 1);
     },
   );
-  test('free exploration shares Full access automatic confirmation', () async {
-    container
-        .read(naiAgentUiPreferencesProvider)
-        .replace(const AgentSettings(permissionMode: 'bypass'));
-    final id = await create(1), q = await quote(id);
-    expect(q['estimated_anlas'], 0);
-    expect(q['authorization'], 'full_access_policy');
-    final result = await call('run', {'id': id, 'quote_id': q['quote_id']});
-    expect(result['status'], 'generated');
-    expect(result['authorization']['source'], 'full_access_policy');
-    expect(generated, hasLength(1));
-    expect(
-      container.read(naiAgentGenerationApprovalsProvider).forChat('chat'),
-      isEmpty,
-    );
-  });
+  test(
+    'free exploration always requires explicit user confirmation even in bypass mode',
+    () async {
+      container
+          .read(naiAgentUiPreferencesProvider)
+          .replace(const AgentSettings(permissionMode: 'bypass'));
+      final id = await create(1), q = await quote(id);
+      expect(q['estimated_anlas'], 0);
+      expect(q['authorization'], 'explicit_user_button_required');
+      final future = call('run', {'id': id, 'quote_id': q['quote_id']});
+      final request = await approval();
+      expect(generated, isEmpty);
+      container
+          .read(naiAgentGenerationApprovalsProvider)
+          .decide(request.id, generate: true);
+      final result = await future;
+      expect(result['status'], 'generated');
+      expect(result['authorization']['source'], 'user_button');
+      expect(generated, hasLength(1));
+    },
+  );
 
   test(
-    'native candidate batch waits for real approval, persists pixels and rejects quote replay',
+    'native single candidate waits for real approval, persists pixels and rejects quote replay',
     () async {
-      final id = await create(3), q = await quote(await create(1));
+      await expectLater(
+        quote(await create(3)),
+        throwsA(error('single_request_only')),
+      );
+      final id = await create(1), q = await quote(await create(1));
       final actualQuote = await quote(id);
-      expect(actualQuote['requests'], 3);
+      expect(actualQuote['requests'], 1);
       expect(actualQuote['balance_anlas'], 10000);
       expect(generated, isEmpty);
       final future = call('run', {
@@ -288,9 +297,9 @@ void main() {
           .decide(request.id, generate: true);
       final result = await future;
       expect(result['status'], 'generated');
-      expect(result['done_count'], 3);
+      expect(result['done_count'], 1);
       expect(result['authorization']['source'], 'user_button');
-      expect(generated, hasLength(3));
+      expect(generated, hasLength(1));
       expect(generated.every((p) => p.nSamples == 1 && p.seed == -1), isTrue);
       final candidates = (await read(id))['run']['candidates'] as List;
       final image = await tools.execute('image_read', {
@@ -321,7 +330,7 @@ void main() {
     },
   );
   test('quote changes and user rejection cause no native generation', () async {
-    final id = await create(), q = await quote(id);
+    final id = await create(1), q = await quote(id);
     await container
         .read(exploreRunListNotifierProvider.notifier)
         .rename(id, 'Changed');
@@ -338,11 +347,11 @@ void main() {
     expect(generated, isEmpty);
   });
   test(
-    'Agent Stop cancels its admitted batch, retaining completed candidates',
+    'Agent Stop cancels its admitted run, retaining completed candidates',
     () async {
       final first = Completer<ExploreGenerationResult?>();
       generate = (_) => first.future;
-      final id = await create(3), q = await quote(await create(1));
+      final id = await create(1), q = await quote(await create(1));
       final owned = await quote(id), token = NaiAgentCancellation();
       final future = call('run', {
         'id': id,
@@ -404,7 +413,7 @@ void main() {
         unawaited(native.generate(params));
         return pending.future;
       };
-      final id = await create(2),
+      final id = await create(1),
           q = await quote(id),
           token = NaiAgentCancellation();
       final future = call('run', {'quote_id': q['quote_id']}, token);
@@ -442,58 +451,9 @@ void main() {
   );
 
   test(
-    'refreshes a low balance once before stopping the next candidate',
+    'a native balance rejection records failure for single-candidate exploration',
     () async {
-      final id = await create(2);
-      container.read(generationParamsNotifierProvider.notifier).updateSteps(35);
-      final subscription =
-          container.read(subscriptionNotifierProvider.notifier)
-              as _ExplorationSubscription;
-      generate = (_) async {
-        if (generated.length == 1) subscription.setBalance(0);
-        return ExploreGenerationResult(
-          imageBytes: pixels,
-          seed: 1,
-          elapsedMs: 1,
-          imageWidth: 6,
-          imageHeight: 4,
-        );
-      };
-      final result = await runApproved(id, await quote(id));
-      expect(generated, hasLength(2));
-      expect(result['done_count'], 2);
-      expect(subscription.refreshes, 1);
-    },
-  );
-
-  test(
-    'changed parameters between images stop before the next paid request',
-    () async {
-      final id = await create(3);
-      generate = (_) async {
-        final notifier = container.read(
-          generationParamsNotifierProvider.notifier,
-        );
-        notifier.updateSteps(30);
-        return ExploreGenerationResult(
-          imageBytes: pixels,
-          seed: 1,
-          elapsedMs: 1,
-          imageWidth: 6,
-          imageHeight: 4,
-        );
-      };
-      final result = await runApproved(id, await quote(id));
-      expect(generated, hasLength(1));
-      expect(result['done_count'], 1);
-      expect(result['status'], 'paused');
-    },
-  );
-
-  test(
-    'a native balance rejection pauses remaining exploration requests',
-    () async {
-      final id = await create(3);
+      final id = await create(1);
       generate = (_) async => throw const GenerationFailure(
         'API_ERROR_402|Insufficient balance',
         statusCode: 402,
@@ -501,14 +461,15 @@ void main() {
       final result = await runApproved(id, await quote(id));
       expect(generated, hasLength(1));
       expect(result['failed_count'], 1);
-      expect(result['status'], 'paused');
+      expect(result['done_count'], 0);
+      expect(result['status'], 'generated');
     },
   );
 
   test(
-    'retry quote prices only pending and failed candidates and keeps completed results',
+    'retry quote prices failed candidate and keeps completed results',
     () async {
-      final id = await create(3);
+      final id = await create(1);
       generate = (_) async => generated.length == 1
           ? null
           : ExploreGenerationResult(
@@ -520,13 +481,13 @@ void main() {
             );
       final first = await runApproved(id, await quote(id));
       expect(first['failed_count'], 1);
-      expect(first['done_count'], 2);
+      expect(first['done_count'], 0);
       final retry = await quote(id, {'mode': 'retry'});
       expect(retry['requests'], 1);
       final result = await runApproved(id, retry);
-      expect(result['done_count'], 3);
+      expect(result['done_count'], 1);
       expect(result['new_image_count'], 1);
-      expect(generated, hasLength(4));
+      expect(generated, hasLength(2));
     },
   );
   test(
@@ -570,16 +531,25 @@ void main() {
       final before = container
           .read(pillWorkspaceProvider(PillScopes.main))
           .document;
+      await expectLater(
+        quote(id, {
+          'mode': 'deep',
+          'count': 2,
+          'family_id': family.id,
+          'parent_set_id': family.activeParentSetId,
+        }),
+        throwsA(error('single_request_only')),
+      );
       final q = await quote(id, {
         'mode': 'deep',
-        'count': 2,
+        'count': 1,
         'family_id': family.id,
         'parent_set_id': family.activeParentSetId,
       });
-      expect(q['requests'], 2);
+      expect(q['requests'], 1);
       final result = await runApproved(id, q);
-      expect(result['done_count'], 2);
-      expect(result['new_image_count'], 2);
+      expect(result['done_count'], 1);
+      expect(result['new_image_count'], 1);
       final run = await container
           .read(styleExploreRunRepositoryProvider)
           .getRun(id);

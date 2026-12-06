@@ -1080,7 +1080,7 @@ void main() {
     await secondGeneration;
   });
 
-  test('429 concurrency limit must auto-retry until the slot frees', () async {
+  test('429 concurrency limit fails immediately without auto-retry', () async {
     final mockApiService = MockNAIImageGenerationApiService();
     final freshImage = _validImageBytes(width: 512, height: 768);
     var streamCall = 0;
@@ -1094,7 +1094,6 @@ void main() {
     when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
       streamCall += 1;
       if (streamCall == 1) {
-        // 模拟孤儿任务仍占用 NAI 并发额度
         return Stream.value(
           ImageStreamChunk.error(
             'API_ERROR_429|A previous request is still being processed',
@@ -1123,67 +1122,13 @@ void main() {
     await notifier.generate(params);
 
     final state = container.read(imageGenerationNotifierProvider);
-    expect(streamCall, 2);
-    expect(state.status, GenerationStatus.completed);
-    expect(state.currentImages, hasLength(1));
-    expect(state.currentImages.single.bytes, orderedEquals(freshImage));
-  });
-
-  test('cancel during 429 wait must stop retrying', () async {
-    final mockApiService = MockNAIImageGenerationApiService();
-    var streamCall = 0;
-
-    when(
-      () => mockApiService.generateImage(
-        any(),
-        onProgress: any(named: 'onProgress'),
-      ),
-    ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
-    when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
-      streamCall += 1;
-      return Stream.value(
-        ImageStreamChunk.failed(
-          const GenerationFailure(
-            'API_ERROR_429|A previous request is still being processed',
-            statusCode: 429,
-            retryAfter: Duration(seconds: 30),
-          ),
-        ),
-      );
-    });
-    when(() => mockApiService.cancelGeneration()).thenReturn(null);
-
-    final container = ProviderContainer(
-      overrides: [
-        naiImageGenerationApiServiceProvider.overrideWithValue(mockApiService),
-      ],
-    );
-    addTearDown(container.dispose);
-    await container
-        .read(notificationSettingsNotifierProvider.notifier)
-        .setSoundEnabled(false);
-
-    final notifier = container.read(imageGenerationNotifierProvider.notifier);
-    final params = container
-        .read(generationParamsNotifierProvider)
-        .copyWith(prompt: '1girl', nSamples: 1);
-
-    final generation = notifier.generate(params);
-    await _pumpUntil(() => streamCall >= 1);
-
-    // 此刻位于 429 等待期内，取消必须终止自动重试
-    notifier.cancel();
-    await generation.timeout(const Duration(seconds: 1));
-
-    expect(
-      container.read(imageGenerationNotifierProvider).status,
-      GenerationStatus.cancelled,
-    );
     expect(streamCall, 1);
+    expect(state.status, GenerationStatus.error);
+    expect(state.currentImages, isEmpty);
   });
 
   for (final failureStatus in [401, 402, 403]) {
-    test('HTTP $failureStatus never resends the refused batch', () async {
+    test('HTTP $failureStatus never resends the refused request', () async {
       final api = MockNAIImageGenerationApiService();
       final image = _validImageBytes(width: 16, height: 16);
       var calls = 0;
@@ -1208,25 +1153,22 @@ void main() {
 
       final state = container.read(imageGenerationNotifierProvider);
       expect(state.status, GenerationStatus.error);
-      expect(calls, failureStatus == 403 ? 2 : 1);
-      expect(state.currentImages, hasLength(failureStatus == 403 ? 1 : 0));
+      expect(calls, 1);
+      expect(state.currentImages, isEmpty);
     });
   }
 
   test(
-    'later success preserves the exact failed requests for manual retry',
+    'failed single request preserves its exact seed for manual retry',
     () async {
       final api = MockNAIImageGenerationApiService();
       final image = _validImageBytes(width: 16, height: 16);
       final attempted = <ImageParams>[];
-      final failedSeeds = <int?>{};
       var manualRetry = false;
       when(() => api.generateImageStream(any())).thenAnswer((call) {
         final params = call.positionalArguments.first as ImageParams;
         attempted.add(params);
-        if (!manualRetry &&
-            (failedSeeds.contains(params.seed) || failedSeeds.length < 2)) {
-          failedSeeds.add(params.seed);
+        if (!manualRetry) {
           return Stream.value(
             ImageStreamChunk.failed(
               const GenerationFailure('Service unavailable', statusCode: 503),
@@ -1242,17 +1184,19 @@ void main() {
       );
       addTearDown(container.dispose);
       final notifier = container.read(imageGenerationNotifierProvider.notifier);
-      await notifier.generate(const ImageParams(prompt: 'test', nSamples: 3));
+      await notifier.generate(const ImageParams(prompt: 'test', nSamples: 1));
       expect(
-        container.read(imageGenerationNotifierProvider).currentImages,
-        hasLength(1),
+        container.read(imageGenerationNotifierProvider).status,
+        GenerationStatus.error,
       );
+      final failedSeed = attempted.first.seed;
       final request = notifier.lastRequest;
-      expect(request?.params.nSamples, 2);
+      expect(request, isNotNull);
+      expect(request!.params.seed, failedSeed);
       manualRetry = true;
       attempted.clear();
-      await notifier.retry(request!);
-      expect(attempted.map((p) => p.seed), orderedEquals(failedSeeds));
+      await notifier.retry(request);
+      expect(attempted.map((p) => p.seed), [failedSeed]);
       expect(
         container.read(imageGenerationNotifierProvider).status,
         GenerationStatus.completed,
@@ -1262,7 +1206,7 @@ void main() {
   );
 
   test(
-    'retains partial batch in its original slots and retries only unsent batches',
+    'retains partial multi-sample result in its original slot without auto-resending',
     () async {
       final api = MockNAIImageGenerationApiService();
       final image = _validImageBytes(width: 16, height: 16);
@@ -1283,7 +1227,7 @@ void main() {
       final notifier = container.read(imageGenerationNotifierProvider.notifier);
       final events = <GenerationBatchEvent>[];
       await notifier.generate(
-        const ImageParams(prompt: '1girl', nSamples: 3),
+        const ImageParams(prompt: '1girl', nSamples: 1),
         imagesPerRequestOverride: 2,
         onBatchEvent: events.add,
       );
@@ -1293,8 +1237,6 @@ void main() {
       expect(state.currentImages.single.batchIndex, 1);
       expect(state.history.single.bytes, orderedEquals(image));
       expect(state.displayImages.single.bytes, orderedEquals(image));
-      expect(notifier.lastRequest?.params.nSamples, 2);
-      expect(notifier.lastRequest?.count, 2);
       expect(
         events.where((e) => e.kind == GenerationBatchEventKind.start),
         hasLength(1),
@@ -1302,9 +1244,8 @@ void main() {
       final completions = events.where(
         (e) => e.kind == GenerationBatchEventKind.complete,
       );
-      expect(completions.map((e) => e.slotStart), [1, 3, 5]);
+      expect(completions.map((e) => e.slotStart), [1]);
       expect(completions.first.images.single.batchIndex, 1);
-      expect(completions.skip(1).every((e) => e.images.isEmpty), isTrue);
       verify(() => api.generateImageStream(any())).called(1);
     },
   );

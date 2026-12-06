@@ -147,16 +147,16 @@ class CooccurrenceSettings extends _$CooccurrenceSettings {
   }
 }
 
-/// 每次请求生成图片数量设置 Notifier（1-4张）
+/// 每次请求生成图片数量设置 Notifier（1-6张，受当前分辨率上限约束）
 @Riverpod(keepAlive: true)
 class ImagesPerRequest extends _$ImagesPerRequest {
   LocalStorageService get _storage => ref.read(localStorageServiceProvider);
 
   @override
-  int build() => _storage.getImagesPerRequest();
+  int build() => _storage.getImagesPerRequest().clamp(1, 6);
 
   void set(int value) {
-    state = value.clamp(1, 4);
+    state = value.clamp(1, 6);
     _storage.setImagesPerRequest(state);
   }
 }

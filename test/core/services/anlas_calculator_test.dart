@@ -7,6 +7,17 @@ import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 
 void main() {
+  test('maxImagesPerRequest follows NovelAI pixel thresholds', () {
+    expect(AnlasCalculator.maxImagesPerRequest(512, 768), 6);
+    expect(AnlasCalculator.maxImagesPerRequest(640, 640), 6);
+    expect(AnlasCalculator.maxImagesPerRequest(832, 1216), 4);
+    expect(AnlasCalculator.maxImagesPerRequest(1024, 1536), 4);
+    expect(AnlasCalculator.maxImagesPerRequest(1536, 1536), 4);
+    expect(AnlasCalculator.maxImagesPerRequest(1088, 1920), 4);
+    expect(AnlasCalculator.maxImagesPerRequest(1600, 1600), 1);
+    expect(AnlasCalculator.maxImagesPerRequest(2048, 1536), 1);
+  });
+
   test('V5 retained Vibes and infill carry no Vibe charges', () {
     for (final model in [
       'nai-diffusion-5-full',

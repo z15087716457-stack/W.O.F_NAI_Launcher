@@ -435,7 +435,7 @@ void main() {
         width: 832,
         height: 1216,
         steps: 28,
-        batchCount: 2,
+        batchCount: 1,
         batchSize: 1,
         model: paramsNotifier.state.model,
         smea: paramsNotifier.state.effectiveSmea,
@@ -472,7 +472,7 @@ void main() {
         ),
       );
 
-      expect(container.read(estimatedCostProvider), baseCost + 12);
+      expect(container.read(estimatedCostProvider), baseCost + 4);
     });
 
     test(
@@ -480,7 +480,7 @@ void main() {
       () {
         final params = ImageParams(
           model: 'nai-diffusion-5-full',
-          nSamples: 3,
+          nSamples: 1,
           preciseReferences: [
             PreciseReference(image: Uint8List(1), type: PreciseRefType.outfit),
           ],
@@ -488,7 +488,7 @@ void main() {
         const workflow = ImageWorkflowState();
         const opus = UserSubscription(tier: 3, active: true);
         for (final (model, action, surcharge) in [
-          ('nai-diffusion-5-full', ImageGenerationAction.generate, 30),
+          ('nai-diffusion-5-full', ImageGenerationAction.generate, 10),
           ('nai-diffusion-5-full', ImageGenerationAction.infill, 0),
           ('nai-diffusion-4-5-full', ImageGenerationAction.generate, 0),
         ]) {

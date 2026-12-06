@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/app_version.dart';
 
 void main() {
@@ -81,4 +82,13 @@ void main() {
       expect(AppVersion.fullVersion, '1.0.0-beta3.1+3');
     },
   );
+
+  test('transparent User-Agent tracks runtime version', () async {
+    await version('2.7.0', '168');
+    expect(
+      AppVersion.userAgent,
+      'WOF-NAI-Studio/2.7.0 (+https://github.com/z15087716457-stack/W.O.F_NAI_Launcher)',
+    );
+    expect(ApiConstants.defaultHeaders['User-Agent'], AppVersion.userAgent);
+  });
 }

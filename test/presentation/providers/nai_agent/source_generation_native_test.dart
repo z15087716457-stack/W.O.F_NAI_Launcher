@@ -187,7 +187,7 @@ void main() {
     );
   }
 
-  test('source generation shares the paid Full access policy', () async {
+  test('source generation always requires explicit user confirmation even in bypass mode', () async {
     container
         .read(naiAgentUiPreferencesProvider)
         .replace(
@@ -198,17 +198,10 @@ void main() {
         );
     final q = await quote({'operation': 'variations'}, metadata: true);
     expect(q['estimated_anlas'], greaterThan(0));
-    expect(q['authorization'], 'full_access_policy');
-    final result = await service.execute('image_generate', {
-      'action': 'run',
-      'quote_id': q['quote_id'],
-    }, NaiAgentCancellation());
-    expect(result['details']['status'], 'completed');
+    expect(q['authorization'], 'explicit_user_button_required');
+    final result = await run(q);
+    expect(result['status'], 'completed');
     expect(requests, hasLength(1));
-    expect(
-      container.read(naiAgentGenerationApprovalsProvider).forChat('chat'),
-      isEmpty,
-    );
   });
 
   test(

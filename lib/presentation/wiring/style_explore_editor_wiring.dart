@@ -37,7 +37,6 @@ class StyleExploreEditorWiring extends StatelessWidget {
         child: GenEditorColumn(
           afterPrompt: parts.randomVariables,
           showCount: false,
-          collapsible: false,
           bottom: GenerationControls(
             controller: controller,
             compact: true,

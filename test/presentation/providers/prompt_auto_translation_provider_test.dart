@@ -19,6 +19,7 @@ import 'package:nai_launcher/presentation/prompt_assistant/models/prompt_assista
 import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
 import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:nai_launcher/presentation/providers/locale_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_auto_translation_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
@@ -529,6 +530,14 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('skips automatic translation when target language resolves to English', (t) async {
+    await enable();
+    await container.read(localeNotifierProvider.notifier).setLocale('en');
+    edit('soft lighting, blue eyes');
+    await t.pump(const Duration(seconds: 2));
+    expect(requests, isEmpty);
+  });
 }
 
 List<String> _sources(Map<String, dynamic> request) => [

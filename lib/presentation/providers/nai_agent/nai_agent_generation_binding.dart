@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/block_tools.dart';
 import '../../../core/utils/alias_parser.dart';
@@ -56,11 +57,23 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
 }) {
   NaiAgentGenerationInput read(Map<String, dynamic> params) {
     final current = ref.read(generationParamsNotifierProvider);
-    final requests = params['requests'] as int? ?? current.nSamples;
+    final requestedRuns = params['requests'] as int?;
+    if (requestedRuns != null && requestedRuns > 1) {
+      throw const NaiAgentToolError(
+        'single_request_only',
+        'Only a single generation request per user confirmation is allowed',
+      );
+    }
+    const requests = 1;
+    final maxSize = AnlasCalculator.maxImagesPerRequest(
+      current.width,
+      current.height,
+    );
     final size =
-        params['images_per_request'] as int? ??
-        ref.read(imagesPerRequestProvider) ??
-        1;
+        (params['images_per_request'] as int? ??
+                ref.read(imagesPerRequestProvider) ??
+                1)
+            .clamp(1, maxSize);
     final raw = current.copyWith(nSamples: requests);
     validateBridgePatch({
       'model': raw.model,

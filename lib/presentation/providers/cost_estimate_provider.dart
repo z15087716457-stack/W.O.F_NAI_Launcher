@@ -107,18 +107,25 @@ int generationRequestCost(
     );
   }
 
-  final batchCount = batchCountOverride ?? params.nSamples;
+  final batchCount = batchCountOverride ?? 1;
   if (batchCount <= 0 || batchSize <= 0) {
     return 0;
   }
 
   final requestInput = _resolveGenerationCostInput(params, workflow);
+  final effectiveBatchSize = batchSize.clamp(
+    1,
+    AnlasCalculator.maxImagesPerRequest(
+      requestInput.width,
+      requestInput.height,
+    ),
+  );
   return AnlasCalculator.calculateRequestCost(
     width: requestInput.width,
     height: requestInput.height,
     steps: params.steps,
     batchCount: batchCount,
-    batchSize: batchSize,
+    batchSize: effectiveBatchSize,
     smea: params.effectiveSmea,
     smeaDyn: params.effectiveSmeaDyn,
     model: params.withCompatiblePreciseReferenceModel.model,

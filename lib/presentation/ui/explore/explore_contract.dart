@@ -501,12 +501,12 @@ enum ExploreGeneratePhase {
   cooldown,
 }
 
-/// 底部生成条。张数就是生图页的 `nSamples`（逐张生成，每张重新抽）。
+/// 底部生成条：单次点击抽 1 张候选（不再支持一键连抽）。
 @immutable
 class ExploreGenerate {
   const ExploreGenerate({
-    this.count = 10,
-    this.maxCount = 100,
+    this.count = 1,
+    this.maxCount = 1,
     this.cost = 0,
     this.insufficient = false,
     this.phase = ExploreGeneratePhase.ready,

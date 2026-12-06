@@ -11709,9 +11709,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_noTarget => '遺伝対象がありません。順番またはランダムブロックで遺伝を有効にしてください。';
 
   @override
-  String get explore_firstBatch => '最初の子';
-
-  @override
   String get explore_createOnly => '作成のみ';
 
   @override
@@ -11864,9 +11861,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_removedAtoms => '除外';
 
   @override
-  String get explore_genBatchUnit => '枚';
-
-  @override
   String get gen_cancel => 'キャンセル';
 
   @override
@@ -11907,6 +11901,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gen_collapse => '折りたたむ';
+
+  @override
+  String get gen_releaseToCollapse => '離すと折りたたむ';
+
+  @override
+  String gen_switchModelTip(String model) {
+    return 'モデル切替（$model）';
+  }
 
   @override
   String get gen_copied => 'コピーしました';
@@ -12400,17 +12402,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gen_countTip => '1 回のリクエストの枚数（1–4）';
-
-  @override
-  String get gen_repeat => '繰り返し';
-
-  @override
-  String get gen_repeatTip => '連続で送るリクエスト数';
-
-  @override
-  String gen_repeatTotal(Object times, Object total) {
-    return '$times 回、計 $total 枚 · 押したまま左右にドラッグして調整';
-  }
 
   @override
   String get gen_steps => 'ステップ';
@@ -18949,11 +18940,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '調整が中断または失敗しました。再試行前にブロックを読み直してください。';
 
   @override
-  String gen_repeatDragTotal(int times, int total) {
-    return '$times 回 · 計 $total 枚';
-  }
-
-  @override
   String get set_cvGroupBatches => '一括生成の結果をグループ化';
 
   @override
@@ -19060,9 +19046,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gen_menuNew => '新';
-
-  @override
-  String get gen_repeatDragHint => '数字を左右にドラッグ · ダブルクリックで入力';
 
   @override
   String get gen_groupBatchesOn => 'バッチごとに表示中 · クリックで1枚ずつ';

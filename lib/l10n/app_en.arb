@@ -6733,7 +6733,6 @@
   "explore_targetBefore": "Genetic targets:",
   "explore_targetAfter": "combine their draws into the parent prompt",
   "explore_noTarget": "No genetic targets yet. Enable genetics on a sequential or random block.",
-  "explore_firstBatch": "First batch",
   "explore_createOnly": "Create only",
   "explore_joinOnly": "Add only",
   "explore_createGenerate": "Create & generate {count}",
@@ -6831,7 +6830,6 @@
     }
   },
   "explore_removedAtoms": "Removed",
-  "explore_genBatchUnit": "images",
   "gen_cancel": "Cancel",
   "gen_close": "Close",
   "gen_done": "Done",
@@ -6846,6 +6844,15 @@
   "gen_removeConfirm": "Remove",
   "gen_expand": "Expand",
   "gen_collapse": "Collapse",
+  "gen_releaseToCollapse": "Release to collapse",
+  "gen_switchModelTip": "Switch model ({model})",
+  "@gen_switchModelTip": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "gen_copied": "Copied",
   "gen_random": "Random",
   "gen_auto": "Auto",
@@ -7070,15 +7077,6 @@
   "gen_swapSize": "Swap width and height",
   "gen_count": "Images",
   "gen_countTip": "Images per request (1–4)",
-  "gen_repeat": "Repeat",
-  "gen_repeatTip": "How many requests to send in a row",
-  "gen_repeatTotal": "{times} requests, {total} images · Hold and drag horizontally to adjust",
-  "@gen_repeatTotal": {
-    "placeholders": {
-      "times": {},
-      "total": {}
-    }
-  },
   "gen_steps": "Steps",
   "gen_guidance": "Guidance",
   "gen_guidanceTip": "Higher follows the prompt more closely; too high looks harsh (default 5)",
@@ -10658,17 +10656,6 @@
   "gen_translateAdjustHint": "Describe how to adjust blocks…",
   "gen_translateAdjustStartFailed": "Could not start adjustment. Check the model and Agent runtime.",
   "gen_translateAdjustRunFailed": "Adjustment stopped or failed. Read current blocks before retrying.",
-  "gen_repeatDragTotal": "{times} requests · {total} images",
-  "@gen_repeatDragTotal": {
-    "placeholders": {
-      "times": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "set_cvGroupBatches": "Group batch results",
   "set_cvGroupBatchesSub": "Applies to both the simple viewer and infinite canvas. Turn off to show images individually and select each image from its history thumbnail.",
   "gen_groupBatches": "Group",
@@ -10755,7 +10742,6 @@
   "blocks_tempSaveConfirm": "Save",
   "blocks_tempShowOriginal": "Show original in library",
   "gen_menuNew": "New",
-  "gen_repeatDragHint": "Drag the number left/right · double-click to type",
   "gen_groupBatchesOn": "Grouped by batch · click to show one at a time",
   "gen_groupBatchesOff": "One image at a time · click to group by batch",
   "blocks_presetCustom": "Custom",

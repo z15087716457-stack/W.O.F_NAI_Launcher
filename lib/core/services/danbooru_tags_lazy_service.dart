@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/cache/data_source_cache_meta.dart';
 import '../../data/models/tag/local_tag.dart';
+import '../constants/api_constants.dart';
 import '../constants/storage_keys.dart';
 import '../database/datasources/danbooru_tag_data_source.dart';
 import '../database/services/service_providers.dart';
@@ -800,7 +801,7 @@ class DanbooruTagsLazyService implements LazyDataSourceService<LocalTag> {
           sendTimeout: const Duration(seconds: 10),
           headers: {
             'Accept': 'application/json',
-            'User-Agent': 'NAI-Launcher/1.0',
+            'User-Agent': ApiConstants.userAgent,
           },
         ),
       );
@@ -961,7 +962,7 @@ class DanbooruTagsLazyService implements LazyDataSourceService<LocalTag> {
             sendTimeout: const Duration(seconds: 10),
             headers: {
               'Accept': 'application/json',
-              'User-Agent': 'NAI-Launcher/1.0',
+              'User-Agent': ApiConstants.userAgent,
             },
           ),
         );

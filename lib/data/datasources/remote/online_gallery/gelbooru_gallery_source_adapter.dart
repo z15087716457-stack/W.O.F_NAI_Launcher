@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/cache/danbooru_image_cache_manager.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
 import '../../../models/online_gallery/gelbooru_credentials.dart';
@@ -121,7 +122,7 @@ class GelbooruGallerySourceAdapter implements GallerySourceAdapter {
             ...onlineGalleryImageHeadersForUrl(GelbooruApiService.endpoint),
             'Accept':
                 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'User-Agent': 'Mozilla/5.0 NAI-Launcher/1.0',
+            'User-Agent': ApiConstants.userAgent,
           },
           responseType: ResponseType.plain,
         ),

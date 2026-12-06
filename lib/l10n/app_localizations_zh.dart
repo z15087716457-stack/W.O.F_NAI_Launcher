@@ -11542,9 +11542,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_noTarget => '还没有遗传目标。请在顺序或随机块上开启遗传。';
 
   @override
-  String get explore_firstBatch => '第一批子代';
-
-  @override
   String get explore_createOnly => '只创建';
 
   @override
@@ -11697,9 +11694,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_removedAtoms => '已移除';
 
   @override
-  String get explore_genBatchUnit => '张';
-
-  @override
   String get gen_cancel => '取消';
 
   @override
@@ -11740,6 +11734,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gen_collapse => '收起';
+
+  @override
+  String get gen_releaseToCollapse => '松手折叠';
+
+  @override
+  String gen_switchModelTip(String model) {
+    return '切换模型（$model）';
+  }
 
   @override
   String get gen_copied => '已复制';
@@ -12231,17 +12233,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gen_countTip => '一次请求出几张（1–4）';
-
-  @override
-  String get gen_repeat => '重复';
-
-  @override
-  String get gen_repeatTip => '连续发几次请求';
-
-  @override
-  String gen_repeatTotal(Object times, Object total) {
-    return '重复 $times 次，共 $total 张 · 按住左右拖动调节';
-  }
 
   @override
   String get gen_steps => '步数';
@@ -18732,11 +18723,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gen_translateAdjustRunFailed => '调整已中止或失败，重试前请重新读取当前块。';
 
   @override
-  String gen_repeatDragTotal(int times, int total) {
-    return '$times 次 · 共 $total 张';
-  }
-
-  @override
   String get set_cvGroupBatches => '批量结果按批次分组';
 
   @override
@@ -18842,9 +18828,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gen_menuNew => '新';
-
-  @override
-  String get gen_repeatDragHint => '按住数字左右拖动调节 · 双击直接输入';
 
   @override
   String get gen_groupBatchesOn => '按批次分组 · 点击改为逐张显示';
@@ -31579,9 +31562,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_noTarget => '還沒有遺傳目標。請在順序或隨機塊上開啟遺傳。';
 
   @override
-  String get explore_firstBatch => '第一批子代';
-
-  @override
   String get explore_createOnly => '只建立';
 
   @override
@@ -31734,9 +31714,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_removedAtoms => '已移除';
 
   @override
-  String get explore_genBatchUnit => '張';
-
-  @override
   String get gen_cancel => '取消';
 
   @override
@@ -31777,6 +31754,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gen_collapse => '收起';
+
+  @override
+  String get gen_releaseToCollapse => '鬆手摺疊';
+
+  @override
+  String gen_switchModelTip(String model) {
+    return '切換模型（$model）';
+  }
 
   @override
   String get gen_copied => '已複製';
@@ -32268,17 +32253,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gen_countTip => '一次請求出幾張（1–4）';
-
-  @override
-  String get gen_repeat => '重複';
-
-  @override
-  String get gen_repeatTip => '連續發幾次請求';
-
-  @override
-  String gen_repeatTotal(Object times, Object total) {
-    return '重複 $times 次，共 $total 張 · 按住左右拖動調節';
-  }
 
   @override
   String get gen_steps => '步數';
@@ -38769,11 +38743,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gen_translateAdjustRunFailed => '調整已中止或失敗，重試前請重新讀取當前塊。';
 
   @override
-  String gen_repeatDragTotal(int times, int total) {
-    return '$times 次 · 共 $total 張';
-  }
-
-  @override
   String get set_cvGroupBatches => '批次結果按批次分組';
 
   @override
@@ -38879,9 +38848,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gen_menuNew => '新';
-
-  @override
-  String get gen_repeatDragHint => '按住數字左右拖動調節 · 雙擊直接輸入';
 
   @override
   String get gen_groupBatchesOn => '按批次分組 · 點選改為逐張顯示';

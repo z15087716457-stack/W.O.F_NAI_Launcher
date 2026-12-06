@@ -12063,9 +12063,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No genetic targets yet. Enable genetics on a sequential or random block.';
 
   @override
-  String get explore_firstBatch => 'First batch';
-
-  @override
   String get explore_createOnly => 'Create only';
 
   @override
@@ -12227,9 +12224,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explore_removedAtoms => 'Removed';
 
   @override
-  String get explore_genBatchUnit => 'images';
-
-  @override
   String get gen_cancel => 'Cancel';
 
   @override
@@ -12270,6 +12264,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gen_collapse => 'Collapse';
+
+  @override
+  String get gen_releaseToCollapse => 'Release to collapse';
+
+  @override
+  String gen_switchModelTip(String model) {
+    return 'Switch model ($model)';
+  }
 
   @override
   String get gen_copied => 'Copied';
@@ -12776,17 +12778,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gen_countTip => 'Images per request (1–4)';
-
-  @override
-  String get gen_repeat => 'Repeat';
-
-  @override
-  String get gen_repeatTip => 'How many requests to send in a row';
-
-  @override
-  String gen_repeatTotal(Object times, Object total) {
-    return '$times requests, $total images · Hold and drag horizontally to adjust';
-  }
 
   @override
   String get gen_steps => 'Steps';
@@ -19649,11 +19640,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adjustment stopped or failed. Read current blocks before retrying.';
 
   @override
-  String gen_repeatDragTotal(int times, int total) {
-    return '$times requests · $total images';
-  }
-
-  @override
   String get set_cvGroupBatches => 'Group batch results';
 
   @override
@@ -19763,10 +19749,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gen_menuNew => 'New';
-
-  @override
-  String get gen_repeatDragHint =>
-      'Drag the number left/right · double-click to type';
 
   @override
   String get gen_groupBatchesOn =>

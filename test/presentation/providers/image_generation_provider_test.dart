@@ -230,78 +230,69 @@ void main() {
       },
     );
 
-    for (final stopAfterFirst in [false, true]) {
-      test(
-        'auto-save retains each submitted batch even when cancelled=$stopAfterFirst',
-        () async {
-          final api = MockNAIImageGenerationApiService();
-          final requests = <ImageParams>[];
-          final png = _validImageBytes(width: 64, height: 64);
-          final rolls = _RecordingRollCoordinator();
-          when(
-            () => rolls.rollAllLanesAndSync(),
-          ).thenReturn({PillScopes.main: 'second roll'});
-          when(api.cancelGeneration).thenReturn(null);
-          when(() => api.generateImageStream(any())).thenAnswer((call) {
-            requests.add(call.positionalArguments.single as ImageParams);
-            return Stream.value(ImageStreamChunk.complete(png));
-          });
-          container.dispose();
-          container = ProviderContainer(
-            overrides: [
-              naiImageGenerationApiServiceProvider.overrideWithValue(api),
-              localGalleryNotifierProvider.overrideWith(
-                TestLocalGalleryNotifier.new,
-              ),
-              pillRollCoordinatorProvider.overrideWithValue(rolls),
-              subscriptionNotifierProvider.overrideWith(
-                TestSubscriptionNotifier.new,
-              ),
-            ],
+    test(
+      'auto-save retains submitted single request images with exact metadata',
+      () async {
+        final api = MockNAIImageGenerationApiService();
+        final requests = <ImageParams>[];
+        final png = _validImageBytes(width: 64, height: 64);
+        final rolls = _RecordingRollCoordinator();
+        when(
+          () => rolls.rollAllLanesAndSync(),
+        ).thenReturn({PillScopes.main: 'second roll'});
+        when(api.cancelGeneration).thenReturn(null);
+        when(() => api.generateImageStream(any())).thenAnswer((call) {
+          requests.add(call.positionalArguments.single as ImageParams);
+          return Stream.fromIterable([
+            ImageStreamChunk.complete(png, sampleIndex: 0),
+            ImageStreamChunk.complete(png, sampleIndex: 1),
+          ]);
+        });
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            naiImageGenerationApiServiceProvider.overrideWithValue(api),
+            localGalleryNotifierProvider.overrideWith(
+              TestLocalGalleryNotifier.new,
+            ),
+            pillRollCoordinatorProvider.overrideWithValue(rolls),
+            subscriptionNotifierProvider.overrideWith(
+              TestSubscriptionNotifier.new,
+            ),
+          ],
+        );
+        final out = await hiveTempDir.createTemp('batch-metadata-');
+        final save = container.read(
+          imageSaveSettingsNotifierProvider.notifier,
+        );
+        await save.setCustomPath(out.path);
+        await save.setAutoSave(true);
+        final notifier = container.read(
+          imageGenerationNotifierProvider.notifier,
+        );
+        await notifier.generate(
+          const ImageParams(prompt: 'first roll', nSamples: 2),
+          imagesPerRequestOverride: 2,
+        );
+        final images = container
+            .read(imageGenerationNotifierProvider)
+            .currentImages;
+        expect(requests, hasLength(1));
+        expect(requests.single.nSamples, 2);
+        expect(images, hasLength(2));
+        for (final image in images) {
+          expect(
+            image.filePath,
+            isNotNull,
+            reason: 'finished images should already be on disk',
           );
-          final out = await hiveTempDir.createTemp('batch-metadata-');
-          final save = container.read(
-            imageSaveSettingsNotifierProvider.notifier,
-          );
-          await save.setCustomPath(out.path);
-          await save.setAutoSave(true);
-          final notifier = container.read(
-            imageGenerationNotifierProvider.notifier,
-          );
-          await notifier.generate(
-            const ImageParams(prompt: 'first roll', nSamples: 2),
-            imagesPerRequestOverride: 1,
-            onBatchEvent: (event) {
-              if (stopAfterFirst &&
-                  event.kind == GenerationBatchEventKind.complete &&
-                  event.batchIndex == 0) {
-                notifier.cancel();
-              }
-            },
-          );
-          final images = container
-              .read(imageGenerationNotifierProvider)
-              .currentImages;
-          expect(requests, hasLength(stopAfterFirst ? 1 : 2));
-          expect(images, hasLength(requests.length));
-          if (!stopAfterFirst) {
-            expect(requests.last.prompt, contains('second roll'));
-          }
-          for (final (i, image) in images.indexed) {
-            expect(
-              image.filePath,
-              isNotNull,
-              reason: 'finished images should already be on disk',
-            );
-            final metadata = UnifiedMetadataParser.parseFromPng(
-              await File(image.filePath!).readAsBytes(),
-            ).metadata!;
-            expect(metadata.seed, requests[i].seed);
-            expect(metadata.prompt, requests[i].prompt);
-          }
-        },
-      );
-    }
+          final metadata = UnifiedMetadataParser.parseFromPng(
+            await File(image.filePath!).readAsBytes(),
+          ).metadata!;
+          expect(metadata.prompt, requests.single.prompt);
+        }
+      },
+    );
 
     for (final edit in ['base', 'negative', 'character', 'pill', 'settings']) {
       test(
@@ -421,15 +412,9 @@ void main() {
           );
           await first.close();
           await pending;
-          expect(requests, hasLength(2));
+          expect(requests, hasLength(1));
+          expect(requests.single.nSamples, 1);
           if (edit == 'settings') {
-            expect(requests[1].prompt, contains('automatic roll'));
-            expect(requests[1].width, requests[0].width);
-            expect(requests[1].height, requests[0].height);
-            expect(requests[1].steps, requests[0].steps);
-            expect(requests[1].nSamples, 1);
-            expect(requests[1].qualityTagPreset, QualityTagPreset.standard);
-            expect(requests[1].ucPreset, requests[0].ucPreset);
             final upcoming = generation.preparePromptParams(nextParams);
             expect(
               (upcoming.width, upcoming.height, upcoming.steps, upcoming.seed),
@@ -437,14 +422,10 @@ void main() {
             );
             expect(upcoming.qualityTagPreset, QualityTagPreset.none);
             expect(upcoming.ucPreset, UcPresets.noneApiValue);
-            expect(upcoming.nSamples, 7);
+            expect(upcoming.nSamples, 1);
             expect(container.read(imagesPerRequestProvider), 3);
-          } else {
-            expect(requests[1].prompt, requests[0].prompt);
           }
-          expect(requests[1].negativePrompt, requests[0].negativePrompt);
-          expect(requests[1].characters, requests[0].characters);
-          expect(rollCalls, edit == 'settings' ? 1 : 0);
+          expect(rollCalls, 1);
           expect(container.read(generationParamsNotifierProvider), nextParams);
           expect(
             container.read(characterPromptNotifierProvider),
@@ -623,14 +604,14 @@ void main() {
           final loading = container.read(imageGenerationNotifierProvider);
           expect(loading.isGenerating, true);
           expect(loading.generationRunId, isNotNull);
-          expect(loading.totalImages, 4);
+          expect(loading.totalImages, 2);
           expect(loading.currentImage, 1);
           expect(loading.batchWidth, 512);
           expect(loading.batchHeight, 768);
           expect(loading.hasStreamPreview, false);
           final group = container.read(canvasFeedLayoutProvider).groups.single;
           expect(group.key, 'run:${loading.generationRunId}');
-          expect(group.tiles.length, 4);
+          expect(group.tiles.length, 2);
           expect(group.tiles.every((tile) => tile.isInFlight), true);
 
           if (outcome == 'late failure after new run') {
@@ -1021,10 +1002,10 @@ void main() {
             .generate(params);
 
         final state = container.read(imageGenerationNotifierProvider);
-        expect(requestSampleCounts, equals([3, 3]));
+        expect(requestSampleCounts, equals([3]));
         expect(state.status, GenerationStatus.completed);
-        expect(state.currentImages, hasLength(6));
-        expect(state.displayImages, hasLength(6));
+        expect(state.currentImages, hasLength(3));
+        expect(state.displayImages, hasLength(3));
         final subscriptionNotifier =
             container.read(subscriptionNotifierProvider.notifier)
                 as TestSubscriptionNotifier;
@@ -1205,18 +1186,16 @@ void main() {
               },
             );
 
-        expect(requestSampleCounts, [1, 1]);
+        expect(requestSampleCounts, [1]);
         expect(events.map((event) => (event.kind, event.slot)), [
           (GenerationBatchEventKind.start, 1),
           (GenerationBatchEventKind.complete, 1),
-          (GenerationBatchEventKind.start, 2),
-          (GenerationBatchEventKind.complete, 2),
         ]);
         expect(events.every((event) => event.runId > 0), isTrue);
         expect(events.map((event) => event.runId).toSet(), hasLength(1));
         expect(
           container.read(imageGenerationNotifierProvider).currentImages,
-          hasLength(2),
+          hasLength(1),
         );
       },
     );
@@ -1281,34 +1260,26 @@ void main() {
         expect(events.map((event) => event.kind), [
           GenerationBatchEventKind.start,
           GenerationBatchEventKind.complete,
-          GenerationBatchEventKind.complete,
         ]);
-        expect(events.map((event) => event.slotStart), [1, 1, 2]);
+        expect(events.map((event) => event.slotStart), [1, 1]);
         expect(
           events.map((event) => event.generationRunId).toSet(),
           hasLength(1),
         );
         expect(events[1].error, 'cancelled');
-        expect(events[2].error, 'cancelled');
       },
     );
 
     test(
-      'cancellation completes current and unstarted batch slots once',
+      'cancellation completes active single request slot once',
       () async {
         final mockApiService = MockNAIImageGenerationApiService();
         final events = <GenerationBatchEvent>[];
-        final firstImage = _validImageBytes(width: 512, height: 768);
         var requestCount = 0;
         late ImageGenerationNotifier notifier;
 
         when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
           requestCount++;
-          if (requestCount == 1) {
-            return Stream<ImageStreamChunk>.value(
-              ImageStreamChunk.complete(firstImage),
-            );
-          }
           notifier.cancel();
           return const Stream<ImageStreamChunk>.empty();
         });
@@ -1337,26 +1308,21 @@ void main() {
         await notifier.generate(
           container
               .read(generationParamsNotifierProvider)
-              .copyWith(prompt: 'cancel remaining batches', nSamples: 3),
+              .copyWith(prompt: 'cancel single request', nSamples: 3),
           imagesPerRequestOverride: 1,
           onBatchEvent: events.add,
         );
 
-        expect(requestCount, 2);
+        expect(requestCount, 1);
         expect(events.map((event) => event.kind), [
           GenerationBatchEventKind.start,
           GenerationBatchEventKind.complete,
-          GenerationBatchEventKind.start,
-          GenerationBatchEventKind.complete,
-          GenerationBatchEventKind.complete,
         ]);
-        expect(events.map((event) => event.slotStart), [1, 1, 2, 2, 3]);
-        expect(events.map((event) => event.slotCount), [1, 1, 1, 1, 1]);
-        expect(events.map((event) => event.totalSlots), [3, 3, 3, 3, 3]);
-        expect(events[1].images, hasLength(1));
-        expect(events[1].error, isNull);
-        expect(events[3].error, 'cancelled');
-        expect(events[4].error, 'cancelled');
+        expect(events.map((event) => event.slotStart), [1, 1]);
+        expect(events.map((event) => event.slotCount), [1, 1]);
+        expect(events.map((event) => event.totalSlots), [1, 1]);
+        expect(events[1].images, isEmpty);
+        expect(events[1].error, 'cancelled');
         expect(
           events.map((event) => event.generationRunId).toSet(),
           hasLength(1),
@@ -1365,26 +1331,18 @@ void main() {
 
         final state = container.read(imageGenerationNotifierProvider);
         expect(state.status, GenerationStatus.cancelled);
-        expect(state.currentImages, hasLength(1));
-        expect(state.currentImages.single.bytes, orderedEquals(firstImage));
       },
     );
 
-    test('429 retry emits one terminal event after retry completes', () async {
+    test('429 fails immediately without auto-retry and emits one error event', () async {
       final mockApiService = MockNAIImageGenerationApiService();
       final events = <GenerationBatchEvent>[];
       var requestCount = 0;
       when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
         requestCount++;
-        return requestCount == 1
-            ? Stream<ImageStreamChunk>.value(
-                ImageStreamChunk.error('API_ERROR_429'),
-              )
-            : Stream<ImageStreamChunk>.value(
-                ImageStreamChunk.complete(
-                  _validImageBytes(width: 512, height: 768),
-                ),
-              );
+        return Stream<ImageStreamChunk>.value(
+          ImageStreamChunk.error('API_ERROR_429'),
+        );
       });
 
       container.dispose();
@@ -1416,12 +1374,16 @@ void main() {
             onBatchEvent: (event) => events.add(event),
           );
 
-      expect(requestCount, 2);
+      expect(requestCount, 1);
+      expect(
+        container.read(imageGenerationNotifierProvider).status,
+        GenerationStatus.error,
+      );
       expect(events.map((event) => event.kind), [
         GenerationBatchEventKind.start,
         GenerationBatchEventKind.complete,
       ]);
-      expect(events.last.error, isNull);
+      expect(events.last.error, isNotNull);
       expect(
         events.map((event) => event.generationRunId).toSet(),
         hasLength(1),

@@ -176,7 +176,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final parentSet = targetSetId == null
           ? null
           : original.parentSetById(targetSetId);
-      final effectiveCount = count.clamp(1, 100);
+      const effectiveCount = 1;
       final cost = ref.read(styleExploreCostForCountProvider(effectiveCount));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
         context: context,
@@ -315,9 +315,6 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         ),
       ),
     );
-    final nSamples = ref.watch(
-      generationParamsNotifierProvider.select((p) => p.nSamples),
-    );
     final layoutSnap = ref.watch(
       layoutStateNotifierProvider.select(
         (l) => (
@@ -406,7 +403,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         missingLabel: context.l10n.blocks_missing,
       ),
       generate: styleExploreGenerate(
-        count: nSamples,
+        count: 1,
         cost: ref.watch(estimatedCostForBatchSizeProvider(1)),
         balance: ref.watch(anlasBalanceProvider),
         generation: ImageGenerationState(
@@ -466,10 +463,8 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         }
       },
       onResume: () => withRun((id) => _retry(id, resume: true)),
-      onCountChanged: (count) {
-        ref
-            .read(generationParamsNotifierProvider.notifier)
-            .updateNSamples(count.clamp(1, 100));
+      onCountChanged: (_) {
+        ref.read(generationParamsNotifierProvider.notifier).updateNSamples(1);
       },
       onRetryFailed: () => withRun(_retry),
       onSetFavorite: (keys, value) =>
@@ -533,7 +528,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       onStartEvolution: (plan) => withRun((id) async {
         final line = await backend.startEvolution(id, plan);
         if (plan.generate != null && mounted) {
-          await _children(id, line, plan.generate!, mode: plan.mode);
+          await _children(id, line, 1, mode: plan.mode);
         }
       }),
       onBreed: (line, keys, retainedParentIds) => withRun(

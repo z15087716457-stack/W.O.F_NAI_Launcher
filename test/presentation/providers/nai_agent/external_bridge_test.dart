@@ -348,17 +348,23 @@ void main() {
     },
   );
   test(
-    'readonly blocks writes and paid run before the business executor',
+    'readonly blocks writes before the business executor and external generation is always disabled',
     () async {
       await store.patchSettings({'permissionMode': 'readonly'});
-      for (final name in ['prompt_set', 'generation_run']) {
-        final value = await request('call', {
-          'name': name,
-          'arguments': promptSetInput(),
-        });
-        expect(value['result']['isError'], isTrue);
-        expect(value['result']['details']['code'], 'readonly');
-      }
+      final write = await request('call', {
+        'name': 'prompt_set',
+        'arguments': promptSetInput(),
+      });
+      expect(write['result']['isError'], isTrue);
+      expect(write['result']['details']['code'], 'readonly');
+
+      await store.patchSettings({'permissionMode': 'bypass'});
+      final gen = await request('call', {
+        'name': 'generation_run',
+        'arguments': {'quote_id': 'q-1'},
+      });
+      expect(gen['type'], 'error');
+      expect(gen['code'], 'external_generation_disabled');
       expect(executed, 0);
       expect(opens, 0);
     },

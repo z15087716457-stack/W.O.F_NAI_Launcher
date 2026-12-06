@@ -36,16 +36,16 @@ void main() {
     return sim;
   }
 
-  testWidgets('首次使用 → 抽第一批 → 全部出完', (t) async {
+  testWidgets('首次使用 → 抽首张候选 → 全部出完', (t) async {
     final sim = await pumpSim(t, ExploreScene.empty);
     await tapKey(t, 'explore-onboarding-draw');
     expect(find.byKey(const Key('explore-progress')), findsOneWidget);
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 700));
     }
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
-    expect(sim.data.run!.candidates.where((c) => c.done), hasLength(10));
+    expect(sim.data.run!.candidates.where((c) => c.done), hasLength(1));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -65,13 +65,20 @@ void main() {
     await tapKey(t, 'explore-sel-evo');
     await tapKey(t, 'explore-evo-create-generate');
     expect(sim.data.run!.lines, hasLength(3));
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 700));
     }
     await t.pumpAndSettle();
-    expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(1));
 
     await tapKey(t, 'explore-tab-evolution');
+    await tapKey(t, 'explore-generate-children');
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 700));
+    }
+    await t.pumpAndSettle();
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(2));
+
     final kids = sim.data.run!.lines.last.current.childKeys;
     await tapKey(t, 'explore-kid-check-${kids[0]}');
     await tapKey(t, 'explore-kid-check-${kids[1]}');
@@ -82,25 +89,25 @@ void main() {
 
     await tapKey(t, 'explore-mode-refine');
     await tapKey(t, 'explore-generate-children');
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 700));
     }
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
-    expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(1));
 
-    // 展开第 1 代补抽 4 张子代，确认补抽落在第 1 代且不破坏第 2 代。
+    // 展开第 1 代补抽 1 张子代，确认补抽落在第 1 代且不破坏第 2 代。
     await t.ensureVisible(find.byKey(const Key('explore-gen-1')));
     await tapKey(t, 'explore-gen-1');
     await t.ensureVisible(find.byKey(const Key('explore-gen-1-generate')));
     await tapKey(t, 'explore-gen-1-generate');
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 700));
     }
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
-    expect(sim.data.run!.lines.last.generations.first.childKeys, hasLength(12));
-    expect(sim.data.run!.lines.last.current.childKeys, hasLength(8));
+    expect(sim.data.run!.lines.last.generations.first.childKeys, hasLength(3));
+    expect(sim.data.run!.lines.last.current.childKeys, hasLength(1));
     await t.pumpWidget(const SizedBox());
   });
 }

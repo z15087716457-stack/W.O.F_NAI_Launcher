@@ -744,10 +744,14 @@ final _generationGenerateViewProvider = Provider.autoDispose
       final promptEmpty = ref.watch(
         generationRequestParamsProvider.select((r) => r.prompt.trim().isEmpty),
       );
-      final nSamples = ref.watch(
-        generationParamsNotifierProvider.select((p) => p.nSamples),
+      final size = ref.watch(
+        generationParamsNotifierProvider.select((p) => (p.width, p.height)),
       );
-      final count = ref.watch(imagesPerRequestProvider);
+      final rawCount = ref.watch(imagesPerRequestProvider);
+      final count = rawCount.clamp(
+        1,
+        AnlasCalculator.maxImagesPerRequest(size.$1, size.$2),
+      );
       final cooldown = ref.watch(
         generationCooldownProvider.select((c) => c.remainingSeconds),
       );
@@ -771,7 +775,7 @@ final _generationGenerateViewProvider = Provider.autoDispose
           : GenerateButtonCopy.pick(
               l10n: l,
               seed: ref.watch(generationCopySeedProvider),
-              count: nSamples * count,
+              count: count,
               now: now,
             );
       final runState = gen.isGenerating
@@ -788,7 +792,7 @@ final _generationGenerateViewProvider = Provider.autoDispose
         officialEstimate: isThirdParty,
         insufficient: insufficient,
         done: gen.done,
-        total: gen.isGenerating ? remaining : nSamples * count,
+        total: gen.isGenerating ? remaining : count,
         progress: gen.isGenerating
             ? ((gen.done + gen.progress) / remaining).clamp(0, 1)
             : null,

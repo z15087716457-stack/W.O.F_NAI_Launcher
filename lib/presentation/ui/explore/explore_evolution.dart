@@ -257,7 +257,6 @@ class _CurrentGen extends StatefulWidget {
 }
 
 class _CurrentGenState extends State<_CurrentGen> {
-  var _count = 8;
   var _mode = ExploreEvolutionMode.balanced;
 
   @override
@@ -276,7 +275,7 @@ class _CurrentGenState extends State<_CurrentGen> {
     final g = widget.gen;
     final line = widget.line;
     final busy = _isLineBusy(scope, line);
-    final count = _count.clamp(1, 32);
+    const count = 1;
     final lineChildKeySet = {
       for (final gen in line.generations) ...gen.childKeys,
     };
@@ -329,15 +328,6 @@ class _CurrentGenState extends State<_CurrentGen> {
       _ModeSeg(
         value: _mode,
         onChanged: busy ? null : (m) => setState(() => _mode = m),
-      ),
-      ExploreStepper(
-        value: count,
-        min: 1,
-        max: 32,
-        height: 30,
-        bordered: true,
-        keyPrefix: 'explore-kids-count',
-        onChanged: busy ? null : (v) => setState(() => _count = v),
       ),
       UiBtn(
         key: const Key('explore-generate-children'),
@@ -1359,7 +1349,6 @@ class _OldGen extends StatefulWidget {
 
 class _OldGenState extends State<_OldGen> {
   var _open = false;
-  var _count = 4;
   var _mode = ExploreEvolutionMode.balanced;
 
   @override
@@ -1384,7 +1373,7 @@ class _OldGenState extends State<_OldGen> {
     final line = widget.line;
     final g = widget.gen;
     final busy = _isLineBusy(scope, line);
-    final count = _count.clamp(1, 32);
+    const count = 1;
     final genId = g.id.isEmpty ? null : g.id;
     final stacked = width < 720;
     final kidsHeaderStacked = width < 920;
@@ -1405,15 +1394,6 @@ class _OldGenState extends State<_OldGen> {
         value: _mode,
         keyPrefix: 'explore-gen-${g.number}-mode',
         onChanged: busy ? null : (m) => setState(() => _mode = m),
-      ),
-      ExploreStepper(
-        value: count,
-        min: 1,
-        max: 32,
-        height: 28,
-        bordered: true,
-        keyPrefix: 'explore-gen-${g.number}-count',
-        onChanged: busy ? null : (v) => setState(() => _count = v),
       ),
       UiBtn(
         key: Key('explore-gen-${g.number}-generate'),

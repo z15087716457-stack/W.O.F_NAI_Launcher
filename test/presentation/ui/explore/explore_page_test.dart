@@ -315,18 +315,15 @@ void main() {
       expect(rec.calls.last, 'breed:l1:k3-2,k3-5|p3-1');
     });
 
-    testWidgets('再生成 N 张子代：支持任意张数（含 1 张）与三档进化节奏切换', (t) async {
+    testWidgets('再生成子代：固定单张生成并支持三档进化节奏切换', (t) async {
       await pump(t);
       await tapKey(t, 'explore-tab-evolution');
+      expect(find.byKey(const Key('explore-kids-count-up')), findsNothing);
+      expect(find.byKey(const Key('explore-kids-count-down')), findsNothing);
       await tapKey(t, 'explore-mode-refine');
-      await tapKey(t, 'explore-kids-count-up');
       await tapKey(t, 'explore-generate-children');
-      expect(rec.calls.last, 'children:l1:9:refine');
+      expect(rec.calls.last, 'children:l1:1:refine');
 
-      // 支持调低到小于父本数的 1 张。
-      for (var i = 0; i < 8; i++) {
-        await tapKey(t, 'explore-kids-count-down');
-      }
       await tapKey(t, 'explore-mode-explore');
       await tapKey(t, 'explore-generate-children');
       expect(rec.calls.last, 'children:l1:1:explore');
@@ -426,7 +423,7 @@ void main() {
       await tapKey(t, 'explore-evo-create-generate');
       expect(
         rec.calls.last,
-        'evolution:c27,c30:artist:rella:进化线 3:null:8:explore',
+        'evolution:c27,c30:artist:rella:进化线 3:null:1:explore',
       );
       expect(find.byKey(const Key('explore-evolution-dialog')), findsNothing);
     });
@@ -962,13 +959,13 @@ void main() {
       );
       await tapKey(t, 'explore-gen-2');
 
-      // 历史代父本只读但可勾选，且可调基因锁排与补抽子代。
+      // 历史代父本只读但可勾选，且可调基因锁排与补抽单张子代。
       expect(find.byKey(const Key('explore-gen-2-gene-pool')), findsOneWidget);
+      expect(find.byKey(const Key('explore-gen-2-count-up')), findsNothing);
       await t.ensureVisible(find.byKey(const Key('explore-gen-2-mode-explore')));
       await tapKey(t, 'explore-gen-2-mode-explore');
-      await tapKey(t, 'explore-gen-2-count-up');
       await tapKey(t, 'explore-gen-2-generate');
-      expect(rec.calls.last, 'children:l1:l1-g2:5:explore');
+      expect(rec.calls.last, 'children:l1:l1-g2:1:explore');
 
       final firstGen2Gene = find
           .descendant(

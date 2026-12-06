@@ -6783,7 +6783,6 @@
   "explore_targetBefore": "유전 대상:",
   "explore_targetAfter": "추출 결과를 합쳐 부모 프롬프트를 만듭니다",
   "explore_noTarget": "유전 대상이 없습니다. 순차 또는 랜덤 블록에서 유전을 켜 주세요.",
-  "explore_firstBatch": "첫 자손",
   "explore_createOnly": "만들기만",
   "explore_joinOnly": "추가만",
   "explore_createGenerate": "만들고 {count}장 생성",
@@ -6881,7 +6880,6 @@
     }
   },
   "explore_removedAtoms": "제거됨",
-  "explore_genBatchUnit": "장",
   "gen_cancel": "취소",
   "gen_close": "닫기",
   "gen_done": "완료",
@@ -6896,6 +6894,15 @@
   "gen_removeConfirm": "제거",
   "gen_expand": "펼치기",
   "gen_collapse": "접기",
+  "gen_releaseToCollapse": "놓으면 접기",
+  "gen_switchModelTip": "모델 전환 ({model})",
+  "@gen_switchModelTip": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "gen_copied": "복사됨",
   "gen_random": "랜덤",
   "gen_auto": "자동",
@@ -7120,15 +7127,6 @@
   "gen_swapSize": "너비와 높이 바꾸기",
   "gen_count": "장수",
   "gen_countTip": "요청 1회당 장수 (1–4)",
-  "gen_repeat": "반복",
-  "gen_repeatTip": "연속으로 보낼 요청 수",
-  "gen_repeatTotal": "{times}회, 총 {total}장 · 누른 채 좌우로 드래그하여 조절",
-  "@gen_repeatTotal": {
-    "placeholders": {
-      "times": {},
-      "total": {}
-    }
-  },
   "gen_steps": "스텝",
   "gen_guidance": "가이던스",
   "gen_guidanceTip": "높을수록 프롬프트를 따르지만 너무 높으면 딱딱해집니다 (기본 5)",
@@ -10706,17 +10704,6 @@
   "gen_translateAdjustHint": "번역 블록 조정 방법 입력…",
   "gen_translateAdjustStartFailed": "조정을 시작할 수 없습니다. 모델과 Agent 런타임을 확인하세요.",
   "gen_translateAdjustRunFailed": "조정이 중단되었거나 실패했습니다. 다시 시도하기 전에 블록을 읽으세요.",
-  "gen_repeatDragTotal": "{times}회 · 총 {total}장",
-  "@gen_repeatDragTotal": {
-    "placeholders": {
-      "times": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "set_cvGroupBatches": "일괄 생성 결과를 그룹으로 표시",
   "set_cvGroupBatchesSub": "간단 뷰어와 무한 캔버스 모두에 적용됩니다. 끄면 이미지를 한 장씩 표시하며 기록 썸네일로 각 이미지를 선택할 수 있습니다.",
   "gen_groupBatches": "그룹",
@@ -10748,7 +10735,6 @@
   "blocks_tempSaveConfirm": "저장",
   "blocks_tempShowOriginal": "라이브러리에서 원본 보기",
   "gen_menuNew": "신규",
-  "gen_repeatDragHint": "숫자를 좌우로 드래그 · 더블클릭하여 입력",
   "gen_groupBatchesOn": "배치별 묶음 · 클릭하면 한 장씩",
   "gen_groupBatchesOff": "한 장씩 표시 · 클릭하면 배치별 묶음",
   "blocks_presetCustom": "사용자 지정",

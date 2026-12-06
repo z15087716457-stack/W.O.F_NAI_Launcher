@@ -193,20 +193,23 @@ void main() {
       throwsFormatException,
     );
   });
-  test('每次张数与重复次数分别更新，恢复单张不改变重复次数', () async {
-    await settings.count(3);
+  test('单次张数按分辨率动态上限夹紧，切大分辨率自动回落，重复锁定为 1', () async {
+    await settings.size(512, 768);
+    await settings.count(6);
+    expect(container.read(imagesPerRequestProvider), 6);
     await settings.repeat(7);
-    expect(container.read(imagesPerRequestProvider), 3);
-    expect(container.read(generationParamsNotifierProvider).nSamples, 7);
-    await settings.count(1);
-    expect(container.read(generationParamsNotifierProvider).nSamples, 7);
+    expect(container.read(generationParamsNotifierProvider).nSamples, 1);
+    await settings.size(832, 1216);
+    expect(container.read(imagesPerRequestProvider), 4);
+    await settings.count(6);
+    expect(container.read(imagesPerRequestProvider), 4);
   });
-  test('重复次数保留超过 99 的既有值，减一不跳回 99', () async {
+  test('重复次数禁用，直接写入大于 1 的值仍收敛为 1', () async {
     container
         .read(generationParamsNotifierProvider.notifier)
         .updateNSamples(180);
     await settings.repeat(179);
-    expect(container.read(generationParamsNotifierProvider).nSamples, 179);
+    expect(container.read(generationParamsNotifierProvider).nSamples, 1);
   });
   test('旧 Furry 的陈旧 V3 控件回调不改参数', () async {
     await settings.model(ImageModels.furryDiffusion);

@@ -188,7 +188,7 @@ void main() {
 
   test('工具宿主按临时收栏后的真实画布边界定位，不改变用户宽度偏好', () {
     const layout = GenLayout(leftWidth: 560, historyWidth: 400);
-    expect(generationCanvasInsets(layout, 780), (left: 380.0, right: 40.0));
+    expect(generationCanvasInsets(layout, 780), (left: 420.0, right: 0.0));
     expect(generationCanvasInsets(layout, 1600), (left: 560.0, right: 400.0));
     expect(generationCanvasInsets(layout.copyWith(dockOpen: true), 2000), (
       left: 860.0,
@@ -199,7 +199,7 @@ void main() {
         layout.copyWith(leftOpen: false, historyOpen: false),
         1200,
       ),
-      (left: 40.0, right: 40.0),
+      (left: 0.0, right: 0.0),
     );
     expect(layout.leftWidth, 560);
     expect(layout.historyWidth, 400);
@@ -263,13 +263,29 @@ void main() {
     );
     expect(generationParamsView(const ImageParams(seed: 7)).seedPinned, isTrue);
   });
-  test('每次张数与重复次数对应真实生成链，不能反接', () {
-    final view = generationImageView(
-      const ImageParams(nSamples: 9),
-      imagesPerRequest: 3,
+  test('单次张数按分辨率对齐官网上限，重复次数锁定为 1', () {
+    final normal = generationImageView(
+      const ImageParams(width: 832, height: 1216, nSamples: 9),
+      imagesPerRequest: 6,
     );
-    expect(view.count, 3);
-    expect(view.repeat, 9);
+    expect(normal.maxCount, 4);
+    expect(normal.count, 4);
+    expect(normal.repeat, 1);
+    expect(normal.maxRepeat, 1);
+
+    final small = generationImageView(
+      const ImageParams(width: 512, height: 768),
+      imagesPerRequest: 6,
+    );
+    expect(small.maxCount, 6);
+    expect(small.count, 6);
+
+    final ultra = generationImageView(
+      const ImageParams(width: 1920, height: 1536),
+      imagesPerRequest: 4,
+    );
+    expect(ultra.maxCount, 1);
+    expect(ultra.count, 1);
   });
   test('历史去重、按 run 归组和槽位排序，旧图不按相近时间合并', () {
     final first = image('first', run: 2, slot: 0, time: 2);

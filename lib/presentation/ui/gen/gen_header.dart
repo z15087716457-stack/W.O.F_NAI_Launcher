@@ -12,50 +12,33 @@ import 'gen_format.dart';
 import 'gen_page.dart';
 import 'gen_parts.dart';
 
-/// 左栏顶栏（原型 `.lh`）：最小 37 高、内边距 4 4 4 8、间距 6、下边线。
-/// 左：模型胶囊（点模型名弹菜单，点 Anime / Furry 切模式）；右：额度胶囊；最右收起钮。
-/// 放不下时额度胶囊整块换到第二行靠左。
+/// 左栏顶栏（原型 `.lh`）：最小 37 高、对称内边距 8 / 4、下边线。
+/// 左：模型胶囊（点模型名弹菜单，点 Anime / Furry 切模式）；右：额度胶囊。
+/// 左栏折叠改由右边缘向左拖过阈值触发，顶栏留出完整空间给双胶囊并排。
 class GenHeader extends StatelessWidget {
-  const GenHeader({super.key, this.collapsible = true});
-  final bool collapsible;
+  const GenHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.header);
     return Container(
       key: const Key('gen-header'),
       constraints: const BoxConstraints(minHeight: 37),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
       ),
-      child: WindowHeaderDragSurface(
+      child: const WindowHeaderDragSurface(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              const Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 4,
-                  spacing: 6,
-                  children: [_ModelCapsule(), _QuotaCapsule()],
-                ),
-              ),
-              if (collapsible)
-                GenIb(
-                  key: const Key('gen-collapse-left'),
-                  glyph: UiGlyphs.chevronLeft,
-                  glyphSize: 16,
-                  tooltip: context.l10n.gen_collapse,
-                  onTap: () => scope.actions.onLayoutChanged(
-                    scope.data.layout.copyWith(leftOpen: false),
-                  ),
-                ),
-            ],
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 4,
+              spacing: 6,
+              children: [_ModelCapsule(), _QuotaCapsule()],
+            ),
           ),
         ),
       ),
@@ -126,7 +109,7 @@ class _ModelCapsule extends StatelessWidget {
             key: const Key('gen-model'),
             onTap: () => scope.controller.openPopover(
               genBelow(context, dy: 6),
-              (_) => const _ModelMenu(),
+              (_) => const GenModelMenu(),
               tag: #model,
             ),
             builder: (context, hover) => Container(
@@ -352,8 +335,8 @@ class _QuotaCapsule extends StatelessWidget {
 }
 
 /// 模型菜单：“新模型 / 旧模型”两组，每项名字 + 一行说明，当前项打勾。
-class _ModelMenu extends StatelessWidget {
-  const _ModelMenu();
+class GenModelMenu extends StatelessWidget {
+  const GenModelMenu({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -420,14 +420,15 @@ class LocalStorageService {
     await setSetting(StorageKeys.qualityPresetCustomIds, ids);
   }
 
-  /// 获取每次请求生成的图片数量 (默认1，最大4)
+  /// 获取每次请求生成的图片数量 (默认1，最大6，运行时按分辨率对齐)
   int getImagesPerRequest() {
-    return getSetting<int>(StorageKeys.imagesPerRequest, defaultValue: 1) ?? 1;
+    return (getSetting<int>(StorageKeys.imagesPerRequest, defaultValue: 1) ?? 1)
+        .clamp(1, 6);
   }
 
   /// 保存每次请求生成的图片数量
   Future<void> setImagesPerRequest(int value) async {
-    await setSetting(StorageKeys.imagesPerRequest, value.clamp(1, 4));
+    await setSetting(StorageKeys.imagesPerRequest, value.clamp(1, 6));
   }
 
   // ==================== Autocomplete ====================

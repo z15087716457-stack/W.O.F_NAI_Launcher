@@ -4,7 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_logger.dart';
+import '../../core/utils/prompt_translation_language.dart';
 import '../../data/models/prompt_reading.dart';
+import '../prompt_assistant/models/prompt_assistant_models.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../prompt_assistant/services/prompt_assistant_service.dart';
 import 'locale_provider.dart';
@@ -49,11 +51,25 @@ class PromptAutoTranslation {
   var _epoch = 0;
   var _disposed = false;
 
+  PromptTranslationLanguage get _effectiveTargetLanguage {
+    final configured = _ref
+        .read(promptAssistantConfigProvider)
+        .interfaceFor(LauncherInterface.translate)
+        .targetLanguage;
+    if (configured == 'auto') {
+      return PromptTranslationLanguage.forLocale(
+        _ref.read(localeNotifierProvider),
+      );
+    }
+    return PromptTranslationLanguage.fromCode(configured);
+  }
+
   bool get _enabled =>
       _ref.read(promptAutoTranslationEnabledProvider) &&
       _ref.read(promptTranslationModeProvider) !=
           PromptTranslationMode.blocks &&
-      _ref.read(promptAssistantConfigProvider).promptTranslationRoute != null;
+      _ref.read(promptAssistantConfigProvider).promptTranslationRoute != null &&
+      _effectiveTargetLanguage != PromptTranslationLanguage.english;
 
   void edited({
     required Object editor,

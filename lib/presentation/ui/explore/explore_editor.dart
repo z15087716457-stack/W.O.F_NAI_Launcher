@@ -236,35 +236,20 @@ class _GeneticToggle extends StatelessWidget {
   }
 }
 
-/// 底部生成条（原型 `.gbar`）：上边线、内边距 8 / 10、间距 8；张数 + “抽 N 张候选”（40 高品牌蓝）。
-/// 张数原型放在“图像”模块里，这里挪到按钮旁边：改张数和点抽取在同一处。
+/// 底部生成条（原型 `.gbar`）：上边线、内边距 8 / 10；单次“抽 1 张候选”（40 高品牌蓝）。
 class ExploreGenerateBar extends StatelessWidget {
   const ExploreGenerateBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = ExploreScope.of(context);
-    final g = scope.data.generate;
-    final idle = g.phase == ExploreGeneratePhase.ready;
     return Container(
       key: const Key('explore-generate-bar'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: c.line)),
       ),
-      child: Row(
-        spacing: 8,
-        children: [
-          ExploreStepper(
-            value: g.count,
-            max: g.maxCount,
-            height: 40,
-            onChanged: idle ? scope.actions.onCountChanged : null,
-          ),
-          const Expanded(child: ExploreGenerateButton()),
-        ],
-      ),
+      child: const ExploreGenerateButton(),
     );
   }
 }
@@ -285,7 +270,7 @@ class ExploreGenerateButton extends StatelessWidget {
     final running = g.phase == ExploreGeneratePhase.running;
     final enabled = g.phase == ExploreGeneratePhase.ready || running;
     final label = switch (g.phase) {
-      ExploreGeneratePhase.ready => l.explore_draw(g.count),
+      ExploreGeneratePhase.ready => l.explore_draw(1),
       ExploreGeneratePhase.running => l.explore_stopGenerating,
       ExploreGeneratePhase.busy => l.explore_busy,
       ExploreGeneratePhase.cooldown => l.explore_cooldown(g.cooldown),

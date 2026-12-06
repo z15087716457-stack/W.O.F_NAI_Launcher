@@ -115,7 +115,7 @@ void main() {
         owner: const NaiAgentConversationOwner('workspace', 'chat'),
       );
       final q = (await service.execute('generation_prepare', {
-        'requests': 2,
+        'requests': 1,
         'images_per_request': 2,
       }, NaiAgentCancellation()))['details']['quote'];
       final run = service.execute('generation_run', {
@@ -128,24 +128,24 @@ void main() {
         const Duration(seconds: 20),
       ))['details'];
       expect(result['status'], 'completed');
-      expect(requests, hasLength(2));
+      expect(requests, hasLength(1));
       for (final request in requests) {
         expectComposedPromptParams(request.copyWith(nSamples: 1));
         expect(request.nSamples, 2);
         expect(request.seed, isNonNegative);
       }
       final state = container.read(imageGenerationNotifierProvider);
-      expect(state.currentImages, hasLength(4));
+      expect(state.currentImages, hasLength(2));
       // 进历史栏且和生图页一样成一组（同一 run，组内按序号），
       // 历史栏按这一组画右下角的张数角标。
-      expect(state.history, hasLength(4));
+      expect(state.history, hasLength(2));
       expect(state.history.map((i) => i.generationRunId).toSet(), hasLength(1));
       expect(
         generationHistoryView(state).batches.single.count,
-        4,
+        2,
         reason: 'one Agent run = one history group',
       );
-      expect(result['images'], hasLength(4));
+      expect(result['images'], hasLength(2));
       expect(
         (result['images'] as List).map((r) => r['image_id']).toSet(),
         state.currentImages.map((i) => i.id).toSet(),

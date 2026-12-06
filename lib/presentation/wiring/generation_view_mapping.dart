@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/model_spec.dart';
+import '../../core/services/anlas_calculator.dart';
 import '../../data/models/image/image_operation.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/models/image/resolution_preset.dart';
@@ -117,14 +118,21 @@ GenParamsData generationParamsView(ImageParams params, {int? lastSeed}) {
 GenImageData generationImageView(
   ImageParams params, {
   required int imagesPerRequest,
-}) => GenImageData(
-  width: params.width,
-  height: params.height,
-  count: imagesPerRequest,
-  repeat: params.nSamples,
-  maxRepeat: math.max(99, params.nSamples),
-  presets: _sizePresets,
-);
+}) {
+  final maxCount = AnlasCalculator.maxImagesPerRequest(
+    params.width,
+    params.height,
+  );
+  return GenImageData(
+    width: params.width,
+    height: params.height,
+    count: imagesPerRequest.clamp(1, maxCount),
+    maxCount: maxCount,
+    repeat: 1,
+    maxRepeat: 1,
+    presets: _sizePresets,
+  );
+}
 
 GenOp? generationOperation(ImageOperation? operation) => switch (operation) {
   ImageOperation.upscale => GenOp.upscale,

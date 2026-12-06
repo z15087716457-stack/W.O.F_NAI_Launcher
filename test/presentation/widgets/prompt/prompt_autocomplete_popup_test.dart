@@ -54,8 +54,11 @@ final _samples = [
 
 class _Readings extends ChangeNotifier implements AutoTagTranslationController {
   final names = <String, String>{};
+  final definitions = <String, String>{};
   @override
   String? nameFor(String tag) => names[tag];
+  @override
+  String? definitionFor(String tag) => definitions[tag];
   @override
   void observe({
     required String surface,
@@ -931,14 +934,24 @@ void main() {
   });
 
   testWidgets('meaning fits a short scaled Japanese window', (t) async {
+    final candidates = [
+      for (final item in _samples)
+        item.copyWith(aliases: const ['alias_one', 'alias_two']),
+    ];
     final editor = await _pumpEditor(
       t,
       size: const Size(540, 420),
       scale: 1.5,
       locale: const Locale('ja'),
+      candidates: candidates,
+      related: Completer<List<CompletionCandidate>>()
+        ..complete(candidates.reversed.toList()),
       openRelated: true,
-      meaning: (tag) async => meaningFixture(tag, summary: '完整显示的长释义。' * 30),
     );
+    for (final item in candidates) {
+      editor.readings.definitions[item.canonicalTag] = '日本語の長い説明文です。' * 25;
+    }
+    editor.readings.notifyListeners();
     await t.pump();
     final rect = t.getRect(find.byKey(const Key('prompt-autocomplete')));
     expect(rect.top, greaterThanOrEqualTo(7));

@@ -35,6 +35,22 @@ class GenCanvas extends StatefulWidget {
   static const _defaultBarHeight = 38.0;
   static const _focusGap = 8.0;
   static const _sideFocusPadding = 40.0;
+  static const _collapsedSideFocusPadding = 64.0;
+
+  static (double left, double right) _sideFocusOf(BuildContext context) {
+    final layout = context
+        .dependOnInheritedWidgetOfExactType<GenScope>()
+        ?.data
+        .layout;
+    return (
+      layout != null && !layout.leftOpen
+          ? _collapsedSideFocusPadding
+          : _sideFocusPadding,
+      layout != null && !layout.historyOpen
+          ? _collapsedSideFocusPadding
+          : _sideFocusPadding,
+    );
+  }
 
   /// 实际悬浮条内侧边界到画布边缘的距离，再加上对称留白。
   static EdgeInsets focusPaddingOf(
@@ -42,16 +58,24 @@ class GenCanvas extends StatefulWidget {
     double width,
     bool hasOriginal,
   ) {
+    final (leftPad, rightPad) = _sideFocusOf(context);
     final measured = context
         .dependOnInheritedWidgetOfExactType<_CanvasFocusPadding>()
         ?.notifier
         ?.value;
-    if (measured != null) return measured;
+    if (measured != null) {
+      return EdgeInsets.fromLTRB(
+        leftPad,
+        measured.top,
+        rightPad,
+        measured.bottom,
+      );
+    }
     // 生成占位可能先于工具条出现，先用常规条高预留同一片区域。
     return EdgeInsets.fromLTRB(
-      _sideFocusPadding,
+      leftPad,
       _topBarOffset + _defaultBarHeight + _focusGap,
-      _sideFocusPadding,
+      rightPad,
       _BottomBars.infoOffset(width, hasOriginal) +
           _defaultBarHeight +
           _focusGap,

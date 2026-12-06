@@ -6783,7 +6783,6 @@
   "explore_targetBefore": "遺伝対象：",
   "explore_targetAfter": "の抽選結果を結合して親のプロンプトにします",
   "explore_noTarget": "遺伝対象がありません。順番またはランダムブロックで遺伝を有効にしてください。",
-  "explore_firstBatch": "最初の子",
   "explore_createOnly": "作成のみ",
   "explore_joinOnly": "追加のみ",
   "explore_createGenerate": "作成して {count} 枚生成",
@@ -6881,7 +6880,6 @@
     }
   },
   "explore_removedAtoms": "除外",
-  "explore_genBatchUnit": "枚",
   "gen_cancel": "キャンセル",
   "gen_close": "閉じる",
   "gen_done": "完了",
@@ -6896,6 +6894,15 @@
   "gen_removeConfirm": "外す",
   "gen_expand": "展開",
   "gen_collapse": "折りたたむ",
+  "gen_releaseToCollapse": "離すと折りたたむ",
+  "gen_switchModelTip": "モデル切替（{model}）",
+  "@gen_switchModelTip": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "gen_copied": "コピーしました",
   "gen_random": "ランダム",
   "gen_auto": "自動",
@@ -7120,15 +7127,6 @@
   "gen_swapSize": "幅と高さを入れ替え",
   "gen_count": "枚数",
   "gen_countTip": "1 回のリクエストの枚数（1–4）",
-  "gen_repeat": "繰り返し",
-  "gen_repeatTip": "連続で送るリクエスト数",
-  "gen_repeatTotal": "{times} 回、計 {total} 枚 · 押したまま左右にドラッグして調整",
-  "@gen_repeatTotal": {
-    "placeholders": {
-      "times": {},
-      "total": {}
-    }
-  },
   "gen_steps": "ステップ",
   "gen_guidance": "ガイダンス",
   "gen_guidanceTip": "高いほどプロンプトに忠実。高すぎると硬くなります（既定 5）",
@@ -10706,17 +10704,6 @@
   "gen_translateAdjustHint": "ブロックの調整方法を入力…",
   "gen_translateAdjustStartFailed": "調整を開始できません。モデルと Agent ランタイムを確認してください。",
   "gen_translateAdjustRunFailed": "調整が中断または失敗しました。再試行前にブロックを読み直してください。",
-  "gen_repeatDragTotal": "{times} 回 · 計 {total} 枚",
-  "@gen_repeatDragTotal": {
-    "placeholders": {
-      "times": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "set_cvGroupBatches": "一括生成の結果をグループ化",
   "set_cvGroupBatchesSub": "シンプルビューアーと無限キャンバスの両方に適用されます。オフにすると1枚ずつ表示し、履歴のサムネイルから各画像を選べます。",
   "gen_groupBatches": "グループ",
@@ -10748,7 +10735,6 @@
   "blocks_tempSaveConfirm": "保存",
   "blocks_tempShowOriginal": "ライブラリで元を表示",
   "gen_menuNew": "新",
-  "gen_repeatDragHint": "数字を左右にドラッグ · ダブルクリックで入力",
   "gen_groupBatchesOn": "バッチごとに表示中 · クリックで1枚ずつ",
   "gen_groupBatchesOff": "1枚ずつ表示中 · クリックでバッチごと",
   "blocks_presetCustom": "カスタム",

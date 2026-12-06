@@ -32,7 +32,7 @@ class ExplorePreviewSim extends ChangeNotifier {
   var _scene = ExploreScene.main;
   ExploreRunView? _run;
   var _runs = <ExploreRunSummary>[];
-  var _count = 10;
+  var _count = 1;
   var _size = ExploreCardSize.large;
   var _inspector = true;
   var _editor = 384.0;
@@ -516,7 +516,7 @@ class ExplorePreviewSim extends ChangeNotifier {
       );
       log('继续');
     }),
-    onCountChanged: (v) => _set(() => _count = v),
+    onCountChanged: (_) => _set(() => _count = 1),
     onRetryFailed: () => _set(() {
       final failed = [
         for (final c in _run?.candidates ?? const <ExploreCandidate>[])

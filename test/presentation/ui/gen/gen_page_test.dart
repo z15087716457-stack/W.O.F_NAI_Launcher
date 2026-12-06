@@ -47,10 +47,18 @@ void main() {
       );
     });
 
-    testWidgets('收起左栏 / 历史栏回调布局', (t) async {
+    testWidgets('左栏顶栏无收起按钮，向左拖过阈值折叠并保留原宽；历史栏仍可点收起', (t) async {
       await pump(t);
-      await tapKey(t, 'gen-collapse-left');
-      expect(r.last('onLayoutChanged'), contains('GenLayout'));
+      expect(find.byKey(const Key('gen-collapse-left')), findsNothing);
+      await t.drag(
+        find.byKey(const Key('gen-left-resize')),
+        const Offset(-320, 0),
+      );
+      await t.pumpAndSettle();
+      expect(
+        r.last('onLayoutChanged'),
+        allOf(contains('leftOpen: false'), contains('leftWidth: 420.0')),
+      );
       await tapKey(t, 'gen-collapse-history');
       expect(
         r.calls.where((c) => c.startsWith('onLayoutChanged')),
@@ -58,17 +66,33 @@ void main() {
       );
     });
 
-    testWidgets('收起后显示竖条，点竖条展开', (t) async {
-      await pump(
-        t,
-        GenFixture.view(
-          layout: const GenLayout(leftOpen: false, historyOpen: false),
-        ),
+    testWidgets('收起后显示 C2 精简浮岛：展开、模型菜单、锁种子、一键生成、历史缩略图聚焦', (t) async {
+      final view = GenFixture.view(
+        layout: const GenLayout(leftOpen: false, historyOpen: false),
       );
+      await pump(t, view);
       expect(find.byKey(const Key('gen-left-strip')), findsOneWidget);
       expect(find.byKey(const Key('gen-history-strip')), findsOneWidget);
-      await tapKey(t, 'gen-history-strip');
-      expect(r.called('onLayoutChanged'), isTrue);
+      // 左浮岛：N5 模型按钮直弹模型菜单
+      await tapKey(t, 'gen-dock-model');
+      expect(find.byKey(const Key('gen-model-nai-diffusion-3')), findsOneWidget);
+      await tapKey(t, 'gen-model-nai-diffusion-3');
+      expect(r.last('onModelChanged'), 'onModelChanged(nai-diffusion-3)');
+      // 左浮岛：锁定/随机种子切换
+      await tapKey(t, 'gen-dock-seed');
+      expect(r.called('onSeedPinned'), isTrue);
+      // 左浮岛：一键生成
+      await tapKey(t, 'gen-dock-generate');
+      expect(r.called('onGenerate'), isTrue);
+      // 右浮岛：点击微缩略图切换画布焦点，点展开钮展开历史栏
+      final firstId = view.history.batches.first.images.first.id;
+      await tapKey(t, 'gen-dock-thumb-$firstId');
+      expect(r.last('onFocusTile'), 'onFocusTile($firstId)');
+      await tapKey(t, 'gen-history-expand');
+      expect(r.last('onLayoutChanged'), contains('historyOpen: true'));
+      // 左浮岛：点展开钮展开左栏
+      await tapKey(t, 'gen-left-expand');
+      expect(r.last('onLayoutChanged'), contains('leftOpen: true'));
     });
 
     testWidgets('拖左栏边缘：松手才回调，夹在 352–560', (t) async {
@@ -102,7 +126,7 @@ void main() {
 
     testWidgets('固定导航占宽后 564px 主区仍能显示与滚动画布工具', (t) async {
       await pump(t, null, 612, 860);
-      expect(t.getSize(find.byKey(const Key('gen-canvas'))).width, 172);
+      expect(t.getSize(find.byKey(const Key('gen-canvas'))).width, 212);
       expect(find.byKey(const Key('gen-bar-top')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -909,132 +933,26 @@ void main() {
       expect(r.last('onSizeChanged'), 'onSizeChanged(1024, 1216)');
     });
 
-    testWidgets('张数分段和重复步进', (t) async {
+    testWidgets('张数分段按分辨率动态展示且不再显示重复步进器', (t) async {
       await pump(t);
+      expect(find.byKey(const Key('gen-repeat')), findsNothing);
       await tapKey(t, 'gen-count-3');
       expect(r.last('onCountChanged'), 'onCountChanged(3)');
-      await tapKey(t, 'gen-repeat-up');
-      expect(r.last('onRepeatChanged'), 'onRepeatChanged(2)');
-      await tapKey(t, 'gen-repeat-down');
-      expect(
-        r.calls.where((c) => c.startsWith('onRepeatChanged')),
-        hasLength(1),
-      );
-    });
 
-    testWidgets('重复次数滚轮不改值，拖动 36px 松手只提交一次', (t) async {
-      await pump(t);
-      final value = find.byKey(const Key('gen-repeat-value'));
-      final center = t.getCenter(value);
-      await t.sendEventToBinding(
-        PointerScrollEvent(position: center, scrollDelta: const Offset(0, -40)),
-      );
-      await t.pump();
-      expect(r.called('onRepeatChanged'), isFalse);
-      final gesture = await t.startGesture(
-        center,
-        kind: PointerDeviceKind.mouse,
-      );
-      await gesture.moveBy(const Offset(36, 0));
-      await t.pump();
-      expect(r.called('onRepeatChanged'), isFalse);
-      expect(find.byKey(const Key('gen-repeat-bubble')), findsOneWidget);
-      expect(find.byKey(const Key('gen-repeat-ruler')), findsNothing);
-      expect(
-        find.descendant(of: value, matching: find.text('4')),
-        findsOneWidget,
-      );
-      final stepper = t.getRect(find.byKey(const Key('gen-repeat')));
-      await captureUiuxRegion(
-        t,
-        find.byKey(const Key('gen-capture')),
-        'repeat-drag',
-        Rect.fromLTRB(
-          stepper.left - 80,
-          stepper.top - 60,
-          stepper.right + 80,
-          stepper.bottom + 30,
+      final baseImg = GenFixture.view().image;
+      final small = GenFixture.view().copyWith(
+        image: GenImageData(
+          width: 512,
+          height: 768,
+          presets: baseImg.presets,
+          count: 1,
+          maxCount: 6,
         ),
       );
-      await gesture.up();
-      await t.pumpAndSettle();
-      expect(r.calls.where((c) => c.startsWith('onRepeatChanged')), [
-        'onRepeatChanged(4)',
-      ]);
-    });
-
-    testWidgets('重复次数 Shift 拖动每格五次，负方向夹紧且取消不提交', (t) async {
-      await pump(t);
-      final value = find.byKey(const Key('gen-repeat-value'));
-      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      final gesture = await t.startGesture(
-        t.getCenter(value),
-        kind: PointerDeviceKind.mouse,
-      );
-      await gesture.moveBy(const Offset(24, 0));
-      await gesture.up();
-      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await t.pumpAndSettle();
-      expect(r.last('onRepeatChanged'), 'onRepeatChanged(11)');
-      r.calls.clear();
-      final cancelled = await t.startGesture(
-        t.getCenter(value),
-        kind: PointerDeviceKind.mouse,
-      );
-      await cancelled.moveBy(const Offset(10000, 0));
-      await cancelled.cancel();
-      await t.pumpAndSettle();
-      expect(r.called('onRepeatChanged'), isFalse);
-      await t.drag(value, const Offset(-60, 0));
-      await t.pumpAndSettle();
-      expect(r.called('onRepeatChanged'), isFalse);
-    });
-
-    testWidgets('重复拖动上限夹紧，只在松手提交', (t) async {
-      await pump(t);
-      final gesture = await t.startGesture(
-        t.getCenter(find.byKey(const Key('gen-repeat-value'))),
-      );
-      await gesture.moveBy(const Offset(9999, 0));
-      await t.pump();
-      expect(r.called('onRepeatChanged'), false);
-      await gesture.up();
-      await t.pumpAndSettle();
-      expect(
-        r.last('onRepeatChanged'),
-        'onRepeatChanged(${GenFixture.view().image.maxRepeat})',
-      );
-    });
-
-    testWidgets('重复次数双击输入夹紧，回车确认、Esc 取消、失焦确认', (t) async {
-      await pump(t);
-      final value = find.byKey(const Key('gen-repeat-value'));
-      Future<void> edit(String text) async {
-        await t.tap(value);
-        await t.pump(const Duration(milliseconds: 50));
-        await t.tap(value);
-        await t.pumpAndSettle();
-        await t.enterText(find.byKey(const Key('gen-repeat-input')), text);
-      }
-
-      await edit('999999');
-      await t.testTextInput.receiveAction(TextInputAction.done);
-      await t.pumpAndSettle();
-      expect(
-        r.last('onRepeatChanged'),
-        'onRepeatChanged(${GenFixture.view().image.maxRepeat})',
-      );
-      r.calls.clear();
-      await edit('9');
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await t.pumpAndSettle();
-      expect(r.called('onRepeatChanged'), isFalse);
-      await edit('6');
-      FocusManager.instance.primaryFocus?.unfocus();
-      await t.pumpAndSettle();
-      expect(r.calls.where((c) => c.startsWith('onRepeatChanged')), [
-        'onRepeatChanged(6)',
-      ]);
+      await pump(t, small);
+      expect(find.byKey(const Key('gen-count-6')), findsOneWidget);
+      await tapKey(t, 'gen-count-6');
+      expect(r.last('onCountChanged'), 'onCountChanged(6)');
     });
 
     testWidgets('参数条：点种子解除固定，点采样器出分组菜单', (t) async {

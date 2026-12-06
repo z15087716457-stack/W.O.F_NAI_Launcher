@@ -262,7 +262,7 @@ void main() {
     final draft = container.read(generationParamsNotifierProvider);
     expect(
       (draft.width, draft.height, draft.steps, draft.nSamples),
-      (768, 1024, 19, 2),
+      (768, 1024, 19, 1),
     );
     expect(platform.backups.last['imagesPerRequest'], 3);
     await backend.generate(confirm: (_) async => true);

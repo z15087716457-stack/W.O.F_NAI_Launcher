@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/model_spec.dart';
 import '../../core/enums/quality_tag_preset.dart';
+import '../../core/services/anlas_calculator.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/character/character_prompt.dart';
 import '../../data/models/image/image_params.dart' show ImageParamsExtension;
@@ -92,14 +93,23 @@ class GenerationSettings {
   });
   Future<void> size(int width, int height) => _editDraft(() {
     int aligned(int value) => ((value / 64).round() * 64).clamp(64, 4096);
-    _params.updateSize(aligned(width), aligned(height));
+    final w = aligned(width);
+    final h = aligned(height);
+    _params.updateSize(w, h);
+    final maxCount = AnlasCalculator.maxImagesPerRequest(w, h);
+    final currentCount = ref.read(imagesPerRequestProvider);
+    if (currentCount > maxCount) {
+      ref.read(imagesPerRequestProvider.notifier).set(maxCount);
+    }
   });
-  Future<void> count(int value) => _editDraft(
-    () => ref.read(imagesPerRequestProvider.notifier).set(value.clamp(1, 4)),
-  );
+  Future<void> count(int value) => _editDraft(() {
+    final p = ref.read(generationParamsNotifierProvider);
+    final maxCount = AnlasCalculator.maxImagesPerRequest(p.width, p.height);
+    ref.read(imagesPerRequestProvider.notifier).set(value.clamp(1, maxCount));
+  });
   Future<void> repeat(int value) => _editDraft(() {
-    final current = ref.read(generationParamsNotifierProvider).nSamples;
-    _params.updateNSamples(value.clamp(1, current > 99 ? current : 99));
+    // 禁用重复请求循环，固定单次请求。
+    _params.updateNSamples(1);
   });
   Future<void> param(GenParam param, double value) {
     if (!value.isFinite) {

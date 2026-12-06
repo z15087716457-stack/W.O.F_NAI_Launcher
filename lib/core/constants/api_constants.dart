@@ -1,6 +1,7 @@
 import '../enums/quality_tag_preset.dart';
 import '../utils/nai_prompt_segments.dart';
 import '../utils/nai_prompt_syntax.dart';
+import 'app_version.dart';
 import 'model_spec.dart';
 
 /// NovelAI API 常量定义
@@ -43,10 +44,13 @@ class ApiConstants {
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 120);
 
+  /// 标准透明 User-Agent 请求头（自动跟随当前应用真实版本号）
+  static String get userAgent => AppVersion.userAgent;
+
   /// 默认请求头
-  static const Map<String, String> defaultHeaders = {
+  static Map<String, String> get defaultHeaders => {
     'Content-Type': 'application/json',
-    'User-Agent': 'NAI-Launcher/1.0.0',
+    'User-Agent': userAgent,
     'Accept': 'application/json',
   };
 }

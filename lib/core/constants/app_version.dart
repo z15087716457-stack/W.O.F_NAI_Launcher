@@ -74,4 +74,17 @@ class AppVersion {
   /// 获取带版本号的显示文本
   /// 例如: "NAI Launcher Beta3.1"
   static String getDisplayName(String appName) => '$appName $versionName';
+
+  /// 项目仓库地址（用于标准透明 HTTP User-Agent 标识）
+  static const String repositoryUrl =
+      'https://github.com/z15087716457-stack/W.O.F_NAI_Launcher';
+
+  /// 安全版本号（未初始化 PackageInfo 的单测环境自动回落，不抛异常）
+  static String get safeVersion => _packageInfo == null
+      ? '2.8.0'
+      : formatDisplayVersion(_packageInfo!.version);
+
+  /// 标准透明 User-Agent 请求头：
+  /// `WOF-NAI-Studio/<version> (+https://github.com/z15087716457-stack/W.O.F_NAI_Launcher)`
+  static String get userAgent => 'WOF-NAI-Studio/$safeVersion (+$repositoryUrl)';
 }

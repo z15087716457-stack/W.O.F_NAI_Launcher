@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
+import '../../core/constants/api_constants.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/file_name_sanitizer.dart';
 import '../../core/utils/vibe_file_parser.dart';
@@ -394,7 +395,7 @@ class DroppedFileReader {
     try {
       final request = await client.getUrl(uri).timeout(remoteTimeout);
       request.followRedirects = true;
-      request.headers.set(HttpHeaders.userAgentHeader, 'NAI-Launcher/1.0');
+      request.headers.set(HttpHeaders.userAgentHeader, ApiConstants.userAgent);
       final response = await request.close().timeout(remoteTimeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {

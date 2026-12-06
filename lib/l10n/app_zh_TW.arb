@@ -6783,7 +6783,6 @@
   "explore_targetBefore": "遺傳目標：",
   "explore_targetAfter": "合併抽取結果，組成父本串",
   "explore_noTarget": "還沒有遺傳目標。請在順序或隨機塊上開啟遺傳。",
-  "explore_firstBatch": "第一批子代",
   "explore_createOnly": "只建立",
   "explore_joinOnly": "只加入",
   "explore_createGenerate": "建立並生成 {count} 張",
@@ -6881,7 +6880,6 @@
     }
   },
   "explore_removedAtoms": "已移除",
-  "explore_genBatchUnit": "張",
   "gen_cancel": "取消",
   "gen_close": "關閉",
   "gen_done": "完成",
@@ -6896,6 +6894,15 @@
   "gen_removeConfirm": "移除",
   "gen_expand": "展開",
   "gen_collapse": "收起",
+  "gen_releaseToCollapse": "鬆手摺疊",
+  "gen_switchModelTip": "切換模型（{model}）",
+  "@gen_switchModelTip": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "gen_copied": "已複製",
   "gen_random": "隨機",
   "gen_auto": "自動",
@@ -7120,15 +7127,6 @@
   "gen_swapSize": "交換寬高",
   "gen_count": "張數",
   "gen_countTip": "一次請求出幾張（1–4）",
-  "gen_repeat": "重複",
-  "gen_repeatTip": "連續發幾次請求",
-  "gen_repeatTotal": "重複 {times} 次，共 {total} 張 · 按住左右拖動調節",
-  "@gen_repeatTotal": {
-    "placeholders": {
-      "times": {},
-      "total": {}
-    }
-  },
   "gen_steps": "步數",
   "gen_guidance": "引導",
   "gen_guidanceTip": "越高越貼提示詞，太高會發硬（預設 5）",
@@ -10706,17 +10704,6 @@
   "gen_translateAdjustHint": "接著說要怎麼調整…",
   "gen_translateAdjustStartFailed": "無法啟動翻譯調整，請檢查模型與 Agent 執行時。",
   "gen_translateAdjustRunFailed": "調整已中止或失敗，重試前請重新讀取當前塊。",
-  "gen_repeatDragTotal": "{times} 次 · 共 {total} 張",
-  "@gen_repeatDragTotal": {
-    "placeholders": {
-      "times": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "set_cvGroupBatches": "批次結果按批次分組",
   "set_cvGroupBatchesSub": "關閉後逐張顯示，點歷史縮圖可直接定位單張圖片。適用於簡潔檢視器和無限畫布。",
   "gen_groupBatches": "分組",
@@ -10748,7 +10735,6 @@
   "blocks_tempSaveConfirm": "儲存並轉正",
   "blocks_tempShowOriginal": "在塊庫中檢視原塊",
   "gen_menuNew": "新",
-  "gen_repeatDragHint": "按住數字左右拖動調節 · 雙擊直接輸入",
   "gen_groupBatchesOn": "按批次分組 · 點選改為逐張顯示",
   "gen_groupBatchesOff": "逐張顯示 · 點選按批次分組",
   "blocks_presetCustom": "自訂",

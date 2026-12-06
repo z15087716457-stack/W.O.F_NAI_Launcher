@@ -318,6 +318,12 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     }
     final token = NaiAgentCancellation();
     final access = externalToolAccess(name!, raw);
+    if (access == ExternalToolAccess.confirmation) {
+      throw const NaiAgentToolError(
+        'external_generation_disabled',
+        'Direct NAI generation via external bridges is disabled; edit the draft or prompt sets and trigger generation manually in Studio.',
+      );
+    }
     final call = ExternalAgentCall(
       id: message.id,
       name: name,

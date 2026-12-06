@@ -6783,7 +6783,6 @@
   "explore_targetBefore": "遗传目标：",
   "explore_targetAfter": "合并抽取结果，组成父本串",
   "explore_noTarget": "还没有遗传目标。请在顺序或随机块上开启遗传。",
-  "explore_firstBatch": "第一批子代",
   "explore_createOnly": "只创建",
   "explore_joinOnly": "只加入",
   "explore_createGenerate": "创建并生成 {count} 张",
@@ -6881,7 +6880,6 @@
     }
   },
   "explore_removedAtoms": "已移除",
-  "explore_genBatchUnit": "张",
   "gen_cancel": "取消",
   "gen_close": "关闭",
   "gen_done": "完成",
@@ -6896,6 +6894,15 @@
   "gen_removeConfirm": "移除",
   "gen_expand": "展开",
   "gen_collapse": "收起",
+  "gen_releaseToCollapse": "松手折叠",
+  "gen_switchModelTip": "切换模型（{model}）",
+  "@gen_switchModelTip": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "gen_copied": "已复制",
   "gen_random": "随机",
   "gen_auto": "自动",
@@ -7120,15 +7127,6 @@
   "gen_swapSize": "交换宽高",
   "gen_count": "张数",
   "gen_countTip": "一次请求出几张（1–4）",
-  "gen_repeat": "重复",
-  "gen_repeatTip": "连续发几次请求",
-  "gen_repeatTotal": "重复 {times} 次，共 {total} 张 · 按住左右拖动调节",
-  "@gen_repeatTotal": {
-    "placeholders": {
-      "times": {},
-      "total": {}
-    }
-  },
   "gen_steps": "步数",
   "gen_guidance": "引导",
   "gen_guidanceTip": "越高越贴提示词，太高会发硬（默认 5）",
@@ -10706,17 +10704,6 @@
   "gen_translateAdjustHint": "接着说要怎么调整…",
   "gen_translateAdjustStartFailed": "无法启动翻译调整，请检查模型与 Agent 运行时。",
   "gen_translateAdjustRunFailed": "调整已中止或失败，重试前请重新读取当前块。",
-  "gen_repeatDragTotal": "{times} 次 · 共 {total} 张",
-  "@gen_repeatDragTotal": {
-    "placeholders": {
-      "times": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "set_cvGroupBatches": "批量结果按批次分组",
   "set_cvGroupBatchesSub": "关闭后逐张显示，点历史缩略图可直接定位单张图片。适用于简洁查看器和无限画布。",
   "gen_groupBatches": "分组",
@@ -10748,7 +10735,6 @@
   "blocks_tempSaveConfirm": "保存并转正",
   "blocks_tempShowOriginal": "在块库中查看原块",
   "gen_menuNew": "新",
-  "gen_repeatDragHint": "按住数字左右拖动调节 · 双击直接输入",
   "gen_groupBatchesOn": "按批次分组 · 点击改为逐张显示",
   "gen_groupBatchesOff": "逐张显示 · 点击按批次分组",
   "blocks_presetCustom": "自定义",

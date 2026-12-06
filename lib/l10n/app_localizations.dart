@@ -20808,12 +20808,6 @@ abstract class AppLocalizations {
   /// **'No genetic targets yet. Enable genetics on a sequential or random block.'**
   String get explore_noTarget;
 
-  /// No description provided for @explore_firstBatch.
-  ///
-  /// In en, this message translates to:
-  /// **'First batch'**
-  String get explore_firstBatch;
-
   /// No description provided for @explore_createOnly.
   ///
   /// In en, this message translates to:
@@ -21078,12 +21072,6 @@ abstract class AppLocalizations {
   /// **'Removed'**
   String get explore_removedAtoms;
 
-  /// No description provided for @explore_genBatchUnit.
-  ///
-  /// In en, this message translates to:
-  /// **'images'**
-  String get explore_genBatchUnit;
-
   /// No description provided for @gen_cancel.
   ///
   /// In en, this message translates to:
@@ -21167,6 +21155,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Collapse'**
   String get gen_collapse;
+
+  /// No description provided for @gen_releaseToCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to collapse'**
+  String get gen_releaseToCollapse;
+
+  /// No description provided for @gen_switchModelTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch model ({model})'**
+  String gen_switchModelTip(String model);
 
   /// No description provided for @gen_copied.
   ///
@@ -22091,24 +22091,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Images per request (1–4)'**
   String get gen_countTip;
-
-  /// No description provided for @gen_repeat.
-  ///
-  /// In en, this message translates to:
-  /// **'Repeat'**
-  String get gen_repeat;
-
-  /// No description provided for @gen_repeatTip.
-  ///
-  /// In en, this message translates to:
-  /// **'How many requests to send in a row'**
-  String get gen_repeatTip;
-
-  /// No description provided for @gen_repeatTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'{times} requests, {total} images · Hold and drag horizontally to adjust'**
-  String gen_repeatTotal(Object times, Object total);
 
   /// No description provided for @gen_steps.
   ///
@@ -34002,12 +33984,6 @@ abstract class AppLocalizations {
   /// **'Adjustment stopped or failed. Read current blocks before retrying.'**
   String get gen_translateAdjustRunFailed;
 
-  /// No description provided for @gen_repeatDragTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'{times} requests · {total} images'**
-  String gen_repeatDragTotal(int times, int total);
-
   /// No description provided for @set_cvGroupBatches.
   ///
   /// In en, this message translates to:
@@ -34193,12 +34169,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New'**
   String get gen_menuNew;
-
-  /// No description provided for @gen_repeatDragHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag the number left/right · double-click to type'**
-  String get gen_repeatDragHint;
 
   /// No description provided for @gen_groupBatchesOn.
   ///
