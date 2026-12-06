@@ -1,46 +1,52 @@
 > [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
-# Infinite canvas, frosted docks & visual backdrops
+# Infinite Canvas, Frosted Docks & Visual Channel
 
-## Infinite canvas
+## Infinite Canvas
 
-The center of the generation page is an infinite canvas where each batch of results is laid out cleanly.
+The center of the Generation page is an infinite pannable canvas where every generation batch lays out smoothly in space.
 
 | Action | Control |
 | --- | --- |
-| Pan | Scroll vertically, `Shift+scroll` horizontally, or middle-drag / `Shift+left-drag` |
-| Zoom | `Ctrl+scroll` |
+| Pan | Scroll vertically, `Shift+Scroll` horizontally; or middle-click / `Shift+Left-drag` |
+| Zoom | `Ctrl+Scroll` |
 | Navigate | `W A S D` |
-| Fit all | `Ctrl+0` |
-| Compare original | For inpainting/img2img results, hold mouse button, Space or Enter to view the source image and mask region (marked `OLD`) |
+| Overview all | `Ctrl+0` |
+| Compare original | On inpainted or derived results, hold mouse button, `Space`, or `Enter` to reveal the original image and edit mask (badged `OLD`) |
 
-- Generating places a slot and glides to the newest batch, displaying live previews and final images in place. Switching to Local Gallery, Blocks or Settings while generating will not cancel or lose active runs.
-- Pin favorite images to the canvas so they stay visible even if history is cleared.
-- Pick a transparency backdrop (checkerboard, solid color, etc.) for transparent PNGs—display-only, never baked into files.
-- Toggle **Fit to canvas**, **Reduce motion** and **Lock canvas camera** under **Canvas display**.
+- Starting a generation drops a placeholder and flies smoothly to the newest group, rendering live previews and final output right in place—switching to Local Gallery, Prompt Blocks, or Settings mid-generation never interrupts or loses your result;
+- **Pin** favorite renders to the canvas so they remain visible even after you clear generation history;
+- Transparent-background images support switchable backdrop swatches (checkerboard, solid colors, etc.) for display only without altering saved files;
+- Open **Canvas display** to toggle **Enlarge to fit canvas**, Reduce Motion, or Lock Canvas Camera.
 
-History defaults to **Linked preview**: single-clicking a thumbnail selects it on the canvas; double-clicking opens the full viewer. **Scale up to fit canvas** is enabled by default so focused images can exceed 100% proportionally to fill the viewport; disable it to cap auto-fit at 100%. The full viewer keeps its own [fit mode](gallery.md#local-gallery).
+The generation history strip uses **Linked preview** by default: single-click selects and focuses that image on the canvas, while double-click opens the full-size details viewer. **Enlarge to fit canvas** is on by default, scaling newly focused or historical images above 100% if needed to fill the viewport cleanly; turning it off caps automatic fitting at 100%. The full-size image viewer keeps its own independent [Fit mode](gallery.md#1-local-gallery).
 
-## Collapsible sidebars & frosted floating docks
+## Collapsible Sidebars & Frosted Glass Docks
 
-<img src="../../images/readme/en/hero-collapsed.webp" alt="Collapsible sidebars and frosted floating docks" width="100%">
+<img src="../../images/readme/en/hero-collapsed.webp" alt="Collapsible sidebars and frosted glass docks" width="100%">
 
-Drag either the left or right divider past the collapse threshold (“Release to collapse”) to reclaim the full window for viewing artwork or admiring the canvas backdrop:
+Want the entire window dedicated to viewing artwork or enjoying your animated backdrop? Drag either the left or right splitter past the collapse threshold (until **Release to collapse** appears):
 
-- **Left frosted dock:** Quick expand, model switcher, seed lock and Generate / Stop button—keep rolling without reopening the full prompt panel.
-- **Right frosted dock:** Shows total history count and the 4 most recent thumbnails you can click to open immediately.
+- **Left Frosted Dock**: Keeps the expand toggle, quick model switcher, seed lock, and Generate / Stop button within reach so you can keep iterating without reopening the panel;
+- **Right Frosted Dock**: Shows the total history count alongside the 4 most recent clickable thumbnails for instant switching between fresh renders.
 
-## Visual backdrops: 19 animated themes
+## Visual Channel: 19 Animated Backdrops
 
-<img src="../../images/readme/en/channel-themes.webp" alt="19 Canvas Backdrop Themes" width="100%">
+<img src="../../images/readme/en/channel-themes.webp" alt="Overview of all 19 canvas visual channel themes" width="100%">
 
-Visual backdrops turn the generation workspace into an atmospheric stage with subtle mouse parallax and click ripples—**continuously animated even while generating**. Pair them with the **Sidebar transparency** slider for frosted-glass side panels.
+The **Visual channel** transforms your generation canvas into a living ambient stage with gentle mouse parallax and click ripples—**flowing smoothly without pausing during generation**. Pair it with the **Sidebar opacity** slider to give both side panels a crisp translucent frosted-glass look.
 
-Open via the bottom-left gear icon → **Canvas display** → **Visual channel** (or **Settings → Canvas**).
+How to open: click the gear icon in the canvas corner → **Canvas display** → **Visual channel** (also configurable in **Settings → Canvas**).
 
-<img src="../../images/readme/en/channel.webp" alt="Canvas display settings" width="100%">
+<img src="../../images/readme/en/channel.webp" alt="Canvas display popover" width="100%">
 
-- **14 GPU real-time shader worlds:** Backrooms Lv.0, Fogbound Beacon, Conservatory, 03:33 Broadcast, Eldritch Gaze, Unseen Titan, Sea Rail, Lantern Drift, Giant Moon, Nuclear Winter, Cistern Hall, Brutalist Dam, O'Neill Colony and Sunken City. **O'Neill Colony** (Overlook ⇄ Zenith) and **Sunken City** (Cruise ⇄ Hover) include dedicated alternate view toggles.
-- **5 ASCII / glyph art themes** (vector-baked glyph atlas): Pelagic, Nimbus Dusk, Cumulus Sky, Aurora Snowfield and Acoustic Strata.
-- **Modes:** Off, Fixed, or Shuffle on startup (enabled by default on fresh installs/upgrades, avoiding repeats from the previous session; click **Shuffle** anytime to switch).
-- **Controls:** Intensity (Soft / Standard / Strong), Sidebar transparency slider, Batch time ruler (timestamps and day dividers) and Idle motion (automatically pauses when OS “Reduce motion” is active).
+- **14 GPU Real-Time Worlds** (rendered live with shaders): **Backrooms Lv.0**, **Fogbound Beacon**, **Conservatory**, **03:33 Broadcast**, **Eldritch Gaze**, **Unseen Titan**, **Sea Rail**, **Lantern Drift**, **Giant Moon**, **Nuclear Winter**, **Cistern Hall**, **Brutalist Dam**, **O'Neill Colony**, and **Sunken City**. Both **O'Neill Colony** (Overlook ⇄ Zenith Dome) and **Sunken City** (Aerial Cruise ⇄ Hover Lock) include dedicated dual-camera / mode switches.
+- **5 ASCII Art Animated Themes** (baked vector glyph atlases): **Pelagic**, **Nimbus Dusk**, **Cumulus Sky**, **Aurora Snowfield**, and **Acoustic Strata**.
+- **Modes**: **Off**, **One theme**, or **Shuffle** (new installs and upgrades default to **Shuffle**, avoiding repeating the last theme on launch; you can also click Next anytime in the popover).
+- **Controls**: Intensity (Subtle / Standard / Vivid), Sidebar opacity slider, time ruler (batch timestamps & day dividers), and subtle idle motion (automatically stills when OS "Reduce motion" is enabled).
+
+## Immersive Review Workbench Ideas
+
+1. **Full-screen gallery feel + floating dock draws**: Once your prompt and [Random blocks](blocks.md) are dialed in, drag both sidebars into their frosted docks, set a favorite real-time world (like **Sea Rail** or **Sunken City**), hit Generate right from the left dock, and flip through your latest 4 renders on the right dock in full unobstructed view.
+2. **Pinned renders as a live mood board**: **Pin** a strong reference render or your best composition from the previous round onto the canvas—it stays put even if you wipe history, letting you compare lighting and palette side by side as new generations arrive.
+3. **Layer a detached always-on-top resource window**: Keep your canvas collapsed while popping out Local Gallery, Vibe Library, or Precise References into a floating mini window—drag references in, hit Generate on the frosted dock, and stay completely in flow.

@@ -145,7 +145,7 @@ Built right into Online Gallery, **Codex Atlas** connects 15 community-curated c
 
 <img src="docs/images/readme/en/settings-rag.webp" alt="Semantic search settings" width="100%">
 
-Optional component featuring **one-click EmbeddingGemma 2 download & install** (with progress, verification and resume). Once enabled, tag recommendations, Tag Wiki, blocks and Local Gallery all support searching by meaning—describe “rainy neon street” to find matching tags, blocks and past images, or search visually similar images by picture. All indexing and inference run strictly on your device. → [Semantic search guide](docs/guide/en/rag.md)
+Optional component featuring **one-click EmbeddingGemma 2 download & install** (with progress, verification and resume). Once enabled, tag recommendations, Tag Wiki, blocks and Local Gallery all support searching by meaning—describe “rainy neon street” to find matching tags, blocks and past images, or search visually similar images by picture. **Once indexed, NAI Agent and external Agents also unlock the `studio_search` tool** to retrieve similar gallery works, blocks and rare tags directly. All indexing and inference run strictly on your device. → [Semantic search guide](docs/guide/en/rag.md)
 
 ### NAI Agent: delegate routine tasks to an AI assistant
 

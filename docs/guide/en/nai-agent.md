@@ -1,158 +1,141 @@
-> [← Back to home](../../../README.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
 # NAI Agent
 
-NAI Agent is the AI assistant built into Studio. Tell it what you want in chat, and it uses Studio’s tools to do it: edit prompts, look up tags and wiki entries, organize blocks and gallery images, set reference images, prepare generation and more. Each action produces a corresponding **card** in the conversation, showing what changed. Most changes can be undone in one click.
+NAI Agent is the AI creative assistant built right into Studio on top of **Pi 1.8.0**. Describe what you want in natural language, and it invokes Studio's full native toolset on your behalf: reading your draft, inspecting the canvas and local images, searching tags, Tag Wiki, and Online Gallery, running local RAG semantic search, splitting complex prompts into temporary blocks, organizing blocks and gallery folders, configuring references, drafting multi-scene Prompt Set cards, and preparing generation quotes. **Every change is shown in a transparent card, and almost every edit supports one-click single or batch undo.**
 
 <img src="../../images/readme/en/gen-agent.webp" alt="NAI Agent on the generation page" width="100%">
 
-## Set up
+## Quick Setup
 
-1. Add a model provider in “Settings → Models & APIs” (OpenAI-compatible APIs, Responses, Anthropic, Gemini and Ollama are supported), then choose a model.
-2. Click the “NAI Agent” button at the top of the generation or Style Explore page to open the sidebar on the right.
-3. Choose a model at the bottom of the sidebar and start chatting.
+1. Add an LLM provider in **Settings → Models & APIs** (supports OpenAI-compatible APIs, OpenAI Responses, Anthropic, Gemini, local Ollama, and native Pi OpenCode Go routing), and pick a model with vision and tool-calling support;
+2. Click the **NAI Agent** button at the top of the Generation or Style Explore page to open the right sidebar (you can also enable **Open Agent sidebar on startup** under **Settings → Overview → Quick toggles**);
+3. Choose your model, thinking level, and permission mode at the bottom of the sidebar, and start collaborating.
 
-Agent uses your own model service. Conversations are billed at that service’s rates.
+NAI Agent runs on your own configured model provider; chat token costs are billed directly by that provider.
 
-## What you can ask it to do
+## Deep Integrations & Practical Workflows (What It Can Do for You)
 
-A few examples:
+Don't treat NAI Agent like a chatbox that only spits out a few English tags—chain it with Studio's other modules to build a complete high-efficiency creative pipeline:
 
-- “Change the current prompt to a rainy-night street scene, keeping the character description.”
-- “Look up `wet hair` in the wiki. Is there a more common way to write it?”
-- “Move all artist blocks in the library to the ‘Styles’ folder.”
-- “Set this image as a Vibe Transfer reference.” (You can paste or drag in an image.)
-- “Find all night scenes I made last week in the gallery and move them to a new folder.”
-- “Prepare 4 images with the current settings and give me a quote.”
-- “Design an 8-scene short story set in a café on a rainy night.” “Give the same character 6 summer outfits. I want to try them one by one.”
+### 1. Pair with Local Semantic Search (RAG): Turn Your Gallery & Blocks into Agent Memory
 
-Available Studio tools include: Read current draft, View image, Edit prompt, Prompt set, Draft snapshot, Search wiki, Look up tags, Find blocks, Edit blocks, Read settings / Change settings, Style explore, Prepare generation, Generate images, Cancel generation, Search gallery, Organize gallery, Semantic search, Set references, Reference library, Image tool, and Variations / enhance. It can also read and write workspace files, run commands and ask you questions when needed.
+Once you build local vector indexes in [Settings → Semantic search](rag.md), the agent automatically unlocks **`studio_search`**, a cross-library semantic retrieval tool covering all four sources (`gallery`, `blocks`, `wiki`, `tags`):
 
-### Organize a prompt with temporary blocks
+- **Find visually similar past images & study their metadata**: *"Search my gallery visually for 5 favorited night scenes closest to the current canvas mood, read their lighting tags and sampler parameters, and summarize how to apply them to this draft."* (`studio_search(source="gallery", mode="visual")` + `image_read`)
+- **Dig up niche, precise tags with low popularity weight**: *"Find 10 English tags for 'wet asphalt reflecting neon lights after rain', avoid overly generic terms, and exclude anything already in my prompt."* (The agent can lower `popularity_weight` per query to unearth niche tags without changing your global settings.)
+- **Pull matching blocks by meaning from hundreds of saved items**: *"Check my block library for anything with film grain or warm vintage lighting, show me the matches, and insert the best one into the main prompt."* (`studio_search(source="blocks")` + `block_query`)
+- **Find and attach references automatically**: *"Find two side-lit white-haired girl images in my gallery and attach them as style references for the current draft."*
 
-> Split the current main prompt into temporary blocks for the character, outfit and scene. Preserve the original text, separators and weights.
+### 2. Prompt Set Cards for Storyboards, Outfit Try-Ons, and Framing Matrices
 
-Then ask the Agent to edit just one block, or open it and edit it yourself. See [Temporary blocks](blocks.md#temporary-blocks) for saving and restoring.
+Ask the agent to design multiple prompts at once—a 6-scene short story, 8 outfits for the same OC, dawn-to-midnight lighting studies of one setting, or varied camera angles—and it builds a structured **Prompt Set card** right in chat:
 
-## Cards in the conversation
+<img src="../../images/readme/en/agent-card-promptset.webp" alt="Prompt Set card" width="460">
 
-Agent does not make changes behind your back. Here are the kinds of cards you will see in the conversation.
+- **Per-scene independent editing**: Each scene holds its own positive prompt, negative prompt, multi-character prompts, character positions, and optional generation parameters. Expand **Generation settings** to inspect details—shared settings appear muted while scene-specific overrides are highlighted.
+- **One-click single-image Generate per scene**: Clicking **Generate** on a scene card imports that scene and directly confirms **1 image** with no redundant popup; click again anytime to reroll. Every generated result is archived under that scene's thumbnail strip (marked with a green dot) and persists across app restarts.
+- **Incremental revisions & save as block**: Say *"Change scene 5 to a bright crisp morning"* and the agent updates the card in place as `v2 · 1 changed` (with yellow dots marking revised scenes). When happy, use the `⋯` menu to save the entire set as a Sequential or Random [block](blocks.md).
 
-### Progress: thinking and steps
+### 3. Surgical Edits on Complex Prompts with Temporary Blocks
 
-<img src="../../images/readme/en/agent-card-thinking.webp" alt="Thinking and steps" width="460">
+Staring at a tangled 150-tag wall of text? Start by telling the agent:
 
-The model’s thinking is collapsed by default, showing only “Thought.” Each tool call appears as a step in order (for example, Read current draft → Search wiki → Edit prompt). Expand a step to see its parameters and results.
+> "Split my current main prompt into temporary blocks by style, character appearance, outfit, pose, and lighting/scene. Keep the exact wording, separators, and weights untouched—just organize the structure."
 
-### Tag results
+Once split, you can click any individual temporary block to tweak it yourself, or tell the agent *"Only rewrite the 'Outfit' temporary block into a winter coat—don't touch any other block."* Save keepers via **Save as new block**, or compare / restore back to plain text anytime. See [Temporary Blocks](blocks.md#temporary-blocks-restructure-prompts-without-cluttering-your-library).
 
-<img src="../../images/readme/en/agent-card-tags.webp" alt="Tag lookup results" width="460">
+### 4. Online Gallery & Local Gallery Batch Assistant
 
-Results from Look up tags or Semantic search appear directly below that step: the canonical tag name, Chinese name and post count. Hover over a tag to see a Wiki summary.
+- **Per-page Online Gallery metadata inspection**: Both the built-in agent and external agents share the `online_gallery` tool, allowing them to inspect the artwork you are currently browsing, search posts, read character positions and full generation parameters for a **specific page** of multi-image posts, download originals into the workspace or Local Gallery, and turn them straight into Prompt Set cards.
+- **Batch folder organization for Local Gallery**: *"Find all landscape scenery images I generated last week, move them to the 'Background Assets' folder, and send low-resolution rejects to the trash pool."* Batch actions from the same turn are consolidated into a single gallery card showing thumbnails, progress, and breakdown—**with full batch undo**, and deletions only move files to the recoverable trash pool.
 
-### Prompt and parameter changes
+### 5. Review-and-Refine Critique Loop
+
+Send a freshly generated image (or drag in any reference image) to the agent: *"Check this image's hands, lighting, and proportions, adjust the positive and negative prompts to fix the issues, and prepare a generation quote."* (Images in earlier turns are automatically downscaled to lightweight copies after their initial high-res read, keeping visual precision high while keeping long-session context lean.)
+
+---
+
+## Transparent Cards in Chat
+
+NAI Agent never edits your workspace silently—every action appears as an inspectable card:
+
+### Thinking & Tool Steps
+
+<img src="../../images/readme/en/agent-card-thinking.webp" alt="Thinking and tool steps" width="460">
+
+Model reasoning is collapsed by default, with every tool call listed in execution order (you can freely expand or collapse steps even while the model is still streaming).
+
+### Tag Search Results
+
+<img src="../../images/readme/en/agent-card-tags.webp" alt="Tag search results" width="460">
+
+Matched canonical tags, localized names, and post counts from `tag_query` or `studio_search` attach right beneath the step, with Wiki summaries on hover.
+
+### Prompt & Parameter Diff Cards
 
 <img src="../../images/readme/en/agent-card-diff.webp" alt="Prompt and parameter changes" width="460">
 
-Each prompt field edited gets a diff card: green for additions, red for deletions. Changes to parameters such as steps, sampler and size get a separate card showing old value → new value. If several things change at once, a summary at the top shows “N changes.” Choose **Undo all**, or use “Undo” on just one card. If you have manually edited the draft since then, undo is locked to avoid overwriting your newer changes.
+Green additions and red removals make edits obvious at a glance, with parameter changes listed cleanly as old → new. Multiple edits in one turn roll up into **Changes · N** with **Undo all** or per-card undo; if you manually edit the draft afterward, undo automatically locks to avoid overwriting your newer changes.
 
-### Prompt set: stories, try-ons and storyboards
+### Character Positions, Settings Changes & Gallery Batch Cards
 
-<img src="../../images/readme/en/agent-card-promptset.webp" alt="Prompt set card" width="460">
+<table>
+  <tr>
+    <td width="33%"><img src="../../images/readme/en/agent-card-position.webp" alt="Character positions"></td>
+    <td width="33%"><img src="../../images/readme/en/agent-card-settings.webp" alt="Settings change"></td>
+    <td width="33%"><img src="../../images/readme/en/agent-card-gallery.webp" alt="Gallery actions"></td>
+  </tr>
+</table>
 
-Ask it to write several prompts at once (a few story scenes, a set of outfits, several battle shots, a set of expressions, etc.), and a prompt set card appears in the conversation. Agent chooses the card’s name (Storyboard, Try-on, Battle scenes, etc.), as well as each item’s title, icon and description.
+- **Character Position Board**: A mini aspect-ratio grid showing each character's exact coordinates;
+- **Settings Change Card**: Lists old → new values with one-click undo and a shortcut straight to that settings section;
+- **Gallery Action Card**: Displays affected thumbnails and item counts with one-click batch undo.
 
-- **Switch items**: use the left and right arrows, the small icons below, or the keyboard ← → keys after selecting the card. The grid button at the top right shows all items at once.
-- **Prompts**: collapsed by default. When expanded, gray text shows the settings shared by every item (style, character appearance and negative prompt), while highlighted text is specific to this item. Shared text farther away is abbreviated with “…”; click “Show all” to read the full original text.
-- **Import to canvas**: writes only this item’s main prompt, characters and negative prompt into the draft. Parameters, seed, size and reference images stay unchanged. You can undo the import from the card. If Agent has placed the characters (for example, one on the left and one on the right), expanding the prompts shows a small position board, and importing writes those positions too. Prompt sets without positions don’t show the board.
-- **Generate**: one click imports the current item and generates **1 image**, with no second confirmation at the bottom of the conversation. Studio still checks the price, balance and current state before starting. If you are not happy with it, click again for a fresh result. Generated images stay below that item, and its small icon gets a green dot.
-- **⋯ menu**: “Save as block” (one entry per item; you can set it to sequential or random later), “Copy this item's prompt” or “Copy all,” and “Ask Agent to edit this item.”
-- **Revisions**: ask Agent to “Make scene 5 daytime,” and it updates the same card directly. The card shows “v2 · 1 changed,” and edited items get a yellow dot. The card and its generated images are still there after a restart.
+### Clarifying Questions & Action Approvals
 
-### Character positions
+<table>
+  <tr>
+    <td width="50%"><img src="../../images/readme/en/agent-card-ask.webp" alt="Clarifying question"></td>
+    <td width="50%"><img src="../../images/readme/en/agent-approval.webp" alt="Action approval card"></td>
+  </tr>
+</table>
 
-<img src="../../images/readme/en/agent-card-position.webp" alt="Character positions" width="460">
+When a request is ambiguous, the agent presents selectable option cards to clarify; in **Ask** mode, editing, deleting, moving, or running commands displays a detailed parameter approval card first.
 
-When character positions change, a miniature scene marks each character’s location so you can see at a glance who is on the left and who is on the right.
-
-### App settings
-
-<img src="../../images/readme/en/agent-card-settings.webp" alt="Settings changes" width="460">
-
-Ask it to change settings (such as switching to a dark theme or enabling visual channels), and it lists old value → new value for each item. You can undo the whole card or click “Open settings” to jump to the relevant setting.
-
-### Organizing the gallery
-
-<img src="../../images/readme/en/agent-card-gallery.webp" alt="Gallery actions" width="460">
-
-After favoriting, moving, copying, deleting or adding images to a collection, a card shows thumbnails and the number of affected images. Deletions go to the recycle area, and most actions can be undone.
-
-### Asking you a question
-
-<img src="../../images/readme/en/agent-card-ask.webp" alt="A question for you" width="460">
-
-When something is unclear, Agent pauses to ask you. It offers a few options, or you can type your own answer.
-
-### Asking for permission
-
-<img src="../../images/readme/en/agent-approval.webp" alt="Confirmation card" width="460">
-
-In “Ask” mode, this card appears before changes, deletions, moves or commands. It shows the exact parameters of the planned action, and you can choose “Allow once,” “Allow identical calls this session” or “Deny.”
-
-### Before spending Anlas: the price card
+### Before Spending Anlas: Single-Request Price Confirmation Card
 
 <img src="../../images/readme/en/agent-card-gate.webp" alt="Price confirmation card" width="460">
 
-When Agent wants to generate images, make variations / enhance images or use cloud image tools, it first shows this price card: model and size, number of requests, unit price, reference image encoding cost, total and current balance. Studio calculates the price; the model cannot change it. Confirmation is required by default. Full access runs actions with a zero total automatically. “Settings → NAI Agent → General → Skip paid-action confirmation” is off by default; enable it to also run paid actions directly in Full access. Quotes expire; if the configuration changes or the quote expires, ask Agent to prepare it again.
+**v2.8.0 strict confirmation boundary**:
+- Before the agent initiates any generation, variation/enhance, or cloud image tool request, it always opens a price confirmation card showing the model, resolution, single-request image count (respecting the dynamic canvas pixel cap, with no automated looping), unit cost, reference encoding cost, total cost, and current balance;
+- **Every permission mode—including Full access and 0-Anlas free requests—requires your explicit click on each price confirmation card.** There is no unattended auto-generation;
+- Clicking the **Generate** button yourself on a Prompt Set card directly confirms that single image generation for that scene.
 
-The prompt-set card is a direct user control: clicking its “Generate” button authorizes one image for that item, so no additional price confirmation card appears. Model-initiated generation follows the permission and paid-confirmation settings above.
+### Generated Outputs & Turn Summary
 
-### Outputs and summary
+<img src="../../images/readme/en/agent-card-images.webp" alt="Turn outputs" width="460">
 
-<img src="../../images/readme/en/agent-card-images.webp" alt="Outputs from this run" width="460">
+Generated images appear directly in the thread and in the **Outputs** tab, alongside duration, Anlas spent, edit count, tool calls, and token usage. Long sessions load only the recent turns around the latest compaction point first—scroll up or use the history panel to jump to older turns without lag.
 
-Generated images appear in the conversation (and on the “Outputs” page), along with the Anlas spent in this run. Each run ends with a one-line summary: elapsed time, Anlas, number of changes, tool calls and tokens used.
+---
 
-## Permission levels
+## Permission Modes
 
-Choose a permission level at the bottom of the sidebar:
-
-| Level | Behavior |
+| Mode | Behavior |
 | --- | --- |
-| **Read-only** | Reads and discusses only; no changes or generation |
-| **Ask** | Asks before changes, commands and unknown tools |
-| **Auto** | Makes routine changes within the workspace directly; spending still requires confirmation |
-| **Full access** | Free actions skip confirmation; paid actions require it by default. Agent settings can also skip paid confirmation (the permission-switch warning remains). |
+| **Read-only** | Reads, analyzes, searches tags, and discusses only—never edits drafts or initiates generation |
+| **Ask** | Requests approval before editing drafts/blocks/gallery, running commands, or invoking unfamiliar tools |
+| **Auto** | Performs routine workspace edits directly; **generation and cloud image operations still require explicit confirmation on each price card** |
+| **Full access** | Runs files, commands, and other local tools directly; **generation and cloud image operations still require explicit confirmation on each price card** |
 
-During generation, click Agent’s stop button or the stop button in the main interface to interrupt a pending generation.
+> The agent cannot escalate its own permission mode via any tool—permissions are always controlled manually by you. Clicking Stop in the Agent sidebar or on the main toolbar immediately cancels an in-flight generation.
 
-## Skills (Skill)
+## Skills, MCP, CodeMode & External Bridge
 
-Skills are “instruction manuals” for Agent, read only when needed:
+<img src="../../images/readme/en/settings-agent.webp" alt="NAI Agent settings" width="100%">
 
-- Built-in **nai-studio** (how to use Studio tools and their rules) and **nai-prompt** (V4 / V4.5 / V5 prompt writing).
-- Write your own skills in `agent-data/skills/` (global) or a workspace’s `skills/` folder. For matching names, workspace skills take priority, followed by global, then built-in.
-- Enable or disable each skill, or set it to “Manual only” and invoke it with `/skill:name` in the input field.
-
-Use `@` in the input field to reference files or images, and `/` to open the list of commands and skills. In a long chat, send `/compact` to summarize earlier turns and make room for the conversation to continue. You can draft your next message while **Compacting…** is shown.
-
-## MCP and CodeMode
-
-- **MCP**: Add external MCP servers in “Settings → NAI Agent” (stdio and Streamable HTTP are supported, with OAuth sign-in) to give Agent more external tools. Configuration is kept in encrypted storage.
-- **CodeMode**: By default, Agent discovers and calls tools as needed through a secure script sandbox, completing several steps at once to reduce back-and-forth.
-
-<img src="../../images/readme/en/settings-agent.webp" alt="Agent settings" width="100%">
-
-## Workspaces and data
-
-- Each workspace has its own chats, outputs and rules. Create, rename or delete workspaces (deletions can be undone from the recycle area).
-- All data lives in `agent-data/` in the program directory.
-- “View scope” on the Instructions page sits below Persistent context. Edit shared instructions in the global scope, or select a workspace to read its root `AGENTS.md` in a scrollable pane with a copy button. Both apply to later requests; edit project rules in the file.
-- Each run defaults to at most 32 model requests, adjustable in settings (1–200).
-- Use “Edit” to resend a message you have sent (the conversation after it will be replaced), or “Regenerate” on the last reply.
-
-## Tips
-
-- Start with “Ask” to learn what it does before considering “Auto.”
-- External Pi extensions and MCP servers can run local code. Install only from trusted sources.
-- External AI tools and scripts can also control Studio through the “Local bridge” (included `studio-bridge.exe`). They also need a price quote and confirmation before generation.
+- **Skills**: On-demand playbooks loaded into the agent. Built-in skills include `nai-studio` (full Studio tool conventions) and `nai-prompt` (V4 / V4.5 / V5 prompting best practices). You can write custom skills for your OC sheets, preferred style workflows, or naming rules in `agent-data/skills/` (global) or workspace `skills/` (workspace takes priority) and invoke them anytime with `/skill:name`.
+- **Slash commands & shortcuts**: Type `@` to reference files or images, `/` to browse commands and skills; run `/compact` in long threads to summarize earlier context (you can keep typing your next draft while compaction runs); also supports next-message suggestions, prompt-cache warmth indicator, edit-and-resend, and regenerate.
+- **MCP & CodeMode**: Add external MCP servers in **Settings → NAI Agent** (supports stdio, Streamable HTTP, and OAuth with encrypted credential storage). Built-in **CodeMode** lets the agent orchestrate multiple Studio tool calls inside a single sandboxed script turn, dramatically cutting back-and-forth latency.
+- **External Agent integration (External MCP / `studio-bridge` / Krita)**: You can expose Studio's tools, enabled Skills, and guidance to external AI coding or creative clients via `external-mcp` or `studio-bridge`. External agents can read/write drafts, search tags/gallery/blocks, and send Prompt Set cards directly to the sidebar (which opens automatically), **but v2.8.0 has removed direct generation endpoints from the external bridge—all actual image generation and inpainting are initiated by you directly inside Studio**.

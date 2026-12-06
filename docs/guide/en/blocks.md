@@ -1,136 +1,98 @@
-> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
-# Blocks
+# Blocks (Prompt Block System)
 
-Blocks (labeled “Blocks” in the interface) let you save and reuse common prompt snippets. Artist pools, quality tags, negative tags, clothing lists, composition descriptions—write them once, save them as blocks, then click or drag to put them back into a prompt.
+Prompt Blocks (simply called **Blocks** in the UI) are the core system for turning reusable prompting assets into modular building pieces. Far more than a plain snippet clipboard, a single block can bundle **multiple positive entries, paired negative tags, generation settings, and multiple croppable, reorderable preview images**—with Fixed, Sequential, and Random sampling modes, per-slot locking, and tight integration with Style Evolution, Codex Atlas, RAG, and NAI Agent.
 
-<img src="../../images/readme/en/blocks-library.webp" alt="Block library" width="100%">
+<img src="../../images/readme/en/blocks-library.webp" alt="Prompt Blocks library" width="100%">
 
-## Where to find blocks
+## Where Blocks Live
 
-- **Block library page**: “Prompt Blocks” in the left navigation. Create and edit blocks, sort them into folders and collections, and change their colors and preview images here.
-- **Block library sidebar on the generation page**: On the right of the generation page. Click to insert at the cursor, or drag into a prompt to place it where you want.
-- **Block palette**: A small floating panel for your most-used blocks.
+- **Prompt Blocks page**: Open **Prompt Blocks** in the left sidebar. Supports nested folders (drag between rows along the blue guide line to reorder or nest), collections, in-place collapse/expand for large groups, Grid / List / Waterfall views, and RAG semantic search.
+- **Generation & Style Explore block dock**: Shares the exact same folder order, expands per hierarchy level, and remembers its open state per page—click to insert at the cursor, or drag into the prompt for exact placement.
+- **Floating Block Pad**: A lightweight always-accessible overlay for your highest-frequency blocks that stays open without blocking clicks or drag-and-drop on the page underneath.
+- **Detached Resource Window**: Pop the block library out into an always-on-top mini window so you can browse large previews and drag blocks straight into your main workspace.
 
-<img src="../../images/readme/en/blocks-dock.webp" alt="Block library sidebar" width="70%">
+<img src="../../images/readme/en/blocks-dock.webp" alt="Block library dock" width="70%">
 
-## Create a block
+## Creating Blocks & Multi-Image Previews
 
-- Press `Ctrl+N` in the block library to create one, or drag images straight into the library to create a block with previews.
-- Drag images into an open block editor to append previews; crop and drag-reorder multiple preview images at the bottom (the first serves as the cover).
-- Or select some prompt text, right-click and choose “Save as block.”
+- **Create**: Press `Ctrl+N` in the Prompt Blocks library, or highlight text in a prompt box and right-click **Save as block**;
+- **Drag images to create & multi-image covers**: Drag a finished artwork directly into the block library to create a new block with a preview; drag additional images into an open block editor to attach multiple previews. Each preview thumbnail along the bottom supports **independent crop framing** and **drag-to-reorder** (the first image automatically serves as the card cover)—hover cards to flip through how the block performs across different scenes;
+- **Multi-entry formatting**: Newlines or commas split automatically into separate entries. To keep a multi-tag phrase with commas together as **one single entry**, wrap it in `1::…::` (for example, `1::sunrise, on a hill, wind::`—weight `1` leaves strength unchanged), put one entry per line, and paste all at once.
 
-A block can contain multiple items (for example, an artist pool with 30 artists), along with both **negative content** and **generation settings**. See [Style blocks](#style-blocks-positive-negative-and-settings-in-one-package) below.
+## Temporary Blocks: Restructure Prompts Without Cluttering Your Library
 
-Pressing Enter or a comma while entering content creates an item; pasted text is automatically split at commas and line breaks. To keep a passage containing commas as **one item**, wrap it in `1::…::`, for example `1::sunrise, on a hill, wind::` (a weight of 1 leaves the strength unchanged). Write one item per line, then paste them all at once.
+Temporary blocks live only inside your current draft, making them ideal for tidying tangled long prompts or customizing a library block on the fly without altering the original:
 
-## Temporary blocks
+1. Ask [NAI Agent](nai-agent.md#3-surgical-edits-on-complex-prompts-with-temporary-blocks) to split a long prompt into temporary blocks (Style / Character / Outfit / Scene) with every word and weight preserved verbatim;
+2. Click any temporary block to edit it on its own—even add single or multi-segment translations inside—and hit **Apply changes**;
+3. Happy with your revision? Click **Save as new block** to archive it into your library. Temporary blocks derived from a library block can **Compare with original** or **Restore original** anytime, and clicking **A** at the bottom of the card losslessly flattens it back into plain text.
 
-A temporary block lives in the current prompt. Splitting existing text into temporary blocks preserves the original text sent for generation. A temporary block made from a library block affects only that spot in the prompt.
+## Three Sampling Modes: Fixed, Sequential, Random
 
-1. Ask [NAI Agent](nai-agent.md#organize-a-prompt-with-temporary-blocks) to split your main prompt into Character, Outfit and Scene. Open Outfit, edit it and select **Apply**.
-2. Select **Save as new block** to keep it in the library and use the new block in this spot. To turn it back into plain text, select **A** (**Restore original text**) at the bottom of the card. This keeps the block’s current text.
+Inserted blocks appear as color-coded chips inside your prompt. Click any chip to configure how that instance behaves (the same block inserted in two places can use different settings):
 
-For a block made from a library entry, **Compare with original** shows the differences and **Restore original** links this spot back to that entry. The trash button removes the block and its contents from the prompt.
-
-## Three modes: Fixed, Sequential and Random
-
-An inserted block appears as a “pill” in your prompt. Click it to open its settings and choose how to get its content this time:
-
-| Mode | Behavior | Good for |
+| Mode | Behavior | Typical Use |
 | --- | --- | --- |
-| **Fixed** | Inserts all content unchanged each time | Quality tags, negative tags, fixed character descriptions |
-| **Sequential** | Cycles through items in order, advancing one step per generation and looping at the end | Trying outfits, scenes or poses one by one |
-| **Random** | Randomly draws a few items from the pool each time | Trying artist combinations in batches, random backgrounds |
+| **Fixed** | Inserts every entry as-is on every generation | Quality tags, negative presets, fixed OC appearance sheets |
+| **Sequential** | Advances one entry per generation request and loops | Stepping through a wardrobe list, multi-beat stories, time-of-day/season progressions |
+| **Random** | Samples entries by count, trigger chance, and weight distribution | Discovering artist mixes, randomizing backdrops, lighting, or camera angles |
 
-You can set different modes for separate insertions of the same block.
-
-### Sequential
+### Sequential Mode: Story Progression & Wardrobe Try-Ons
 
 <img src="../../images/readme/en/blocks-sequential.webp" alt="Sequential mode" width="60%">
 
-- Advances one step each time you start a generation. If one request produces multiple images, that batch uses the same item; the next request advances.
-- Use ← → on the card to switch items manually.
-- Locking stops automatic advancement.
-
-**Example**: Save `school uniform`, `hoodie`, `kimono` and `maid outfit` as a sequential block. Generate four times in a row to get the same character in four outfits.
-
-#### Advance a story with a sequential block
-
-Sequential blocks are not just for changing outfits: they work for **anything that needs to follow an order**. Split a story into scenes, write each scene as one item, and name the block after the story. Each generation advances one scene:
+Advances by one entry each time you start a generation (if a single request produces multiple images, the whole batch shares the current entry and advances on the next request). Use `←` / `→` on the chip card to jump back and redraw any beat, or lock it to pause progression.
 
 ```text
-Block name: Homeward on a Rainy Night (Sequential)
+Block name: Rainy Night Home (Sequential)
 1::train station, night, rain, holding umbrella, waiting::
 1::walking, wet street, neon lights, reflection::
 1::convenience store, warm light, buying drink::
 1::apartment door, looking back, smile, rain stopped::
 ```
 
-- Wrap a scene with multiple tags in `1::…::` so the whole scene counts as one item instead of being split at commas.
-- Use ← → on the card to jump to any scene and generate it again. If you are not satisfied, lock that scene and keep trying.
-- **Pair it with different characters**: Add a character block. Set it to Random for “the same story, a different character in each scene.” Lock the story block and reroll only the character for “the same scene, played by several characters.” Run two sequential blocks together to advance through scenes with fixed character-and-setting pairings.
-
-The same idea works for expression sequences, times of day (dawn → noon → dusk → late night), framing (full body → upper body → close-up), seasons, and more.
-
-### Random
+### Random Mode & Advanced Weight Distributions
 
 <img src="../../images/readme/en/blocks-random.webp" alt="Random mode" width="60%">
 
-Random mode has a set of “Draw rules.” Click “Done” after editing to apply them:
-
-- **Count**: How many items to draw each time; can be a range such as 2–3.
-- **Chance**: The chance that this block appears. Below 100%, the whole block may sometimes be omitted.
-- **Weight**: Automatically wraps each drawn item in a weight such as `0.8::…::`. Weights vary randomly between “Min ~ Max,” centered on “Most likely.”
-- **Output order**: Use the order drawn or the original order in the block.
-- Preview with “4 rolls with these rules” in the rules section; click “Roll again” if you want another preview.
+- **Count**: How many entries to draw each time (supports ranges like `2–3`);
+- **Trigger chance**: Below 100%, the block appears probabilistically—great for occasional flourishes like floating petals, lens flare, or weather accents;
+- **Random weight**: Automatically wraps drawn entries in `0.8::…::` syntax with configurable min / mode / max values;
+- **Instant preview**: Click **Sample 4 times** to inspect how your rules feel without spending a single Anlas.
 
 <img src="../../images/readme/en/blocks-rules.webp" alt="Weight distribution" width="60%">
 
-Expand “Advanced” to adjust the shape of the weight distribution:
+Expand **Advanced** for finer curve control:
+- **Focused / Balanced / Wide** plus **left / right spread**: Decide whether weights cluster near your target center or boldly explore low/high extremes;
+- **Soft balance**: When drawing multiple artists at once and the random weights happen to roll all-high or all-low, Soft balance gently nudges the group back into a comfortable total range—preserving relative ratios between artists while preventing blown-out overfitting.
 
-- **Focused / Balanced / Wide**: Pull weights toward the center or spread them toward the ends.
-- **Left spread / Right spread**: Fine-tune the shape on either side of the center.
-- **Soft balance**: Pulls back the overall weight when several drawn artists have unusually high or low weights. This keeps the overall style strength steady without changing the relative differences between them.
+### Lock, Reroll & Disable
 
-### Lock, reroll and disable
+<img src="../../images/readme/en/blocks-locked.webp" alt="Locking a block" width="60%">
 
-<img src="../../images/readme/en/blocks-locked.webp" alt="Locked" width="60%">
+- **Lock**: Hit a magical artist or pose roll? Lock that chip to freeze its current draw while continuing to reroll every other block;
+- **Reroll**: Manually roll a fresh sample while unlocked;
+- **Disable**: Temporarily mute a block without deleting it so you can re-enable it in one click.
 
-- **Lock**: Freezes the current draw so later generations do not reroll it. Useful for “keep this pose, but try a few more outfits.”
-- **Reroll**: Draw again manually (unlock first if locked).
-- **Disable**: Temporarily excludes this block from generation without removing it from your prompt.
+## Style Blocks: Bundle Positive, Negative, and Generation Settings Together
 
-## Style blocks: positive, negative and settings in one package
+Beyond positive entries, any block can store **paired negative tags** and **generation settings** (model, steps, CFG/guidance, rescale, sampler, noise schedule):
 
-A block can carry **negative content** and **generation settings** as well as positive content. Save a whole style you like—artist strings, quality tags, matching negative tags and the settings that work best—as a “style block,” ready to reuse in one click.
+- Inserting the block drops positive text at your cursor and automatically routes negative tags to the matching negative box (main prompt → main negative, character prompt → that character's negative);
+- Click **Use current** while editing to capture your current generation page settings in one click;
+- **No accidental overwrites**: Inserting a block never silently overwrites your active parameters—whenever you want its saved settings, click **Apply attached settings** from the chip card or right-click menu.
 
-- **Negative content**: When you insert the block, the positive part goes at the cursor and the negative part is automatically placed in the matching negative field (main prompt to main negative, character prompt to that character’s negative). Both parts are managed as a pair.
-- **Generation settings**: Attach the model, steps, guidance, rescale, sampler and noise schedule. While editing the block, click “Use current” to save the current settings from the generation page.
-- **Apply settings in one click**: Inserting a block does **not** change your settings automatically, to avoid accidental changes. When needed, click “Apply attached settings” in the block library’s context menu or details, or open the block’s card in your prompt and apply them there. Your current settings are replaced with those saved in the block. The button is unavailable if the settings are incompatible with the current model.
+## Power Combos & Cross-Module Loops
 
-**Example workflow**: Once you get an image you like, select the artist string and quality tags and save them as a block. In the editor, add the negative tags, click “Use current” to save the settings, and name it “Watercolor · Clarity.” Later, insert this block into any new prompt and click “Apply attached settings” to return to the same style setup.
-
-## Organize the block library
-
-- Folders and collections are on the left; view blocks in a grid, list or masonry layout.
-- Select multiple blocks to insert them in order, merge them into a new block, or change their colors and appearance together.
-- Import TXT files (one item per line) or folders, and export the entire library as a backup.
-- If you delete a block already used in a prompt, its pill shows “Block deleted.” You can undo the deletion.
-
-## Common uses
-
-1. **Artist pool**: Random, draw 2–3 items, weights 0.6–1.2, chance 100%. Works well with [style evolution](style-explore.md).
-2. **Quality + negative tags**: One fixed block for each, placed at the end of every prompt.
-3. **Outfit / scene rotation**: A sequential block to try the whole set in one run.
-4. **Occasional details**: Random, draw 1 item, chance 30%, to add a little variety to some images.
-5. **A great combination**: Lock the artist pool and reroll only clothing and backgrounds.
-6. **Storyboards**: Write several story scenes in a sequential block, pair it with a character block, and generate one scene at a time.
-7. **Style blocks**: Package artist strings + negative tags + settings into one block. Insert it and apply its settings to switch styles.
-
-## Working with other features
-
-- In Style Explore, sequential and random blocks can be set as a “Genetic target” for style evolution (fixed blocks cannot).
-- Enable [local semantic search](rag.md) to search the block library by meaning.
-- Add useful tags from [Tag Wiki](tags-wiki.md) to a block in one click.
-- [NAI Agent](nai-agent.md) can help you find and organize blocks.
+1. **Layered Gacha Matrix**:
+   `{Artist Pool (Random 2–3, Soft balance)} + {OC Appearance (Fixed)} + {Wardrobe List (Sequential)} + {Atmosphere Accents (Random 1, 40% chance)}`
+   The moment you land an incredible artist combo, **lock the Artist Pool** and run through the entire wardrobe and weather lineup effortlessly.
+2. **Visual "Style Palette" Album**:
+   Pack each tuned artist string + negative tags + recommended settings into a Style Block, and drag 4 test renders (night scene, daylight, close-up, wide shot) into its preview strip in order. Choosing a style becomes as intuitive as flipping through an artbook—one click brings the entire setup in.
+3. **Full Cross-Module Loop**:
+   - Assemble an artist mix in the [Codex Atlas](gallery.md#2-native-codex-atlas-find-styles-check-v5-fidelity-build-artist-mixes) Tag Relay Dock → save as a block in one click;
+   - Mark that artist pool block as an evolution target in [Style Evolution](style-explore.md) → harvest the evolved winning mix back into your library;
+   - Browse category trees in [Tag Wiki](tags-wiki.md) → `Shift+Click` favorite tags straight into blocks;
+   - Enable [Local Semantic Search (RAG)](rag.md) → search and call your blocks by visual mood in both the library and [NAI Agent](nai-agent.md).

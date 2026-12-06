@@ -1,71 +1,74 @@
-> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
+> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
-# Translation blocks
+# Prompt Translation (Lightweight Translation & Translation Blocks)
 
-The translation menu also offers **Lightweight translation**: inline per-segment readings beneath editable source text (supporting V5 XML sections, mixed prose and an optional **Auto-follow-up translation** toggle, off by default). Use **Translate new / changed text** after editing; hiding or clearing readings leaves the source intact. Copy and generation always use the source. Your mode choice is remembered; fresh text defaults to lightweight translation, while documents with existing translation blocks keep block mode. The instructions below describe **Translation blocks** mode.
+Staring at a wall of unfamiliar English tags, weight syntax, V5 natural-language prose, or XML sections—and worried about breaking formatting if you edit it? Studio offers two bilingual reading modes: **Lightweight translation (default)** and **Translation blocks**. **Generation and copying always use the original English text**—translations exist purely to help you read, audit, and back-translate without polluting your prompt or spending extra Anlas.
 
-Having trouble reading a long English prompt? Translation blocks translate it into Chinese and display it right where it was. **Generation always uses the original English text**; translations only help you read and edit.
+<img src="../../images/readme/en/translation.webp" alt="Lightweight translation and translation blocks" width="100%">
 
-<img src="../../images/readme/en/translation.webp" alt="Translation blocks" width="100%">
+## Choosing Between the Two Modes
 
-## Set up a translation model first
+Switch freely from the dropdown menu next to the Translate button on the prompt toolbar (your choice is remembered; new drafts default to **Lightweight translation**, while existing drafts containing translation blocks keep block mode):
 
-Translation requires your own model service (OpenAI-compatible APIs, Anthropic, Gemini, local Ollama and others are supported):
+| Mode | How It Looks | Best For |
+| --- | --- | --- |
+| **Lightweight translation (default)** | Displays read-only compact translations directly beneath each English segment while leaving the English box fully editable—type, select, paste, and use IMEs like a normal text field | Everyday creation, quickly reading long shared prompts, and editing V5 mixed prose + XML sections in place |
+| **Translation blocks** | Folds segments into clickable pill chips; middle-click toggles original vs. translation, left-click opens a two-way editor | Writing ideas in your native language and converting them into English tags (`↑ Translation to original`), or collapsing long prompt sections to save space |
 
-1. Open “Settings → Models & APIs,” click “Add provider,” enter the address and key, and choose a model.
-2. In “Feature models,” assign a model to “Prompt translation.”
+## Lightweight Translation in Detail
 
-<img src="../../images/readme/en/settings-models.webp" alt="Models & APIs" width="100%">
+After enabling Lightweight translation and clicking Translate:
 
-You can assign models to three other features on the same page: image-to-prompt, tag translation and semantic enrichment, and wiki translation. Keys are kept in secure system storage. Translation requests go to your chosen service and are billed at that service’s rates.
+- **Smart layout that never blocks editing**: Short tags stay in compact two-line pairs (weight syntax is stripped from the translation line for clean reading). Long semantic clauses, natural-language sentences, and V5 XML blocks (`<character>`, etc.) wrap naturally in full without truncating or overlapping.
+- **Direct editing + wrench "Needs update" indicator**: Add, delete, or tweak English words directly in the text box—unchanged segments keep their translations intact, while any segment you edit is marked with a **wrench "Needs update"** badge. Click **Translate new / changed text** in the menu to re-translate only those modified parts, saving both time and tokens.
+- **Optional "Auto-translate changes" (off by default)**: Available below the divider in the translation dropdown. When enabled, once you pause typing and finish IME composition, Studio checks the local shared glossary cache first and incrementally translates newly added text quietly in the background—without touching your original text or adding undo history steps.
+- **Hide or clear anytime**: Translations are strictly a reading overlay. Hiding, clearing, or pressing `Ctrl+C` always gives you the clean English original.
 
-## Use it
+## Translation Blocks & Two-Way Editor
 
-Click “Translate” on the prompt toolbar. When translation finishes, each English passage becomes a “Translation block”:
+When switched to **Translation blocks**, each translated segment becomes an interactive chip:
 
-| Action | Result |
+| Action | Effect |
 | --- | --- |
-| **Middle-click a block** | Switch between original and translation |
-| **Left-click the original** | Place the cursor and edit English directly |
-| **Left-click the translation** | Open the translation block editor |
-| “Show all original / Show all translations” in the translation menu | Switch the whole group |
-| “Translate new text” in the translation menu | Translate only text added later |
-| “Restore all translation blocks to original text” | Remove all translation blocks and return to plain text |
+| **Middle-click a chip** | Instantly flip between original English and translation (great for quick spot checks) |
+| **Left-click original text** | Place the cursor to edit English directly |
+| **Left-click translated text** | Open the Translation block editor |
+| **Nested inside Temporary blocks** | Works inside [Temporary blocks](blocks.md#temporary-blocks-restructure-prompts-without-cluttering-your-library) with single or multi-segment translations—left/middle-click toggles view while generation still uses the original text |
 
-A [temporary block](blocks.md#temporary-blocks) can hold a translation of the whole block or several translated passages. Open the block and left-click or middle-click a passage to switch between the original and the translation. Generation uses the original text.
+Inside the Translation block editor, beyond editing the English text directly, you can:
+- **`↑ Translation to original`**: Write your visual idea in your own language and let the model convert it into standard English tags using the matched local glossary;
+- **`↓ Original to translation`**: Refresh the translation after editing the English text;
+- **Append refinements / Split / Merge**: Break an overly long block into smaller chips or merge scattered chips back together—every adjustment supports undo.
 
-## Translation block editor
+## How It Avoids Mistranslations: The Local Matched Glossary
 
-Left-click a translation to open the editor, which shows the original and the content under “Generation”:
+Danbooru tags are full of literal-translation traps: a single word might be an artist name, a series title, a character name, or a specific framing term. Before every translation request, Studio **scans your prompt locally** and bundles a matched glossary alongside the request:
 
-- Edit the English original directly and save to apply.
-- **↑ Translation to original**: Write Chinese and let the model turn it into English tags; review and save.
-- **↓ Original to translation**: Translate again.
-- After the original is edited, the block indicates that the translation needs syncing.
-
-## Preventing mistranslations: a glossary of matched terms
-
-Many Danbooru tags are easy to misread literally: a word may be an artist, work or character name, or simply a description of the image. To help the model translate accurately, Studio first performs a local lookup for each translation, builds a glossary of **tags matched in the prompt**, and sends it with the request as reference:
-
-| Glossary content | Source |
+| Glossary Field | Local Source |
 | --- | --- |
-| Canonical tag name | Local tag database (only complete tags found in the database are included) |
-| Chinese translation | Previously translated and cached tag names |
-| Short definition | Local Wiki: uses a Chinese definition when available; otherwise includes a short definition in the original language, marked as original text |
-| Category | Local tag database (artist / work / character / general, etc.) |
+| Canonical tag name & category | Local tag database (distinguishing Artist / Copyright / Character / General, etc.) |
+| Known localized name | Local shared translation cache |
+| Short definition | Local Tag Wiki (localized summary when available, falling back to the original English Wiki excerpt) |
 
-There are also several safeguards:
+Built-in guardrails keep results accurate and predictable:
+- **Exact full-tag matching only**: Everyday words inside natural-language sentences won't be misread as Danbooru tag entries;
+- **Local database is the source of truth for categories**: Artist / Copyright / Character badges only trust verified local database records, never model guesses;
+- **Separated name & definition caches**: When the local Wiki updates, stale definitions expire automatically;
+- **100% local lookup, zero extra API calls**: The same matched glossary also powers `↑ Translation to original`, tag translation, and Wiki translation.
 
-- **The glossary is reference material only**: The model is explicitly told that prompts and glossaries are data to translate, not instructions, and that definitions must not be appended to prompts. It must not invent meanings or relationships for tags that cannot be found.
-- **Only complete tags qualify**: Ordinary words within sentences are not forced into their Danbooru meanings.
-- **Results are checked locally**: Artist, work and character tags marked in the translation must exist in the local tag database. Studio chooses category icons from local data, not the model’s claimed categories. Unmatched annotations are discarded, while the translated text is kept.
-- **Names and definitions are cached separately**: When a Wiki source changes, the old Chinese definition is no longer used; the new original text is used instead so outdated explanations do not mislead the model.
-- **All glossary lookups happen locally**: Looking up the glossary makes no extra model calls, and a failed lookup does not block translation.
+## Practical Workflows & Ideas
 
-The same glossary is also used for “↑ Translation to original,” tag translation and wiki translation. When you write Chinese in the editor, the model can refer to matching canonical tags to turn it back into accurate English tags. When translating tag names or Wiki articles, related tag definitions are included to distinguish artists, works and ordinary words with the same name.
+1. **Dissect long "wall-of-text" shared prompts**: Import parameters from Online Gallery or an old local image, then click Lightweight translation—instantly understand 100+ tags and their weight hierarchy, delete or swap out the outfit/weather parts you don't want, and run **Translate new / changed text** to verify before generating.
+2. **Bilingual polish for V5 natural-language prose**: V5 lets you mix full English sentences with tags. With Lightweight translation on, seeing full sentence translations right underneath immediately catches misplaced modifiers or awkward subject-verb phrasing.
+3. **Draft from native-language ideas fast**: Unsure how to phrase a complex pose or fabric texture in English? Write it in your native language inside a translation block with **`↑ Translation to original`** so the model leverages the local glossary to output standard tags, then double-check its visual meaning in [Tag Expansion](tags-wiki.md) with illustrated mini-Wiki previews—far more accurate than a generic translator.
 
-## Tips
+## Configuring a Translation Model
 
-- Middle-click whenever you want to check the original and make sure the model has not translated `cat ears` into something odd.
-- Translation does not change the saved generation text or affect Anlas costs.
-- Automatic tag and wiki translation is off by default. Enable it in [Tag Wiki](tags-wiki.md) and dictionary settings when needed.
+Translation uses your own LLM provider configured in **Settings → Models & APIs** (OpenAI-compatible APIs, Responses, Anthropic, Gemini, local Ollama, etc.):
+
+<img src="../../images/readme/en/settings-models.webp" alt="Models and APIs settings" width="100%">
+
+1. Add a provider and select a model in **Settings → Models & APIs**;
+2. Under **Feature assignment**, pick a fast, lightweight model for **Prompt translation** (on the same page you can also assign models for Prompt interrogation, Tag translation, and Wiki translation).
+
+API keys are stored securely in your OS credential store and used only locally; API usage is billed by your chosen provider.

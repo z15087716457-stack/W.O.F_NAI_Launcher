@@ -31,8 +31,8 @@
     "name": "agent-card-gate",
     "locale": "en",
     "w": 920,
-    "h": 640,
-    "bytes": 20978
+    "h": 672,
+    "bytes": 22266
   },
   {
     "name": "agent-card-images",
@@ -60,7 +60,7 @@
     "locale": "en",
     "w": 920,
     "h": 380,
-    "bytes": 8794
+    "bytes": 8710
   },
   {
     "name": "agent-card-tags",
@@ -269,8 +269,8 @@
     "name": "tag-expansion",
     "locale": "en",
     "w": 1920,
-    "h": 1380,
-    "bytes": 37882
+    "h": 1124,
+    "bytes": 108440
   },
   {
     "name": "tools-director",
@@ -297,8 +297,8 @@
     "name": "translation",
     "locale": "en",
     "w": 1920,
-    "h": 1433,
-    "bytes": 55800
+    "h": 1350,
+    "bytes": 78514
   },
   {
     "name": "viewer",
@@ -312,7 +312,7 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 34742
+    "bytes": 67788
   },
   {
     "name": "agent-approval",
@@ -347,7 +347,7 @@
     "locale": "zh",
     "w": 920,
     "h": 640,
-    "bytes": 20140
+    "bytes": 20230
   },
   {
     "name": "agent-card-images",
@@ -375,7 +375,7 @@
     "locale": "zh",
     "w": 920,
     "h": 380,
-    "bytes": 8014
+    "bytes": 8836
   },
   {
     "name": "agent-card-tags",
@@ -584,8 +584,8 @@
     "name": "tag-expansion",
     "locale": "zh",
     "w": 1920,
-    "h": 1384,
-    "bytes": 35652
+    "h": 1126,
+    "bytes": 108640
   },
   {
     "name": "tools-director",
@@ -612,8 +612,8 @@
     "name": "translation",
     "locale": "zh",
     "w": 1920,
-    "h": 1867,
-    "bytes": 69518
+    "h": 1354,
+    "bytes": 82262
   },
   {
     "name": "viewer",
@@ -627,6 +627,6 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 33172
+    "bytes": 49874
   }
 ]

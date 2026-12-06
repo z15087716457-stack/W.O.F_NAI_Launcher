@@ -7,8 +7,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
+import 'package:nai_launcher/data/models/prompt_reading.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/widgets/prompt/nai_syntax_controller.dart';
+import 'package:nai_launcher/presentation/widgets/prompt/unified/inline_prompt_readings.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_fixture.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_panel.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_parts.dart';
@@ -149,6 +152,176 @@ Widget promptEditor(ReadmeData d, GenEditorTarget target) {
       ),
     ],
   );
+}
+
+class _TranslationShowcase extends StatefulWidget {
+  const _TranslationShowcase({required this.d});
+  final ReadmeData d;
+
+  @override
+  State<_TranslationShowcase> createState() => _TranslationShowcaseState();
+}
+
+class _TranslationShowcaseState extends State<_TranslationShowcase> {
+  static const _sourceText =
+      '1girl, solo, silver hair, 1.2::starry sky::, night, '
+      'standing in a field of glowing flowers under moonlight, '
+      'soft rim light, cinematic lighting, depth of field';
+
+  late final NaiSyntaxController _controller;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = NaiSyntaxController(text: _sourceText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  List<PromptReading> _buildReadings(ReadmeData d) {
+    final pairs = <(String, String, bool)>[
+      ('1girl', d.tr('1名女孩', '1 girl'), false),
+      ('solo', d.tr('单人', 'solo'), false),
+      ('silver hair', d.tr('银发', 'silver hair'), false),
+      ('1.2::starry sky::', d.tr('星空', 'starry sky'), false),
+      ('night', d.tr('夜晚', 'night'), false),
+      (
+        'standing in a field of glowing flowers under moonlight',
+        d.tr('站在月光下发光的花海中', 'standing among glowing flowers in moonlight'),
+        false,
+      ),
+      ('soft rim light', '', true),
+      ('cinematic lighting', d.tr('电影级光影', 'cinematic lighting'), false),
+      ('depth of field', d.tr('景深', 'depth of field'), false),
+    ];
+    final result = <PromptReading>[];
+    var cursor = 0;
+    for (final (src, trans, pending) in pairs) {
+      final start = _sourceText.indexOf(src, cursor);
+      if (start < 0) continue;
+      final end = start + src.length;
+      cursor = end;
+      result.add(
+        PromptReading(
+          start: start,
+          end: end,
+          source: src,
+          translation: trans,
+          languageCode: d.locale,
+          needsReview: pending,
+          perSegment: true,
+        ),
+      );
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.d;
+    final cs = Theme.of(context).colorScheme;
+    final readings = _buildReadings(d);
+    return Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            d.tr(
+              '轻量翻译与翻译块 · 双语阅读',
+              'Lightweight translation & Translation blocks',
+            ),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            d.tr(
+              '生成始终使用英文原文，翻译仅用于阅读与校对；请求时自动附带本地标签与 Wiki 命中术语表。',
+              'Generation always uses the original prompt; a local tag & Wiki glossary prevents mistranslations.',
+            ),
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            d.tr(
+              '轻量翻译（默认）· 原文下方逐项显示译文，直接编辑英文，改动项标出待更新',
+              'Lightweight translation (default) · Inline readings below editable source with pending indicators',
+            ),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: cs.primary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: InlinePromptReadings(
+              controller: _controller,
+              focusNode: _focusNode,
+              readings: readings,
+              style: TextStyle(fontSize: 14, height: 1.5, color: cs.onSurface),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+              builder: (context, view) {
+                final sourceStyle = TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: cs.onSurface,
+                );
+                return TextField(
+                  controller: view,
+                  focusNode: _focusNode,
+                  maxLines: null,
+                  readOnly: true,
+                  style: sourceStyle,
+                  strutStyle: StrutStyle.fromTextStyle(sourceStyle),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.fromLTRB(14, 12, 14, 24),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            d.tr(
+              '翻译块（可选切换）· 中键在原文与译文间切换，左键打开编辑窗',
+              'Translation blocks (optional) · Middle-click to toggle original/translation, left-click to edit',
+            ),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: promptEditor(d, const GenEditorTarget.base()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget generation(
@@ -383,10 +556,12 @@ Future<void> capture(
   }
   if (name == 'translation' || name == 'tag-expansion') {
     final expected = name == 'translation'
-        ? (locale == 'en' ? 'Prompt · Bilingual reading' : '提示词 · 双语阅读')
+        ? (locale == 'en'
+              ? 'Lightweight translation & Translation blocks'
+              : '轻量翻译与翻译块 · 双语阅读')
         : (locale == 'en'
-              ? 'Tag expansion · Local semantic search'
-              : '标签扩展 · 本地语义推荐');
+              ? 'Tag expansion · Semantic search, related panel & mini-Wiki'
+              : '标签扩展 · 语义检索、关联侧栏与小百科配图');
     expect(texts, contains(expected), reason: 'Localized host title');
   }
   expect(t.takeException(), isNull, reason: '$locale/$name rendering error');
@@ -553,9 +728,9 @@ void main() {
                   !['blocks-library', 'blocks-dock'].contains(name)
             ? const Size(520, 1000)
             : name == 'translation'
-            ? const Size(900, 430)
+            ? const Size(780, 620)
             : name == 'tag-expansion'
-            ? const Size(1000, 820)
+            ? const Size(1440, 920)
             : const Size(1600, 1000);
         addTearDown(t.view.reset);
         try {
@@ -747,30 +922,7 @@ void main() {
             page = StatisticsPage(data: d.stats, actions: StatsActions.none);
             nav = NavPage.statistics;
           } else if (name == 'translation') {
-            page = Padding(
-              padding: const EdgeInsets.all(36),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    d.tr('提示词 · 双语阅读', 'Prompt · Bilingual reading'),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  promptEditor(d, const GenEditorTarget.base()),
-                  const SizedBox(height: 20),
-                  Text(
-                    d.tr(
-                      '翻译只改变阅读，生成始终使用英文原文。',
-                      'Reading translations do not change the generation source.',
-                    ),
-                  ),
-                ],
-              ),
-            );
+            page = _TranslationShowcase(d: d);
           } else if (name == 'tools-inpaint') {
             final data =
                 ToolsFixture.editor(
@@ -844,7 +996,10 @@ void main() {
             page,
             d,
             dark: darkTheme,
-            tickers: name == 'agent-card-tags',
+            tickers:
+                name == 'agent-card-tags' ||
+                name == 'tag-expansion' ||
+                name == 'wiki',
             nav: nav,
           );
           Future<void> render() async {
@@ -878,7 +1033,7 @@ void main() {
           }
         } finally {
           await t.pumpWidget(const SizedBox.shrink());
-          await t.pump();
+          await t.pump(const Duration(milliseconds: 600));
           debugDisableShadows = oldShadows;
         }
       });

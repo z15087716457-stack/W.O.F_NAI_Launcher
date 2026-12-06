@@ -1,72 +1,72 @@
 > [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
 
-# Style evolution (Style Explore)
+# Style Evolution (Style Explore)
 
-Style Explore answers a simple question: **which artists mix best together?** Draw candidates from a random artist pool, pick your favorites, and let crossover, mutation and injection produce the next generation. With direct breeding and gene controls, the style converges toward what you want generation by generation.
+The hardest part of dialing in an art style isn't finding artists—it's figuring out **"out of hundreds of artists, which two or three mixed at what weights hit my exact taste?"** Style Explore turns that needle-in-a-haystack hunt into a visual **direct breeding workflow**: draw an initial pool of candidates, pick the ones that catch your eye as parents, pin or exclude specific artist genes, and steadily steer the style toward your ideal aesthetic generation by generation.
 
 <img src="../../images/readme/en/explore-main.webp" alt="Style Explore" width="100%">
 
-Open **Style Explore** from the left navigation bar. It shares your prompt and parameters with the generation page; evolution draws inherit any locked seed from the editor while isolating temporary canvas upscale/enhance settings.
+Open from **Style Explore** in the left navigation bar. Style Explore shares the base prompt and settings with the Generation page; evolution draws automatically inherit a locked seed from the editor (ideal for comparing pure style changes on an identical composition) while isolating temporary main-canvas enhance or upscale parameters.
 
-## Preparation: add a random block
+## Setup: Add an Evolution Target Block
 
-Insert a random (or sequential) block such as a pool of dozens of artists (see [Blocks](blocks.md)):
+Insert a Random (or Sequential) [block](blocks.md) into your prompt—such as an artist pool containing 20–50 artists—and enable **Include in evolution** on its chip card:
 
+```text
+1girl, solo, silver hair, starry sky, night, {Artist Pool · Sample}, very aesthetic, masterpiece
 ```
-1girl, solo, silver hair, starry sky, night, {Artists · Sample}, very aesthetic, masterpiece
-```
 
-Configure the pool to draw 2–3 items with random weights and enable **Evolution target**.
+> Tip: For a pure "same composition, different style" comparison, **lock a fixed seed** on the Generation page before entering Style Explore. To test how a style generalizes across varied compositions, leave the seed on Random.
 
-## Step 1: draw candidates
+## Step 1: Draw Initial Candidates
 
-Click the draw button at the bottom left (one candidate per click, letting you build your starting pool at your own pace). Estimated Anlas cost displays beside the button and turns red if your balance is insufficient.
+Click the draw button at the bottom-left (each click draws 1 image so you build your initial pool at your own pace; estimated Anlas updates in real time and the button turns red if your balance is insufficient):
 
-Once candidates arrive:
+- **Click to inspect genes**: The right inspector immediately displays which artists were drawn, their exact weights, and the full prompt; offspring also highlight genes replaced or removed during mutation;
+- **Fast sorting**: Click the heart to favorite, or press `1`–`9` to assign quick groups (right-click to rename groups or evolution lineages);
+- **Full-size rapid triage**: Double-click to open the viewer, flip with arrow keys, press `Esc` to close, and hit **`Space`** to toggle candidates in or out of your breeding pool.
 
-- Click a card to inspect **which artists were drawn**, the seed and the full prompt; offspring also highlight genes added or removed during mutation.
-- Favorite cards or press `1`–`9` to assign groups (right-click to rename candidate groups and evolution lines).
-- Adjust card size or double-click to open the full viewer (arrow keys navigate, `Esc` closes, and `Space` toggles selection for the breeding pool).
+## Step 2: Direct Breeding & Fine-Grained Gene Control
 
-## Step 2: direct breeding & gene control
-
-Select a few favorites and click **Start evolution**, then open the **Evolution** tab:
+Select several favorite candidates, click **Start evolution**, and switch to the **Evolution** tab:
 
 <img src="../../images/readme/en/explore-evolution.webp" alt="Direct breeding and gene panel" width="100%">
 
-1. **Direct selection:** Check favorite offspring and optionally keep parents from the current generation—the selected members become the next generation's parents (no pairwise scoring step needed). You can toggle membership from the inspector or full viewer as well.
-2. **Custom text parents:** Add custom artist strings directly as text parents (e.g., `0.8::artist:sample_alpha::, artist:sample_beta`), or remove individual parents from the current generation.
-3. **Gene panel (Pin / Exclude):** View how often each artist appears across current parents and toggle any gene between:
-   - **Normal:** Participates in crossover and mutation as usual.
-   - **Pinned:** Always kept in upcoming offspring.
-   - **Excluded:** Blocked from current-generation draws and future convergence.
-4. **Three strategies:**
-   - **Diverge:** Encourages broader exploration with stronger mutation and fresh artist injection.
-   - **Balanced:** Balances shared style retention with controlled variation.
-   - **Converge:** Reinforces shared genes to lock in a cohesive style.
-   Crossover preserves shared genes and blends weights; injection replaces existing genes first so artist strings do not bloat endlessly across generations.
-5. **Create generation first, then generate:** Clicking **Breed next generation** creates an empty generation first so you can review parents and gene pins before generating (1–32 images per batch). Click **Undo generation** on an empty generation to step back and adjust picks.
+1. **Direct breeding (no tedious pairwise tournament rating)**: Simply select the offspring you like from the current generation—and keep any standout parents from the previous round if you want—to form the next parent pool.
+2. **Add custom "Text Parents"**: Want to inject a favorite artist from outside your pool into the current lineage? Click to add a custom text parent (for example, `0.9::artist:sample_alpha::, artist:sample_delta`), or remove any parent dragging the look off course.
+3. **Gene Panel (Normal / Pinned / Excluded)**: The panel tallies how often each artist appears across the current parents. Click any gene chip to cycle through three states:
+   - **Normal**: Participates normally in crossover, weight tuning, and mutation;
+   - **Pinned (purple lock)**: Confirms this artist is the core soul of your style—guaranteed to stay in every subsequent offspring;
+   - **Excluded (red ban)**: Spotted an artist that keeps warping faces or muddying the palette? Exclude it so both the current draw and future generations strip it out.
+4. **Three Evolution Strategies**:
+   - **Explore**: Best early on—higher mutation range and fresh artist injection to help break out of local ruts;
+   - **Balanced**: Steady progress, balancing shared backbone preservation with subtle variation;
+   - **Refine**: Best in later rounds—focuses on reinforcing shared genes and fine-tuning exact weights.
+   During crossover, shared genes are preserved with blended weights, and newly injected artists preferentially replace existing slots so artist strings don't bloat indefinitely.
+5. **Review the generation first, then generate**: Clicking **Breed next generation** creates an empty generation first so you can double-check your parents and pin/exclude settings, then choose how many images to draw for this batch (1–32) and start. Made a mistake? Click **Undo generation** to roll back cleanly.
 
-## Step 3: cross-generation history & extra draws
+## Step 3: Cross-Generation Backtracking, Extra Draws & Branching
 
-- **Expand past generations:** Open any historical generation in the line to adjust its pinned/excluded genes and draw extra offspring using its original parents. Collapsed generations still show how many items are selected.
-- **Cross-generation mixing:** Pull historical offspring or parents into the current generation, or breed them alongside current picks.
-- **Branch new lines:** Start a fresh evolution line directly from any offspring in the inspector.
+- **Revisit any earlier generation**: Reached Generation 4 and feel it drifted? Expand Generation 2, tweak your pinned/excluded genes, and **draw additional offspring** from that generation's original parent list. Collapsed generations still display how many candidates are selected;
+- **Cross-generation breeding**: Standout offspring or parents from earlier rounds in the same lineage can be brought into the current generation and bred alongside newer picks;
+- **Spawn a parallel branch**: From the right inspector, fork any promising child into a brand-new parallel evolution lineage so you can explore two style directions independently.
 
-## Step 4: harvest your style
+## Step 4: Harvest Your Results
 
-When you find a style you love, click **Save as block**:
+Once you find a winning look, click **Save as block**:
+- **Drawn artists only**: Saves an artist block (selecting multiple candidates automatically merges and deduplicates artists);
+- **Full positive prompt**: Available when a single candidate is selected, bundling composition and lighting alongside the style.
 
-- **Drawn artists only:** Saves an artist block (multi-selecting merges and deduplicates).
-- **Full positive prompt:** Available when a single candidate is selected.
+## Practical Power Combos
 
-Saved blocks are immediately ready back on the generation page.
+1. **The Golden Pipeline: Codex Atlas → Style Evolution**: Drawing blindly from hundreds of artists converges slowly. Start in the [Native Codex Atlas](gallery.md#2-native-codex-atlas-find-styles-check-v5-fidelity-build-artist-mixes), pick one anchor artist you love, check their **up to 20 similar artists** along with **V5 fidelity ratings**, send 15–20 compatible artists into the Tag Relay Dock, save them as a block, and drop that block into Style Evolution—you'll often converge on a stunning signature mix in just 2–3 generations.
+2. **"Anchor + Supporting Cast" strategy**: Add your single favorite lead artist as a Text Parent and **Pin** them, then put 30 lighting/coloring specialists into your Random pool to discover who pairs best with your anchor.
+3. **Fixed-seed weight fine-tuning**: Lock a seed and switch to **Refine** mode to inspect subtle brushstroke and shading differences between weights like `0.7` and `1.1` on the exact same composition, then save the winner as a full [Style Block](blocks.md#style-blocks-bundle-positive-negative-and-generation-settings-together) with attached settings.
 
 ## FAQ
 
-- **Why is the evolve button disabled?** Your prompt needs an active sequential or random block marked as an evolution target.
-- **Does deleting an exploration delete my gallery images?** No. Deleting removes only the exploration record and candidate copies; Local Gallery originals remain untouched. You can delete explorations directly from the list even when none is open.
-- **The first generation looks rough:** Completely normal. Switch to **Diverge** for a couple of rounds and **Exclude** artists pulling the style off-target.
-- **Will Style Explore alter my generation draft?** Evolution runs in isolated state and does not overwrite your locked block rolls.
+- **Why is the Evolve button disabled?** Make sure your prompt contains an enabled Sequential or Random block with **Include in evolution** checked.
+- **Does deleting an explore run delete my original images?** No. Deleting only removes the explore run record and its candidate copies—originals in Local Gallery remain untouched. You can also delete multiple old runs straight from the list without opening them.
+- **Will Style Explore mess up my Generation page draft?** No. Evolution lineages run in isolated data and never alter block locks or active samples on the main Generation page.
 
-Algorithmic inspiration from [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0); implemented independently in Dart with no copied source code.
+Algorithmic inspiration drawn from [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0); implemented independently in Dart for this project.
