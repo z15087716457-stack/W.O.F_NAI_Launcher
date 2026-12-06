@@ -297,12 +297,6 @@
   "settings_avatarUpdated": "アバターが更新されました",
   "settings_avatarRemoved": "アバターが削除されました",
   "settings_setAsDefaultSuccess": "デフォルトのアカウントとして設定",
-  "generation_cooldownRemaining": "あと{seconds}秒",
-  "@generation_cooldownRemaining": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "generation_generating": "生成中...",
   "generation_cancelGeneration": "生成のキャンセル",
   "generation_stopGeneration": "生成を停止",
@@ -2212,10 +2206,6 @@
   "tips_studio_trick_6": "翻訳ブロックを中クリックすると、原文と訳文を切り替えられます。AI の翻訳がどれだけ優秀でも、たまには原文をのぞいて cat ears が変なものになっていないか確かめましょう。",
   "@tips_studio_trick_6": {
     "description": "promptTranslation_guideMiddleText."
-  },
-  "tips_studio_trick_7": "設定の「画像生成の頻度を制限」を使うと、生成と生成のあいだに強制クールダウンを入れられます。少しランダムな揺らぎも足せば、リズムが機械っぽくなりません。のんびり回す夜にも、手が止まらない自分にも。",
-  "@tips_studio_trick_7": {
-    "description": "settings_limitGenerationIntervalTitle / settings_setGenerationIntervalJitterTitle."
   },
   "tips_studio_wolf_1": "ここはオオカミの巣。君が生成した画像は、ぼくがくわえて持ち帰って、ギャラリーにきちんと並べておく。正直、絵を描くより片付けのほうがずっと得意なんだ。",
   "tips_studio_wolf_2": "オオカミは夜目がきく。だから君が午前 3 時にまだここにいても、ぼくは何も言わない。黙ってもう一枚付き合うだけさ。",
@@ -6411,12 +6401,6 @@
   },
   "explore_stopGenerating": "生成を停止",
   "explore_busy": "生成中",
-  "explore_cooldown": "クールダウン {seconds} 秒",
-  "@explore_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "explore_insufficient": "Anlas が足りません",
   "explore_count": "{count} 枚",
   "@explore_count": {
@@ -7148,12 +7132,6 @@
   "gen_paramsOpen": "すべての設定を表示",
   "gen_paramsClose": "設定を閉じる",
   "gen_stop": "生成を停止",
-  "gen_cooldown": "クールダウン {seconds} 秒",
-  "@gen_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "gen_officialEstimate": "公式目安",
   "gen_officialEstimateTip": "NovelAI 公式の料金に基づく目安です。実際の料金は中継サービスが決定します。",
   "gen_insufficient": "Anlas が足りません",
@@ -8162,14 +8140,6 @@
       "all": {}
     }
   },
-  "set_tileInterval": "間隔 {s} 秒 ± {p}%",
-  "@set_tileInterval": {
-    "placeholders": {
-      "s": {},
-      "p": {}
-    }
-  },
-  "set_tileIntervalOff": "生成間隔なし",
   "set_recent": "最近の変更",
   "set_recentSub": "自動保存 · 取り消し可",
   "set_recentEmpty": "変更はまだありません",
@@ -8441,7 +8411,7 @@
     }
   },
   "set_scEmpty": "一致するショートカットはありません",
-  "set_gnDesc": "Anlas の消費、リクエスト間隔、プロンプト入力補助を設定します。",
+  "set_gnDesc": "Anlas の消費とプロンプト入力補助を設定します。",
   "set_gnCost": "Anlas 保護",
   "set_gnCostSub": "しきい値を超えるリクエストは送信前に確認します。",
   "set_gnWarn": "高コスト警告",
@@ -8460,13 +8430,6 @@
   "set_gnWillWarn": "警告あり",
   "set_gnNoWarn": "警告なし",
   "set_gnFree": "無料",
-  "set_gnPace": "リクエスト間隔",
-  "set_gnPaceSub": "連続生成のリクエスト間に待機し、サーバー負荷を減らします。",
-  "set_gnLimit": "生成間隔を制限",
-  "set_gnInterval": "間隔",
-  "set_gnJitter": "ランダム変動",
-  "set_gnJitterSub": "間隔をランダムに増減",
-  "set_gnTimeline": "この設定では 10 回のリクエストはこのような間隔です",
   "set_gnInput": "プロンプト入力",
   "set_gnWheel": "ホイールで重み調整",
   "set_gnWheelSub": "タグ上でホイールを回して重みを変更",
@@ -9249,7 +9212,7 @@
   "set_bkScopeInput": "入力と補完",
   "set_bkScopeInputSub": "ホイール重み、関連タグ、補完",
   "set_bkScopeProtect": "プライバシーと生成保護",
-  "set_bkScopeProtectSub": "メタデータ、確認、高コスト警告、間隔",
+  "set_bkScopeProtectSub": "メタデータ、確認、高コスト警告",
   "set_bkScopeShortcuts": "ショートカット",
   "set_bkScopeShortcutsSub": "全 {n} 件",
   "@set_bkScopeShortcutsSub": {
@@ -9340,7 +9303,6 @@
   "set_listSep": "、",
   "set_on": "オン",
   "set_off": "オフ",
-  "set_unitSeconds": "秒",
   "set_unsavedAgent": "Agent の指示に未保存の変更があります",
   "set_accUnread": "未取得",
   "set_accBalanceUnread": "残高は未取得",

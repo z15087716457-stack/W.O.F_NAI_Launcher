@@ -99,14 +99,6 @@ class _Bridge extends KritaBridgeNotifier {
   }
 }
 
-class _Cooldown extends GenerationCooldownNotifier {
-  _Cooldown(this.active);
-  final bool active;
-  @override
-  GenerationCooldownState build() =>
-      GenerationCooldownState(remainingSeconds: active ? 5 : 0);
-}
-
 void main() {
   testWidgets(
     'place on canvas preserves source and draft, reuses tile and requests focus each time',
@@ -208,7 +200,6 @@ void main() {
           authNotifierProvider.overrideWith(_Auth.new),
           subscriptionNotifierProvider.overrideWith(_Subscription.new),
           kritaBridgeNotifierProvider.overrideWith((ref) => _Bridge(false)),
-          generationCooldownProvider.overrideWith(() => _Cooldown(false)),
         ],
       );
       addTearDown(container.dispose);
@@ -344,7 +335,6 @@ void main() {
             authNotifierProvider.overrideWith(_Auth.new),
             subscriptionNotifierProvider.overrideWith(_Subscription.new),
             kritaBridgeNotifierProvider.overrideWith((ref) => _Bridge(false)),
-            generationCooldownProvider.overrideWith(() => _Cooldown(false)),
             generatedImageMetadataProvider(
               source,
             ).overrideWith((ref) => metadata),
@@ -430,7 +420,7 @@ void main() {
     );
   }
 
-  for (final gate in ['generation', 'bridge', 'cooldown']) {
+  for (final gate in ['generation', 'bridge']) {
     testWidgets(
       '$gate blocks variations before changing any draft or workflow',
       (tester) async {
@@ -442,9 +432,6 @@ void main() {
             generationParamsNotifierProvider.overrideWith(_Params.new),
             kritaBridgeNotifierProvider.overrideWith(
               (ref) => _Bridge(gate == 'bridge'),
-            ),
-            generationCooldownProvider.overrideWith(
-              () => _Cooldown(gate == 'cooldown'),
             ),
           ],
         );

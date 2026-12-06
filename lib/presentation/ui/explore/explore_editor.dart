@@ -273,7 +273,6 @@ class ExploreGenerateButton extends StatelessWidget {
       ExploreGeneratePhase.ready => l.explore_draw(1),
       ExploreGeneratePhase.running => l.explore_stopGenerating,
       ExploreGeneratePhase.busy => l.explore_busy,
-      ExploreGeneratePhase.cooldown => l.explore_cooldown(g.cooldown),
     };
     final fg = running || !enabled ? c.ink : c.onBrand;
     final button = UiPressable(

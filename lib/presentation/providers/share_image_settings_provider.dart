@@ -12,9 +12,6 @@ class ShareImageSettings {
     this.preventOverwrite = true,
     this.warnHighAnlasCost = false,
     this.highAnlasCostThreshold = 50,
-    this.limitGenerationInterval = false,
-    this.generationIntervalSeconds = 5,
-    this.generationIntervalJitterPercent = 0,
   });
 
   final bool protectionMode;
@@ -24,14 +21,6 @@ class ShareImageSettings {
   final bool preventOverwrite;
   final bool warnHighAnlasCost;
   final int highAnlasCostThreshold;
-  final bool limitGenerationInterval;
-  final int generationIntervalSeconds;
-
-  /// 生图间隔随机抖动幅度（百分比，0–50）。
-  ///
-  /// 每次冷却开始时，实际间隔在「基础间隔 ± 该百分比」内均匀随机取值；
-  /// 0 表示关闭抖动，间隔保持固定。
-  final int generationIntervalJitterPercent;
 
   bool get effectiveStripMetadataForCopyAndDrag => stripMetadataForCopyAndDrag;
 
@@ -44,14 +33,6 @@ class ShareImageSettings {
   bool get effectiveWarnHighAnlasCost =>
       warnHighAnlasCost && highAnlasCostThreshold > 0;
 
-  int get effectiveGenerationIntervalSeconds =>
-      limitGenerationInterval ? generationIntervalSeconds : 0;
-
-  int get effectiveGenerationIntervalJitterPercent =>
-      effectiveGenerationIntervalSeconds > 0
-      ? generationIntervalJitterPercent
-      : 0;
-
   @Deprecated('Use protectionMode instead.')
   bool get assetProtectionMode => protectionMode;
 
@@ -63,9 +44,6 @@ class ShareImageSettings {
     bool? preventOverwrite,
     bool? warnHighAnlasCost,
     int? highAnlasCostThreshold,
-    bool? limitGenerationInterval,
-    int? generationIntervalSeconds,
-    int? generationIntervalJitterPercent,
   }) {
     return ShareImageSettings(
       protectionMode: protectionMode ?? this.protectionMode,
@@ -79,13 +57,6 @@ class ShareImageSettings {
       warnHighAnlasCost: warnHighAnlasCost ?? this.warnHighAnlasCost,
       highAnlasCostThreshold:
           highAnlasCostThreshold ?? this.highAnlasCostThreshold,
-      limitGenerationInterval:
-          limitGenerationInterval ?? this.limitGenerationInterval,
-      generationIntervalSeconds:
-          generationIntervalSeconds ?? this.generationIntervalSeconds,
-      generationIntervalJitterPercent:
-          generationIntervalJitterPercent ??
-          this.generationIntervalJitterPercent,
     );
   }
 }
@@ -107,23 +78,6 @@ class ShareImageSettingsNotifier extends Notifier<ShareImageSettings> {
           defaultValue: false,
         ) ??
         false;
-    final generationIntervalSeconds =
-        (_storage.getSetting<int>(
-                  StorageKeys.protectionGenerationIntervalSeconds,
-                  defaultValue: 5,
-                ) ??
-                5)
-            .clamp(1, 3600)
-            .toInt();
-    final generationIntervalJitterPercent =
-        (_storage.getSetting<int>(
-                  StorageKeys.protectionGenerationIntervalJitterPercent,
-                  defaultValue: 0,
-                ) ??
-                0)
-            .clamp(0, 50)
-            .toInt();
-
     return ShareImageSettings(
       protectionMode: protectionMode,
       stripMetadataForCopyAndDrag:
@@ -162,14 +116,6 @@ class ShareImageSettingsNotifier extends Notifier<ShareImageSettings> {
             defaultValue: 50,
           ) ??
           50,
-      limitGenerationInterval:
-          _storage.getSetting<bool>(
-            StorageKeys.protectionLimitGenerationInterval,
-            defaultValue: false,
-          ) ??
-          false,
-      generationIntervalSeconds: generationIntervalSeconds,
-      generationIntervalJitterPercent: generationIntervalJitterPercent,
     );
   }
 
@@ -215,32 +161,6 @@ class ShareImageSettingsNotifier extends Notifier<ShareImageSettings> {
     state = state.copyWith(highAnlasCostThreshold: clamped);
     await _storage.setSetting(
       StorageKeys.protectionHighAnlasCostThreshold,
-      clamped,
-    );
-  }
-
-  Future<void> setLimitGenerationInterval(bool value) async {
-    state = state.copyWith(limitGenerationInterval: value);
-    await _storage.setSetting(
-      StorageKeys.protectionLimitGenerationInterval,
-      value,
-    );
-  }
-
-  Future<void> setGenerationIntervalSeconds(int value) async {
-    final clamped = value.clamp(1, 3600).toInt();
-    state = state.copyWith(generationIntervalSeconds: clamped);
-    await _storage.setSetting(
-      StorageKeys.protectionGenerationIntervalSeconds,
-      clamped,
-    );
-  }
-
-  Future<void> setGenerationIntervalJitterPercent(int value) async {
-    final clamped = value.clamp(0, 50).toInt();
-    state = state.copyWith(generationIntervalJitterPercent: clamped);
-    await _storage.setSetting(
-      StorageKeys.protectionGenerationIntervalJitterPercent,
       clamped,
     );
   }

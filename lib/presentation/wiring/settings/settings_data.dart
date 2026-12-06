@@ -67,8 +67,6 @@ SettingsValueLabel settingsValueLabels(
       return switch (key) {
         SettingKey.uiScale => '${(value * 100).round()}%',
         SettingKey.costThreshold => '${value.round()} Anlas',
-        SettingKey.intervalSeconds => '${value.round()} ${l.set_unitSeconds}',
-        SettingKey.intervalJitter => '±${value.round()}%',
         SettingKey.seedInputNoise ||
         SettingKey.seedLatentNoise => value.toStringAsFixed(2),
         _ => '${value.round()}',

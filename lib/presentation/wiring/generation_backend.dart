@@ -188,7 +188,6 @@ class GenerationBackend {
     if (_launching ||
         ref.read(generationEncodingReferencesProvider).isNotEmpty ||
         busy ||
-        ref.read(generationCooldownProvider).isActive ||
         alive?.call() == false) {
       return;
     }
@@ -215,7 +214,6 @@ class GenerationBackend {
           ref.read(generationEncodingReferencesProvider).isEmpty &&
           intent == _intentRevision &&
           !busy &&
-          !ref.read(generationCooldownProvider).isActive &&
           request == ref.read(generationRequestParamsProvider) &&
           version == ref.read(bridgeDraftVersionProvider) &&
           identical(workflow, ref.read(imageWorkflowControllerProvider)) &&
@@ -247,7 +245,6 @@ class GenerationBackend {
     if (_launching ||
         busy ||
         alive?.call() == false ||
-        ref.read(generationCooldownProvider).isActive ||
         ref.read(generationEncodingReferencesProvider).isNotEmpty) {
       return;
     }

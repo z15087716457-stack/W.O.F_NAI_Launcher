@@ -553,11 +553,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_setAsDefaultSuccess => '已设为默认账号';
 
   @override
-  String generation_cooldownRemaining(Object seconds) {
-    return '等待 $seconds 秒';
-  }
-
-  @override
   String get generation_generating => '生成中...';
 
   @override
@@ -3793,10 +3788,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get tips_studio_trick_6 =>
       '在翻译块上按一下鼠标中键，原文和译文来回切换。AI 翻得再好，偶尔也值得偷看一眼原文，确认它没把 cat ears 翻成什么奇怪的东西。';
-
-  @override
-  String get tips_studio_trick_7 =>
-      '设置里的「限制生图频率」可以让两次生图之间强制冷却，再加一点随机抖动，节奏就没那么机械。适合挂着慢慢抽的夜晚，也适合管不住手的自己。';
 
   @override
   String get tips_studio_wolf_1 =>
@@ -11011,11 +11002,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_busy => '生成中';
 
   @override
-  String explore_cooldown(Object seconds) {
-    return '冷却 $seconds 秒';
-  }
-
-  @override
   String get explore_insufficient => 'Anlas 不够';
 
   @override
@@ -12296,11 +12282,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gen_stop => '停止生成';
-
-  @override
-  String gen_cooldown(Object seconds) {
-    return '冷却中 $seconds 秒';
-  }
 
   @override
   String get gen_officialEstimate => '官网预估';
@@ -14284,14 +14265,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String set_tileInterval(Object s, Object p) {
-    return '生成间隔 $s 秒 ± $p%';
-  }
-
-  @override
-  String get set_tileIntervalOff => '不限制生成间隔';
-
-  @override
   String get set_recent => '最近修改';
 
   @override
@@ -14827,7 +14800,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_scEmpty => '没有匹配的快捷键';
 
   @override
-  String get set_gnDesc => '控制 Anlas 消耗和请求节奏，以及写提示词时的输入辅助。';
+  String get set_gnDesc => '控制 Anlas 消耗，设置提示词输入辅助。';
 
   @override
   String get set_gnCost => '额度保护';
@@ -14863,27 +14836,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_gnFree => '免费';
-
-  @override
-  String get set_gnPace => '请求节奏';
-
-  @override
-  String get set_gnPaceSub => '连续生成时每次请求之间等一会儿，减轻服务器压力，也让队列更像手动操作。';
-
-  @override
-  String get set_gnLimit => '限制生成间隔';
-
-  @override
-  String get set_gnInterval => '间隔';
-
-  @override
-  String get set_gnJitter => '随机浮动';
-
-  @override
-  String get set_gnJitterSub => '在间隔上下随机增减';
-
-  @override
-  String get set_gnTimeline => '按当前设置，连续 10 次请求大约这样分布';
 
   @override
   String get set_gnInput => '提示词输入';
@@ -16426,7 +16378,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_bkScopeProtect => '隐私与生成保护';
 
   @override
-  String get set_bkScopeProtectSub => '元数据、确认、高消耗提醒、请求节奏';
+  String get set_bkScopeProtectSub => '元数据、确认、高消耗提醒';
 
   @override
   String get set_bkScopeShortcuts => '快捷键';
@@ -16593,9 +16545,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_off => '关';
-
-  @override
-  String get set_unitSeconds => '秒';
 
   @override
   String get set_unsavedAgent => 'Agent 指令有未保存的修改';
@@ -20566,11 +20515,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settings_setAsDefaultSuccess => '已設為預設帳號';
 
   @override
-  String generation_cooldownRemaining(Object seconds) {
-    return '等待 $seconds 秒';
-  }
-
-  @override
   String get generation_generating => '生成中...';
 
   @override
@@ -23806,10 +23750,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get tips_studio_trick_6 =>
       '在翻譯塊上按一下滑鼠中鍵，原文和譯文來回切換。AI 翻得再好，偶爾也值得偷看一眼原文，確認它沒把 cat ears 翻成什麼奇怪的東西。';
-
-  @override
-  String get tips_studio_trick_7 =>
-      '設定裡的「限制生圖頻率」可以讓兩次生圖之間強制冷卻，再加一點隨機抖動，節奏就沒那麼機械。適合掛著慢慢抽的夜晚，也適合管不住手的自己。';
 
   @override
   String get tips_studio_wolf_1 =>
@@ -31024,11 +30964,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_busy => '生成中';
 
   @override
-  String explore_cooldown(Object seconds) {
-    return '冷卻 $seconds 秒';
-  }
-
-  @override
   String get explore_insufficient => 'Anlas 不夠';
 
   @override
@@ -32309,11 +32244,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gen_stop => '停止生成';
-
-  @override
-  String gen_cooldown(Object seconds) {
-    return '冷卻中 $seconds 秒';
-  }
 
   @override
   String get gen_officialEstimate => '官網預估';
@@ -34297,14 +34227,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String set_tileInterval(Object s, Object p) {
-    return '生成間隔 $s 秒 ± $p%';
-  }
-
-  @override
-  String get set_tileIntervalOff => '不限制生成間隔';
-
-  @override
   String get set_recent => '最近修改';
 
   @override
@@ -34840,7 +34762,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_scEmpty => '沒有匹配的快速鍵';
 
   @override
-  String get set_gnDesc => '控制 Anlas 消耗和請求節奏，以及寫提示詞時的輸入輔助。';
+  String get set_gnDesc => '控制 Anlas 消耗，設定提示詞輸入輔助。';
 
   @override
   String get set_gnCost => '額度保護';
@@ -34876,27 +34798,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_gnFree => '免費';
-
-  @override
-  String get set_gnPace => '請求節奏';
-
-  @override
-  String get set_gnPaceSub => '連續生成時每次請求之間等一會兒，減輕伺服器壓力，也讓佇列更像手動操作。';
-
-  @override
-  String get set_gnLimit => '限制生成間隔';
-
-  @override
-  String get set_gnInterval => '間隔';
-
-  @override
-  String get set_gnJitter => '隨機浮動';
-
-  @override
-  String get set_gnJitterSub => '在間隔上下隨機增減';
-
-  @override
-  String get set_gnTimeline => '按當前設定，連續 10 次請求大約這樣分佈';
 
   @override
   String get set_gnInput => '提示詞輸入';
@@ -36439,7 +36340,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_bkScopeProtect => '隱私與生成保護';
 
   @override
-  String get set_bkScopeProtectSub => '後設資料、確認、高消耗提醒、請求節奏';
+  String get set_bkScopeProtectSub => '後設資料、確認、高消耗提醒';
 
   @override
   String get set_bkScopeShortcuts => '快速鍵';
@@ -36606,9 +36507,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_off => '關';
-
-  @override
-  String get set_unitSeconds => '秒';
 
   @override
   String get set_unsavedAgent => 'Agent 指令有未儲存的修改';

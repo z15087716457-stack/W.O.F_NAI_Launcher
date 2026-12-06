@@ -496,9 +496,6 @@ enum ExploreGeneratePhase {
 
   /// 别处在生成（生图页 / 子代批次）：按钮灰掉写“生成中”。
   busy,
-
-  /// 冷却中：按钮灰掉写“冷却 3 秒”。
-  cooldown,
 }
 
 /// 底部生成条：单次点击抽 1 张候选（不再支持一键连抽）。
@@ -512,7 +509,6 @@ class ExploreGenerate {
     this.phase = ExploreGeneratePhase.ready,
     this.done = 0,
     this.total = 0,
-    this.cooldown = 0,
   });
   final int count;
   final int maxCount;
@@ -525,9 +521,6 @@ class ExploreGenerate {
   final ExploreGeneratePhase phase;
   final int done;
   final int total;
-
-  /// 冷却剩余秒数。
-  final int cooldown;
 }
 
 /// 块库目录（存为块时选放哪），按树序拍平；根目录 id 为 null。
@@ -724,7 +717,7 @@ class ExploreActions {
   /// 删除探索（界面已经确认过）。正在跑的先取消再删。
   final ValueChanged<String> onDeleteRun;
 
-  /// 抽 N 张候选（沿用生图页的生成：消耗确认、冷却、逐张参数）。每次点击新建一轮。
+  /// 抽 N 张候选（沿用生图页的生成：消耗确认、逐张参数）。每次点击新建一轮。
   final VoidCallback onGenerate;
 
   /// 停止当前这批（手动抽取或子代批次）。

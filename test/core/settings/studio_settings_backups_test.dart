@@ -69,6 +69,39 @@ void main() {
     );
     expect(backups.decode(v1).shortcuts, isNull);
   });
+
+  test(
+    'old backups import active preferences and discard generation pacing',
+    () async {
+      const legacy = {
+        StorageKeys.studioThemeMode: 'light',
+        StorageKeys.protectionLimitGenerationInterval: true,
+        StorageKeys.protectionGenerationIntervalSeconds: 5,
+        StorageKeys.protectionGenerationIntervalJitterPercent: 35,
+      };
+      final exported = backups.capture().preferences;
+      expect(
+        exported,
+        isNot(contains(StorageKeys.protectionLimitGenerationInterval)),
+      );
+      final v1 = backups.preferences.encode(legacy);
+      final v2 = backups.encode(StudioSettingsSnapshot(legacy, shortcuts));
+
+      for (final raw in [v1, v2]) {
+        final snapshot = backups.decode(raw);
+        expect(snapshot.preferences, {StorageKeys.studioThemeMode: 'light'});
+        await backups.apply(snapshot, expected: backups.capture());
+        expect(storage.values[StorageKeys.studioThemeMode], 'light');
+        expect(
+          storage.values,
+          isNot(
+            contains(StorageKeys.protectionGenerationIntervalJitterPercent),
+          ),
+        );
+      }
+    },
+  );
+
   test(
     'import backs up before writes and undo preserves unrelated later changes',
     () async {

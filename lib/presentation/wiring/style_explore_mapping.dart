@@ -544,7 +544,6 @@ ui.ExploreGenerate styleExploreGenerate({
   required ExploreRunRunnerState runner,
   required ExploreManualCaptureState capture,
   required String? activeRunId,
-  required int cooldown,
   bool otherBusy = false,
 }) => ui.ExploreGenerate(
   count: 1,
@@ -555,10 +554,7 @@ ui.ExploreGenerate styleExploreGenerate({
       ? ui.ExploreGeneratePhase.running
       : generation.isGenerating || runner.isRunning || otherBusy
       ? ui.ExploreGeneratePhase.busy
-      : cooldown > 0
-      ? ui.ExploreGeneratePhase.cooldown
       : ui.ExploreGeneratePhase.ready,
   done: generation.currentImage,
   total: generation.totalImages,
-  cooldown: cooldown,
 );

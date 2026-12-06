@@ -564,11 +564,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settings_setAsDefaultSuccess => '기본 계정으로 설정했습니다';
 
   @override
-  String generation_cooldownRemaining(Object seconds) {
-    return '$seconds초 대기';
-  }
-
-  @override
   String get generation_generating => '생성하는 중...';
 
   @override
@@ -3857,10 +3852,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tips_studio_trick_6 =>
       '번역 블록을 가운데 버튼으로 누르면 원문과 번역문이 번갈아 바뀌어요. AI 번역이 아무리 좋아도 가끔은 원문을 슬쩍 보고 cat ears가 이상한 말로 바뀌지 않았는지 확인해 보세요.';
-
-  @override
-  String get tips_studio_trick_7 =>
-      '설정의 생성 빈도 제한을 켜면 생성 사이에 강제로 쉬는 시간을 둘 수 있어요. 간격 무작위 변동까지 더하면 리듬이 덜 기계적이에요. 느긋하게 돌리는 밤에도, 손이 멈추지 않는 나에게도 좋아요.';
 
   @override
   String get tips_studio_wolf_1 =>
@@ -11204,11 +11195,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_busy => '생성 중';
 
   @override
-  String explore_cooldown(Object seconds) {
-    return '쿨다운 $seconds초';
-  }
-
-  @override
   String get explore_insufficient => 'Anlas 부족';
 
   @override
@@ -12497,11 +12483,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gen_stop => '생성 중지';
-
-  @override
-  String gen_cooldown(Object seconds) {
-    return '쿨다운 $seconds초';
-  }
 
   @override
   String get gen_officialEstimate => '공식 예상';
@@ -14508,14 +14489,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String set_tileInterval(Object s, Object p) {
-    return '간격 $s초 ± $p%';
-  }
-
-  @override
-  String get set_tileIntervalOff => '생성 간격 제한 없음';
-
-  @override
   String get set_recent => '최근 변경';
 
   @override
@@ -15057,7 +15030,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_scEmpty => '일치하는 단축키가 없습니다';
 
   @override
-  String get set_gnDesc => 'Anlas 사용, 요청 간격, 프롬프트 입력 도우미를 설정합니다.';
+  String get set_gnDesc => 'Anlas 사용과 프롬프트 입력 도우미를 설정합니다.';
 
   @override
   String get set_gnCost => 'Anlas 보호';
@@ -15093,27 +15066,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_gnFree => '무료';
-
-  @override
-  String get set_gnPace => '요청 간격';
-
-  @override
-  String get set_gnPaceSub => '연속 요청 사이에 잠시 기다려 서버 부하를 줄입니다.';
-
-  @override
-  String get set_gnLimit => '생성 간격 제한';
-
-  @override
-  String get set_gnInterval => '간격';
-
-  @override
-  String get set_gnJitter => '무작위 변동';
-
-  @override
-  String get set_gnJitterSub => '간격을 무작위로 늘이거나 줄임';
-
-  @override
-  String get set_gnTimeline => '이 설정에서 요청 10회는 대략 이렇게 배치됩니다';
 
   @override
   String get set_gnInput => '프롬프트 입력';
@@ -16680,7 +16632,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_bkScopeProtect => '개인정보와 생성 보호';
 
   @override
-  String get set_bkScopeProtectSub => '메타데이터, 확인, 고비용 경고, 간격';
+  String get set_bkScopeProtectSub => '메타데이터, 확인, 고비용 경고';
 
   @override
   String get set_bkScopeShortcuts => '단축키';
@@ -16847,9 +16799,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_off => '꺼짐';
-
-  @override
-  String get set_unitSeconds => '초';
 
   @override
   String get set_unsavedAgent => 'Agent 지침에 저장되지 않은 변경이 있습니다';

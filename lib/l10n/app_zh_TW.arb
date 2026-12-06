@@ -293,12 +293,6 @@
   "settings_avatarUpdated": "頭像已更新",
   "settings_avatarRemoved": "頭像已移除",
   "settings_setAsDefaultSuccess": "已設為預設帳號",
-  "generation_cooldownRemaining": "等待 {seconds} 秒",
-  "@generation_cooldownRemaining": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "generation_generating": "生成中...",
   "generation_cancelGeneration": "取消生成",
   "generation_stopGeneration": "停止生成",
@@ -2212,10 +2206,6 @@
   "tips_studio_trick_6": "在翻譯塊上按一下滑鼠中鍵，原文和譯文來回切換。AI 翻得再好，偶爾也值得偷看一眼原文，確認它沒把 cat ears 翻成什麼奇怪的東西。",
   "@tips_studio_trick_6": {
     "description": "promptTranslation_guideMiddleText."
-  },
-  "tips_studio_trick_7": "設定裡的「限制生圖頻率」可以讓兩次生圖之間強制冷卻，再加一點隨機抖動，節奏就沒那麼機械。適合掛著慢慢抽的夜晚，也適合管不住手的自己。",
-  "@tips_studio_trick_7": {
-    "description": "settings_limitGenerationIntervalTitle / settings_setGenerationIntervalJitterTitle."
   },
   "tips_studio_wolf_1": "這裡是狼窩。你生成的圖會被我叼回來，整整齊齊擺在本地畫廊裡——說真的，我的收納能力比畫技可靠得多。",
   "tips_studio_wolf_2": "我們狼在夜裡視力最好。所以如果你凌晨三點還在這裡，我什麼都不會說，只會默默陪你再抽一張。",
@@ -6411,12 +6401,6 @@
   },
   "explore_stopGenerating": "停止生成",
   "explore_busy": "生成中",
-  "explore_cooldown": "冷卻 {seconds} 秒",
-  "@explore_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "explore_insufficient": "Anlas 不夠",
   "explore_count": "{count} 張",
   "@explore_count": {
@@ -7148,12 +7132,6 @@
   "gen_paramsOpen": "展開全部參數",
   "gen_paramsClose": "收起參數",
   "gen_stop": "停止生成",
-  "gen_cooldown": "冷卻中 {seconds} 秒",
-  "@gen_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "gen_officialEstimate": "官網預估",
   "gen_officialEstimateTip": "費用按 NovelAI 官網規則估算，實際扣費以中轉站為準。",
   "gen_insufficient": "Anlas 不夠",
@@ -8162,14 +8140,6 @@
       "all": {}
     }
   },
-  "set_tileInterval": "生成間隔 {s} 秒 ± {p}%",
-  "@set_tileInterval": {
-    "placeholders": {
-      "s": {},
-      "p": {}
-    }
-  },
-  "set_tileIntervalOff": "不限制生成間隔",
   "set_recent": "最近修改",
   "set_recentSub": "自動儲存 · 可復原",
   "set_recentEmpty": "還沒有修改",
@@ -8441,7 +8411,7 @@
     }
   },
   "set_scEmpty": "沒有匹配的快速鍵",
-  "set_gnDesc": "控制 Anlas 消耗和請求節奏，以及寫提示詞時的輸入輔助。",
+  "set_gnDesc": "控制 Anlas 消耗，設定提示詞輸入輔助。",
   "set_gnCost": "額度保護",
   "set_gnCostSub": "單次請求的消耗超過閾值時，先彈出確認再發送。",
   "set_gnWarn": "高消耗提醒",
@@ -8460,13 +8430,6 @@
   "set_gnWillWarn": "會提醒",
   "set_gnNoWarn": "不會提醒",
   "set_gnFree": "免費",
-  "set_gnPace": "請求節奏",
-  "set_gnPaceSub": "連續生成時每次請求之間等一會兒，減輕伺服器壓力，也讓佇列更像手動操作。",
-  "set_gnLimit": "限制生成間隔",
-  "set_gnInterval": "間隔",
-  "set_gnJitter": "隨機浮動",
-  "set_gnJitterSub": "在間隔上下隨機增減",
-  "set_gnTimeline": "按當前設定，連續 10 次請求大約這樣分佈",
   "set_gnInput": "提示詞輸入",
   "set_gnWheel": "滾輪調整權重",
   "set_gnWheelSub": "游標放在標籤上滾動滾輪，直接加減權重",
@@ -9249,7 +9212,7 @@
   "set_bkScopeInput": "輸入與補全",
   "set_bkScopeInputSub": "滾輪權重、標籤擴展、自動補全",
   "set_bkScopeProtect": "隱私與生成保護",
-  "set_bkScopeProtectSub": "後設資料、確認、高消耗提醒、請求節奏",
+  "set_bkScopeProtectSub": "後設資料、確認、高消耗提醒",
   "set_bkScopeShortcuts": "快速鍵",
   "set_bkScopeShortcutsSub": "全部 {n} 個動作",
   "@set_bkScopeShortcutsSub": {
@@ -9340,7 +9303,6 @@
   "set_listSep": "、",
   "set_on": "開",
   "set_off": "關",
-  "set_unitSeconds": "秒",
   "set_unsavedAgent": "Agent 指令有未儲存的修改",
   "set_accUnread": "未讀取",
   "set_accBalanceUnread": "餘額未讀取",

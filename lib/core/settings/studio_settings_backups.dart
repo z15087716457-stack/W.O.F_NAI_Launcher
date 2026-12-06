@@ -78,14 +78,18 @@ class StudioSettingsBackups {
         value['shortcuts'] != null && value['shortcuts'] is! Map) {
       throw const FormatException('Unsupported settings file');
     }
-    final public = Map<String, Object?>.from(value['preferences'] as Map);
-    if (public.isNotEmpty) preferences.decode(preferences.encode(public));
+    final rawPreferences = Map<String, Object?>.from(
+      value['preferences'] as Map,
+    );
+    final public = rawPreferences.isEmpty
+        ? rawPreferences
+        : preferences.decode(preferences.encode(rawPreferences));
     final shortcuts = value['shortcuts'] == null
         ? null
         : ShortcutConfig.fromJson(
             Map<String, dynamic>.from(value['shortcuts'] as Map),
           );
-    if (public.isEmpty && shortcuts == null) {
+    if (rawPreferences.isEmpty && shortcuts == null) {
       throw const FormatException('Empty settings file');
     }
     return StudioSettingsSnapshot(public, shortcuts);

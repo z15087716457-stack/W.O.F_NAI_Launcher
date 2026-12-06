@@ -35,7 +35,6 @@ class GenerationControlsViewState {
   const GenerationControlsViewState({
     required this.busy,
     required this.canCancel,
-    required this.cooldown,
     required this.count,
     required this.generation,
     required this.onGenerate,
@@ -43,7 +42,7 @@ class GenerationControlsViewState {
     this.cost,
   });
   final bool busy, canCancel;
-  final int cooldown, count;
+  final int count;
   final int? cost;
   final ImageGenerationState generation;
   final VoidCallback onGenerate, onCancel;
@@ -117,7 +116,6 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
   @override
   Widget build(BuildContext context) {
     final generationState = ref.watch(imageGenerationNotifierProvider);
-    final cooldownState = ref.watch(generationCooldownProvider);
     final kritaBridgeState = ref.watch(kritaBridgeNotifierProvider);
     final params = ref.watch(generationParamsNotifierProvider);
     final perRequest = ref.watch(imagesPerRequestProvider);
@@ -140,8 +138,7 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
         kritaBridgeState.isBridgeGenerating ||
         exploreRunnerBusy;
     widget.controller?._owner = this;
-    widget.controller?._action = () =>
-        !mounted || isGenerating || cooldownState.remainingSeconds > 0
+    widget.controller?._action = () => !mounted || isGenerating
         ? Future<void>.value()
         : _handleGenerate(context, ref);
 
@@ -180,13 +177,12 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
         GenerationControlsViewState(
           busy: isGenerating,
           canCancel: showCancel,
-          cooldown: cooldownState.remainingSeconds,
           count: imageCount,
           cost: costOverride,
           generation: generationState,
           onGenerate: () => unawaited(
             widget.controller?.generate() ??
-                (isGenerating || cooldownState.remainingSeconds > 0
+                (isGenerating
                     ? Future<void>.value()
                     : _handleGenerate(context, ref)),
           ),
@@ -212,7 +208,6 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
       showCancel: showCancel,
       isUpscaling: localUpscaleRunning,
       generationState: generationState,
-      cooldownRemainingSeconds: cooldownState.remainingSeconds,
       costOverride: costOverride,
       imageCount: imageCount,
       copySeed: _copySeed,

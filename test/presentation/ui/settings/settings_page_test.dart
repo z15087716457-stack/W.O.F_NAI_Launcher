@@ -92,6 +92,22 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('请求节奏从生成设置和搜索移除', (t) async {
+    await pumpSettings(t, page: SettingsPageId.generation, dark: true);
+    expect(find.text('提示词输入'), findsOneWidget);
+    expect(find.text('请求节奏'), findsNothing);
+    expect(find.byKey(const Key('pace-timeline')), findsNothing);
+    final capture = find.byKey(const Key('settings-capture'));
+    await captureUiuxRegion(
+      t,
+      capture,
+      'settings-generation-without-pacing',
+      Offset.zero & t.getSize(capture),
+    );
+    await pumpSettings(t, initialQuery: '请求节奏');
+    expect(find.byKey(const Key('switch-intervalLimit')), findsNothing);
+  });
+
   testWidgets('简洁查看器分组默认关闭，可设置且可搜索', (t) async {
     final rec = await pumpSettings(t, page: SettingsPageId.canvas);
     expect(
@@ -513,9 +529,6 @@ void main() {
       SettingKey.navNumberBadges: true,
       SettingKey.costWarning: false,
       SettingKey.costThreshold: 50.0,
-      SettingKey.intervalLimit: false,
-      SettingKey.intervalSeconds: 5.0,
-      SettingKey.intervalJitter: 0.0,
       SettingKey.agentMaxRequests: 32.0,
       SettingKey.ragEnabled: false,
       SettingKey.ragDevice: 'auto',

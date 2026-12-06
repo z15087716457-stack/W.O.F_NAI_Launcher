@@ -108,8 +108,6 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
     final local = workflow?.isEnhance == true && workflow!.enhance.localUpscale
         ? workflow.upscale
         : null;
-    final cooldown = ref.read(generationCooldownProvider);
-    final cooling = cooldown.availableAt?.isAfter(DateTime.now()) == true;
     String? blocked;
     if (!auth.isAuthenticated || auth.accountId == null) {
       blocked = 'account_unavailable';
@@ -122,8 +120,6 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
       blocked = 'insufficient_balance';
     } else if (busy()) {
       blocked = 'busy';
-    } else if (cooling) {
-      blocked = 'cooldown';
     }
     final draft = readBridgeDraft(ref);
     final aliasNames = <String>{

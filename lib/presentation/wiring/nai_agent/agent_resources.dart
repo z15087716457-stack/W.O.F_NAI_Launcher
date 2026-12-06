@@ -256,8 +256,9 @@ class AgentResources {
       });
       if (image == null) return;
       final current = _inlineImages[id];
-      if (current != null && identical(current.data, data)) {
-        _inlineImages[id] = (data: data, image: image);
+      // A second event can refresh the reference while decoding the same image.
+      if (current != null && current.data == data) {
+        _inlineImages[id] = (data: current.data, image: image);
       }
     });
     return null;

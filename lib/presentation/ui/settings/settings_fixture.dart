@@ -41,8 +41,6 @@ abstract final class SettingsFixture {
     SettingKey.canvasZoomToFill: true,
     SettingKey.costWarning: true,
     SettingKey.costThreshold: 50.0,
-    SettingKey.intervalLimit: true,
-    SettingKey.intervalJitter: 20.0,
     SettingKey.imageSavePath: r'E:\A.I\NovelAI\outputs',
     SettingKey.agentModel: 'claude-sonnet-4.5',
     SettingKey.agentNextSuggestion: true,
@@ -69,8 +67,6 @@ abstract final class SettingsFixture {
   static const modified = {
     SettingKey.completionSoundFile,
     SettingKey.costWarning,
-    SettingKey.intervalLimit,
-    SettingKey.intervalJitter,
     SettingKey.imageSavePath,
     SettingKey.seedCpuOffload,
     SettingKey.ragEnabled,

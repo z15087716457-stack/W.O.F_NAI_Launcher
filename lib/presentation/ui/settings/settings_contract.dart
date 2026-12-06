@@ -87,9 +87,6 @@ enum SettingKey {
   // 生成与额度
   costWarning,
   costThreshold, // Anlas
-  intervalLimit,
-  intervalSeconds,
-  intervalJitter, // 0–50（%）
   wheelWeight,
   wheelModifier, // alt / ctrl / shift / none
   relatedTags,
@@ -269,21 +266,6 @@ class SettingSpec {
       max: 9999,
       step: 5,
       defaultValue: 50.0,
-    ),
-    SettingKey.intervalLimit: SettingSpec._(_t, _ge, defaultValue: false),
-    SettingKey.intervalSeconds: SettingSpec._(
-      _n,
-      _ge,
-      min: 1,
-      max: 3600,
-      defaultValue: 5.0,
-    ),
-    SettingKey.intervalJitter: SettingSpec._(
-      _n,
-      _ge,
-      max: 50,
-      step: 5,
-      defaultValue: 0.0,
     ),
     SettingKey.wheelWeight: SettingSpec._(_t, _ge, defaultValue: true),
     SettingKey.wheelModifier: SettingSpec._(

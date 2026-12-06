@@ -297,16 +297,14 @@ class _DockGenerateButton extends StatelessWidget {
     final l = context.l10n;
     final running = g.state == GenRunState.generating;
     final ready = g.state == GenRunState.ready;
-    final cooling = g.state == GenRunState.cooldown;
     final onTap = switch (g.state) {
       GenRunState.ready => scope.actions.onGenerate,
       GenRunState.generating => scope.actions.onStop,
-      _ => null,
+      GenRunState.blocked => null,
     };
     final cost = g.cost;
     final tip = switch (g.state) {
       GenRunState.generating => l.gen_stop,
-      GenRunState.cooldown => l.gen_cooldown(g.cooldown),
       GenRunState.blocked => g.blocked ?? g.label,
       GenRunState.ready =>
         cost != null && cost > 0 ? '${g.label} · $cost Anlas' : g.label,
@@ -360,15 +358,8 @@ class _DockGenerateButton extends StatelessWidget {
                   ),
                 if (running)
                   UiGlyph(UiGlyphs.stop, size: 10, filled: true, color: fg)
-                else if (cooling)
-                  UiGlyph(UiGlyphs.clock, size: 15, color: fg)
                 else
-                  UiGlyph(
-                    GenGlyphs.sparkle,
-                    size: 16,
-                    filled: true,
-                    color: fg,
-                  ),
+                  UiGlyph(GenGlyphs.sparkle, size: 16, filled: true, color: fg),
               ],
             ),
           );

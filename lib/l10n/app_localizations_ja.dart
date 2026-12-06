@@ -566,11 +566,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_setAsDefaultSuccess => 'デフォルトのアカウントとして設定';
 
   @override
-  String generation_cooldownRemaining(Object seconds) {
-    return 'あと$seconds秒';
-  }
-
-  @override
   String get generation_generating => '生成中...';
 
   @override
@@ -3854,10 +3849,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get tips_studio_trick_6 =>
       '翻訳ブロックを中クリックすると、原文と訳文を切り替えられます。AI の翻訳がどれだけ優秀でも、たまには原文をのぞいて cat ears が変なものになっていないか確かめましょう。';
-
-  @override
-  String get tips_studio_trick_7 =>
-      '設定の「画像生成の頻度を制限」を使うと、生成と生成のあいだに強制クールダウンを入れられます。少しランダムな揺らぎも足せば、リズムが機械っぽくなりません。のんびり回す夜にも、手が止まらない自分にも。';
 
   @override
   String get tips_studio_wolf_1 =>
@@ -11176,11 +11167,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_busy => '生成中';
 
   @override
-  String explore_cooldown(Object seconds) {
-    return 'クールダウン $seconds 秒';
-  }
-
-  @override
   String get explore_insufficient => 'Anlas が足りません';
 
   @override
@@ -12465,11 +12451,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gen_stop => '生成を停止';
-
-  @override
-  String gen_cooldown(Object seconds) {
-    return 'クールダウン $seconds 秒';
-  }
 
   @override
   String get gen_officialEstimate => '公式目安';
@@ -14466,14 +14447,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String set_tileInterval(Object s, Object p) {
-    return '間隔 $s 秒 ± $p%';
-  }
-
-  @override
-  String get set_tileIntervalOff => '生成間隔なし';
-
-  @override
   String get set_recent => '最近の変更';
 
   @override
@@ -15010,7 +14983,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_scEmpty => '一致するショートカットはありません';
 
   @override
-  String get set_gnDesc => 'Anlas の消費、リクエスト間隔、プロンプト入力補助を設定します。';
+  String get set_gnDesc => 'Anlas の消費とプロンプト入力補助を設定します。';
 
   @override
   String get set_gnCost => 'Anlas 保護';
@@ -15046,27 +15019,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_gnFree => '無料';
-
-  @override
-  String get set_gnPace => 'リクエスト間隔';
-
-  @override
-  String get set_gnPaceSub => '連続生成のリクエスト間に待機し、サーバー負荷を減らします。';
-
-  @override
-  String get set_gnLimit => '生成間隔を制限';
-
-  @override
-  String get set_gnInterval => '間隔';
-
-  @override
-  String get set_gnJitter => 'ランダム変動';
-
-  @override
-  String get set_gnJitterSub => '間隔をランダムに増減';
-
-  @override
-  String get set_gnTimeline => 'この設定では 10 回のリクエストはこのような間隔です';
 
   @override
   String get set_gnInput => 'プロンプト入力';
@@ -16620,7 +16572,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_bkScopeProtect => 'プライバシーと生成保護';
 
   @override
-  String get set_bkScopeProtectSub => 'メタデータ、確認、高コスト警告、間隔';
+  String get set_bkScopeProtectSub => 'メタデータ、確認、高コスト警告';
 
   @override
   String get set_bkScopeShortcuts => 'ショートカット';
@@ -16787,9 +16739,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_off => 'オフ';
-
-  @override
-  String get set_unitSeconds => '秒';
 
   @override
   String get set_unsavedAgent => 'Agent の指示に未保存の変更があります';

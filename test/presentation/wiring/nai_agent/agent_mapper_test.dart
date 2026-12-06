@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -265,6 +266,52 @@ void main() {
   };
   final png = Uint8List.fromList(
     img.encodePng(img.Image(width: 12, height: 8)),
+  );
+
+  test(
+    'inline image appears during streaming after its payload is parsed twice',
+    () async {
+      final data = base64Encode(png);
+      final reparsed = jsonDecode(jsonEncode(data)) as String;
+      expect(identical(data, reparsed), isFalse);
+      Map<String, dynamic> user(String imageData) => {
+        'role': 'user',
+        'timestamp': 123,
+        'content': [
+          {'type': 'text', 'text': 'inspect this'},
+          {'type': 'image', 'data': imageData},
+        ],
+      };
+
+      runtime.running = true;
+      runtime.messages = [user(data)];
+      expect(mapper.map(runtime).turns.single.user.images, isEmpty);
+      runtime.messages = [
+        user(reparsed),
+        assistant([
+          {'type': 'text', 'text': 'partial reply'},
+        ]),
+      ];
+      expect(mapper.map(runtime).turns.single.reply!.live, isTrue);
+      await resources.settle();
+
+      final turn = mapper.map(runtime).turns.single;
+      expect(turn.reply!.live, isTrue);
+      expect((turn.user.images.single.image as MemoryImage).bytes, png);
+      expect(resources.revision, 1);
+    },
+  );
+
+  test(
+    'inline image decode cannot fill a slot replaced during decoding',
+    () async {
+      final original = base64Encode(png);
+      final replacement = base64Encode(Uint8List(png.length));
+      expect(resources.inline('reused-slot', original), isNull);
+      expect(resources.inline('reused-slot', replacement), isNull);
+      await resources.settle();
+      expect(resources.inline('reused-slot', replacement), isNull);
+    },
   );
 
   test(

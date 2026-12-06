@@ -582,11 +582,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_setAsDefaultSuccess => 'Set as default account';
 
   @override
-  String generation_cooldownRemaining(Object seconds) {
-    return 'Wait ${seconds}s';
-  }
-
-  @override
   String get generation_generating => 'Generating...';
 
   @override
@@ -3967,10 +3962,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tips_studio_trick_6 =>
       'Middle-click a translation block to flip between the original and the translation. However good the AI is, peek at the original now and then to make sure \"cat ears\" didn\'t become something strange.';
-
-  @override
-  String get tips_studio_trick_7 =>
-      'Limit generation frequency in Settings forces a cooldown between runs, and a little random jitter keeps the rhythm from feeling mechanical. Good for slow late-night sessions — and for anyone whose finger won\'t leave the button.';
 
   @override
   String get tips_studio_wolf_1 =>
@@ -11515,11 +11506,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explore_busy => 'Generating';
 
   @override
-  String explore_cooldown(Object seconds) {
-    return 'Cooldown $seconds s';
-  }
-
-  @override
   String get explore_insufficient => 'Not enough Anlas';
 
   @override
@@ -12844,11 +12830,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gen_stop => 'Stop';
-
-  @override
-  String gen_cooldown(Object seconds) {
-    return 'Cooling down ${seconds}s';
-  }
 
   @override
   String get gen_officialEstimate => 'NovelAI est.';
@@ -14908,14 +14889,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String set_tileInterval(Object s, Object p) {
-    return 'Interval ${s}s ± $p%';
-  }
-
-  @override
-  String get set_tileIntervalOff => 'No request interval';
-
-  @override
   String get set_recent => 'Recent changes';
 
   @override
@@ -15475,8 +15448,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get set_scEmpty => 'No matching shortcuts';
 
   @override
-  String get set_gnDesc =>
-      'Control Anlas spending, request pacing and prompt input helpers.';
+  String get set_gnDesc => 'Control Anlas spending and prompt input helpers.';
 
   @override
   String get set_gnCost => 'Anlas safeguard';
@@ -15513,29 +15485,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_gnFree => 'Free';
-
-  @override
-  String get set_gnPace => 'Request pacing';
-
-  @override
-  String get set_gnPaceSub =>
-      'Wait between consecutive requests to ease server load.';
-
-  @override
-  String get set_gnLimit => 'Limit request interval';
-
-  @override
-  String get set_gnInterval => 'Interval';
-
-  @override
-  String get set_gnJitter => 'Random jitter';
-
-  @override
-  String get set_gnJitterSub => 'Randomly vary the interval';
-
-  @override
-  String get set_gnTimeline =>
-      'With these settings, 10 requests are spaced like this';
 
   @override
   String get set_gnInput => 'Prompt input';
@@ -17171,7 +17120,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_bkScopeProtectSub =>
-      'Metadata, confirmations, cost warning, pacing';
+      'Metadata, confirmations and cost warnings';
 
   @override
   String get set_bkScopeShortcuts => 'Shortcuts';
@@ -17342,9 +17291,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_off => 'Off';
-
-  @override
-  String get set_unitSeconds => 's';
 
   @override
   String get set_unsavedAgent => 'Unsaved Agent prompt changes';

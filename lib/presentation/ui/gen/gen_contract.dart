@@ -938,9 +938,6 @@ enum GenRunState {
   /// 生成中：按钮变“停止”，带整批进度。
   generating,
 
-  /// 冷却中（`generationCooldownProvider`）。
-  cooldown,
-
   /// 不能点，原因见 [GenGenerateData.blocked]（没写提示词、正在放大……）。
   blocked,
 }
@@ -956,7 +953,6 @@ class GenGenerateData with _GenValue {
     this.done = 0,
     this.total = 1,
     this.progress,
-    this.cooldown = 0,
     this.blocked,
   });
 
@@ -979,9 +975,6 @@ class GenGenerateData with _GenValue {
   final int total;
   final double? progress;
 
-  /// 冷却剩余秒数。
-  final int cooldown;
-
   /// [GenRunState.blocked] 时的原因（悬停说明）。
   final String? blocked;
   @override
@@ -994,7 +987,6 @@ class GenGenerateData with _GenValue {
     done,
     total,
     progress,
-    cooldown,
     blocked,
   ];
 }

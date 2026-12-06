@@ -30,7 +30,6 @@ class SettingsGenerationPage extends StatelessWidget {
     final v = d.values;
     final warnOn = v.flag(SettingKey.costWarning);
     final threshold = v.number(SettingKey.costThreshold);
-    final limit = v.flag(SettingKey.intervalLimit);
     final est = d.generation.estimate;
     return SettingsPageFrame(
       title: SettingsPageTitle(
@@ -139,71 +138,6 @@ class SettingsGenerationPage extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
-        ),
-        SettingsSection(
-          title: l.set_gnPace,
-          subtitle: l.set_gnPaceSub,
-          children: [
-            SettingKeyRow(
-              SettingKey.intervalLimit,
-              title: l.set_gnLimit,
-              control: const SetSwitch(SettingKey.intervalLimit),
-            ),
-            SettingKeyRow(
-              SettingKey.intervalSeconds,
-              title: l.set_gnInterval,
-              sub: true,
-              disabled: !limit,
-              control: SetStepper(
-                SettingKey.intervalSeconds,
-                unit: l.set_unitSeconds,
-              ),
-            ),
-            SettingKeyRow(
-              SettingKey.intervalJitter,
-              title: l.set_gnJitter,
-              subtitle: l.set_gnJitterSub,
-              sub: true,
-              disabled: !limit,
-              control: SetSlider(
-                SettingKey.intervalJitter,
-                ticks: 5,
-                label: (x) => '±${x.round()}%',
-              ),
-            ),
-            SettingsBlock(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
-              child: Opacity(
-                opacity: limit ? 1 : .45,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l.set_gnTimeline,
-                        style: UiText.sans(11, color: c.faint),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 44,
-                      child: CustomPaint(
-                        key: const Key('pace-timeline'),
-                        size: Size.infinite,
-                        painter: _TimelinePainter(
-                          seconds: v.number(SettingKey.intervalSeconds),
-                          jitter: v.number(SettingKey.intervalJitter) / 100,
-                          line: c.border,
-                          accent: c.accent,
-                          label: c.faint,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
         SettingsSection(
@@ -389,76 +323,6 @@ class _TodayUsage extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 10 次请求的时间分布：方块是请求，上方小字是间隔秒数。抖动序列固定，便于对照。
-class _TimelinePainter extends CustomPainter {
-  _TimelinePainter({
-    required this.seconds,
-    required this.jitter,
-    required this.line,
-    required this.accent,
-    required this.label,
-  });
-
-  final double seconds;
-  final double jitter;
-  final Color line;
-  final Color accent;
-  final Color label;
-
-  static const _r = [0.0, .67, -.67, .17, -.33, .83, -.83, .33, -.17];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gaps = [for (final r in _r) math.max(.1, seconds * (1 + jitter * r))];
-    final total = gaps.fold<double>(0, (s, g) => s + g);
-    final pxPerSec = math.min(
-      19 * 3 / math.max(seconds, .1),
-      (size.width - 24 - 160) / total,
-    );
-    canvas.drawLine(
-      const Offset(0, 30.5),
-      Offset(size.width, 30.5),
-      Paint()..color = line,
-    );
-    var x = 12.0;
-    for (var i = 0; i < 10; i++) {
-      final r = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, 20, 16, 20),
-        const Radius.circular(3),
-      );
-      canvas.drawRRect(
-        r,
-        Paint()..color = accent.withValues(alpha: i == 9 ? .10 : .24),
-      );
-      canvas.drawRRect(
-        r,
-        Paint()
-          ..color = accent.withValues(alpha: i == 9 ? .6 : 1)
-          ..style = PaintingStyle.stroke,
-      );
-      if (i < 9) {
-        final w = gaps[i] * pxPerSec;
-        final tp = TextPainter(
-          text: TextSpan(
-            text: '${gaps[i].toStringAsFixed(1)}s',
-            style: UiText.mono(9.5, color: label, height: 1),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(x + 16 + w / 2 - tp.width / 2, 4));
-        x += 16 + w;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TimelinePainter o) =>
-      o.seconds != seconds ||
-      o.jitter != jitter ||
-      o.accent != accent ||
-      o.line != line;
 }
 
 // ───────────────────────────── 存储与图库 ─────────────────────────────

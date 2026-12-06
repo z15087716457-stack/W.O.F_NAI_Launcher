@@ -817,9 +817,6 @@ void main() {
         preventOverwrite: true,
         warnHighAnlasCost: true,
         highAnlasCostThreshold: 50,
-        limitGenerationInterval: true,
-        generationIntervalSeconds: 15,
-        generationIntervalJitterPercent: 30,
       );
 
       expect(disabled.effectiveStripMetadataForCopyAndDrag, isTrue);
@@ -827,8 +824,6 @@ void main() {
       expect(disabled.effectiveWarnExternalImageSend, isTrue);
       expect(disabled.effectivePreventOverwrite, isTrue);
       expect(disabled.effectiveWarnHighAnlasCost, isTrue);
-      expect(disabled.effectiveGenerationIntervalSeconds, 15);
-      expect(disabled.effectiveGenerationIntervalJitterPercent, 30);
 
       final enabled = disabled.copyWith(protectionMode: true);
       expect(enabled.effectiveStripMetadataForCopyAndDrag, isTrue);
@@ -836,8 +831,6 @@ void main() {
       expect(enabled.effectiveWarnExternalImageSend, isTrue);
       expect(enabled.effectivePreventOverwrite, isTrue);
       expect(enabled.effectiveWarnHighAnlasCost, isTrue);
-      expect(enabled.effectiveGenerationIntervalSeconds, 15);
-      expect(enabled.effectiveGenerationIntervalJitterPercent, 30);
     });
 
     test('strip metadata for copy and drag defaults to off', () {
@@ -855,9 +848,6 @@ void main() {
         preventOverwrite: false,
         warnHighAnlasCost: false,
         highAnlasCostThreshold: 50,
-        limitGenerationInterval: false,
-        generationIntervalSeconds: 15,
-        generationIntervalJitterPercent: 30,
       );
 
       expect(settings.effectiveStripMetadataForCopyAndDrag, isFalse);
@@ -865,8 +855,6 @@ void main() {
       expect(settings.effectiveWarnExternalImageSend, isFalse);
       expect(settings.effectivePreventOverwrite, isFalse);
       expect(settings.effectiveWarnHighAnlasCost, isFalse);
-      expect(settings.effectiveGenerationIntervalSeconds, 0);
-      expect(settings.effectiveGenerationIntervalJitterPercent, 0);
     });
   });
 

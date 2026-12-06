@@ -367,16 +367,6 @@ class SettingsOverviewPage extends StatelessWidget {
               : SettingsTone.idle,
           l.set_pvDanger,
         ),
-        _line(
-          context,
-          null,
-          v.flag(SettingKey.intervalLimit)
-              ? l.set_tileInterval(
-                  v.number(SettingKey.intervalSeconds).round().toString(),
-                  v.number(SettingKey.intervalJitter).round().toString(),
-                )
-              : l.set_tileIntervalOff,
-        ),
       ],
     );
     return [storage, connect, models, rag, upscale, protect];

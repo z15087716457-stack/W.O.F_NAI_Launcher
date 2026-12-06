@@ -46,12 +46,10 @@ import 'subscription_provider.dart';
 import 'uc_preset_provider.dart';
 
 import 'generation/generation_models.dart';
-import 'generation/generation_cooldown_provider.dart';
 import 'generation/generation_params_notifier.dart';
 import 'generation/generation_settings_notifiers.dart';
 
 export 'generation/generation_models.dart';
-export 'generation/generation_cooldown_provider.dart';
 export 'generation/generation_params_notifier.dart';
 export 'generation/generation_auxiliary_notifiers.dart';
 export 'generation/generation_settings_notifiers.dart';
@@ -858,13 +856,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       return null;
     }
 
-    final canStart = ref
-        .read(generationCooldownProvider.notifier)
-        .tryStartGeneration();
-    if (!canStart) {
-      return null;
-    }
-
     final generationRunId = _startGenerationRun();
 
     // 不清空 currentImages：探索生成不该打断主 UI 当前图的展示；
@@ -954,13 +945,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             ref.read(imageWorkflowControllerProvider).isToolRunning) ||
         (ref.exists(localUpscaleTaskProvider) &&
             ref.read(localUpscaleTaskProvider).running)) {
-      return;
-    }
-
-    final canStart = ref
-        .read(generationCooldownProvider.notifier)
-        .tryStartGeneration();
-    if (!canStart) {
       return;
     }
 

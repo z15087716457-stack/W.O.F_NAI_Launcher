@@ -44,18 +44,6 @@ const agentSettingRows = <String, (SettingKey?, String)>{
     SettingKey.costThreshold,
     'generation',
   ),
-  'protection_limit_generation_interval': (
-    SettingKey.intervalLimit,
-    'generation',
-  ),
-  'protection_generation_interval_seconds': (
-    SettingKey.intervalSeconds,
-    'generation',
-  ),
-  'protection_generation_interval_jitter_percent': (
-    SettingKey.intervalJitter,
-    'generation',
-  ),
 };
 
 String agentSettingLabel(String storageKey) {
@@ -81,9 +69,6 @@ String agentSettingLabel(String storageKey) {
     SettingKey.noOverwrite => l.set_pvOverwrite,
     SettingKey.costWarning => l.set_gnWarn,
     SettingKey.costThreshold => l.set_gnThreshold,
-    SettingKey.intervalLimit => l.set_gnLimit,
-    SettingKey.intervalSeconds => l.set_gnInterval,
-    SettingKey.intervalJitter => l.set_gnJitter,
     _ => storageKey,
   };
 }
@@ -99,8 +84,6 @@ String agentSettingValue(String key, Object? value) {
     return '$value×';
   }
   if (key == 'thumbnail_cache_limit_gb') return '$value GB';
-  if (key == 'protection_generation_interval_seconds') return '$value s';
-  if (key == 'protection_generation_interval_jitter_percent') return '$value%';
   return switch ((key, value)) {
     ('studio_theme_mode', 'light') => l.set_apLight,
     ('studio_theme_mode', 'dark') => l.set_apDark,

@@ -32,7 +32,7 @@ class GenGenerateBar extends StatelessWidget {
 }
 
 /// 生成按钮（原型 `.gbtn`）：40 高、圆角 6、品牌蓝、左 14 右 9；14 / w500 白字，右端价格角标。
-/// 生成中：控件底 + 整批进度铺底，“停止生成 · 2 / 4”，点了停止。冷却 / 不能点：控件底、弱色。
+/// 生成中：控件底 + 整批进度铺底，“停止生成 · 2 / 4”，点了停止。不能点：控件底、弱色。
 class GenGenerateButton extends StatelessWidget {
   const GenGenerateButton({super.key});
 
@@ -91,16 +91,10 @@ class GenGenerateButton extends StatelessWidget {
                   spacing: 8,
                   children: [
                     if (running)
-                      UiGlyph(UiGlyphs.stop, size: 13, filled: true, color: fg)
-                    else if (g.state == GenRunState.cooldown)
-                      UiGlyph(UiGlyphs.clock, size: 15, color: fg),
+                      UiGlyph(UiGlyphs.stop, size: 13, filled: true, color: fg),
                     Expanded(
                       child: Text(
-                        switch (g.state) {
-                          GenRunState.generating => l.gen_stop,
-                          GenRunState.cooldown => l.gen_cooldown(g.cooldown),
-                          _ => g.label,
-                        },
+                        running ? l.gen_stop : g.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(

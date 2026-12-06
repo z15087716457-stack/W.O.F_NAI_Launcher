@@ -419,36 +419,30 @@ void main() {
     expect(folders.map((folder) => folder.depth), [0, 0, 1, 0]);
   });
 
-  test(
-    'generate phase separates owned manual capture, unrelated work and cooldown',
-    () {
-      ui.ExploreGenerate map({
-        ExploreManualCaptureState capture = const ExploreManualCaptureState(),
-        bool busy = false,
-        int cooldown = 0,
-      }) => styleExploreGenerate(
-        count: 10,
-        cost: 20,
-        balance: 5,
-        generation: const ImageGenerationState(),
-        runner: const ExploreRunRunnerState(),
-        capture: capture,
-        activeRunId: 'run',
-        cooldown: cooldown,
-        otherBusy: busy,
-      );
-      expect(map().phase, ui.ExploreGeneratePhase.ready);
-      expect(map().insufficient, isTrue);
-      expect(map(cooldown: 3).phase, ui.ExploreGeneratePhase.cooldown);
-      expect(map(busy: true).phase, ui.ExploreGeneratePhase.busy);
-      expect(
-        map(
-          capture: const ExploreManualCaptureState(armed: true, runId: 'run'),
-        ).phase,
-        ui.ExploreGeneratePhase.running,
-      );
-    },
-  );
+  test('generate phase separates owned manual capture from unrelated work', () {
+    ui.ExploreGenerate map({
+      ExploreManualCaptureState capture = const ExploreManualCaptureState(),
+      bool busy = false,
+    }) => styleExploreGenerate(
+      count: 10,
+      cost: 20,
+      balance: 5,
+      generation: const ImageGenerationState(),
+      runner: const ExploreRunRunnerState(),
+      capture: capture,
+      activeRunId: 'run',
+      otherBusy: busy,
+    );
+    expect(map().phase, ui.ExploreGeneratePhase.ready);
+    expect(map().insufficient, isTrue);
+    expect(map(busy: true).phase, ui.ExploreGeneratePhase.busy);
+    expect(
+      map(
+        capture: const ExploreManualCaptureState(armed: true, runId: 'run'),
+      ).phase,
+      ui.ExploreGeneratePhase.running,
+    );
+  });
 
   test(
     'evolution generations map parentSet ids and distinguish cross-gen additions',

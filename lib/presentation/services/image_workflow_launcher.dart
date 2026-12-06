@@ -369,7 +369,7 @@ class ImageWorkflowLauncher {
     }
   }
 
-  /// 变体生成的统一闸门：启动器在途生成、Krita 桥接占用、冷却期
+  /// 变体生成前检查启动器与 Krita 桥接是否已有在途任务。
   /// 任一命中即拦截并提示。返回 true 表示本次动作被拒绝。
   static bool _isVariationLaunchBlocked(BuildContext context, WidgetRef ref) {
     if (ref.read(imageGenerationNotifierProvider).isGenerating) {
@@ -378,16 +378,6 @@ class ImageWorkflowLauncher {
     }
     if (ref.read(kritaBridgeNotifierProvider).isBridgeGenerating) {
       AppToast.warning(context, context.l10n.toast_kritaBusy);
-      return true;
-    }
-    final cooldownState = ref.read(generationCooldownProvider);
-    if (cooldownState.isActive) {
-      AppToast.info(
-        context,
-        context.l10n.generation_cooldownRemaining(
-          cooldownState.remainingSeconds,
-        ),
-      );
       return true;
     }
     return false;

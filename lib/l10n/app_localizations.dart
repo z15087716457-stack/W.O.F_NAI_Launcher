@@ -1128,12 +1128,6 @@ abstract class AppLocalizations {
   /// **'Set as default account'**
   String get settings_setAsDefaultSuccess;
 
-  /// No description provided for @generation_cooldownRemaining.
-  ///
-  /// In en, this message translates to:
-  /// **'Wait {seconds}s'**
-  String generation_cooldownRemaining(Object seconds);
-
   /// No description provided for @generation_generating.
   ///
   /// In en, this message translates to:
@@ -6934,12 +6928,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Middle-click a translation block to flip between the original and the translation. However good the AI is, peek at the original now and then to make sure \"cat ears\" didn\'t become something strange.'**
   String get tips_studio_trick_6;
-
-  /// settings_limitGenerationIntervalTitle / settings_setGenerationIntervalJitterTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Limit generation frequency in Settings forces a cooldown between runs, and a little random jitter keeps the rhythm from feeling mechanical. Good for slow late-night sessions — and for anyone whose finger won\'t leave the button.'**
-  String get tips_studio_trick_7;
 
   /// No description provided for @tips_studio_wolf_1.
   ///
@@ -19928,12 +19916,6 @@ abstract class AppLocalizations {
   /// **'Generating'**
   String get explore_busy;
 
-  /// No description provided for @explore_cooldown.
-  ///
-  /// In en, this message translates to:
-  /// **'Cooldown {seconds} s'**
-  String explore_cooldown(Object seconds);
-
   /// No description provided for @explore_insufficient.
   ///
   /// In en, this message translates to:
@@ -22217,12 +22199,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get gen_stop;
-
-  /// No description provided for @gen_cooldown.
-  ///
-  /// In en, this message translates to:
-  /// **'Cooling down {seconds}s'**
-  String gen_cooldown(Object seconds);
 
   /// No description provided for @gen_officialEstimate.
   ///
@@ -25884,18 +25860,6 @@ abstract class AppLocalizations {
   /// **'{on} of {all} on'**
   String set_tileProtectOn(Object on, Object all);
 
-  /// No description provided for @set_tileInterval.
-  ///
-  /// In en, this message translates to:
-  /// **'Interval {s}s ± {p}%'**
-  String set_tileInterval(Object s, Object p);
-
-  /// No description provided for @set_tileIntervalOff.
-  ///
-  /// In en, this message translates to:
-  /// **'No request interval'**
-  String get set_tileIntervalOff;
-
   /// No description provided for @set_recent.
   ///
   /// In en, this message translates to:
@@ -26889,7 +26853,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_gnDesc.
   ///
   /// In en, this message translates to:
-  /// **'Control Anlas spending, request pacing and prompt input helpers.'**
+  /// **'Control Anlas spending and prompt input helpers.'**
   String get set_gnDesc;
 
   /// No description provided for @set_gnCost.
@@ -26951,48 +26915,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Free'**
   String get set_gnFree;
-
-  /// No description provided for @set_gnPace.
-  ///
-  /// In en, this message translates to:
-  /// **'Request pacing'**
-  String get set_gnPace;
-
-  /// No description provided for @set_gnPaceSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Wait between consecutive requests to ease server load.'**
-  String get set_gnPaceSub;
-
-  /// No description provided for @set_gnLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'Limit request interval'**
-  String get set_gnLimit;
-
-  /// No description provided for @set_gnInterval.
-  ///
-  /// In en, this message translates to:
-  /// **'Interval'**
-  String get set_gnInterval;
-
-  /// No description provided for @set_gnJitter.
-  ///
-  /// In en, this message translates to:
-  /// **'Random jitter'**
-  String get set_gnJitter;
-
-  /// No description provided for @set_gnJitterSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Randomly vary the interval'**
-  String get set_gnJitterSub;
-
-  /// No description provided for @set_gnTimeline.
-  ///
-  /// In en, this message translates to:
-  /// **'With these settings, 10 requests are spaced like this'**
-  String get set_gnTimeline;
 
   /// No description provided for @set_gnInput.
   ///
@@ -29841,7 +29763,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_bkScopeProtectSub.
   ///
   /// In en, this message translates to:
-  /// **'Metadata, confirmations, cost warning, pacing'**
+  /// **'Metadata, confirmations and cost warnings'**
   String get set_bkScopeProtectSub;
 
   /// No description provided for @set_bkScopeShortcuts.
@@ -30143,12 +30065,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off'**
   String get set_off;
-
-  /// No description provided for @set_unitSeconds.
-  ///
-  /// In en, this message translates to:
-  /// **'s'**
-  String get set_unitSeconds;
 
   /// No description provided for @set_unsavedAgent.
   ///

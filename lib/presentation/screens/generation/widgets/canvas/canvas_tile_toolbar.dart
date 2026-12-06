@@ -406,9 +406,6 @@ class _IconBtn extends ConsumerWidget {
             ref.watch(generationParamsNotifierProvider.select((p) => p.model)),
           );
         }
-        if (item.icon == 'nai-icon-variations.svg') {
-          return !ref.watch(generationCooldownProvider).isActive;
-        }
         return true;
     }
   }

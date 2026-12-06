@@ -18,7 +18,6 @@ final Map<TipSurface, List<Tip>> _tipCatalog = {
     Tip.trick((l) => l.tips_studio_trick_4),
     Tip.trick((l) => l.tips_studio_trick_5),
     Tip.trick((l) => l.tips_studio_trick_6),
-    Tip.trick((l) => l.tips_studio_trick_7),
     Tip.wolf((l) => l.tips_studio_wolf_1),
     Tip.wolf((l) => l.tips_studio_wolf_2),
     Tip.wolf((l) => l.tips_studio_wolf_3),

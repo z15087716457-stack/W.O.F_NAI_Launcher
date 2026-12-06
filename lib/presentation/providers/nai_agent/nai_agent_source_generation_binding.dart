@@ -212,7 +212,6 @@ class NaiAgentSourceGenerationBinding {
           : 1,
     );
     final auth = ref.read(authNotifierProvider);
-    final cooldown = ref.read(generationCooldownProvider);
     final balance = billing['balance_anlas'] as int?;
     final cost = billing['estimated_anlas'] as int;
     final blocked = !auth.isAuthenticated || auth.accountId == null
@@ -225,8 +224,6 @@ class NaiAgentSourceGenerationBinding {
         ? 'insufficient_balance'
         : isBusy()
         ? 'busy'
-        : cooldown.availableAt?.isAfter(DateTime.now()) == true
-        ? 'cooldown'
         : null;
     return NaiAgentGenerationInput(
       raw: image,

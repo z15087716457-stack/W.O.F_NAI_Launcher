@@ -705,9 +705,6 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     for (final candidateId in prepared.pendingIds) {
       if (_cancelRequested || _pauseRequested) break;
 
-      await _waitCooldownAvailable();
-      if (_cancelRequested || _pauseRequested) break;
-
       final candidate = prepared.run.candidateById(candidateId);
       final round = candidate == null
           ? null
@@ -1045,15 +1042,6 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
           candidate.generation.status ==
               ExploreCandidateGenerationStatus.pending,
     );
-  }
-
-  /// 与 GenerationCooldownNotifier.waitUntilAvailable 同节拍，
-  /// 但每拍检查暂停/取消标志保证响应。
-  Future<void> _waitCooldownAvailable() async {
-    while (ref.read(generationCooldownProvider).isActive) {
-      if (_pauseRequested || _cancelRequested) return;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    }
   }
 }
 

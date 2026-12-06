@@ -428,8 +428,6 @@ class StorageKeys {
       'protection_generation_interval_seconds';
   static const String protectionGenerationIntervalJitterPercent =
       'protection_generation_interval_jitter_percent';
-  static const String protectionLastGenerationStartedAt =
-      'protection_last_generation_started_at';
 
   // 旧版资产保护 key，保留读取兼容。
   static const String assetProtectionMode = 'asset_protection_mode';

@@ -246,12 +246,6 @@
   "settings_avatarUpdated": "Avatar updated",
   "settings_avatarRemoved": "Avatar removed",
   "settings_setAsDefaultSuccess": "Set as default account",
-  "generation_cooldownRemaining": "Wait {seconds}s",
-  "@generation_cooldownRemaining": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "generation_generating": "Generating...",
   "generation_cancelGeneration": "Cancel Generation",
   "generation_stopGeneration": "Stop Generation",
@@ -2160,10 +2154,6 @@
   "tips_studio_trick_6": "Middle-click a translation block to flip between the original and the translation. However good the AI is, peek at the original now and then to make sure \"cat ears\" didn't become something strange.",
   "@tips_studio_trick_6": {
     "description": "promptTranslation_guideMiddleText."
-  },
-  "tips_studio_trick_7": "Limit generation frequency in Settings forces a cooldown between runs, and a little random jitter keeps the rhythm from feeling mechanical. Good for slow late-night sessions — and for anyone whose finger won't leave the button.",
-  "@tips_studio_trick_7": {
-    "description": "settings_limitGenerationIntervalTitle / settings_setGenerationIntervalJitterTitle."
   },
   "tips_studio_wolf_1": "Welcome to the den. I carry the images you make back here and stack them neatly in the gallery. Honestly, I'm far better at tidying than at drawing.",
   "tips_studio_wolf_2": "Wolves see best at night. So if you're still here at 3 a.m., I won't say a word. I'll just keep you company for one more pull.",
@@ -6361,12 +6351,6 @@
   },
   "explore_stopGenerating": "Stop",
   "explore_busy": "Generating",
-  "explore_cooldown": "Cooldown {seconds} s",
-  "@explore_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "explore_insufficient": "Not enough Anlas",
   "explore_count": "{count} images",
   "@explore_count": {
@@ -7098,12 +7082,6 @@
   "gen_paramsOpen": "Show all settings",
   "gen_paramsClose": "Hide settings",
   "gen_stop": "Stop",
-  "gen_cooldown": "Cooling down {seconds}s",
-  "@gen_cooldown": {
-    "placeholders": {
-      "seconds": {}
-    }
-  },
   "gen_officialEstimate": "NovelAI est.",
   "gen_officialEstimateTip": "Estimated using NovelAI pricing. Your provider determines the actual charge.",
   "gen_insufficient": "Not enough Anlas",
@@ -8114,14 +8092,6 @@
       "all": {}
     }
   },
-  "set_tileInterval": "Interval {s}s ± {p}%",
-  "@set_tileInterval": {
-    "placeholders": {
-      "s": {},
-      "p": {}
-    }
-  },
-  "set_tileIntervalOff": "No request interval",
   "set_recent": "Recent changes",
   "set_recentSub": "Auto-saved · undoable",
   "set_recentEmpty": "No changes yet",
@@ -8393,7 +8363,7 @@
     }
   },
   "set_scEmpty": "No matching shortcuts",
-  "set_gnDesc": "Control Anlas spending, request pacing and prompt input helpers.",
+  "set_gnDesc": "Control Anlas spending and prompt input helpers.",
   "set_gnCost": "Anlas safeguard",
   "set_gnCostSub": "Ask before sending a request that costs more than the threshold.",
   "set_gnWarn": "High-cost warning",
@@ -8412,13 +8382,6 @@
   "set_gnWillWarn": "Will warn",
   "set_gnNoWarn": "No warning",
   "set_gnFree": "Free",
-  "set_gnPace": "Request pacing",
-  "set_gnPaceSub": "Wait between consecutive requests to ease server load.",
-  "set_gnLimit": "Limit request interval",
-  "set_gnInterval": "Interval",
-  "set_gnJitter": "Random jitter",
-  "set_gnJitterSub": "Randomly vary the interval",
-  "set_gnTimeline": "With these settings, 10 requests are spaced like this",
   "set_gnInput": "Prompt input",
   "set_gnWheel": "Adjust weight with the wheel",
   "set_gnWheelSub": "Scroll over a tag to change its weight",
@@ -9201,7 +9164,7 @@
   "set_bkScopeInput": "Input & autocomplete",
   "set_bkScopeInputSub": "Wheel weight, related tags, autocomplete",
   "set_bkScopeProtect": "Privacy & generation safeguards",
-  "set_bkScopeProtectSub": "Metadata, confirmations, cost warning, pacing",
+  "set_bkScopeProtectSub": "Metadata, confirmations and cost warnings",
   "set_bkScopeShortcuts": "Shortcuts",
   "set_bkScopeShortcutsSub": "All {n} actions",
   "@set_bkScopeShortcutsSub": {
@@ -9292,7 +9255,6 @@
   "set_listSep": ", ",
   "set_on": "On",
   "set_off": "Off",
-  "set_unitSeconds": "s",
   "set_unsavedAgent": "Unsaved Agent prompt changes",
   "set_accUnread": "Not loaded",
   "set_accBalanceUnread": "Balance not loaded",

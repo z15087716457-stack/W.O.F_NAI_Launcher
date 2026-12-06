@@ -46,10 +46,12 @@ class SettingsPreferencesService {
       StorageKeys.protectionPreventOverwrite,
       StorageKeys.protectionWarnHighAnlasCost,
       StorageKeys.protectionHighAnlasCostThreshold,
-      StorageKeys.protectionLimitGenerationInterval,
-      StorageKeys.protectionGenerationIntervalSeconds,
-      StorageKeys.protectionGenerationIntervalJitterPercent,
     ],
+  };
+  static const _retiredGenerationPacingKeys = {
+    StorageKeys.protectionLimitGenerationInterval,
+    StorageKeys.protectionGenerationIntervalSeconds,
+    StorageKeys.protectionGenerationIntervalJitterPercent,
   };
   static Set<String> get keys => groups.values.expand((items) => items).toSet();
   static bool validValue(String key, Object? value) {
@@ -83,12 +85,6 @@ class SettingsPreferencesService {
     if (key == StorageKeys.protectionHighAnlasCostThreshold) {
       return value is int && value > 0 && value <= 1000000;
     }
-    if (key == StorageKeys.protectionGenerationIntervalSeconds) {
-      return value is int && value >= 1 && value <= 3600;
-    }
-    if (key == StorageKeys.protectionGenerationIntervalJitterPercent) {
-      return value is int && value >= 0 && value <= 50;
-    }
     return value is bool;
   }
 
@@ -116,7 +112,9 @@ class SettingsPreferencesService {
       throw const FormatException('Unsupported preference backup.');
     }
     final values = Map<String, Object?>.from(data['preferences'] as Map);
-    if (values.isEmpty ||
+    final wasEmpty = values.isEmpty;
+    values.removeWhere((key, _) => _retiredGenerationPacingKeys.contains(key));
+    if (wasEmpty ||
         values.entries.any(
           (e) =>
               !(keys.contains(e.key) ||

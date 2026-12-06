@@ -752,9 +752,6 @@ final _generationGenerateViewProvider = Provider.autoDispose
         1,
         AnlasCalculator.maxImagesPerRequest(size.$1, size.$2),
       );
-      final cooldown = ref.watch(
-        generationCooldownProvider.select((c) => c.remainingSeconds),
-      );
       final cost = ref.watch(estimatedCostProvider);
       final isThirdParty = ref.watch(
         naiApiEndpointServiceProvider.select((s) => s.current.isThirdParty),
@@ -782,8 +779,6 @@ final _generationGenerateViewProvider = Provider.autoDispose
           ? GenRunState.generating
           : busy || !isAuthenticated || promptEmpty
           ? GenRunState.blocked
-          : cooldown > 0
-          ? GenRunState.cooldown
           : GenRunState.ready;
       return GenGenerateData(
         state: runState,
@@ -796,7 +791,6 @@ final _generationGenerateViewProvider = Provider.autoDispose
         progress: gen.isGenerating
             ? ((gen.done + gen.progress) / remaining).clamp(0, 1)
             : null,
-        cooldown: cooldown,
         blocked: runState == GenRunState.blocked
             ? busy
                   ? l.kritaBridge_busyGenerating

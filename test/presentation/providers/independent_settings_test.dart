@@ -39,23 +39,12 @@ void main() {
       protectionMode: false,
       warnHighAnlasCost: true,
       stripMetadataForCopyAndDrag: true,
-      limitGenerationInterval: true,
-      generationIntervalSeconds: 15,
-      generationIntervalJitterPercent: 25,
     );
     expect(settings.effectiveStripMetadataForCopyAndDrag, isTrue);
     expect(settings.effectiveConfirmDangerousActions, isTrue);
     expect(settings.effectiveWarnExternalImageSend, isTrue);
     expect(settings.effectivePreventOverwrite, isTrue);
     expect(settings.effectiveWarnHighAnlasCost, isTrue);
-    expect(settings.effectiveGenerationIntervalSeconds, 15);
-    expect(settings.effectiveGenerationIntervalJitterPercent, 25);
-    expect(
-      settings
-          .copyWith(limitGenerationInterval: false)
-          .effectiveGenerationIntervalSeconds,
-      0,
-    );
     expect(
       settings.copyWith(warnHighAnlasCost: false).effectiveWarnHighAnlasCost,
       isFalse,

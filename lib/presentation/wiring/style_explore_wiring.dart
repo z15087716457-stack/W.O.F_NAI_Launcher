@@ -63,7 +63,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
   String _manualRunName = '';
   bool Function()? _manualGuard;
 
-  // 缓存映射结果：打字/调参数/冷却倒计时等高频重建不再反复 O(C) 重建全部 Run 与候选。
+  // 缓存映射结果：打字和调参数等高频重建不再反复 O(C) 重建全部 Run 与候选。
   List<ExploreRun>? _lastRunsInput;
   ExploreRunRunnerState? _lastSummariesRunner;
   ExploreManualCaptureState? _lastSummariesCapture;
@@ -130,7 +130,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
   Future<void> _generate(String? id) async {
     if (_generating) return;
     final backend = ref.read(styleExploreBackendProvider);
-    if (backend.busy || ref.read(generationCooldownProvider).isActive) return;
+    if (backend.busy) return;
     _generating = true;
     _manualRunId = id;
     _manualRunName = exploreAutoRunName(
@@ -378,9 +378,6 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       );
     }
 
-    final cooldown = ref.watch(
-      generationCooldownProvider.select((s) => s.remainingSeconds),
-    );
     final otherBusy =
         ref.watch(localUpscaleTaskProvider.select((s) => s.running)) ||
         ref.watch(
@@ -414,7 +411,6 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         runner: runner,
         capture: capture,
         activeRunId: runId,
-        cooldown: cooldown,
         otherBusy: otherBusy,
       ),
       cardSize: ref.watch(styleExploreCardSizeProvider),
