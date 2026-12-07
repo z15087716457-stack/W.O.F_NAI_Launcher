@@ -1,0 +1,979 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/nai_agent/attachment_manifest.dart';
+import '../../../core/utils/file_explorer_utils.dart';
+import '../../../core/utils/file_name_sanitizer.dart';
+import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/services/nai_agent/agent_workspace_store.dart' as store;
+import '../../prompt_assistant/models/prompt_assistant_models.dart';
+import '../../prompt_assistant/models/prompt_task_definitions.dart';
+import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../../providers/nai_agent/nai_agent_chatgpt_provider.dart';
+import '../../providers/nai_agent/nai_agent_model_provider.dart';
+import '../../providers/nai_agent/nai_agent_workspace_controller.dart';
+import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../providers/nai_agent/nai_text_agent_provider.dart';
+import '../../providers/text_studio/text_studio_provider.dart';
+import '../../router/app_router.dart';
+import '../../ui/agent/agent_contract.dart';
+import '../../ui/agent/agent_glyphs.dart';
+import '../../ui/agent/agent_panel.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_text.dart';
+import '../../ui/settings/settings_dialog_kit.dart';
+import '../../utils/nai_agent_file_link.dart';
+import '../../widgets/common/app_toast.dart';
+import '../../widgets/drop/global_drop_handler.dart';
+import 'agent_history_mapper.dart';
+import 'agent_pending_mapper.dart';
+import 'agent_resources.dart';
+import 'agent_thread_mapper.dart';
+import 'agent_toggle_badge.dart';
+
+/// 文本工坊专属 Agent 转接层：完全隔离于生图 `AgentWiring`，
+/// 只绑定 `textAgentControllerProvider`、`textAgentQuestionsProvider` 与
+/// `textStudioControllerProvider`，并复用纯 UI 组件 [AgentPanel]。
+class TextAgentWiring extends ConsumerStatefulWidget {
+  const TextAgentWiring({super.key, required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<TextAgentWiring> createState() => _TextAgentWiringState();
+}
+
+class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
+    with WidgetsBindingObserver {
+  late final _resources = AgentResources(
+    _resourceChanged,
+    onRulesChanged: _rulesChanged,
+  );
+  late final _mapper = AgentThreadMapper(_resources);
+  var _revision = 0;
+  List<Map<String, dynamic>>? _historyIndexSource;
+  (String, Locale)? _historyIndexContext;
+  List<AgentHistoryEntry> _historyIndex = const [];
+  List<AgentTurn>? _historyTurnsSource;
+  (int, Locale)? _historyTurnsContext;
+  List<AgentHistoryEntry> _historyEntries = const [];
+
+  void _resourceChanged() {
+    if (mounted) setState(() => _revision++);
+  }
+
+  void _rulesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final controller = ref.read(textAgentControllerProvider);
+    unawaited(
+      controller.ready.then((_) async {
+        if (mounted) await controller.loadHistory();
+      }),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final workspace =
+          controller.selected?.workspace ?? controller.selectedWorkspace;
+      if (workspace != null) _resources.refreshRules(workspace);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _resources.dispose();
+    super.dispose();
+  }
+
+  NaiAgentWorkspaceController get controller =>
+      ref.read(textAgentControllerProvider);
+
+  Future<bool> _run(Future<dynamic> Function() action) async {
+    final result = await action();
+    return result is bool ? result : true;
+  }
+
+  void _background(Future<void> Function() action) {
+    unawaited(
+      Future<void>.sync(action).catchError((Object _) {
+        if (mounted) AppToast.error(context, context.l10n.naiAgent_error);
+      }),
+    );
+  }
+
+  Future<bool> _export() async {
+    final runtime = controller.selected;
+    if (runtime == null) return false;
+    final bytes = await controller.exportSession(runtime);
+    if (!mounted) return false;
+    final target = await FilePicker.platform.saveFile(
+      dialogTitle: context.l10n.ag_menuExport,
+      fileName:
+          '${FileNameSanitizer.sanitize(runtime.chat.title, maxLength: 80)}.jsonl',
+      type: FileType.custom,
+      allowedExtensions: const ['jsonl'],
+    );
+    if (target != null) await File(target).writeAsBytes(bytes, flush: true);
+    return true;
+  }
+
+  Future<bool> _slashAction(String name) async {
+    if (name == 'export') return _export();
+    if (name == 'copy') {
+      final runtime = controller.selected;
+      final message = runtime?.messages
+          .where((m) => m['role'] == 'assistant')
+          .lastOrNull;
+      if (message == null) return false;
+      final text = agentMaps(message['content'])
+          .where((p) => p['type'] == 'text')
+          .map((p) => p['text'] as String)
+          .join('');
+      if (text.isEmpty) return false;
+      await Clipboard.setData(ClipboardData(text: text));
+      return true;
+    }
+    return false;
+  }
+
+  void _openSettings({bool models = false, String? anchor}) {
+    context.go(
+      Uri(
+        path: AppRoutes.settings,
+        queryParameters: {
+          'section': models ? 'models' : 'agent',
+          if (anchor != null) 'anchor': anchor,
+        },
+      ).toString(),
+    );
+  }
+
+  void _openLink(String url) {
+    final runtime = controller.selected;
+    final uri = Uri.tryParse(url);
+    if (runtime == null || uri == null) return;
+    _background(() async {
+      if (uri.scheme == 'http' || uri.scheme == 'https') {
+        await launchUrl(uri);
+      } else {
+        final file = await resolveAgentFileLink(
+          runtime.workspace.directory,
+          uri,
+        );
+        if (file != null) await launchUrl(file);
+      }
+    });
+  }
+
+  List<AgentQuickItem> _buildTextQuickItems(BuildContext context) {
+    final l = context.l10n;
+    return [
+      AgentQuickItem(
+        id: 'text-scenario',
+        glyph: 'wand',
+        title: l.textStudio_agentQuickScenarioTitle,
+        hint: l.textStudio_agentQuickScenarioHint,
+        prompt: l.textStudio_agentQuickScenarioPrompt,
+      ),
+      AgentQuickItem(
+        id: 'text-lorebook',
+        glyph: 'book',
+        title: l.textStudio_agentQuickLoreTitle,
+        hint: l.textStudio_agentQuickLoreHint,
+        prompt: l.textStudio_agentQuickLorePrompt,
+      ),
+      AgentQuickItem(
+        id: 'text-notes',
+        glyph: 'pen',
+        title: l.textStudio_agentQuickNotesTitle,
+        hint: l.textStudio_agentQuickNotesHint,
+        prompt: l.textStudio_agentQuickNotesPrompt,
+      ),
+      AgentQuickItem(
+        id: 'text-audit',
+        glyph: 'search',
+        title: l.textStudio_agentQuickAuditTitle,
+        hint: l.textStudio_agentQuickAuditHint,
+        prompt: l.textStudio_agentQuickAuditPrompt,
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ref.watch(textAgentControllerProvider);
+    final r = c.selected;
+    final l = context.l10n;
+    final questions = ref.watch(textAgentQuestionsProvider);
+    ref.listen(textAgentControllerProvider, (_, _) => _revision++);
+    ref.listen(textAgentQuestionsProvider, (_, _) => _revision++);
+
+    final config = ref.watch(promptAssistantConfigProvider);
+    final chatGpt = ref.watch(naiAgentChatGptProvider);
+    final pending = <AgentPending>[
+      if (r != null)
+        for (final q in questions.forChat(r.chat.id)) agentQuestionData(q),
+    ];
+
+    // 若 Text Agent 尚未单独指定默认模型，自动回退展示生图 Agent 当前所选模型（切换时仍只写回 text-agent-data）
+    var selectedProviderId = c.settings.providerId;
+    var selectedModelId = c.settings.modelId;
+    if (selectedProviderId.isEmpty || selectedModelId.isEmpty) {
+      final imageSettings = ref.watch(naiAgentUiPreferencesProvider).settings;
+      if (imageSettings.providerId.isNotEmpty &&
+          imageSettings.modelId.isNotEmpty) {
+        selectedProviderId = imageSettings.providerId;
+        selectedModelId = imageSettings.modelId;
+      }
+    }
+    final provider = config.providers
+        .where((p) => p.enabled && p.id == selectedProviderId)
+        .firstOrNull;
+    final model = config.models
+        .where(
+          (m) =>
+              m.providerId == provider?.id &&
+              m.name == selectedModelId &&
+              !m.isPlaceholder &&
+              m.supportsTools != false,
+        )
+        .firstOrNull;
+    final chatGptModel = selectedProviderId == chatGptAgentProviderId
+        ? chatGpt.models.where((m) => m.id == selectedModelId).firstOrNull
+        : null;
+    final efforts =
+        chatGptModel?.efforts ??
+        (provider == null || model == null
+            ? <String>[]
+            : naiAgentReasoningEfforts(provider, model));
+    final localCommand = NaiAgentWorkspaceController.isBuiltinSlashCommand(
+      r?.composer.text ?? '',
+    );
+    final blocked = model == null && chatGptModel == null && !localCommand
+        ? AgentSendBlock.noModel
+        : r?.starting == true
+        ? AgentSendBlock.starting
+        : null;
+
+    final mapping = r == null
+        ? null
+        : _mapper.map(r, waitingUser: pending.isNotEmpty);
+
+    AgentChatInfo chatInfo(store.AgentChat chat) {
+      final runtime = c.heldRuntimes
+          .where((rt) => rt.chat.id == chat.id)
+          .firstOrNull;
+      final waiting = questions.forChat(chat.id).isNotEmpty;
+      return AgentChatInfo(
+        externalClient: chat.externalClient,
+        id: chat.id,
+        title: chat.title.trim().isEmpty ? c.initialChatName : chat.title,
+        createdAt: chat.createdAt.toLocal(),
+        lastActivityAt: chat.lastActivityAt?.toLocal(),
+        canExport: !chat.isDraft && chat.sessionFile != null,
+        state: waiting
+            ? AgentChatState.waitingUser
+            : runtime != null && (runtime.running || runtime.starting)
+            ? AgentChatState.running
+            : AgentChatState.idle,
+      );
+    }
+
+    final workspace = c.selectedWorkspace;
+    final tokenStats = agentMap(r?.stats['tokens']);
+    final locale = Localizations.localeOf(context);
+    final indexSource = r?.historyIndex;
+    final indexContext = (r?.chat.id ?? '', locale);
+    if (!identical(indexSource, _historyIndexSource) ||
+        indexContext != _historyIndexContext) {
+      _historyIndexSource = indexSource;
+      _historyIndexContext = indexContext;
+      _historyIndex = indexSource == null
+          ? const []
+          : agentHistoryIndexEntries(indexContext.$1, indexSource);
+    }
+    final turns = mapping?.turns ?? const <AgentTurn>[];
+    final historyTurnsContext = (r?.displayHistoryUserOffset ?? 0, locale);
+    if (!identical(turns, _historyTurnsSource) ||
+        historyTurnsContext != _historyTurnsContext) {
+      _historyTurnsSource = turns;
+      _historyTurnsContext = historyTurnsContext;
+      _historyEntries = agentHistoryEntries(
+        turns,
+        userOffset: historyTurnsContext.$1,
+      );
+    }
+
+    final templates = r?.commands ?? const <Map<String, dynamic>>[];
+    final textSkillDesc = l.textStudio_agentSkillDesc;
+    final badge = ref.watch(textAgentToggleBadgeProvider);
+
+    final now = DateTime.now();
+    final greetTitle = now.hour < 12
+        ? l.textStudio_agentGreetMorning
+        : now.hour < 18
+        ? l.textStudio_agentGreetAfternoon
+        : l.textStudio_agentGreetEvening;
+
+    final data = AgentViewData(
+      now: now,
+      welcomeTitle: greetTitle,
+      welcomeSubtitle: l.textStudio_agentGreetHint,
+      workspace: AgentWorkspaceInfo(
+        id: workspace?.id ?? '',
+        name: workspace?.name ?? c.initialWorkspaceName,
+      ),
+      chat: r == null
+          ? AgentChatInfo(
+              id: '',
+              title: c.initialChatName,
+              createdAt: DateTime.now(),
+            )
+          : chatInfo(r.chat),
+      workspaces: [
+        for (final w in c.workspaces)
+          AgentWorkspaceInfo(id: w.id, name: w.name),
+      ],
+      chats: c.chats.map(chatInfo).toList(),
+      localAction: AgentLocalAction.values
+          .where((a) => a.name == r?.localAction)
+          .firstOrNull,
+      localActionRevision: r?.localActionRevision ?? 0,
+      composer: AgentComposerData(
+        suggestion: r?.composer.text.isEmpty == true ? r?.suggestion : null,
+        text: r?.composer.text ?? '',
+        attachments: const [],
+        queue: [
+          if (r != null)
+            for (final q in r.composer.pending)
+              AgentQueued(
+                id: q['queueId'] as String,
+                text: q['text'] as String? ?? '',
+                kind: q['recovered'] == true
+                    ? AgentQueueKind.recovered
+                    : q['behavior'] == 'steer'
+                    ? AgentQueueKind.steer
+                    : AgentQueueKind.queued,
+              ),
+        ],
+        pending: pending,
+        blocked: blocked,
+        canSend:
+            blocked == null &&
+            r != null &&
+            !r.compacting &&
+            r.composer.text.trim().isNotEmpty,
+        importing: 0,
+        canAttachCanvas: false,
+        enterSends: c.settings.enterToSend,
+      ),
+      thread: turns,
+      history: _historyEntries,
+      historyIndex: _historyIndex,
+      historyVersion: r?.historyVersion,
+      loadingHistoryIndex: r?.loadingHistoryIndex ?? false,
+      detachedHistory: r?.detachedHistory ?? false,
+      hasEarlierHistory: r?.displayHistoryCursor != null,
+      loadingEarlierHistory: r?.loadingEarlierHistory ?? false,
+      shelf: mapping?.shelf ?? const AgentShelfData(),
+      memory: AgentMemoryData(
+        globalInstructions: c.settings.globalInstructions,
+        chatPrefix: r?.chat.systemPromptPrefix ?? '',
+        projectRules: r == null ? '' : _resources.rules(r.workspace),
+        activeSkills: const ['nai-text-studio'],
+      ),
+      usage: AgentUsageData(
+        tokens: agentInt(r?.context['tokens']),
+        window: r?.context['windowKnown'] == false
+            ? null
+            : agentInt(r?.context['contextWindow']),
+        input: agentInt(tokenStats['input']),
+        output: agentInt(tokenStats['output']),
+        cacheRead: agentInt(tokenStats['cacheRead']),
+        cacheWrite: agentInt(tokenStats['cacheWrite']),
+        total: agentInt(tokenStats['total']),
+        userMessages: agentInt(r?.stats['userMessages']),
+        assistantMessages: agentInt(r?.stats['assistantMessages']),
+        toolCalls: agentInt(r?.stats['toolCalls']),
+        cacheWarming: AgentCacheWarmingData.fromJson(r?.cacheWarming ?? {}),
+      ),
+      models: [
+        for (final p in config.providers.where((p) => p.enabled))
+          for (final m in config.models.where(
+            (m) =>
+                m.providerId == p.id &&
+                !m.isPlaceholder &&
+                m.supportsTools != false,
+          ))
+            AgentModelOption(
+              providerId: p.id,
+              modelId: m.name,
+              label: m.displayName.isEmpty ? m.name : m.displayName,
+              provider: p.name,
+              selected: selectedProviderId == p.id && selectedModelId == m.name,
+              logoAsset: providerUsesMark(p) ? null : p.preset?.logoAsset,
+              mark: providerUsesMark(p)
+                  ? p.name.characters.take(2).toString().toUpperCase()
+                  : null,
+            ),
+        for (final m in chatGpt.models)
+          AgentModelOption(
+            providerId: chatGptAgentProviderId,
+            modelId: m.id,
+            label: m.name,
+            provider: chatGptAgentProviderName,
+            selected: m == chatGptModel,
+            logoAsset: 'openai',
+            chatGptUsageUrl: chatGptAgentUsageUrl,
+          ),
+      ],
+      thinking: AgentThinkingData(
+        options: [for (final e in efforts) (e, reasoningEffortLabel(l, e))],
+        selected: efforts.contains(c.settings.reasoningEffort)
+            ? c.settings.reasoningEffort
+            : model?.reasoningEffort,
+        followsModel: !efforts.contains(c.settings.reasoningEffort),
+      ),
+      permission:
+          AgentPermissionMode.values
+              .where((m) => m.name == c.settings.permissionMode)
+              .firstOrNull ??
+          AgentPermissionMode.auto,
+      bypassWarned: c.settings.bypassWarned,
+      mentions: const [],
+      skills: [
+        AgentSkillOption(name: 'nai-text-studio', description: textSkillDesc),
+      ],
+      slashCommands: [
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.skill,
+          name: 'nai-text-studio',
+          description: textSkillDesc,
+        ),
+        for (final t in templates)
+          AgentSlashCommand(
+            kind: AgentSlashCommandKind.template,
+            name: t['name'] as String,
+            description: t['description'] as String,
+            argumentHint: t['argumentHint'] as String?,
+            source: t['source'] as String?,
+          ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'new',
+          description: l.ag_commandNew,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'compact',
+          description: l.ag_commandCompact,
+          argumentHint: l.ag_commandCompactArgs,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'model',
+          description: l.ag_commandModel,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'thinking',
+          description: l.ag_commandThinking,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'history',
+          description: l.ag_commandHistory,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'rename',
+          description: l.ag_commandRename,
+          argumentHint: l.ag_commandRenameArgs,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'copy',
+          description: l.ag_commandCopy,
+        ),
+        AgentSlashCommand(
+          kind: AgentSlashCommandKind.builtin,
+          name: 'export',
+          description: l.ag_commandExport,
+        ),
+      ],
+      status: r?.compacting == true
+          ? AgentRunStatus.compacting
+          : r?.starting == true
+          ? AgentRunStatus.starting
+          : pending.isNotEmpty
+          ? AgentRunStatus.waitingUser
+          : r?.waitingForSlot == true
+          ? AgentRunStatus.waitingSlot
+          : r?.running == true
+          ? AgentRunStatus.working
+          : AgentRunStatus.idle,
+      retrying: r?.retrying ?? false,
+      runLimit: r?.runLimitHit,
+      error: r?.runLimitHit != null
+          ? null
+          : r?.error ??
+                (r?.composer.interrupted == true
+                    ? l.naiAgent_interrupted
+                    : null),
+      notices: [
+        if (r != null) ...[
+          ...r.extensionNotices,
+          ...r.extensionStatus.values,
+          ...r.extensionWidgets.values.expand((v) => v),
+        ],
+      ],
+      initError: c.initializationError,
+      loading: r == null && !c.initialized,
+      revision: _revision + (r?.uiRevision ?? 0),
+      quick: _buildTextQuickItems(context),
+    );
+
+    final actions = AgentActions(
+      onClose: widget.onClose,
+      onNewChat: () => _run(c.createChat),
+      onSelectChat: (id) => _run(() => c.selectChat(id)),
+      onRenameChat: (id, title) => _run(() => c.renameChat(id, title)),
+      onDeleteChat: (id) async {
+        try {
+          return 'chat:${await c.deleteChat(id)}';
+        } catch (_) {
+          return null;
+        }
+      },
+      onDeleteWorkspace: (id) async {
+        try {
+          return 'workspace:${await c.deleteWorkspace(id)}';
+        } catch (_) {
+          return null;
+        }
+      },
+      onUndoDelete: (token) async {
+        final separator = token.indexOf(':');
+        if (separator <= 0 || separator == token.length - 1) return false;
+        final id = token.substring(separator + 1);
+        try {
+          switch (token.substring(0, separator)) {
+            case 'chat':
+              await c.undoDeleteChat(id);
+            case 'workspace':
+              await c.undoDeleteWorkspace(id);
+            default:
+              return false;
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      onSearchChats: (query) async {
+        try {
+          return [
+            for (final hit in await c.searchChats(query))
+              AgentChatHit(
+                chatId: hit.chatId,
+                title: hit.title.trim().isNotEmpty
+                    ? hit.title
+                    : c.chats
+                              .where((chat) => chat.id == hit.chatId)
+                              .map(chatInfo)
+                              .firstOrNull
+                              ?.title ??
+                          c.initialChatName,
+                snippet: hit.snippet,
+              ),
+          ];
+        } catch (_) {
+          return const <AgentChatHit>[];
+        }
+      },
+      onSelectWorkspace: (id) => _run(() => c.selectWorkspace(id)),
+      onCreateWorkspace: (name) => _run(() => c.createWorkspace(name)),
+      onRenameWorkspace: (id, name) => _run(() => c.renameWorkspace(id, name)),
+      onOpenWorkspaceFolder: () {
+        if (r != null) {
+          _background(
+            () => FileExplorerUtils.openDirectory(r.workspace.directory.path),
+          );
+        }
+      },
+      onCompact: () => _run(() => c.compact()),
+      onLoadEarlierHistory: r == null
+          ? null
+          : () => _run(() => c.loadEarlierHistory(r)),
+      onLoadHistoryIndex: r == null
+          ? null
+          : () => _run(() => c.loadHistoryIndex(r)),
+      onOpenHistoryEntry: r == null
+          ? null
+          : (entryId) => c.openHistoryEntry(r, entryId),
+      onHistoryFollowChanged: r == null
+          ? null
+          : (following) => c.setHistoryFollowing(r, following),
+      onExport: _export,
+      onOpenSettings: _openSettings,
+      onOpenSettingAt: (section, anchor) => context.go(
+        Uri(
+          path: AppRoutes.settings,
+          queryParameters: {'section': section, 'anchor': anchor},
+        ).toString(),
+      ),
+      onSelectSlashCommand: (command) async {
+        if (command.executesOnSelect) {
+          return _run(
+            () => c.sendSlashCommand(
+              '/${command.name}',
+              clearComposer: true,
+              onAction: _slashAction,
+            ),
+          );
+        }
+        return _run(() => c.saveComposer(command.insertion));
+      },
+      onAcceptSuggestion: () => _run(c.acceptSuggestion),
+      onComposerChanged: (text) =>
+          _background(() => c.updateComposerDraft(text)),
+      onSend: ({required steer}) async {
+        if (!data.composer.canSend) return false;
+        final text = c.selected?.composer.text ?? '';
+        if (NaiAgentWorkspaceController.isBuiltinSlashCommand(text)) {
+          return await c.sendSlashCommand(text, onAction: _slashAction) ??
+              false;
+        }
+        return _run(() => c.send(steer: steer));
+      },
+      onContinue: () async {
+        try {
+          return await c.sendText(context.l10n.ag_continueMessage);
+        } catch (_) {
+          return false;
+        }
+      },
+      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
+      onStop: () => _run(c.stop),
+      onPickImages: () async => false,
+      onAttachCanvas: () async => false,
+      onAttachImage: (_) async => false,
+      onImageAction: (_, _) async => false,
+      onPaste: () async {
+        final clip = await Clipboard.getData(Clipboard.kTextPlain);
+        return clip?.text;
+      },
+      onRemoveAttachment: (id) => _run(() => c.removeAttachment(id)),
+      onEditQueued: (id, text) => _run(() => c.editQueue(id, text: text)),
+      onSteerQueued: (id) => _run(() => c.editQueue(id, steer: true)),
+      onWithdrawQueued: (id) => _run(() => c.editQueue(id, remove: true)),
+      onRestoreQueued: (id) => _run(() => c.restorePending(id)),
+      onResendFrom: (entryId, text, _) async {
+        if (r == null ||
+            !identical(c.selected, r) ||
+            r.running ||
+            r.starting ||
+            r.pendingSends > 0) {
+          return false;
+        }
+        return _run(
+          () => c.resendFrom(
+            entryId,
+            text,
+            keepImagePartIndexes: const [],
+          ),
+        );
+      },
+      onRegenerate: () async {
+        final user = mapping?.turns.lastOrNull?.user;
+        final id = user?.entryId;
+        if (id == null ||
+            r == null ||
+            !identical(c.selected, r) ||
+            r.running ||
+            r.starting ||
+            r.pendingSends > 0) {
+          return false;
+        }
+        final message = r.userMessageForEntry(id);
+        if (message == null) return false;
+        return _run(
+          () => c.resendFrom(
+            id,
+            stripAgentAttachmentManifest(agentMessageText(message)),
+            keepImagePartIndexes: const [],
+          ),
+        );
+      },
+      onAnswer: questions.answer,
+      onCancelAsk: questions.cancel,
+      onApprove: (id, option) {
+        final q = r == null
+            ? null
+            : questions.forChat(r.chat.id).where((q) => q.id == id).firstOrNull;
+        if (q != null && q.questions.isNotEmpty) {
+          questions.answer(id, {q.questions.first.id: option});
+        }
+      },
+      onCancelApproval: questions.cancel,
+      onDecideGate: (_, {required confirm}) {},
+      onUndoDiff: (_) async => false,
+      onUndoDiffs: (_) async => false,
+      onRevealImage: (_) {},
+      onOpenFile: (id) {
+        final path = mapping?.files[id];
+        if (path != null) _openLink(path);
+      },
+      onOpenLink: _openLink,
+      onSelectModel: (providerId, modelId) => _run(
+        () => c.updateSettings({'providerId': providerId, 'modelId': modelId}),
+      ),
+      onOpenModelSettings: () => _openSettings(models: true),
+      onThinking: (effort) => _run(
+        () => c.setReasoningEffort(
+          effort,
+          providerId: c.settings.providerId,
+          modelId: c.settings.modelId,
+        ),
+      ),
+      onPermission: (mode) =>
+          _run(() => c.updateSettings({'permissionMode': mode.name})),
+      onSilenceBypass: () async {
+        try {
+          await c.updateSettings({'bypassWarned': true});
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      onRefreshUsage: () async {
+        if (r != null) await c.refreshUsage(r);
+      },
+      onDismissNotices: () {
+        if (r != null) c.dismissExtensionNotices(r);
+      },
+      onRetryInit: () => _background(() async {
+        c.initializationError = null;
+        try {
+          await c.initialize();
+        } catch (error) {
+          c.initializationFailed(error);
+        }
+      }),
+      onEditMemory: (target) {
+        if (target != AgentMemoryTarget.chatPrefix) {
+          _openSettings();
+          return;
+        }
+        final edited = r?.chat;
+        if (edited == null) return;
+        _background(() async {
+          final text = await showSettingsDialog<String>(
+            context,
+            (_) => SettingsTextDialog(
+              title: l.ag_memoryChatPrefix,
+              subtitle: l.ag_memoryChatPrefixHint,
+              initial: edited.systemPromptPrefix,
+              maxLines: 12,
+            ),
+          );
+          if (text != null) await c.setChatPromptPrefix(edited, text);
+        });
+      },
+    );
+
+    return MetaData(
+      metaData: GlobalDropHandler.excludedRegion,
+      behavior: HitTestBehavior.opaque,
+      child: AgentPanel(
+        key: ValueKey('text-agent-${data.workspace.id}'),
+        data: data,
+        actions: actions,
+        slots: AgentSlots(
+          headerMark: AgentStatusMark(badge: badge),
+          draftCard: const _TextAgentStoryCard(),
+        ),
+      ),
+    );
+  }
+}
+
+/// 文本 Agent 实时小水滴徽标状态（复用与生图 Agent 相同的优先级与完成动画状态机）。
+final textAgentToggleBadgeProvider = Provider<AgentToggleBadge>((ref) {
+  final ledger = AgentToggleBadgeLedger();
+  Timer? completionTimer;
+  var observed = false;
+  late AgentToggleBadge Function() sample;
+
+  void cancelCompletion() {
+    completionTimer?.cancel();
+    completionTimer = null;
+  }
+
+  bool isResult(AgentToggleBadge badge) => const {
+    AgentToggleBadge.runLimit,
+    AgentToggleBadge.error,
+    AgentToggleBadge.done,
+  }.contains(badge);
+
+  void syncCompletion(AgentToggleBadge badge) {
+    if (!observed || !ledger.expanded || !isResult(badge)) {
+      cancelCompletion();
+      return;
+    }
+    completionTimer ??= Timer(const Duration(seconds: 2), () {
+      completionTimer = null;
+      ledger.clearDone();
+      ref.state = sample();
+    });
+  }
+
+  sample = () {
+    final controller = ref.read(textAgentControllerProvider);
+    final questions = ref.read(textAgentQuestionsProvider);
+    final expanded = ref.read(textAgentDockExpandedProvider);
+    final chats = {
+      for (final chat in controller.chats) chat.id,
+      for (final runtime in controller.heldRuntimes) runtime.chat.id,
+    };
+    final running = <String, AgentToggleBadge>{};
+    final results = <String, AgentToggleBadge>{};
+    for (final runtime in controller.heldRuntimes) {
+      final id = runtime.chat.id;
+      final active = agentRuntimeBadge(runtime);
+      if (active != AgentToggleBadge.none) {
+        running[id] = active;
+      } else if (runtime.runLimitHit != null) {
+        results[id] = AgentToggleBadge.runLimit;
+      } else if (runtime.error != null || runtime.composer.interrupted) {
+        results[id] = AgentToggleBadge.error;
+      }
+    }
+    final waiting = <String, AgentToggleBadge>{};
+    for (final id in chats) {
+      final pending = questions.forChat(id);
+      if (pending.any((q) => q.kind != 'tool_approval')) {
+        waiting[id] = AgentToggleBadge.question;
+      } else if (pending.isNotEmpty) {
+        waiting[id] = AgentToggleBadge.approval;
+      }
+    }
+    final badge = ledger.update(
+      expanded: expanded,
+      chats: chats,
+      running: running,
+      waiting: waiting,
+      results: results,
+    );
+    syncCompletion(badge);
+    return badge;
+  };
+
+  void publish() {
+    final next = sample();
+    if (ref.state != next) ref.state = next;
+  }
+
+  ref.listen(textAgentControllerProvider, (_, _) => publish());
+  ref.listen(textAgentQuestionsProvider, (_, _) => publish());
+  ref.listen(textAgentDockExpandedProvider, (_, _) => publish());
+  ref.onDispose(cancelCompletion);
+
+  final initial = sample();
+  observed = true;
+  syncCompletion(initial);
+  return initial;
+});
+
+/// 文本 Agent 欢迎页顶部「当前故事」概览卡（替代生图草稿卡）。
+class _TextAgentStoryCard extends ConsumerWidget {
+  const _TextAgentStoryCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.ui;
+    final l = context.l10n;
+    final state = ref.watch(textStudioControllerProvider);
+    final story = state.activeStory;
+    if (story == null) return const SizedBox.shrink();
+
+    final isAdv = story.mode == TextStoryMode.adventure;
+    final loreCount = state.lorebooks
+        .where((e) => e.storyId == null || e.storyId == story.id)
+        .length;
+
+    return Container(
+      key: const Key('text-agent-story-card'),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.control,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: c.border),
+                ),
+                child: Text(
+                  isAdv ? l.textStudio_modeAdventure : l.textStudio_modeStory,
+                  style: UiText.mono(
+                    10,
+                    color: c.muted,
+                    weight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  l.textStudio_agentStoryCardEyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            story.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
+          ),
+          Text(
+            '${l.textStudio_blocksChars(story.blocks.length, story.totalCharacters)} · ${l.textStudio_tabLorebook} $loreCount',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.mono(11, color: c.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}

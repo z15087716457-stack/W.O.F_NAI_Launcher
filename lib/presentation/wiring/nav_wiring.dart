@@ -22,6 +22,7 @@ import '../providers/nav_activity_provider.dart';
 import '../providers/settings_navigation_provider.dart';
 import '../providers/shortcuts_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/update_provider.dart';
 import '../router/app_branch.dart';
 import '../ui/nav/nav_contract.dart';
@@ -372,9 +373,27 @@ class _NavWiringState extends ConsumerState<NavWiring> {
     );
     final generation = ref.read(imageGenerationNotifierProvider);
     final commands = ref.read(navCommandsProvider);
+    final workspaceMode = ref.watch(studioWorkspaceModeProvider);
+    final textSubPage = ref.watch(textStudioSubPageProvider);
+    final generatingText = ref.exists(textStudioControllerProvider)
+        ? ref.watch(
+            textStudioControllerProvider.select((s) => s.generating),
+          )
+        : false;
     return NavShell(
       data: NavViewData(
         current: navPageForBranch(branch),
+        workspace: NavWorkspaceData(
+          mode: workspaceMode == StudioWorkspaceMode.text
+              ? NavWorkspaceMode.text
+              : NavWorkspaceMode.image,
+          textPage: switch (textSubPage) {
+            TextStudioSubPage.stories => NavTextPage.stories,
+            TextStudioSubPage.lorebook => NavTextPage.lorebook,
+            TextStudioSubPage.presets => NavTextPage.presets,
+          },
+          generatingText: generatingText,
+        ),
         shortcuts: navShortcutKeycaps(config),
         showShortcutsInTips: config?.showShortcutInTooltip ?? true,
         hidden: Set.unmodifiable(
@@ -409,8 +428,34 @@ class _NavWiringState extends ConsumerState<NavWiring> {
       actions: NavActions(
         onOpenPage: (page) {
           final branch = navBranchForPage(page);
+          if (page != NavPage.settings) {
+            ref.read(studioWorkspaceModeProvider.notifier).state =
+                StudioWorkspaceMode.image;
+          }
           activityController.setCurrentBranch(branch);
           widget.navigationShell.goBranch(branch.index);
+        },
+        onSwitchWorkspace: (mode) {
+          final next = mode == NavWorkspaceMode.text
+              ? StudioWorkspaceMode.text
+              : StudioWorkspaceMode.image;
+          ref.read(studioWorkspaceModeProvider.notifier).state = next;
+          if (next == StudioWorkspaceMode.text &&
+              widget.navigationShell.currentIndex == AppBranch.settings.index) {
+            widget.navigationShell.goBranch(AppBranch.generation.index);
+          }
+        },
+        onOpenTextPage: (page) {
+          ref.read(studioWorkspaceModeProvider.notifier).state =
+              StudioWorkspaceMode.text;
+          ref.read(textStudioSubPageProvider.notifier).state = switch (page) {
+            NavTextPage.stories => TextStudioSubPage.stories,
+            NavTextPage.lorebook => TextStudioSubPage.lorebook,
+            NavTextPage.presets => TextStudioSubPage.presets,
+          };
+          if (widget.navigationShell.currentIndex == AppBranch.settings.index) {
+            widget.navigationShell.goBranch(AppBranch.generation.index);
+          }
         },
         onPinnedChanged: (value) =>
             unawaited(layoutController.setMainNavRailExpanded(value)),

@@ -1,0 +1,3972 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../widgets/navigation/window_chrome_layout.dart';
+import '../kit/ui_colors.dart';
+import '../kit/ui_controls.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_text.dart';
+import 'text_studio_contract.dart';
+
+/// 左侧：本地故事库侧栏（262px，与原型对齐）。
+class TextStudioStorySidebar extends StatefulWidget {
+  const TextStudioStorySidebar({
+    super.key,
+    required this.data,
+    required this.actions,
+    required this.onOpenNewStory,
+  });
+
+  final TextStudioViewData data;
+  final TextStudioActions actions;
+  final VoidCallback onOpenNewStory;
+
+  @override
+  State<TextStudioStorySidebar> createState() => _TextStudioStorySidebarState();
+}
+
+enum _StoryFilter { all, adventure, story }
+
+class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  _StoryFilter _filter = _StoryFilter.all;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final q = _searchController.text.trim().toLowerCase();
+    final filtered = widget.data.stories.where((s) {
+      if (_filter == _StoryFilter.adventure &&
+          s.mode != TextStoryMode.adventure) {
+        return false;
+      }
+      if (_filter == _StoryFilter.story && s.mode != TextStoryMode.story) {
+        return false;
+      }
+      if (q.isNotEmpty &&
+          !s.title.toLowerCase().contains(q) &&
+          !s.excerpt.toLowerCase().contains(q) &&
+          !s.tags.toLowerCase().contains(q)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    return Container(
+      key: const Key('text-studio-story-sidebar'),
+      width: 262,
+      decoration: BoxDecoration(
+        color: c.panel,
+        border: Border(right: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        children: [
+          // 44px 顶栏（与中栏对齐同一条 1px 细线）
+          WindowHeaderDragSurface(
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    l.textStudio_localStories,
+                    style: UiText.sans(
+                      13,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '${widget.data.stories.length}',
+                      style: UiText.mono(11, color: c.muted),
+                    ),
+                  ),
+                  const Spacer(),
+                  _IconGhostButton(
+                    key: const Key('text-studio-import-story'),
+                    icon: Icons.file_download_outlined,
+                    tooltip: l.textStudio_importStory,
+                    onTap: widget.actions.onImportStory,
+                  ),
+                  const SizedBox(width: 4),
+                  _OutlinedMiniButton(
+                    key: const Key('text-studio-new-story'),
+                    icon: Icons.add,
+                    label: l.textStudio_newStory,
+                    onTap: widget.onOpenNewStory,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 搜索 + 类型筛选
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.border)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListenableBuilder(
+                  listenable: _searchFocus,
+                  builder: (context, _) {
+                    final focused = _searchFocus.hasFocus;
+                    return Container(
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      decoration: BoxDecoration(
+                        color: focused ? c.bg : c.control,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: focused ? c.accent : Colors.transparent,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.search, size: 14, color: c.faint),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              focusNode: _searchFocus,
+                              onChanged: (_) => setState(() {}),
+                              style: UiText.sans(12, color: c.ink),
+                              decoration: uiBareDecoration(
+                                hintText: l.textStudio_searchStories,
+                                hintStyle: UiText.sans(12, color: c.faint),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  spacing: 4,
+                  children: [
+                    _FilterChipPill(
+                      label: l.textStudio_filterAll,
+                      selected: _filter == _StoryFilter.all,
+                      onTap: () => setState(() => _filter = _StoryFilter.all),
+                    ),
+                    _FilterChipPill(
+                      label: l.textStudio_modeAdventure,
+                      selected: _filter == _StoryFilter.adventure,
+                      onTap: () =>
+                          setState(() => _filter = _StoryFilter.adventure),
+                    ),
+                    _FilterChipPill(
+                      label: l.textStudio_modeStory,
+                      selected: _filter == _StoryFilter.story,
+                      onTap: () => setState(() => _filter = _StoryFilter.story),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // 故事列表
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        l.textStudio_emptyStories,
+                        textAlign: TextAlign.center,
+                        style: UiText.sans(12, color: c.faint),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(8),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, index) {
+                      final story = filtered[index];
+                      final active = story.id == widget.data.activeStory?.id;
+                      final isAdv = story.mode == TextStoryMode.adventure;
+                      return _StoryListItem(
+                        story: story,
+                        active: active,
+                        isAdventure: isAdv,
+                        onTap: () => widget.actions.onSelectStory(story.id),
+                        onDelete: () => widget.actions.onDeleteStory(story.id),
+                      );
+                    },
+                  ),
+          ),
+
+          // 底部归档状态 + 导出
+          Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.border)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: c.faint,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  l.textStudio_localArchive,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+                const Spacer(),
+                _HoverUnderlineTextButton(
+                  label: l.textStudio_exportStory,
+                  onTap: widget.data.activeStory == null
+                      ? null
+                      : widget.actions.onExportStory,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoryListItem extends StatefulWidget {
+  const _StoryListItem({
+    required this.story,
+    required this.active,
+    required this.isAdventure,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final TextStory story;
+  final bool active;
+  final bool isAdventure;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  State<_StoryListItem> createState() => _StoryListItemState();
+}
+
+class _StoryListItemState extends State<_StoryListItem> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final s = widget.story;
+    final accentBar = c.ink.withValues(alpha: .72);
+    final metaLeft = widget.isAdventure
+        ? '${TextModels.displayName(s.modelId)} · ${l.textStudio_turnsShort(s.turnCount)}'
+        : '${TextModels.displayName(s.modelId)} · ${s.genre.isNotEmpty ? s.genre.split(RegExp(r'[,，]')).first.trim() : l.textStudio_badgeStory}';
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(11, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: widget.active
+                    ? c.raised
+                    : (_hover
+                          ? c.hover.withValues(alpha: .5)
+                          : Colors.transparent),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: widget.active ? c.border : Colors.transparent,
+                ),
+                boxShadow: widget.active
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .32 : .06,
+                          ),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            12.5,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (_hover)
+                        Tooltip(
+                          message: l.textStudio_deleteStory,
+                          child: InkWell(
+                            onTap: widget.onDelete,
+                            borderRadius: BorderRadius.circular(4),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.delete_outline,
+                                size: 13.5,
+                                color: c.muted,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Text(
+                            widget.isAdventure
+                                ? l.textStudio_badgeAdventure
+                                : l.textStudio_badgeStory,
+                            style: UiText.sans(
+                              10,
+                              weight: FontWeight.w500,
+                              color: c.muted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (s.excerpt.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      s.excerpt,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(11.5, color: c.muted, height: 1.45),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          metaLeft,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.mono(10.5, color: c.faint),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatRelativeTime(s.updatedAt),
+                        style: UiText.mono(10.5, color: c.faint),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (widget.active)
+              Positioned(
+                left: 0,
+                top: 10,
+                bottom: 10,
+                width: 2.5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: accentBar,
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 正文段落节点：支持来源着色、冒险 Do/Say 引用行、世界书关键词高亮、原地编辑、分支切换与场景插图。
+class TextStudioStoryBlockCard extends StatefulWidget {
+  const TextStudioStoryBlockCard({
+    super.key,
+    required this.block,
+    required this.isAdventure,
+    required this.isLast,
+    required this.isStreamingThis,
+    required this.prefs,
+    required this.activeLorebooks,
+    required this.onCycleBranch,
+    required this.onEditBlock,
+    required this.onRewindHere,
+    required this.onAttachImage,
+    required this.onToggleIllusCollapsed,
+    required this.onRemoveIllus,
+    required this.onSendToImage,
+    required this.onTapLoreKeyword,
+  });
+
+  final TextStoryBlock block;
+  final bool isAdventure;
+  final bool isLast;
+  final bool isStreamingThis;
+  final TextReadingPrefs prefs;
+  final List<TextLorebookEntry> activeLorebooks;
+  final ValueChanged<int> onCycleBranch;
+  final ValueChanged<String> onEditBlock;
+  final VoidCallback onRewindHere;
+  final VoidCallback onAttachImage;
+  final VoidCallback onToggleIllusCollapsed;
+  final VoidCallback onRemoveIllus;
+  final VoidCallback onSendToImage;
+  final ValueChanged<TextLorebookEntry> onTapLoreKeyword;
+
+  @override
+  State<TextStudioStoryBlockCard> createState() =>
+      _TextStudioStoryBlockCardState();
+}
+
+class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
+  var _hover = false;
+  var _editing = false;
+  late TextEditingController _editController;
+
+  @override
+  void initState() {
+    super.initState();
+    _editController = TextEditingController(text: widget.block.activeText);
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStudioStoryBlockCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_editing && oldWidget.block.activeText != widget.block.activeText) {
+      _editController.text = widget.block.activeText;
+    }
+  }
+
+  @override
+  void dispose() {
+    _editController.dispose();
+    super.dispose();
+  }
+
+  void _startEdit() {
+    if (widget.isStreamingThis) return;
+    _editController.text = widget.block.activeText;
+    setState(() => _editing = true);
+  }
+
+  void _saveEdit() {
+    final text = _editController.text.trim();
+    if (text.isNotEmpty) {
+      widget.onEditBlock(text);
+    }
+    setState(() => _editing = false);
+  }
+
+  TextStyle _proseStyle(UiColors c, {FontWeight? weight}) {
+    final base = UiText.sans(
+      widget.prefs.fontSize,
+      weight: weight ?? FontWeight.w400,
+      color: c.ink,
+      height: 1.88,
+    );
+    if (!widget.prefs.serifFont) return base;
+    return base.copyWith(
+      fontFamily: 'Georgia',
+      fontFamilyFallback: const [
+        'Source Han Serif SC',
+        'Noto Serif SC',
+        'SimSun',
+        'HarmonyOS Sans SC',
+      ],
+    );
+  }
+
+  Widget _buildRichProse(UiColors c, String rawText) {
+    final text = rawText.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    final style = _proseStyle(
+      c,
+      weight:
+          widget.block.source == TextBlockSource.doAction ||
+              widget.block.source == TextBlockSource.sayAction
+          ? FontWeight.w500
+          : FontWeight.w400,
+    );
+    final keywordMap = <String, TextLorebookEntry>{};
+    for (final entry in widget.activeLorebooks) {
+      if (!entry.enabled) continue;
+      for (final k in entry.keys) {
+        final trimmed = k.trim();
+        if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
+      }
+    }
+    if (keywordMap.isEmpty) {
+      return SelectableText(
+        widget.isStreamingThis ? '$text▍' : text,
+        style: style,
+      );
+    }
+
+    final sortedKeys = keywordMap.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final pattern = RegExp(
+      sortedKeys.map(RegExp.escape).join('|'),
+      caseSensitive: false,
+    );
+
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      final matched = match.group(0)!;
+      final matchedEntry = keywordMap.entries
+          .firstWhere(
+            (e) => e.key.toLowerCase() == matched.toLowerCase(),
+            orElse: () => keywordMap.entries.first,
+          )
+          .value;
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => widget.onTapLoreKeyword(matchedEntry),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  color: c.ok.withValues(alpha: c.dark ? .07 : .06),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(2),
+                  ),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: c.ok.withValues(alpha: .42),
+                      width: 1.2,
+                    ),
+                  ),
+                ),
+                child: Text(matched, style: style.copyWith(height: 1.28)),
+              ),
+            ),
+          ),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    if (widget.isStreamingThis) {
+      spans.add(
+        TextSpan(
+          text: ' ▍',
+          style: style.copyWith(color: c.accent),
+        ),
+      );
+    }
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final blk = widget.block;
+    final isDo = blk.source == TextBlockSource.doAction;
+    final isSay = blk.source == TextBlockSource.sayAction;
+
+    Color barColor = Colors.transparent;
+    Color bgColor = Colors.transparent;
+    if (isDo) {
+      barColor = c.ink.withValues(alpha: c.dark ? .18 : .16);
+      bgColor = c.ink.withValues(alpha: c.dark ? .042 : .036);
+    } else if (isSay) {
+      barColor = c.warn.withValues(alpha: .42);
+      bgColor = c.warn.withValues(alpha: c.dark ? .068 : .055);
+    } else if (widget.prefs.showProvenance) {
+      switch (blk.source) {
+        case TextBlockSource.prompt:
+          barColor = c.evo.withValues(alpha: .46);
+          bgColor = c.evo.withValues(alpha: c.dark ? .046 : .032);
+        case TextBlockSource.ai:
+          barColor = c.accent.withValues(alpha: .38);
+          bgColor = c.accent.withValues(alpha: c.dark ? .04 : .025);
+        case TextBlockSource.edited:
+          barColor = c.warn.withValues(alpha: .50);
+          bgColor = c.warn.withValues(alpha: c.dark ? .05 : .042);
+        case TextBlockSource.user:
+          barColor = c.ink.withValues(alpha: .22);
+        case TextBlockSource.doAction:
+        case TextBlockSource.sayAction:
+          break;
+      }
+    }
+
+    if (_editing) {
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: c.accent, width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    setState(() => _editing = false),
+                const SingleActivator(
+                  LogicalKeyboardKey.enter,
+                  control: true,
+                ): _saveEdit,
+              },
+              child: TextField(
+                controller: _editController,
+                autofocus: true,
+                maxLines: null,
+                minLines: 2,
+                style: _proseStyle(c),
+                decoration: uiBareDecoration(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                spacing: 6,
+                children: [
+                  _GhostMiniButton(
+                    label: '${l.common_cancel} Esc',
+                    onTap: () => setState(() => _editing = false),
+                  ),
+                  _BrandMiniButton(
+                    label: l.textStudio_saveEdit,
+                    shortcutHint: 'Ctrl↵',
+                    height: 28,
+                    onTap: _saveEdit,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final radius = (isDo || isSay)
+        ? const BorderRadius.horizontal(right: Radius.circular(7))
+        : BorderRadius.circular(7);
+    final trimmedProse = blk.activeText.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    final showActions = _hover && !widget.isStreamingThis;
+    final inlineRightActions =
+        (isDo || isSay) &&
+        !trimmedProse.contains('\n') &&
+        trimmedProse.length <= 26 &&
+        blk.illustration == null;
+
+    Widget buildActionRow() => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        _TinyAction(label: l.textStudio_edit, onTap: _startEdit),
+        if (!widget.isLast)
+          _TinyAction(
+            label: l.textStudio_rewindHere,
+            onTap: widget.onRewindHere,
+          ),
+        _TinyAction(
+          label: l.textStudio_attachLocalImage,
+          onTap: widget.onAttachImage,
+        ),
+        _TinyAction(
+          label: l.textStudio_sendToImage,
+          accent: true,
+          onTap: widget.onSendToImage,
+        ),
+      ],
+    );
+
+    Widget buildBranchPager() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _TinyAction(label: '‹', onTap: () => widget.onCycleBranch(-1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Text(
+            '${blk.branchIndex + 1}/${blk.branches.length}',
+            style: UiText.mono(10.5, color: c.muted),
+          ),
+        ),
+        _TinyAction(label: '›', onTap: () => widget.onCycleBranch(1)),
+      ],
+    );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onDoubleTap: _startEdit,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: (isDo || isSay) ? 10 : 4,
+            bottom: 4,
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: inlineRightActions
+                      ? const EdgeInsets.fromLTRB(16, 9, 10, 9)
+                      : const EdgeInsets.fromLTRB(16, 12, 12, 6),
+                  color: _hover && bgColor == Colors.transparent
+                      ? c.ink.withValues(alpha: c.dark ? .026 : .024)
+                      : bgColor,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: inlineRightActions
+                            ? CrossAxisAlignment.center
+                            : CrossAxisAlignment.start,
+                        children: [
+                          if (isDo)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: 8,
+                                top: inlineRightActions ? 0 : 4,
+                              ),
+                              child: Text(
+                                '>',
+                                style: UiText.mono(
+                                  13,
+                                  weight: FontWeight.w700,
+                                  color: c.muted,
+                                ),
+                              ),
+                            )
+                          else if (isSay)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: 6,
+                                top: inlineRightActions ? 0 : 2,
+                              ),
+                              child: Text(
+                                '“',
+                                style: UiText.sans(
+                                  16,
+                                  weight: FontWeight.w700,
+                                  color: c.warn,
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child: _buildRichProse(c, blk.activeText),
+                          ),
+                          if (inlineRightActions) ...[
+                            const SizedBox(width: 8),
+                            IgnorePointer(
+                              ignoring: !showActions,
+                              child: AnimatedOpacity(
+                                opacity: showActions ? 1 : 0,
+                                duration: const Duration(milliseconds: 130),
+                                child: buildActionRow(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (blk.illustration case final illus?
+                          when widget.prefs.showIllustrations) ...[
+                        const SizedBox(height: 10),
+                        _SceneIllustrationCard(
+                          illustration: illus,
+                          onToggleCollapsed: widget.onToggleIllusCollapsed,
+                          onRemove: widget.onRemoveIllus,
+                          onSendToImage: widget.onSendToImage,
+                        ),
+                      ],
+                      // 卡片内部独立轻底栏：固定占位零抖动、常态隐身、悬停丝滑淡入、100% 不遮字
+                      if (!inlineRightActions) ...[
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 22,
+                          child: Row(
+                            children: [
+                              if (blk.hasMultipleBranches)
+                                AnimatedOpacity(
+                                  opacity: showActions ? 1.0 : 0.62,
+                                  duration: const Duration(milliseconds: 130),
+                                  child: buildBranchPager(),
+                                ),
+                              const Spacer(),
+                              IgnorePointer(
+                                ignoring: !showActions,
+                                child: AnimatedOpacity(
+                                  opacity: showActions ? 1 : 0,
+                                  duration: const Duration(milliseconds: 130),
+                                  child: buildActionRow(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (barColor != Colors.transparent)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 2.5,
+                    child: ColoredBox(color: barColor),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SceneIllustrationCard extends StatelessWidget {
+  const _SceneIllustrationCard({
+    required this.illustration,
+    required this.onToggleCollapsed,
+    required this.onRemove,
+    required this.onSendToImage,
+  });
+
+  final TextSceneIllustration illustration;
+  final VoidCallback onToggleCollapsed;
+  final VoidCallback onRemove;
+  final VoidCallback onSendToImage;
+
+  void _openLightbox(BuildContext context, File file) {
+    final c = context.ui;
+    showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780, maxHeight: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        illustration.title,
+                        style: UiText.sans(
+                          13.5,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: InteractiveViewer(
+                  child: Image.file(file, fit: BoxFit.contain),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    if (illustration.collapsed) {
+      return InkWell(
+        onTap: onToggleCollapsed,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: c.control,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Icon(Icons.image_outlined, size: 13, color: c.muted),
+              Text(
+                '${l.textStudio_expandIllus}: ${illustration.title}',
+                style: UiText.sans(11.5, color: c.muted),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final file =
+        illustration.imagePath != null &&
+            File(illustration.imagePath!).existsSync()
+        ? File(illustration.imagePath!)
+        : null;
+
+    return Tooltip(
+      message: l.textStudio_sceneIllus,
+      child: Container(
+        height: 94,
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: c.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          children: [
+            MouseRegion(
+              cursor: file != null
+                  ? SystemMouseCursors.click
+                  : MouseCursor.defer,
+              child: GestureDetector(
+                onTap: file == null ? null : () => _openLightbox(context, file),
+                child: SizedBox(
+                  width: 168,
+                  height: 94,
+                  child: file != null
+                      ? Image.file(file, fit: BoxFit.cover)
+                      : Container(
+                          color: c.control,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.image_outlined,
+                            size: 24,
+                            color: c.faint,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            illustration.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              12,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'V5 Full',
+                            style: UiText.mono(10, color: c.muted),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (illustration.prompt.isNotEmpty)
+                      Text(
+                        illustration.prompt,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.mono(11, color: c.faint),
+                      ),
+                    Row(
+                      spacing: 4,
+                      children: [
+                        if (file != null)
+                          _TinyAction(
+                            label: l.textStudio_viewLargeImage,
+                            onTap: () => _openLightbox(context, file),
+                          ),
+                        _TinyAction(
+                          label: l.textStudio_collapseIllus,
+                          onTap: onToggleCollapsed,
+                        ),
+                        _TinyAction(
+                          label: l.textStudio_redrawInImage,
+                          accent: true,
+                          onTap: onSendToImage,
+                        ),
+                        const Spacer(),
+                        _TinyAction(
+                          label: l.textStudio_removeIllus,
+                          onTap: onRemove,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 底部双层输入与生成动作条（上层纯无框全宽文本框 + 下层统一 28px 对齐操作条 + 渐隐托底）。
+class TextStudioComposerDock extends StatefulWidget {
+  const TextStudioComposerDock({
+    super.key,
+    required this.data,
+    required this.actions,
+    required this.onOpenContextModal,
+  });
+
+  final TextStudioViewData data;
+  final TextStudioActions actions;
+  final VoidCallback onOpenContextModal;
+
+  @override
+  State<TextStudioComposerDock> createState() => _TextStudioComposerDockState();
+}
+
+class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (widget.data.generating) {
+      widget.actions.onStopGeneration();
+      return;
+    }
+    final text = _controller.text;
+    _controller.clear();
+    widget.actions.onSubmitGenerate(text);
+  }
+
+  String _modeLabel(BuildContext context, TextComposerMode mode) {
+    final l = context.l10n;
+    return switch (mode) {
+      TextComposerMode.doAction => l.textStudio_composerDo,
+      TextComposerMode.sayAction => l.textStudio_composerSay,
+      TextComposerMode.story =>
+        widget.data.activeStory?.mode == TextStoryMode.adventure
+            ? l.textStudio_composerStory
+            : l.textStudio_composerAppend,
+      TextComposerMode.ooc => l.textStudio_composerOoc,
+      TextComposerMode.instruct => l.textStudio_composerInstruct,
+    };
+  }
+
+  String _placeholder(BuildContext context, TextComposerMode mode) {
+    final l = context.l10n;
+    return switch (mode) {
+      TextComposerMode.doAction => l.textStudio_placeholderDo,
+      TextComposerMode.sayAction => l.textStudio_placeholderSay,
+      TextComposerMode.story => l.textStudio_placeholderStory,
+      TextComposerMode.ooc ||
+      TextComposerMode.instruct => l.textStudio_placeholderSteer,
+    };
+  }
+
+  String _actionButtonLabel(BuildContext context, TextComposerMode mode) {
+    final l = context.l10n;
+    if (widget.data.generating) return l.textStudio_actionStop;
+    return switch (mode) {
+      TextComposerMode.doAction => l.textStudio_actionAct,
+      TextComposerMode.sayAction => l.textStudio_actionSay,
+      _ => l.textStudio_actionContinue,
+    };
+  }
+
+  String? _actionShortcutHint(bool isAdv, TextComposerMode mode) {
+    if (widget.data.generating) return null;
+    if (isAdv && mode != TextComposerMode.story) return '↵';
+    return 'Ctrl↵';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final story = widget.data.activeStory;
+    if (story == null) return const SizedBox.shrink();
+    final isAdv = story.mode == TextStoryMode.adventure;
+    final modes = TextComposerMode.forStoryMode(story.mode);
+    final activeMode = modes.contains(widget.data.composerMode)
+        ? widget.data.composerMode
+        : modes.first;
+    final ctx = widget.data.contextAssembly;
+    final totalTok = ctx?.totalTokens ?? 0;
+    final budgetTok = ctx?.contextBudget ?? 28672;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            c.bg,
+            c.bg.withValues(alpha: .94),
+            c.bg.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.72, 1],
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: widget.data.readingPrefs.columnWidth + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.data.generating &&
+                  widget.data.thinkingText.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.raised,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.6,
+                            color: c.accent,
+                          ),
+                        ),
+                        Text(
+                          l.textStudio_thinkingStatus,
+                          style: UiText.sans(
+                            11,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            widget.data.thinkingText
+                                .replaceAll(RegExp(r'\s+'), ' ')
+                                .trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(11, color: c.faint),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (isAdv &&
+                  widget.data.readingPrefs.showSuggestions &&
+                  !widget.data.generating)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Text(
+                            l.textStudio_quickSuggestions,
+                            style: UiText.sans(11, color: c.faint),
+                          ),
+                        ),
+                        if (widget.actions.onRefreshSuggestions != null)
+                          _SuggestionRefreshBtn(
+                            loading: widget.data.refreshingSuggestions,
+                            tooltip: l.textStudio_refreshSuggestions,
+                            onTap: widget.actions.onRefreshSuggestions!,
+                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _controller,
+                          builder: (context, val, _) {
+                            final curText = val.text.trim();
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                for (final sg in _effectiveAdventureSuggestions(
+                                  story,
+                                ))
+                                  _SuggestionChip(
+                                    suggestion: sg,
+                                    selected:
+                                        curText == sg.text.trim() &&
+                                        activeMode == sg.mode,
+                                    onTap: () {
+                                      widget.actions.onSetComposerMode(sg.mode);
+                                      _controller.value = TextEditingValue(
+                                        text: sg.text,
+                                        selection: TextSelection.collapsed(
+                                          offset: sg.text.length,
+                                        ),
+                                      );
+                                      _focusNode.requestFocus();
+                                    },
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ListenableBuilder(
+                listenable: _focusNode,
+                builder: (context, child) {
+                  Color cardBorder = _focusNode.hasFocus ? c.strong : c.border;
+                  if (activeMode == TextComposerMode.sayAction) {
+                    cardBorder = c.warn.withValues(alpha: .42);
+                  } else if (activeMode == TextComposerMode.ooc ||
+                      activeMode == TextComposerMode.instruct) {
+                    cardBorder = c.accent;
+                  }
+                  return AnimatedContainer(
+                    key: const Key('text-studio-composer-card'),
+                    duration: const Duration(milliseconds: 140),
+                    decoration: BoxDecoration(
+                      color: c.raised,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: cardBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .52 : .08,
+                          ),
+                          blurRadius: 32,
+                          offset: const Offset(0, 12),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .30 : .05,
+                          ),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  );
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 上层：全宽纯无框文本框（与原型一致，绝无内嵌灰框）
+                    Focus(
+                      onKeyEvent: (_, event) {
+                        if (event is! KeyDownEvent) {
+                          return KeyEventResult.ignored;
+                        }
+                        if (event.logicalKey == LogicalKeyboardKey.tab) {
+                          widget.actions.onCycleComposerMode();
+                          return KeyEventResult.handled;
+                        }
+                        final isEnter =
+                            event.logicalKey == LogicalKeyboardKey.enter ||
+                            event.logicalKey == LogicalKeyboardKey.numpadEnter;
+                        if (!isEnter) return KeyEventResult.ignored;
+                        final ctrl =
+                            HardwareKeyboard.instance.isControlPressed ||
+                            HardwareKeyboard.instance.isMetaPressed;
+                        final shift = HardwareKeyboard.instance.isShiftPressed;
+                        if (ctrl ||
+                            (isAdv &&
+                                activeMode != TextComposerMode.story &&
+                                !shift)) {
+                          _submit();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
+                        child: TextField(
+                          key: const Key('text-studio-composer-input'),
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          minLines: 2,
+                          maxLines: 5,
+                          style: UiText.sans(13.5, color: c.ink, height: 1.65),
+                          decoration: uiBareDecoration(
+                            hintText: _placeholder(context, activeMode),
+                            hintStyle: UiText.sans(
+                              13.5,
+                              color: c.faint,
+                              height: 1.65,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // 下层：统一 28px 齐平动作条
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.panel,
+                        border: Border(
+                          top: BorderSide(
+                            color: c.border.withValues(alpha: .72),
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  UiSegmented<TextComposerMode>(
+                                    values: modes,
+                                    selected: activeMode,
+                                    height: 28,
+                                    itemPadding: 9,
+                                    labelOf: (m) => _modeLabel(context, m),
+                                    onChanged: widget.actions.onSetComposerMode,
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 16,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                    ),
+                                    color: c.border,
+                                  ),
+                                  _GhostMiniButton(
+                                    icon: Icons.undo_rounded,
+                                    label: l.textStudio_undo,
+                                    onTap: widget.actions.onUndoLast,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  _GhostMiniButton(
+                                    icon: Icons.refresh_rounded,
+                                    label: l.textStudio_retry,
+                                    onTap: widget.actions.onRetryLast,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  _ContextBudgetButton(
+                                    assembly: ctx,
+                                    totalTok: totalTok,
+                                    budgetTok: budgetTok,
+                                    onTap: widget.onOpenContextModal,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (widget.data.generating &&
+                              widget.data.tokensPerSecond > 0)
+                            Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.accent.withValues(alpha: .13),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                '${widget.data.tokensPerSecond.toStringAsFixed(0)} tok/s',
+                                style: UiText.mono(11, color: c.accent),
+                              ),
+                            ),
+                          _BrandMiniButton(
+                            key: const Key('text-studio-generate-btn'),
+                            icon: widget.data.generating
+                                ? Icons.stop_rounded
+                                : Icons.play_arrow_outlined,
+                            label: _actionButtonLabel(context, activeMode),
+                            shortcutHint: _actionShortcutHint(
+                              isAdv,
+                              activeMode,
+                            ),
+                            onTap: _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<TextAdventureSuggestion> _effectiveAdventureSuggestions(
+    TextStory story,
+  ) {
+    if (story.suggestions.isNotEmpty) return story.suggestions;
+    return _defaultAdventureSuggestions(story);
+  }
+
+  List<TextAdventureSuggestion> _defaultAdventureSuggestions(TextStory story) {
+    final hasCjk = RegExp(r'[\u4E00-\u9FFF]').hasMatch(
+      '${story.title}${story.excerpt}',
+    );
+    if (hasCjk) {
+      return const [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '仔细观察四周',
+          text: '放慢呼吸环顾四周，借着微弱光线仔细辨认环境中的细节、声响来源与异常痕迹',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '出声试探',
+          text: '有人在附近吗？别躲在暗处了，出来谈谈。',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '清点物品前行',
+          text: '低头检查一遍随身物品与装备状态，握紧手头工具，保持戒备小心向前试探',
+        ),
+      ];
+    }
+    return const [
+      TextAdventureSuggestion(
+        mode: TextComposerMode.doAction,
+        label: 'Inspect surroundings',
+        text: 'Pause to scan the area closely, checking shadows, tracks, and any unusual details nearby',
+      ),
+      TextAdventureSuggestion(
+        mode: TextComposerMode.sayAction,
+        label: 'Call out cautiously',
+        text: 'Is anyone out there? Step into the light and show yourself.',
+      ),
+      TextAdventureSuggestion(
+        mode: TextComposerMode.doAction,
+        label: 'Check gear & advance',
+        text: 'Check your carried gear to make sure everything is ready, then edge cautiously forward',
+      ),
+    ];
+  }
+}
+
+class _SuggestionRefreshBtn extends StatefulWidget {
+  const _SuggestionRefreshBtn({
+    required this.loading,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final bool loading;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  State<_SuggestionRefreshBtn> createState() => _SuggestionRefreshBtnState();
+}
+
+class _SuggestionRefreshBtnState extends State<_SuggestionRefreshBtn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin;
+  var _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _spin = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    );
+    if (widget.loading) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SuggestionRefreshBtn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.loading && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!widget.loading && _spin.isAnimating) {
+      _spin
+        ..stop()
+        ..reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: widget.loading
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          key: const Key('text-studio-refresh-suggestions'),
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.loading ? null : widget.onTap,
+          child: Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _hover ? c.hover : Colors.transparent,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                color: _hover ? c.border : Colors.transparent,
+              ),
+            ),
+            child: RotationTransition(
+              turns: _spin,
+              child: Icon(
+                Icons.refresh_rounded,
+                size: 13.5,
+                color: widget.loading || _hover ? c.ink : c.faint,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SuggestionChip extends StatefulWidget {
+  const _SuggestionChip({
+    required this.suggestion,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final TextAdventureSuggestion suggestion;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  State<_SuggestionChip> createState() => _SuggestionChipState();
+}
+
+class _SuggestionChipState extends State<_SuggestionChip> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final isSay = widget.suggestion.mode == TextComposerMode.sayAction;
+    final borderColor = widget.selected
+        ? c.strong
+        : (_hover ? c.strong : c.border);
+    final bgColor = widget.selected
+        ? c.control
+        : (_hover ? c.hover : c.raised);
+
+    return Tooltip(
+      message: widget.suggestion.text,
+      waitDuration: const Duration(milliseconds: 350),
+      preferBelow: false,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            height: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: c.dark ? .30 : .05),
+                  blurRadius: 3,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                if (isSay)
+                  Text(
+                    '“”',
+                    style: UiText.sans(
+                      11,
+                      weight: FontWeight.w600,
+                      color: widget.selected || _hover ? c.ink : c.faint,
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.play_arrow_rounded,
+                    size: 12.5,
+                    color: widget.selected || _hover ? c.ink : c.faint,
+                  ),
+                Text(
+                  widget.suggestion.displayLabel,
+                  style: UiText.sans(
+                    11.5,
+                    weight: widget.selected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: widget.selected || _hover ? c.ink : c.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContextBudgetButton extends StatefulWidget {
+  const _ContextBudgetButton({
+    required this.assembly,
+    required this.totalTok,
+    required this.budgetTok,
+    required this.onTap,
+  });
+
+  final TextContextAssembly? assembly;
+  final int totalTok;
+  final int budgetTok;
+  final VoidCallback onTap;
+
+  @override
+  State<_ContextBudgetButton> createState() => _ContextBudgetButtonState();
+}
+
+class _ContextBudgetButtonState extends State<_ContextBudgetButton> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final a = widget.assembly;
+    final budget = widget.budgetTok <= 0 ? 28672 : widget.budgetTok;
+    final mem = a?.memoryTokens ?? 0;
+    final lore = a?.lorebookTokens ?? 0;
+    final story = a?.storyTokens ?? 0;
+    final total = (mem + lore + story).clamp(1, budget);
+    final fillRatio = (widget.totalTok / budget).clamp(0.18, 1.0);
+    final memW = mem > 0 ? ((mem / total) * fillRatio).clamp(0.08, 0.35) : 0.0;
+    final loreW = lore > 0
+        ? ((lore / total) * fillRatio).clamp(0.10, 0.35)
+        : 0.0;
+    final storyW = (fillRatio - memW - loreW).clamp(0.12, 0.72);
+
+    return Tooltip(
+      message: context.l10n.textStudio_contextInspectorTitle,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: _hover ? c.hover : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 7,
+              children: [
+                // 4 段式迷你上下文预算条（与原型一致：橙=记忆 / 绿=世界书 / 蓝=正文）
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    width: 40,
+                    height: 6,
+                    color: c.control,
+                    child: Row(
+                      children: [
+                        if (memW > 0)
+                          SizedBox(
+                            width: 40 * memW,
+                            height: 6,
+                            child: ColoredBox(color: c.warn),
+                          ),
+                        if (loreW > 0)
+                          SizedBox(
+                            width: 40 * loreW,
+                            height: 6,
+                            child: ColoredBox(color: c.ok),
+                          ),
+                        if (storyW > 0)
+                          SizedBox(
+                            width: 40 * storyW,
+                            height: 6,
+                            child: ColoredBox(color: c.accent),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Text(
+                  '${_fmtTok(widget.totalTok)} / ${_fmtTok(widget.budgetTok)}',
+                  style: UiText.mono(11, color: _hover ? c.ink : c.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 右侧设定与状态抽屉（320px，3 页签：状态与记忆 / 世界书 / 参数）。
+class TextStudioInspector extends StatefulWidget {
+  const TextStudioInspector({
+    super.key,
+    required this.data,
+    required this.actions,
+    this.initialTab = 0,
+    this.highlightedLoreId,
+    this.topChromeHeight = 0,
+  });
+
+  final TextStudioViewData data;
+  final TextStudioActions actions;
+  final int initialTab;
+  final String? highlightedLoreId;
+  final double topChromeHeight;
+
+  @override
+  State<TextStudioInspector> createState() => _TextStudioInspectorState();
+}
+
+class _TextStudioInspectorState extends State<TextStudioInspector> {
+  late int _tab = widget.initialTab;
+  String? _expandedLoreId;
+  var _advancedExpanded = false;
+  final _loreFilter = TextEditingController();
+  final _memoryCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  final _genreCtrl = TextEditingController();
+  final _tagsCtrl = TextEditingController();
+  final _locCtrl = TextEditingController();
+  final _stopCtrl = TextEditingController();
+  final _sysCtrl = TextEditingController();
+  final _sysPrefixCtrl = TextEditingController();
+  final _postHistoryCtrl = TextEditingController();
+  String? _syncedStoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _expandedLoreId = widget.highlightedLoreId;
+    _syncControllers();
+  }
+
+  void _syncIfDifferent(TextEditingController ctrl, String next) {
+    if (ctrl.text != next) {
+      ctrl.text = next;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStudioInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.highlightedLoreId != null &&
+        widget.highlightedLoreId != oldWidget.highlightedLoreId) {
+      _expandedLoreId = widget.highlightedLoreId;
+      _tab = 1;
+    }
+    final nextStory = widget.data.activeStory;
+    final prevStory = oldWidget.data.activeStory;
+    if (nextStory?.id != _syncedStoryId) {
+      _syncControllers();
+    } else if (nextStory != null && prevStory != null) {
+      if (nextStory.memory != prevStory.memory) {
+        _syncIfDifferent(_memoryCtrl, nextStory.memory);
+      }
+      if (nextStory.authorsNote != prevStory.authorsNote) {
+        _syncIfDifferent(_noteCtrl, nextStory.authorsNote);
+      }
+      if (nextStory.genre != prevStory.genre) {
+        _syncIfDifferent(_genreCtrl, nextStory.genre);
+      }
+      if (nextStory.tags != prevStory.tags) {
+        _syncIfDifferent(_tagsCtrl, nextStory.tags);
+      }
+      if (nextStory.adventureNotes.location !=
+          prevStory.adventureNotes.location) {
+        _syncIfDifferent(_locCtrl, nextStory.adventureNotes.location);
+      }
+      if (nextStory.params.systemPrompt != prevStory.params.systemPrompt) {
+        _syncIfDifferent(_sysCtrl, nextStory.params.systemPrompt);
+      }
+      if (nextStory.params.systemPromptPrefix !=
+          prevStory.params.systemPromptPrefix) {
+        _syncIfDifferent(_sysPrefixCtrl, nextStory.params.systemPromptPrefix);
+      }
+      if (nextStory.params.postHistoryInstruction !=
+          prevStory.params.postHistoryInstruction) {
+        _syncIfDifferent(
+          _postHistoryCtrl,
+          nextStory.params.postHistoryInstruction,
+        );
+      }
+      final nextStops = nextStory.params.stopSequences.join(', ');
+      final prevStops = prevStory.params.stopSequences.join(', ');
+      if (nextStops != prevStops) {
+        _syncIfDifferent(_stopCtrl, nextStops);
+      }
+    }
+  }
+
+  void _syncControllers() {
+    final s = widget.data.activeStory;
+    _syncedStoryId = s?.id;
+    _memoryCtrl.text = s?.memory ?? '';
+    _noteCtrl.text = s?.authorsNote ?? '';
+    _genreCtrl.text = s?.genre ?? '';
+    _tagsCtrl.text = s?.tags ?? '';
+    _locCtrl.text = s?.adventureNotes.location ?? '';
+    _stopCtrl.text = s?.params.stopSequences.join(', ') ?? '';
+    _sysCtrl.text = s?.params.systemPrompt ?? '';
+    _sysPrefixCtrl.text = s?.params.systemPromptPrefix ?? '';
+    _postHistoryCtrl.text = s?.params.postHistoryInstruction ?? '';
+  }
+
+  @override
+  void dispose() {
+    _loreFilter.dispose();
+    _memoryCtrl.dispose();
+    _noteCtrl.dispose();
+    _genreCtrl.dispose();
+    _tagsCtrl.dispose();
+    _locCtrl.dispose();
+    _stopCtrl.dispose();
+    _sysCtrl.dispose();
+    _sysPrefixCtrl.dispose();
+    _postHistoryCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _promptAddChip({required bool isStatus}) async {
+    final s = widget.data.activeStory;
+    if (s == null) return;
+    final l = context.l10n;
+    final c = context.ui;
+    final ctrl = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        title: Text(
+          isStatus ? l.textStudio_statuses : l.textStudio_inventory,
+          style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
+        ),
+        content: SizedBox(
+          width: 300,
+          child: TextStudioInputField(
+            controller: ctrl,
+            autofocus: true,
+            onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l.common_cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(l.textStudio_addTag),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (res == null || res.isEmpty) return;
+    final notes = s.adventureNotes;
+    widget.actions.onUpdateAdventureNotes(
+      isStatus
+          ? notes.copyWith(statuses: [...notes.statuses, res])
+          : notes.copyWith(items: [...notes.items, res]),
+    );
+  }
+
+  Future<void> _openNewLoreDialog() async {
+    final l = context.l10n;
+    final c = context.ui;
+    final nameCtrl = TextEditingController();
+    final keysCtrl = TextEditingController();
+    final contentCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        title: Text(
+          l.textStudio_addEntry,
+          style: UiText.sans(14.5, weight: FontWeight.w600, color: c.ink),
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              _LabeledDialogField(
+                label: l.textStudio_loreName,
+                controller: nameCtrl,
+                autofocus: true,
+              ),
+              _LabeledDialogField(
+                label: l.textStudio_loreKeys,
+                controller: keysCtrl,
+              ),
+              _LabeledDialogField(
+                label: l.textStudio_loreContent,
+                controller: contentCtrl,
+                minLines: 3,
+                maxLines: 5,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.common_cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.common_confirm),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      widget.actions.onAddLorebook(
+        name: nameCtrl.text.trim(),
+        keys: keysCtrl.text
+            .split(RegExp(r'[,，]'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        content: contentCtrl.text.trim(),
+      );
+    }
+    nameCtrl.dispose();
+    keysCtrl.dispose();
+    contentCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final story = widget.data.activeStory;
+    if (story == null) return const SizedBox.shrink();
+    final isAdv = story.mode == TextStoryMode.adventure;
+    final triggeredList =
+        widget.data.contextAssembly?.triggeredLorebooks ??
+        const <TextLorebookEntry>[];
+    final triggeredIds = {for (final e in triggeredList) e.id};
+
+    return Container(
+      key: const Key('text-studio-inspector'),
+      width: 320,
+      decoration: BoxDecoration(
+        color: c.panel,
+        border: Border(left: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        children: [
+          if (widget.topChromeHeight > 0)
+            WindowHeaderDragSurface(
+              child: SizedBox(height: widget.topChromeHeight),
+            ),
+          Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.border)),
+            ),
+            child: _FullWidthInspectorTabs(
+              selected: _tab,
+              memoryLabel: isAdv
+                  ? l.textStudio_tabStatusMemory
+                  : l.textStudio_tabMemory,
+              loreLabel: l.textStudio_tabLorebook,
+              loreCount: triggeredIds.length,
+              paramsLabel: l.textStudio_tabParams,
+              onSelect: (t) => setState(() => _tab = t),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: switch (_tab) {
+                0 => _buildMemoryTab(c, l, story, isAdv),
+                1 => _buildLoreTab(c, l, triggeredIds, triggeredList),
+                _ => _buildParamsTab(c, l, story),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMemoryTab(
+    UiColors c,
+    dynamic l,
+    TextStory story,
+    bool isAdv,
+  ) {
+    final notes = story.adventureNotes;
+    final memTokens = estimateTextTokens(story.memory);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        if (isAdv)
+          _InspectorCard(
+            title: l.textStudio_adventureNotes as String,
+            trailing: Text(
+              '${estimateTextTokens(notes.toContextLine())} tok',
+              style: UiText.mono(10.5, color: c.faint),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 9,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      l.textStudio_location as String,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                    TextStudioInputField(
+                      controller: _locCtrl,
+                      onChanged: (v) => widget.actions.onUpdateAdventureNotes(
+                        notes.copyWith(location: v),
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          l.textStudio_statuses as String,
+                          style: UiText.sans(11, color: c.faint),
+                        ),
+                        const Spacer(),
+                        _TinyAction(
+                          label: '+ ${l.textStudio_addTag}',
+                          accent: true,
+                          onTap: () => _promptAddChip(isStatus: true),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: [
+                        for (var i = 0; i < notes.statuses.length; i++)
+                          _RemovableTag(
+                            label: notes.statuses[i],
+                            onRemove: () {
+                              final next = [...notes.statuses]..removeAt(i);
+                              widget.actions.onUpdateAdventureNotes(
+                                notes.copyWith(statuses: next),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          l.textStudio_inventory as String,
+                          style: UiText.sans(11, color: c.faint),
+                        ),
+                        const Spacer(),
+                        _TinyAction(
+                          label: '+ ${l.textStudio_addTag}',
+                          accent: true,
+                          onTap: () => _promptAddChip(isStatus: false),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: [
+                        for (var i = 0; i < notes.items.length; i++)
+                          _RemovableTag(
+                            label: notes.items[i],
+                            accent: true,
+                            onRemove: () {
+                              final next = [...notes.items]..removeAt(i);
+                              widget.actions.onUpdateAdventureNotes(
+                                notes.copyWith(items: next),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        _InspectorCard(
+          title: l.textStudio_memoryTitle as String,
+          trailing: Text(
+            '$memTokens tok · ${l.textStudio_pinnedTop}',
+            style: UiText.mono(10.5, color: c.faint),
+          ),
+          child: TextStudioInputField(
+            controller: _memoryCtrl,
+            minLines: 4,
+            maxLines: 6,
+            onChanged: widget.actions.onUpdateMemory,
+          ),
+        ),
+        _InspectorCard(
+          title: l.textStudio_authorsNoteTitle as String,
+          trailing: Text(
+            l.textStudio_insertDepth as String,
+            style: UiText.mono(10.5, color: c.faint),
+          ),
+          child: TextStudioInputField(
+            controller: _noteCtrl,
+            minLines: 3,
+            maxLines: 4,
+            onChanged: widget.actions.onUpdateAuthorsNote,
+          ),
+        ),
+        _InspectorCard(
+          title: l.textStudio_attgTitle as String,
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: c.control,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: c.border),
+            ),
+            child: Text(
+              l.textStudio_recommended as String,
+              style: UiText.sans(10.5, weight: FontWeight.w500, color: c.muted),
+            ),
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      l.textStudio_genre as String,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                    TextStudioInputField(
+                      controller: _genreCtrl,
+                      onChanged: (v) =>
+                          widget.actions.onUpdateGenreTags(genre: v),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      l.textStudio_tags as String,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                    TextStudioInputField(
+                      controller: _tagsCtrl,
+                      onChanged: (v) =>
+                          widget.actions.onUpdateGenreTags(tags: v),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoreTab(
+    UiColors c,
+    dynamic l,
+    Set<String> triggeredIds,
+    List<TextLorebookEntry> triggeredList,
+  ) {
+    final q = _loreFilter.text.trim().toLowerCase();
+    final filtered = widget.data.lorebooks.where((e) {
+      if (q.isEmpty) return true;
+      return e.name.toLowerCase().contains(q) ||
+          e.keys.any((k) => k.toLowerCase().contains(q));
+    }).toList();
+    final triggeredTokens = triggeredList.fold<int>(
+      0,
+      (sum, e) => sum + e.estimatedTokens,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 9,
+      children: [
+        Row(
+          spacing: 6,
+          children: [
+            Expanded(
+              child: TextStudioInputField(
+                controller: _loreFilter,
+                hint: l.textStudio_loreSearch as String,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            _OutlinedMiniButton(
+              icon: Icons.add,
+              label: l.textStudio_addTag as String,
+              onTap: _openNewLoreDialog,
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Row(
+            children: [
+              Text(
+                l.textStudio_loreClickHint as String,
+                style: UiText.sans(11, color: c.muted),
+              ),
+              const Spacer(),
+              Text(
+                l.textStudio_loreHitRatio(
+                  triggeredIds.length,
+                  widget.data.lorebooks.length,
+                  triggeredTokens,
+                ) as String,
+                style: UiText.mono(11, color: c.ok),
+              ),
+            ],
+          ),
+        ),
+        for (final entry in filtered)
+          _LoreCard(
+            entry: entry,
+            triggered: triggeredIds.contains(entry.id),
+            expanded: _expandedLoreId == entry.id,
+            onToggleExpand: () => setState(
+              () => _expandedLoreId =
+                  _expandedLoreId == entry.id ? null : entry.id,
+            ),
+            onToggleEnabled: () => widget.actions.onToggleLorebook(entry.id),
+            onUpdate: widget.actions.onUpdateLorebook,
+            onDelete: () => widget.actions.onDeleteLorebook(entry.id),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _openSaveCurrentPresetDialog(TextGenerationParams current) async {
+    final c = context.ui;
+    final l = context.l10n;
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: SizedBox(
+          width: 400,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Text(
+                  l.textStudio_saveAsPreset,
+                  style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
+                ),
+                Text(
+                  'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}  ·  Rep ${current.repetitionPenalty.toStringAsFixed(2)}  ·  ${current.maxTokens} tok',
+                  style: UiText.mono(11, color: c.muted),
+                ),
+                TextStudioInputField(
+                  controller: nameCtrl,
+                  hint: l.textStudio_presetNameHint,
+                  autofocus: true,
+                ),
+                TextStudioInputField(
+                  controller: descCtrl,
+                  hint: l.textStudio_presetDescHint,
+                  minLines: 2,
+                  maxLines: 3,
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: 8,
+                  children: [
+                    UiChipButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      children: [Text(l.common_cancel)],
+                    ),
+                    UiChipButton(
+                      primary: true,
+                      onPressed: () => Navigator.pop(ctx, true),
+                      children: [Text(l.common_confirm)],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      widget.actions.onSaveCustomPreset?.call(
+        name: nameCtrl.text.trim(),
+        description: descCtrl.text.trim(),
+        params: current,
+      );
+    }
+    nameCtrl.dispose();
+    descCtrl.dispose();
+  }
+
+  Widget _buildParamsTab(UiColors c, dynamic l, TextStory story) {
+    final p = story.params;
+    final customPresets = widget.data.customPresets;
+    final model = widget.data.activeModel;
+    final isThirdParty = !model.isOfficialNai;
+    final samplingActive = !isThirdParty || p.sendThirdPartySampling;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _InspectorCard(
+          title: l.textStudio_samplingPresets as String,
+          trailing: widget.actions.onSaveCustomPreset != null
+              ? Tooltip(
+                  message: l.textStudio_presetCompactHint as String,
+                  child: _TinyAction(
+                    label: '+ ${l.textStudio_saveAsPreset}',
+                    accent: true,
+                    onTap: () => _openSaveCurrentPresetDialog(p),
+                  ),
+                )
+              : Text(
+                  l.textStudio_presetCompactHint as String,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              if (isThirdParty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 5,
+                    children: [
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => widget.actions.onUpdateParams(
+                            p.copyWith(
+                              sendThirdPartySampling: !p.sendThirdPartySampling,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l.textStudio_thirdPartySamplingToggle
+                                      as String,
+                                  style: UiText.sans(
+                                    11.5,
+                                    weight: FontWeight.w600,
+                                    color: c.ink,
+                                  ),
+                                ),
+                              ),
+                              UiSwitch(value: p.sendThirdPartySampling),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        l.textStudio_thirdPartySamplingHint as String,
+                        style: UiText.sans(10.5, color: c.faint, height: 1.45),
+                      ),
+                    ],
+                  ),
+                ),
+              if (samplingActive) ...[
+                _FullWidthPresetBar(
+                  selected: p.presetId,
+                  labels: {
+                    'balanced': l.textStudio_presetBalanced as String,
+                    'creative': l.textStudio_presetCreative as String,
+                    'strict_gm': l.textStudio_presetStrictGm as String,
+                  },
+                  onChanged: (id) {
+                    final next = switch (id) {
+                      'strict_gm' => TextGenerationParams.strictGm,
+                      'creative' => TextGenerationParams.creative,
+                      _ => TextGenerationParams.balanced,
+                    };
+                    widget.actions.onUpdateParams(
+                      next.copyWith(
+                        stopSequences: p.stopSequences,
+                        systemPrompt: p.systemPrompt,
+                        systemPromptPrefix: p.systemPromptPrefix,
+                        builtinPromptMode: p.builtinPromptMode,
+                        postHistoryInstruction: p.postHistoryInstruction,
+                        reasoningEffort: p.reasoningEffort,
+                        sendThirdPartySampling: p.sendThirdPartySampling,
+                        sendTemperature: p.sendTemperature,
+                        sendTopP: p.sendTopP,
+                        sendStopSequences: p.sendStopSequences,
+                      ),
+                    );
+                  },
+                ),
+                if (customPresets.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final cp in customPresets)
+                        _CustomPresetChip(
+                          label: cp.name,
+                          selected: p.presetId == cp.id,
+                          onTap: () => widget.actions.onUpdateParams(cp.params),
+                        ),
+                    ],
+                  ),
+                if (isThirdParty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _CustomPresetChip(
+                        label: 'Temperature',
+                        selected: p.sendTemperature,
+                        onTap: () => widget.actions.onUpdateParams(
+                          p.copyWith(sendTemperature: !p.sendTemperature),
+                        ),
+                      ),
+                      _CustomPresetChip(
+                        label: 'Top P',
+                        selected: p.sendTopP,
+                        onTap: () => widget.actions.onUpdateParams(
+                          p.copyWith(sendTopP: !p.sendTopP),
+                        ),
+                      ),
+                      _CustomPresetChip(
+                        label: 'Stop',
+                        selected: p.sendStopSequences,
+                        onTap: () => widget.actions.onUpdateParams(
+                          p.copyWith(sendStopSequences: !p.sendStopSequences),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (!isThirdParty || p.sendTemperature)
+                  _ParamSlider(
+                    label: l.textStudio_temperature as String,
+                    valueLabel: p.temperature.toStringAsFixed(2),
+                    value: p.temperature,
+                    min: 0.2,
+                    max: 1.5,
+                    step: 0.05,
+                    onChanged: (v) =>
+                        widget.actions.onUpdateParams(p.copyWith(temperature: v)),
+                  ),
+                if (!isThirdParty || p.sendTopP)
+                  _ParamSlider(
+                    label: l.textStudio_topP as String,
+                    valueLabel: p.topP.toStringAsFixed(2),
+                    value: p.topP,
+                    min: 0.5,
+                    max: 1.0,
+                    step: 0.01,
+                    onChanged: (v) =>
+                        widget.actions.onUpdateParams(p.copyWith(topP: v)),
+                  ),
+              ] else if (customPresets.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final cp in customPresets)
+                      _CustomPresetChip(
+                        label: cp.name,
+                        selected: p.presetId == cp.id,
+                        onTap: () => widget.actions.onUpdateParams(cp.params),
+                      ),
+                  ],
+                ),
+              ],
+              _ParamSlider(
+                label: l.textStudio_maxTokens as String,
+                valueLabel: '${p.maxTokens} tok',
+                value: p.maxTokens.toDouble(),
+                min: 80,
+                max: 1600,
+                step: 20,
+                onChanged: (v) => widget.actions.onUpdateParams(
+                  p.copyWith(maxTokens: (v / 20).round() * 20),
+                ),
+              ),
+              if (!isThirdParty)
+                _ParamSlider(
+                  label: l.textStudio_repetitionPenalty as String,
+                  valueLabel: p.repetitionPenalty.toStringAsFixed(2),
+                  value: p.repetitionPenalty,
+                  min: 1.0,
+                  max: 1.35,
+                  step: 0.01,
+                  onChanged: (v) => widget.actions.onUpdateParams(
+                    p.copyWith(repetitionPenalty: v),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        // 高级选项与提示词编排折叠卡片
+        Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  key: const Key('text-studio-advanced-toggle'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      setState(() => _advancedExpanded = !_advancedExpanded),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _advancedExpanded
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_right,
+                        size: 15,
+                        color: c.muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          l.textStudio_advancedParams as String,
+                          style: UiText.sans(
+                            12,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                      if (!_advancedExpanded)
+                        Text(
+                          l.textStudio_defaultCollapsed as String,
+                          style: UiText.sans(11, color: c.faint),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_advancedExpanded) ...[
+                const SizedBox(height: 10),
+                Text(
+                  l.textStudio_systemPromptPrefix as String,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+                const SizedBox(height: 4),
+                TextStudioInputField(
+                  controller: _sysPrefixCtrl,
+                  hint: l.textStudio_systemPromptPrefixHint as String,
+                  minLines: 2,
+                  maxLines: 4,
+                  onChanged: (v) => widget.actions.onUpdateParams(
+                    p.copyWith(systemPromptPrefix: v),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l.textStudio_builtinPromptMode as String,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+                const SizedBox(height: 4),
+                _FullWidthPresetBar(
+                  selected: p.builtinPromptMode,
+                  labels: {
+                    'keep': l.textStudio_builtinPromptKeep as String,
+                    'replace': l.textStudio_builtinPromptReplace as String,
+                  },
+                  onChanged: (m) => widget.actions.onUpdateParams(
+                    p.copyWith(builtinPromptMode: m),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l.textStudio_systemPrompt as String,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+                const SizedBox(height: 4),
+                TextStudioInputField(
+                  controller: _sysCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  onChanged: (v) =>
+                      widget.actions.onUpdateParams(p.copyWith(systemPrompt: v)),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l.textStudio_postHistoryLabel as String,
+                        style: UiText.sans(11, color: c.faint),
+                      ),
+                    ),
+                    _TinyAction(
+                      label: l.textStudio_fillAntiAssistantTemplate as String,
+                      accent: true,
+                      onTap: () {
+                        const tpl =
+                            '[ 请直接从上文最后一句话无缝继续沉浸叙事；保持相同语言与人称；严禁输出“好的/接下来”等客服开场白、总结或选项列表，严禁替玩家决定下一步行动。 ]';
+                        _postHistoryCtrl.text = tpl;
+                        widget.actions.onUpdateParams(
+                          p.copyWith(postHistoryInstruction: tpl),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                TextStudioInputField(
+                  controller: _postHistoryCtrl,
+                  hint: l.textStudio_postHistoryHint as String,
+                  minLines: 2,
+                  maxLines: 4,
+                  onChanged: (v) => widget.actions.onUpdateParams(
+                    p.copyWith(postHistoryInstruction: v),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l.textStudio_stopSequences as String,
+                  style: UiText.sans(11, color: c.faint),
+                ),
+                const SizedBox(height: 4),
+                TextStudioInputField(
+                  controller: _stopCtrl,
+                  mono: true,
+                  onChanged: (v) => widget.actions.onUpdateParams(
+                    p.copyWith(
+                      stopSequences: v
+                          .split(RegExp(r'[,，]'))
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        // 接口与窗口信息卡
+        _InspectorCard(
+          title: l.textStudio_endpointWindow as String,
+          trailing: Text(
+            isThirdParty
+                ? model.protocol
+                : (l.textStudio_endpointQuota as String),
+            style: UiText.mono(10.5, color: isThirdParty ? c.accent : c.ok),
+          ),
+          child: Text(
+            isThirdParty
+                ? '${model.displayName} · ${_fmtTok(model.contextLimit)} ctx\n${model.baseUrl ?? ''}'
+                : (l.textStudio_endpointSummary as String),
+            style: UiText.mono(11, color: c.muted, height: 1.55),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FullWidthInspectorTabs extends StatelessWidget {
+  const _FullWidthInspectorTabs({
+    required this.selected,
+    required this.memoryLabel,
+    required this.loreLabel,
+    required this.loreCount,
+    required this.paramsLabel,
+    required this.onSelect,
+  });
+
+  final int selected;
+  final String memoryLabel;
+  final String loreLabel;
+  final int loreCount;
+  final String paramsLabel;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    Widget tabButton(int idx, Widget child) {
+      final active = selected == idx;
+      return Expanded(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onSelect(idx),
+            child: Container(
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? c.raised : Colors.transparent,
+                borderRadius: BorderRadius.circular(5),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .35 : .08,
+                          ),
+                          blurRadius: 2,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        spacing: 2,
+        children: [
+          tabButton(
+            0,
+            Text(
+              memoryLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(
+                12,
+                weight: selected == 0 ? FontWeight.w600 : FontWeight.w500,
+                color: selected == 0 ? c.ink : c.muted,
+              ),
+            ),
+          ),
+          tabButton(
+            1,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                Text(
+                  loreLabel,
+                  maxLines: 1,
+                  style: UiText.sans(
+                    12,
+                    weight: selected == 1 ? FontWeight.w600 : FontWeight.w500,
+                    color: selected == 1 ? c.ink : c.muted,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 0.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Text(
+                    '$loreCount',
+                    style: UiText.mono(
+                      10,
+                      weight: FontWeight.w600,
+                      color: selected == 1 ? c.ink : c.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          tabButton(
+            2,
+            Text(
+              paramsLabel,
+              maxLines: 1,
+              style: UiText.sans(
+                12,
+                weight: selected == 2 ? FontWeight.w600 : FontWeight.w500,
+                color: selected == 2 ? c.ink : c.muted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FullWidthPresetBar extends StatelessWidget {
+  const _FullWidthPresetBar({
+    required this.selected,
+    required this.labels,
+    required this.onChanged,
+  });
+
+  final String selected;
+  final Map<String, String> labels;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        spacing: 2,
+        children: [
+          for (final entry in labels.entries)
+            Expanded(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(entry.key),
+                  child: Container(
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected == entry.key
+                          ? c.raised
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(5),
+                      boxShadow: selected == entry.key
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: c.dark ? .35 : .08,
+                                ),
+                                blurRadius: 2,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      entry.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        11.5,
+                        weight: selected == entry.key
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected == entry.key ? c.ink : c.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoreCard extends StatefulWidget {
+  const _LoreCard({
+    required this.entry,
+    required this.triggered,
+    required this.expanded,
+    required this.onToggleExpand,
+    required this.onToggleEnabled,
+    required this.onUpdate,
+    required this.onDelete,
+  });
+
+  final TextLorebookEntry entry;
+  final bool triggered;
+  final bool expanded;
+  final VoidCallback onToggleExpand;
+  final VoidCallback onToggleEnabled;
+  final ValueChanged<TextLorebookEntry> onUpdate;
+  final VoidCallback onDelete;
+
+  @override
+  State<_LoreCard> createState() => _LoreCardState();
+}
+
+class _LoreCardState extends State<_LoreCard> {
+  late final TextEditingController _contentCtrl;
+  late final TextEditingController _keysCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _contentCtrl = TextEditingController(text: widget.entry.content);
+    _keysCtrl = TextEditingController(text: widget.entry.keys.join(', '));
+  }
+
+  @override
+  void dispose() {
+    _contentCtrl.dispose();
+    _keysCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final e = widget.entry;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: widget.expanded ? c.strong : c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          InkWell(
+            onTap: widget.onToggleExpand,
+            child: Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: widget.triggered && e.enabled ? c.ok : c.strong,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    e.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${e.estimatedTokens}t',
+                  style: UiText.mono(10.5, color: c.faint),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: widget.onToggleEnabled,
+                  child: UiSwitch(value: e.enabled),
+                ),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final k in e.keys)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(k, style: UiText.mono(10.5, color: c.muted)),
+                ),
+            ],
+          ),
+          if (widget.expanded) ...[
+            TextStudioInputField(
+              controller: _keysCtrl,
+              onChanged: (v) => widget.onUpdate(
+                e.copyWith(
+                  keys: v
+                      .split(RegExp(r'[,，]'))
+                      .map((s) => s.trim())
+                      .where((s) => s.isNotEmpty)
+                      .toList(),
+                ),
+              ),
+            ),
+            TextStudioInputField(
+              controller: _contentCtrl,
+              minLines: 3,
+              maxLines: 5,
+              onChanged: (v) => widget.onUpdate(e.copyWith(content: v)),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _TinyAction(
+                label: context.l10n.common_delete,
+                onTap: widget.onDelete,
+              ),
+            ),
+          ] else
+            GestureDetector(
+              onTap: widget.onToggleExpand,
+              child: Text(
+                e.content,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(11.5, color: c.muted, height: 1.45),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==================== SHARED STUDIO PRIMITIVES ====================
+
+/// 原型 `.st-field` 复刻：未聚焦无框纯底色，聚焦仅显示单层 1px 强调边框，彻底杜绝双层套框。
+class TextStudioInputField extends StatefulWidget {
+  const TextStudioInputField({
+    super.key,
+    required this.controller,
+    this.hint,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.mono = false,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String? hint;
+  final int minLines;
+  final int maxLines;
+  final bool mono;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<TextStudioInputField> createState() => _TextStudioInputFieldState();
+}
+
+class _TextStudioInputFieldState extends State<TextStudioInputField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final multiline = widget.maxLines > 1 || widget.minLines > 1;
+    final textStyle = widget.mono
+        ? UiText.mono(12, color: c.ink, height: 1.5)
+        : UiText.sans(12, color: c.ink, height: 1.55);
+
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, child) {
+        final focused = _focus.hasFocus;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: multiline
+              ? const EdgeInsets.symmetric(horizontal: 9, vertical: 8)
+              : const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+          decoration: BoxDecoration(
+            color: focused ? c.bg : c.control,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: focused ? c.accent : Colors.transparent,
+            ),
+          ),
+          child: child,
+        );
+      },
+      child: TextField(
+        controller: widget.controller,
+        focusNode: _focus,
+        autofocus: widget.autofocus,
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        style: textStyle,
+        decoration: uiBareDecoration(
+          hintText: widget.hint,
+          hintStyle: textStyle.copyWith(color: c.faint),
+        ),
+      ),
+    );
+  }
+}
+
+class _LabeledDialogField extends StatelessWidget {
+  const _LabeledDialogField({
+    required this.label,
+    required this.controller,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.autofocus = false,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final int minLines;
+  final int maxLines;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(label, style: UiText.sans(11.5, color: c.muted)),
+        TextStudioInputField(
+          controller: controller,
+          minLines: minLines,
+          maxLines: maxLines,
+          autofocus: autofocus,
+        ),
+      ],
+    );
+  }
+}
+
+class _InspectorCard extends StatelessWidget {
+  const _InspectorCard({
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
+
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 6),
+                trailing!,
+              ],
+            ],
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// 精简原型滑杆（4px 圆槽 + 13px 实心圆钮，贴合原型视觉且无多余 Material 留白）。
+class _ParamSlider extends StatelessWidget {
+  const _ParamSlider({
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final double step;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final ratio = ((value - min) / (max - min)).clamp(0.0, 1.0);
+
+    double snap(double localX, double width) {
+      final raw = min + (localX / width).clamp(0.0, 1.0) * (max - min);
+      final stepped = ((raw - min) / step).round() * step + min;
+      return stepped.clamp(min, max);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Row(
+          children: [
+            Text(label, style: UiText.sans(12, color: c.muted)),
+            const Spacer(),
+            Text(
+              valueLabel,
+              style: UiText.mono(12, weight: FontWeight.w600, color: c.ink),
+            ),
+          ],
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth.clamp(1.0, double.infinity);
+            return MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => onChanged(snap(d.localPosition.dx, w)),
+                onHorizontalDragUpdate: (d) =>
+                    onChanged(snap(d.localPosition.dx, w)),
+                child: SizedBox(
+                  height: 16,
+                  width: w,
+                  child: CustomPaint(
+                    painter: _MinimalSliderPainter(
+                      ratio: ratio,
+                      track: c.control,
+                      thumb: c.ink,
+                      thumbBorder: c.raised,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _MinimalSliderPainter extends CustomPainter {
+  const _MinimalSliderPainter({
+    required this.ratio,
+    required this.track,
+    required this.thumb,
+    required this.thumbBorder,
+  });
+
+  final double ratio;
+  final Color track;
+  final Color thumb;
+  final Color thumbBorder;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, cy - 2, size.width, 4),
+        const Radius.circular(99),
+      ),
+      Paint()..color = track,
+    );
+    final cx = (6.5 + ratio * (size.width - 13)).clamp(6.5, size.width - 6.5);
+    canvas.drawCircle(Offset(cx, cy), 6.5, Paint()..color = thumb);
+    canvas.drawCircle(
+      Offset(cx, cy),
+      6.5,
+      Paint()
+        ..color = thumbBorder
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MinimalSliderPainter old) =>
+      old.ratio != ratio ||
+      old.track != track ||
+      old.thumb != thumb ||
+      old.thumbBorder != thumbBorder;
+}
+
+class _RemovableTag extends StatelessWidget {
+  const _RemovableTag({
+    required this.label,
+    required this.onRemove,
+    this.accent = false,
+  });
+
+  final String label;
+  final VoidCallback onRemove;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 3, 5, 3),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: accent ? c.strong.withValues(alpha: .42) : c.border,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Text(
+            label,
+            style: UiText.sans(11, color: c.ink),
+          ),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: Icon(
+                Icons.close,
+                size: 11,
+                color: c.faint,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChipPill extends StatelessWidget {
+  const _FilterChipPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: selected ? c.control : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: selected ? c.border : Colors.transparent),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(
+            11,
+            weight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? c.ink : c.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HoverUnderlineTextButton extends StatefulWidget {
+  const _HoverUnderlineTextButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  State<_HoverUnderlineTextButton> createState() =>
+      _HoverUnderlineTextButtonState();
+}
+
+class _HoverUnderlineTextButtonState extends State<_HoverUnderlineTextButton> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Text(
+            widget.label,
+            style: UiText.sans(
+              11,
+              color: _hover ? c.ink : c.muted,
+            ).copyWith(
+              decoration: _hover ? TextDecoration.underline : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IconGhostButton extends StatelessWidget {
+  const _IconGhostButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(icon, size: 15, color: c.muted),
+        ),
+      ),
+    );
+  }
+}
+
+class _OutlinedMiniButton extends StatelessWidget {
+  const _OutlinedMiniButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            Icon(icon, size: 13.5, color: c.ink),
+            Text(
+              label,
+              style: UiText.sans(12, weight: FontWeight.w500, color: c.ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GhostMiniButton extends StatefulWidget {
+  const _GhostMiniButton({
+    this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData? icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_GhostMiniButton> createState() => _GhostMiniButtonState();
+}
+
+class _GhostMiniButtonState extends State<_GhostMiniButton> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _hover ? c.hover : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (widget.icon != null)
+                Icon(widget.icon, size: 14, color: _hover ? c.ink : c.muted),
+              Text(
+                widget.label,
+                style: UiText.sans(
+                  12,
+                  weight: FontWeight.w500,
+                  color: _hover ? c.ink : c.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandMiniButton extends StatefulWidget {
+  const _BrandMiniButton({
+    super.key,
+    this.icon,
+    required this.label,
+    this.shortcutHint,
+    this.height = 30,
+    required this.onTap,
+  });
+
+  final IconData? icon;
+  final String label;
+  final String? shortcutHint;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  State<_BrandMiniButton> createState() => _BrandMiniButtonState();
+}
+
+class _BrandMiniButtonState extends State<_BrandMiniButton> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final bg = _hover ? Color.lerp(c.brand, Colors.white, .10)! : c.brand;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          height: widget.height,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              if (widget.icon != null)
+                Icon(widget.icon, size: 15, color: c.onBrand),
+              Text(
+                widget.label,
+                style: UiText.sans(
+                  12.5,
+                  weight: FontWeight.w600,
+                  color: c.onBrand,
+                ),
+              ),
+              if (widget.shortcutHint != null)
+                Text(
+                  widget.shortcutHint!,
+                  style: UiText.mono(
+                    10.5,
+                    color: c.onBrand.withValues(alpha: .76),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TinyAction extends StatefulWidget {
+  const _TinyAction({
+    required this.label,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool accent;
+
+  @override
+  State<_TinyAction> createState() => _TinyActionState();
+}
+
+class _TinyActionState extends State<_TinyAction> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          decoration: BoxDecoration(
+            color: _hover ? c.hover : Colors.transparent,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            widget.label,
+            style: UiText.sans(
+              11,
+              weight: FontWeight.w500,
+              color: widget.accent ? c.accent : (_hover ? c.ink : c.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomPresetChip extends StatefulWidget {
+  const _CustomPresetChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_CustomPresetChip> createState() => _CustomPresetChipState();
+}
+
+class _CustomPresetChipState extends State<_CustomPresetChip> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? c.accent.withValues(alpha: .13)
+                : (_hover ? c.hover : c.control),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: widget.selected
+                  ? c.accent
+                  : (_hover ? c.strong : c.border),
+            ),
+          ),
+          child: Text(
+            widget.label,
+            style: UiText.sans(
+              11,
+              weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+              color: widget.selected ? c.accent : (_hover ? c.ink : c.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _fmtTok(int tokens) {
+  if (tokens >= 1000) return '${(tokens / 1000).toStringAsFixed(1)}k';
+  return '$tokens';
+}
+
+String _formatRelativeTime(DateTime updatedAt) {
+  final diff = DateTime.now().difference(updatedAt);
+  if (diff.inMinutes < 2) return '刚刚';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 30) return '${diff.inDays}d';
+  return '${updatedAt.month}/${updatedAt.day}';
+}

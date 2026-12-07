@@ -22,11 +22,13 @@ class AgentWelcome extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     final hour = d.now.hour;
-    final greet = hour < 12
-        ? l.ag_greetMorning
-        : hour < 18
-        ? l.ag_greetAfternoon
-        : l.ag_greetEvening;
+    final greet =
+        d.welcomeTitle ??
+        (hour < 12
+            ? l.ag_greetMorning
+            : hour < 18
+            ? l.ag_greetAfternoon
+            : l.ag_greetEvening);
     final recent = d.chats.where((x) => x.id != d.chat.id).take(3).toList();
     final tasks = (d.quick ?? agentDefaultQuick(l)).take(6).toList();
     return SingleChildScrollView(
@@ -45,7 +47,10 @@ class AgentWelcome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(l.ag_greetHint, style: UiText.sans(12, color: c.muted)),
+          Text(
+            d.welcomeSubtitle ?? l.ag_greetHint,
+            style: UiText.sans(12, color: c.muted),
+          ),
           if (s.slots.draftCard case final card?) ...[
             const SizedBox(height: 18),
             card,

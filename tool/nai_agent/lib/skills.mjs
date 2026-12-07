@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadSkillsFromDir } from '@earendil-works/pi-coding-agent';
 
 export const builtinSkillsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+export const builtinTextSkillsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills-text');
 // Highest priority first: a workspace copy replaces a global one, which replaces the built-in.
 const order = ['workspace', 'global', 'builtin'];
 

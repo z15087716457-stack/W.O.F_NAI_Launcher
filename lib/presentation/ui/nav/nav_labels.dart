@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/common/studio_icons.dart';
@@ -44,6 +44,23 @@ String navGroupLabel(BuildContext context, int group) {
     2 => l.navShell_group_assets,
     _ => l.navShell_group_tools,
   };
+}
+
+extension NavTextPageLook on NavTextPage {
+  IconData get icon => switch (this) {
+    NavTextPage.stories => Icons.auto_stories_outlined,
+    NavTextPage.lorebook => Icons.public_outlined,
+    NavTextPage.presets => Icons.tune_outlined,
+  };
+
+  String label(BuildContext context) {
+    final l = context.l10n;
+    return switch (this) {
+      NavTextPage.stories => l.navShell_text_stories,
+      NavTextPage.lorebook => l.navShell_text_lorebook,
+      NavTextPage.presets => l.navShell_text_presets,
+    };
+  }
 }
 
 extension NavTaskLook on NavTaskKind {

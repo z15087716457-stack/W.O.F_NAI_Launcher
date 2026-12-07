@@ -14,6 +14,12 @@ class ApiConstants {
   /// 图像生成 API 基础 URL
   static const String imageBaseUrl = 'https://image.novelai.net';
 
+  /// 文本生成 API 基础 URL（新一代 GLM-4.6 / Xialong v1 OpenAI 兼容入口）
+  static const String textBaseUrl = 'https://text.novelai.net';
+
+  /// 文本生成 Chat Completions 端点
+  static const String textChatCompletionsEndpoint = '/oa/v1/chat/completions';
+
   /// 密码重置 URL (NovelAI 官网的登录页面，提供密码重置功能)
   static const String passwordResetUrl = 'https://novelai.net/login';
 

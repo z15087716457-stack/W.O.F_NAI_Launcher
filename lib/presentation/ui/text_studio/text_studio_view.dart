@@ -1,0 +1,3734 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../widgets/navigation/window_chrome_layout.dart';
+import '../agent/agent_mark.dart';
+import '../kit/ui_colors.dart';
+import '../kit/ui_controls.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_popover.dart';
+import '../kit/ui_svg_icon.dart';
+import '../kit/ui_text.dart';
+import '../nav/nav_contract.dart';
+import 'text_studio_contract.dart';
+import 'text_studio_widgets.dart';
+
+/// 文本工作区主视图（纯 UI 层，严格遵循 ui_shell_boundary 边界）。
+class TextStudioView extends StatefulWidget {
+  const TextStudioView({
+    super.key,
+    required this.data,
+    required this.actions,
+  });
+
+  final TextStudioViewData data;
+  final TextStudioActions actions;
+
+  @override
+  State<TextStudioView> createState() => _TextStudioViewState();
+}
+
+enum _ToolbarPopover { model, readingPrefs }
+
+class _TextStudioViewState extends State<TextStudioView> {
+  var _leftOpen = true;
+  var _rightOpen = true;
+  var _zenMode = false;
+  var _leftCollapsedByAgent = false;
+  String? _highlightedLoreId;
+  _ToolbarPopover? _openPopover;
+  UiPopoverAnchor? _popoverAnchor;
+  var _modelSubmenuOnRight = true;
+  final _titleController = TextEditingController();
+  final _scrollController = ScrollController();
+  String? _syncedTitleStoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTitle();
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStudioView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.data.activeStory?.id != _syncedTitleStoryId) {
+      _syncTitle();
+    }
+    if (widget.data.agentOpen != oldWidget.data.agentOpen) {
+      if (widget.data.agentOpen) {
+        final width = MediaQuery.maybeSizeOf(context)?.width ?? 1920;
+        if (width < 1640 && _leftOpen) {
+          _leftOpen = false;
+          _leftCollapsedByAgent = true;
+        }
+      } else if (_leftCollapsedByAgent) {
+        if (!_zenMode) _leftOpen = true;
+        _leftCollapsedByAgent = false;
+      }
+    }
+    if (widget.data.generating && _scrollController.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        }
+      });
+    }
+  }
+
+  void _syncTitle() {
+    final s = widget.data.activeStory;
+    _syncedTitleStoryId = s?.id;
+    _titleController.text = s?.title ?? '';
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _toggleZen() {
+    setState(() {
+      _zenMode = !_zenMode;
+      _leftOpen = !_zenMode;
+      _rightOpen = !_zenMode;
+    });
+  }
+
+  void _toggleToolbarPopover(_ToolbarPopover which, BuildContext buttonCtx) {
+    if (_openPopover == which) {
+      setState(() {
+        _openPopover = null;
+        _popoverAnchor = null;
+      });
+      return;
+    }
+    final box = buttonCtx.findRenderObject()! as RenderBox;
+    if (which == _ToolbarPopover.model) {
+      final screenW = MediaQuery.sizeOf(context).width;
+      final bottomLeft = box.localToGlobal(
+        box.size.bottomLeft(const Offset(0, 6)),
+      );
+      final bottomRight = box.localToGlobal(
+        box.size.bottomRight(const Offset(0, 6)),
+      );
+      // 右侧留够 304(主表) + 6(间距) + 168(思考强度子菜单) + 12(边距) 时，贴左向右展开；
+      // 否则贴右向左展开子菜单，保证主列表绝不跳动且不裁切出屏。
+      final openRight = (bottomLeft.dx + 304 + 6 + 168 + 12) <= screenW;
+      setState(() {
+        _openPopover = which;
+        _modelSubmenuOnRight = openRight;
+        _popoverAnchor = openRight
+            ? UiPopoverAnchor(bottomLeft, alignRight: false)
+            : UiPopoverAnchor(bottomRight, alignRight: true);
+      });
+      return;
+    }
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(const Offset(0, 6)),
+    );
+    setState(() {
+      _openPopover = which;
+      _popoverAnchor = UiPopoverAnchor(bottomRight, alignRight: true);
+    });
+  }
+
+  void _dismissPopover() {
+    if (_openPopover == null) return;
+    setState(() {
+      _openPopover = null;
+      _popoverAnchor = null;
+    });
+  }
+
+  Future<void> _openNewStoryDialog() async {
+    final l = context.l10n;
+    final c = context.ui;
+    var mode = TextStoryMode.adventure;
+    final titleCtrl = TextEditingController();
+    final openingCtrl = TextEditingController();
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: c.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.border),
+          ),
+          child: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        l.textStudio_newStoryTitle,
+                        style: UiText.sans(
+                          14,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                      const Spacer(),
+                      _ToolbarIconBtn(
+                        icon: Icons.close,
+                        tooltip: l.common_close,
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 14,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Expanded(
+                            child: _ModeChoiceCard(
+                              selected: mode == TextStoryMode.adventure,
+                              accentColor: c.ok,
+                              title: l.textStudio_modeAdventure,
+                              badge: 'Do / Say',
+                              description: l.textStudio_modeAdventureDesc,
+                              onTap: () => setDialogState(
+                                () => mode = TextStoryMode.adventure,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _ModeChoiceCard(
+                              selected: mode == TextStoryMode.story,
+                              accentColor: c.accent,
+                              title: l.textStudio_modeStory,
+                              badge: 'Story',
+                              description: l.textStudio_modeStoryDesc,
+                              onTap: () => setDialogState(
+                                () => mode = TextStoryMode.story,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 5,
+                        children: [
+                          Text(
+                            l.textStudio_storyTitleLabel,
+                            style: UiText.sans(11.5, color: c.muted),
+                          ),
+                          TextStudioInputField(
+                            controller: titleCtrl,
+                            hint: l.textStudio_storyTitleHint,
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 5,
+                        children: [
+                          Text(
+                            l.textStudio_openingLabel,
+                            style: UiText.sans(11.5, color: c.muted),
+                          ),
+                          TextStudioInputField(
+                            controller: openingCtrl,
+                            hint: l.textStudio_openingHint,
+                            minLines: 3,
+                            maxLines: 5,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: 8,
+                        children: [
+                          UiChipButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            children: [Text(l.common_cancel)],
+                          ),
+                          UiChipButton(
+                            primary: true,
+                            onPressed: () => Navigator.pop(ctx, true),
+                            children: [Text(l.textStudio_createAndStart)],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (created == true) {
+      widget.actions.onCreateStory(
+        mode: mode,
+        title: titleCtrl.text.trim(),
+        opening: openingCtrl.text.trim(),
+      );
+    }
+    titleCtrl.dispose();
+    openingCtrl.dispose();
+  }
+
+  Future<void> _openContextDialog() async {
+    final assembly = widget.data.contextAssembly;
+    if (assembly == null) return;
+    final c = context.ui;
+    final l = context.l10n;
+    final total =
+        (assembly.memoryTokens +
+                assembly.lorebookTokens +
+                assembly.storyTokens +
+                assembly.authorsNoteTokens)
+            .clamp(1, assembly.contextBudget);
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            l.textStudio_contextInspectorTitle,
+                            style: UiText.sans(
+                              14,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                          Text(
+                            l.textStudio_endpointSummary,
+                            style: UiText.mono(11, color: c.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _ToolbarIconBtn(
+                      icon: Icons.close,
+                      tooltip: l.common_close,
+                      onTap: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      // 4 段式上下文占比条（与原型一致）
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          height: 10,
+                          color: c.control,
+                          child: Row(
+                            children: [
+                              if (assembly.memoryTokens > 0)
+                                Flexible(
+                                  flex: (assembly.memoryTokens * 100 ~/ total)
+                                      .clamp(4, 40),
+                                  child: ColoredBox(color: c.warn),
+                                ),
+                              if (assembly.lorebookTokens > 0)
+                                Flexible(
+                                  flex: (assembly.lorebookTokens * 100 ~/ total)
+                                      .clamp(4, 40),
+                                  child: ColoredBox(color: c.ok),
+                                ),
+                              if (assembly.storyTokens > 0)
+                                Flexible(
+                                  flex: (assembly.storyTokens * 100 ~/ total)
+                                      .clamp(8, 70),
+                                  child: ColoredBox(color: c.accent),
+                                ),
+                              if (assembly.authorsNoteTokens > 0)
+                                Flexible(
+                                  flex:
+                                      (assembly.authorsNoteTokens * 100 ~/ total)
+                                          .clamp(3, 25),
+                                  child: ColoredBox(color: c.evo),
+                                ),
+                              Flexible(
+                                flex: ((assembly.contextBudget - total) *
+                                        100 ~/
+                                        assembly.contextBudget)
+                                    .clamp(5, 60),
+                                child: const SizedBox.expand(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_tabMemory} · ${assembly.memoryTokens}',
+                              color: c.warn,
+                            ),
+                          ),
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_tabLorebook} · ${assembly.lorebookTokens}',
+                              color: c.ok,
+                            ),
+                          ),
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_badgeStory} · ${assembly.storyTokens}',
+                              color: c.accent,
+                            ),
+                          ),
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  'Note · ${assembly.authorsNoteTokens}',
+                              color: c.evo,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (assembly.systemPreview.isNotEmpty)
+                        _PreviewSection(
+                          title: l.textStudio_systemPrompt,
+                          titleColor: c.ink,
+                          body: assembly.systemPreview,
+                        ),
+                      if (assembly.memoryPreview.isNotEmpty)
+                        _PreviewSection(
+                          title: l.textStudio_memoryTitle,
+                          titleColor: c.warn,
+                          body: assembly.memoryPreview,
+                        ),
+                      if (assembly.triggeredLorebooks.isNotEmpty)
+                        _PreviewSection(
+                          title:
+                              '${l.textStudio_loreTriggered} (${assembly.triggeredLorebooks.length})',
+                          titleColor: c.ok,
+                          body: assembly.triggeredLorebooks
+                              .map((e) => '• ${e.name}: ${e.content}')
+                              .join('\n'),
+                        ),
+                      _PreviewSection(
+                        title: l.textStudio_stopSequences,
+                        titleColor: c.accent,
+                        body: assembly.stopSequences.isEmpty
+                            ? '—'
+                            : assembly.stopSequences.join(' , '),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarPopoverContent(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    if (_openPopover == _ToolbarPopover.model) {
+      final currentParams =
+          widget.data.activeStory?.params ?? TextGenerationParams.balanced;
+      return _ModelSelectorPopover(
+        models: widget.data.availableModels,
+        activeModel: widget.data.activeModel,
+        currentReasoningEffort: currentParams.reasoningEffort,
+        submenuOnRight: _modelSubmenuOnRight,
+        onSelectModel: (opt) {
+          widget.actions.onSelectModel(opt);
+          _dismissPopover();
+        },
+        onSelectModelAndEffort: (opt, effort) {
+          if (opt.selectionKey != widget.data.activeModel.selectionKey) {
+            widget.actions.onSelectModel(opt);
+          }
+          widget.actions.onUpdateParams(
+            currentParams.copyWith(reasoningEffort: effort),
+          );
+          _dismissPopover();
+        },
+      );
+    }
+
+    // Aa 阅读排版与显示浮层（与原型 #typo-menu 对齐）
+    final prefs = widget.data.readingPrefs;
+    return _PopoverCard(
+      width: 258,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Text(
+                l.textStudio_fontLabel,
+                style: UiText.sans(11, weight: FontWeight.w500, color: c.muted),
+              ),
+              _FullWidthChoiceBar<bool>(
+                values: const [false, true],
+                selected: prefs.serifFont,
+                labelOf: (serif) =>
+                    serif ? l.textStudio_fontSerif : l.textStudio_fontSans,
+                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                  prefs.copyWith(serifFont: v),
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    l.textStudio_fontSizeLabel,
+                    style: UiText.sans(11, color: c.muted),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${prefs.fontSize.toStringAsFixed(prefs.fontSize == 15.5 ? 1 : 0)}px',
+                    style: UiText.mono(11, color: c.ink),
+                  ),
+                ],
+              ),
+              _FullWidthChoiceBar<double>(
+                values: const [14.0, 15.5, 17.0],
+                selected: prefs.fontSize,
+                labelOf: (s) => s == 14.0
+                    ? l.textStudio_sizeSmall
+                    : (s == 17.0
+                          ? l.textStudio_sizeLarge
+                          : l.textStudio_sizeStandard),
+                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                  prefs.copyWith(fontSize: v),
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Text(
+                l.textStudio_columnWidthLabel,
+                style: UiText.sans(11, weight: FontWeight.w500, color: c.muted),
+              ),
+              _FullWidthChoiceBar<double>(
+                values: const [620.0, 700.0, 820.0],
+                selected: prefs.columnWidth,
+                labelOf: (w) => w == 620.0
+                    ? l.textStudio_widthNarrow
+                    : (w == 820.0
+                          ? l.textStudio_widthWide
+                          : l.textStudio_widthStandard),
+                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                  prefs.copyWith(columnWidth: v),
+                ),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.border)),
+            ),
+            child: Column(
+              spacing: 6,
+              children: [
+                _SwitchRow(
+                  label: l.textStudio_showProvenance,
+                  value: prefs.showProvenance,
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(showProvenance: v),
+                  ),
+                ),
+                _SwitchRow(
+                  label: l.textStudio_showIllustrations,
+                  value: prefs.showIllustrations,
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(showIllustrations: v),
+                  ),
+                ),
+                _SwitchRow(
+                  label: l.textStudio_showSuggestions,
+                  value: prefs.showSuggestions,
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(showSuggestions: v),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    if (widget.data.loading) {
+      return ColoredBox(
+        color: c.page,
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+
+    return UiPopover(
+      anchor: _popoverAnchor,
+      onDismiss: _dismissPopover,
+      builder: _buildToolbarPopoverContent,
+      child: switch (widget.data.subPage) {
+        NavTextPage.stories => _buildStoriesWorkbench(context),
+        NavTextPage.lorebook => _buildGlobalLorebookView(context),
+        NavTextPage.presets => _buildPresetsScenariosView(context),
+      },
+    );
+  }
+
+  Widget _buildStoriesWorkbench(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final story = widget.data.activeStory;
+    final chromeReserve = WindowChromeScope.activeOf(context)
+        ? WindowChromeScope.reservedWidthOf(context)
+        : 0.0;
+
+    return ColoredBox(
+      key: const Key('text-studio-workbench'),
+      color: c.bg,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_leftOpen)
+            TextStudioStorySidebar(
+              data: widget.data,
+              actions: widget.actions,
+              onOpenNewStory: _openNewStoryDialog,
+            ),
+          Expanded(
+            child: Column(
+              children: [
+                // 44px 顶栏（含窗口拖拽区与右侧系统窗口按钮留白）
+                WindowHeaderDragSurface(
+                  child: Container(
+                    height: 44,
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      0,
+                      _rightOpen ? 12 : chromeReserve + 10,
+                      0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.bg,
+                      border: Border(bottom: BorderSide(color: c.border)),
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        // 左侧组占满全部剩余宽度，确保右侧工具按钮永远紧贴中栏右边缘
+                        Expanded(
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              _ToolbarIconBtn(
+                                icon: Icons.view_sidebar_outlined,
+                                tooltip: l.textStudio_localStories,
+                                onTap: () => setState(() {
+                                  _leftOpen = !_leftOpen;
+                                  _zenMode = !_leftOpen && !_rightOpen;
+                                }),
+                              ),
+                              if (story != null) ...[
+                                _StoryModePill(
+                                  mode: story.mode,
+                                  onTap: widget.actions.onToggleStoryMode,
+                                ),
+                                // 无边框纯内联标题编辑（与原型完全一致，无多余外框）
+                                Flexible(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 80,
+                                      maxWidth: 250,
+                                    ),
+                                    child: IntrinsicWidth(
+                                      child: TextField(
+                                        controller: _titleController,
+                                        onSubmitted:
+                                            widget.actions.onRenameStory,
+                                        onEditingComplete: () => widget.actions
+                                            .onRenameStory(
+                                              _titleController.text,
+                                            ),
+                                        style: UiText.sans(
+                                          13.5,
+                                          weight: FontWeight.w600,
+                                          color: c.ink,
+                                        ),
+                                        decoration: uiBareDecoration(),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 5,
+                                  children: [
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: c.faint,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    Text(
+                                      l.textStudio_savedLocally,
+                                      style: UiText.sans(11, color: c.faint),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Builder(
+                          builder: (btnCtx) => _ModelCapsuleTrigger(
+                            active: widget.data.activeModel,
+                            reasoningEffort:
+                                story?.params.reasoningEffort ?? 'auto',
+                            open: _openPopover == _ToolbarPopover.model,
+                            onTap: () => _toggleToolbarPopover(
+                              _ToolbarPopover.model,
+                              btnCtx,
+                            ),
+                          ),
+                        ),
+                        Builder(
+                          builder: (btnCtx) => _ToolbarTextBtn(
+                            label: 'Aa',
+                            active:
+                                _openPopover == _ToolbarPopover.readingPrefs,
+                            tooltip: l.textStudio_readingPrefsTitle,
+                            onTap: () => _toggleToolbarPopover(
+                              _ToolbarPopover.readingPrefs,
+                              btnCtx,
+                            ),
+                          ),
+                        ),
+                        _ToolbarIconBtn(
+                          icon: _zenMode
+                              ? Icons.close_fullscreen
+                              : Icons.open_in_full,
+                          active: _zenMode,
+                          tooltip: l.textStudio_zenMode,
+                          onTap: _toggleZen,
+                        ),
+                        _ToolbarIconBtn(
+                          icon: Icons.dock_outlined,
+                          active: _rightOpen,
+                          tooltip: l.textStudio_tabStatusMemory,
+                          onTap: () => setState(() {
+                            _rightOpen = !_rightOpen;
+                            _zenMode = !_leftOpen && !_rightOpen;
+                          }),
+                        ),
+                        if (widget.actions.onToggleAgent != null)
+                          AgentToggleButton(
+                            key: const Key('text-studio-agent-toggle'),
+                            expanded: widget.data.agentOpen,
+                            badge: widget.data.agentBadge,
+                            tooltip: l.textStudio_agentToggleTooltip,
+                            onPressed: widget.actions.onToggleAgent!,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 错误提示条
+                if (widget.data.errorMessage case final err?)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    color: c.error.withValues(alpha: .12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline, size: 15, color: c.error),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _localizeError(context, err),
+                            style: UiText.sans(12, color: c.error),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: widget.actions.onDismissError,
+                          icon: Icon(Icons.close, size: 15, color: c.error),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // 正文流 + 底部悬浮渐隐输入条
+                Expanded(
+                  child: story == null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 12,
+                            children: [
+                              Text(
+                                l.textStudio_emptyStories,
+                                style: UiText.sans(13, color: c.muted),
+                              ),
+                              UiChipButton(
+                                primary: true,
+                                onPressed: _openNewStoryDialog,
+                                children: [
+                                  const Icon(Icons.add, size: 15),
+                                  Text(l.textStudio_newStoryTitle),
+                                ],
+                              ),
+                            ],
+                          ),
+                        )
+                      : Stack(
+                          children: [
+                            ListView(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.fromLTRB(
+                                36,
+                                32,
+                                36,
+                                212,
+                              ),
+                              children: [
+                                Center(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth:
+                                          widget.data.readingPrefs.columnWidth,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildStoryCanvasHeader(context, story),
+                                        const SizedBox(height: 18),
+                                        for (var i = 0;
+                                            i < story.blocks.length;
+                                            i++)
+                                          TextStudioStoryBlockCard(
+                                            key: ValueKey(story.blocks[i].id),
+                                            block: story.blocks[i],
+                                            isAdventure:
+                                                story.mode ==
+                                                TextStoryMode.adventure,
+                                            isLast:
+                                                i == story.blocks.length - 1,
+                                            isStreamingThis:
+                                                widget.data.generating &&
+                                                i == story.blocks.length - 1,
+                                            prefs: widget.data.readingPrefs,
+                                            activeLorebooks:
+                                                widget.data.lorebooks,
+                                            onCycleBranch: (d) =>
+                                                widget.actions.onCycleBranch(
+                                                  story.blocks[i].id,
+                                                  d,
+                                                ),
+                                            onEditBlock: (text) =>
+                                                widget.actions.onEditBlock(
+                                                  story.blocks[i].id,
+                                                  text,
+                                                ),
+                                            onRewindHere: () => widget.actions
+                                                .onRewindToBlock(
+                                                  story.blocks[i].id,
+                                                ),
+                                            onAttachImage: () => widget.actions
+                                                .onAttachImageToBlock(
+                                                  story.blocks[i].id,
+                                                ),
+                                            onToggleIllusCollapsed: () => widget
+                                                .actions
+                                                .onToggleIllusCollapsed(
+                                                  story.blocks[i].id,
+                                                ),
+                                            onRemoveIllus: () => widget.actions
+                                                .onRemoveIllus(
+                                                  story.blocks[i].id,
+                                                ),
+                                            onSendToImage: () => widget.actions
+                                                .onSendBlockToImageStudio(
+                                                  story.blocks[i].id,
+                                                ),
+                                            onTapLoreKeyword: (entry) {
+                                              setState(() {
+                                                _rightOpen = true;
+                                                _highlightedLoreId = entry.id;
+                                              });
+                                            },
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            // 底部悬浮输入条（含全宽底向渐隐蒙层）
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: TextStudioComposerDock(
+                                data: widget.data,
+                                actions: widget.actions,
+                                onOpenContextModal: _openContextDialog,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+          if (_rightOpen && story != null)
+            TextStudioInspector(
+              data: widget.data,
+              actions: widget.actions,
+              highlightedLoreId: _highlightedLoreId,
+              topChromeHeight: chromeReserve > 0
+                  ? WindowChromeScope.heightOf(context)
+                  : 0,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStoryCanvasHeader(BuildContext context, TextStory story) {
+    final c = context.ui;
+    final l = context.l10n;
+    final triggeredCount =
+        widget.data.contextAssembly?.triggeredLorebooks.length ?? 0;
+    final isAdv = story.mode == TextStoryMode.adventure;
+    return Container(
+      padding: const EdgeInsets.only(bottom: 18),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: c.control,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: c.border),
+                ),
+                child: Text(
+                  isAdv
+                      ? '${l.textStudio_modeAdventure} · ${l.textStudio_turnsCount(story.turnCount)}'
+                      : (story.genre.isNotEmpty
+                            ? story.genre.split(RegExp(r'[,，]')).first.trim()
+                            : l.textStudio_modeStory),
+                  style: UiText.mono(
+                    11,
+                    color: c.muted,
+                    weight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (triggeredCount > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 5,
+                    children: [
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: c.ok.withValues(alpha: .65),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      Text(
+                        l.textStudio_loreHitsBadge(triggeredCount),
+                        style: UiText.sans(11, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const Spacer(),
+              Text(
+                l.textStudio_blocksChars(
+                  story.blocks.length,
+                  story.totalCharacters,
+                ),
+                style: UiText.mono(11, color: c.faint),
+              ),
+            ],
+          ),
+          Text(
+            story.title,
+            style: UiText.sans(
+              22,
+              weight: FontWeight.w700,
+              color: c.ink,
+              height: 1.3,
+            ).copyWith(letterSpacing: -0.3),
+          ),
+          if (widget.data.readingPrefs.showProvenance)
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: isAdv
+                  ? [
+                      _LegendItem(
+                        color: c.ink.withValues(alpha: .28),
+                        label: l.textStudio_adventureActionLegend,
+                      ),
+                      _LegendItem(
+                        color: c.warn.withValues(alpha: .6),
+                        label: l.textStudio_adventureSayLegend,
+                      ),
+                      _LegendItem(
+                        color: c.accent.withValues(alpha: .7),
+                        label: l.textStudio_adventureAiLegend,
+                      ),
+                      _LegendItem(
+                        color: c.ok.withValues(alpha: .7),
+                        label: l.textStudio_loreKeywordLegend,
+                        thick: true,
+                      ),
+                    ]
+                  : [
+                      _LegendItem(
+                        color: c.evo,
+                        label: l.textStudio_provenancePrompt,
+                      ),
+                      _LegendItem(
+                        color: c.ink.withValues(alpha: .35),
+                        label: l.textStudio_provenanceUser,
+                      ),
+                      _LegendItem(
+                        color: c.accent,
+                        label: l.textStudio_provenanceAi,
+                      ),
+                      _LegendItem(
+                        color: c.warn,
+                        label: l.textStudio_provenanceEdited,
+                      ),
+                    ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openNewLoreDialog() async {
+    final l = context.l10n;
+    final c = context.ui;
+    final nameCtrl = TextEditingController();
+    final keysCtrl = TextEditingController();
+    final contentCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      l.textStudio_addEntry,
+                      style: UiText.sans(
+                        14,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                    const Spacer(),
+                    _ToolbarIconBtn(
+                      icon: Icons.close,
+                      tooltip: l.common_close,
+                      onTap: () => Navigator.pop(ctx, false),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 5,
+                      children: [
+                        Text(
+                          l.textStudio_loreName,
+                          style: UiText.sans(11.5, color: c.muted),
+                        ),
+                        TextStudioInputField(
+                          controller: nameCtrl,
+                          autofocus: true,
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 5,
+                      children: [
+                        Text(
+                          l.textStudio_loreKeys,
+                          style: UiText.sans(11.5, color: c.muted),
+                        ),
+                        TextStudioInputField(controller: keysCtrl),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 5,
+                      children: [
+                        Text(
+                          l.textStudio_loreContent,
+                          style: UiText.sans(11.5, color: c.muted),
+                        ),
+                        TextStudioInputField(
+                          controller: contentCtrl,
+                          minLines: 3,
+                          maxLines: 5,
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      spacing: 8,
+                      children: [
+                        UiChipButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          children: [Text(l.common_cancel)],
+                        ),
+                        UiChipButton(
+                          primary: true,
+                          onPressed: () => Navigator.pop(ctx, true),
+                          children: [Text(l.common_confirm)],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      widget.actions.onAddLorebook(
+        name: nameCtrl.text.trim(),
+        keys: keysCtrl.text
+            .split(RegExp(r'[,，]'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        content: contentCtrl.text.trim(),
+      );
+    }
+    nameCtrl.dispose();
+    keysCtrl.dispose();
+    contentCtrl.dispose();
+  }
+
+  Widget _buildGlobalLorebookView(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final topDragHeight = WindowChromeScope.activeOf(context)
+        ? WindowChromeScope.heightOf(context)
+        : 8.0;
+    final entries = widget.data.lorebooks;
+    final triggeredIds = {
+      for (final e
+          in widget.data.contextAssembly?.triggeredLorebooks ??
+              const <TextLorebookEntry>[])
+        e.id,
+    };
+
+    Widget cardOf(TextLorebookEntry entry) {
+      final triggered = triggeredIds.contains(entry.id) && entry.enabled;
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      14,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: triggered
+                          ? c.strong.withValues(alpha: .45)
+                          : c.border,
+                    ),
+                  ),
+                  child: Text(
+                    '${triggered ? l.textStudio_loreHitCurrentStory : l.textStudio_loreIdle} · ${entry.estimatedTokens} tok',
+                    style: UiText.mono(
+                      11,
+                      color: triggered ? c.ink : c.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () => widget.actions.onToggleLorebook(entry.id),
+                    child: UiSwitch(value: entry.enabled),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final k in entry.keys)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(k, style: UiText.mono(11, color: c.ink)),
+                  ),
+              ],
+            ),
+            Text(
+              entry.content,
+              style: UiText.sans(12, color: c.muted, height: 1.6),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ColoredBox(
+      key: const Key('text-studio-lorebook-page'),
+      color: c.page,
+      child: Column(
+        children: [
+          WindowHeaderDragSurface(
+            child: SizedBox(height: topDragHeight, width: double.infinity),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCol = constraints.maxWidth >= 760;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 36),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1024),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 20,
+                        children: [
+                          // 页面大标题 + 操作按钮（严格对齐原型 #view-text-lorebook）
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 4,
+                                  children: [
+                                    Text(
+                                      l.textStudio_loreLibraryTitle,
+                                      style: UiText.sans(
+                                        18,
+                                        weight: FontWeight.w700,
+                                        color: c.ink,
+                                      ).copyWith(letterSpacing: -0.3),
+                                    ),
+                                    Text(
+                                      l.textStudio_loreLibrarySubtitle,
+                                      style: UiText.sans(12, color: c.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  UiChipButton(
+                                    height: 30,
+                                    onPressed: widget.actions.onImportLorebook,
+                                    children: [
+                                      Text(l.textStudio_importLorebook),
+                                    ],
+                                  ),
+                                  UiChipButton(
+                                    height: 30,
+                                    onPressed: widget.actions.onExportLorebook,
+                                    children: [
+                                      Text(l.textStudio_exportLorebook),
+                                    ],
+                                  ),
+                                  UiChipButton(
+                                    height: 30,
+                                    primary: true,
+                                    onPressed: _openNewLoreDialog,
+                                    children: [
+                                      Text('+ ${l.textStudio_addEntry}'),
+                                    ],
+                                  ),
+                                  if (widget.actions.onToggleAgent != null)
+                                    AgentToggleButton(
+                                      expanded: widget.data.agentOpen,
+                                      badge: widget.data.agentBadge,
+                                      tooltip: l.textStudio_agentToggleTooltip,
+                                      onPressed: widget.actions.onToggleAgent!,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+
+                          // 严格 2 列等宽网格（与原型 grid-cols-2 完全一致）
+                          if (twoCol)
+                            Column(
+                              spacing: 12,
+                              children: [
+                                for (var i = 0; i < entries.length; i += 2)
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      spacing: 12,
+                                      children: [
+                                        Expanded(child: cardOf(entries[i])),
+                                        if (i + 1 < entries.length)
+                                          Expanded(
+                                            child: cardOf(entries[i + 1]),
+                                          )
+                                        else
+                                          const Expanded(
+                                            child: SizedBox.shrink(),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            )
+                          else
+                            Column(
+                              spacing: 12,
+                              children: [
+                                for (final entry in entries) cardOf(entry),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openPresetDialog({TextSamplingPreset? editing}) async {
+    final l = context.l10n;
+    final c = context.ui;
+    final base =
+        editing?.params ??
+        widget.data.activeStory?.params ??
+        TextGenerationParams.balanced;
+    final nameCtrl = TextEditingController(text: editing?.name ?? '');
+    final descCtrl = TextEditingController(text: editing?.description ?? '');
+    final sysCtrl = TextEditingController(text: base.systemPrompt);
+    var temperature = base.temperature;
+    var topP = base.topP;
+    var repPenalty = base.repetitionPenalty;
+    var maxTokens = base.maxTokens;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: c.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460, maxHeight: 620),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        editing == null
+                            ? l.textStudio_newPresetTitle
+                            : l.textStudio_editPresetTitle,
+                        style: UiText.sans(
+                          14,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                      const Spacer(),
+                      _ToolbarIconBtn(
+                        icon: Icons.close,
+                        tooltip: l.common_close,
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_presetNameLabel,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: nameCtrl,
+                              hint: l.textStudio_presetNameHint,
+                              autofocus: true,
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_presetDescLabel,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: descCtrl,
+                              hint: l.textStudio_presetDescHint,
+                              minLines: 2,
+                              maxLines: 3,
+                            ),
+                          ],
+                        ),
+                        _DialogSliderRow(
+                          label: 'Temperature',
+                          valueText: temperature.toStringAsFixed(2),
+                          value: temperature,
+                          min: 0.1,
+                          max: 1.8,
+                          onChanged: (v) =>
+                              setDialogState(() => temperature = v),
+                        ),
+                        _DialogSliderRow(
+                          label: 'Top P',
+                          valueText: topP.toStringAsFixed(2),
+                          value: topP,
+                          min: 0.1,
+                          max: 1.0,
+                          onChanged: (v) => setDialogState(() => topP = v),
+                        ),
+                        _DialogSliderRow(
+                          label: 'Repetition Penalty',
+                          valueText: repPenalty.toStringAsFixed(2),
+                          value: repPenalty,
+                          min: 1.0,
+                          max: 1.4,
+                          onChanged: (v) =>
+                              setDialogState(() => repPenalty = v),
+                        ),
+                        _DialogSliderRow(
+                          label: 'Max Tokens',
+                          valueText: '$maxTokens',
+                          value: maxTokens.toDouble(),
+                          min: 80,
+                          max: 1200,
+                          onChanged: (v) => setDialogState(
+                            () => maxTokens = (v / 10).round() * 10,
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_systemPrompt,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: sysCtrl,
+                              minLines: 2,
+                              maxLines: 4,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 8,
+                    children: [
+                      UiChipButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        children: [Text(l.common_cancel)],
+                      ),
+                      UiChipButton(
+                        primary: true,
+                        onPressed: () => Navigator.pop(ctx, true),
+                        children: [Text(l.common_confirm)],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true && nameCtrl.text.trim().isNotEmpty) {
+      final params = base.copyWith(
+        temperature: double.parse(temperature.toStringAsFixed(2)),
+        topP: double.parse(topP.toStringAsFixed(2)),
+        repetitionPenalty: double.parse(repPenalty.toStringAsFixed(2)),
+        maxTokens: maxTokens,
+        systemPrompt: sysCtrl.text.trim(),
+      );
+      widget.actions.onSaveCustomPreset?.call(
+        id: editing?.id,
+        name: nameCtrl.text.trim(),
+        description: descCtrl.text.trim(),
+        params: params,
+      );
+    }
+    nameCtrl.dispose();
+    descCtrl.dispose();
+    sysCtrl.dispose();
+  }
+
+  Future<void> _openScenarioDialog({TextScenarioTemplate? editing}) async {
+    final l = context.l10n;
+    final c = context.ui;
+    final activeStory = widget.data.activeStory;
+    var mode = editing?.mode ?? TextStoryMode.adventure;
+    final titleCtrl = TextEditingController(text: editing?.title ?? '');
+    final descCtrl = TextEditingController(text: editing?.description ?? '');
+    final genreCtrl = TextEditingController(text: editing?.genre ?? '');
+    final tagsCtrl = TextEditingController(text: editing?.tags ?? '');
+    final openingCtrl = TextEditingController(text: editing?.opening ?? '');
+    final memoryCtrl = TextEditingController(text: editing?.memory ?? '');
+    final noteCtrl = TextEditingController(text: editing?.authorsNote ?? '');
+    final locCtrl = TextEditingController(
+      text: editing?.adventureNotes.location ?? '',
+    );
+    final itemsCtrl = TextEditingController(
+      text: (editing?.adventureNotes.items ?? const []).join(', '),
+    );
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: c.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        editing == null
+                            ? l.textStudio_newScenarioTitle
+                            : l.textStudio_editScenarioTitle,
+                        style: UiText.sans(
+                          14,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (editing == null && activeStory != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: UiChipButton(
+                            height: 26,
+                            onPressed: () {
+                              setDialogState(() {
+                                mode = activeStory.mode;
+                                titleCtrl.text = activeStory.title;
+                                if (descCtrl.text.trim().isEmpty) {
+                                  descCtrl.text = activeStory.memory.isNotEmpty
+                                      ? (activeStory.memory.length > 48
+                                            ? '${activeStory.memory.substring(0, 48)}…'
+                                            : activeStory.memory)
+                                      : activeStory.title;
+                                }
+                                genreCtrl.text = activeStory.genre;
+                                tagsCtrl.text = activeStory.tags;
+                                memoryCtrl.text = activeStory.memory;
+                                noteCtrl.text = activeStory.authorsNote;
+                                openingCtrl.text = activeStory.blocks.isNotEmpty
+                                    ? activeStory.blocks.first.activeText
+                                    : '';
+                                locCtrl.text =
+                                    activeStory.adventureNotes.location;
+                                itemsCtrl.text = activeStory
+                                    .adventureNotes
+                                    .items
+                                    .join(', ');
+                              });
+                            },
+                            children: [Text(l.textStudio_fillFromCurrentStory)],
+                          ),
+                        ),
+                      _ToolbarIconBtn(
+                        icon: Icons.close,
+                        tooltip: l.common_close,
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        Row(
+                          spacing: 10,
+                          children: [
+                            Expanded(
+                              child: _ModeChoiceCard(
+                                selected: mode == TextStoryMode.adventure,
+                                accentColor: c.ok,
+                                title: l.textStudio_modeAdventure,
+                                badge: 'Do / Say',
+                                description: l.textStudio_modeAdventureDesc,
+                                onTap: () => setDialogState(
+                                  () => mode = TextStoryMode.adventure,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: _ModeChoiceCard(
+                                selected: mode == TextStoryMode.story,
+                                accentColor: c.accent,
+                                title: l.textStudio_modeStory,
+                                badge: 'Story',
+                                description: l.textStudio_modeStoryDesc,
+                                onTap: () => setDialogState(
+                                  () => mode = TextStoryMode.story,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_storyTitleLabel,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: titleCtrl,
+                              hint: l.textStudio_storyTitleHint,
+                              autofocus: true,
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_presetDescLabel,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: descCtrl,
+                              hint: l.textStudio_scenarioDescHint,
+                              minLines: 2,
+                              maxLines: 3,
+                            ),
+                          ],
+                        ),
+                        Row(
+                          spacing: 10,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 5,
+                                children: [
+                                  Text(
+                                    l.textStudio_genre,
+                                    style: UiText.sans(11.5, color: c.muted),
+                                  ),
+                                  TextStudioInputField(controller: genreCtrl),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 5,
+                                children: [
+                                  Text(
+                                    l.textStudio_tags,
+                                    style: UiText.sans(11.5, color: c.muted),
+                                  ),
+                                  TextStudioInputField(controller: tagsCtrl),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_openingLabel,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: openingCtrl,
+                              hint: l.textStudio_openingHint,
+                              minLines: 3,
+                              maxLines: 5,
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_memoryTitle,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: memoryCtrl,
+                              minLines: 2,
+                              maxLines: 4,
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              l.textStudio_authorsNoteTitle,
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            TextStudioInputField(
+                              controller: noteCtrl,
+                              minLines: 2,
+                              maxLines: 3,
+                            ),
+                          ],
+                        ),
+                        if (mode == TextStoryMode.adventure)
+                          Row(
+                            spacing: 10,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 5,
+                                  children: [
+                                    Text(
+                                      l.textStudio_location,
+                                      style: UiText.sans(11.5, color: c.muted),
+                                    ),
+                                    TextStudioInputField(controller: locCtrl),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 5,
+                                  children: [
+                                    Text(
+                                      l.textStudio_inventory,
+                                      style: UiText.sans(11.5, color: c.muted),
+                                    ),
+                                    TextStudioInputField(controller: itemsCtrl),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 8,
+                    children: [
+                      UiChipButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        children: [Text(l.common_cancel)],
+                      ),
+                      UiChipButton(
+                        primary: true,
+                        onPressed: () => Navigator.pop(ctx, true),
+                        children: [Text(l.common_confirm)],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true && titleCtrl.text.trim().isNotEmpty) {
+      final parsedItems = itemsCtrl.text
+          .split(RegExp(r'[,，]'))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      widget.actions.onSaveCustomScenario?.call(
+        id: editing?.id,
+        mode: mode,
+        title: titleCtrl.text.trim(),
+        description: descCtrl.text.trim().isNotEmpty
+            ? descCtrl.text.trim()
+            : titleCtrl.text.trim(),
+        genre: genreCtrl.text.trim(),
+        tags: tagsCtrl.text.trim(),
+        memory: memoryCtrl.text.trim(),
+        authorsNote: noteCtrl.text.trim(),
+        opening: openingCtrl.text.trim(),
+        adventureNotes: mode == TextStoryMode.adventure
+            ? TextAdventureNotes(
+                location: locCtrl.text.trim(),
+                statuses: editing?.adventureNotes.statuses ?? const [],
+                items: parsedItems,
+              )
+            : const TextAdventureNotes(),
+      );
+    }
+    titleCtrl.dispose();
+    descCtrl.dispose();
+    genreCtrl.dispose();
+    tagsCtrl.dispose();
+    openingCtrl.dispose();
+    memoryCtrl.dispose();
+    noteCtrl.dispose();
+    locCtrl.dispose();
+    itemsCtrl.dispose();
+  }
+
+  Widget _buildPresetsScenariosView(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final activePresetId =
+        widget.data.activeStory?.params.presetId ?? 'balanced';
+    final topDragHeight = WindowChromeScope.activeOf(context)
+        ? WindowChromeScope.heightOf(context)
+        : 8.0;
+    final scenarios = widget.data.scenarios;
+    final customPresets = widget.data.customPresets;
+
+    String formatStats(TextGenerationParams p) =>
+        'T ${p.temperature.toStringAsFixed(2)}   P ${p.topP.toStringAsFixed(2)}   Rep ${p.repetitionPenalty.toStringAsFixed(2)}';
+
+    final presetCards = <Widget>[
+      _PresetOverviewCard(
+        title: l.textStudio_presetBalanced,
+        badge: l.textStudio_presetDefaultBadge,
+        badgeColor: c.accent,
+        description: l.textStudio_presetBalancedDesc,
+        selected: activePresetId == 'balanced',
+        stats: formatStats(TextGenerationParams.balanced),
+        onTap: () =>
+            widget.actions.onUpdateParams(TextGenerationParams.balanced),
+      ),
+      _PresetOverviewCard(
+        title: l.textStudio_presetStrictGmTitle,
+        badge: l.textStudio_presetAdventureBadge,
+        badgeColor: c.ok,
+        description: l.textStudio_presetStrictGmDesc,
+        selected: activePresetId == 'strict_gm',
+        stats: formatStats(TextGenerationParams.strictGm),
+        onTap: () =>
+            widget.actions.onUpdateParams(TextGenerationParams.strictGm),
+      ),
+      _PresetOverviewCard(
+        title: l.textStudio_presetCreative,
+        badge: 'Xialong',
+        badgeColor: c.muted,
+        description: l.textStudio_presetCreativeDesc,
+        selected: activePresetId == 'creative',
+        stats: formatStats(TextGenerationParams.creative),
+        onTap: () =>
+            widget.actions.onUpdateParams(TextGenerationParams.creative),
+      ),
+      for (final preset in customPresets)
+        _PresetOverviewCard(
+          title: preset.name,
+          badge: l.textStudio_customBadge,
+          badgeColor: c.muted,
+          description: preset.description.isNotEmpty
+              ? preset.description
+              : l.textStudio_presetCustomFallbackDesc,
+          selected: activePresetId == preset.id,
+          stats: formatStats(preset.params),
+          onTap: () => widget.actions.onUpdateParams(preset.params),
+          onEdit: widget.actions.onSaveCustomPreset == null
+              ? null
+              : () => _openPresetDialog(editing: preset),
+          onDelete: widget.actions.onDeleteCustomPreset == null
+              ? null
+              : () => widget.actions.onDeleteCustomPreset!(preset.id),
+        ),
+    ];
+
+    Widget scenarioCard(TextScenarioTemplate tpl) {
+      final isAdv = tpl.mode == TextStoryMode.adventure;
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: 14,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tpl.title,
+                        style: UiText.sans(
+                          14,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text(
+                        isAdv
+                            ? l.textStudio_modeAdventure
+                            : l.textStudio_modeStory,
+                        style: UiText.sans(
+                          10.5,
+                          weight: FontWeight.w500,
+                          color: c.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  tpl.description,
+                  style: UiText.sans(12, color: c.muted, height: 1.6),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                UiChipButton(
+                  height: 28,
+                  onPressed: () => widget.actions.onCreateFromScenario(tpl),
+                  children: [Text('${l.textStudio_startFromScenario} →')],
+                ),
+                const Spacer(),
+                if (tpl.isCustom && widget.actions.onSaveCustomScenario != null)
+                  _CardTinyIconBtn(
+                    icon: Icons.edit_outlined,
+                    tooltip: l.textStudio_editScenarioTitle,
+                    onTap: () => _openScenarioDialog(editing: tpl),
+                  ),
+                if (tpl.isCustom &&
+                    widget.actions.onDeleteCustomScenario != null) ...[
+                  const SizedBox(width: 4),
+                  _CardTinyIconBtn(
+                    icon: Icons.delete_outline,
+                    tooltip: l.common_delete,
+                    danger: true,
+                    onTap: () => widget.actions.onDeleteCustomScenario!(tpl.id),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ColoredBox(
+      key: const Key('text-studio-presets-page'),
+      color: c.page,
+      child: Column(
+        children: [
+          WindowHeaderDragSurface(
+            child: SizedBox(height: topDragHeight, width: double.infinity),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 740;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 36),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 896),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 24,
+                        children: [
+                          // 页面大标题 + 副标题（与原型 #view-text-presets 完全一致）
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 4,
+                                  children: [
+                                    Text(
+                                      l.textStudio_presetsPageTitle,
+                                      style: UiText.sans(
+                                        18,
+                                        weight: FontWeight.w700,
+                                        color: c.ink,
+                                      ).copyWith(letterSpacing: -0.3),
+                                    ),
+                                    Text(
+                                      l.textStudio_presetsPageSubtitle,
+                                      style: UiText.sans(12, color: c.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (widget.actions.onToggleAgent != null) ...[
+                                const SizedBox(width: 12),
+                                AgentToggleButton(
+                                  expanded: widget.data.agentOpen,
+                                  badge: widget.data.agentBadge,
+                                  tooltip: l.textStudio_agentToggleTooltip,
+                                  onPressed: widget.actions.onToggleAgent!,
+                                ),
+                              ],
+                            ],
+                          ),
+
+                          // 采样预设（内置 3 卡 + 自定义预设，严格 3 列等宽）
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 10,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    l.textStudio_samplingPresets,
+                                    style: UiText.sans(
+                                      12,
+                                      weight: FontWeight.w600,
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (widget.actions.onSaveCustomPreset != null)
+                                    UiChipButton(
+                                      key: const Key(
+                                        'text-studio-new-preset-btn',
+                                      ),
+                                      height: 26,
+                                      onPressed: () => _openPresetDialog(),
+                                      children: [
+                                        Text('+ ${l.textStudio_newPresetBtn}'),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                              if (wide)
+                                Column(
+                                  spacing: 12,
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < presetCards.length;
+                                      i += 3
+                                    )
+                                      IntrinsicHeight(
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          spacing: 12,
+                                          children: [
+                                            for (var j = 0; j < 3; j++)
+                                              if (i + j < presetCards.length)
+                                                Expanded(
+                                                  child: presetCards[i + j],
+                                                )
+                                              else
+                                                const Expanded(
+                                                  child: SizedBox.shrink(),
+                                                ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              else
+                                Column(
+                                  spacing: 12,
+                                  children: presetCards,
+                                ),
+                            ],
+                          ),
+
+                          // 快速开局剧本 2 列等宽网格（支持新建/编辑/删除自定义剧本）
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 10,
+                            children: [
+                              Row(
+                                children: [
+                                  Tooltip(
+                                    message: l.textStudio_scenariosTitle,
+                                    child: Text(
+                                      l.textStudio_scenariosSectionTitle,
+                                      style: UiText.sans(
+                                        12,
+                                        weight: FontWeight.w600,
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (widget.actions.onSaveCustomScenario !=
+                                      null)
+                                    UiChipButton(
+                                      key: const Key(
+                                        'text-studio-new-scenario-btn',
+                                      ),
+                                      height: 26,
+                                      onPressed: () => _openScenarioDialog(),
+                                      children: [
+                                        Text(
+                                          '+ ${l.textStudio_newScenarioBtn}',
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                              if (wide)
+                                Column(
+                                  spacing: 12,
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < scenarios.length;
+                                      i += 2
+                                    )
+                                      IntrinsicHeight(
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          spacing: 12,
+                                          children: [
+                                            Expanded(
+                                              child: scenarioCard(scenarios[i]),
+                                            ),
+                                            if (i + 1 < scenarios.length)
+                                              Expanded(
+                                                child: scenarioCard(
+                                                  scenarios[i + 1],
+                                                ),
+                                              )
+                                            else
+                                              const Expanded(
+                                                child: SizedBox.shrink(),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              else
+                                Column(
+                                  spacing: 12,
+                                  children: [
+                                    for (final tpl in scenarios)
+                                      scenarioCard(tpl),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _localizeError(BuildContext context, String raw) {
+    final l = context.l10n;
+    if (raw == 'MISSING_NAI_TOKEN') return l.textStudio_missingTokenError;
+    if (raw == 'MISSING_EXTERNAL_API_KEY') {
+      return l.textStudio_missingExternalKeyError;
+    }
+    return raw;
+  }
+}
+
+class _PopoverCard extends StatelessWidget {
+  const _PopoverCard({
+    super.key,
+    required this.width,
+    required this.padding,
+    required this.child,
+  });
+
+  final double width;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        width: width,
+        padding: padding,
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: c.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.dark ? .55 : .10),
+              blurRadius: 36,
+              offset: const Offset(0, 12),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.dark ? .35 : .06),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+String _reasoningEffortLabelOf(BuildContext context, String effort) {
+  final l = context.l10n;
+  return switch (effort) {
+    'auto' => l.textStudio_reasoningAuto,
+    'off' || 'none' => l.textStudio_reasoningOff,
+    'on' => l.modelReasoning_on,
+    'minimal' => l.modelReasoning_minimal,
+    'low' => l.textStudio_reasoningLow,
+    'medium' => l.textStudio_reasoningMedium,
+    'high' => l.textStudio_reasoningHigh,
+    'xhigh' => l.modelReasoning_xhigh,
+    'max' => l.modelReasoning_max,
+    _ => effort,
+  };
+}
+
+/// 统一渲染模型品牌图标：
+/// - NovelAI 官方模型：使用内置 `assets/icons/novelai-icon.svg`
+/// - 第三方模型：使用 `assets/icons/providers/<logoAsset>.svg`（`-color` 保留品牌原色，单色图标跟随前景色）
+/// - 无匹配预设时回退 2 字母胶囊徽标
+class _ModelProviderLogo extends StatelessWidget {
+  const _ModelProviderLogo({
+    required this.option,
+    this.size = 15,
+    this.monochromeColor,
+  });
+
+  final TextModelOption option;
+  final double size;
+  final Color? monochromeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final tint = monochromeColor ?? c.ink;
+    if (option.isOfficialNai) {
+      return UiSvgIcon.asset(
+        'assets/icons/novelai-icon.svg',
+        size: size,
+        colorFilter: ColorFilter.mode(tint, BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
+    }
+    final asset = option.logoAsset;
+    if (asset != null && asset.isNotEmpty) {
+      final isColor = asset.endsWith('-color');
+      return UiSvgIcon.asset(
+        'assets/icons/providers/$asset.svg',
+        size: size,
+        colorFilter: isColor ? null : ColorFilter.mode(tint, BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
+    }
+    final mark = (option.providerMark ?? option.badge)
+        .trim()
+        .characters
+        .take(2)
+        .toString()
+        .toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(size * .26),
+      ),
+      child: Text(
+        mark,
+        style: UiText.mono(
+          (size * 0.56).clamp(7.5, 10.0),
+          weight: FontWeight.w700,
+          color: tint,
+        ),
+      ),
+    );
+  }
+}
+
+/// 反重力风格级联模型选择器：悬停支持思考强度的模型时，在其旁侧自动展开思考强度子菜单。
+class _ModelSelectorPopover extends StatefulWidget {
+  const _ModelSelectorPopover({
+    required this.models,
+    required this.activeModel,
+    required this.currentReasoningEffort,
+    required this.submenuOnRight,
+    required this.onSelectModel,
+    required this.onSelectModelAndEffort,
+  });
+
+  final List<TextModelOption> models;
+  final TextModelOption activeModel;
+  final String currentReasoningEffort;
+  final bool submenuOnRight;
+  final ValueChanged<TextModelOption> onSelectModel;
+  final void Function(TextModelOption model, String effort)
+  onSelectModelAndEffort;
+
+  @override
+  State<_ModelSelectorPopover> createState() => _ModelSelectorPopoverState();
+}
+
+class _ModelSelectorPopoverState extends State<_ModelSelectorPopover> {
+  final _rootKey = GlobalKey();
+  final _rowKeys = <String, GlobalKey>{};
+  TextModelOption? _hoveredReasoningModel;
+  double _submenuTop = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.activeModel.supportsReasoningEffort) {
+      _hoveredReasoningModel = widget.activeModel;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _hoveredReasoningModel == null) return;
+        _syncSubmenuOffset(_hoveredReasoningModel!.selectionKey);
+      });
+    }
+  }
+
+  GlobalKey _keyFor(String selectionKey) =>
+      _rowKeys.putIfAbsent(selectionKey, GlobalKey.new);
+
+  void _syncSubmenuOffset(String selectionKey) {
+    final rootBox = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    final rowBox =
+        _rowKeys[selectionKey]?.currentContext?.findRenderObject()
+            as RenderBox?;
+    if (rootBox == null || rowBox == null) return;
+    final rowTop = rowBox.localToGlobal(Offset.zero, ancestor: rootBox).dy;
+    final nextTop = (rowTop - 6).clamp(0.0, 300.0);
+    if ((nextTop - _submenuTop).abs() > 0.5 && mounted) {
+      setState(() => _submenuTop = nextTop);
+    }
+  }
+
+  void _onHoverModel(TextModelOption opt) {
+    if (!opt.supportsReasoningEffort) {
+      if (_hoveredReasoningModel != null) {
+        setState(() => _hoveredReasoningModel = null);
+      }
+      return;
+    }
+    if (_hoveredReasoningModel?.selectionKey != opt.selectionKey) {
+      setState(() => _hoveredReasoningModel = opt);
+    }
+    _syncSubmenuOffset(opt.selectionKey);
+  }
+
+  Widget _buildSubmenu(BuildContext context, TextModelOption target) {
+    final c = context.ui;
+    final l = context.l10n;
+    final isTargetActive =
+        target.selectionKey == widget.activeModel.selectionKey;
+    final options = <String>[
+      'auto',
+      for (final e in target.effectiveReasoningEfforts)
+        if (e != 'auto') e,
+    ];
+    return Padding(
+      padding: EdgeInsets.only(top: _submenuTop),
+      child: _PopoverCard(
+        key: const Key('text-studio-reasoning-submenu'),
+        width: 168,
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 5, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.textStudio_reasoningEffortTitle,
+                      style: UiText.sans(
+                        11.5,
+                        weight: FontWeight.w600,
+                        color: c.muted,
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: l.textStudio_reasoningEffortHint,
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 13.5,
+                      color: c.faint,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final effort in options)
+              _ReasoningEffortMenuRow(
+                key: Key('text-studio-reasoning-opt-$effort'),
+                label: _reasoningEffortLabelOf(context, effort),
+                selected:
+                    isTargetActive && widget.currentReasoningEffort == effort,
+                onTap: () => widget.onSelectModelAndEffort(target, effort),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final official = widget.models.where((o) => o.isOfficialNai).toList();
+    final external = widget.models.where((o) => !o.isOfficialNai).toList();
+    final hovered = _hoveredReasoningModel;
+
+    final mainCard = _PopoverCard(
+      key: const Key('text-studio-model-popover'),
+      width: 304,
+      padding: const EdgeInsets.all(6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 460),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                child: Text(
+                  l.textStudio_modelOfficialGroup,
+                  style: UiText.sans(
+                    11,
+                    weight: FontWeight.w600,
+                    color: c.faint,
+                  ),
+                ),
+              ),
+              for (var i = 0; i < official.length; i++)
+                _ModelPopoverOption(
+                  key: _keyFor(official[i].selectionKey),
+                  option: official[i],
+                  selected:
+                      official[i].selectionKey ==
+                      widget.activeModel.selectionKey,
+                  highlighted: false,
+                  badgeAccent: i == 0,
+                  onHover: () => _onHoverModel(official[i]),
+                  onTap: () => widget.onSelectModel(official[i]),
+                ),
+              if (external.isNotEmpty) ...[
+                Container(
+                  height: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  color: c.border,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+                  child: Text(
+                    l.textStudio_modelExternalGroup,
+                    style: UiText.sans(
+                      11,
+                      weight: FontWeight.w600,
+                      color: c.faint,
+                    ),
+                  ),
+                ),
+                for (final opt in external)
+                  _ModelPopoverOption(
+                    key: _keyFor(opt.selectionKey),
+                    option: opt,
+                    selected:
+                        opt.selectionKey == widget.activeModel.selectionKey,
+                    highlighted:
+                        hovered?.selectionKey == opt.selectionKey,
+                    effortTag:
+                        opt.selectionKey == widget.activeModel.selectionKey &&
+                            opt.supportsReasoningEffort
+                        ? _reasoningEffortLabelOf(
+                            context,
+                            widget.currentReasoningEffort,
+                          )
+                        : null,
+                    badgeAccent: false,
+                    onHover: () => _onHoverModel(opt),
+                    onTap: () => widget.onSelectModel(opt),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final submenu = hovered != null ? _buildSubmenu(context, hovered) : null;
+    // 6px 透明桥接区：鼠标从模型行滑入右侧/左侧思考强度子菜单时不触发移出
+    const bridge = SizedBox(width: 6);
+
+    return KeyedSubtree(
+      key: _rootKey,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: widget.submenuOnRight
+            ? [
+                mainCard,
+                if (submenu != null) ...[bridge, submenu],
+              ]
+            : [
+                if (submenu != null) ...[submenu, bridge],
+                mainCard,
+              ],
+      ),
+    );
+  }
+}
+
+class _ReasoningEffortMenuRow extends StatefulWidget {
+  const _ReasoningEffortMenuRow({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_ReasoningEffortMenuRow> createState() =>
+      _ReasoningEffortMenuRowState();
+}
+
+class _ReasoningEffortMenuRowState extends State<_ReasoningEffortMenuRow> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: _hover
+                ? c.hover
+                : (widget.selected
+                      ? c.accent.withValues(alpha: .08)
+                      : Colors.transparent),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: UiText.sans(
+                    12.5,
+                    weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+                    color: c.ink,
+                  ),
+                ),
+              ),
+              if (widget.selected)
+                Icon(Icons.check_rounded, size: 14, color: c.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModelPopoverOption extends StatefulWidget {
+  const _ModelPopoverOption({
+    super.key,
+    required this.option,
+    required this.selected,
+    required this.highlighted,
+    this.effortTag,
+    required this.badgeAccent,
+    required this.onHover,
+    required this.onTap,
+  });
+
+  final TextModelOption option;
+  final bool selected;
+  final bool highlighted;
+  final String? effortTag;
+  final bool badgeAccent;
+  final VoidCallback onHover;
+  final VoidCallback onTap;
+
+  @override
+  State<_ModelPopoverOption> createState() => _ModelPopoverOptionState();
+}
+
+class _ModelPopoverOptionState extends State<_ModelPopoverOption> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final activeBg = _hover || widget.highlighted
+        ? c.hover
+        : (widget.selected
+              ? c.accent.withValues(alpha: .08)
+              : Colors.transparent);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) {
+        setState(() => _hover = true);
+        widget.onHover();
+      },
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+          decoration: BoxDecoration(
+            color: activeBg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 9,
+            children: [
+              _ModelProviderLogo(option: widget.option, size: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.option.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              12.5,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        if (widget.effortTag != null)
+                          Text(
+                            widget.effortTag!,
+                            style: UiText.sans(
+                              11.5,
+                              weight: FontWeight.w500,
+                              color: c.muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: widget.badgeAccent
+                                ? c.accent.withValues(alpha: .13)
+                                : c.control,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            widget.option.badge,
+                            style: UiText.mono(
+                              9.5,
+                              color: widget.badgeAccent ? c.accent : c.muted,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            widget.option.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(10.5, color: c.faint),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.option.supportsReasoningEffort)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 15,
+                  color: widget.highlighted || _hover ? c.ink : c.faint,
+                )
+              else if (widget.selected)
+                Icon(Icons.check_rounded, size: 14, color: c.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModelCapsuleTrigger extends StatefulWidget {
+  const _ModelCapsuleTrigger({
+    required this.active,
+    required this.reasoningEffort,
+    required this.open,
+    required this.onTap,
+  });
+
+  final TextModelOption active;
+  final String reasoningEffort;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  State<_ModelCapsuleTrigger> createState() => _ModelCapsuleTriggerState();
+}
+
+class _ModelCapsuleTriggerState extends State<_ModelCapsuleTrigger> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final showEffort = widget.active.supportsReasoningEffort;
+    final trailingText = showEffort
+        ? _reasoningEffortLabelOf(context, widget.reasoningEffort)
+        : widget.active.badge;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        key: const Key('text-studio-model-capsule'),
+        onTap: widget.onTap,
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.fromLTRB(3, 2, 8, 2),
+          decoration: BoxDecoration(
+            color: _hover || widget.open ? c.hover : c.bg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: widget.open ? c.strong : c.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Container(
+                height: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.ink,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    _ModelProviderLogo(
+                      option: widget.active,
+                      size: 13,
+                      monochromeColor: c.bg,
+                    ),
+                    Text(
+                      widget.active.displayName,
+                      style: UiText.sans(
+                        11.5,
+                        weight: FontWeight.w700,
+                        color: c.bg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                trailingText,
+                style: showEffort
+                    ? UiText.sans(11.5, weight: FontWeight.w500, color: c.muted)
+                    : UiText.mono(11, color: c.muted),
+              ),
+              Icon(Icons.keyboard_arrow_down, size: 14, color: c.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FullWidthChoiceBar<T> extends StatelessWidget {
+  const _FullWidthChoiceBar({
+    required this.values,
+    required this.selected,
+    required this.labelOf,
+    required this.onChanged,
+  });
+
+  final List<T> values;
+  final T selected;
+  final String Function(T) labelOf;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        spacing: 2,
+        children: [
+          for (final v in values)
+            Expanded(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(v),
+                  child: Container(
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: v == selected ? c.raised : Colors.transparent,
+                      borderRadius: BorderRadius.circular(5),
+                      boxShadow: v == selected
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: c.dark ? .35 : .08,
+                                ),
+                                blurRadius: 2,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      labelOf(v),
+                      style: UiText.sans(
+                        11.5,
+                        weight: v == selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: v == selected ? c.ink : c.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PresetOverviewCard extends StatefulWidget {
+  const _PresetOverviewCard({
+    required this.title,
+    required this.badge,
+    required this.badgeColor,
+    required this.description,
+    required this.selected,
+    required this.stats,
+    required this.onTap,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  final String title;
+  final String badge;
+  final Color badgeColor;
+  final String description;
+  final bool selected;
+  final String stats;
+  final VoidCallback onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  @override
+  State<_PresetOverviewCard> createState() => _PresetOverviewCardState();
+}
+
+class _PresetOverviewCardState extends State<_PresetOverviewCard> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: widget.selected
+                  ? c.accent
+                  : (_hover ? c.strong : c.border),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            14,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: widget.badgeColor == c.muted
+                              ? c.control
+                              : widget.badgeColor.withValues(alpha: .13),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          widget.badge,
+                          style: UiText.sans(
+                            10.5,
+                            weight: FontWeight.w500,
+                            color: widget.badgeColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    widget.description,
+                    style: UiText.sans(12, color: c.muted, height: 1.6),
+                  ),
+                ],
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.only(top: 10),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.stats,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.mono(11, color: c.faint),
+                      ),
+                    ),
+                    if (widget.onEdit != null)
+                      _CardTinyIconBtn(
+                        icon: Icons.edit_outlined,
+                        tooltip: l.textStudio_editPresetTitle,
+                        onTap: widget.onEdit!,
+                      ),
+                    if (widget.onDelete != null) ...[
+                      const SizedBox(width: 2),
+                      _CardTinyIconBtn(
+                        icon: Icons.delete_outline,
+                        tooltip: l.common_delete,
+                        danger: true,
+                        onTap: widget.onDelete!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardTinyIconBtn extends StatefulWidget {
+  const _CardTinyIconBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  State<_CardTinyIconBtn> createState() => _CardTinyIconBtnState();
+}
+
+class _CardTinyIconBtnState extends State<_CardTinyIconBtn> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _hover
+                  ? (widget.danger ? c.error.withValues(alpha: .12) : c.hover)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Icon(
+              widget.icon,
+              size: 13.5,
+              color: _hover
+                  ? (widget.danger ? c.error : c.ink)
+                  : c.faint,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogSliderRow extends StatelessWidget {
+  const _DialogSliderRow({
+    required this.label,
+    required this.valueText,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String valueText;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        Row(
+          children: [
+            Text(label, style: UiText.sans(11.5, color: c.muted)),
+            const Spacer(),
+            Text(valueText, style: UiText.mono(11.5, color: c.ink)),
+          ],
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 3.5,
+            activeTrackColor: c.accent,
+            inactiveTrackColor: c.control,
+            thumbColor: c.ink,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+          ),
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StoryModePill extends StatefulWidget {
+  const _StoryModePill({required this.mode, required this.onTap});
+
+  final TextStoryMode mode;
+  final VoidCallback onTap;
+
+  @override
+  State<_StoryModePill> createState() => _StoryModePillState();
+}
+
+class _StoryModePillState extends State<_StoryModePill> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final isAdv = widget.mode == TextStoryMode.adventure;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        key: const Key('text-studio-mode-pill'),
+        onTap: widget.onTap,
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: _hover ? c.hover : c.control,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _hover ? c.strong : c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              Icon(
+                isAdv ? Icons.explore_outlined : Icons.edit_note_rounded,
+                size: 13,
+                color: _hover ? c.ink : c.muted,
+              ),
+              Text(
+                isAdv ? l.textStudio_modeAdventure : l.textStudio_modeStory,
+                style: UiText.sans(
+                  11,
+                  weight: FontWeight.w500,
+                  color: _hover ? c.ink : c.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolbarIconBtn extends StatefulWidget {
+  const _ToolbarIconBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  State<_ToolbarIconBtn> createState() => _ToolbarIconBtnState();
+}
+
+class _ToolbarIconBtnState extends State<_ToolbarIconBtn> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: widget.active
+                  ? c.accent.withValues(alpha: .12)
+                  : (_hover ? c.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              widget.icon,
+              size: 15,
+              color: widget.active ? c.accent : (_hover ? c.ink : c.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolbarTextBtn extends StatefulWidget {
+  const _ToolbarTextBtn({
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  State<_ToolbarTextBtn> createState() => _ToolbarTextBtnState();
+}
+
+class _ToolbarTextBtnState extends State<_ToolbarTextBtn> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: widget.active
+                  ? c.accent.withValues(alpha: .12)
+                  : (_hover ? c.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              widget.label,
+              style: UiText.sans(
+                12.5,
+                weight: FontWeight.w600,
+                color: widget.active ? c.accent : (_hover ? c.ink : c.muted),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    this.thick = false,
+  });
+
+  final Color color;
+  final String label;
+  final bool thick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        Container(
+          width: 10,
+          height: thick ? 4 : 2,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Text(label, style: UiText.sans(11, color: c.faint)),
+      ],
+    );
+  }
+}
+
+class _ModeChoiceCard extends StatelessWidget {
+  const _ModeChoiceCard({
+    required this.selected,
+    required this.accentColor,
+    required this.title,
+    required this.badge,
+    required this.description,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Color accentColor;
+  final String title;
+  final String badge;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected ? accentColor.withValues(alpha: .10) : c.page,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? accentColor : c.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: UiText.sans(
+                        12.5,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    badge,
+                    style: UiText.mono(
+                      10,
+                      color: selected ? accentColor : c.faint,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                description,
+                style: UiText.sans(11, color: c.muted, height: 1.45),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetChip extends StatelessWidget {
+  const _BudgetChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.mono(11, color: c.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewSection extends StatelessWidget {
+  const _PreviewSection({
+    required this.title,
+    required this.titleColor,
+    required this.body,
+  });
+
+  final String title;
+  final Color titleColor;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.page,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 5,
+        children: [
+          Text(
+            title,
+            style: UiText.sans(11.5, weight: FontWeight.w600, color: titleColor),
+          ),
+          Text(body, style: UiText.sans(11.5, color: c.muted, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: UiText.sans(12, color: c.ink))),
+              UiSwitch(value: value),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

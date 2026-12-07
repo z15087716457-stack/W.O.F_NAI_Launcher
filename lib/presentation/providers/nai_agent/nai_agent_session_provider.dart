@@ -29,6 +29,9 @@ typedef NaiAgentSessionStarter =
       String? permissionMode,
       String? cacheWarming,
       bool? nextSuggestion,
+      String agentProfile,
+      NaiAgentToolExecutor? executeDomainTool,
+      List<String>? domainToolNames,
       NaiAgentToolExecutor? executeExtraTool,
       List<String>? extraToolNames,
       List<String>? extensionPaths,
@@ -66,6 +69,9 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     permissionMode = 'auto',
     cacheWarming = 'streaming',
     nextSuggestion = true,
+    agentProfile = 'image',
+    executeDomainTool,
+    domainToolNames,
     executeExtraTool,
     extraToolNames = const [],
     extensionPaths = const [],
@@ -108,13 +114,21 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     }
     final extraNames = extraToolNames ?? const <String>[];
     if (!alive) throw StateError('NAI Agent owner closed');
-    final studio = ref.read(naiAgentStudioFactoryProvider)(
-      workspace,
-      data,
-      model.allowsImages,
-      visionAccess: model.visionAccess,
-      owner: NaiAgentConversationOwner(workspaceId, chatId ?? workspaceId),
-    );
+    final isTextProfile = agentProfile == 'text';
+    final studio = isTextProfile
+        ? null
+        : ref.read(naiAgentStudioFactoryProvider)(
+            workspace,
+            data,
+            model.allowsImages,
+            visionAccess: model.visionAccess,
+            owner: NaiAgentConversationOwner(
+              workspaceId,
+              chatId ?? workspaceId,
+            ),
+          );
+    final effectiveDomainNames =
+        domainToolNames ?? studio?.domainToolNames ?? const <String>[];
     final client = await PiHostClient.start(
       nodeExecutable: nodeExecutable,
       hostScript: hostScript,
@@ -128,6 +142,7 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
           ref.read(proxySettingsNotifierProvider).effectiveProxyAddress ?? '',
       privateModelConfig: {
         ...model.toPrivateJson(),
+        if (isTextProfile) 'agentProfile': 'text',
         'permissionMode': permissionMode ?? 'auto',
         'cacheWarming': cacheWarming ?? 'streaming',
         'nextSuggestion': nextSuggestion ?? true,
@@ -139,14 +154,19 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
         },
         if (maxRequestsPerRun != null) 'maxRequestsPerRun': maxRequestsPerRun,
       },
-      executeTool: (name, params, cancellation) =>
-          (extraNames.contains(name) ||
-                  name == '_nai_extension_ui' ||
-                  name == 'agent_manage') &&
-              executeExtraTool != null
-          ? executeExtraTool(name, params, cancellation)
-          : studio.execute(name, params, cancellation),
-      extraToolNames: {...extraNames, ...studio.domainToolNames}.toList(),
+      executeTool: (name, params, cancellation) {
+        if ((extraNames.contains(name) ||
+                name == '_nai_extension_ui' ||
+                name == 'agent_manage') &&
+            executeExtraTool != null) {
+          return executeExtraTool(name, params, cancellation);
+        }
+        if (executeDomainTool != null) {
+          return executeDomainTool(name, params, cancellation);
+        }
+        return studio!.execute(name, params, cancellation);
+      },
+      extraToolNames: {...extraNames, ...effectiveDomainNames}.toList(),
       sessionDirectory: sessionDirectory,
       sessionFile: sessionFile,
       sessionName: sessionName,

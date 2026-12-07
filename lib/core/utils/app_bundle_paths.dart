@@ -47,4 +47,17 @@ abstract final class AppBundlePaths {
         : executableDirectory;
     return p.join(root, 'agent-data');
   }
+
+  static String get textAgentDataDirectory {
+    if (studioSandboxRoot() case final sandbox?) {
+      return p.join(sandbox, 'text-agent-data');
+    }
+    final root = Platform.isMacOS
+        ? _macSupport ??
+              (Platform.environment['FLUTTER_TEST'] == 'true'
+                  ? p.join(Directory.systemTemp.path, 'nai-launcher-test')
+                  : throw StateError('Application data is not prepared'))
+        : executableDirectory;
+    return p.join(root, 'text-agent-data');
+  }
 }

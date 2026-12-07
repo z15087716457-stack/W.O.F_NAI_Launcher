@@ -7,14 +7,16 @@ import { getCurrentSystemMessage } from '@earendil-works/pi-ai';
 import { createStudioModelRuntime } from './model.mjs';
 import { createImageContext } from './image-context.mjs';
 import { studioTools } from './studio-tools.mjs';
+import { textTools } from './text-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
+export { textTools } from './text-tools.mjs';
 import { createNaiInteractionExtension } from './extensions/interaction.mjs';
 import { createSessionHistoryExtension } from './extensions/session-history.mjs';
 import { StudioCacheWarming } from './extensions/cache-warming.mjs';
 import { createNaiPermissions } from './extensions/permissions.mjs';
 import { createStudioExtensionUi } from './extensions/ui.mjs';
 import { createStudioMcp, mcpRedactor, validateStudioMcp } from './mcp.mjs';
-import { builtinSkillsDirectory, resolveStudioSkills } from './skills.mjs';
+import { builtinSkillsDirectory, builtinTextSkillsDirectory, resolveStudioSkills } from './skills.mjs';
 import { resolveStudioPromptTemplates } from './prompt-templates.mjs';
 import { resolveWorkspaceReadPath } from './workspace-paths.mjs';
 import { resolveStudioPackages } from './packages.mjs';
@@ -55,19 +57,33 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     acquireRequest, transformContext: createImageContext(),
   });
   let prompt = systemPrompt;
-  const definitions = studioTools(executeTool, extraToolNames);
-  const interactionTools = definitions.filter(tool => ['studio_context', 'ask_user'].includes(tool.name));
+  const isTextProfile = config.agentProfile === 'text';
+  const definitions = isTextProfile
+    ? textTools(executeTool, extraToolNames)
+    : studioTools(executeTool, extraToolNames);
+  const contextToolName = isTextProfile ? 'text_context' : 'studio_context';
+  const mcpServerName = isTextProfile ? 'nai_text' : 'nai_studio';
+  const defaultBuiltinSkillsDir = isTextProfile ? builtinTextSkillsDirectory : builtinSkillsDirectory;
+  const resolvedBuiltinSkillsDir = skills.builtinDirectory ?? defaultBuiltinSkillsDir;
+  const interactionTools = definitions.filter(tool => [contextToolName, 'ask_user'].includes(tool.name));
   const businessTools = definitions.filter(tool => !interactionTools.includes(tool));
   const names = ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
-  // Detailed tool usage lives in the built-in nai-studio skill; only the entry points stay here.
-  const toolMap = ['Tool map:',
-    '- Current Studio state: studio_context (scope=draft returns raw fields and field_versions).',
-    '- Studio operations: codemode with namespace mcp__nai_studio. Read the nai-studio skill first.',
-    '- Workspace files: read, write, edit, bash.',
-    ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
-  ].join('\n');
+  // Detailed tool usage lives in the built-in skill; only the entry points stay here.
+  const toolMap = isTextProfile
+    ? ['Tool map:',
+      '- Current Text Studio state: text_context (returns story_version, Adventure Notes, Memory, Author\'s Note, Lorebook hits and blocks).',
+      '- Text Studio operations: codemode with namespace mcp__nai_text. Read the nai-text-studio skill first.',
+      '- Workspace files: read, write, edit, bash.',
+      ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
+    ].join('\n')
+    : ['Tool map:',
+      '- Current Studio state: studio_context (scope=draft returns raw fields and field_versions).',
+      '- Studio operations: codemode with namespace mcp__nai_studio. Read the nai-studio skill first.',
+      '- Workspace files: read, write, edit, bash.',
+      ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
+    ].join('\n');
   const packageSet = await resolveStudioPackages({ ...packages, cwd: root, agentDir: data });
-  const skillSet = resolveStudioSkills({ builtinDirectory: skills.builtinDirectory ?? builtinSkillsDirectory,
+  const skillSet = resolveStudioSkills({ builtinDirectory: resolvedBuiltinSkillsDir,
     globalDirectory: skills.globalDirectory, workspaceDirectory: skills.workspaceDirectory,
     disabled: skills.disabled, modes: skills.modes, packageSkills: packageSet.packageSkills });
   if (!Array.isArray(extensionPaths) || extensionPaths.length > 64
@@ -99,12 +115,18 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
     // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
     skillsOverride: () => ({ skills: skillSet.active, diagnostics: [] }),
-    extensionFactories: [cacheWarming.extension, createNaiInteractionExtension(interactionTools), createSessionHistoryExtension(redact), createAgentManagementExtension(executeTool, skills.builtinDirectory),
+    extensionFactories: [cacheWarming.extension, createNaiInteractionExtension(interactionTools), createSessionHistoryExtension(redact), createAgentManagementExtension(executeTool, resolvedBuiltinSkillsDir),
       { name: 'nai-codemode', factory: createCodemodeExtension({ mode: 'on', models: false }) },
       { name: 'nai-tool-search', factory: createToolSearchExtension() },
       { name: 'nai-mcp', factory: createStudioMcp({ mcp, definitions: businessTools,
         execute: executeTool, agentDir: data, redact, restoredMcpTools,
-        instructions: 'NAI Studio operations. Discover schemas on demand; observe real user confirmation and current versions. Usage guide: the nai-studio skill.' }) },
+        serverName: mcpServerName,
+        serverDescription: isTextProfile
+          ? 'NAI Text Studio: Lorebook, playable Scenarios, Adventure Notes, Memory, Author\'s Note, presets and local story blocks.'
+          : 'NAI Studio: prompts, blocks, wiki, images, history, references, generation and preferences.',
+        instructions: isTextProfile
+          ? 'NAI Text Studio operations. Discover schemas on demand; read text_context and pass expected_version before writes. Usage guide: the nai-text-studio skill.'
+          : 'NAI Studio operations. Discover schemas on demand; observe real user confirmation and current versions. Usage guide: the nai-studio skill.' }) },
       permissions.extension,
     ],
     agentsFilesOverride: () => ({ agentsFiles: [] }),

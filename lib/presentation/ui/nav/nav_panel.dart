@@ -11,6 +11,7 @@ import 'nav_contract.dart';
 import 'nav_labels.dart';
 import 'nav_rail.dart';
 import 'nav_update.dart';
+import 'nav_workspace_switch.dart';
 
 /// 展开导航：236 宽。不钉住时是盖在页面上的浮层（带投影）；钉住时是常驻栏（推开页面，没有投影）。
 class NavPanel extends StatelessWidget {
@@ -18,6 +19,8 @@ class NavPanel extends StatelessWidget {
     super.key,
     required this.data,
     required this.onOpenPage,
+    this.onSwitchWorkspace,
+    this.onOpenTextPage,
     required this.onAccount,
     required this.onPinnedChanged,
     required this.onCollapse,
@@ -28,6 +31,8 @@ class NavPanel extends StatelessWidget {
 
   final NavViewData data;
   final ValueChanged<NavPage> onOpenPage;
+  final ValueChanged<NavWorkspaceMode>? onSwitchWorkspace;
+  final ValueChanged<NavTextPage>? onOpenTextPage;
   final ValueChanged<BuildContext> onAccount;
   final ValueChanged<bool> onPinnedChanged;
   final VoidCallback onCollapse;
@@ -136,6 +141,19 @@ class NavPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          if (data.workspace case final ws?) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+              child: NavWorkspaceFlipSwitch(
+                key: const Key('main-nav-panel-workspace-switch'),
+                mode: ws.mode,
+                expanded: true,
+                reducedMotion: data.reducedMotion,
+                tipsEnabled: false,
+                onToggle: onSwitchWorkspace,
+              ),
+            ),
+          ],
           Container(
             height: 1,
             margin: const EdgeInsets.fromLTRB(6, 0, 6, 2),
@@ -146,14 +164,12 @@ class NavPanel extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final g in data.visibleGroups) ...[
+                  if (data.workspace case final ws?
+                      when ws.mode == NavWorkspaceMode.text) ...[
                     Padding(
-                      key: Key(
-                        'main-nav-panel-group-${navGroups.indexOf(_full(g))}',
-                      ),
                       padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
                       child: Text(
-                        navGroupLabel(context, navGroups.indexOf(_full(g))),
+                        l.navShell_group_textStudio,
                         style: UiText.sans(
                           11,
                           weight: FontWeight.w600,
@@ -162,8 +178,45 @@ class NavPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final p in g) page(p),
-                    const SizedBox(height: 1),
+                    for (final tp in NavTextPage.values)
+                      _PanelRow(
+                        rowKey: Key('main-nav-panel-text-${tp.name}'),
+                        inList: true,
+                        selected:
+                            data.current != NavPage.settings &&
+                            ws.textPage == tp,
+                        leading: Icon(
+                          tp.icon,
+                          size: 18,
+                          color:
+                              data.current != NavPage.settings &&
+                                  ws.textPage == tp
+                              ? c.accent
+                              : c.ink.withValues(alpha: .7),
+                        ),
+                        label: tp.label(context),
+                        onTap: () => onOpenTextPage?.call(tp),
+                      ),
+                  ] else ...[
+                    for (final g in data.visibleGroups) ...[
+                      Padding(
+                        key: Key(
+                          'main-nav-panel-group-${navGroups.indexOf(_full(g))}',
+                        ),
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                        child: Text(
+                          navGroupLabel(context, navGroups.indexOf(_full(g))),
+                          style: UiText.sans(
+                            11,
+                            weight: FontWeight.w600,
+                            letterSpacing: .3,
+                            color: c.faint,
+                          ),
+                        ),
+                      ),
+                      for (final p in g) page(p),
+                      const SizedBox(height: 1),
+                    ],
                   ],
                 ],
               ),

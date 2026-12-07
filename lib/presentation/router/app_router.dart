@@ -2,6 +2,7 @@ import 'dart:async';
 import '../wiring/style_explore_platform.dart';
 import '../widgets/navigation/integrated_title_bar.dart';
 import '../widgets/navigation/retained_branch_viewport.dart';
+import 'package:flutter/services.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,9 @@ import '../screens/tag_wiki/tag_wiki_screen.dart';
 import '../widgets/common/update_notice_banner.dart';
 import '../widgets/drop/global_drop_handler.dart';
 import '../wiring/nav_wiring.dart';
+import '../wiring/text_studio_wiring.dart';
 import '../providers/nav_activity_provider.dart';
+import '../providers/text_studio/text_studio_provider.dart';
 
 import '../widgets/shortcuts/shortcut_aware_widget.dart';
 import '../widgets/shortcuts/shortcut_help_dialog.dart';
@@ -519,8 +522,56 @@ class _MainShellState extends ConsumerState<MainShell> {
     );
 
     // 使用 GlobalDropHandler 包装内容，支持拖拽图片到任意页面
-    final dropEnabledContent = ImageViewerHost(
+    final workspaceMode = ref.watch(studioWorkspaceModeProvider);
+    final showTextStudio =
+        workspaceMode == StudioWorkspaceMode.text &&
+        currentIndex != AppBranch.settings.index;
+
+    final imageContent = ImageViewerHost(
       child: GlobalDropHandler(child: contentStack),
+    );
+
+    final activeWorkspaceContent = Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: showTextStudio,
+          child: TickerMode(enabled: !showTextStudio, child: imageContent),
+        ),
+        if (showTextStudio)
+          WindowChromePage(
+            child: TextStudioWiring(
+              onOpenImageGeneration: () {
+                ref.read(studioWorkspaceModeProvider.notifier).state =
+                    StudioWorkspaceMode.image;
+                ref
+                    .read(navActivityProvider.notifier)
+                    .setCurrentBranch(AppBranch.generation);
+                widget.navigationShell.goBranch(AppBranch.generation.index);
+              },
+            ),
+          ),
+      ],
+    );
+
+    final dropEnabledContent = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(
+          LogicalKeyboardKey.keyM,
+          control: true,
+          shift: true,
+        ): () {
+          final notifier = ref.read(studioWorkspaceModeProvider.notifier);
+          notifier.state = notifier.state == StudioWorkspaceMode.text
+              ? StudioWorkspaceMode.image
+              : StudioWorkspaceMode.text;
+          if (notifier.state == StudioWorkspaceMode.text &&
+              widget.navigationShell.currentIndex == AppBranch.settings.index) {
+            widget.navigationShell.goBranch(AppBranch.generation.index);
+          }
+        },
+      },
+      child: activeWorkspaceContent,
     );
 
     // 定义全局快捷键动作映射（使用 ShortcutIds 常量）

@@ -66,6 +66,8 @@ class AgentViewData {
     this.localActionRevision = 0,
     this.externalConnected = false,
     this.externalNotice,
+    this.welcomeTitle,
+    this.welcomeSubtitle,
   });
 
   /// 当前时间（欢迎语「上午好 / 下午好」、相对时间）。测试里固定。
@@ -114,6 +116,10 @@ class AgentViewData {
   final int localActionRevision;
   final bool externalConnected;
   final String? externalNotice;
+
+  /// 可选欢迎页主/副标题覆写（文本 Agent 等非生图场景使用；null = 默认生图 Agent 文案）。
+  final String? welcomeTitle;
+  final String? welcomeSubtitle;
 
   /// 欢迎页的「当前草稿」卡；null = 不显示（例如不在生图页）。
   final AgentDraftSummary? draft;

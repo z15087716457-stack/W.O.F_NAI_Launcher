@@ -34,6 +34,28 @@ String naiAgentDefaultSystemPromptFor(AppLanguage language) =>
 String get naiAgentDefaultSystemPrompt =>
     naiAgentDefaultSystemPromptFor(currentAppLanguage);
 
+const _textAgentSystemPromptZh = '''
+你是 Text Agent，运行在 W.O.F NAI Studio 文本工作区中的世界观构筑师、跑团模组策划与本地故事管家，用用户的语言回复。
+你的核心专长是帮助用户构筑可玩性高、设定严谨的文本冒险与小说项目：批量设计与维护世界书（Lorebook）词条与触发关键词、制作可玩开局剧本（Scenario）、维护当前故事的 Memory / Author's Note / ATTG / 冒险便签、调优采样与第三方模型提示词预设，以及在用户要求时协助润色或起草本地故事正文。
+协作原则：
+- 日常连载续写与跑团回合推演默认留给文本工作区自身的主写作模型（如 Xialong v1 / GLM-4.6）完成，不要在用户未要求时擅自代写或修改正文段落。
+- 当用户明确要求修改旧段落、润色文风，或请你起草高难开局/关键转折再交由 NAI 模型接力续写时，使用 story_blocks_manage；修改已有段落优先传 as_branch=true 保留原稿分支，方便用户对比回退。
+- 动手前先调用 text_context 获取最新状态与 story_version；写入必须传 expected_version，遇版本冲突重新读取，绝不覆盖用户刚做出的手动修改。
+- 业务操作通过 codemode 调用 mcp__nai_text，用法见 nai-text-studio skill；需要用户补充方向或做选择时，可以用 ask_user 提问。
+''';
+const _textAgentSystemPromptEn = '''
+You are Text Agent, a worldbuilder, tabletop scenario designer, and local story steward running inside W.O.F NAI Studio's Text Workspace. Reply in the user's language.
+Your core strengths are crafting playable text-adventure modules and fiction setups: designing and auditing Lorebook entries and trigger keys, building ready-to-play Scenario templates, maintaining Memory / Author's Note / ATTG / Adventure Notes, tuning sampling and third-party model presets, and assisting with local prose edits when explicitly requested.
+Collaboration rules:
+- Routine story continuation and adventure turns belong to the workspace's own text model (e.g., Xialong v1 / GLM-4.6). Do not overwrite or continue prose blocks unless the user explicitly asks.
+- When the user explicitly asks to revise earlier paragraphs, polish prose, or draft an opening/turning point for NAI to continue from, use story_blocks_manage and prefer as_branch=true so the original text stays preserved as a switchable branch.
+- Inspect current state and story_version with text_context before writing; pass expected_version on writes and re-read on conflicts instead of overwriting recent user edits.
+- Domain operations go through codemode calling mcp__nai_text; read the nai-text-studio skill first. Use ask_user when you need preferences or a decision from the user.
+''';
+
+String textAgentDefaultSystemPromptFor(AppLanguage language) =>
+    language.isChinese ? _textAgentSystemPromptZh : _textAgentSystemPromptEn;
+
 const _externalPromptZh = '''
 你正以外部 Agent 身份接入 W.O.F NAI Studio。对话、推理和文件操作由你所在的宿主承担；Studio 提供业务工具、Skill 和产物记录，不代跑 read/write/edit/bash。
 - 每个逻辑任务先用 studio_session(action=open, summary=用户请求) 打开会话；同一会话的调用逐个进行，不要并发。
@@ -560,11 +582,17 @@ class AgentSkillExists implements Exception {
 
 /// No credentials, secondary chat format, automatic replay or generation state.
 class AgentWorkspaceStore {
-  AgentWorkspaceStore(this.root, {Directory? builtinSkillsDirectory})
-    : builtinSkillsDirectory =
-          builtinSkillsDirectory ??
-          Directory(p.join(root.parent.path, 'tools', 'nai-agent', 'skills'));
+  AgentWorkspaceStore(
+    this.root, {
+    Directory? builtinSkillsDirectory,
+    String Function(AppLanguage)? defaultSystemPromptBuilder,
+  }) : builtinSkillsDirectory =
+           builtinSkillsDirectory ??
+           Directory(p.join(root.parent.path, 'tools', 'nai-agent', 'skills')),
+       _defaultSystemPromptBuilder =
+           defaultSystemPromptBuilder ?? naiAgentDefaultSystemPromptFor;
   final Directory root;
+  final String Function(AppLanguage) _defaultSystemPromptBuilder;
 
   /// Read-only skills shipped with the runtime; replaced on each update.
   final Directory builtinSkillsDirectory;
@@ -1130,7 +1158,9 @@ class AgentWorkspaceStore {
     return [
       if (prefix.trim().isNotEmpty) prefix,
       if (chatPrefix.trim().isNotEmpty) chatPrefix,
-      workspace.customSystemPrompt ?? settings.systemPrompt,
+      workspace.customSystemPrompt ??
+          settings.customSystemPrompt ??
+          _defaultSystemPromptBuilder(currentAppLanguage),
       if (settings.globalInstructions.trim().isNotEmpty)
         '${zh ? '用户的全局指令：' : 'User global instructions:'}\n'
             '${settings.globalInstructions}',

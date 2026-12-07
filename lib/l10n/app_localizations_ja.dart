@@ -20191,4 +20191,638 @@ class AppLocalizationsJa extends AppLocalizations {
   String explore_genParentsKids(int parents, int children) {
     return '親 $parents → 子 $children';
   }
+
+  @override
+  String get navShell_workspace_image => '画像';
+
+  @override
+  String get navShell_workspace_text => 'テキスト';
+
+  @override
+  String get navShell_workspace_switchTip => 'ワークスペース切替';
+
+  @override
+  String get navShell_group_textStudio => 'テキスト工房';
+
+  @override
+  String get navShell_text_stories => 'ストーリー工房';
+
+  @override
+  String get navShell_text_lorebook => 'ロアブック';
+
+  @override
+  String get navShell_text_presets => 'プリセット';
+
+  @override
+  String get textStudio_localStories => 'ローカル物語';
+
+  @override
+  String get textStudio_newStory => '新規';
+
+  @override
+  String get textStudio_newStoryTitle => '新しいローカル物語';
+
+  @override
+  String get textStudio_importStory => '.story 読込';
+
+  @override
+  String get textStudio_exportStory => '.story 出力';
+
+  @override
+  String get textStudio_searchStories => '物語・キャラ・タグを検索…';
+
+  @override
+  String get textStudio_filterAll => 'すべて';
+
+  @override
+  String get textStudio_modeAdventure => 'テキスト冒険';
+
+  @override
+  String get textStudio_modeStory => '小説執筆';
+
+  @override
+  String get textStudio_badgeAdventure => '冒険';
+
+  @override
+  String get textStudio_badgeStory => '小説';
+
+  @override
+  String get textStudio_modeAdventureDesc => '行動・セリフ入力と状態・所持品メモ付き';
+
+  @override
+  String get textStudio_modeStoryDesc => '長短編の執筆・段落編集・分岐比較に集中';
+
+  @override
+  String get textStudio_storyTitleLabel => 'タイトル';
+
+  @override
+  String get textStudio_storyTitleHint => '例：潮汐時計塔の夜番';
+
+  @override
+  String get textStudio_openingLabel => '冒頭シーン（任意）';
+
+  @override
+  String get textStudio_openingHint => '最初のシーンを書き出してください…';
+
+  @override
+  String get textStudio_createAndStart => '作成して開始';
+
+  @override
+  String get textStudio_savedLocally => '保存済';
+
+  @override
+  String get textStudio_localArchive => 'ローカル保管';
+
+  @override
+  String get textStudio_emptyStories => '物語がありません。「新規」から開始できます。';
+
+  @override
+  String get textStudio_deleteStory => '物語を削除';
+
+  @override
+  String get textStudio_modelOfficialGroup => 'NovelAI 次世代テキストモデル';
+
+  @override
+  String get textStudio_modelExternalGroup => '設定済みの外部プロバイダー';
+
+  @override
+  String get textStudio_composerDo => '行動';
+
+  @override
+  String get textStudio_composerSay => 'セリフ';
+
+  @override
+  String get textStudio_composerStory => '物語';
+
+  @override
+  String get textStudio_composerOoc => '指示';
+
+  @override
+  String get textStudio_composerAppend => '本文追記';
+
+  @override
+  String get textStudio_composerInstruct => '展開指示';
+
+  @override
+  String get textStudio_placeholderDo => '行動を入力…（Enterで実行・Tabで切替）';
+
+  @override
+  String get textStudio_placeholderSay => 'セリフを入力…（Tabで切替）';
+
+  @override
+  String get textStudio_placeholderStory => '続きを書くか空欄のまま生成…（Ctrl+Enter）';
+
+  @override
+  String get textStudio_placeholderSteer => '本文に入れず次の展開だけを指示…';
+
+  @override
+  String get textStudio_actionContinue => '続きを生成';
+
+  @override
+  String get textStudio_actionAct => '行動する';
+
+  @override
+  String get textStudio_actionSay => '発言する';
+
+  @override
+  String get textStudio_actionStop => '停止';
+
+  @override
+  String get textStudio_undo => '戻す';
+
+  @override
+  String get textStudio_retry => '再試行';
+
+  @override
+  String get textStudio_edit => '編集';
+
+  @override
+  String get textStudio_rewindHere => 'ここまで戻る';
+
+  @override
+  String get textStudio_sceneIllus => '挿絵';
+
+  @override
+  String get textStudio_sendToImage => '画像へ送る';
+
+  @override
+  String get textStudio_attachLocalImage => '画像を添付';
+
+  @override
+  String get textStudio_collapseIllus => '折りたたむ';
+
+  @override
+  String get textStudio_expandIllus => '挿絵を表示';
+
+  @override
+  String get textStudio_removeIllus => '添付解除';
+
+  @override
+  String get textStudio_sentToImageDraft => 'シーンを画像生成の下書きに送りました';
+
+  @override
+  String get textStudio_tabStatusMemory => '状態・記憶';
+
+  @override
+  String get textStudio_tabMemory => '記憶';
+
+  @override
+  String get textStudio_tabLorebook => 'ロアブック';
+
+  @override
+  String get textStudio_tabParams => 'パラメータ';
+
+  @override
+  String get textStudio_adventureNotes => '冒険メモ（自動コンテキスト）';
+
+  @override
+  String get textStudio_location => '現在地';
+
+  @override
+  String get textStudio_statuses => '状態';
+
+  @override
+  String get textStudio_inventory => '所持品';
+
+  @override
+  String get textStudio_addTag => '追加';
+
+  @override
+  String get textStudio_memoryTitle => '長期記憶 (Memory)';
+
+  @override
+  String get textStudio_authorsNoteTitle => '著者ノート (Author\'s Note)';
+
+  @override
+  String get textStudio_attgTitle => 'Xialong ヘッダ (ATTG)';
+
+  @override
+  String get textStudio_genre => 'ジャンル Genre';
+
+  @override
+  String get textStudio_tags => 'タグ Tags';
+
+  @override
+  String get textStudio_loreSearch => '項目やキーワードを検索…';
+
+  @override
+  String get textStudio_addEntry => '新規項目';
+
+  @override
+  String get textStudio_loreName => '項目名';
+
+  @override
+  String get textStudio_loreKeys => '発動キーワード（カンマ区切り）';
+
+  @override
+  String get textStudio_loreContent => '内容';
+
+  @override
+  String get textStudio_loreTriggered => '発動中';
+
+  @override
+  String get textStudio_loreIdle => '待機中';
+
+  @override
+  String get textStudio_importLorebook => '.lorebook 読込';
+
+  @override
+  String get textStudio_exportLorebook => '.lorebook 出力';
+
+  @override
+  String get textStudio_presetBalanced => 'バランス';
+
+  @override
+  String get textStudio_presetStrictGm => '厳格GM';
+
+  @override
+  String get textStudio_presetCreative => '創造的';
+
+  @override
+  String get textStudio_temperature => '温度 (Temperature)';
+
+  @override
+  String get textStudio_topP => 'Top-P';
+
+  @override
+  String get textStudio_maxTokens => '最大出力トークン';
+
+  @override
+  String get textStudio_repetitionPenalty => '繰り返しペナルティ';
+
+  @override
+  String get textStudio_advancedParams => '詳細設定（停止語・System）';
+
+  @override
+  String get textStudio_stopSequences => '停止シーケンス（カンマ区切り）';
+
+  @override
+  String get textStudio_systemPrompt => 'System プロンプト（任意）';
+
+  @override
+  String get textStudio_contextInspectorTitle => 'コンテキスト構成とトークン予算';
+
+  @override
+  String get textStudio_readingPrefsTitle => '表示と組版';
+
+  @override
+  String get textStudio_fontSans => 'ゴシック';
+
+  @override
+  String get textStudio_fontSerif => '明朝';
+
+  @override
+  String get textStudio_showProvenance => '由来カラー';
+
+  @override
+  String get textStudio_showIllustrations => '挿絵を表示';
+
+  @override
+  String get textStudio_showSuggestions => '行動候補を表示';
+
+  @override
+  String get textStudio_scenariosTitle => 'スターターシナリオ';
+
+  @override
+  String get textStudio_startFromScenario => 'このシナリオで開始';
+
+  @override
+  String get textStudio_missingTokenError =>
+      'NovelAI にログインするか、外部プロバイダーを選択してください。';
+
+  @override
+  String get textStudio_missingExternalKeyError =>
+      '選択した外部プロバイダーの API キーが未設定です。';
+
+  @override
+  String get textStudio_provenancePrompt => '冒頭';
+
+  @override
+  String get textStudio_provenanceUser => '自分';
+
+  @override
+  String get textStudio_provenanceAi => 'AI生成';
+
+  @override
+  String get textStudio_provenanceEdited => '編集済';
+
+  @override
+  String get textStudio_quickSuggestions => 'クイック提案';
+
+  @override
+  String get textStudio_zenMode => '集中モード';
+
+  @override
+  String get textStudio_saveEdit => '保存';
+
+  @override
+  String get textStudio_pinnedTop => '先頭固定';
+
+  @override
+  String get textStudio_insertDepth => '末尾から 3 段落';
+
+  @override
+  String get textStudio_recommended => '推奨';
+
+  @override
+  String get textStudio_loreClickHint => 'クリックして編集';
+
+  @override
+  String textStudio_loreHitRatio(int hit, int total, int tokens) {
+    return '$hit / $total 発動 · $tokens tok';
+  }
+
+  @override
+  String get textStudio_samplingPresets => 'サンプリングプリセット';
+
+  @override
+  String get textStudio_presetCompactHint => '次世代コア';
+
+  @override
+  String get textStudio_defaultCollapsed => '折りたたみ';
+
+  @override
+  String get textStudio_endpointWindow => 'エンドポイントと枠';
+
+  @override
+  String get textStudio_endpointQuota => 'Opus 最大';
+
+  @override
+  String get textStudio_endpointSummary =>
+      '基本 28,672 + ローリング 8,192 tok · text.novelai.net/oa/v1';
+
+  @override
+  String get textStudio_loreKeywordLegend => 'ロアブック語句';
+
+  @override
+  String get textStudio_adventureActionLegend => '> 行動';
+
+  @override
+  String get textStudio_adventureSayLegend => '「」 セリフ';
+
+  @override
+  String get textStudio_adventureAiLegend => 'AI 応答';
+
+  @override
+  String textStudio_turnsCount(int count) {
+    return '第 $count ターン';
+  }
+
+  @override
+  String textStudio_turnsShort(int count) {
+    return '$count ターン';
+  }
+
+  @override
+  String textStudio_blocksChars(int blocks, int chars) {
+    return '$blocks 段落 · $chars 文字';
+  }
+
+  @override
+  String textStudio_loreHitsBadge(int count) {
+    return 'ロアブック $count 件発動';
+  }
+
+  @override
+  String get textStudio_fontLabel => '本文フォント';
+
+  @override
+  String get textStudio_fontSizeLabel => '文字サイズ';
+
+  @override
+  String get textStudio_columnWidthLabel => '本文幅';
+
+  @override
+  String get textStudio_sizeSmall => '小';
+
+  @override
+  String get textStudio_sizeStandard => '標準';
+
+  @override
+  String get textStudio_sizeLarge => '大';
+
+  @override
+  String get textStudio_widthNarrow => '狭';
+
+  @override
+  String get textStudio_widthStandard => '標準';
+
+  @override
+  String get textStudio_widthWide => '広';
+
+  @override
+  String get textStudio_viewLargeImage => '拡大表示';
+
+  @override
+  String get textStudio_redrawInImage => '再描画';
+
+  @override
+  String get textStudio_loreLibraryTitle => 'ロアブック総庫';
+
+  @override
+  String get textStudio_loreLibrarySubtitle =>
+      '冒険や小説をまたいで再利用できる人物・場所・アイテム設定（.lorebook 入出力対応）';
+
+  @override
+  String get textStudio_loreHitCurrentStory => '現在の物語で発動';
+
+  @override
+  String get textStudio_presetsPageTitle => 'プリセット＆冒険シナリオ';
+
+  @override
+  String get textStudio_presetsPageSubtitle =>
+      'Xialong v1 と GLM-4.6 向けに最適化した設定と、すぐ始められるシナリオ集';
+
+  @override
+  String get textStudio_presetDefaultBadge => '標準';
+
+  @override
+  String get textStudio_presetAdventureBadge => '冒険向け';
+
+  @override
+  String get textStudio_presetBalancedDesc =>
+      '長編連載や没入型アドベンチャー向け。自然な文体と適度な描写密度を両立します。';
+
+  @override
+  String get textStudio_presetStrictGmTitle => '厳格 GM（TRPG）';
+
+  @override
+  String get textStudio_presetStrictGmDesc =>
+      '所持品・位置・ロアブック制約を厳守し、プレイヤーの行動を勝手に代行しません。';
+
+  @override
+  String get textStudio_presetCreativeDesc =>
+      '発想の飛躍と意外な展開を強化し、自由探索やファンタジー創作に向きます。';
+
+  @override
+  String get textStudio_scenariosSectionTitle => 'クイック開始シナリオ（クリックでローカル物語を作成）';
+
+  @override
+  String get textStudio_refreshSuggestions => '現在の展開に合わせて候補を更新';
+
+  @override
+  String get textStudio_newPresetBtn => '新規プリセット';
+
+  @override
+  String get textStudio_newPresetTitle => 'サンプリングプリセットを作成';
+
+  @override
+  String get textStudio_editPresetTitle => 'サンプリングプリセットを編集';
+
+  @override
+  String get textStudio_saveAsPreset => 'プリセット保存';
+
+  @override
+  String get textStudio_presetNameLabel => 'プリセット名';
+
+  @override
+  String get textStudio_presetNameHint => '例：重厚サスペンス / 日常スローライフ';
+
+  @override
+  String get textStudio_presetDescLabel => '説明';
+
+  @override
+  String get textStudio_presetDescHint => '向いている文体や用途のメモ（任意）';
+
+  @override
+  String get textStudio_presetCustomFallbackDesc =>
+      'カスタムサンプリングプリセット。クリックして現在の物語へ適用します。';
+
+  @override
+  String get textStudio_customBadge => 'カスタム';
+
+  @override
+  String get textStudio_newScenarioBtn => '新規シナリオ';
+
+  @override
+  String get textStudio_newScenarioTitle => '開始シナリオを作成';
+
+  @override
+  String get textStudio_editScenarioTitle => '開始シナリオを編集';
+
+  @override
+  String get textStudio_fillFromCurrentStory => '現在の物語から取り込む';
+
+  @override
+  String get textStudio_scenarioDescHint => '世界観・導入のフック・プレイスタイルを簡潔に記入';
+
+  @override
+  String get textStudio_thinkingStatus => '思考中…';
+
+  @override
+  String get textStudio_reasoningEffortTitle => '推論強度';
+
+  @override
+  String get textStudio_reasoningAuto => '自動';
+
+  @override
+  String get textStudio_reasoningOff => 'オフ';
+
+  @override
+  String get textStudio_reasoningLow => '低';
+
+  @override
+  String get textStudio_reasoningMedium => '中';
+
+  @override
+  String get textStudio_reasoningHigh => '高';
+
+  @override
+  String get textStudio_reasoningEffortHint =>
+      '「自動」では推論パラメータを送らず、モデルの既定設定に任せます。';
+
+  @override
+  String get textStudio_thirdPartySamplingToggle => '上流のサンプリング設定を上書き';
+
+  @override
+  String get textStudio_thirdPartySamplingHint =>
+      '最新モデルの多くは Temperature / Top P / Stop を固定しています。上流が対応している場合のみ有効にしてください。';
+
+  @override
+  String get textStudio_systemPromptPrefix => '組み込みシステムプロンプト前置指示';
+
+  @override
+  String get textStudio_systemPromptPrefixHint =>
+      '組み込みシステムプロンプトの前に挿入されます（言語固定、文体ルールなど）…';
+
+  @override
+  String get textStudio_builtinPromptMode => '組み込みシステムプロンプト';
+
+  @override
+  String get textStudio_builtinPromptKeep => '保持して追記';
+
+  @override
+  String get textStudio_builtinPromptReplace => '完全に置換';
+
+  @override
+  String get textStudio_postHistoryLabel => '履歴末尾ディレクティブ';
+
+  @override
+  String get textStudio_postHistoryHint =>
+      'リクエスト末尾に付与し、チャットモデルに解説なしの純粋な本文続きを促します…';
+
+  @override
+  String get textStudio_fillAntiAssistantTemplate => 'テンプレート挿入';
+
+  @override
+  String get textStudio_agentToggleTooltip => 'テキスト Agent（世界観・シナリオ設計）';
+
+  @override
+  String get textStudio_agentStoryCardEyebrow => '現在の物語';
+
+  @override
+  String get textStudio_agentSkillDesc => '世界観設定・ロアブック作成・プレイ可能シナリオ設計・物語状態管理';
+
+  @override
+  String get textStudio_agentQuickScenarioTitle => 'プレイ可能シナリオ設計';
+
+  @override
+  String get textStudio_agentQuickScenarioHint => '導入・記憶・ノート・選択肢・ロアブックを一式作成';
+
+  @override
+  String get textStudio_agentQuickScenarioPrompt =>
+      'プレイ可能なアドベンチャーシナリオを一式設計してください（まずテーマ・雰囲気・主人公を簡単に確認してから、シナリオと関連ロアブックを作成してください）。';
+
+  @override
+  String get textStudio_agentQuickLoreTitle => 'ロアブック詞条を拡充';
+
+  @override
+  String get textStudio_agentQuickLoreHint => '登場人物・勢力・場所と的確なトリガー語を抽出';
+
+  @override
+  String get textStudio_agentQuickLorePrompt =>
+      '現在の物語と既存ロアブックを読み取り、主要な人物・勢力・場所について的確なトリガー語付きのロアブックを5件追加してください。';
+
+  @override
+  String get textStudio_agentQuickNotesTitle => '記憶と冒険ノートを同期';
+
+  @override
+  String get textStudio_agentQuickNotesHint => '最新展開から記憶・現在地・所持品・目標を更新';
+
+  @override
+  String get textStudio_agentQuickNotesPrompt =>
+      '現在の物語の最新ブロックを読み取り、Memory・現在地・所持品・状態・目標を最新状況に合わせて更新してください。';
+
+  @override
+  String get textStudio_agentQuickAuditTitle => 'ロアブックと設定を診断';
+
+  @override
+  String get textStudio_agentQuickAuditHint => 'トークン消費・未発動キー・ノイズ語・矛盾を点検';
+
+  @override
+  String get textStudio_agentQuickAuditPrompt =>
+      '現在の物語のロアブック命中率、広すぎるトリガー語、トークン消費、および Memory・著者注・本文間の整合性を診断して改善案を提案してください。';
+
+  @override
+  String get textStudio_agentGreetMorning => 'おはようございます。今日はどんな世界を作りましょうか？';
+
+  @override
+  String get textStudio_agentGreetAfternoon => 'こんにちは。今日はどんな世界を作りましょうか？';
+
+  @override
+  String get textStudio_agentGreetEvening => 'こんばんは。今日はどんな世界を作りましょうか？';
+
+  @override
+  String get textStudio_agentGreetHint =>
+      'ロアブック・シナリオ設計・設定管理を担当します。本文の執筆はテキストモデルに任せます。';
 }

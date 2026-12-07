@@ -20927,4 +20927,663 @@ class AppLocalizationsEn extends AppLocalizations {
   String explore_genParentsKids(int parents, int children) {
     return '$parents parents → $children offspring';
   }
+
+  @override
+  String get navShell_workspace_image => 'Image';
+
+  @override
+  String get navShell_workspace_text => 'Text';
+
+  @override
+  String get navShell_workspace_switchTip => 'Switch workspace';
+
+  @override
+  String get navShell_group_textStudio => 'Text Studio';
+
+  @override
+  String get navShell_text_stories => 'Story Studio';
+
+  @override
+  String get navShell_text_lorebook => 'Lorebook';
+
+  @override
+  String get navShell_text_presets => 'Presets & Scenarios';
+
+  @override
+  String get textStudio_localStories => 'Local Stories';
+
+  @override
+  String get textStudio_newStory => 'New';
+
+  @override
+  String get textStudio_newStoryTitle => 'New Local Story';
+
+  @override
+  String get textStudio_importStory => 'Import .story';
+
+  @override
+  String get textStudio_exportStory => 'Export .story';
+
+  @override
+  String get textStudio_searchStories => 'Search stories, characters, tags...';
+
+  @override
+  String get textStudio_filterAll => 'All';
+
+  @override
+  String get textStudio_modeAdventure => 'Text Adventure';
+
+  @override
+  String get textStudio_modeStory => 'Storyteller';
+
+  @override
+  String get textStudio_badgeAdventure => 'Adventure';
+
+  @override
+  String get textStudio_badgeStory => 'Story';
+
+  @override
+  String get textStudio_modeAdventureDesc =>
+      'Interactive Do / Say turns with status & inventory notes';
+
+  @override
+  String get textStudio_modeStoryDesc =>
+      'Focused prose continuation, inline editing and branches';
+
+  @override
+  String get textStudio_storyTitleLabel => 'Story title';
+
+  @override
+  String get textStudio_storyTitleHint =>
+      'e.g. Night Watch of the Tidal Clocktower';
+
+  @override
+  String get textStudio_openingLabel => 'Opening scene (optional)';
+
+  @override
+  String get textStudio_openingHint => 'Write your opening scene...';
+
+  @override
+  String get textStudio_createAndStart => 'Create & Start';
+
+  @override
+  String get textStudio_savedLocally => 'Saved';
+
+  @override
+  String get textStudio_localArchive => 'Local archive';
+
+  @override
+  String get textStudio_emptyStories => 'No stories yet. Click New to begin.';
+
+  @override
+  String get textStudio_deleteStory => 'Delete story';
+
+  @override
+  String get textStudio_modelOfficialGroup => 'NovelAI Next-Gen Text Models';
+
+  @override
+  String get textStudio_modelExternalGroup => 'Configured External Providers';
+
+  @override
+  String get textStudio_composerDo => 'Do';
+
+  @override
+  String get textStudio_composerSay => 'Say';
+
+  @override
+  String get textStudio_composerStory => 'Story';
+
+  @override
+  String get textStudio_composerOoc => 'OOC';
+
+  @override
+  String get textStudio_composerAppend => 'Append';
+
+  @override
+  String get textStudio_composerInstruct => 'Steer';
+
+  @override
+  String get textStudio_placeholderDo =>
+      'Describe your action... (Enter to act, Tab to switch)';
+
+  @override
+  String get textStudio_placeholderSay =>
+      'Type what you say... (Tab to switch)';
+
+  @override
+  String get textStudio_placeholderStory =>
+      'Continue the story or leave empty to generate... (Ctrl+Enter)';
+
+  @override
+  String get textStudio_placeholderSteer =>
+      'Steer the next turn without adding to story text...';
+
+  @override
+  String get textStudio_actionContinue => 'Continue';
+
+  @override
+  String get textStudio_actionAct => 'Act';
+
+  @override
+  String get textStudio_actionSay => 'Speak';
+
+  @override
+  String get textStudio_actionStop => 'Stop';
+
+  @override
+  String get textStudio_undo => 'Undo';
+
+  @override
+  String get textStudio_retry => 'Retry';
+
+  @override
+  String get textStudio_edit => 'Edit';
+
+  @override
+  String get textStudio_rewindHere => 'Rewind here';
+
+  @override
+  String get textStudio_sceneIllus => 'Scene image';
+
+  @override
+  String get textStudio_sendToImage => 'Send to Image';
+
+  @override
+  String get textStudio_attachLocalImage => 'Attach image';
+
+  @override
+  String get textStudio_collapseIllus => 'Collapse';
+
+  @override
+  String get textStudio_expandIllus => 'Show scene image';
+
+  @override
+  String get textStudio_removeIllus => 'Detach';
+
+  @override
+  String get textStudio_sentToImageDraft =>
+      'Sent scene excerpt to Image Studio prompt draft';
+
+  @override
+  String get textStudio_tabStatusMemory => 'Status & Memory';
+
+  @override
+  String get textStudio_tabMemory => 'Memory';
+
+  @override
+  String get textStudio_tabLorebook => 'Lorebook';
+
+  @override
+  String get textStudio_tabParams => 'Params';
+
+  @override
+  String get textStudio_adventureNotes => 'Adventure Notes (Auto Context)';
+
+  @override
+  String get textStudio_location => 'Current location';
+
+  @override
+  String get textStudio_statuses => 'Statuses';
+
+  @override
+  String get textStudio_inventory => 'Inventory';
+
+  @override
+  String get textStudio_addTag => 'Add';
+
+  @override
+  String get textStudio_memoryTitle => 'Memory';
+
+  @override
+  String get textStudio_authorsNoteTitle => 'Author\'s Note';
+
+  @override
+  String get textStudio_attgTitle => 'Xialong Header (ATTG)';
+
+  @override
+  String get textStudio_genre => 'Genre';
+
+  @override
+  String get textStudio_tags => 'Tags';
+
+  @override
+  String get textStudio_loreSearch => 'Filter entries or keywords...';
+
+  @override
+  String get textStudio_addEntry => 'New entry';
+
+  @override
+  String get textStudio_loreName => 'Entry name';
+
+  @override
+  String get textStudio_loreKeys => 'Trigger keywords (comma separated)';
+
+  @override
+  String get textStudio_loreContent => 'Entry content';
+
+  @override
+  String get textStudio_loreTriggered => 'Triggered';
+
+  @override
+  String get textStudio_loreIdle => 'Standby';
+
+  @override
+  String get textStudio_importLorebook => 'Import .lorebook';
+
+  @override
+  String get textStudio_exportLorebook => 'Export .lorebook';
+
+  @override
+  String get textStudio_presetBalanced => 'Balanced';
+
+  @override
+  String get textStudio_presetStrictGm => 'Strict GM';
+
+  @override
+  String get textStudio_presetCreative => 'Creative';
+
+  @override
+  String get textStudio_temperature => 'Temperature';
+
+  @override
+  String get textStudio_topP => 'Top-P';
+
+  @override
+  String get textStudio_maxTokens => 'Max Output Tokens';
+
+  @override
+  String get textStudio_repetitionPenalty => 'Repetition Penalty';
+
+  @override
+  String get textStudio_advancedParams => 'Advanced (Stop / System)';
+
+  @override
+  String get textStudio_stopSequences => 'Stop sequences (comma separated)';
+
+  @override
+  String get textStudio_systemPrompt => 'System prompt (optional)';
+
+  @override
+  String get textStudio_contextInspectorTitle =>
+      'Context Assembly & Token Budget';
+
+  @override
+  String get textStudio_readingPrefsTitle => 'Reading & Display';
+
+  @override
+  String get textStudio_fontSans => 'Sans';
+
+  @override
+  String get textStudio_fontSerif => 'Serif';
+
+  @override
+  String get textStudio_showProvenance => 'Source colors';
+
+  @override
+  String get textStudio_showIllustrations => 'Scene images';
+
+  @override
+  String get textStudio_showSuggestions => 'Quick suggestions';
+
+  @override
+  String get textStudio_scenariosTitle => 'Starter Scenarios';
+
+  @override
+  String get textStudio_startFromScenario => 'Start this scenario';
+
+  @override
+  String get textStudio_missingTokenError =>
+      'Please sign in with a NovelAI account or select a configured external provider.';
+
+  @override
+  String get textStudio_missingExternalKeyError =>
+      'Selected external provider has no API key configured.';
+
+  @override
+  String get textStudio_provenancePrompt => 'Opening';
+
+  @override
+  String get textStudio_provenanceUser => 'You';
+
+  @override
+  String get textStudio_provenanceAi => 'AI';
+
+  @override
+  String get textStudio_provenanceEdited => 'Edited';
+
+  @override
+  String get textStudio_quickSuggestions => 'Quick ideas';
+
+  @override
+  String get textStudio_zenMode => 'Focus mode';
+
+  @override
+  String get textStudio_saveEdit => 'Save';
+
+  @override
+  String get textStudio_pinnedTop => 'Pinned';
+
+  @override
+  String get textStudio_insertDepth => 'Depth -3';
+
+  @override
+  String get textStudio_recommended => 'Recommended';
+
+  @override
+  String get textStudio_loreClickHint => 'Click an entry to edit';
+
+  @override
+  String textStudio_loreHitRatio(int hit, int total, int tokens) {
+    return '$hit / $total active · $tokens tok';
+  }
+
+  @override
+  String get textStudio_samplingPresets => 'Sampling Presets';
+
+  @override
+  String get textStudio_presetCompactHint => 'Next-Gen Core';
+
+  @override
+  String get textStudio_defaultCollapsed => 'Collapsed';
+
+  @override
+  String get textStudio_endpointWindow => 'Endpoint & Window';
+
+  @override
+  String get textStudio_endpointQuota => 'Opus Full';
+
+  @override
+  String get textStudio_endpointSummary =>
+      'Base 28,672 + Rolling 8,192 tok · text.novelai.net/oa/v1';
+
+  @override
+  String get textStudio_loreKeywordLegend => 'Lorebook Key';
+
+  @override
+  String get textStudio_adventureActionLegend => '> Do';
+
+  @override
+  String get textStudio_adventureSayLegend => '\"\" Say';
+
+  @override
+  String get textStudio_adventureAiLegend => 'AI Turn';
+
+  @override
+  String textStudio_turnsCount(int count) {
+    return 'Turn $count';
+  }
+
+  @override
+  String textStudio_turnsShort(int count) {
+    return '$count turns';
+  }
+
+  @override
+  String textStudio_blocksChars(int blocks, int chars) {
+    return '$blocks blocks · $chars chars';
+  }
+
+  @override
+  String textStudio_loreHitsBadge(int count) {
+    return '$count Lorebook hits';
+  }
+
+  @override
+  String get textStudio_fontLabel => 'Prose Font';
+
+  @override
+  String get textStudio_fontSizeLabel => 'Font Size';
+
+  @override
+  String get textStudio_columnWidthLabel => 'Reading Width';
+
+  @override
+  String get textStudio_sizeSmall => 'Small';
+
+  @override
+  String get textStudio_sizeStandard => 'Normal';
+
+  @override
+  String get textStudio_sizeLarge => 'Large';
+
+  @override
+  String get textStudio_widthNarrow => 'Narrow';
+
+  @override
+  String get textStudio_widthStandard => 'Normal';
+
+  @override
+  String get textStudio_widthWide => 'Wide';
+
+  @override
+  String get textStudio_viewLargeImage => 'Zoom';
+
+  @override
+  String get textStudio_redrawInImage => 'Redraw';
+
+  @override
+  String get textStudio_loreLibraryTitle => 'Global Lorebook';
+
+  @override
+  String get textStudio_loreLibrarySubtitle =>
+      'Reusable character, location, and item archives across stories; import/export .lorebook files';
+
+  @override
+  String get textStudio_loreHitCurrentStory => 'Active in story';
+
+  @override
+  String get textStudio_presetsPageTitle => 'Presets & Adventure Scenarios';
+
+  @override
+  String get textStudio_presetsPageSubtitle =>
+      'Tuned for Xialong v1 and GLM-4.6, paired with ready-to-play adventure starters';
+
+  @override
+  String get textStudio_presetDefaultBadge => 'Default';
+
+  @override
+  String get textStudio_presetAdventureBadge => 'Adventure';
+
+  @override
+  String get textStudio_presetBalancedDesc =>
+      'Balanced for long-form serials and immersive adventures with natural prose and rich detail.';
+
+  @override
+  String get textStudio_presetStrictGmTitle => 'Strict GM (Tabletop)';
+
+  @override
+  String get textStudio_presetStrictGmDesc =>
+      'Strictly honors inventory, location, and lorebook rules without acting for the player.';
+
+  @override
+  String get textStudio_presetCreativeDesc =>
+      'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.';
+
+  @override
+  String get textStudio_scenariosSectionTitle =>
+      'Quick-Start Scenarios (click to create a local story)';
+
+  @override
+  String get textStudio_refreshSuggestions =>
+      'Refresh suggestions from current scene';
+
+  @override
+  String get textStudio_newPresetBtn => 'New Preset';
+
+  @override
+  String get textStudio_newPresetTitle => 'New Sampling Preset';
+
+  @override
+  String get textStudio_editPresetTitle => 'Edit Sampling Preset';
+
+  @override
+  String get textStudio_saveAsPreset => 'Save Preset';
+
+  @override
+  String get textStudio_presetNameLabel => 'Preset Name';
+
+  @override
+  String get textStudio_presetNameHint =>
+      'e.g., Noir Mystery / Slow Slice-of-Life';
+
+  @override
+  String get textStudio_presetDescLabel => 'Description';
+
+  @override
+  String get textStudio_presetDescHint =>
+      'Notes on style or best use case (optional)';
+
+  @override
+  String get textStudio_presetCustomFallbackDesc =>
+      'Custom sampling preset. Click to apply to the current story.';
+
+  @override
+  String get textStudio_customBadge => 'Custom';
+
+  @override
+  String get textStudio_newScenarioBtn => 'New Scenario';
+
+  @override
+  String get textStudio_newScenarioTitle => 'New Scenario Template';
+
+  @override
+  String get textStudio_editScenarioTitle => 'Edit Scenario Template';
+
+  @override
+  String get textStudio_fillFromCurrentStory => 'Fill from Current Story';
+
+  @override
+  String get textStudio_scenarioDescHint =>
+      'Brief overview of the setting, hook, and style';
+
+  @override
+  String get textStudio_thinkingStatus => 'Thinking…';
+
+  @override
+  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
+
+  @override
+  String get textStudio_reasoningAuto => 'Auto';
+
+  @override
+  String get textStudio_reasoningOff => 'Off';
+
+  @override
+  String get textStudio_reasoningLow => 'Low';
+
+  @override
+  String get textStudio_reasoningMedium => 'Med';
+
+  @override
+  String get textStudio_reasoningHigh => 'High';
+
+  @override
+  String get textStudio_reasoningEffortHint =>
+      'Auto omits reasoning parameters so the upstream model uses its own default.';
+
+  @override
+  String get textStudio_thirdPartySamplingToggle =>
+      'Override upstream sampling';
+
+  @override
+  String get textStudio_thirdPartySamplingHint =>
+      'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.';
+
+  @override
+  String get textStudio_systemPromptPrefix =>
+      'Prefix Before Built-in System Prompt';
+
+  @override
+  String get textStudio_systemPromptPrefixHint =>
+      'Inserted before the built-in narration prompt (e.g. persona, genre rules, language lock)…';
+
+  @override
+  String get textStudio_builtinPromptMode => 'Built-in System Prompt';
+
+  @override
+  String get textStudio_builtinPromptKeep => 'Keep & Append';
+
+  @override
+  String get textStudio_builtinPromptReplace => 'Replace Built-in';
+
+  @override
+  String get textStudio_postHistoryLabel => 'Post-History Tail Directive';
+
+  @override
+  String get textStudio_postHistoryHint =>
+      'Appended at the very end of the request to steer third-party chat models into pure prose…';
+
+  @override
+  String get textStudio_fillAntiAssistantTemplate => 'Fill Template';
+
+  @override
+  String get textStudio_agentToggleTooltip =>
+      'Text Agent (Worldbuilder & Scenario Assistant)';
+
+  @override
+  String get textStudio_agentStoryCardEyebrow => 'ACTIVE STORY';
+
+  @override
+  String get textStudio_agentSkillDesc =>
+      'Worldbuilding, Lorebook crafting, playable scenarios, and story state stewardship';
+
+  @override
+  String get textStudio_agentQuickScenarioTitle => 'Design Playable Scenario';
+
+  @override
+  String get textStudio_agentQuickScenarioHint =>
+      'Build opening, memory, notes, starter choices & lorebook';
+
+  @override
+  String get textStudio_agentQuickScenarioPrompt =>
+      'Help me design a complete playable adventure scenario template (ask me a few quick questions about theme, tone, and protagonist first, then build the scenario and matching Lorebook entries).';
+
+  @override
+  String get textStudio_agentQuickLoreTitle => 'Expand Lorebook Entries';
+
+  @override
+  String get textStudio_agentQuickLoreHint =>
+      'Extract characters, factions & locations with tight keywords';
+
+  @override
+  String get textStudio_agentQuickLorePrompt =>
+      'Read the current story and existing Lorebook entries, then create 5 concise, high-impact Lorebook entries with accurate trigger keys for the key characters, factions, and locations.';
+
+  @override
+  String get textStudio_agentQuickNotesTitle => 'Sync Memory & Notes';
+
+  @override
+  String get textStudio_agentQuickNotesHint =>
+      'Update Memory, Location, Inventory & Objectives from recent prose';
+
+  @override
+  String get textStudio_agentQuickNotesPrompt =>
+      'Read the latest blocks of the active story and update Memory, Location, Inventory, Status, and Objectives to match the current state cleanly.';
+
+  @override
+  String get textStudio_agentQuickAuditTitle => 'Audit Lorebook & Setup';
+
+  @override
+  String get textStudio_agentQuickAuditHint =>
+      'Check token budget, orphan keys, noise keys & continuity';
+
+  @override
+  String get textStudio_agentQuickAuditPrompt =>
+      'Run a full audit on the current story\'s Lorebook hit rate, overly broad keys, token overhead, and continuity between Memory, Author\'s Note, and recent prose, then propose concrete fixes.';
+
+  @override
+  String get textStudio_agentGreetMorning =>
+      'Good morning, what world shall we build?';
+
+  @override
+  String get textStudio_agentGreetAfternoon =>
+      'Good afternoon, what world shall we build?';
+
+  @override
+  String get textStudio_agentGreetEvening =>
+      'Good evening, what world shall we build?';
+
+  @override
+  String get textStudio_agentGreetHint =>
+      'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.';
 }

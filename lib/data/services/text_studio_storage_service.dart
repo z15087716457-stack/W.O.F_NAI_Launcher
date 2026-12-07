@@ -1,0 +1,455 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../core/utils/app_logger.dart';
+import '../models/text_studio/text_studio_models.dart';
+
+/// 本地文本工作区快照。
+class TextStudioSnapshot {
+  const TextStudioSnapshot({
+    required this.stories,
+    required this.lorebooks,
+    required this.readingPrefs,
+    this.customPresets = const [],
+    this.customScenarios = const [],
+    this.lastActiveStoryId,
+  });
+
+  final List<TextStory> stories;
+  final List<TextLorebookEntry> lorebooks;
+  final TextReadingPrefs readingPrefs;
+  final List<TextSamplingPreset> customPresets;
+  final List<TextScenarioTemplate> customScenarios;
+  final String? lastActiveStoryId;
+}
+
+/// 文本工作区本地存储服务。
+///
+/// 独立存于 `<applicationSupportDirectory>/text_studio/`，采用临时文件原子写入，
+/// 不触碰图库 `danbooru.db` 或官网云端数据。
+class TextStudioStorageService {
+  TextStudioStorageService({Future<Directory> Function()? rootDirProvider})
+    : _rootDirProvider = rootDirProvider;
+
+  final Future<Directory> Function()? _rootDirProvider;
+  Future<void> _writeQueue = Future.value();
+
+  /// 等待队列中的异步持久化写盘完成。
+  Future<void> flush() => _writeQueue;
+
+  Future<Directory> _resolveDir() async {
+    final base = _rootDirProvider != null
+        ? await _rootDirProvider()
+        : await getApplicationSupportDirectory();
+    final dir = Directory(p.join(base.path, 'text_studio'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<File> _file(String name) async {
+    final dir = await _resolveDir();
+    return File(p.join(dir.path, name));
+  }
+
+  Future<void> _enqueueWrite(Future<void> Function() task) {
+    final next = _writeQueue.then((_) => task());
+    _writeQueue = next.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stack) {
+        AppLogger.e('TextStudio storage write error', error, stack);
+      },
+    );
+    return next;
+  }
+
+  Future<void> _writeJsonAtomic(String fileName, Object data) async {
+    final target = await _file(fileName);
+    final tmp = File('${target.path}.tmp');
+    final encoded = const JsonEncoder.withIndent('  ').convert(data);
+    await tmp.writeAsString(encoded, flush: true);
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+    await tmp.rename(target.path);
+  }
+
+  Future<TextStudioSnapshot> loadAll() async {
+    final storiesFile = await _file('stories.json');
+    final loreFile = await _file('lorebooks.json');
+    final prefsFile = await _file('prefs.json');
+    final presetsFile = await _file('presets.json');
+    final scenariosFile = await _file('scenarios.json');
+
+    List<TextStory> stories = [];
+    String? lastActiveId;
+    if (await storiesFile.exists()) {
+      try {
+        final raw = jsonDecode(await storiesFile.readAsString());
+        if (raw is Map<String, dynamic>) {
+          lastActiveId = raw['lastActiveStoryId'] as String?;
+          final items = raw['stories'];
+          if (items is List) {
+            stories = items
+                .whereType<Map<String, dynamic>>()
+                .map(TextStory.fromJson)
+                .toList();
+          }
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/stories.json', e, s);
+      }
+    }
+
+    List<TextLorebookEntry> lorebooks = [];
+    if (await loreFile.exists()) {
+      try {
+        final raw = jsonDecode(await loreFile.readAsString());
+        if (raw is List) {
+          lorebooks = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextLorebookEntry.fromJson)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/lorebooks.json', e, s);
+      }
+    }
+
+    var readingPrefs = const TextReadingPrefs();
+    if (await prefsFile.exists()) {
+      try {
+        final raw = jsonDecode(await prefsFile.readAsString());
+        if (raw is Map<String, dynamic>) {
+          readingPrefs = TextReadingPrefs.fromJson(raw);
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/prefs.json', e, s);
+      }
+    }
+
+    List<TextSamplingPreset> customPresets = [];
+    if (await presetsFile.exists()) {
+      try {
+        final raw = jsonDecode(await presetsFile.readAsString());
+        if (raw is List) {
+          customPresets = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextSamplingPreset.fromJson)
+              .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/presets.json', e, s);
+      }
+    }
+
+    List<TextScenarioTemplate> customScenarios = [];
+    if (await scenariosFile.exists()) {
+      try {
+        final raw = jsonDecode(await scenariosFile.readAsString());
+        if (raw is List) {
+          customScenarios = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextScenarioTemplate.fromJson)
+              .where((e) => e.id.isNotEmpty && e.title.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/scenarios.json', e, s);
+      }
+    }
+
+    // 首次进入文本工作区时提供一组可直接开玩的本地示例故事与世界书
+    if (stories.isEmpty && !await storiesFile.exists()) {
+      stories = buildDefaultStarterStories();
+      if (lorebooks.isEmpty && !await loreFile.exists()) {
+        lorebooks = buildDefaultStarterLorebooks();
+      }
+      lastActiveId = stories.first.id;
+      await saveStories(stories, lastActiveStoryId: lastActiveId);
+      await saveLorebooks(lorebooks);
+    }
+
+    // 兼容旧版初始存档：若雾港钟楼仍停留在开局第一段且尚未带新版短标签建议，升级为开局双层建议
+    stories = [
+      for (final s in stories)
+        if (s.id == 'starter_adv_clocktower' &&
+            s.blocks.length <= 1 &&
+            (s.suggestions.isEmpty ||
+                s.suggestions.every((sg) => sg.label.trim().isEmpty)))
+          s.copyWith(suggestions: _clocktowerStarterSuggestions)
+        else
+          s,
+    ];
+
+    return TextStudioSnapshot(
+      stories: List.unmodifiable(stories),
+      lorebooks: List.unmodifiable(lorebooks),
+      readingPrefs: readingPrefs,
+      customPresets: List.unmodifiable(customPresets),
+      customScenarios: List.unmodifiable(customScenarios),
+      lastActiveStoryId: lastActiveId,
+    );
+  }
+
+  Future<void> saveStories(
+    List<TextStory> stories, {
+    String? lastActiveStoryId,
+  }) => _enqueueWrite(
+    () => _writeJsonAtomic('stories.json', {
+      'version': 1,
+      'lastActiveStoryId': lastActiveStoryId,
+      'stories': stories.map((s) => s.toJson()).toList(),
+    }),
+  );
+
+  Future<void> saveLorebooks(List<TextLorebookEntry> entries) => _enqueueWrite(
+    () => _writeJsonAtomic(
+      'lorebooks.json',
+      entries.map((e) => e.toJson()).toList(),
+    ),
+  );
+
+  Future<void> saveReadingPrefs(TextReadingPrefs prefs) =>
+      _enqueueWrite(() => _writeJsonAtomic('prefs.json', prefs.toJson()));
+
+  Future<void> saveCustomPresets(List<TextSamplingPreset> presets) =>
+      _enqueueWrite(
+        () => _writeJsonAtomic(
+          'presets.json',
+          presets.map((e) => e.toJson()).toList(),
+        ),
+      );
+
+  Future<void> saveCustomScenarios(List<TextScenarioTemplate> scenarios) =>
+      _enqueueWrite(
+        () => _writeJsonAtomic(
+          'scenarios.json',
+          scenarios.map((e) => e.toJson()).toList(),
+        ),
+      );
+
+  /// 导出单篇故事为 JSON 文本（兼容 `.story`）。
+  String exportStoryJson(TextStory story) =>
+      const JsonEncoder.withIndent('  ').convert(story.toJson());
+
+  /// 导出世界书词条为 JSON 文本（兼容 `.lorebook`）。
+  String exportLorebookJson(List<TextLorebookEntry> entries) =>
+      const JsonEncoder.withIndent('  ').convert({
+        'lorebookVersion': 6,
+        'entries': entries.map((e) => e.toJson()).toList(),
+      });
+
+  static const List<TextAdventureSuggestion> _clocktowerStarterSuggestions = [
+    TextAdventureSuggestion(
+      mode: TextComposerMode.doAction,
+      label: '提灯探查井底',
+      text: '提着煤油灯凑近铁栅门，把灯缓缓垂入配重井的黑暗中，借着晃动的光晕辨认下方台阶与松木焦味的源头',
+    ),
+    TextAdventureSuggestion(
+      mode: TextComposerMode.sayAction,
+      label: '警觉喝问',
+      text: '下面是什么人？立刻把灯亮出来，报上你的名字！',
+    ),
+    TextAdventureSuggestion(
+      mode: TextComposerMode.doAction,
+      label: '检查门沿刻痕',
+      text: '暂缓推门，压低煤油灯仔细检查铁栅门边沿的守夜人刻痕与新鲜撬痕，确认入侵者留下的痕迹',
+    ),
+  ];
+
+  /// 内置开局示例故事（首次打开本地库为空时初始化）。
+  static List<TextStory> buildDefaultStarterStories() {
+    final now = DateTime.now();
+    return [
+      TextStory(
+        id: 'starter_adv_clocktower',
+        mode: TextStoryMode.adventure,
+        title: '雾港钟楼 · 守夜人夜巡',
+        folder: '奇幻悬疑',
+        modelId: TextModels.xialongV1,
+        genre: '奇幻, 悬疑, 海洋哥特',
+        tags: '文本冒险, 钟楼, 探索',
+        memory:
+            '白礁港常年被海雾笼罩。玩家林雾是旧潮汐钟楼最后一任守夜人，负责每夜校准铜摆频率以压制海底遗迹的次声波共振。今夜满潮提前了十七分钟，下层配重井出现陌生入侵者痕迹。',
+        authorsNote:
+            '[ 第二人称沉浸式文本冒险；文风克制冷静、重环境声响与悬疑张力；严禁替玩家决定下一步行动，每段结尾留出决策空间。 ]',
+        adventureNotes: const TextAdventureNotes(
+          location: '白礁港 · 潮汐钟楼三层回廊',
+          statuses: ['冷静', '警觉'],
+          items: ['煤油灯', '黄铜扳手', '银钥徽章'],
+        ),
+        blocks: [
+          TextStoryBlock(
+            id: 'starter_adv_b1',
+            source: TextBlockSource.prompt,
+            branches: const [
+              '雾笛第三次响起时，潮汐钟楼顶层的铜摆突然慢了半拍。今晚的满潮比历书整整提前了十七分钟，你提着煤油灯沿螺旋石阶巡视到三层转角，却发现通往配重井的铁栅门正虚掩着一条缝，门缝里渗出一股不属于海水的松木焦味。',
+            ],
+            createdAt: now.subtract(const Duration(minutes: 4)),
+          ),
+        ],
+        suggestions: _clocktowerStarterSuggestions,
+        createdAt: now.subtract(const Duration(minutes: 4)),
+        updatedAt: now.subtract(const Duration(minutes: 1)),
+      ),
+      TextStory(
+        id: 'starter_story_lighthouse',
+        mode: TextStoryMode.story,
+        title: '雨夜便利店的第七位常客',
+        folder: '轻小说',
+        modelId: TextModels.xialongV1,
+        genre: '都市奇幻, 轻小说',
+        tags: '雨夜, 便利店, 日常悬疑',
+        memory:
+            '位于老城区坂道尽头的 24 小时便利店，每逢梅雨季凌晨两点都会迎来一位带着旧电车硬币的少女。',
+        authorsNote: '[ 细腻克制的都市轻小说文风，注重光影、雨声与对话节奏。 ]',
+        blocks: [
+          TextStoryBlock(
+            id: 'starter_story_b1',
+            source: TextBlockSource.prompt,
+            branches: const [
+              '凌晨两点零七分，自动门在空无一人的街道前自行滑开。梅雨季的冷空气裹着柏油路的气味漫进店里，她收起那把透明雨伞，把一枚三十年前停用的旧电车硬币轻轻放在收银台上。',
+            ],
+            createdAt: now.subtract(const Duration(hours: 2)),
+          ),
+        ],
+        createdAt: now.subtract(const Duration(hours: 2)),
+        updatedAt: now.subtract(const Duration(hours: 2)),
+      ),
+    ];
+  }
+
+  static List<TextLorebookEntry> buildDefaultStarterLorebooks() => const [
+    TextLorebookEntry(
+      id: 'lore_clocktower',
+      name: '潮汐钟楼',
+      keys: ['潮汐钟楼', '钟楼', '铜摆', '配重井'],
+      content:
+          '矗立在白礁港防波堤尽头的百年石塔，内部装有巨大的海潮共鸣铜摆。每逢大潮，守夜人必须校准齿轮以抵消海底遗迹传来的次声波共振。',
+    ),
+    TextLorebookEntry(
+      id: 'lore_linwu',
+      name: '林雾',
+      keys: ['林雾', '守夜人'],
+      content:
+          '二十六岁，黑发微乱，常穿深灰防水帆布大衣。性格冷静寡言，对机械声响极其敏感，右耳后有一道早年修钟时留下的细疤。',
+    ),
+    TextLorebookEntry(
+      id: 'lore_silver_key',
+      name: '银钥徽章',
+      keys: ['银钥', '徽章'],
+      content:
+          '旧港务协会颁给守夜人的信物，背面刻有潮汐刻度与微型音叉结构，靠近海底异常共振源时会微微发烫并轻鸣。',
+    ),
+    TextLorebookEntry(
+      id: 'lore_port_guild',
+      name: '旧港务协会',
+      keys: ['港务协会', '匿名补给箱'],
+      content:
+          '十年前在一次风暴后名存实亡的官方机构，如今只剩下定期寄送给钟楼的匿名补给箱与手抄潮汐历书。',
+    ),
+  ];
+
+  /// 内置快速开局剧本模板（预设剧本页可直接一键开局）。
+  static const List<TextScenarioTemplate> builtInScenarios = [
+    TextScenarioTemplate(
+      id: 'tpl_cyber_clinic',
+      mode: TextStoryMode.adventure,
+      title: '霓虹雨夜 · 义体诊所调查',
+      description: '赛博朋克侦探开局，预设随身左轮、加密存储芯片与冷峻雨夜调查氛围。',
+      folder: '赛博朋克',
+      genre: '赛博朋克, 侦探悬疑',
+      tags: '文本冒险, 霓虹雨夜, 义体',
+      memory:
+          '新港市下城区终年酸雨。你是独立调查员，受匿名委托追查三名失踪义体工程师的去向，线索指向地下二层的老旧义体诊所。',
+      authorsNote:
+          '[ 第二人称硬派赛博侦探文本冒险；重机械细节、霓虹光影与悬疑节奏；严禁替玩家决定行动。 ]',
+      opening:
+          '酸雨敲打着头顶锈蚀的排风管道，霓虹招牌在积水里碎成一片蓝红。你推开地下二层义体诊所虚掩的防爆门，柜台后空无一人，只有一台老式终端仍在不断打印着同一串失踪者编号。',
+      adventureNotes: TextAdventureNotes(
+        location: '下城区 · 地下二层义体诊所',
+        statuses: ['冷雨浸透', '警觉'],
+        items: ['旧式左轮', '加密存储芯片', '录音笔'],
+      ),
+      initialSuggestions: [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '查看终端清单',
+          text: '俯身凑近老式终端，把正在不断吐出的热敏纸扯下来，仔细核对失踪者编号与最近一次手术时间戳',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '表明来意试探',
+          text: '诊所里有人吗？我不是公司派来的，只是来查三名失踪工程师的去向。',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '持枪绕查手术室',
+          text: '右手按住腰间旧式左轮，放轻脚步绕过前台柜台，贴着墙沿查看通往里间手术室的门缝',
+        ),
+      ],
+    ),
+    TextScenarioTemplate(
+      id: 'tpl_snow_fortress',
+      mode: TextStoryMode.adventure,
+      title: '边境雪原 · 失落圣遗物',
+      description: '古典奇幻石堡探索，适合搭配 Xialong v1 体验高张力地下城抉择。',
+      folder: '奇幻冒险',
+      genre: '古典奇幻, 地下城探索',
+      tags: '文本冒险, 雪原, 石堡',
+      memory:
+          '北境暴风雪封锁了古道。你作为受雇护卫躲入废弃边境石堡避寒，但这座石堡的地窖下埋藏着被教会封存百年的圣遗物。',
+      authorsNote:
+          '[ 第二人称剑与魔法文本冒险；重寒冷氛围、火光阴影与危机感；每回合把选择权留给玩家。 ]',
+      opening:
+          '暴风雪在午夜前彻底封死了山口。你蹲在废弃石堡的壁炉旁烤干手套，忽然听见地窖暗门下方传来缓慢而沉重的铁链拖曳声。',
+      adventureNotes: TextAdventureNotes(
+        location: '北境废弃石堡 · 一层壁炉大厅',
+        statuses: ['寒冷', '火把充足'],
+        items: ['长剑', '火折子', '残缺羊皮地图'],
+      ),
+      initialSuggestions: [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '举火拔剑监听',
+          text: '用火折子引燃松脂火把，右手按剑缓步靠近地窖暗门，侧耳分辨铁链拖曳声传来的方向与距离',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '厉声喝止',
+          text: '地窖下面是什么人？趁我还没掀开暗门之前，立刻停手报上名来！',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '核对羊皮地图',
+          text: '先退回壁炉火光旁摊开残缺羊皮地图，对照石堡地窖的通道标记，确认下方结构与紧急退路',
+        ),
+      ],
+    ),
+    TextScenarioTemplate(
+      id: 'tpl_blank_story',
+      mode: TextStoryMode.story,
+      title: '自由长篇 · 空白画布',
+      description: '纯净小说续写模式，自由设定题材、记忆与世界书。',
+      folder: '随笔草稿',
+      genre: '',
+      tags: '',
+      memory: '',
+      authorsNote: '',
+      opening: '',
+    ),
+  ];
+}
+
+final textStudioStorageServiceProvider = Provider<TextStudioStorageService>(
+  (ref) => TextStudioStorageService(),
+);

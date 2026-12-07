@@ -19964,6 +19964,633 @@ class AppLocalizationsZh extends AppLocalizations {
   String explore_genParentsKids(int parents, int children) {
     return '$parents 个父本 → $children 张子代';
   }
+
+  @override
+  String get navShell_workspace_image => '图像';
+
+  @override
+  String get navShell_workspace_text => '文本';
+
+  @override
+  String get navShell_workspace_switchTip => '切换工作区';
+
+  @override
+  String get navShell_group_textStudio => '文本工坊';
+
+  @override
+  String get navShell_text_stories => '故事工坊';
+
+  @override
+  String get navShell_text_lorebook => '世界书库';
+
+  @override
+  String get navShell_text_presets => '预设剧本';
+
+  @override
+  String get textStudio_localStories => '本地故事';
+
+  @override
+  String get textStudio_newStory => '新建';
+
+  @override
+  String get textStudio_newStoryTitle => '新建本地故事';
+
+  @override
+  String get textStudio_importStory => '导入 .story';
+
+  @override
+  String get textStudio_exportStory => '导出 .story';
+
+  @override
+  String get textStudio_searchStories => '搜索故事、角色、标签…';
+
+  @override
+  String get textStudio_filterAll => '全部';
+
+  @override
+  String get textStudio_modeAdventure => '文本冒险';
+
+  @override
+  String get textStudio_modeStory => '小说续写';
+
+  @override
+  String get textStudio_badgeAdventure => '冒险';
+
+  @override
+  String get textStudio_badgeStory => '小说';
+
+  @override
+  String get textStudio_modeAdventureDesc => '交互式行动/对话探索，带位置状态与物品便签';
+
+  @override
+  String get textStudio_modeStoryDesc => '沉浸式长短篇创作，专注段落续写与分支修订';
+
+  @override
+  String get textStudio_storyTitleLabel => '故事标题';
+
+  @override
+  String get textStudio_storyTitleHint => '例如：潮汐钟楼的守夜人';
+
+  @override
+  String get textStudio_openingLabel => '开篇场景（可选）';
+
+  @override
+  String get textStudio_openingHint => '写下你的第一段场景描写…';
+
+  @override
+  String get textStudio_createAndStart => '创建并开始';
+
+  @override
+  String get textStudio_savedLocally => '已保存';
+
+  @override
+  String get textStudio_localArchive => '本地归档';
+
+  @override
+  String get textStudio_emptyStories => '暂无故事，点击「新建」开始创作。';
+
+  @override
+  String get textStudio_deleteStory => '删除故事';
+
+  @override
+  String get textStudio_modelOfficialGroup => 'NovelAI 新一代文本模型';
+
+  @override
+  String get textStudio_modelExternalGroup => '复用已配置外部服务商';
+
+  @override
+  String get textStudio_composerDo => '行动';
+
+  @override
+  String get textStudio_composerSay => '对话';
+
+  @override
+  String get textStudio_composerStory => '剧情';
+
+  @override
+  String get textStudio_composerOoc => '幕后';
+
+  @override
+  String get textStudio_composerAppend => '正文追加';
+
+  @override
+  String get textStudio_composerInstruct => '方向引导';
+
+  @override
+  String get textStudio_placeholderDo => '输入你的行动…（Enter 直接行动，Tab 切模式）';
+
+  @override
+  String get textStudio_placeholderSay => '输入你要说出的台词…（Tab 切模式）';
+
+  @override
+  String get textStudio_placeholderStory => '继续写下一段，或留空直接点「续写」…（Ctrl+Enter）';
+
+  @override
+  String get textStudio_placeholderSteer => '输入本轮剧情走向引导（不直接写入正文）…';
+
+  @override
+  String get textStudio_actionContinue => '续写';
+
+  @override
+  String get textStudio_actionAct => '执行行动';
+
+  @override
+  String get textStudio_actionSay => '说出对话';
+
+  @override
+  String get textStudio_actionStop => '停止';
+
+  @override
+  String get textStudio_undo => '回退';
+
+  @override
+  String get textStudio_retry => '重试';
+
+  @override
+  String get textStudio_edit => '编辑';
+
+  @override
+  String get textStudio_rewindHere => '回档至此';
+
+  @override
+  String get textStudio_sceneIllus => '场景配图';
+
+  @override
+  String get textStudio_sendToImage => '送去生图';
+
+  @override
+  String get textStudio_attachLocalImage => '挂接图片';
+
+  @override
+  String get textStudio_collapseIllus => '折叠';
+
+  @override
+  String get textStudio_expandIllus => '展开场景插图';
+
+  @override
+  String get textStudio_removeIllus => '移除挂接';
+
+  @override
+  String get textStudio_sentToImageDraft => '已将该段场景送至图像工作区草稿';
+
+  @override
+  String get textStudio_tabStatusMemory => '状态与记忆';
+
+  @override
+  String get textStudio_tabMemory => '记忆';
+
+  @override
+  String get textStudio_tabLorebook => '世界书';
+
+  @override
+  String get textStudio_tabParams => '参数';
+
+  @override
+  String get textStudio_adventureNotes => '冒险便签（自动注入上下文）';
+
+  @override
+  String get textStudio_location => '当前位置';
+
+  @override
+  String get textStudio_statuses => '当前状态';
+
+  @override
+  String get textStudio_inventory => '随身物品';
+
+  @override
+  String get textStudio_addTag => '添加';
+
+  @override
+  String get textStudio_memoryTitle => '长期记忆 (Memory)';
+
+  @override
+  String get textStudio_authorsNoteTitle => '作者注释 (Author\'s Note)';
+
+  @override
+  String get textStudio_attgTitle => 'Xialong 题材头 (ATTG)';
+
+  @override
+  String get textStudio_genre => '题材 Genre';
+
+  @override
+  String get textStudio_tags => '标签 Tags';
+
+  @override
+  String get textStudio_loreSearch => '筛选词条或关键词…';
+
+  @override
+  String get textStudio_addEntry => '新建词条';
+
+  @override
+  String get textStudio_loreName => '词条名称';
+
+  @override
+  String get textStudio_loreKeys => '触发关键词（逗号分隔）';
+
+  @override
+  String get textStudio_loreContent => '词条内容';
+
+  @override
+  String get textStudio_loreTriggered => '本轮命中';
+
+  @override
+  String get textStudio_loreIdle => '待触发';
+
+  @override
+  String get textStudio_importLorebook => '导入 .lorebook';
+
+  @override
+  String get textStudio_exportLorebook => '导出 .lorebook';
+
+  @override
+  String get textStudio_presetBalanced => '平衡叙事';
+
+  @override
+  String get textStudio_presetStrictGm => '严谨 GM';
+
+  @override
+  String get textStudio_presetCreative => '奔放创意';
+
+  @override
+  String get textStudio_temperature => '随机度 (Temperature)';
+
+  @override
+  String get textStudio_topP => '核采样 (Top-P)';
+
+  @override
+  String get textStudio_maxTokens => '单次输出上限';
+
+  @override
+  String get textStudio_repetitionPenalty => '重复惩罚';
+
+  @override
+  String get textStudio_advancedParams => '高级选项（停止词 / System）';
+
+  @override
+  String get textStudio_stopSequences => '停止序列（逗号分隔）';
+
+  @override
+  String get textStudio_systemPrompt => 'System 提示（可选）';
+
+  @override
+  String get textStudio_contextInspectorTitle => '上下文拼装与 Token 预算';
+
+  @override
+  String get textStudio_readingPrefsTitle => '阅读与显示';
+
+  @override
+  String get textStudio_fontSans => '无衬线';
+
+  @override
+  String get textStudio_fontSerif => '衬线';
+
+  @override
+  String get textStudio_showProvenance => '来源着色';
+
+  @override
+  String get textStudio_showIllustrations => '显示场景插图';
+
+  @override
+  String get textStudio_showSuggestions => '冒险快捷建议';
+
+  @override
+  String get textStudio_scenariosTitle => '快速开局剧本';
+
+  @override
+  String get textStudio_startFromScenario => '以此剧本开局';
+
+  @override
+  String get textStudio_missingTokenError => '请先登录 NovelAI 账号，或切换为已配置的外部模型服务商。';
+
+  @override
+  String get textStudio_missingExternalKeyError => '所选外部服务商尚未配置 API Key。';
+
+  @override
+  String get textStudio_provenancePrompt => '开篇';
+
+  @override
+  String get textStudio_provenanceUser => '你写的';
+
+  @override
+  String get textStudio_provenanceAi => 'AI 续写';
+
+  @override
+  String get textStudio_provenanceEdited => '已修订';
+
+  @override
+  String get textStudio_quickSuggestions => '快捷建议';
+
+  @override
+  String get textStudio_zenMode => '专注模式';
+
+  @override
+  String get textStudio_saveEdit => '保存修订';
+
+  @override
+  String get textStudio_pinnedTop => '置顶';
+
+  @override
+  String get textStudio_insertDepth => '倒数第 3 段';
+
+  @override
+  String get textStudio_recommended => '推荐';
+
+  @override
+  String get textStudio_loreClickHint => '点击词条展开编辑';
+
+  @override
+  String textStudio_loreHitRatio(int hit, int total, int tokens) {
+    return '$hit / $total 命中 · $tokens tok';
+  }
+
+  @override
+  String get textStudio_samplingPresets => '采样预设';
+
+  @override
+  String get textStudio_presetCompactHint => '新一代精简组';
+
+  @override
+  String get textStudio_defaultCollapsed => '默认折叠';
+
+  @override
+  String get textStudio_endpointWindow => '接口与窗口';
+
+  @override
+  String get textStudio_endpointQuota => 'Opus 全额';
+
+  @override
+  String get textStudio_endpointSummary =>
+      '基础 28,672 + 滚动 8,192 tok · text.novelai.net/oa/v1';
+
+  @override
+  String get textStudio_loreKeywordLegend => '世界书关键词';
+
+  @override
+  String get textStudio_adventureActionLegend => '> 行动';
+
+  @override
+  String get textStudio_adventureSayLegend => '“” 对话';
+
+  @override
+  String get textStudio_adventureAiLegend => 'AI 推演';
+
+  @override
+  String textStudio_turnsCount(int count) {
+    return '第 $count 回合';
+  }
+
+  @override
+  String textStudio_turnsShort(int count) {
+    return '$count 回合';
+  }
+
+  @override
+  String textStudio_blocksChars(int blocks, int chars) {
+    return '$blocks 段 · $chars 字';
+  }
+
+  @override
+  String textStudio_loreHitsBadge(int count) {
+    return '世界书命中 $count 项';
+  }
+
+  @override
+  String get textStudio_fontLabel => '正文字体';
+
+  @override
+  String get textStudio_fontSizeLabel => '字号大小';
+
+  @override
+  String get textStudio_columnWidthLabel => '阅读版心宽度';
+
+  @override
+  String get textStudio_sizeSmall => '小';
+
+  @override
+  String get textStudio_sizeStandard => '标准';
+
+  @override
+  String get textStudio_sizeLarge => '大';
+
+  @override
+  String get textStudio_widthNarrow => '窄';
+
+  @override
+  String get textStudio_widthStandard => '标准';
+
+  @override
+  String get textStudio_widthWide => '宽';
+
+  @override
+  String get textStudio_viewLargeImage => '查看大图';
+
+  @override
+  String get textStudio_redrawInImage => '重绘';
+
+  @override
+  String get textStudio_loreLibraryTitle => '世界书总库';
+
+  @override
+  String get textStudio_loreLibrarySubtitle =>
+      '跨冒险与小说复用的角色、地点与道具档案；支持导入/导出官网 .lorebook';
+
+  @override
+  String get textStudio_loreHitCurrentStory => '当前故事命中';
+
+  @override
+  String get textStudio_presetsPageTitle => '预设与冒险开局模板';
+
+  @override
+  String get textStudio_presetsPageSubtitle =>
+      '针对 Xialong v1 与 GLM-4.6 精简调优，同时内置可直接开玩的剧本开局';
+
+  @override
+  String get textStudio_presetDefaultBadge => '默认';
+
+  @override
+  String get textStudio_presetAdventureBadge => '冒险推荐';
+
+  @override
+  String get textStudio_presetBalancedDesc => '适合长篇连载与沉浸式文本冒险，文风自然，细节密度高。';
+
+  @override
+  String get textStudio_presetStrictGmTitle => '严谨 GM（跑团）';
+
+  @override
+  String get textStudio_presetStrictGmDesc => '严格遵守物品栏、位置与世界书约束，绝不替玩家抢答行动。';
+
+  @override
+  String get textStudio_presetCreativeDesc => '强化意象跳跃与意外事件触发，适合开放探索与奇幻脑洞。';
+
+  @override
+  String get textStudio_scenariosSectionTitle => '快速开局剧本（点击即可创建本地故事）';
+
+  @override
+  String get textStudio_refreshSuggestions => '根据当前剧情换一批建议';
+
+  @override
+  String get textStudio_newPresetBtn => '新建预设';
+
+  @override
+  String get textStudio_newPresetTitle => '新建采样预设';
+
+  @override
+  String get textStudio_editPresetTitle => '编辑采样预设';
+
+  @override
+  String get textStudio_saveAsPreset => '存为预设';
+
+  @override
+  String get textStudio_presetNameLabel => '预设名称';
+
+  @override
+  String get textStudio_presetNameHint => '例如：冷峻悬疑 / 慢热日常';
+
+  @override
+  String get textStudio_presetDescLabel => '简介说明';
+
+  @override
+  String get textStudio_presetDescHint => '记录这套参数适合的文风或场景（可选）';
+
+  @override
+  String get textStudio_presetCustomFallbackDesc => '自定义采样预设，点击立即应用到当前故事。';
+
+  @override
+  String get textStudio_customBadge => '自定义';
+
+  @override
+  String get textStudio_newScenarioBtn => '新建剧本';
+
+  @override
+  String get textStudio_newScenarioTitle => '新建开局剧本';
+
+  @override
+  String get textStudio_editScenarioTitle => '编辑开局剧本';
+
+  @override
+  String get textStudio_fillFromCurrentStory => '从当前故事填入';
+
+  @override
+  String get textStudio_scenarioDescHint => '简要介绍世界观、开局冲突与玩法定位';
+
+  @override
+  String get textStudio_thinkingStatus => '正在思考…';
+
+  @override
+  String get textStudio_reasoningEffortTitle => '思考强度';
+
+  @override
+  String get textStudio_reasoningAuto => '自动';
+
+  @override
+  String get textStudio_reasoningOff => '关闭';
+
+  @override
+  String get textStudio_reasoningLow => '低';
+
+  @override
+  String get textStudio_reasoningMedium => '中';
+
+  @override
+  String get textStudio_reasoningHigh => '高';
+
+  @override
+  String get textStudio_reasoningEffortHint => '「自动」时不附带思考参数，交由上游模型默认决定。';
+
+  @override
+  String get textStudio_thirdPartySamplingToggle => '手动覆盖上游采样参数';
+
+  @override
+  String get textStudio_thirdPartySamplingHint =>
+      '前沿模型通常锁定温度、Top P 与停止词，默认关闭以避免报错；确认上游支持后再手动开启。';
+
+  @override
+  String get textStudio_systemPromptPrefix => '内置提示词前置指令';
+
+  @override
+  String get textStudio_systemPromptPrefixHint =>
+      '插入在内置叙事系统提示词之前（如语言锁定、叙事规则、破限或文风约定）…';
+
+  @override
+  String get textStudio_builtinPromptMode => '内置叙事提示词';
+
+  @override
+  String get textStudio_builtinPromptKeep => '保留并追加';
+
+  @override
+  String get textStudio_builtinPromptReplace => '完全替换';
+
+  @override
+  String get textStudio_postHistoryLabel => '尾段防助手腔指令';
+
+  @override
+  String get textStudio_postHistoryHint =>
+      '附加在请求末尾，强约束第三方对话模型直接续写正文、避免输出解释或客套话…';
+
+  @override
+  String get textStudio_fillAntiAssistantTemplate => '填入模板';
+
+  @override
+  String get textStudio_agentToggleTooltip => '文本 Agent（世界书与模组助手）';
+
+  @override
+  String get textStudio_agentStoryCardEyebrow => '当前故事';
+
+  @override
+  String get textStudio_agentSkillDesc => '世界书构建、可玩模组开局设计、冒险便签与本地故事管理';
+
+  @override
+  String get textStudio_agentQuickScenarioTitle => '设计可玩跑团开局';
+
+  @override
+  String get textStudio_agentQuickScenarioHint => '成套产出开场白、记忆、便签、快捷选项与世界书';
+
+  @override
+  String get textStudio_agentQuickScenarioPrompt =>
+      '帮我设计一套完整可玩的冒险模组开局（先向我确认题材、基调和主角定位，再一并创建场景模板、初始快捷选项与配套世界书词条）。';
+
+  @override
+  String get textStudio_agentQuickLoreTitle => '补全当前故事世界书';
+
+  @override
+  String get textStudio_agentQuickLoreHint => '提炼角色、势力、地点与高命中触发词';
+
+  @override
+  String get textStudio_agentQuickLorePrompt =>
+      '先读取当前故事与已有世界书，再为关键角色、势力与核心地点补充 5 条精炼且触发词精准的世界书词条。';
+
+  @override
+  String get textStudio_agentQuickNotesTitle => '同步冒险便签与记忆';
+
+  @override
+  String get textStudio_agentQuickNotesHint => '根据最新剧情整理记忆摘要、地点、背包与目标';
+
+  @override
+  String get textStudio_agentQuickNotesPrompt =>
+      '读取当前故事最新剧情，整理并同步更新 Memory、当前地点、背包物品、角色状态与当前目标。';
+
+  @override
+  String get textStudio_agentQuickAuditTitle => '体检世界书与设定冲突';
+
+  @override
+  String get textStudio_agentQuickAuditHint => '检查词条命中率、噪音触发词、预算占比与设定一致性';
+
+  @override
+  String get textStudio_agentQuickAuditPrompt =>
+      '体检当前故事的世界书命中率、过宽噪音词、Token 占比以及 Memory / 作者注与最新剧情的一致性，并给出具体优化建议。';
+
+  @override
+  String get textStudio_agentGreetMorning => '上午好，今天构筑什么世界？';
+
+  @override
+  String get textStudio_agentGreetAfternoon => '下午好，今天构筑什么世界？';
+
+  @override
+  String get textStudio_agentGreetEvening => '晚上好，今天构筑什么世界？';
+
+  @override
+  String get textStudio_agentGreetHint =>
+      '专注世界书、跑团模组与设定维护；日常续写交由工作区文本模型，不会擅自抢写正文。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -39926,4 +40553,631 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String explore_genParentsKids(int parents, int children) {
     return '$parents 個父本 → $children 張子代';
   }
+
+  @override
+  String get navShell_workspace_image => '影像';
+
+  @override
+  String get navShell_workspace_text => '文本';
+
+  @override
+  String get navShell_workspace_switchTip => '切換工作區';
+
+  @override
+  String get navShell_group_textStudio => '文本工坊';
+
+  @override
+  String get navShell_text_stories => '故事工坊';
+
+  @override
+  String get navShell_text_lorebook => '世界書庫';
+
+  @override
+  String get navShell_text_presets => '預設劇本';
+
+  @override
+  String get textStudio_localStories => '本地故事';
+
+  @override
+  String get textStudio_newStory => '新增';
+
+  @override
+  String get textStudio_newStoryTitle => '新增本地故事';
+
+  @override
+  String get textStudio_importStory => '匯入 .story';
+
+  @override
+  String get textStudio_exportStory => '匯出 .story';
+
+  @override
+  String get textStudio_searchStories => '搜尋故事、角色、標籤…';
+
+  @override
+  String get textStudio_filterAll => '全部';
+
+  @override
+  String get textStudio_modeAdventure => '文本冒險';
+
+  @override
+  String get textStudio_modeStory => '小說續寫';
+
+  @override
+  String get textStudio_badgeAdventure => '冒險';
+
+  @override
+  String get textStudio_badgeStory => '小說';
+
+  @override
+  String get textStudio_modeAdventureDesc => '互動式行動/對話探索，帶位置狀態與物品便籤';
+
+  @override
+  String get textStudio_modeStoryDesc => '沉浸式長短篇創作，專注段落續寫與分支修訂';
+
+  @override
+  String get textStudio_storyTitleLabel => '故事標題';
+
+  @override
+  String get textStudio_storyTitleHint => '例如：潮汐鐘樓的守夜人';
+
+  @override
+  String get textStudio_openingLabel => '開篇場景（可選）';
+
+  @override
+  String get textStudio_openingHint => '寫下你的第一段場景描寫…';
+
+  @override
+  String get textStudio_createAndStart => '建立並開始';
+
+  @override
+  String get textStudio_savedLocally => '已儲存';
+
+  @override
+  String get textStudio_localArchive => '本地歸檔';
+
+  @override
+  String get textStudio_emptyStories => '暫無故事，點選「新增」開始創作。';
+
+  @override
+  String get textStudio_deleteStory => '刪除故事';
+
+  @override
+  String get textStudio_modelOfficialGroup => 'NovelAI 新一代文本模型';
+
+  @override
+  String get textStudio_modelExternalGroup => '複用已配置外部服務商';
+
+  @override
+  String get textStudio_composerDo => '行動';
+
+  @override
+  String get textStudio_composerSay => '對話';
+
+  @override
+  String get textStudio_composerStory => '劇情';
+
+  @override
+  String get textStudio_composerOoc => '幕後';
+
+  @override
+  String get textStudio_composerAppend => '正文追加';
+
+  @override
+  String get textStudio_composerInstruct => '方向引導';
+
+  @override
+  String get textStudio_placeholderDo => '輸入你的行動…（Enter 直接行動，Tab 切模式）';
+
+  @override
+  String get textStudio_placeholderSay => '輸入你要說出的臺詞…（Tab 切模式）';
+
+  @override
+  String get textStudio_placeholderStory => '繼續寫下一段，或留空直接點「續寫」…（Ctrl+Enter）';
+
+  @override
+  String get textStudio_placeholderSteer => '輸入本輪劇情走向引導（不直接寫入正文）…';
+
+  @override
+  String get textStudio_actionContinue => '續寫';
+
+  @override
+  String get textStudio_actionAct => '執行行動';
+
+  @override
+  String get textStudio_actionSay => '說出對話';
+
+  @override
+  String get textStudio_actionStop => '停止';
+
+  @override
+  String get textStudio_undo => '回退';
+
+  @override
+  String get textStudio_retry => '重試';
+
+  @override
+  String get textStudio_edit => '編輯';
+
+  @override
+  String get textStudio_rewindHere => '回檔至此';
+
+  @override
+  String get textStudio_sceneIllus => '場景配圖';
+
+  @override
+  String get textStudio_sendToImage => '送去生圖';
+
+  @override
+  String get textStudio_attachLocalImage => '掛接圖片';
+
+  @override
+  String get textStudio_collapseIllus => '摺疊';
+
+  @override
+  String get textStudio_expandIllus => '展開場景插圖';
+
+  @override
+  String get textStudio_removeIllus => '移除掛接';
+
+  @override
+  String get textStudio_sentToImageDraft => '已將該段場景送至影像工作區草稿';
+
+  @override
+  String get textStudio_tabStatusMemory => '狀態與記憶';
+
+  @override
+  String get textStudio_tabMemory => '記憶';
+
+  @override
+  String get textStudio_tabLorebook => '世界書';
+
+  @override
+  String get textStudio_tabParams => '參數';
+
+  @override
+  String get textStudio_adventureNotes => '冒險便籤（自動注入上下文）';
+
+  @override
+  String get textStudio_location => '當前位置';
+
+  @override
+  String get textStudio_statuses => '當前狀態';
+
+  @override
+  String get textStudio_inventory => '隨身物品';
+
+  @override
+  String get textStudio_addTag => '新增';
+
+  @override
+  String get textStudio_memoryTitle => '長期記憶 (Memory)';
+
+  @override
+  String get textStudio_authorsNoteTitle => '作者註釋 (Author\'s Note)';
+
+  @override
+  String get textStudio_attgTitle => 'Xialong 題材頭 (ATTG)';
+
+  @override
+  String get textStudio_genre => '題材 Genre';
+
+  @override
+  String get textStudio_tags => '標籤 Tags';
+
+  @override
+  String get textStudio_loreSearch => '篩選詞條或關鍵詞…';
+
+  @override
+  String get textStudio_addEntry => '新增詞條';
+
+  @override
+  String get textStudio_loreName => '詞條名稱';
+
+  @override
+  String get textStudio_loreKeys => '觸發關鍵詞（逗號分隔）';
+
+  @override
+  String get textStudio_loreContent => '詞條內容';
+
+  @override
+  String get textStudio_loreTriggered => '本輪命中';
+
+  @override
+  String get textStudio_loreIdle => '待觸發';
+
+  @override
+  String get textStudio_importLorebook => '匯入 .lorebook';
+
+  @override
+  String get textStudio_exportLorebook => '匯出 .lorebook';
+
+  @override
+  String get textStudio_presetBalanced => '平衡敘事';
+
+  @override
+  String get textStudio_presetStrictGm => '嚴謹 GM';
+
+  @override
+  String get textStudio_presetCreative => '奔放創意';
+
+  @override
+  String get textStudio_temperature => '隨機度 (Temperature)';
+
+  @override
+  String get textStudio_topP => '核取樣 (Top-P)';
+
+  @override
+  String get textStudio_maxTokens => '單次輸出上限';
+
+  @override
+  String get textStudio_repetitionPenalty => '重複懲罰';
+
+  @override
+  String get textStudio_advancedParams => '進階選項（停止詞 / System）';
+
+  @override
+  String get textStudio_stopSequences => '停止序列（逗號分隔）';
+
+  @override
+  String get textStudio_systemPrompt => 'System 提示（可選）';
+
+  @override
+  String get textStudio_contextInspectorTitle => '上下文拼裝與 Token 預算';
+
+  @override
+  String get textStudio_readingPrefsTitle => '閱讀與顯示';
+
+  @override
+  String get textStudio_fontSans => '無襯線';
+
+  @override
+  String get textStudio_fontSerif => '襯線';
+
+  @override
+  String get textStudio_showProvenance => '來源著色';
+
+  @override
+  String get textStudio_showIllustrations => '顯示場景插圖';
+
+  @override
+  String get textStudio_showSuggestions => '冒險快捷建議';
+
+  @override
+  String get textStudio_scenariosTitle => '快速開局劇本';
+
+  @override
+  String get textStudio_startFromScenario => '以此劇本開局';
+
+  @override
+  String get textStudio_missingTokenError => '請先登入 NovelAI 帳號，或切換為已配置的外部模型服務商。';
+
+  @override
+  String get textStudio_missingExternalKeyError => '所選外部服務商尚未配置 API Key。';
+
+  @override
+  String get textStudio_provenancePrompt => '開篇';
+
+  @override
+  String get textStudio_provenanceUser => '你寫的';
+
+  @override
+  String get textStudio_provenanceAi => 'AI 續寫';
+
+  @override
+  String get textStudio_provenanceEdited => '已修訂';
+
+  @override
+  String get textStudio_quickSuggestions => '快捷建議';
+
+  @override
+  String get textStudio_zenMode => '專注模式';
+
+  @override
+  String get textStudio_saveEdit => '儲存修訂';
+
+  @override
+  String get textStudio_pinnedTop => '置頂';
+
+  @override
+  String get textStudio_insertDepth => '倒數第 3 段';
+
+  @override
+  String get textStudio_recommended => '推薦';
+
+  @override
+  String get textStudio_loreClickHint => '點選詞條展開編輯';
+
+  @override
+  String textStudio_loreHitRatio(int hit, int total, int tokens) {
+    return '$hit / $total 命中 · $tokens tok';
+  }
+
+  @override
+  String get textStudio_samplingPresets => '取樣預設';
+
+  @override
+  String get textStudio_presetCompactHint => '新一代精簡組';
+
+  @override
+  String get textStudio_defaultCollapsed => '預設摺疊';
+
+  @override
+  String get textStudio_endpointWindow => '介面與視窗';
+
+  @override
+  String get textStudio_endpointQuota => 'Opus 全額';
+
+  @override
+  String get textStudio_endpointSummary =>
+      '基礎 28,672 + 滾動 8,192 tok · text.novelai.net/oa/v1';
+
+  @override
+  String get textStudio_loreKeywordLegend => '世界書關鍵詞';
+
+  @override
+  String get textStudio_adventureActionLegend => '> 行動';
+
+  @override
+  String get textStudio_adventureSayLegend => '“” 對話';
+
+  @override
+  String get textStudio_adventureAiLegend => 'AI 推演';
+
+  @override
+  String textStudio_turnsCount(int count) {
+    return '第 $count 回合';
+  }
+
+  @override
+  String textStudio_turnsShort(int count) {
+    return '$count 回合';
+  }
+
+  @override
+  String textStudio_blocksChars(int blocks, int chars) {
+    return '$blocks 段 · $chars 字';
+  }
+
+  @override
+  String textStudio_loreHitsBadge(int count) {
+    return '世界書命中 $count 項';
+  }
+
+  @override
+  String get textStudio_fontLabel => '正文字型';
+
+  @override
+  String get textStudio_fontSizeLabel => '字號大小';
+
+  @override
+  String get textStudio_columnWidthLabel => '閱讀版心寬度';
+
+  @override
+  String get textStudio_sizeSmall => '小';
+
+  @override
+  String get textStudio_sizeStandard => '標準';
+
+  @override
+  String get textStudio_sizeLarge => '大';
+
+  @override
+  String get textStudio_widthNarrow => '窄';
+
+  @override
+  String get textStudio_widthStandard => '標準';
+
+  @override
+  String get textStudio_widthWide => '寬';
+
+  @override
+  String get textStudio_viewLargeImage => '檢視大圖';
+
+  @override
+  String get textStudio_redrawInImage => '重繪';
+
+  @override
+  String get textStudio_loreLibraryTitle => '世界書總庫';
+
+  @override
+  String get textStudio_loreLibrarySubtitle =>
+      '跨冒險與小說複用的角色、地點與道具檔案；支援匯入/匯出官網 .lorebook';
+
+  @override
+  String get textStudio_loreHitCurrentStory => '當前故事命中';
+
+  @override
+  String get textStudio_presetsPageTitle => '預設與冒險開局範本';
+
+  @override
+  String get textStudio_presetsPageSubtitle =>
+      '針對 Xialong v1 與 GLM-4.6 精簡調優，同時內建可直接開玩的劇本開局';
+
+  @override
+  String get textStudio_presetDefaultBadge => '預設';
+
+  @override
+  String get textStudio_presetAdventureBadge => '冒險推薦';
+
+  @override
+  String get textStudio_presetBalancedDesc => '適合長篇連載與沉浸式文本冒險，文風自然，細節密度高。';
+
+  @override
+  String get textStudio_presetStrictGmTitle => '嚴謹 GM（跑團）';
+
+  @override
+  String get textStudio_presetStrictGmDesc => '嚴格遵守物品欄、位置與世界書約束，絕不替玩家搶答行動。';
+
+  @override
+  String get textStudio_presetCreativeDesc => '強化意象跳躍與意外事件觸發，適合開放探索與奇幻腦洞。';
+
+  @override
+  String get textStudio_scenariosSectionTitle => '快速開局劇本（點選即可建立本地故事）';
+
+  @override
+  String get textStudio_refreshSuggestions => '根據當前劇情換一批建議';
+
+  @override
+  String get textStudio_newPresetBtn => '新增預設';
+
+  @override
+  String get textStudio_newPresetTitle => '新增取樣預設';
+
+  @override
+  String get textStudio_editPresetTitle => '編輯取樣預設';
+
+  @override
+  String get textStudio_saveAsPreset => '存為預設';
+
+  @override
+  String get textStudio_presetNameLabel => '預設名稱';
+
+  @override
+  String get textStudio_presetNameHint => '例如：冷峻懸疑 / 慢熱日常';
+
+  @override
+  String get textStudio_presetDescLabel => '簡介說明';
+
+  @override
+  String get textStudio_presetDescHint => '記錄這套參數適合的文風或場景（可選）';
+
+  @override
+  String get textStudio_presetCustomFallbackDesc => '自訂取樣預設，點選立即應用到當前故事。';
+
+  @override
+  String get textStudio_customBadge => '自訂';
+
+  @override
+  String get textStudio_newScenarioBtn => '新增劇本';
+
+  @override
+  String get textStudio_newScenarioTitle => '新增開局劇本';
+
+  @override
+  String get textStudio_editScenarioTitle => '編輯開局劇本';
+
+  @override
+  String get textStudio_fillFromCurrentStory => '從當前故事填入';
+
+  @override
+  String get textStudio_scenarioDescHint => '簡要介紹世界觀、開局衝突與玩法定位';
+
+  @override
+  String get textStudio_thinkingStatus => '正在思考…';
+
+  @override
+  String get textStudio_reasoningEffortTitle => '思考強度';
+
+  @override
+  String get textStudio_reasoningAuto => '自動';
+
+  @override
+  String get textStudio_reasoningOff => '關閉';
+
+  @override
+  String get textStudio_reasoningLow => '低';
+
+  @override
+  String get textStudio_reasoningMedium => '中';
+
+  @override
+  String get textStudio_reasoningHigh => '高';
+
+  @override
+  String get textStudio_reasoningEffortHint => '「自動」時不附帶思考參數，交由上游模型預設決定。';
+
+  @override
+  String get textStudio_thirdPartySamplingToggle => '手動覆蓋上游取樣參數';
+
+  @override
+  String get textStudio_thirdPartySamplingHint =>
+      '前沿模型通常鎖定溫度、Top P 與停止詞，預設關閉以避免報錯；確認上游支援後再手動開啟。';
+
+  @override
+  String get textStudio_systemPromptPrefix => '內建提示詞前置指令';
+
+  @override
+  String get textStudio_systemPromptPrefixHint =>
+      '插入在內建敘事系統提示詞之前（如語言鎖定、敘事規則、破限或文風約定）…';
+
+  @override
+  String get textStudio_builtinPromptMode => '內建敘事提示詞';
+
+  @override
+  String get textStudio_builtinPromptKeep => '保留並追加';
+
+  @override
+  String get textStudio_builtinPromptReplace => '完全替換';
+
+  @override
+  String get textStudio_postHistoryLabel => '尾段防助手腔指令';
+
+  @override
+  String get textStudio_postHistoryHint =>
+      '附加在請求末尾，強約束第三方對話模型直接續寫正文、避免輸出解釋或客套話…';
+
+  @override
+  String get textStudio_fillAntiAssistantTemplate => '填入範本';
+
+  @override
+  String get textStudio_agentToggleTooltip => '文本 Agent（世界書與模組助手）';
+
+  @override
+  String get textStudio_agentStoryCardEyebrow => '當前故事';
+
+  @override
+  String get textStudio_agentSkillDesc => '世界書構建、可玩模組開局設計、冒險便籤與本地故事管理';
+
+  @override
+  String get textStudio_agentQuickScenarioTitle => '設計可玩跑團開局';
+
+  @override
+  String get textStudio_agentQuickScenarioHint => '成套產出開場白、記憶、便籤、快捷選項與世界書';
+
+  @override
+  String get textStudio_agentQuickScenarioPrompt =>
+      '幫我設計一套完整可玩的冒險模組開局（先向我確認題材、基調和主角定位，再一併建立場景範本、初始快捷選項與配套世界書詞條）。';
+
+  @override
+  String get textStudio_agentQuickLoreTitle => '補全當前故事世界書';
+
+  @override
+  String get textStudio_agentQuickLoreHint => '提煉角色、勢力、地點與高命中觸發詞';
+
+  @override
+  String get textStudio_agentQuickLorePrompt =>
+      '先讀取當前故事與已有世界書，再為關鍵角色、勢力與核心地點補充 5 條精煉且觸發詞精準的世界書詞條。';
+
+  @override
+  String get textStudio_agentQuickNotesTitle => '同步冒險便籤與記憶';
+
+  @override
+  String get textStudio_agentQuickNotesHint => '根據最新劇情整理記憶摘要、地點、背包與目標';
+
+  @override
+  String get textStudio_agentQuickNotesPrompt =>
+      '讀取當前故事最新劇情，整理並同步更新 Memory、當前地點、背包物品、角色狀態與當前目標。';
+
+  @override
+  String get textStudio_agentQuickAuditTitle => '體檢世界書與設定衝突';
+
+  @override
+  String get textStudio_agentQuickAuditHint => '檢查詞條命中率、噪音觸發詞、預算佔比與設定一致性';
+
+  @override
+  String get textStudio_agentQuickAuditPrompt =>
+      '體檢當前故事的世界書命中率、過寬噪音詞、Token 佔比以及 Memory / 作者注與最新劇情的一致性，並給出具體最佳化建議。';
+
+  @override
+  String get textStudio_agentGreetMorning => '上午好，今天構築什麼世界？';
+
+  @override
+  String get textStudio_agentGreetAfternoon => '下午好，今天構築什麼世界？';
+
+  @override
+  String get textStudio_agentGreetEvening => '晚上好，今天構築什麼世界？';
+
+  @override
+  String get textStudio_agentGreetHint =>
+      '專注世界書、跑團模組與設定維護；日常續寫交由工作區文本模型，不會擅自搶寫正文。';
 }

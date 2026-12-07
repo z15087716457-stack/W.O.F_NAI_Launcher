@@ -36239,6 +36239,1218 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{parents} parents → {children} offspring'**
   String explore_genParentsKids(int parents, int children);
+
+  /// No description provided for @navShell_workspace_image.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get navShell_workspace_image;
+
+  /// No description provided for @navShell_workspace_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get navShell_workspace_text;
+
+  /// No description provided for @navShell_workspace_switchTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch workspace'**
+  String get navShell_workspace_switchTip;
+
+  /// No description provided for @navShell_group_textStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Studio'**
+  String get navShell_group_textStudio;
+
+  /// No description provided for @navShell_text_stories.
+  ///
+  /// In en, this message translates to:
+  /// **'Story Studio'**
+  String get navShell_text_stories;
+
+  /// No description provided for @navShell_text_lorebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Lorebook'**
+  String get navShell_text_lorebook;
+
+  /// No description provided for @navShell_text_presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets & Scenarios'**
+  String get navShell_text_presets;
+
+  /// No description provided for @textStudio_localStories.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Stories'**
+  String get textStudio_localStories;
+
+  /// No description provided for @textStudio_newStory.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get textStudio_newStory;
+
+  /// No description provided for @textStudio_newStoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Local Story'**
+  String get textStudio_newStoryTitle;
+
+  /// No description provided for @textStudio_importStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Import .story'**
+  String get textStudio_importStory;
+
+  /// No description provided for @textStudio_exportStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Export .story'**
+  String get textStudio_exportStory;
+
+  /// No description provided for @textStudio_searchStories.
+  ///
+  /// In en, this message translates to:
+  /// **'Search stories, characters, tags...'**
+  String get textStudio_searchStories;
+
+  /// No description provided for @textStudio_filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get textStudio_filterAll;
+
+  /// No description provided for @textStudio_modeAdventure.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Adventure'**
+  String get textStudio_modeAdventure;
+
+  /// No description provided for @textStudio_modeStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Storyteller'**
+  String get textStudio_modeStory;
+
+  /// No description provided for @textStudio_badgeAdventure.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure'**
+  String get textStudio_badgeAdventure;
+
+  /// No description provided for @textStudio_badgeStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get textStudio_badgeStory;
+
+  /// No description provided for @textStudio_modeAdventureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive Do / Say turns with status & inventory notes'**
+  String get textStudio_modeAdventureDesc;
+
+  /// No description provided for @textStudio_modeStoryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Focused prose continuation, inline editing and branches'**
+  String get textStudio_modeStoryDesc;
+
+  /// No description provided for @textStudio_storyTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Story title'**
+  String get textStudio_storyTitleLabel;
+
+  /// No description provided for @textStudio_storyTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Night Watch of the Tidal Clocktower'**
+  String get textStudio_storyTitleHint;
+
+  /// No description provided for @textStudio_openingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening scene (optional)'**
+  String get textStudio_openingLabel;
+
+  /// No description provided for @textStudio_openingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your opening scene...'**
+  String get textStudio_openingHint;
+
+  /// No description provided for @textStudio_createAndStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Create & Start'**
+  String get textStudio_createAndStart;
+
+  /// No description provided for @textStudio_savedLocally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get textStudio_savedLocally;
+
+  /// No description provided for @textStudio_localArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Local archive'**
+  String get textStudio_localArchive;
+
+  /// No description provided for @textStudio_emptyStories.
+  ///
+  /// In en, this message translates to:
+  /// **'No stories yet. Click New to begin.'**
+  String get textStudio_emptyStories;
+
+  /// No description provided for @textStudio_deleteStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete story'**
+  String get textStudio_deleteStory;
+
+  /// No description provided for @textStudio_modelOfficialGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'NovelAI Next-Gen Text Models'**
+  String get textStudio_modelOfficialGroup;
+
+  /// No description provided for @textStudio_modelExternalGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured External Providers'**
+  String get textStudio_modelExternalGroup;
+
+  /// No description provided for @textStudio_composerDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Do'**
+  String get textStudio_composerDo;
+
+  /// No description provided for @textStudio_composerSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Say'**
+  String get textStudio_composerSay;
+
+  /// No description provided for @textStudio_composerStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get textStudio_composerStory;
+
+  /// No description provided for @textStudio_composerOoc.
+  ///
+  /// In en, this message translates to:
+  /// **'OOC'**
+  String get textStudio_composerOoc;
+
+  /// No description provided for @textStudio_composerAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append'**
+  String get textStudio_composerAppend;
+
+  /// No description provided for @textStudio_composerInstruct.
+  ///
+  /// In en, this message translates to:
+  /// **'Steer'**
+  String get textStudio_composerInstruct;
+
+  /// No description provided for @textStudio_placeholderDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe your action... (Enter to act, Tab to switch)'**
+  String get textStudio_placeholderDo;
+
+  /// No description provided for @textStudio_placeholderSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Type what you say... (Tab to switch)'**
+  String get textStudio_placeholderSay;
+
+  /// No description provided for @textStudio_placeholderStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the story or leave empty to generate... (Ctrl+Enter)'**
+  String get textStudio_placeholderStory;
+
+  /// No description provided for @textStudio_placeholderSteer.
+  ///
+  /// In en, this message translates to:
+  /// **'Steer the next turn without adding to story text...'**
+  String get textStudio_placeholderSteer;
+
+  /// No description provided for @textStudio_actionContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get textStudio_actionContinue;
+
+  /// No description provided for @textStudio_actionAct.
+  ///
+  /// In en, this message translates to:
+  /// **'Act'**
+  String get textStudio_actionAct;
+
+  /// No description provided for @textStudio_actionSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak'**
+  String get textStudio_actionSay;
+
+  /// No description provided for @textStudio_actionStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get textStudio_actionStop;
+
+  /// No description provided for @textStudio_undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get textStudio_undo;
+
+  /// No description provided for @textStudio_retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get textStudio_retry;
+
+  /// No description provided for @textStudio_edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get textStudio_edit;
+
+  /// No description provided for @textStudio_rewindHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind here'**
+  String get textStudio_rewindHere;
+
+  /// No description provided for @textStudio_sceneIllus.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene image'**
+  String get textStudio_sceneIllus;
+
+  /// No description provided for @textStudio_sendToImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Image'**
+  String get textStudio_sendToImage;
+
+  /// No description provided for @textStudio_attachLocalImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach image'**
+  String get textStudio_attachLocalImage;
+
+  /// No description provided for @textStudio_collapseIllus.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get textStudio_collapseIllus;
+
+  /// No description provided for @textStudio_expandIllus.
+  ///
+  /// In en, this message translates to:
+  /// **'Show scene image'**
+  String get textStudio_expandIllus;
+
+  /// No description provided for @textStudio_removeIllus.
+  ///
+  /// In en, this message translates to:
+  /// **'Detach'**
+  String get textStudio_removeIllus;
+
+  /// No description provided for @textStudio_sentToImageDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent scene excerpt to Image Studio prompt draft'**
+  String get textStudio_sentToImageDraft;
+
+  /// No description provided for @textStudio_tabStatusMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Status & Memory'**
+  String get textStudio_tabStatusMemory;
+
+  /// No description provided for @textStudio_tabMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get textStudio_tabMemory;
+
+  /// No description provided for @textStudio_tabLorebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Lorebook'**
+  String get textStudio_tabLorebook;
+
+  /// No description provided for @textStudio_tabParams.
+  ///
+  /// In en, this message translates to:
+  /// **'Params'**
+  String get textStudio_tabParams;
+
+  /// No description provided for @textStudio_adventureNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure Notes (Auto Context)'**
+  String get textStudio_adventureNotes;
+
+  /// No description provided for @textStudio_location.
+  ///
+  /// In en, this message translates to:
+  /// **'Current location'**
+  String get textStudio_location;
+
+  /// No description provided for @textStudio_statuses.
+  ///
+  /// In en, this message translates to:
+  /// **'Statuses'**
+  String get textStudio_statuses;
+
+  /// No description provided for @textStudio_inventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory'**
+  String get textStudio_inventory;
+
+  /// No description provided for @textStudio_addTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get textStudio_addTag;
+
+  /// No description provided for @textStudio_memoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get textStudio_memoryTitle;
+
+  /// No description provided for @textStudio_authorsNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Author\'s Note'**
+  String get textStudio_authorsNoteTitle;
+
+  /// No description provided for @textStudio_attgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Xialong Header (ATTG)'**
+  String get textStudio_attgTitle;
+
+  /// No description provided for @textStudio_genre.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get textStudio_genre;
+
+  /// No description provided for @textStudio_tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get textStudio_tags;
+
+  /// No description provided for @textStudio_loreSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter entries or keywords...'**
+  String get textStudio_loreSearch;
+
+  /// No description provided for @textStudio_addEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get textStudio_addEntry;
+
+  /// No description provided for @textStudio_loreName.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry name'**
+  String get textStudio_loreName;
+
+  /// No description provided for @textStudio_loreKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger keywords (comma separated)'**
+  String get textStudio_loreKeys;
+
+  /// No description provided for @textStudio_loreContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry content'**
+  String get textStudio_loreContent;
+
+  /// No description provided for @textStudio_loreTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'Triggered'**
+  String get textStudio_loreTriggered;
+
+  /// No description provided for @textStudio_loreIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standby'**
+  String get textStudio_loreIdle;
+
+  /// No description provided for @textStudio_importLorebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Import .lorebook'**
+  String get textStudio_importLorebook;
+
+  /// No description provided for @textStudio_exportLorebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Export .lorebook'**
+  String get textStudio_exportLorebook;
+
+  /// No description provided for @textStudio_presetBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get textStudio_presetBalanced;
+
+  /// No description provided for @textStudio_presetStrictGm.
+  ///
+  /// In en, this message translates to:
+  /// **'Strict GM'**
+  String get textStudio_presetStrictGm;
+
+  /// No description provided for @textStudio_presetCreative.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative'**
+  String get textStudio_presetCreative;
+
+  /// No description provided for @textStudio_temperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get textStudio_temperature;
+
+  /// No description provided for @textStudio_topP.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-P'**
+  String get textStudio_topP;
+
+  /// No description provided for @textStudio_maxTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Max Output Tokens'**
+  String get textStudio_maxTokens;
+
+  /// No description provided for @textStudio_repetitionPenalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetition Penalty'**
+  String get textStudio_repetitionPenalty;
+
+  /// No description provided for @textStudio_advancedParams.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced (Stop / System)'**
+  String get textStudio_advancedParams;
+
+  /// No description provided for @textStudio_stopSequences.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sequences (comma separated)'**
+  String get textStudio_stopSequences;
+
+  /// No description provided for @textStudio_systemPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt (optional)'**
+  String get textStudio_systemPrompt;
+
+  /// No description provided for @textStudio_contextInspectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Context Assembly & Token Budget'**
+  String get textStudio_contextInspectorTitle;
+
+  /// No description provided for @textStudio_readingPrefsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading & Display'**
+  String get textStudio_readingPrefsTitle;
+
+  /// No description provided for @textStudio_fontSans.
+  ///
+  /// In en, this message translates to:
+  /// **'Sans'**
+  String get textStudio_fontSans;
+
+  /// No description provided for @textStudio_fontSerif.
+  ///
+  /// In en, this message translates to:
+  /// **'Serif'**
+  String get textStudio_fontSerif;
+
+  /// No description provided for @textStudio_showProvenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Source colors'**
+  String get textStudio_showProvenance;
+
+  /// No description provided for @textStudio_showIllustrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene images'**
+  String get textStudio_showIllustrations;
+
+  /// No description provided for @textStudio_showSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick suggestions'**
+  String get textStudio_showSuggestions;
+
+  /// No description provided for @textStudio_scenariosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Starter Scenarios'**
+  String get textStudio_scenariosTitle;
+
+  /// No description provided for @textStudio_startFromScenario.
+  ///
+  /// In en, this message translates to:
+  /// **'Start this scenario'**
+  String get textStudio_startFromScenario;
+
+  /// No description provided for @textStudio_missingTokenError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in with a NovelAI account or select a configured external provider.'**
+  String get textStudio_missingTokenError;
+
+  /// No description provided for @textStudio_missingExternalKeyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected external provider has no API key configured.'**
+  String get textStudio_missingExternalKeyError;
+
+  /// No description provided for @textStudio_provenancePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening'**
+  String get textStudio_provenancePrompt;
+
+  /// No description provided for @textStudio_provenanceUser.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get textStudio_provenanceUser;
+
+  /// No description provided for @textStudio_provenanceAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI'**
+  String get textStudio_provenanceAi;
+
+  /// No description provided for @textStudio_provenanceEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get textStudio_provenanceEdited;
+
+  /// No description provided for @textStudio_quickSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick ideas'**
+  String get textStudio_quickSuggestions;
+
+  /// No description provided for @textStudio_zenMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus mode'**
+  String get textStudio_zenMode;
+
+  /// No description provided for @textStudio_saveEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get textStudio_saveEdit;
+
+  /// No description provided for @textStudio_pinnedTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get textStudio_pinnedTop;
+
+  /// No description provided for @textStudio_insertDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth -3'**
+  String get textStudio_insertDepth;
+
+  /// No description provided for @textStudio_recommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get textStudio_recommended;
+
+  /// No description provided for @textStudio_loreClickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click an entry to edit'**
+  String get textStudio_loreClickHint;
+
+  /// No description provided for @textStudio_loreHitRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'{hit} / {total} active · {tokens} tok'**
+  String textStudio_loreHitRatio(int hit, int total, int tokens);
+
+  /// No description provided for @textStudio_samplingPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Sampling Presets'**
+  String get textStudio_samplingPresets;
+
+  /// No description provided for @textStudio_presetCompactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Next-Gen Core'**
+  String get textStudio_presetCompactHint;
+
+  /// No description provided for @textStudio_defaultCollapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapsed'**
+  String get textStudio_defaultCollapsed;
+
+  /// No description provided for @textStudio_endpointWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint & Window'**
+  String get textStudio_endpointWindow;
+
+  /// No description provided for @textStudio_endpointQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus Full'**
+  String get textStudio_endpointQuota;
+
+  /// No description provided for @textStudio_endpointSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Base 28,672 + Rolling 8,192 tok · text.novelai.net/oa/v1'**
+  String get textStudio_endpointSummary;
+
+  /// No description provided for @textStudio_loreKeywordLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Lorebook Key'**
+  String get textStudio_loreKeywordLegend;
+
+  /// No description provided for @textStudio_adventureActionLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'> Do'**
+  String get textStudio_adventureActionLegend;
+
+  /// No description provided for @textStudio_adventureSayLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'\"\" Say'**
+  String get textStudio_adventureSayLegend;
+
+  /// No description provided for @textStudio_adventureAiLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Turn'**
+  String get textStudio_adventureAiLegend;
+
+  /// No description provided for @textStudio_turnsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn {count}'**
+  String textStudio_turnsCount(int count);
+
+  /// No description provided for @textStudio_turnsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} turns'**
+  String textStudio_turnsShort(int count);
+
+  /// No description provided for @textStudio_blocksChars.
+  ///
+  /// In en, this message translates to:
+  /// **'{blocks} blocks · {chars} chars'**
+  String textStudio_blocksChars(int blocks, int chars);
+
+  /// No description provided for @textStudio_loreHitsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Lorebook hits'**
+  String textStudio_loreHitsBadge(int count);
+
+  /// No description provided for @textStudio_fontLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prose Font'**
+  String get textStudio_fontLabel;
+
+  /// No description provided for @textStudio_fontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size'**
+  String get textStudio_fontSizeLabel;
+
+  /// No description provided for @textStudio_columnWidthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading Width'**
+  String get textStudio_columnWidthLabel;
+
+  /// No description provided for @textStudio_sizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get textStudio_sizeSmall;
+
+  /// No description provided for @textStudio_sizeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get textStudio_sizeStandard;
+
+  /// No description provided for @textStudio_sizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get textStudio_sizeLarge;
+
+  /// No description provided for @textStudio_widthNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get textStudio_widthNarrow;
+
+  /// No description provided for @textStudio_widthStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get textStudio_widthStandard;
+
+  /// No description provided for @textStudio_widthWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get textStudio_widthWide;
+
+  /// No description provided for @textStudio_viewLargeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get textStudio_viewLargeImage;
+
+  /// No description provided for @textStudio_redrawInImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Redraw'**
+  String get textStudio_redrawInImage;
+
+  /// No description provided for @textStudio_loreLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Lorebook'**
+  String get textStudio_loreLibraryTitle;
+
+  /// No description provided for @textStudio_loreLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reusable character, location, and item archives across stories; import/export .lorebook files'**
+  String get textStudio_loreLibrarySubtitle;
+
+  /// No description provided for @textStudio_loreHitCurrentStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Active in story'**
+  String get textStudio_loreHitCurrentStory;
+
+  /// No description provided for @textStudio_presetsPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets & Adventure Scenarios'**
+  String get textStudio_presetsPageTitle;
+
+  /// No description provided for @textStudio_presetsPageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuned for Xialong v1 and GLM-4.6, paired with ready-to-play adventure starters'**
+  String get textStudio_presetsPageSubtitle;
+
+  /// No description provided for @textStudio_presetDefaultBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get textStudio_presetDefaultBadge;
+
+  /// No description provided for @textStudio_presetAdventureBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure'**
+  String get textStudio_presetAdventureBadge;
+
+  /// No description provided for @textStudio_presetBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced for long-form serials and immersive adventures with natural prose and rich detail.'**
+  String get textStudio_presetBalancedDesc;
+
+  /// No description provided for @textStudio_presetStrictGmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Strict GM (Tabletop)'**
+  String get textStudio_presetStrictGmTitle;
+
+  /// No description provided for @textStudio_presetStrictGmDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Strictly honors inventory, location, and lorebook rules without acting for the player.'**
+  String get textStudio_presetStrictGmDesc;
+
+  /// No description provided for @textStudio_presetCreativeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.'**
+  String get textStudio_presetCreativeDesc;
+
+  /// No description provided for @textStudio_scenariosSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick-Start Scenarios (click to create a local story)'**
+  String get textStudio_scenariosSectionTitle;
+
+  /// No description provided for @textStudio_refreshSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh suggestions from current scene'**
+  String get textStudio_refreshSuggestions;
+
+  /// No description provided for @textStudio_newPresetBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'New Preset'**
+  String get textStudio_newPresetBtn;
+
+  /// No description provided for @textStudio_newPresetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Sampling Preset'**
+  String get textStudio_newPresetTitle;
+
+  /// No description provided for @textStudio_editPresetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Sampling Preset'**
+  String get textStudio_editPresetTitle;
+
+  /// No description provided for @textStudio_saveAsPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Preset'**
+  String get textStudio_saveAsPreset;
+
+  /// No description provided for @textStudio_presetNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset Name'**
+  String get textStudio_presetNameLabel;
+
+  /// No description provided for @textStudio_presetNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Noir Mystery / Slow Slice-of-Life'**
+  String get textStudio_presetNameHint;
+
+  /// No description provided for @textStudio_presetDescLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get textStudio_presetDescLabel;
+
+  /// No description provided for @textStudio_presetDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes on style or best use case (optional)'**
+  String get textStudio_presetDescHint;
+
+  /// No description provided for @textStudio_presetCustomFallbackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom sampling preset. Click to apply to the current story.'**
+  String get textStudio_presetCustomFallbackDesc;
+
+  /// No description provided for @textStudio_customBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get textStudio_customBadge;
+
+  /// No description provided for @textStudio_newScenarioBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'New Scenario'**
+  String get textStudio_newScenarioBtn;
+
+  /// No description provided for @textStudio_newScenarioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Scenario Template'**
+  String get textStudio_newScenarioTitle;
+
+  /// No description provided for @textStudio_editScenarioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Scenario Template'**
+  String get textStudio_editScenarioTitle;
+
+  /// No description provided for @textStudio_fillFromCurrentStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from Current Story'**
+  String get textStudio_fillFromCurrentStory;
+
+  /// No description provided for @textStudio_scenarioDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Brief overview of the setting, hook, and style'**
+  String get textStudio_scenarioDescHint;
+
+  /// No description provided for @textStudio_thinkingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get textStudio_thinkingStatus;
+
+  /// No description provided for @textStudio_reasoningEffortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning Effort'**
+  String get textStudio_reasoningEffortTitle;
+
+  /// No description provided for @textStudio_reasoningAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get textStudio_reasoningAuto;
+
+  /// No description provided for @textStudio_reasoningOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get textStudio_reasoningOff;
+
+  /// No description provided for @textStudio_reasoningLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get textStudio_reasoningLow;
+
+  /// No description provided for @textStudio_reasoningMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Med'**
+  String get textStudio_reasoningMedium;
+
+  /// No description provided for @textStudio_reasoningHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get textStudio_reasoningHigh;
+
+  /// No description provided for @textStudio_reasoningEffortHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto omits reasoning parameters so the upstream model uses its own default.'**
+  String get textStudio_reasoningEffortHint;
+
+  /// No description provided for @textStudio_thirdPartySamplingToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Override upstream sampling'**
+  String get textStudio_thirdPartySamplingToggle;
+
+  /// No description provided for @textStudio_thirdPartySamplingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.'**
+  String get textStudio_thirdPartySamplingHint;
+
+  /// No description provided for @textStudio_systemPromptPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefix Before Built-in System Prompt'**
+  String get textStudio_systemPromptPrefix;
+
+  /// No description provided for @textStudio_systemPromptPrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inserted before the built-in narration prompt (e.g. persona, genre rules, language lock)…'**
+  String get textStudio_systemPromptPrefixHint;
+
+  /// No description provided for @textStudio_builtinPromptMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in System Prompt'**
+  String get textStudio_builtinPromptMode;
+
+  /// No description provided for @textStudio_builtinPromptKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep & Append'**
+  String get textStudio_builtinPromptKeep;
+
+  /// No description provided for @textStudio_builtinPromptReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace Built-in'**
+  String get textStudio_builtinPromptReplace;
+
+  /// No description provided for @textStudio_postHistoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Post-History Tail Directive'**
+  String get textStudio_postHistoryLabel;
+
+  /// No description provided for @textStudio_postHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Appended at the very end of the request to steer third-party chat models into pure prose…'**
+  String get textStudio_postHistoryHint;
+
+  /// No description provided for @textStudio_fillAntiAssistantTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Template'**
+  String get textStudio_fillAntiAssistantTemplate;
+
+  /// No description provided for @textStudio_agentToggleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Agent (Worldbuilder & Scenario Assistant)'**
+  String get textStudio_agentToggleTooltip;
+
+  /// No description provided for @textStudio_agentStoryCardEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'ACTIVE STORY'**
+  String get textStudio_agentStoryCardEyebrow;
+
+  /// No description provided for @textStudio_agentSkillDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Worldbuilding, Lorebook crafting, playable scenarios, and story state stewardship'**
+  String get textStudio_agentSkillDesc;
+
+  /// No description provided for @textStudio_agentQuickScenarioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Design Playable Scenario'**
+  String get textStudio_agentQuickScenarioTitle;
+
+  /// No description provided for @textStudio_agentQuickScenarioHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Build opening, memory, notes, starter choices & lorebook'**
+  String get textStudio_agentQuickScenarioHint;
+
+  /// No description provided for @textStudio_agentQuickScenarioPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me design a complete playable adventure scenario template (ask me a few quick questions about theme, tone, and protagonist first, then build the scenario and matching Lorebook entries).'**
+  String get textStudio_agentQuickScenarioPrompt;
+
+  /// No description provided for @textStudio_agentQuickLoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Lorebook Entries'**
+  String get textStudio_agentQuickLoreTitle;
+
+  /// No description provided for @textStudio_agentQuickLoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract characters, factions & locations with tight keywords'**
+  String get textStudio_agentQuickLoreHint;
+
+  /// No description provided for @textStudio_agentQuickLorePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the current story and existing Lorebook entries, then create 5 concise, high-impact Lorebook entries with accurate trigger keys for the key characters, factions, and locations.'**
+  String get textStudio_agentQuickLorePrompt;
+
+  /// No description provided for @textStudio_agentQuickNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Memory & Notes'**
+  String get textStudio_agentQuickNotesTitle;
+
+  /// No description provided for @textStudio_agentQuickNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Memory, Location, Inventory & Objectives from recent prose'**
+  String get textStudio_agentQuickNotesHint;
+
+  /// No description provided for @textStudio_agentQuickNotesPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the latest blocks of the active story and update Memory, Location, Inventory, Status, and Objectives to match the current state cleanly.'**
+  String get textStudio_agentQuickNotesPrompt;
+
+  /// No description provided for @textStudio_agentQuickAuditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit Lorebook & Setup'**
+  String get textStudio_agentQuickAuditTitle;
+
+  /// No description provided for @textStudio_agentQuickAuditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check token budget, orphan keys, noise keys & continuity'**
+  String get textStudio_agentQuickAuditHint;
+
+  /// No description provided for @textStudio_agentQuickAuditPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Run a full audit on the current story\'s Lorebook hit rate, overly broad keys, token overhead, and continuity between Memory, Author\'s Note, and recent prose, then propose concrete fixes.'**
+  String get textStudio_agentQuickAuditPrompt;
+
+  /// No description provided for @textStudio_agentGreetMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning, what world shall we build?'**
+  String get textStudio_agentGreetMorning;
+
+  /// No description provided for @textStudio_agentGreetAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon, what world shall we build?'**
+  String get textStudio_agentGreetAfternoon;
+
+  /// No description provided for @textStudio_agentGreetEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening, what world shall we build?'**
+  String get textStudio_agentGreetEvening;
+
+  /// No description provided for @textStudio_agentGreetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.'**
+  String get textStudio_agentGreetHint;
 }
 
 class _AppLocalizationsDelegate

@@ -148,6 +148,16 @@ class _NavShellState extends State<NavShell>
     _a.onOpenPage(p);
   }
 
+  void _switchWorkspace(NavWorkspaceMode mode) {
+    if (_opened) _setOpen(false);
+    _a.onSwitchWorkspace?.call(mode);
+  }
+
+  void _openTextPage(NavTextPage page) {
+    if (_opened) _setOpen(false);
+    _a.onOpenTextPage?.call(page);
+  }
+
   void _openUpdate() {
     if (_opened) _setOpen(false, instant: true);
     _after(_a.onOpenUpdate);
@@ -198,6 +208,8 @@ class _NavShellState extends State<NavShell>
       ctrlHeld: _ctrl,
       tipsEnabled: _popup == null && !_opened,
       onOpenPage: _open,
+      onSwitchWorkspace: _a.onSwitchWorkspace == null ? null : _switchWorkspace,
+      onOpenTextPage: _a.onOpenTextPage == null ? null : _openTextPage,
       onAvatar: (ctx) =>
           _show(_Popup.account, UiPopoverAnchor.beside(ctx, dx: 5, dy: 1)),
       onTasks: (ctx) => _show(
@@ -211,6 +223,8 @@ class _NavShellState extends State<NavShell>
     NavPanel panel() => NavPanel(
       data: _d,
       onOpenPage: _open,
+      onSwitchWorkspace: _a.onSwitchWorkspace == null ? null : _switchWorkspace,
+      onOpenTextPage: _a.onOpenTextPage == null ? null : _openTextPage,
       onAccount: (ctx) =>
           _show(_Popup.account, UiPopoverAnchor.beside(ctx, dx: 8)),
       onPinnedChanged: (v) {

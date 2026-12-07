@@ -14,6 +14,7 @@ import 'nav_contract.dart';
 import 'nav_labels.dart';
 import 'nav_tips.dart';
 import 'nav_update.dart';
+import 'nav_workspace_switch.dart';
 
 /// 48 宽图标栏：头像固定在顶，中间四组可滚动，底部是后台任务、展开、设置。
 class NavRail extends StatelessWidget {
@@ -23,6 +24,8 @@ class NavRail extends StatelessWidget {
     required this.ctrlHeld,
     required this.tipsEnabled,
     required this.onOpenPage,
+    this.onSwitchWorkspace,
+    this.onOpenTextPage,
     required this.onAvatar,
     required this.onTasks,
     required this.onExpand,
@@ -40,6 +43,8 @@ class NavRail extends StatelessWidget {
   /// 有弹层或展开浮层时不出悬停提示。
   final bool tipsEnabled;
   final ValueChanged<NavPage> onOpenPage;
+  final ValueChanged<NavWorkspaceMode>? onSwitchWorkspace;
+  final ValueChanged<NavTextPage>? onOpenTextPage;
 
   /// 回调带上被点的组件，用来定位弹层。
   final ValueChanged<BuildContext> onAvatar;
@@ -109,14 +114,47 @@ class NavRail extends StatelessWidget {
               child: (_) => NavAvatar(account: data.account.current, size: 40),
             ),
             const SizedBox(height: 5),
+            if (data.workspace case final ws?) ...[
+              const SizedBox(height: 1),
+              NavWorkspaceFlipSwitch(
+                key: const Key('main-nav-workspace-switch'),
+                mode: ws.mode,
+                reducedMotion: data.reducedMotion,
+                tipsEnabled: tipsEnabled,
+                onToggle: onSwitchWorkspace,
+              ),
+              const _GroupLine(key: Key('main-nav-workspace-line')),
+            ],
             Expanded(
               child: SingleChildScrollView(
                 key: const Key('main-nav-primary-scroll'),
                 child: Column(
                   children: [
-                    for (final (i, g) in groups.indexed) ...[
-                      if (i > 0) _GroupLine(key: Key('main-nav-line-$i')),
-                      for (final p in g) page(p),
+                    if (data.workspace case final ws?
+                        when ws.mode == NavWorkspaceMode.text) ...[
+                      for (final tp in NavTextPage.values)
+                        NavRailButton(
+                          key: Key('main-nav-text-${tp.name}'),
+                          selected:
+                              data.current != NavPage.settings &&
+                              ws.textPage == tp,
+                          reducedMotion: data.reducedMotion,
+                          icon: tp.icon,
+                          iconSize: 19,
+                          semanticLabel: tp.label(context),
+                          tipsEnabled: tipsEnabled,
+                          tip: () => NavSimpleTip(label: tp.label(context)),
+                          onTap: () => onOpenTextPage?.call(tp),
+                          badges: [
+                            if (tp == NavTextPage.stories && ws.generatingText)
+                              _Dot(color: c.accent),
+                          ],
+                        ),
+                    ] else ...[
+                      for (final (i, g) in groups.indexed) ...[
+                        if (i > 0) _GroupLine(key: Key('main-nav-line-$i')),
+                        for (final p in g) page(p),
+                      ],
                     ],
                   ],
                 ),

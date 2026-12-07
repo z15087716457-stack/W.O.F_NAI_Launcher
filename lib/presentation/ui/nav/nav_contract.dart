@@ -30,10 +30,31 @@ const navGroups = <List<NavPage>>[
 /// 不能隐藏的页面。
 const navLockedPages = {NavPage.generation, NavPage.settings};
 
+/// 顶层工作区模式：图像工作区 vs 文本工作区。
+enum NavWorkspaceMode { image, text }
+
+/// 文本工作区页面。
+enum NavTextPage { stories, lorebook, presets }
+
+/// 顶层双工作区状态；为 null 时导航保持原有纯图像形态（兼容现有基准测试）。
+@immutable
+class NavWorkspaceData {
+  const NavWorkspaceData({
+    required this.mode,
+    required this.textPage,
+    this.generatingText = false,
+  });
+
+  final NavWorkspaceMode mode;
+  final NavTextPage textPage;
+  final bool generatingText;
+}
+
 @immutable
 class NavViewData {
   const NavViewData({
     required this.current,
+    this.workspace,
     this.shortcuts = const {},
     this.showShortcutsInTips = true,
     this.hidden = const {},
@@ -49,6 +70,9 @@ class NavViewData {
 
   /// 当前所在页（`navigationShell.currentIndex` 对应的页面）。
   final NavPage current;
+
+  /// 双工作区切换状态；null 时不显示模式切换器。
+  final NavWorkspaceData? workspace;
 
   /// 每页的导航快捷键，按键帽拆好，例如 `['Ctrl', '1']`、`['Ctrl', ',']`。
   /// 用户改过的以用户的为准；没有绑定或已禁用的页面不放进来。
@@ -312,6 +336,8 @@ class NavActions {
     required this.onCancelTask,
     required this.onUndoTask,
     required this.onOpenUpdate,
+    this.onSwitchWorkspace,
+    this.onOpenTextPage,
   });
 
   /// 切到某页（`navigationShell.goBranch`）。后台任务里生图那行的“查看”也走这里。
@@ -343,6 +369,12 @@ class NavActions {
 
   /// 只打开共用更新详情；下载、安装和重启必须在详情里明确触发。
   final VoidCallback onOpenUpdate;
+
+  /// 切换图像 / 文本顶层工作区。
+  final ValueChanged<NavWorkspaceMode>? onSwitchWorkspace;
+
+  /// 打开文本工作区子页。
+  final ValueChanged<NavTextPage>? onOpenTextPage;
 
   static final none = NavActions(
     onOpenPage: (_) {},

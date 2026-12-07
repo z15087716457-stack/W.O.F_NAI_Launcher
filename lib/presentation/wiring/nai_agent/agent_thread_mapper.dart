@@ -21,7 +21,7 @@ int? agentInt(Object? value) => (value is num) ? value.toInt() : null;
 Duration? agentDuration(Object? value) =>
     value is num ? Duration(milliseconds: value.toInt()) : null;
 String agentToolName(String name) =>
-    name.replaceFirst(RegExp(r'^mcp__nai_studio__'), '');
+    name.replaceFirst(RegExp(r'^mcp__nai_(?:studio|text)__'), '');
 String agentMessageText(Map<String, dynamic> message) =>
     message['content'] is String
     ? message['content'] as String

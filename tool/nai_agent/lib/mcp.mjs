@@ -62,7 +62,7 @@ export function validateStudioMcp(raw = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid MCP configuration');
   const servers = raw.mcpServers ?? {};
   if (!servers || typeof servers !== 'object' || Array.isArray(servers)) throw new Error('Invalid MCP servers');
-  const seen = new Set(['nai_studio']);
+  const seen = new Set(['nai_studio', 'nai_text']);
   const entries = Object.entries(servers).map(([name, value]) => {
     const canonical = name.replaceAll('-', '_');
     if (seen.has(canonical)) throw new Error('Duplicate or reserved MCP server name: ' + name);
@@ -161,18 +161,28 @@ function studioTransport(definitions, execute, redact, instructions) {
   return client;
 }
 
-export function createStudioMcp({ mcp, definitions, execute, agentDir, instructions, redact, restoredMcpTools = [] }) {
+export function createStudioMcp({
+  mcp,
+  definitions,
+  execute,
+  agentDir,
+  instructions,
+  redact,
+  restoredMcpTools = [],
+  serverName = 'nai_studio',
+  serverDescription = 'NAI Studio: prompts, blocks, wiki, images, history, references, generation and preferences.',
+}) {
   const { entries, builtinEnabled, builtinExposure } = validateStudioMcp(mcp);
-  const builtin = { name: 'nai_studio', source: '<nai-studio>', scope: 'global', config: {
-    url: 'http://nai-studio.invalid/mcp', enabled: builtinEnabled, exposure: builtinExposure, timeout: 86400,
-    description: 'NAI Studio: prompts, blocks, wiki, images, history, references, generation and preferences.',
+  const builtin = { name: serverName, source: `<${serverName.replaceAll('_', '-')}>`, scope: 'global', config: {
+    url: `http://${serverName.replaceAll('_', '-')}.invalid/mcp`, enabled: builtinEnabled, exposure: builtinExposure, timeout: 86400,
+    description: serverDescription,
   } };
   const factory = createMcpExtension({
     loadConfig: () => ({ servers: [builtin, ...entries], errors: [], autoEnableCodemode: true }),
     credentials: new McpOAuthCredentialStore(new FileAuthStorageBackend(join(agentDir, 'mcp-auth.json')), agentDir),
     logPath: join(agentDir, 'mcp.log'),
     createTransport(entry, cwd, auth) {
-      if (entry.name === 'nai_studio') return studioTransport(definitions, execute, redact, instructions);
+      if (entry.name === serverName) return studioTransport(definitions, execute, redact, instructions);
       const authProvider = auth ? {
         token: async () => { const token = await auth.token(); redact.addSecrets(token); return token; },
         onUnauthorized: auth.onUnauthorized?.bind(auth),
