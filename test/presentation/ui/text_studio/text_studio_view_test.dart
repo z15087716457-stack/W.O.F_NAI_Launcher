@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
@@ -8,8 +9,10 @@ import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
+import '../../../helpers/uiux_frontend_capture.dart';
 import '../nav/nav_test_harness.dart';
 
 void main() {
@@ -19,6 +22,7 @@ void main() {
     ValueChanged<String>? onSubmit,
     VoidCallback? onToggleMode,
     ValueChanged<TextComposerMode>? onSetComposer,
+    ValueChanged<TextGenerationParams>? onUpdateParams,
     VoidCallback? onRefreshSuggestions,
   }) => TextStudioActions(
     onSelectStory: (_) {},
@@ -32,7 +36,7 @@ void main() {
     onUpdateAuthorsNote: (_) {},
     onUpdateGenreTags: ({genre, tags}) {},
     onUpdateAdventureNotes: (_) {},
-    onUpdateParams: (_) {},
+    onUpdateParams: onUpdateParams ?? (_) {},
     onUpdateReadingPrefs: (_) {},
     onSetComposerMode: onSetComposer ?? (_) {},
     onCycleComposerMode: () {},
@@ -162,6 +166,236 @@ void main() {
     await tester.tap(find.byKey(const Key('text-studio-mode-pill')));
     await tester.pump();
     expect(modeToggled, isTrue);
+  });
+
+  testWidgets('model picker uses English reasoning labels in Chinese UI', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    const model = TextModelOption(
+      modelId: 'test-reasoner',
+      displayName: 'Test reasoner',
+      badge: 'Test',
+      subtitle: 'https://example.test/v1',
+      isOfficialNai: false,
+      availableReasoningEfforts: [
+        'off',
+        'on',
+        'minimal',
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ],
+    );
+    String? selectedEffort;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: stories,
+              activeStory: stories.first,
+              lorebooks: const [],
+              availableModels: const [model],
+              activeModel: model,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+            ),
+            actions: noopActions(
+              onUpdateParams: (params) =>
+                  selectedEffort = params.reasoningEffort,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final capsule = find.byKey(const Key('text-studio-model-capsule'));
+    expect(
+      find.descendant(of: capsule, matching: find.text('Auto')),
+      findsOneWidget,
+    );
+    await tester.tap(capsule);
+    await tester.pumpAndSettle();
+
+    final submenu = find.byKey(const Key('text-studio-reasoning-submenu'));
+    for (final label in const [
+      'Reasoning Effort',
+      'Auto',
+      'Off',
+      'On',
+      'Minimal',
+      'Low',
+      'Medium',
+      'High',
+      'XHigh',
+      'Max',
+    ]) {
+      expect(
+        find.descendant(of: submenu, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.descendant(of: submenu, matching: find.text('Max')));
+    await tester.pumpAndSettle();
+    expect(selectedEffort, 'max');
+  });
+
+  testWidgets('quick suggestions scroll independently and reset on refresh', (
+    tester,
+  ) async {
+    List<TextAdventureSuggestion> choices(String prefix, int count) => [
+      for (var i = 1; i <= count; i++)
+        TextAdventureSuggestion(
+          mode: i.isEven
+              ? TextComposerMode.sayAction
+              : TextComposerMode.doAction,
+          label: '$prefix $i',
+          text: '$prefix的完整候选 $i',
+        ),
+    ];
+
+    var story = TextStudioStorageService.buildDefaultStarterStories().first
+        .copyWith(suggestions: choices('谨慎探索', 10));
+    TextComposerMode? selectedMode;
+    const model = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '',
+    );
+    const boundaryKey = Key('suggestions-capture');
+
+    Future<void> showDock() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(
+                key: boundaryKey,
+                child: SizedBox(
+                  width: 520,
+                  child: TextStudioComposerDock(
+                    data: TextStudioViewData(
+                      subPage: NavTextPage.stories,
+                      stories: [story],
+                      activeStory: story,
+                      lorebooks: const [],
+                      availableModels: const [model],
+                      activeModel: model,
+                      contextAssembly: null,
+                      readingPrefs: const TextReadingPrefs(),
+                      composerMode: TextComposerMode.doAction,
+                      scenarios: const [],
+                    ),
+                    actions: noopActions(
+                      onSetComposer: (mode) => selectedMode = mode,
+                      onRefreshSuggestions: () => story = story.copyWith(
+                        suggestions: choices('寻找线索', 10),
+                      ),
+                    ),
+                    onOpenContextModal: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final strip = find.byKey(const Key('text-studio-suggestions-scroll'));
+    final refresh = find.byKey(const Key('text-studio-refresh-suggestions'));
+    final header = find.text('快捷建议');
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find.descendant(of: strip, matching: find.byType(Scrollable)),
+        )
+        .position;
+
+    Future<void> wheelAt(Finder target, Offset delta) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          kind: PointerDeviceKind.mouse,
+          position: tester.getCenter(target),
+          scrollDelta: delta,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> capture(String name) async {
+      final boundary = find.byKey(boundaryKey);
+      final bounds = tester.getRect(boundary);
+      final top = tester.getTopLeft(strip).dy - bounds.top;
+      await captureUiuxRegion(
+        tester,
+        boundary,
+        'text-studio-suggestions-$name',
+        Rect.fromLTWH(0, top - 6, bounds.width, 70),
+      );
+    }
+
+    await showDock();
+    expect(position().maxScrollExtent, greaterThan(150));
+    expect(position().pixels, 0);
+    final headerRect = tester.getRect(header);
+    final refreshRect = tester.getRect(refresh);
+    await capture('start');
+
+    await wheelAt(refresh, const Offset(0, 120));
+    expect(position().pixels, 0);
+    await wheelAt(strip, const Offset(0, 120));
+    expect(position().pixels, 120);
+    expect(tester.getRect(header), headerRect);
+    expect(tester.getRect(refresh), refreshRect);
+    await capture('middle');
+
+    await wheelAt(strip, const Offset(1000, 0));
+    expect(position().pixels, position().maxScrollExtent);
+    final lastChoice = find.text('谨慎探索 10').hitTestable();
+    expect(lastChoice, findsOneWidget);
+    await capture('end');
+    await tester.tap(lastChoice);
+    await tester.pump();
+    expect(selectedMode, TextComposerMode.sayAction);
+    final input = tester.widget<TextField>(
+      find.byKey(const Key('text-studio-composer-input')),
+    );
+    expect(input.controller?.text, '谨慎探索的完整候选 10');
+
+    await tester.tap(refresh);
+    await showDock();
+    expect(position().pixels, 0);
+    expect(find.text('寻找线索 1').hitTestable(), findsOneWidget);
+    expect(position().maxScrollExtent, greaterThan(0));
+
+    story = story.copyWith(suggestions: choices('返回原路', 2));
+    await showDock();
+    expect(position().maxScrollExtent, 0);
+    await wheelAt(strip, const Offset(0, 120));
+    expect(position().pixels, 0);
+    await capture('fits');
   });
 
   testWidgets('NavShell dual-workspace switcher toggles Image and Text modes', (

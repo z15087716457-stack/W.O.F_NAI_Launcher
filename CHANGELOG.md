@@ -8,6 +8,8 @@
 - 新增纯本地故事库（`<applicationSupportDirectory>/text_studio/`），支持**文本冒险**（行动 / 对话 / 剧情 / 幕后四态输入、`Tab` 瞬切、`\n>` 防抢答、冒险状态/位置/物品便签、CRPG 双层快捷建议与「换一批」）与**小说续写**双模式，支持原地行内编辑、重试多分支保留、历史回档、世界书关键词实时命中高亮、自定义采样预设/剧本开局 CRUD 与 `.story` / `.scenario` / `.lorebook` 导入导出。
 - 接入 NovelAI 新一代 OpenAI 兼容流式接口（`text.novelai.net/oa/v1`，支持 `xialong-v1`、`glm-4-6`），并深度兼容 Studio 已配置的 OpenAI Chat/Responses、Anthropic Messages、Gemini、Ollama 全协议第三方模型：第三方默认不覆盖上游采样参数（支持手动开启与逐项勾选），支持流式思考内容分离与高级提示词编排（前置指令、保留/替换内置叙事提示词、尾段防助手腔指令）。
 - 模型选择器升级为级联思考强度菜单并补齐 NovelAI、Muse 及主流国际/国产大模型品牌矢量图标；全界面采用克制的单色中性胶囊与行内底栏操作区。
+- 冒险快捷建议的数量与行动、对话比例随剧情变化。候选超出一行时可用滚轮横向浏览，两端渐隐提示还有内容。
+- 文本模型选择器将 GLM-4.6 标为「All Tiers」，思考强度菜单与当前档位统一显示英文。
 - 新增完全隔离于生图 Agent 的**独立文本 Agent**（独立 `text-agent-data/`、独立 Pi `agentProfile: 'text'`、`mcp__nai_text` 6 个专用业务工具、独立内置 Skill `nai-text-studio` 与最右侧可拖拽停靠抽屉，复用动态像素小水滴状态动画），专注世界书构筑、可玩模组开局、设定同步与可选无损分支正文润色。
 
 ## [2.8.0] - 2026-12-06

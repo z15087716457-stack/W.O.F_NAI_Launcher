@@ -626,6 +626,7 @@ class NaiTextGenerationApiService {
     required TextStory story,
     List<TextAdventureSuggestion> avoidSuggestions = const [],
   }) {
+    const maxOutputTokens = 768;
     final recentBlocks = story.blocks
         .map((b) => b.activeText.trim())
         .where((t) => t.isNotEmpty)
@@ -647,16 +648,16 @@ class NaiTextGenerationApiService {
         .toList();
 
     final systemPrompt = isZh
-        ? '你是经典 CRPG（如质量效应、辐射、博德之门）风格的文本冒险选项设计师。请根据当前剧情、地点与随身物品，为玩家设计恰好 3 个截然不同的下一步选项（2 条行动 do，1 条对话 say）。'
-            '每条必须包含两个字段：\n'
-            '1. "label"：简短的方向或态度标签（4到8个汉字，例如“提灯探查井底”“强硬质问”“检查门沿刻痕”），用于显示在紧凑按钮上；\n'
-            '2. "text"：点击后填入输入框的完整演出文本（16到44个汉字，贴合当前场景细节与随身物品）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。\n'
-            '严格只输出 JSON 数组，不要输出任何额外说明：[{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."},{"mode":"do","label":"...","text":"..."}]'
-        : 'You are a classic CRPG (Mass Effect / Fallout / Baldur\'s Gate) choice designer for a text adventure. Based on the latest scene, location, and inventory, design exactly 3 distinct next-step options (2 "do" actions and 1 "say" dialogue). '
-            'Each item must include:\n'
-            '1. "label": a short intent/direction tag (2 to 5 words, e.g. "Lower the lantern", "Challenge firmly", "Inspect scratches") for a compact button;\n'
-            '2. "text": the full, vivid playable action or spoken line (10 to 28 words) populated into the input box when clicked. For "do", describe concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.\n'
-            'Output ONLY a strict JSON array: [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."},{"mode":"do","label":"...","text":"..."}]';
+        ? '你是经典 CRPG（如质量效应、辐射、博德之门）风格的文本冒险选项设计师。请根据当前剧情、地点与随身物品，为玩家设计截然不同的下一步选项。根据场景自行决定选项数量与行动（do）、对话（say）的搭配，只提供有意义的选择。'
+              '每条都须标明 "mode"（do 或 say），并包含以下字段。\n'
+              '1. "label"：简短的方向或态度标签（4到8个汉字，例如“提灯探查井底”“强硬质问”“检查门沿刻痕”），用于显示在紧凑按钮上；\n'
+              '2. "text"：点击后填入输入框的完整演出文本（16到44个汉字，贴合当前场景细节与随身物品）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。\n'
+              '严格只输出 JSON 数组，格式如 [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]'
+        : 'You are a classic CRPG (Mass Effect / Fallout / Baldur\'s Gate) choice designer for a text adventure. Based on the latest scene, location, and inventory, design distinct next-step options. Choose the number of options and the mix of "do" actions and "say" dialogue to suit the scene. Include only meaningful choices. '
+              'Each item must include a "mode" of "do" or "say" and the following fields.\n'
+              '1. "label": a short intent/direction tag (2 to 5 words, e.g. "Lower the lantern", "Challenge firmly", "Inspect scratches") for a compact button;\n'
+              '2. "text": the full, vivid playable action or spoken line (10 to 28 words) populated into the input box when clicked. For "do", describe concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.\n'
+              'Output only a strict JSON array in this format: [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]';
 
     final userBuf = StringBuffer();
     if (notesLine.isNotEmpty) {
@@ -692,7 +693,7 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_output_tokens': 360,
+            'max_output_tokens': maxOutputTokens,
           };
         case 'anthropicMessages':
           return {
@@ -702,7 +703,7 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens': 360,
+            'max_tokens': maxOutputTokens,
           };
         case 'geminiGenerateContent':
           return {
@@ -719,7 +720,7 @@ class NaiTextGenerationApiService {
                 ],
               },
             ],
-            'generationConfig': {'maxOutputTokens': 360},
+            'generationConfig': {'maxOutputTokens': maxOutputTokens},
           };
         default:
           return {
@@ -729,7 +730,7 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens': 340,
+            'max_tokens': maxOutputTokens,
           };
       }
     }
@@ -743,7 +744,7 @@ class NaiTextGenerationApiService {
       'stream': false,
       'temperature': avoidTexts.isNotEmpty ? 0.92 : 0.78,
       'top_p': 0.9,
-      'max_tokens': 340,
+      'max_tokens': maxOutputTokens,
     };
   }
 
@@ -786,7 +787,7 @@ class NaiTextGenerationApiService {
       return lb;
     }
 
-    List<TextAdventureSuggestion> dedupeLimit(
+    List<TextAdventureSuggestion> dedupeSuggestions(
       Iterable<TextAdventureSuggestion> items,
     ) {
       final seen = <String>{};
@@ -798,7 +799,6 @@ class NaiTextGenerationApiService {
         if (seen.add(key)) {
           final lb = normalizeLabel(item.label, t);
           out.add(TextAdventureSuggestion(mode: item.mode, label: lb, text: t));
-          if (out.length >= 3) break;
         }
       }
       return List.unmodifiable(out);
@@ -862,7 +862,7 @@ class NaiTextGenerationApiService {
             );
           }
         }
-        final result = dedupeLimit(parsed);
+        final result = dedupeSuggestions(parsed);
         if (result.isNotEmpty) return result;
       }
     } catch (_) {
@@ -906,10 +906,10 @@ class NaiTextGenerationApiService {
       }
       fallback.add(TextAdventureSuggestion(mode: mode, label: label, text: body));
     }
-    return dedupeLimit(fallback);
+    return dedupeSuggestions(fallback);
   }
 
-  /// 调用当前模型轻量生成 3 条贴合剧情的冒险快捷建议。
+  /// 调用当前模型轻量生成贴合剧情的冒险快捷建议。
   Future<List<TextAdventureSuggestion>> generateSuggestions({
     required TextModelOption model,
     required TextStory story,

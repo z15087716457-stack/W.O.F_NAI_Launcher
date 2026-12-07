@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1191,6 +1192,68 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     return 'Ctrl↵';
   }
 
+  Widget _buildQuickSuggestions(TextStory story, TextComposerMode activeMode) {
+    final c = context.ui;
+    final l = context.l10n;
+    final suggestions = _effectiveAdventureSuggestions(story);
+    final onRefresh = widget.actions.onRefreshSuggestions;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        spacing: 6,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              l.textStudio_quickSuggestions,
+              style: UiText.sans(11, color: c.faint),
+            ),
+          ),
+          if (onRefresh != null)
+            _SuggestionRefreshBtn(
+              loading: widget.data.refreshingSuggestions,
+              tooltip: l.textStudio_refreshSuggestions,
+              onTap: onRefresh,
+            ),
+          Expanded(
+            child: _SuggestionStrip(
+              key: ValueKey((story.id, suggestions)),
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (context, val, _) {
+                  final curText = val.text.trim();
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      for (final sg in suggestions)
+                        _SuggestionChip(
+                          suggestion: sg,
+                          selected:
+                              curText == sg.text.trim() &&
+                              activeMode == sg.mode,
+                          onTap: () {
+                            widget.actions.onSetComposerMode(sg.mode);
+                            _controller.value = TextEditingValue(
+                              text: sg.text,
+                              selection: TextSelection.collapsed(
+                                offset: sg.text.length,
+                              ),
+                            );
+                            _focusNode.requestFocus();
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -1279,61 +1342,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               if (isAdv &&
                   widget.data.readingPrefs.showSuggestions &&
                   !widget.data.generating)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Text(
-                            l.textStudio_quickSuggestions,
-                            style: UiText.sans(11, color: c.faint),
-                          ),
-                        ),
-                        if (widget.actions.onRefreshSuggestions != null)
-                          _SuggestionRefreshBtn(
-                            loading: widget.data.refreshingSuggestions,
-                            tooltip: l.textStudio_refreshSuggestions,
-                            onTap: widget.actions.onRefreshSuggestions!,
-                          ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _controller,
-                          builder: (context, val, _) {
-                            final curText = val.text.trim();
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                for (final sg in _effectiveAdventureSuggestions(
-                                  story,
-                                ))
-                                  _SuggestionChip(
-                                    suggestion: sg,
-                                    selected:
-                                        curText == sg.text.trim() &&
-                                        activeMode == sg.mode,
-                                    onTap: () {
-                                      widget.actions.onSetComposerMode(sg.mode);
-                                      _controller.value = TextEditingValue(
-                                        text: sg.text,
-                                        selection: TextSelection.collapsed(
-                                          offset: sg.text.length,
-                                        ),
-                                      );
-                                      _focusNode.requestFocus();
-                                    },
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildQuickSuggestions(story, activeMode),
               ListenableBuilder(
                 listenable: _focusNode,
                 builder: (context, child) {
@@ -1573,6 +1582,95 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         text: 'Check your carried gear to make sure everything is ready, then edge cautiously forward',
       ),
     ];
+  }
+}
+
+class _SuggestionStrip extends StatefulWidget {
+  const _SuggestionStrip({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SuggestionStrip> createState() => _SuggestionStripState();
+}
+
+class _SuggestionStripState extends State<_SuggestionStrip> {
+  final _scroll = ScrollController(keepScrollOffset: false);
+  var _edges = (before: false, after: false);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() => _updateEdges(_scroll.position));
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _updateEdges(ScrollMetrics metrics) {
+    final edges = (
+      before: metrics.extentBefore > 0.5,
+      after: metrics.extentAfter > 0.5,
+    );
+    if (edges != _edges) setState(() => _edges = edges);
+  }
+
+  void _onWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent ||
+        event.kind != PointerDeviceKind.mouse ||
+        event.scrollDelta.dx != 0 ||
+        event.scrollDelta.dy == 0) {
+      return;
+    }
+    final position = _scroll.position;
+    final delta = event.scrollDelta.dy;
+    if (delta < 0 ? position.extentBefore <= 0 : position.extentAfter <= 0) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => position.pointerScroll(delta),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context);
+    return Listener(
+      onPointerSignal: _onWheel,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          _updateEdges(notification.metrics);
+          return false;
+        },
+        child: ShaderMask(
+          key: const Key('text-studio-suggestions-scroll'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            final fade = (14 / bounds.width).clamp(0.0, 0.5);
+            return LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [
+                _edges.before ? Colors.transparent : Colors.black,
+                Colors.black,
+                Colors.black,
+                _edges.after ? Colors.transparent : Colors.black,
+              ],
+              stops: [0, fade, 1 - fade, 1],
+            ).createShader(bounds, textDirection: direction);
+          },
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
   }
 }
 

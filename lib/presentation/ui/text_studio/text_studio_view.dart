@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../agent/agent_mark.dart';
 import '../kit/ui_colors.dart';
@@ -2426,21 +2428,10 @@ class _PopoverCard extends StatelessWidget {
   }
 }
 
-String _reasoningEffortLabelOf(BuildContext context, String effort) {
-  final l = context.l10n;
-  return switch (effort) {
-    'auto' => l.textStudio_reasoningAuto,
-    'off' || 'none' => l.textStudio_reasoningOff,
-    'on' => l.modelReasoning_on,
-    'minimal' => l.modelReasoning_minimal,
-    'low' => l.textStudio_reasoningLow,
-    'medium' => l.textStudio_reasoningMedium,
-    'high' => l.textStudio_reasoningHigh,
-    'xhigh' => l.modelReasoning_xhigh,
-    'max' => l.modelReasoning_max,
-    _ => effort,
-  };
-}
+String _reasoningEffortLabelOf(AppLocalizations l, String effort) =>
+    effort == 'auto'
+    ? l.textStudio_reasoningAuto
+    : reasoningEffortLabel(l, effort);
 
 /// 统一渲染模型品牌图标：
 /// - NovelAI 官方模型：使用内置 `assets/icons/novelai-icon.svg`
@@ -2623,7 +2614,7 @@ class _ModelSelectorPopoverState extends State<_ModelSelectorPopover> {
             for (final effort in options)
               _ReasoningEffortMenuRow(
                 key: Key('text-studio-reasoning-opt-$effort'),
-                label: _reasoningEffortLabelOf(context, effort),
+                label: _reasoningEffortLabelOf(l, effort),
                 selected:
                     isTargetActive && widget.currentReasoningEffort == effort,
                 onTap: () => widget.onSelectModelAndEffort(target, effort),
@@ -2705,7 +2696,7 @@ class _ModelSelectorPopoverState extends State<_ModelSelectorPopover> {
                         opt.selectionKey == widget.activeModel.selectionKey &&
                             opt.supportsReasoningEffort
                         ? _reasoningEffortLabelOf(
-                            context,
+                            l,
                             widget.currentReasoningEffort,
                           )
                         : null,
@@ -2968,7 +2959,7 @@ class _ModelCapsuleTriggerState extends State<_ModelCapsuleTrigger> {
     final c = context.ui;
     final showEffort = widget.active.supportsReasoningEffort;
     final trailingText = showEffort
-        ? _reasoningEffortLabelOf(context, widget.reasoningEffort)
+        ? _reasoningEffortLabelOf(context.l10n, widget.reasoningEffort)
         : widget.active.badge;
     return MouseRegion(
       cursor: SystemMouseCursors.click,

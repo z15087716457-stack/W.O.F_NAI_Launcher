@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/text_studio_storage_service.dart';
@@ -691,7 +692,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
-  /// 调用当前模型根据最新剧情刷新 3 条冒险快捷建议。
+  /// 调用当前模型根据最新剧情刷新冒险快捷建议。
   ///
   /// - [avoidCurrent] 为 true 时表示用户手动点“换一批”，会提示模型避开现有建议并在失败时反馈错误。
   /// - 续写完成后的自动刷新走静默模式，失败不打断阅读与创作流。
@@ -1130,10 +1131,10 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
       contextLimit: 28672,
       rolloverLimit: 8192,
     ),
-    const TextModelOption(
+    TextModelOption(
       modelId: TextModels.glm46,
       displayName: 'GLM-4.6',
-      badge: 'NovelAI',
+      badge: currentL10n.textStudio_modelAllTiers,
       subtitle: '355B MoE · 12k–28k',
       isOfficialNai: true,
       contextLimit: 28672,

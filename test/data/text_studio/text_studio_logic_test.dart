@@ -40,6 +40,10 @@ class _FakeTextApi extends NaiTextGenerationApiService {
         mode: TextComposerMode.doAction,
         text: '动态探索建议 #$_suggestionCallCount',
       ),
+      TextAdventureSuggestion(
+        mode: TextComposerMode.sayAction,
+        text: '动态追问建议 #$_suggestionCallCount',
+      ),
     ];
   }
 
@@ -203,11 +207,15 @@ void main() {
       );
     });
 
-    test('parseSuggestionsResponse handles JSON, fenced JSON and fallback lines', () {
+    test('parses all unique suggestions in JSON and list replies', () {
       final strict = NaiTextGenerationApiService.parseSuggestionsResponse(
-        '[{"mode":"do","label":"提灯探井","text":"把煤油灯缓缓垂入配重井深处，借着微弱光晕辨认下方台阶"},{"mode":"say","label":"警觉喝问","text":"谁在下面？立刻把灯亮出来！"},{"mode":"do","label":"检查刻痕","text":"伏低身子细看铁栅门边沿留下的守夜人刻痕"}]',
+        '[{"mode":"do","label":"提灯探井","text":"把煤油灯缓缓垂入配重井深处，借着微弱光晕辨认下方台阶"},'
+        '{"mode":"say","label":"警觉喝问","text":"谁在下面？立刻把灯亮出来！"},'
+        '{"mode":"do","label":"检查刻痕","text":"伏低身子细看铁栅门边沿留下的守夜人刻痕"},'
+        '{"mode":"say","label":"追问井深","text":"这口井究竟有多深？"},'
+        '{"mode":"say","label":"重复追问","text":"这口井究竟有多深？"}]',
       );
-      expect(strict.length, 3);
+      expect(strict.map((s) => s.label), ['提灯探井', '警觉喝问', '检查刻痕', '追问井深']);
       expect(strict[0].mode, TextComposerMode.doAction);
       expect(strict[0].label, '提灯探井');
       expect(strict[0].text, '把煤油灯缓缓垂入配重井深处，借着微弱光晕辨认下方台阶');
@@ -225,9 +233,13 @@ void main() {
       expect(fenced[1].displayLabel, '把东西交出来');
 
       final lines = NaiTextGenerationApiService.parseSuggestionsResponse(
-        '1. [Do] 倾听回声 | 贴近铁栅门屏息倾听井底传来的水声与回响\n2. Say: “下面有人吗？”\n3. > 检查煤油灯油量',
+        '1. [Do] 倾听回声 | 贴近铁栅门屏息倾听井底传来的水声与回响\n'
+        '2. Say: “下面有人吗？”\n'
+        '3. > 检查煤油灯油量\n'
+        '4. > 捡起地上的铁钩\n'
+        '5. > 检查煤油灯油量',
       );
-      expect(lines.length, 3);
+      expect(lines.length, 4);
       expect(lines[0].mode, TextComposerMode.doAction);
       expect(lines[0].label, '倾听回声');
       expect(lines[0].text, '贴近铁栅门屏息倾听井底传来的水声与回响');
@@ -235,6 +247,7 @@ void main() {
       expect(lines[1].text, '下面有人吗？');
       expect(lines[2].mode, TextComposerMode.doAction);
       expect(lines[2].text, '检查煤油灯油量');
+      expect(lines.last.text, '捡起地上的铁钩');
     });
   });
 
@@ -294,10 +307,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       story = controller.state.activeStory!;
       expect(story.suggestions.first.text, '动态行动建议 #1');
+      expect(story.suggestions.length, 4);
       await controller.refreshSuggestions(avoidCurrent: true);
       story = controller.state.activeStory!;
       expect(story.suggestions.first.text, '动态行动建议 #2');
       expect(api.capturedAvoid.last.first.text, '动态行动建议 #1');
+      expect(api.capturedAvoid.last.length, 4);
 
       // 2. Retry last AI block creates a 2nd branch
       await controller.retryLastBlock();
