@@ -1338,7 +1338,7 @@ class AgentMentionPanel extends StatelessWidget {
   final int index;
   final AgentMentionKind? category;
   final ValueChanged<AgentMentionKind?> onCategory;
-  final void Function(String insert, String? imageId) onPick;
+  final ValueChanged<AgentMention> onPick;
 
   static List<AgentMention> filter(
     List<AgentMention> all,
@@ -1467,10 +1467,7 @@ class AgentMentionPanel extends StatelessWidget {
             key: Key('agent-mention-${m.id}'),
             height: 32,
             selected: i == index,
-            onTap: () => onPick(
-              '@${m.label} ',
-              m.kind == AgentMentionKind.image ? m.id : null,
-            ),
+            onTap: () => onPick(m),
             child: Row(
               spacing: 9,
               children: [

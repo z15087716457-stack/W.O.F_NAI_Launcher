@@ -81,7 +81,7 @@ class AppVersion {
 
   /// 安全版本号（未初始化 PackageInfo 的单测环境自动回落，不抛异常）
   static String get safeVersion => _packageInfo == null
-      ? '2.9.0'
+      ? '2.10.1'
       : formatDisplayVersion(_packageInfo!.version);
 
   /// 标准透明 User-Agent 请求头：

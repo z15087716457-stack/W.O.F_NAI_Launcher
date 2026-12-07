@@ -19,6 +19,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../core/nai_agent/agent_block_text.dart';
+
 // ─────────────────────────────── 顶层 ───────────────────────────────
 
 /// 侧栏顶部的三个标签。
@@ -301,10 +303,12 @@ class AgentUserMessage {
     required this.at,
     this.images = const [],
     this.entryId,
+    this.blockPrompt,
   });
 
   /// 原文（Markdown）。
   final String text;
+  final String? blockPrompt;
   final DateTime at;
   final List<AgentImage> images;
 
@@ -1708,6 +1712,7 @@ class AgentSlots {
     this.draftCard,
     this.draftMentions,
     this.readDraftMentions,
+    this.readBlock,
     this.dropTarget,
     this.imageDrag,
   });
@@ -1717,6 +1722,7 @@ class AgentSlots {
   final Widget? draftCard;
   final Widget Function(Widget Function(List<AgentMention>))? draftMentions;
   final List<AgentMention> Function()? readDraftMentions;
+  final AgentBlockReference? Function(String id)? readBlock;
 
   /// 包住输入卡片的系统拖放区（外部文件、历史缩略图拖进来 = 附图）。
   /// [onHover] 由转接层在拖入 / 离开时调用，界面据此显示「松开以附加」。

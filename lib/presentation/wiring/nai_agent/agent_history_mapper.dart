@@ -161,7 +161,7 @@ AgentHistoryEntry? _indexEntry(
     _ => AgentHistoryKind.card,
   };
   final userText = kind == AgentHistoryKind.user
-      ? stripAgentAttachmentManifest(text)
+      ? visibleAgentUserText(text)
       : '';
   if (kind == AgentHistoryKind.user &&
       userText.isEmpty &&

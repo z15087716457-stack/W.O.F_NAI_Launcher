@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:nai_launcher/core/nai_agent/agent_block_text.dart';
 import 'package:nai_launcher/core/nai_agent/pi_host_client.dart';
 import 'package:nai_launcher/core/nai_agent/vision_access.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/core/nai_agent/mcp_config.dart';
+import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_controller.dart';
 
@@ -677,6 +679,56 @@ createInterface({input:process.stdin}).on('line', line=>{
         firstWorkspace,
       );
       expect(calls, 1);
+    },
+  );
+
+  test(
+    'draft reopen and send preserve distinct same-name block snapshots',
+    () async {
+      final c = controller();
+      await c.initialize();
+      await c.sendText('start a chat');
+      final first = PromptBlock.create(
+        id: 'block-first',
+        title: '雨夜',
+        content: 'street, rain',
+        negativeContent: 'sunshine',
+        atoms: ['street', 'rain'],
+        generationSettings: const PromptBlockGenerationSettings(steps: 28),
+      );
+      final second = PromptBlock.create(
+        id: 'block-second',
+        title: '雨夜',
+        content: 'forest, storm',
+      );
+      final firstMarker = AgentBlockText.nextMarker('', {});
+      final secondMarker = AgentBlockText.nextMarker(firstMarker, {});
+      final prompt = AgentBlockText('比较 $firstMarker 和 $secondMarker', {
+        firstMarker: AgentBlockReference(first, 'version-one'),
+        secondMarker: AgentBlockReference(second, 'version-two'),
+      }).toPrompt();
+      await c.updateComposerDraft(prompt);
+      await c.close();
+
+      final reopened = controller();
+      await reopened.initialize();
+      expect(reopened.selected!.composer.text, prompt);
+      await reopened.send();
+      expect(reopened.selected!.error, isNull);
+      final sent = requests.last['messages'] as List;
+      final parts = sent.last['content'] as List;
+      final content = parts.single['text'] as String;
+      expect(content, prompt);
+      expect(AgentBlockText.visibleText(content), '比较 @雨夜 和 @雨夜');
+      final references = AgentBlockText.fromPrompt(
+        content,
+      ).blocks.values.toList();
+      expect(references.map((reference) => reference.block), [first, second]);
+      expect(references.map((reference) => reference.version), [
+        'version-one',
+        'version-two',
+      ]);
+      expect(reopened.selected!.composer.text, isEmpty);
     },
   );
 

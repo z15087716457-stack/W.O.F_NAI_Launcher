@@ -503,8 +503,9 @@ void main() {
     expect(data.quota.batteryApplies, isTrue);
     expect(data.quota.showsBattery, isTrue);
     expect(data.image.count, 3);
-    expect(data.image.repeat, 7);
-    expect(data.generate.total, 21);
+    // A saved repeat value from an older version must not start extra rounds.
+    expect(data.image.repeat, 1);
+    expect(data.generate.total, 3);
     expect(data.generate.cost, 12);
     expect(data.characters!.max, 32);
     expect(data.characters!.freeform, isTrue);

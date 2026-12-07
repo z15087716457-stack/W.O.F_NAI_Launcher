@@ -3,6 +3,7 @@ import 'dart:ui' show Offset;
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/nai_agent/agent_block_text.dart';
 import '../../../core/nai_agent/attachment_manifest.dart';
 import '../../providers/nai_agent/nai_agent_workspace_controller.dart';
 import '../../ui/agent/agent_contract.dart';
@@ -1108,9 +1109,12 @@ class AgentThreadMapper {
             ? null
             : entryIds[userTimestampKey];
         final attachmentPaths = _attachmentPaths(message);
+        final blockPrompt = stripAgentAttachmentManifest(agentMessageText(message));
+        final visible = AgentBlockText.visibleText(blockPrompt);
         var attachmentIndex = 0;
         user = AgentUserMessage(
-          text: stripAgentAttachmentManifest(agentMessageText(message)),
+          text: visible,
+          blockPrompt: visible == blockPrompt ? null : blockPrompt,
           at: message['timestamp'] is num
               ? DateTime.fromMillisecondsSinceEpoch(
                   (message['timestamp'] as num).toInt(),

@@ -450,7 +450,13 @@ Widget agentCardScene(ReadmeData d, String name) => Builder(
     run: (action) async {
       await action();
     },
-    rename: ({required title, required value, required save}) {},
+    rename:
+        ({
+          required title,
+          required value,
+          required save,
+          editBlocks = false,
+        }) {},
     zoom: (image, {group}) {},
     insert: (text, {replace = false}) {},
     toast: (_) {},

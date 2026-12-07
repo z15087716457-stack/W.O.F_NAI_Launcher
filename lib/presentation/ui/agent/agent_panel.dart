@@ -8,6 +8,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_dialog.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
+import 'agent_block_editing_controller.dart';
 import 'agent_composer.dart';
 import 'agent_contract.dart';
 import 'agent_glyphs.dart';
@@ -388,11 +389,13 @@ class _AgentPanelState extends State<AgentPanel> {
     required String title,
     required String value,
     required Future<bool> Function(String value) save,
+    bool editBlocks = false,
   }) {
     _openDialog(
       (_) => _NameDialog(
         title: title,
         value: value,
+        editBlocks: editBlocks,
         onCancel: () => setState(() => _dialog = null),
         onSave: (v) async {
           setState(() => _dialog = null);
@@ -706,21 +709,31 @@ class _NameDialog extends StatefulWidget {
     required this.value,
     required this.onCancel,
     required this.onSave,
+    required this.editBlocks,
   });
   final String title, value;
   final VoidCallback onCancel;
   final ValueChanged<String> onSave;
+  final bool editBlocks;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  late final _text = TextEditingController(text: widget.value)
-    ..selection = TextSelection(
+  late final _text = _createController();
+  late final _multi = _text.text.contains('\n') || _text.text.length > 60;
+
+  TextEditingController _createController() {
+    final controller = widget.editBlocks
+        ? AgentBlockEditingController(widget.value)
+        : TextEditingController(text: widget.value);
+    controller.selection = TextSelection(
       baseOffset: 0,
-      extentOffset: widget.value.length,
+      extentOffset: controller.text.length,
     );
+    return controller;
+  }
 
   @override
   void dispose() {
@@ -729,7 +742,10 @@ class _NameDialogState extends State<_NameDialog> {
   }
 
   void _save() {
-    final v = _text.text.trim();
+    final v = switch (_text) {
+      final AgentBlockEditingController text => text.toPrompt(trim: true),
+      _ => _text.text.trim(),
+    };
     if (v.isNotEmpty) widget.onSave(v);
   }
 
@@ -737,7 +753,6 @@ class _NameDialogState extends State<_NameDialog> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
-    final multi = widget.value.contains('\n') || widget.value.length > 60;
     return Container(
       key: const Key('agent-name-dialog'),
       constraints: const BoxConstraints(maxWidth: 380),
@@ -769,9 +784,9 @@ class _NameDialogState extends State<_NameDialog> {
                   key: const Key('agent-name-input'),
                   controller: _text,
                   autofocus: true,
-                  minLines: multi ? 3 : 1,
-                  maxLines: multi ? 8 : 1,
-                  onSubmitted: multi ? null : (_) => _save(),
+                  minLines: _multi ? 3 : 1,
+                  maxLines: _multi ? 8 : 1,
+                  onSubmitted: _multi ? null : (_) => _save(),
                   style: UiText.sans(13, color: c.ink, height: 1.5),
                   cursorColor: c.accent,
                   decoration: agentBareInput(

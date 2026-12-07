@@ -6,12 +6,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/core/nai_agent/agent_block_text.dart';
+import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_fixture.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_glyphs.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_thread.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_block_pill.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_fixture_image.dart';
+import 'package:nai_launcher/presentation/widgets/prompt/blocks/prompt_block_drag_data.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import 'agent_test_harness.dart';
@@ -284,7 +288,19 @@ void main() {
     });
 
     testWidgets('积木分类有搜索框：筛选后回车插入', (tester) async {
-      final rec = await pumpAgent(tester, scene: AgentScene.welcome);
+      final block = PromptBlock.create(
+        id: 'b-water',
+        title: '水彩晕染',
+        content: 'watercolor wash',
+      );
+      final rec = await pumpAgent(
+        tester,
+        scene: AgentScene.welcome,
+        slots: AgentSlots(
+          readBlock: (id) =>
+              id == block.id ? AgentBlockReference(block, 'water-v1') : null,
+        ),
+      );
       await tester.enterText(find.byKey(const Key('agent-input')), '用 @');
       await tester.pump();
       expect(find.byKey(const Key('agent-block-search')), findsNothing);
@@ -308,8 +324,173 @@ void main() {
       expect(find.byKey(const Key('agent-mention-b-water')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
-      expect(rec.last('composer'), '用 @水彩晕染 ');
+      final prompt = rec.last('composer')! as String;
+      expect(AgentBlockText.visibleText(prompt), '用 @水彩晕染');
+      final reference = AgentBlockText.fromPrompt(prompt).blocks.values.single;
+      expect(reference.block.id, 'b-water');
+      expect(reference.block.content, 'watercolor wash');
+      expect(reference.version, 'water-v1');
+      expect(find.widgetWithText(UiBlockPill, '水彩晕染'), findsOneWidget);
       expect(find.byKey(const Key('agent-mention-panel')), findsNothing);
+    });
+
+    testWidgets('drag a block between text at the mouse caret and delete it', (
+      tester,
+    ) async {
+      final block = PromptBlock.create(
+        id: 'dragged',
+        title: '雨夜',
+        content: 'rainy night',
+        negativeContent: 'sunshine',
+        color: '#FF607D8B',
+        appearance: 'stripes',
+        iconName: 'star',
+      );
+      final source = find.byKey(const Key('test-block-source'));
+      final rec = await pumpAgent(
+        tester,
+        scene: AgentScene.welcome,
+        slots: AgentSlots(
+          readBlock: (id) =>
+              id == block.id ? AgentBlockReference(block, 'drag-v1') : null,
+          headerMark: const Draggable<Object>(
+            data: PromptBlockDragData(blockId: 'dragged'),
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: SizedBox.shrink(),
+            child: SizedBox(
+              key: Key('test-block-source'),
+              width: 20,
+              height: 20,
+              child: ColoredBox(color: Colors.blue),
+            ),
+          ),
+        ),
+      );
+      final input = find.byKey(const Key('agent-input'));
+      await tester.enterText(input, 'A B');
+      await tester.pump();
+      final field = tester.state<EditableTextState>(
+        find.descendant(of: input, matching: find.byType(EditableText)),
+      );
+      final editable = field.renderEditable;
+      final point = editable.localToGlobal(
+        editable.getLocalRectForCaret(const TextPosition(offset: 1)).center,
+      );
+      final drag = await tester.startGesture(
+        tester.getCenter(source),
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveBy(const Offset(4, 20));
+      await tester.pump();
+      await drag.moveTo(point);
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+      final prompt = rec.last('composer')! as String;
+      expect(AgentBlockText.visibleText(prompt), 'A@雨夜 B');
+      expect(
+        AgentBlockText.fromPrompt(prompt).blocks.values.single.block,
+        block,
+      );
+      final pill = tester.widget<UiBlockPill>(
+        find.widgetWithText(UiBlockPill, '雨夜'),
+      );
+      expect(pill.look, BlockAppearance.stripes);
+      expect(pill.icon, 'star');
+      expect(pill.paired, isTrue);
+      final clipboard = tester.binding.defaultBinaryMessenger;
+      String? copied;
+      clipboard.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => clipboard.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final controller = field.widget.controller;
+      controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 4,
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(copied, 'A@雨夜 B');
+      controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(rec.last('composer'), 'A B');
+      expect(find.byType(UiBlockPill), findsNothing);
+    });
+
+    testWidgets('queue and history editors retain the selected block', (
+      tester,
+    ) async {
+      final base = AgentFixture.view(AgentScene.compose);
+      final marker = AgentBlockText.nextMarker('', {});
+      final prompt = AgentBlockText('检查 $marker', {
+        marker: AgentBlockReference(
+          PromptBlock.create(title: '雨夜', content: 'rainy night'),
+          'first',
+        ),
+      }).toPrompt();
+      final body = AgentBlockText.visibleText(prompt);
+      final rec = await pumpAgent(
+        tester,
+        locale: 'en',
+        data: _copy(
+          base,
+          composer: AgentComposerData(
+            text: '',
+            queue: [
+              AgentQueued(
+                id: 'block-queue',
+                text: prompt,
+                kind: AgentQueueKind.queued,
+              ),
+            ],
+          ),
+          thread: [
+            AgentTurn(
+              id: 'block-turn',
+              user: AgentUserMessage(
+                entryId: 'block-entry',
+                text: body,
+                blockPrompt: prompt,
+                at: base.now,
+              ),
+            ),
+          ],
+        ),
+      );
+      final queue = find.byKey(const Key('agent-queue-block-queue'));
+      await tester.tap(
+        find.descendant(of: queue, matching: find.byTooltip('Edit')),
+      );
+      await tester.pump();
+      expect(find.widgetWithText(UiBlockPill, '雨夜'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('agent-name-save')));
+      await tester.pumpAndSettle();
+      expect(rec.last('editQueued'), ('block-queue', prompt));
+      final line = find.byKey(const Key('agent-user-block-entry'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(line));
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('agent-edit-block-entry')));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('agent-edit-text-block-entry')),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(UiBlockPill, '雨夜'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('agent-edit-send-block-entry')));
+      await tester.pump();
+      final (_, sent, _) =
+          rec.last('resendFrom')! as (String, String, List<String>);
+      expect(sent, prompt);
     });
 
     testWidgets('附件悬停信息卡：不贴整段元数据，可移入、卡内滚动', (tester) async {
@@ -1247,13 +1428,14 @@ AgentViewData _copy(
   int? anlas,
   List<AgentChatInfo>? chats,
   List<AgentTurn>? thread,
+  AgentComposerData? composer,
 }) => AgentViewData(
   now: b.now,
   workspace: b.workspace,
   chat: b.chat,
   workspaces: b.workspaces,
   chats: chats ?? b.chats,
-  composer: b.composer,
+  composer: composer ?? b.composer,
   thread: thread ?? b.thread,
   shelf: b.shelf,
   memory: b.memory,

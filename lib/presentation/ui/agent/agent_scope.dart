@@ -33,6 +33,7 @@ class AgentScope extends InheritedModel<String> {
     required String title,
     required String value,
     required Future<bool> Function(String value) save,
+    bool editBlocks,
   })
   rename;
 
@@ -99,6 +100,7 @@ class AgentScope extends InheritedModel<String> {
         ca.canAttachCanvas != cb.canAttachCanvas ||
         ca.enterSends != cb.enterSends ||
         ca.suggestion != cb.suggestion ||
+        (slots.readBlock == null) != (old.slots.readBlock == null) ||
         a.thinking.selected != b.thinking.selected ||
         a.thinking.followsModel != b.thinking.followsModel ||
         (slots.draftMentions != null) != (old.slots.draftMentions != null) ||

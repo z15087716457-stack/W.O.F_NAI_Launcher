@@ -14,6 +14,7 @@ import '../kit/ui_preview_image.dart';
 import '../kit/ui_text.dart';
 import 'agent_activity.dart';
 import 'agent_answered_questions.dart';
+import 'agent_block_editing_controller.dart';
 import 'agent_cards.dart';
 import 'agent_contract.dart';
 import 'agent_prompt_set_card.dart';
@@ -763,7 +764,7 @@ class _UserLineState extends State<_UserLine> {
   var _hover = false;
   var _editing = false;
   var _sending = false;
-  TextEditingController? _text;
+  AgentBlockEditingController? _text;
   final _focus = FocusNode();
   var _keep = <String>[];
 
@@ -780,7 +781,7 @@ class _UserLineState extends State<_UserLine> {
   void _startEdit() {
     final m = widget.message;
     _text?.dispose();
-    _text = TextEditingController(text: m.text);
+    _text = AgentBlockEditingController(m.blockPrompt ?? m.text);
     _keep = [for (final i in m.images) i.id];
     setState(() => _editing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -802,7 +803,7 @@ class _UserLineState extends State<_UserLine> {
     await s.run(() async {
       ok = await s.actions.onResendFrom(
         widget.message.entryId!,
-        _text!.text.trim(),
+        _text!.toPrompt(trim: true),
         List.of(_keep),
       );
       return ok;

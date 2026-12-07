@@ -1993,7 +1993,9 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         if (!resending &&
             runtime.chat.title == initialChatName &&
             original.text.trim().isNotEmpty) {
-          final title = original.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+          final title = visibleAgentUserText(
+            original.text,
+          ).trim().replaceAll(RegExp(r'\s+'), ' ');
           runtime.chat = await store.updateChat(
             runtime.workspace.id,
             runtime.chat.id,

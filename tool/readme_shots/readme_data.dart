@@ -5,6 +5,7 @@ import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/model_providers/model_providers_contract.dart';
 import 'package:nai_launcher/presentation/ui/online/codex_contract.dart';
@@ -224,7 +225,11 @@ class ReadmeData {
     );
     return base.copyWith(
       models: const [GenModel(id: 'nai-diffusion-5', name: 'V5 Full')],
-      quota: const GenQuota(opusPercent: 147, anlas: 2218),
+      quota: const GenQuota(
+        anlas: 2218,
+        battery: UiBattery(regular: 147),
+        batteryApplies: true,
+      ),
       layout: GenLayout(
         leftOpen: !collapsed,
         leftWidth: compact ? 352 : 420,

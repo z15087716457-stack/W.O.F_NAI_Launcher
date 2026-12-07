@@ -2241,9 +2241,9 @@ class AgentWorkspaceStore {
                       part['text'] as String,
                 ].join('\n')
               : '';
-          // 发送时自动附上的附件清单不是用户写的话，不参与搜索。
+          // 搜索只匹配界面可见的消息。
           final text = message['role'] == 'user'
-              ? stripAgentAttachmentManifest(raw)
+              ? visibleAgentUserText(raw)
               : raw;
           final match = pattern.firstMatch(text);
           if (match == null) continue;

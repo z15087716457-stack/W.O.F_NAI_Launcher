@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_fixture.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_popovers.dart';
 
@@ -157,7 +158,16 @@ void main() {
           .widget<AgentMentionPanel>(find.byType(AgentMentionPanel))
           .onPick;
       controller.selection = const TextSelection.collapsed(offset: 5);
-      expect(() => pick('@角色 1 ', null), returnsNormally);
+      expect(
+        () => pick(
+          const AgentMention(
+            id: 'character',
+            kind: AgentMentionKind.character,
+            label: '角色 1',
+          ),
+        ),
+        returnsNormally,
+      );
       await t.pump();
       expect(controller.text, 'hello @');
       expect(t.takeException(), isNull);

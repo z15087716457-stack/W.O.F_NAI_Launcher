@@ -4,14 +4,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/nai_agent/agent_block_text.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/common/continuous_text_selection.dart';
+import '../../widgets/prompt/blocks/prompt_block_drag_data.dart';
+import '../blocks/blocks_page.dart' show BlocksCardDrag;
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart' show UiSpinner;
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
 import '../kit/ui_tip.dart';
+import 'agent_block_editing_controller.dart';
 import 'agent_contract.dart';
 import 'agent_glyphs.dart';
 import 'agent_parts.dart';
@@ -38,11 +42,12 @@ class AgentComposerState extends State<AgentComposer> {
   static final _atMentionPattern = RegExp(r'(?:^|\s)@([^\s@]*)$');
   static final _slashCommandPattern = RegExp(r'(?:^|\n)/([^\s/]*)$');
 
-  final _text = TextEditingController();
+  final _text = AgentBlockEditingController();
   final _isEmpty = ValueNotifier<bool>(true);
   final _isBlank = ValueNotifier<bool>(true);
   final _focus = FocusNode(debugLabel: 'agent-composer');
   final _panelKey = GlobalKey();
+  final _inputAreaKey = GlobalKey();
 
   /// 积木分类下面板顶部的搜索框；与 `@查询` 同时生效。
   final _blockSearch = TextEditingController();
@@ -71,12 +76,7 @@ class AgentComposerState extends State<AgentComposer> {
     final external = AgentScope.composerOf(context).data.composer.text;
     if (external != _sent) {
       _sent = external;
-      if (external != _text.text) {
-        _text.value = TextEditingValue(
-          text: external,
-          selection: TextSelection.collapsed(offset: external.length),
-        );
-      }
+      _text.loadPrompt(external);
     }
   }
 
@@ -93,7 +93,8 @@ class AgentComposerState extends State<AgentComposer> {
 
   // ───────── 文字 ─────────
 
-  void _changed(String value) {
+  void _changed() {
+    final value = _text.toPrompt();
     _sent = value;
     AgentScope.composerOf(context).actions.onComposerChanged(value);
   }
@@ -149,7 +150,7 @@ class AgentComposerState extends State<AgentComposer> {
       selection: TextSelection.collapsed(offset: start),
     );
     _focus.requestFocus();
-    _changed(next);
+    _changed();
     return true;
   }
 
@@ -276,7 +277,123 @@ class AgentComposerState extends State<AgentComposer> {
       selection: TextSelection.collapsed(offset: caret),
     );
     _focus.requestFocus();
-    _changed(next);
+    _changed();
+  }
+
+  void _pickMention(AgentMention mention) {
+    final readBlock = AgentScope.composerOf(context).slots.readBlock;
+    if (mention.kind == AgentMentionKind.block && readBlock != null) {
+      _detect();
+      final trigger = _trigger;
+      if (trigger == null) return;
+      final block = readBlock(mention.id.replaceFirst('block/', ''));
+      if (block == null) {
+        AgentScope.of(context).toast(context.l10n.promptBlockPill_missing);
+        return;
+      }
+      _insertBlocks(
+        TextRange(start: trigger.start, end: _text.selection.baseOffset),
+        [block],
+      );
+      return;
+    }
+    _pick(
+      '@${mention.label} ',
+      mention.kind == AgentMentionKind.image ? mention.id : null,
+    );
+  }
+
+  void _insertBlocks(TextRange range, List<AgentBlockReference> blocks) {
+    _text.insertBlocks(range, blocks);
+    _focus.requestFocus();
+    _changed();
+  }
+
+  List<String> _dropBlockIds(Object data) => switch (data) {
+    PromptBlockDragData(:final blockId, temp: null, translation: null)
+        when blockId.isNotEmpty =>
+      [blockId],
+    BlocksCardDrag(:final ids) => ids,
+    _ => const [],
+  };
+
+  EditableTextState? _editorState() {
+    EditableTextState? editor;
+    void visit(Element node) {
+      if (node case StatefulElement(state: final EditableTextState state)) {
+        editor = state;
+      } else if (editor == null) {
+        node.visitChildren(visit);
+      }
+    }
+
+    final root = _inputAreaKey.currentContext;
+    if (root is Element) root.visitChildren(visit);
+    return editor;
+  }
+
+  int _dropOffset(Offset globalPosition) {
+    final field = _editorState()?.renderEditable;
+    if (field == null ||
+        field.globalToLocal(globalPosition).dy > field.size.height) {
+      return _text.text.length;
+    }
+    return field
+        .getPositionForPoint(globalPosition)
+        .offset
+        .clamp(0, _text.text.length);
+  }
+
+  Widget _blockDropZone(
+    AgentBlockReference? Function(String id)? readBlock,
+    Widget child,
+  ) {
+    if (readBlock == null) return child;
+    return DragTarget<Object>(
+      onWillAcceptWithDetails: (details) =>
+          _dropBlockIds(details.data).isNotEmpty,
+      onAcceptWithDetails: (details) {
+        final blocks = _dropBlockIds(details.data).map(readBlock).toList();
+        if (blocks.contains(null)) {
+          AgentScope.of(context).toast(context.l10n.promptBlockPill_missing);
+          return;
+        }
+        final offset = _dropOffset(details.offset);
+        _insertBlocks(
+          TextRange.collapsed(offset),
+          blocks.cast<AgentBlockReference>(),
+        );
+      },
+      builder: (context, candidates, _) => Stack(
+        children: [
+          child,
+          if (candidates.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: context.ui.accent),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _copySelection(CopySelectionTextIntent intent) {
+    final editor = _editorState();
+    if (editor != null) {
+      unawaited(
+        _text.copySelection(
+          editor,
+          cut: intent.collapseSelection,
+          cause: intent.cause,
+        ),
+      );
+    }
   }
 
   void _pick(String insertText, String? imageId) {
@@ -290,7 +407,7 @@ class AgentComposerState extends State<AgentComposer> {
       text: next,
       selection: TextSelection.collapsed(offset: t.start + insertText.length),
     );
-    _changed(next);
+    _changed();
     if (imageId != null) {
       final s = AgentScope.composerOf(context);
       unawaited(s.run(() => s.actions.onAttachImage(imageId)));
@@ -310,7 +427,7 @@ class AgentComposerState extends State<AgentComposer> {
           text: next,
           selection: TextSelection.collapsed(offset: t.start),
         );
-        _changed(next);
+        _changed();
       }
       unawaited(s.run(() => s.actions.onSelectSlashCommand!(cmd)));
       return;
@@ -334,10 +451,7 @@ class AgentComposerState extends State<AgentComposer> {
       if (_index < list.length) _command(list[_index]);
     } else {
       final list = _mentions();
-      if (_index < list.length) {
-        final m = list[_index];
-        _pick('@${m.label} ', m.kind == AgentMentionKind.image ? m.id : null);
-      }
+      if (_index < list.length) _pickMention(list[_index]);
     }
   }
 
@@ -435,7 +549,7 @@ class AgentComposerState extends State<AgentComposer> {
               index: _index,
               category: _category,
               onCategory: _setCategory,
-              onPick: _pick,
+              onPick: _pickMention,
               onCommand: _command,
               search: _category == AgentMentionKind.block
                   ? _blockSearchBox(context)
@@ -446,165 +560,177 @@ class AgentComposerState extends State<AgentComposer> {
             ),
           if (d.notices.isNotEmpty) _Notices(lines: d.notices),
           for (final q in comp.queue) _QueueLine(item: q),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: focused ? c.accent : c.strong),
-              boxShadow: focused
-                  ? [
-                      BoxShadow(
-                        color: c.accent.withValues(alpha: .12),
-                        spreadRadius: 3,
+          _blockDropZone(
+            s.slots.readBlock,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: focused ? c.accent : c.strong),
+                boxShadow: focused
+                    ? [
+                        BoxShadow(
+                          color: c.accent.withValues(alpha: .12),
+                          spreadRadius: 3,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (comp.attachments.isNotEmpty || comp.importing > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final a in comp.attachments)
+                            _AttachmentChip(attachment: a),
+                          if (comp.importing > 0)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                const AgentStepDot(kind: AgentDotKind.running),
+                                Text(
+                                  l.ag_importing(comp.importing),
+                                  style: UiText.sans(11.5, color: c.muted),
+                                ),
+                              ],
+                            ),
+                        ],
                       ),
-                    ]
-                  : null,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (comp.attachments.isNotEmpty || comp.importing > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        for (final a in comp.attachments)
-                          _AttachmentChip(attachment: a),
-                        if (comp.importing > 0)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
-                            children: [
-                              const AgentStepDot(kind: AgentDotKind.running),
-                              Text(
-                                l.ag_importing(comp.importing),
-                                style: UiText.sans(11.5, color: c.muted),
-                              ),
-                            ],
-                          ),
-                      ],
                     ),
-                  ),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _isEmpty,
-                  builder: (context, _, _) {
-                    final suggestion = _suggestion;
-                    return Shortcuts(
-                      shortcuts: const {
-                        PrimaryActivator(LogicalKeyboardKey.keyV):
-                            _PasteIntent(),
-                        SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-                            _PasteIntent(),
-                      },
-                      child: Actions(
-                        actions: {
-                          _PasteIntent: CallbackAction<_PasteIntent>(
-                            onInvoke: (_) {
-                              unawaited(_paste());
-                              return null;
-                            },
-                          ),
-                          PasteTextIntent: CallbackAction<PasteTextIntent>(
-                            onInvoke: (_) {
-                              unawaited(_paste());
-                              return null;
-                            },
-                          ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _isEmpty,
+                    builder: (context, _, _) {
+                      final suggestion = _suggestion;
+                      return Shortcuts(
+                        shortcuts: const {
+                          PrimaryActivator(LogicalKeyboardKey.keyV):
+                              _PasteIntent(),
+                          SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+                              _PasteIntent(),
                         },
-                        child: Focus(
-                          onKeyEvent: _key,
-                          onFocusChange: (_) => setState(() {}),
-                          child: ContinuousTextSelection(
-                            child: TextField(
-                              key: const Key('agent-input'),
-                              controller: _text,
-                              focusNode: _focus,
-                              minLines: 1,
-                              maxLines: 8,
-                              onChanged: _changed,
-                              style: UiText.sans(
-                                13.5,
-                                color: c.ink,
-                                height: 1.6,
-                              ),
-                              cursorColor: c.accent,
-                              cursorWidth: 1.5,
-                              contextMenuBuilder: (context, editable) =>
-                                  AdaptiveTextSelectionToolbar.buttonItems(
-                                    anchors: editable.contextMenuAnchors,
-                                    buttonItems: [
-                                      for (final item
-                                          in editable.contextMenuButtonItems)
-                                        if (item.type ==
-                                            ContextMenuButtonType.paste)
-                                          ContextMenuButtonItem(
-                                            type: ContextMenuButtonType.paste,
-                                            onPressed: () {
-                                              ContextMenuController.removeAny();
-                                              unawaited(_paste());
-                                            },
-                                          )
-                                        else
-                                          item,
-                                    ],
-                                  ),
-                              decoration:
-                                  agentBareInput(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      12,
-                                      10,
-                                      12,
-                                      4,
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      minHeight: 44,
-                                    ),
-                                    hint: suggestion ?? l.ag_placeholder,
-                                    hintMaxLines: suggestion == null ? 1 : 8,
-                                    hintStyle: UiText.sans(
-                                      13.5,
-                                      color: c.faint,
-                                      height: 1.6,
-                                    ),
-                                  ).copyWith(
-                                    suffixIcon: suggestion == null
-                                        ? null
-                                        : const Padding(
-                                            padding: EdgeInsets.only(
-                                              left: 8,
-                                              right: 12,
+                        child: Actions(
+                          actions: {
+                            _PasteIntent: CallbackAction<_PasteIntent>(
+                              onInvoke: (_) {
+                                unawaited(_paste());
+                                return null;
+                              },
+                            ),
+                            PasteTextIntent: CallbackAction<PasteTextIntent>(
+                              onInvoke: (_) {
+                                unawaited(_paste());
+                                return null;
+                              },
+                            ),
+                            CopySelectionTextIntent:
+                                CallbackAction<CopySelectionTextIntent>(
+                                  onInvoke: _copySelection,
+                                ),
+                          },
+                          child: Focus(
+                            onKeyEvent: _key,
+                            onFocusChange: (_) => setState(() {}),
+                            child: ContinuousTextSelection(
+                              key: _inputAreaKey,
+                              child: TextField(
+                                key: const Key('agent-input'),
+                                controller: _text,
+                                focusNode: _focus,
+                                minLines: 1,
+                                maxLines: 8,
+                                onChanged: (_) => _changed(),
+                                style: UiText.sans(
+                                  13.5,
+                                  color: c.ink,
+                                  height: 1.6,
+                                ),
+                                cursorColor: c.accent,
+                                cursorWidth: 1.5,
+                                contextMenuBuilder: (context, editable) =>
+                                    AdaptiveTextSelectionToolbar.buttonItems(
+                                      anchors: editable.contextMenuAnchors,
+                                      buttonItems: [
+                                        for (final item
+                                            in editable.contextMenuButtonItems)
+                                          if (item.type ==
+                                              ContextMenuButtonType.paste)
+                                            ContextMenuButtonItem(
+                                              type: ContextMenuButtonType.paste,
+                                              onPressed: () {
+                                                ContextMenuController.removeAny();
+                                                unawaited(_paste());
+                                              },
+                                            )
+                                          else
+                                            _text.selectionMenuItem(
+                                              item,
+                                              editable,
                                             ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [AgentKey('Tab')],
+                                      ],
+                                    ),
+                                decoration:
+                                    agentBareInput(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        10,
+                                        12,
+                                        4,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minHeight: 44,
+                                      ),
+                                      hint: suggestion ?? l.ag_placeholder,
+                                      hintMaxLines: suggestion == null ? 1 : 8,
+                                      hintStyle: UiText.sans(
+                                        13.5,
+                                        color: c.faint,
+                                        height: 1.6,
+                                      ),
+                                    ).copyWith(
+                                      suffixIcon: suggestion == null
+                                          ? null
+                                          : const Padding(
+                                              padding: EdgeInsets.only(
+                                                left: 8,
+                                                right: 12,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [AgentKey('Tab')],
+                                              ),
                                             ),
+                                      suffixIconConstraints:
+                                          const BoxConstraints(
+                                            minWidth: 0,
+                                            minHeight: 0,
                                           ),
-                                    suffixIconConstraints: const BoxConstraints(
-                                      minWidth: 0,
-                                      minHeight: 0,
                                     ),
-                                  ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-                if (comp.blocked == AgentSendBlock.noModel)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-                    child: Text(
-                      l.ag_noModel,
-                      style: UiText.sans(11.5, color: c.warn),
-                    ),
+                      );
+                    },
                   ),
-                _bar(context),
-              ],
+                  if (comp.blocked == AgentSendBlock.noModel)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+                      child: Text(
+                        l.ag_noModel,
+                        style: UiText.sans(11.5, color: c.warn),
+                      ),
+                    ),
+                  _bar(context),
+                ],
+              ),
             ),
           ),
         ],
@@ -1140,7 +1266,7 @@ class _QueueLine extends StatelessWidget {
           }, style: UiText.sans(12, color: recovered ? c.warn : c.faint)),
           Expanded(
             child: Text(
-              item.text.replaceAll('\n', ' '),
+              AgentBlockText.visibleText(item.text).replaceAll('\n', ' '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: UiText.sans(12, color: c.ink),
@@ -1169,6 +1295,7 @@ class _QueueLine extends StatelessWidget {
               onPressed: () => s.rename(
                 title: l.ag_queueEdit,
                 value: item.text,
+                editBlocks: true,
                 save: (v) => s.actions.onEditQueued(item.id, v),
               ),
             ),

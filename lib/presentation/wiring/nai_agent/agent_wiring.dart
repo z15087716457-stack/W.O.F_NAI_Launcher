@@ -10,9 +10,11 @@ import 'package:path/path.dart' as p;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/nai_agent/attachment_image.dart';
+import '../../../core/nai_agent/agent_block_text.dart';
 import '../../../core/nai_agent/agent_tool.dart';
+import '../../../core/nai_agent/attachment_image.dart';
 import '../../../core/nai_agent/attachment_manifest.dart';
+import '../../../core/nai_agent/block_tools.dart';
 
 import '../../../data/services/nai_agent/agent_workspace_store.dart' as store;
 import '../../../core/utils/file_explorer_utils.dart';
@@ -1468,6 +1470,15 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         actions: actions,
         slots: AgentSlots(
           headerMark: const AgentStatusMarkWiring(),
+          readBlock: (id) {
+            final block = ref
+                .read(promptBlockLibraryNotifierProvider)
+                .valueOrNull
+                ?.blockById(id);
+            return block == null
+                ? null
+                : AgentBlockReference(block, naiAgentBlockVersion(block));
+          },
           draftCard: hasDraft ? const _AgentDraftCardWiring() : null,
           draftMentions: hasDraft
               ? (builder) => Consumer(
