@@ -927,7 +927,7 @@ class NaiTextAgentTools {
         return naiAgentTextResult({
           'ok': true,
           'built_in': [
-            {'id': 'balanced', 'params': TextGenerationParams.balanced.toJson()},
+            {'id': 'default', 'params': TextGenerationParams.defaultPreset.toJson()},
             {'id': 'strict_gm', 'params': TextGenerationParams.strictGm.toJson()},
             {'id': 'creative', 'params': TextGenerationParams.creative.toJson()},
           ],
@@ -959,11 +959,10 @@ class NaiTextAgentTools {
         final base =
             existing?.params ??
             state.activeStory?.params ??
-            TextGenerationParams.balanced;
+            TextGenerationParams.defaultPreset;
         final nextParams = base.copyWith(
           temperature: (params['temperature'] as num?)?.toDouble(),
           topP: (params['top_p'] as num?)?.toDouble(),
-          repetitionPenalty: (params['repetition_penalty'] as num?)?.toDouble(),
           maxTokens: (params['max_tokens'] as num?)?.toInt(),
           stopSequences: params.containsKey('stop_sequences')
               ? List.unmodifiable(
@@ -973,9 +972,6 @@ class NaiTextAgentTools {
                 )
               : null,
           systemPrompt: params['system_prompt'] as String?,
-          systemPromptPrefix: params['system_prompt_prefix'] as String?,
-          builtinPromptMode: params['builtin_prompt_mode'] as String?,
-          postHistoryInstruction: params['post_history_instruction'] as String?,
           reasoningEffort: params['reasoning_effort'] as String?,
           sendThirdPartySampling: params['send_third_party_sampling'] as bool?,
         );
@@ -1001,8 +997,8 @@ class NaiTextAgentTools {
         final id = (params['id'] as String? ?? '').trim();
         final story = _requireStory(null);
         TextGenerationParams? target;
-        if (id == 'balanced') {
-          target = TextGenerationParams.balanced;
+        if (id == 'default' || id == 'balanced') {
+          target = TextGenerationParams.defaultPreset;
         } else if (id == 'strict_gm') {
           target = TextGenerationParams.strictGm;
         } else if (id == 'creative') {

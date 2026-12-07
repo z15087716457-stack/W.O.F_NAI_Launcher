@@ -7,13 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/nai_agent/panel_layout.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../screens/generation/widgets/resize_handle.dart';
+import '../../widgets/common/drag_preview_divider.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import 'text_agent_wiring.dart';
 
-/// 文本工坊专用的最右侧可拖拽 Text Agent 抽屉宿主：
-/// - 展开时接管右上角窗口标题栏按钮预留（通过 [WindowChromeScope] 把左侧主区置为 `enabled: false`、保持 `draggable`）
-/// - 宽度限制在 `340–640px`（默认 `420px`），拖拽结束后持久化至 `text-agent-data/settings.json`
-/// - 收起时不挂载 `TextAgentWiring`，避免未开启时拉起子进程
+/// 文本工坊专用的最右侧可拖拽 Text Agent 抽屉宿主（对齐生图页 `NaiAgentGenerationHost`）：
+/// - 接入 `textAgentWindowControllerProvider`，展开时优先通过原生窗口通道自动向右扩容、关闭时恢复；
+/// - 始终保持 `widget.child` 位于稳定父节点，避免切换时卸载重建 `TextStudioView` 及打断小水滴点击动画；
+/// - 展开与收起均带平滑揭示动画（280ms / 220ms）；
+/// - 宽度限制在 `340–640px`（默认 `420px`），拖拽结束后持久化至 `text-agent-data/settings.json`；
+/// - 未展开前不挂载 `TextAgentWiring`，避免未开启时拉起子进程。
 class TextAgentDockHost extends ConsumerStatefulWidget {
   const TextAgentDockHost({super.key, required this.child});
 
@@ -27,8 +30,24 @@ class TextAgentDockHost extends ConsumerStatefulWidget {
   ConsumerState<TextAgentDockHost> createState() => _TextAgentDockHostState();
 }
 
-class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost> {
+class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _revealController;
+  AnimationController get _reveal => _revealController ??= AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    reverseDuration: const Duration(milliseconds: 220),
+  );
+
+  bool _expanded = false;
+  bool _opened = false;
+  bool _wasNative = false;
+  bool _waitingNativeSurface = false;
+  double _closedWidth = 0;
+  ({double viewport, double width})? _openDock;
+  ({double target, double shrink, double width})? _closingDock;
   double? _dragWidth;
+  final _preview = DragPreviewController();
 
   double _resolveWidth(double available, double preferred) {
     final maxAllowed = math.min(
@@ -56,86 +75,242 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final expanded = ref.watch(textAgentDockExpandedProvider);
-    if (!expanded) {
-      return widget.child;
-    }
+  void dispose() {
+    _preview.dispose();
+    _revealController?.dispose();
+    super.dispose();
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final window = ref.watch(textAgentWindowControllerProvider);
+    final persistedExpanded = ref.watch(textAgentDockExpandedProvider);
+    final expanded = window.presentationExpanded ?? persistedExpanded;
     final storedWidth = ref
         .watch(textAgentUiPreferencesProvider)
         .settings
         .panelWidth;
-    final parentChromeActive = WindowChromeScope.activeOf(context);
-    final parentChromeDrag = WindowChromeScope.dragOf(context);
-    final parentChromeHeight = WindowChromeScope.heightOf(context);
+    final chrome = context
+        .dependOnInheritedWidgetOfExactType<WindowChromeScope>();
+    final viewport = MediaQuery.sizeOf(context).width;
+    final reduced = MediaQuery.disableAnimationsOf(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final effectiveWidth = _resolveWidth(
-          constraints.maxWidth,
-          _dragWidth ?? storedWidth,
+    if (_wasNative &&
+        !window.nativeReveal &&
+        _waitingNativeSurface &&
+        expanded &&
+        !reduced) {
+      _reveal.forward(from: 0);
+    }
+
+    if (expanded != _expanded) {
+      _expanded = expanded;
+      _opened |= expanded;
+      final open = _openDock;
+      _openDock = null;
+      final shrink = window.closingShrink;
+      _closingDock = !expanded && open != null && shrink != null
+          ? (target: open.viewport - shrink, shrink: shrink, width: open.width)
+          : null;
+      if (_closingDock != null) {
+        _reveal.value = 1;
+      } else if (reduced || window.nativeReveal) {
+        _reveal.value = expanded ? 1 : 0;
+      } else if (expanded) {
+        _reveal.forward();
+      } else {
+        _reveal.reverse();
+      }
+    } else if (reduced && _reveal.isAnimating) {
+      _reveal.value = expanded ? 1 : 0;
+    }
+
+    _wasNative = window.nativeReveal;
+    double? closingFraction;
+    if (_closingDock case final closing?) {
+      if (viewport <= closing.target + 1) {
+        _closingDock = null;
+        _reveal.value = 0;
+      } else if (window.closingShrink == null) {
+        _closingDock = null;
+        if (reduced) {
+          _reveal.value = 0;
+        } else {
+          _reveal.reverse();
+        }
+      } else {
+        closingFraction = ((viewport - closing.target) / closing.shrink).clamp(
+          0.0,
+          1.0,
         );
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: parentChromeActive
-                  ? WindowChromeScope(
-                      enabled: false,
-                      draggable: parentChromeDrag,
-                      captionHeight: parentChromeHeight,
-                      child: widget.child,
-                    )
-                  : widget.child,
-            ),
-            ResizeHandle(
-              key: const Key('text-agent-resize'),
-              width: AgentPanelLayout.handle,
-              onDragStart: () => setState(() => _dragWidth = effectiveWidth),
-              onDrag: (delta) {
-                setState(() {
-                  _dragWidth = _resolveWidth(
-                    constraints.maxWidth,
-                    (_dragWidth ?? effectiveWidth) - delta,
-                  );
-                });
-              },
-              onDragEnd: () {
-                final committed = _dragWidth ?? effectiveWidth;
-                setState(() => _dragWidth = null);
-                _commitWidth(committed);
-              },
-              onDragCancel: () => setState(() => _dragWidth = null),
-            ),
-            SizedBox(
-              key: const Key('text-agent-dock'),
-              width: effectiveWidth,
-              child: ClipRect(
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
+      }
+    }
+    final closingWidth = _closingDock?.width;
+
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (!expanded && closingFraction == null && !_reveal.isAnimating) {
+            _closedWidth = constraints.maxWidth;
+          }
+          final effectiveWidth = _resolveWidth(
+            constraints.maxWidth,
+            _dragWidth ?? storedWidth,
+          );
+          final waitingForSurface =
+              _wasNative &&
+              expanded &&
+              window.openingGrowth > 0 &&
+              _closedWidth > 0 &&
+              constraints.maxWidth < _closedWidth + window.openingGrowth - 2;
+          _waitingNativeSurface = waitingForSurface;
+          if (expanded && !waitingForSurface) {
+            _openDock = (viewport: viewport, width: effectiveWidth);
+          }
+          final dockWidth = closingWidth ?? effectiveWidth;
+          final totalDockWidth = dockWidth + AgentPanelLayout.handle;
+
+          return AnimatedBuilder(
+            animation: _reveal,
+            // 始终保持 widget.child 处于同一父节点下，展开/收起不触发重挂载，
+            // 保证 TextStudioView 状态与小水滴 AgentToggleButton 动画完整流畅。
+            child: chrome == null
+                ? widget.child
+                : WindowChromeScope(
+                    enabled:
+                        chrome.enabled && !expanded && closingFraction == null,
+                    draggable: chrome.draggable,
+                    extraWidth: chrome.extraWidth,
+                    captionHeight: chrome.captionHeight,
+                    child: widget.child,
+                  ),
+            builder: (context, child) {
+              final fraction = waitingForSurface
+                  ? 0.0
+                  : closingFraction ??
+                        Curves.easeOutCubic.transform(_reveal.value);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: child!),
+                      SizedBox(
+                        key: const Key('text-agent-reveal'),
+                        width: totalDockWidth * fraction,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.centerLeft,
+                            minWidth: totalDockWidth,
+                            maxWidth: totalDockWidth,
+                            child: Offstage(
+                              offstage: fraction == 0,
+                              child: TickerMode(
+                                enabled: expanded,
+                                child: ExcludeFocus(
+                                  excluding: !expanded,
+                                  child: IgnorePointer(
+                                    ignoring: !expanded,
+                                    child: _opened
+                                        ? Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              ResizeHandle(
+                                                key: const Key(
+                                                  'text-agent-resize',
+                                                ),
+                                                width: AgentPanelLayout.handle,
+                                                onDragStart: () =>
+                                                    _preview.start(
+                                                      effectiveWidth,
+                                                      constraints.maxWidth -
+                                                          effectiveWidth -
+                                                          AgentPanelLayout
+                                                                  .handle /
+                                                              2,
+                                                    ),
+                                                onDrag: (dx) => _preview.move(
+                                                  -dx,
+                                                  resolve: (v) => _resolveWidth(
+                                                    constraints.maxWidth,
+                                                    v,
+                                                  ),
+                                                  position: (v) =>
+                                                      constraints.maxWidth -
+                                                      v -
+                                                      AgentPanelLayout.handle /
+                                                          2,
+                                                ),
+                                                onDragCancel: _preview.cancel,
+                                                onDragEnd: () {
+                                                  final preferred = _preview
+                                                      .finish();
+                                                  if (preferred == null) return;
+                                                  setState(
+                                                    () =>
+                                                        _dragWidth = preferred,
+                                                  );
+                                                  _commitWidth(preferred);
+                                                },
+                                              ),
+                                              SizedBox(
+                                                key: const Key(
+                                                  'text-agent-dock',
+                                                ),
+                                                width: dockWidth,
+                                                child: ClipRect(
+                                                  child: DecoratedBox(
+                                                    position: DecorationPosition
+                                                        .foreground,
+                                                    decoration: BoxDecoration(
+                                                      border: Border(
+                                                        left: BorderSide(
+                                                          color: Theme.of(
+                                                            context,
+                                                          ).colorScheme.outlineVariant,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    child: RepaintBoundary(
+                                                      child: TextAgentWiring(
+                                                        onClose: () => unawaited(
+                                                          ref
+                                                              .read(
+                                                                textAgentWindowControllerProvider,
+                                                              )
+                                                              .close(),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  child: RepaintBoundary(
-                    child: TextAgentWiring(
-                      onClose: () =>
-                          ref
-                                  .read(textAgentDockExpandedProvider.notifier)
-                                  .state =
-                              false,
-                    ),
+                  DragPreviewDivider(
+                    key: const Key('text-agent-resize-preview'),
+                    controller: _preview,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

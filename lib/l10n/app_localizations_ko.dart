@@ -20840,9 +20840,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_exportLorebook => '.lorebook 내보내기';
 
   @override
-  String get textStudio_presetBalanced => '균형 서사';
-
-  @override
   String get textStudio_presetStrictGm => '엄격한 GM';
 
   @override
@@ -20856,9 +20853,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_maxTokens => '최대 출력 토큰';
-
-  @override
-  String get textStudio_repetitionPenalty => '반복 페널티';
 
   @override
   String get textStudio_advancedParams => '고급 설정(중단어 / System)';
@@ -21050,10 +21044,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_presetAdventureBadge => '모험 추천';
 
   @override
-  String get textStudio_presetBalancedDesc =>
-      '장편 연재와 몰입형 텍스트 모험에 적합하며 자연스러운 문체와 높은 묘사 밀도를 제공합니다.';
-
-  @override
   String get textStudio_presetStrictGmTitle => '엄격한 GM (TRPG)';
 
   @override
@@ -21120,7 +21110,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_thinkingStatus => '생각 중…';
 
   @override
-  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
+  String get textStudio_reasoningEffortTitle => '추론 강도';
 
   @override
   String get textStudio_reasoningAuto => 'Auto';
@@ -21135,32 +21125,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_thirdPartySamplingHint =>
       '최신 프론티어 모델은 Temperature / Top P / Stop을 잠그는 경우가 많아 기본으로 꺼집니다. 지원되는 엔드포인트에서만 켜세요.';
-
-  @override
-  String get textStudio_systemPromptPrefix => '내장 시스템 프롬프트 전치 지시';
-
-  @override
-  String get textStudio_systemPromptPrefixHint =>
-      '내장 서사 시스템 프롬프트 앞에 삽입됩니다 (언어 고정, 문체 규칙 등)…';
-
-  @override
-  String get textStudio_builtinPromptMode => '내장 시스템 프롬프트';
-
-  @override
-  String get textStudio_builtinPromptKeep => '유지 후 추가';
-
-  @override
-  String get textStudio_builtinPromptReplace => '완전 교체';
-
-  @override
-  String get textStudio_postHistoryLabel => '대화 후미 지시문';
-
-  @override
-  String get textStudio_postHistoryHint =>
-      '요청 맨 끝에 추가되어 채팅 모델이 해설 없이 바로 본문을 이어 쓰도록 유도합니다…';
-
-  @override
-  String get textStudio_fillAntiAssistantTemplate => '템플릿 채우기';
 
   @override
   String get textStudio_agentToggleTooltip => '텍스트 Agent (세계관·시나리오 어시스턴트)';
@@ -21224,4 +21188,17 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_agentGreetHint =>
       '로어북·시나리오 설계·설정 관리를 담당하며, 본문 집필은 텍스트 모델에 맡깁니다.';
+
+  @override
+  String get textStudio_presetDefault => '기본값';
+
+  @override
+  String get textStudio_presetDefaultDesc =>
+      '샘플링 재정의 없이 모델 제공자의 기본 설정으로 생성합니다.';
+
+  @override
+  String get textStudio_presetDefaultStats => '기본 설정';
+
+  @override
+  String get textStudio_suggestionsEmpty => '새 빠른 제안을 생성하지 못했습니다. 다시 시도해 주세요.';
 }

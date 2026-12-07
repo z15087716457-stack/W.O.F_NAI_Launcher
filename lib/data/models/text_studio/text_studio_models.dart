@@ -286,16 +286,12 @@ class TextAdventureSuggestion {
 @immutable
 class TextGenerationParams {
   const TextGenerationParams({
-    this.presetId = 'balanced',
+    this.presetId = 'default',
     this.temperature = 0.85,
     this.topP = 0.92,
     this.maxTokens = 350,
-    this.repetitionPenalty = 1.06,
-    this.stopSequences = const ['***', '---'],
+    this.stopSequences = const [],
     this.systemPrompt = '',
-    this.systemPromptPrefix = '',
-    this.builtinPromptMode = 'keep',
-    this.postHistoryInstruction = '',
     this.reasoningEffort = 'auto',
     this.sendThirdPartySampling = false,
     this.sendTemperature = true,
@@ -307,20 +303,10 @@ class TextGenerationParams {
   final double temperature;
   final double topP;
   final int maxTokens;
-  final double repetitionPenalty;
   final List<String> stopSequences;
   final String systemPrompt;
 
-  /// 内置系统提示词之前插入的自定义前置指令（优先级最高）。
-  final String systemPromptPrefix;
-
-  /// 内置系统提示词策略：`'keep'`（保留内置）或 `'replace'`（完全由自定义接管）。
-  final String builtinPromptMode;
-
-  /// 注入在剧情尾部、回复之前的引导指令（专治第三方模型“客服腔”）。
-  final String postHistoryInstruction;
-
-  /// 第三方推理模型思考强度：`'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high'`。
+  /// 模型思考开关或推理强度：`'auto' | 'off' | 'on' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'`。
   final String reasoningEffort;
 
   /// 第三方模型默认关闭采样参数下发，防止 GPT-5 / o3 / Claude Thinking 等前沿模型报 HTTP 400。
@@ -331,20 +317,24 @@ class TextGenerationParams {
   final bool sendTopP;
   final bool sendStopSequences;
 
-  static const balanced = TextGenerationParams(
-    presetId: 'balanced',
+  /// 是否为开箱默认预设（省略 temperature / top_p 覆写，走服务端默认采样）。
+  bool get isDefaultPreset => presetId == 'default';
+
+  static const defaultPreset = TextGenerationParams(
+    presetId: 'default',
     temperature: 0.85,
     topP: 0.92,
     maxTokens: 350,
-    repetitionPenalty: 1.06,
   );
+
+  /// 历史别名，等价于 [defaultPreset]。
+  static const balanced = defaultPreset;
 
   static const strictGm = TextGenerationParams(
     presetId: 'strict_gm',
     temperature: 0.65,
     topP: 0.86,
     maxTokens: 280,
-    repetitionPenalty: 1.10,
   );
 
   static const creative = TextGenerationParams(
@@ -352,7 +342,6 @@ class TextGenerationParams {
     temperature: 1.05,
     topP: 0.96,
     maxTokens: 420,
-    repetitionPenalty: 1.04,
   );
 
   TextGenerationParams copyWith({
@@ -360,12 +349,8 @@ class TextGenerationParams {
     double? temperature,
     double? topP,
     int? maxTokens,
-    double? repetitionPenalty,
     List<String>? stopSequences,
     String? systemPrompt,
-    String? systemPromptPrefix,
-    String? builtinPromptMode,
-    String? postHistoryInstruction,
     String? reasoningEffort,
     bool? sendThirdPartySampling,
     bool? sendTemperature,
@@ -376,13 +361,8 @@ class TextGenerationParams {
     temperature: temperature ?? this.temperature,
     topP: topP ?? this.topP,
     maxTokens: maxTokens ?? this.maxTokens,
-    repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
     stopSequences: stopSequences ?? this.stopSequences,
     systemPrompt: systemPrompt ?? this.systemPrompt,
-    systemPromptPrefix: systemPromptPrefix ?? this.systemPromptPrefix,
-    builtinPromptMode: builtinPromptMode ?? this.builtinPromptMode,
-    postHistoryInstruction:
-        postHistoryInstruction ?? this.postHistoryInstruction,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     sendThirdPartySampling:
         sendThirdPartySampling ?? this.sendThirdPartySampling,
@@ -396,13 +376,8 @@ class TextGenerationParams {
     'temperature': temperature,
     'topP': topP,
     'maxTokens': maxTokens,
-    'repetitionPenalty': repetitionPenalty,
-    'stopSequences': stopSequences,
-    'systemPrompt': systemPrompt,
-    if (systemPromptPrefix.isNotEmpty) 'systemPromptPrefix': systemPromptPrefix,
-    if (builtinPromptMode != 'keep') 'builtinPromptMode': builtinPromptMode,
-    if (postHistoryInstruction.isNotEmpty)
-      'postHistoryInstruction': postHistoryInstruction,
+    if (stopSequences.isNotEmpty) 'stopSequences': stopSequences,
+    if (systemPrompt.isNotEmpty) 'systemPrompt': systemPrompt,
     if (reasoningEffort != 'auto') 'reasoningEffort': reasoningEffort,
     if (sendThirdPartySampling) 'sendThirdPartySampling': true,
     if (!sendTemperature) 'sendTemperature': false,
@@ -410,32 +385,39 @@ class TextGenerationParams {
     if (!sendStopSequences) 'sendStopSequences': false,
   };
 
-  factory TextGenerationParams.fromJson(Map<String, dynamic> json) =>
-      TextGenerationParams(
-        presetId: (json['presetId'] as String?) ?? 'balanced',
-        temperature: (json['temperature'] as num?)?.toDouble() ?? 0.85,
-        topP: (json['topP'] as num?)?.toDouble() ?? 0.92,
-        maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 350,
-        repetitionPenalty:
-            (json['repetitionPenalty'] as num?)?.toDouble() ?? 1.06,
-        stopSequences: List.unmodifiable(
-          ((json['stopSequences'] as List?) ?? const ['***', '---']).map(
-            (e) => e.toString(),
-          ),
-        ),
-        systemPrompt: (json['systemPrompt'] as String?) ?? '',
-        systemPromptPrefix: (json['systemPromptPrefix'] as String?) ?? '',
-        builtinPromptMode: (json['builtinPromptMode'] as String?) == 'replace'
-            ? 'replace'
-            : 'keep',
-        postHistoryInstruction:
-            (json['postHistoryInstruction'] as String?) ?? '',
-        reasoningEffort: (json['reasoningEffort'] as String?) ?? 'auto',
-        sendThirdPartySampling: json['sendThirdPartySampling'] == true,
-        sendTemperature: json['sendTemperature'] != false,
-        sendTopP: json['sendTopP'] != false,
-        sendStopSequences: json['sendStopSequences'] != false,
-      );
+  factory TextGenerationParams.fromJson(Map<String, dynamic> json) {
+    final rawPresetId = (json['presetId'] as String?) ?? 'default';
+    final normalizedPresetId =
+        rawPresetId == 'balanced' ? 'default' : rawPresetId;
+    final rawSystem = ((json['systemPrompt'] as String?) ?? '').trim();
+    final legacyPrefix = ((json['systemPromptPrefix'] as String?) ?? '').trim();
+    final mergedSystem = rawSystem.isNotEmpty
+        ? (legacyPrefix.isNotEmpty && !rawSystem.contains(legacyPrefix)
+              ? '$legacyPrefix\n\n$rawSystem'
+              : rawSystem)
+        : legacyPrefix;
+    final rawStops = json['stopSequences'];
+    final parsedStops = rawStops is List
+        ? List<String>.unmodifiable(
+            rawStops
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty),
+          )
+        : const <String>[];
+    return TextGenerationParams(
+      presetId: normalizedPresetId,
+      temperature: (json['temperature'] as num?)?.toDouble() ?? 0.85,
+      topP: (json['topP'] as num?)?.toDouble() ?? 0.92,
+      maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 350,
+      stopSequences: parsedStops,
+      systemPrompt: mergedSystem,
+      reasoningEffort: (json['reasoningEffort'] as String?) ?? 'auto',
+      sendThirdPartySampling: json['sendThirdPartySampling'] == true,
+      sendTemperature: json['sendTemperature'] != false,
+      sendTopP: json['sendTopP'] != false,
+      sendStopSequences: json['sendStopSequences'] != false,
+    );
+  }
 }
 
 /// 世界书词条（支持按关键词自动触发注入上下文；`storyId == null` 表示全局跨故事复用）。
@@ -532,7 +514,7 @@ class TextStory {
     this.adventureNotes = const TextAdventureNotes(),
     this.blocks = const [],
     this.suggestions = const [],
-    this.params = TextGenerationParams.balanced,
+    this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -663,7 +645,7 @@ class TextStory {
     ),
     params: json['params'] is Map<String, dynamic>
         ? TextGenerationParams.fromJson(json['params'] as Map<String, dynamic>)
-        : TextGenerationParams.balanced,
+        : TextGenerationParams.defaultPreset,
     createdAt:
         DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
         DateTime.now(),
@@ -745,6 +727,14 @@ class TextModelOption {
     this.providerMark,
     this.contextLimit = 28672,
     this.rolloverLimit = 8192,
+    this.maxOutputTokensLimit,
+    this.configuredMaxOutputTokens,
+    this.catalogMaxOutputTokens,
+    this.reasoningProtocol = 'standard',
+    this.reasoningFormat,
+    this.vendor,
+    this.budgetMin,
+    this.budgetMax,
   });
 
   final String modelId;
@@ -761,26 +751,57 @@ class TextModelOption {
   final int contextLimit;
   final int rolloverLimit;
 
+  /// 官方 NAI 模型的单次输出滑块上限（按模型滚动窗口预留安全边际，如 Xialong 6144 / GLM-4.6 4096）。
+  final int? maxOutputTokensLimit;
+
+  /// 第三方模型在「设置 → 模型与服务商」里显式填写的最大输出 token 数（为空时走上游默认）。
+  final int? configuredMaxOutputTokens;
+
+  /// 第三方模型目录登记的最大输出 token 数（用于 Anthropic 协议必填 `max_tokens` 兜底）。
+  final int? catalogMaxOutputTokens;
+
+  /// 第三方模型思考协议：`'standard'` 或 `'adaptive'`（如 Claude 4.6+ 自适应思考）。
+  final String reasoningProtocol;
+
+  /// 第三方模型思考格式标识（如 `'anthropicBudget'`、`'geminiBudget'`、`'qwenToggle'`）。
+  final String? reasoningFormat;
+
+  /// 第三方服务商预设标识（如 `'deepseek'`、`'qwen'`）。
+  final String? vendor;
+
+  /// 旧版预算型思考模型的最小/最大思考预算（仅 `anthropicBudget` / `geminiBudget` 使用）。
+  final int? budgetMin;
+  final int? budgetMax;
+
   String get selectionKey =>
       isOfficialNai ? 'nai::$modelId' : 'ext::${providerId ?? ''}::$modelId';
+
+  /// 官方 NAI 模型滑块与请求上限；默认按安全值 4096 处理。
+  int get effectiveMaxOutputTokensLimit => maxOutputTokensLimit ?? 4096;
 
   static final _reasoningModelPattern = RegExp(
     r'(^|[/:\-_])(o1|o3|o4|gpt-5|claude-3[\.\-]7|claude-(?:sonnet|opus|haiku)?[\.\-]?[45]|gemini-2[\.\-]5|gemini-[34]|deepseek-r|reasoner|qwq|thinking|r1)',
     caseSensitive: false,
   );
 
-  /// 模型是否支持思考强度子菜单（官方 NAI 模型一律不支持）。
+  /// 模型是否支持思考开关或思考强度子菜单。
   bool get supportsReasoningEffort {
-    if (isOfficialNai) return false;
     if (availableReasoningEfforts.isNotEmpty) return true;
+    if (isOfficialNai) return false;
     return _reasoningModelPattern.hasMatch(modelId);
   }
 
-  /// 模型可用的思考强度档位（不含顶部的 `auto` 跟随上游项）。
+  /// 模型可用的思考选项（不含顶部的 `auto` 跟随上游项）。
   List<String> get effectiveReasoningEfforts {
     if (!supportsReasoningEffort) return const [];
     if (availableReasoningEfforts.isNotEmpty) return availableReasoningEfforts;
     return const ['off', 'low', 'medium', 'high'];
+  }
+
+  /// 校验指定思考档位是否适用于当前模型（含 `auto`）。
+  bool acceptsReasoningEffort(String effort) {
+    if (effort == 'auto') return true;
+    return effectiveReasoningEfforts.contains(effort);
   }
 }
 
@@ -1048,11 +1069,12 @@ class TextContextAssembly {
         .map((e) => '---\n${e.name}:\n${e.content.trim()}')
         .join('\n');
 
-    // 4. 格式化故事段落，倒数第 3 段位置插入 Author's Note，并做总预算裁剪
+    // 4. 格式化故事段落，倒数第 3 段位置插入 Author's Note，并做总预算裁剪（留足估算安全边际）
     final authorsNote = story.authorsNote.trim();
     final authorsNoteTok = estimateTextTokens(authorsNote);
+    final safetyReserve = contextBudget >= 8192 ? 1024 : 256;
     final remainingStoryBudget =
-        (contextBudget - memoryTok - loreTok - authorsNoteTok - 256)
+        (contextBudget - memoryTok - loreTok - authorsNoteTok - safetyReserve)
             .clamp(512, contextBudget);
 
     final formattedParagraphs = <String>[];
@@ -1091,55 +1113,29 @@ class TextContextAssembly {
 
     final storyBody = keptParagraphs.join('\n\n');
 
-    // 5. 组装 System 与 User 消息（支持前置自定义、保留/替换内置提示词、后置补充与尾部引导）
+    // 5. 组装 System 与 User 消息（仅保留用户显式填写的 System 提示、记忆与命中的世界书，不注入自编指令）
     final systemSections = <String>[];
-    final prefixPrompt = story.params.systemPromptPrefix.trim();
     final customSystem = story.params.systemPrompt.trim();
-    final replaceBuiltin = story.params.builtinPromptMode == 'replace';
-
-    if (prefixPrompt.isNotEmpty) {
-      systemSections.add(prefixPrompt);
-    }
-    if (!replaceBuiltin) {
-      if (story.mode == TextStoryMode.adventure) {
-        systemSections.add(
-          'You are the narrator and game master of an immersive second-person text adventure. '
-          'Continue the story directly in the same language and literary tone. '
-          'Describe the immediate consequences of the player\'s action or dialogue vividly, '
-          'never write actions or dialogue on behalf of the player, and never output a ">" action line.',
-        );
-      } else {
-        systemSections.add(
-          'You are a creative fiction co-writer. Continue the story seamlessly from the exact last sentence '
-          'in the same language, tense, and style without meta commentary or summaries.',
-        );
-      }
-    }
     if (customSystem.isNotEmpty) {
       systemSections.add(customSystem);
     }
-    final systemDirectivePreview = systemSections.join('\n\n');
+    final systemDirectivePreview = customSystem;
     if (memoryBlock.isNotEmpty) systemSections.add(memoryBlock);
     if (loreBlock.isNotEmpty) systemSections.add(loreBlock);
 
     final userPromptBuffer = StringBuffer(storyBody);
-    final postHistory = story.params.postHistoryInstruction.trim();
-    if (postHistory.isNotEmpty) {
+    final steer = steeringInstruction?.trim() ?? '';
+    if (steer.isNotEmpty) {
       if (userPromptBuffer.isNotEmpty) {
         userPromptBuffer.writeln();
         userPromptBuffer.writeln();
       }
-      userPromptBuffer.write(postHistory);
-    }
-    final steer = steeringInstruction?.trim() ?? '';
-    if (steer.isNotEmpty) {
-      userPromptBuffer.writeln();
-      userPromptBuffer.writeln();
       userPromptBuffer.write('[ Direction for next continuation: $steer ]');
     }
 
+    final systemText = systemSections.join('\n\n');
     final messages = <Map<String, String>>[
-      {'role': 'system', 'content': systemSections.join('\n\n')},
+      if (systemText.isNotEmpty) {'role': 'system', 'content': systemText},
       {
         'role': 'user',
         'content': userPromptBuffer.toString().trim().isEmpty

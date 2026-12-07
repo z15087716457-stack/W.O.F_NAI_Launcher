@@ -235,7 +235,7 @@ void main() {
 
     final submenu = find.byKey(const Key('text-studio-reasoning-submenu'));
     for (final label in const [
-      'Reasoning Effort',
+      '思考强度',
       'Auto',
       'Off',
       'On',
@@ -254,6 +254,141 @@ void main() {
     await tester.tap(find.descendant(of: submenu, matching: find.text('Max')));
     await tester.pumpAndSettle();
     expect(selectedEffort, 'max');
+  });
+
+  testWidgets('official NAI models show Auto/Off/On thinking submenu and hide repetition penalty', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    const xialong = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+      isOfficialNai: true,
+      availableReasoningEfforts: ['off', 'on'],
+      maxOutputTokensLimit: 6144,
+    );
+    String? selectedEffort;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: stories,
+              activeStory: stories.first,
+              lorebooks: const [],
+              availableModels: const [xialong],
+              activeModel: xialong,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+            ),
+            actions: noopActions(
+              onUpdateParams: (params) =>
+                  selectedEffort = params.reasoningEffort,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final capsule = find.byKey(const Key('text-studio-model-capsule'));
+    expect(
+      find.descendant(of: capsule, matching: find.text('Auto')),
+      findsOneWidget,
+    );
+    await tester.tap(capsule);
+    await tester.pumpAndSettle();
+
+    final submenu = find.byKey(const Key('text-studio-reasoning-submenu'));
+    for (final label in const ['思考强度', 'Auto', 'Off', 'On']) {
+      expect(
+        find.descendant(of: submenu, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.descendant(of: submenu, matching: find.text('On')));
+    await tester.pumpAndSettle();
+    expect(selectedEffort, 'on');
+
+    // 切到参数页签：无重复惩罚、有默认预设、官方模型有 Max Tokens、高级选项仅留 System 与停止序列
+    await tester.tap(find.text('参数'));
+    await tester.pumpAndSettle();
+    expect(find.text('默认'), findsWidgets);
+    expect(find.text('重复惩罚'), findsNothing);
+    expect(find.text('单次输出上限'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('text-studio-advanced-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('System 提示（可选）'), findsOneWidget);
+    expect(find.text('停止序列（逗号分隔）'), findsOneWidget);
+    expect(find.text('尾段防助手腔指令'), findsNothing);
+    expect(find.text('内置叙事提示词'), findsNothing);
+    expect(find.text('内置提示词前置指令'), findsNothing);
+  });
+
+  testWidgets('third-party model hides Max Tokens slider in params inspector', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    const externalModel = TextModelOption(
+      modelId: 'claude-opus-4-7',
+      displayName: 'Claude Opus 4.7',
+      badge: 'Anthropic',
+      subtitle: 'https://api.anthropic.com',
+      isOfficialNai: false,
+      protocol: 'anthropicMessages',
+      configuredMaxOutputTokens: 64000,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: stories,
+              activeStory: stories.first,
+              lorebooks: const [],
+              availableModels: const [externalModel],
+              activeModel: externalModel,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+            ),
+            actions: noopActions(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('参数'));
+    await tester.pumpAndSettle();
+    expect(find.text('单次输出上限'), findsNothing);
+    expect(find.text('重复惩罚'), findsNothing);
   });
 
   testWidgets('quick suggestions scroll independently and reset on refresh', (

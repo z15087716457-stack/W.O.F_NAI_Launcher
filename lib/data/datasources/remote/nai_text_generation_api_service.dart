@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -183,23 +184,56 @@ class NaiTextGenerationApiService {
     return headers;
   }
 
+  /// 仅用于显式标记为旧版 `anthropicBudget` / `geminiBudget` 协议的模型计算思考预算。
+  static int _computeLegacyThinkingBudget(
+    String effort,
+    TextModelOption model, {
+    int? anthropicMax,
+  }) {
+    final minimum = model.budgetMin ?? (anthropicMax != null ? 1024 : 128);
+    final catalogMaximum = model.budgetMax ?? 32768;
+    final maximum = anthropicMax != null
+        ? math.min(catalogMaximum, math.max(0, anthropicMax - 1))
+        : catalogMaximum;
+    final proposed = switch (effort) {
+      'minimal' => minimum,
+      'low' => 1024,
+      'medium' || 'on' => 8192,
+      'high' || 'xhigh' || 'max' => catalogMaximum,
+      _ => 8192,
+    };
+    if (maximum < minimum) return maximum;
+    return proposed.clamp(minimum, maximum);
+  }
+
   /// 构建对应协议的流式请求体（官方 NAI 与第三方模型严格分流，防前沿模型报 HTTP 400）。
   static Map<String, dynamic> buildRequestBody(TextGenerationRequest req) {
     final p = req.params;
+    final effort = p.reasoningEffort;
+
     if (req.model.isOfficialNai) {
+      final limit = req.model.effectiveMaxOutputTokensLimit;
+      final baseMax = p.maxTokens.clamp(80, limit);
+      bool? enableThinking;
+      if (effort == 'off' || effort == 'none') {
+        enableThinking = false;
+      } else if (effort != 'auto') {
+        enableThinking = true;
+      }
+      final effectiveMaxTokens = enableThinking == true
+          ? math.max(baseMax, (baseMax + 2048).clamp(2048, limit))
+          : baseMax;
       final body = <String, dynamic>{
         'model': req.model.modelId,
         'messages': req.assembly.messages,
         'stream': true,
-        'temperature': p.temperature,
-        'top_p': p.topP,
-        'max_tokens': p.maxTokens,
+        if (!p.isDefaultPreset) 'temperature': p.temperature,
+        if (!p.isDefaultPreset) 'top_p': p.topP,
+        'max_tokens': effectiveMaxTokens,
+        if (enableThinking != null) 'enable_thinking': enableThinking,
       };
       if (req.assembly.stopSequences.isNotEmpty) {
         body['stop'] = req.assembly.stopSequences;
-      }
-      if (p.repetitionPenalty > 1.0) {
-        body['repetition_penalty'] = p.repetitionPenalty;
       }
       return body;
     }
@@ -211,7 +245,8 @@ class NaiTextGenerationApiService {
     final nonSystemMsgs = req.assembly.messages
         .where((m) => m['role'] != 'system')
         .toList(growable: false);
-    final effort = p.reasoningEffort;
+    final configuredMax = req.model.configuredMaxOutputTokens;
+    final isOff = effort == 'off' || effort == 'none';
 
     switch (req.model.protocol) {
       case 'openaiResponses':
@@ -222,12 +257,12 @@ class NaiTextGenerationApiService {
               .map((m) => {'role': m['role'], 'content': m['content']})
               .toList(growable: false),
           'stream': true,
-          'max_output_tokens': p.maxTokens,
+          if (configuredMax != null) 'max_output_tokens': configuredMax,
         };
         if (effort != 'auto') {
           body['reasoning'] = {
             'effort': switch (effort) {
-              'off' || 'none' => 'minimal',
+              'off' || 'none' => 'none',
               'on' => 'medium',
               'max' => 'xhigh',
               _ => effort,
@@ -241,40 +276,39 @@ class NaiTextGenerationApiService {
         return body;
 
       case 'anthropicMessages':
-        final thinkingEnabled =
-            effort == 'on' ||
-            effort == 'minimal' ||
-            effort == 'low' ||
-            effort == 'medium' ||
-            effort == 'high' ||
-            effort == 'xhigh' ||
-            effort == 'max';
-        final budget = switch (effort) {
-          'minimal' => 1024,
-          'low' => 2048,
-          'medium' || 'on' => 4096,
-          'high' => 8192,
-          'xhigh' => 16384,
-          'max' => 24576,
-          _ => 0,
-        };
-        final effectiveMaxTokens = thinkingEnabled
-            ? (p.maxTokens + budget).clamp(budget + 256, 32768)
-            : p.maxTokens;
+        final anthropicMax =
+            configuredMax ?? req.model.catalogMaxOutputTokens ?? 64000;
+        final thinkingActive = effort != 'auto' && !isOff;
         final body = <String, dynamic>{
           'model': req.model.modelId,
           if (systemMsg.isNotEmpty) 'system': systemMsg,
           'messages': nonSystemMsgs,
           'stream': true,
-          'max_tokens': effectiveMaxTokens,
+          'max_tokens': anthropicMax,
         };
-        if (thinkingEnabled) {
-          body['thinking'] = {'type': 'enabled', 'budget_tokens': budget};
-        } else if (effort == 'off' || effort == 'none') {
+        if (isOff) {
           body['thinking'] = {'type': 'disabled'};
+        } else if (thinkingActive) {
+          if (req.model.reasoningFormat == 'anthropicBudget') {
+            body['thinking'] = {
+              'type': 'enabled',
+              'budget_tokens': _computeLegacyThinkingBudget(
+                effort,
+                req.model,
+                anthropicMax: anthropicMax,
+              ),
+            };
+          } else {
+            if (req.model.reasoningProtocol == 'adaptive') {
+              body['thinking'] = {'type': 'adaptive'};
+            }
+            body['output_config'] = {
+              'effort': effort == 'on' ? 'medium' : effort,
+            };
+          }
         }
         // Anthropic 开启思考时严格禁止传 temperature / top_p
-        if (p.sendThirdPartySampling && !thinkingEnabled) {
+        if (p.sendThirdPartySampling && !thinkingActive) {
           if (p.sendTemperature) {
             body['temperature'] = p.temperature.clamp(0.0, 1.0);
           } else if (p.sendTopP) {
@@ -288,7 +322,7 @@ class NaiTextGenerationApiService {
 
       case 'geminiGenerateContent':
         final genConfig = <String, dynamic>{
-          'maxOutputTokens': p.maxTokens,
+          if (configuredMax != null) 'maxOutputTokens': configuredMax,
         };
         if (p.sendThirdPartySampling) {
           if (p.sendTemperature) genConfig['temperature'] = p.temperature;
@@ -298,16 +332,20 @@ class NaiTextGenerationApiService {
           }
         }
         if (effort != 'auto') {
-          genConfig['thinkingConfig'] = switch (effort) {
-            'off' || 'none' => {'thinkingBudget': 0},
-            'minimal' => {'thinkingBudget': 512, 'includeThoughts': true},
-            'low' => {'thinkingBudget': 1024, 'includeThoughts': true},
-            'medium' || 'on' => {'thinkingBudget': 4096, 'includeThoughts': true},
-            'high' => {'thinkingBudget': 8192, 'includeThoughts': true},
-            'xhigh' => {'thinkingBudget': 16384, 'includeThoughts': true},
-            'max' => {'thinkingBudget': 24576, 'includeThoughts': true},
-            _ => <String, dynamic>{},
-          };
+          if (isOff) {
+            genConfig['thinkingConfig'] = {'thinkingBudget': 0};
+          } else if (req.model.reasoningFormat == 'geminiBudget') {
+            genConfig['thinkingConfig'] = {
+              'thinkingBudget': _computeLegacyThinkingBudget(effort, req.model),
+              'includeThoughts': true,
+            };
+          } else {
+            final level = (effort == 'on' ? 'medium' : effort).toUpperCase();
+            genConfig['thinkingConfig'] = {
+              'thinkingLevel': level,
+              'includeThoughts': true,
+            };
+          }
         }
         return {
           if (systemMsg.isNotEmpty)
@@ -326,24 +364,33 @@ class NaiTextGenerationApiService {
                 },
               )
               .toList(growable: false),
-          'generationConfig': genConfig,
+          if (genConfig.isNotEmpty) 'generationConfig': genConfig,
         };
 
       default:
-        // OpenAI Chat Completions / Ollama 兼容协议
+        // OpenAI Chat Completions / Ollama 兼容协议（对齐 model_request_options.dart）
         final body = <String, dynamic>{
           'model': req.model.modelId,
           'messages': req.assembly.messages,
           'stream': true,
-          'max_tokens': p.maxTokens,
+          if (configuredMax != null) 'max_tokens': configuredMax,
         };
         if (effort != 'auto') {
-          body['reasoning_effort'] = switch (effort) {
+          final mapped = switch (effort) {
             'off' => 'none',
             'on' => 'medium',
             'max' => 'high',
             _ => effort,
           };
+          if (req.model.vendor == 'deepseek') {
+            body['thinking'] = {'type': isOff ? 'disabled' : 'enabled'};
+            if (!isOff) body['reasoning_effort'] = mapped;
+          } else if (req.model.vendor == 'qwen' &&
+              req.model.reasoningFormat == 'qwenToggle') {
+            body['enable_thinking'] = !isOff;
+          } else {
+            body['reasoning_effort'] = mapped;
+          }
         }
         if (p.sendThirdPartySampling) {
           if (p.sendTemperature) body['temperature'] = p.temperature;
@@ -684,6 +731,7 @@ class NaiTextGenerationApiService {
     );
 
     if (!model.isOfficialNai) {
+      final configuredMax = model.configuredMaxOutputTokens;
       switch (model.protocol) {
         case 'openaiResponses':
           return {
@@ -693,7 +741,7 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_output_tokens': maxOutputTokens,
+            if (configuredMax != null) 'max_output_tokens': configuredMax,
           };
         case 'anthropicMessages':
           return {
@@ -703,7 +751,8 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens': maxOutputTokens,
+            'max_tokens':
+                configuredMax ?? model.catalogMaxOutputTokens ?? 4096,
           };
         case 'geminiGenerateContent':
           return {
@@ -720,7 +769,8 @@ class NaiTextGenerationApiService {
                 ],
               },
             ],
-            'generationConfig': {'maxOutputTokens': maxOutputTokens},
+            if (configuredMax != null)
+              'generationConfig': {'maxOutputTokens': configuredMax},
           };
         default:
           return {
@@ -730,18 +780,21 @@ class NaiTextGenerationApiService {
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens': maxOutputTokens,
+            if (configuredMax != null) 'max_tokens': configuredMax,
           };
       }
     }
 
+    // 官方 NAI `/oa/v1/chat/completions` 在 stream: false 时仅返 token_ids 且 text 为空，
+    // 必须走 stream: true + enable_thinking: false 才能稳定、快速（~2s）拿到正文 JSON。
     return {
       'model': model.modelId,
       'messages': [
         {'role': 'system', 'content': systemPrompt},
         {'role': 'user', 'content': userBuf.toString()},
       ],
-      'stream': false,
+      'stream': true,
+      'enable_thinking': false,
       'temperature': avoidTexts.isNotEmpty ? 0.92 : 0.78,
       'top_p': 0.9,
       'max_tokens': maxOutputTokens,
@@ -929,12 +982,57 @@ class NaiTextGenerationApiService {
       );
     }
 
-    final url = resolveEndpointUrl(model, stream: false);
+    final useStream = model.isOfficialNai;
+    final url = resolveEndpointUrl(model, stream: useStream);
     final body = buildSuggestionsRequestBody(
       model: model,
       story: story,
       avoidSuggestions: avoidSuggestions,
     );
+
+    if (useStream) {
+      final response = await _dio.post<ResponseBody>(
+        url,
+        data: body,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: _buildHeaders(model, normalized, stream: true),
+          receiveTimeout: const Duration(seconds: 35),
+        ),
+      );
+      final stream = response.data?.stream;
+      if (stream == null) return const [];
+      final splitter = ThinkTagStreamSplitter();
+      final contentBuf = StringBuffer();
+      var buffer = '';
+      await for (final Uint8List bytes in stream) {
+        buffer += utf8.decode(bytes, allowMalformed: true);
+        while (true) {
+          final nlIndex = buffer.indexOf('\n');
+          if (nlIndex < 0) break;
+          final line = buffer.substring(0, nlIndex);
+          buffer = buffer.substring(nlIndex + 1);
+          final ev = extractSseEvent(line, protocol: 'openaiChatCompletions');
+          if (ev.done) {
+            final tail = splitter.flush();
+            if (tail.content.isNotEmpty) contentBuf.write(tail.content);
+            return parseSuggestionsResponse(contentBuf.toString());
+          }
+          final split = splitter.push(ev.content);
+          if (split.content.isNotEmpty) contentBuf.write(split.content);
+        }
+      }
+      if (buffer.trim().isNotEmpty) {
+        final ev = extractSseEvent(buffer, protocol: 'openaiChatCompletions');
+        final split = splitter.push(ev.content);
+        if (split.content.isNotEmpty) contentBuf.write(split.content);
+      }
+      final tail = splitter.flush();
+      if (tail.content.isNotEmpty) contentBuf.write(tail.content);
+      return parseSuggestionsResponse(contentBuf.toString());
+    }
+
     final response = await _dio.post<dynamic>(
       url,
       data: body,
@@ -952,28 +1050,39 @@ class NaiTextGenerationApiService {
     if (data is! Map<String, dynamic>) return const [];
     final content = _extractNonStreamContent(
       data,
-      protocol: model.isOfficialNai ? 'openaiChatCompletions' : model.protocol,
+      protocol: model.protocol,
     );
     return parseSuggestionsResponse(content);
+  }
+
+  static String _stripThinkTags(String raw) {
+    if (!raw.contains('<think>')) return raw;
+    final splitter = ThinkTagStreamSplitter();
+    final a = splitter.push(raw);
+    final b = splitter.flush();
+    return '${a.content}${b.content}';
   }
 
   static String _extractNonStreamContent(
     Map<String, dynamic> data, {
     required String protocol,
   }) {
+    String raw = '';
     if (protocol == 'anthropicMessages') {
       final content = data['content'];
       if (content is List) {
-        return content
+        raw = content
             .whereType<Map<String, dynamic>>()
             .where((b) => b['type'] == 'text' && b['text'] is String)
             .map((b) => b['text'] as String)
             .join();
       }
-      return '';
+      return _stripThinkTags(raw);
     }
     if (protocol == 'openaiResponses') {
-      if (data['output_text'] is String) return data['output_text'] as String;
+      if (data['output_text'] is String) {
+        return _stripThinkTags(data['output_text'] as String);
+      }
       final output = data['output'];
       if (output is List) {
         final buf = StringBuffer();
@@ -987,9 +1096,9 @@ class NaiTextGenerationApiService {
             }
           }
         }
-        return buf.toString();
+        raw = buf.toString();
       }
-      return '';
+      return _stripThinkTags(raw);
     }
     if (protocol == 'geminiGenerateContent') {
       final candidates = data['candidates'];
@@ -998,7 +1107,7 @@ class NaiTextGenerationApiService {
         if (first is Map<String, dynamic>) {
           final parts = (first['content'] as Map<String, dynamic>?)?['parts'];
           if (parts is List) {
-            return parts
+            raw = parts
                 .whereType<Map<String, dynamic>>()
                 .where((p) => p['thought'] != true && p['text'] is String)
                 .map((p) => p['text'] as String)
@@ -1006,7 +1115,7 @@ class NaiTextGenerationApiService {
           }
         }
       }
-      return '';
+      return _stripThinkTags(raw);
     }
     final choices = data['choices'];
     if (choices is! List || choices.isEmpty) return '';
@@ -1014,10 +1123,11 @@ class NaiTextGenerationApiService {
     if (first is! Map<String, dynamic>) return '';
     final message = first['message'];
     if (message is Map<String, dynamic> && message['content'] is String) {
-      return message['content'] as String;
+      raw = message['content'] as String;
+    } else if (first['text'] is String) {
+      raw = first['text'] as String;
     }
-    if (first['text'] is String) return first['text'] as String;
-    return '';
+    return _stripThinkTags(raw);
   }
 }
 

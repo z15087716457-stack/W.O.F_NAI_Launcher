@@ -368,13 +368,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void selectModelForActiveStory(TextModelOption option) {
-    _updateActiveStory(
-      (s) => s.copyWith(
+    _updateActiveStory((s) {
+      final nextParams = option.acceptsReasoningEffort(s.params.reasoningEffort)
+          ? s.params
+          : s.params.copyWith(reasoningEffort: 'auto');
+      return s.copyWith(
         modelId: option.modelId,
         providerId: option.isOfficialNai ? null : option.providerId,
         clearProviderId: option.isOfficialNai,
-      ),
-    );
+        params: nextParams,
+      );
+    });
   }
 
   void updateMemory(String memory) =>
@@ -742,7 +746,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ),
         );
       } else {
-        state = state.copyWith(refreshingSuggestions: false);
+        state = state.copyWith(
+          refreshingSuggestions: false,
+          errorMessage: avoidCurrent
+              ? currentL10n.textStudio_suggestionsEmpty
+              : state.errorMessage,
+        );
       }
     } catch (e, s) {
       if (e is DioException && CancelToken.isCancel(e)) {
@@ -1128,8 +1137,10 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
       badge: 'Opus',
       subtitle: '355B MoE · 28k+8k',
       isOfficialNai: true,
+      availableReasoningEfforts: ['off', 'on'],
       contextLimit: 28672,
       rolloverLimit: 8192,
+      maxOutputTokensLimit: 6144,
     ),
     TextModelOption(
       modelId: TextModels.glm46,
@@ -1137,8 +1148,10 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
       badge: currentL10n.textStudio_modelAllTiers,
       subtitle: '355B MoE · 12k–28k',
       isOfficialNai: true,
+      availableReasoningEfforts: const ['off', 'on'],
       contextLimit: 28672,
       rolloverLimit: 8192,
+      maxOutputTokensLimit: 4096,
     ),
   ];
 
@@ -1186,6 +1199,13 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
         providerMark: providerMark,
         contextLimit: (model.contextWindow ?? 32768).clamp(4096, 131072),
         rolloverLimit: 0,
+        configuredMaxOutputTokens: model.maxOutputTokens,
+        catalogMaxOutputTokens: model.catalogEntry?.outputLimit,
+        reasoningProtocol: model.reasoningProtocol.name,
+        reasoningFormat: model.reasoningFormat,
+        vendor: provider.preset?.vendor.name,
+        budgetMin: model.catalogEntry?.budgetMin,
+        budgetMax: model.catalogEntry?.budgetMax,
       ),
     );
   }

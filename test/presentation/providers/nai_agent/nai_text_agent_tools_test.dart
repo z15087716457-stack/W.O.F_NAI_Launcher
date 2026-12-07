@@ -242,18 +242,16 @@ void main() {
       expect(controller.state.activeStory!.suggestions.single.label, '检查气闸');
     });
 
-    test('preset_manage creates custom preset with third-party prompt & reasoning fields and applies it', () async {
+    test('preset_manage creates custom preset with system prompt & reasoning fields and applies it', () async {
       final created = await tools.execute(
         'preset_manage',
         {
           'action': 'create',
-          'name': '第三方长文防助手腔',
+          'name': '第三方长文叙事',
           'description': '适用于 GPT-5 / Claude / Gemini 的纯叙事预设',
           'reasoning_effort': 'medium',
           'send_third_party_sampling': false,
-          'system_prompt_prefix': '始终使用细腻的中文小说笔触。',
-          'builtin_prompt_mode': 'keep',
-          'post_history_instruction': '直接续写正文，禁止客套。',
+          'system_prompt': '始终使用细腻的中文小说笔触。',
         },
         token,
       );
@@ -266,8 +264,7 @@ void main() {
       final activeParams = controller.state.activeStory!.params;
       expect(activeParams.reasoningEffort, 'medium');
       expect(activeParams.sendThirdPartySampling, isFalse);
-      expect(activeParams.systemPromptPrefix, '始终使用细腻的中文小说笔触。');
-      expect(activeParams.postHistoryInstruction, '直接续写正文，禁止客套。');
+      expect(activeParams.systemPrompt, '始终使用细腻的中文小说笔触。');
     });
   });
 }

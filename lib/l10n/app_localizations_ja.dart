@@ -20766,9 +20766,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_exportLorebook => '.lorebook 出力';
 
   @override
-  String get textStudio_presetBalanced => 'バランス';
-
-  @override
   String get textStudio_presetStrictGm => '厳格GM';
 
   @override
@@ -20782,9 +20779,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_maxTokens => '最大出力トークン';
-
-  @override
-  String get textStudio_repetitionPenalty => '繰り返しペナルティ';
 
   @override
   String get textStudio_advancedParams => '詳細設定（停止語・System）';
@@ -20976,10 +20970,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_presetAdventureBadge => '冒険向け';
 
   @override
-  String get textStudio_presetBalancedDesc =>
-      '長編連載や没入型アドベンチャー向け。自然な文体と適度な描写密度を両立します。';
-
-  @override
   String get textStudio_presetStrictGmTitle => '厳格 GM（TRPG）';
 
   @override
@@ -21046,7 +21036,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_thinkingStatus => '思考中…';
 
   @override
-  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
+  String get textStudio_reasoningEffortTitle => '推論強度';
 
   @override
   String get textStudio_reasoningAuto => 'Auto';
@@ -21061,32 +21051,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_thirdPartySamplingHint =>
       '最新モデルの多くは Temperature / Top P / Stop を固定しています。上流が対応している場合のみ有効にしてください。';
-
-  @override
-  String get textStudio_systemPromptPrefix => '組み込みシステムプロンプト前置指示';
-
-  @override
-  String get textStudio_systemPromptPrefixHint =>
-      '組み込みシステムプロンプトの前に挿入されます（言語固定、文体ルールなど）…';
-
-  @override
-  String get textStudio_builtinPromptMode => '組み込みシステムプロンプト';
-
-  @override
-  String get textStudio_builtinPromptKeep => '保持して追記';
-
-  @override
-  String get textStudio_builtinPromptReplace => '完全に置換';
-
-  @override
-  String get textStudio_postHistoryLabel => '履歴末尾ディレクティブ';
-
-  @override
-  String get textStudio_postHistoryHint =>
-      'リクエスト末尾に付与し、チャットモデルに解説なしの純粋な本文続きを促します…';
-
-  @override
-  String get textStudio_fillAntiAssistantTemplate => 'テンプレート挿入';
 
   @override
   String get textStudio_agentToggleTooltip => 'テキスト Agent（世界観・シナリオ設計）';
@@ -21149,4 +21113,16 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_agentGreetHint =>
       'ロアブック・シナリオ設計・設定管理を担当します。本文の執筆はテキストモデルに任せます。';
+
+  @override
+  String get textStudio_presetDefault => 'デフォルト';
+
+  @override
+  String get textStudio_presetDefaultDesc => 'サンプリング値を上書きせず、モデル提供元の既定設定で生成します。';
+
+  @override
+  String get textStudio_presetDefaultStats => '既定設定';
+
+  @override
+  String get textStudio_suggestionsEmpty => '新しいクイック提案を生成できませんでした。もう一度お試しください。';
 }

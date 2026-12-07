@@ -1987,8 +1987,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   final _locCtrl = TextEditingController();
   final _stopCtrl = TextEditingController();
   final _sysCtrl = TextEditingController();
-  final _sysPrefixCtrl = TextEditingController();
-  final _postHistoryCtrl = TextEditingController();
   String? _syncedStoryId;
 
   @override
@@ -2036,17 +2034,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       if (nextStory.params.systemPrompt != prevStory.params.systemPrompt) {
         _syncIfDifferent(_sysCtrl, nextStory.params.systemPrompt);
       }
-      if (nextStory.params.systemPromptPrefix !=
-          prevStory.params.systemPromptPrefix) {
-        _syncIfDifferent(_sysPrefixCtrl, nextStory.params.systemPromptPrefix);
-      }
-      if (nextStory.params.postHistoryInstruction !=
-          prevStory.params.postHistoryInstruction) {
-        _syncIfDifferent(
-          _postHistoryCtrl,
-          nextStory.params.postHistoryInstruction,
-        );
-      }
       final nextStops = nextStory.params.stopSequences.join(', ');
       final prevStops = prevStory.params.stopSequences.join(', ');
       if (nextStops != prevStops) {
@@ -2065,8 +2052,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     _locCtrl.text = s?.adventureNotes.location ?? '';
     _stopCtrl.text = s?.params.stopSequences.join(', ') ?? '';
     _sysCtrl.text = s?.params.systemPrompt ?? '';
-    _sysPrefixCtrl.text = s?.params.systemPromptPrefix ?? '';
-    _postHistoryCtrl.text = s?.params.postHistoryInstruction ?? '';
   }
 
   @override
@@ -2079,8 +2064,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     _locCtrl.dispose();
     _stopCtrl.dispose();
     _sysCtrl.dispose();
-    _sysPrefixCtrl.dispose();
-    _postHistoryCtrl.dispose();
     super.dispose();
   }
 
@@ -2562,7 +2545,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
                 ),
                 Text(
-                  'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}  ·  Rep ${current.repetitionPenalty.toStringAsFixed(2)}  ·  ${current.maxTokens} tok',
+                  widget.data.activeModel.isOfficialNai
+                      ? 'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}  ·  ${current.maxTokens} tok'
+                      : 'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}',
                   style: UiText.mono(11, color: c.muted),
                 ),
                 TextStudioInputField(
@@ -2691,7 +2676,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 _FullWidthPresetBar(
                   selected: p.presetId,
                   labels: {
-                    'balanced': l.textStudio_presetBalanced as String,
+                    'default': l.textStudio_presetDefault as String,
                     'creative': l.textStudio_presetCreative as String,
                     'strict_gm': l.textStudio_presetStrictGm as String,
                   },
@@ -2699,15 +2684,12 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                     final next = switch (id) {
                       'strict_gm' => TextGenerationParams.strictGm,
                       'creative' => TextGenerationParams.creative,
-                      _ => TextGenerationParams.balanced,
+                      _ => TextGenerationParams.defaultPreset,
                     };
                     widget.actions.onUpdateParams(
                       next.copyWith(
                         stopSequences: p.stopSequences,
                         systemPrompt: p.systemPrompt,
-                        systemPromptPrefix: p.systemPromptPrefix,
-                        builtinPromptMode: p.builtinPromptMode,
-                        postHistoryInstruction: p.postHistoryInstruction,
                         reasoningEffort: p.reasoningEffort,
                         sendThirdPartySampling: p.sendThirdPartySampling,
                         sendTemperature: p.sendTemperature,
@@ -2761,24 +2743,36 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 if (!isThirdParty || p.sendTemperature)
                   _ParamSlider(
                     label: l.textStudio_temperature as String,
-                    valueLabel: p.temperature.toStringAsFixed(2),
+                    valueLabel: !isThirdParty && p.isDefaultPreset
+                        ? l.textStudio_presetDefault as String
+                        : p.temperature.toStringAsFixed(2),
                     value: p.temperature,
                     min: 0.2,
                     max: 1.5,
                     step: 0.05,
-                    onChanged: (v) =>
-                        widget.actions.onUpdateParams(p.copyWith(temperature: v)),
+                    onChanged: (v) => widget.actions.onUpdateParams(
+                      p.copyWith(
+                        presetId: p.isDefaultPreset ? 'custom' : p.presetId,
+                        temperature: v,
+                      ),
+                    ),
                   ),
                 if (!isThirdParty || p.sendTopP)
                   _ParamSlider(
                     label: l.textStudio_topP as String,
-                    valueLabel: p.topP.toStringAsFixed(2),
+                    valueLabel: !isThirdParty && p.isDefaultPreset
+                        ? l.textStudio_presetDefault as String
+                        : p.topP.toStringAsFixed(2),
                     value: p.topP,
                     min: 0.5,
                     max: 1.0,
                     step: 0.01,
-                    onChanged: (v) =>
-                        widget.actions.onUpdateParams(p.copyWith(topP: v)),
+                    onChanged: (v) => widget.actions.onUpdateParams(
+                      p.copyWith(
+                        presetId: p.isDefaultPreset ? 'custom' : p.presetId,
+                        topP: v,
+                      ),
+                    ),
                   ),
               ] else if (customPresets.isNotEmpty) ...[
                 Wrap(
@@ -2794,28 +2788,28 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   ],
                 ),
               ],
-              _ParamSlider(
-                label: l.textStudio_maxTokens as String,
-                valueLabel: '${p.maxTokens} tok',
-                value: p.maxTokens.toDouble(),
-                min: 80,
-                max: 1600,
-                step: 20,
-                onChanged: (v) => widget.actions.onUpdateParams(
-                  p.copyWith(maxTokens: (v / 20).round() * 20),
-                ),
-              ),
               if (!isThirdParty)
-                _ParamSlider(
-                  label: l.textStudio_repetitionPenalty as String,
-                  valueLabel: p.repetitionPenalty.toStringAsFixed(2),
-                  value: p.repetitionPenalty,
-                  min: 1.0,
-                  max: 1.35,
-                  step: 0.01,
-                  onChanged: (v) => widget.actions.onUpdateParams(
-                    p.copyWith(repetitionPenalty: v),
-                  ),
+                Builder(
+                  builder: (_) {
+                    final maxLimit = model.effectiveMaxOutputTokensLimit;
+                    final clamped = p.maxTokens.clamp(80, maxLimit);
+                    return _ParamSlider(
+                      label: l.textStudio_maxTokens as String,
+                      valueLabel: '$clamped tok',
+                      value: clamped.toDouble(),
+                      min: 80,
+                      max: maxLimit.toDouble(),
+                      step: 32,
+                      onChanged: (v) => widget.actions.onUpdateParams(
+                        p.copyWith(
+                          maxTokens: ((v / 32).round() * 32).clamp(
+                            80,
+                            maxLimit,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -2870,37 +2864,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               if (_advancedExpanded) ...[
                 const SizedBox(height: 10),
                 Text(
-                  l.textStudio_systemPromptPrefix as String,
-                  style: UiText.sans(11, color: c.faint),
-                ),
-                const SizedBox(height: 4),
-                TextStudioInputField(
-                  controller: _sysPrefixCtrl,
-                  hint: l.textStudio_systemPromptPrefixHint as String,
-                  minLines: 2,
-                  maxLines: 4,
-                  onChanged: (v) => widget.actions.onUpdateParams(
-                    p.copyWith(systemPromptPrefix: v),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l.textStudio_builtinPromptMode as String,
-                  style: UiText.sans(11, color: c.faint),
-                ),
-                const SizedBox(height: 4),
-                _FullWidthPresetBar(
-                  selected: p.builtinPromptMode,
-                  labels: {
-                    'keep': l.textStudio_builtinPromptKeep as String,
-                    'replace': l.textStudio_builtinPromptReplace as String,
-                  },
-                  onChanged: (m) => widget.actions.onUpdateParams(
-                    p.copyWith(builtinPromptMode: m),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
                   l.textStudio_systemPrompt as String,
                   style: UiText.sans(11, color: c.faint),
                 ),
@@ -2911,39 +2874,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   maxLines: 4,
                   onChanged: (v) =>
                       widget.actions.onUpdateParams(p.copyWith(systemPrompt: v)),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l.textStudio_postHistoryLabel as String,
-                        style: UiText.sans(11, color: c.faint),
-                      ),
-                    ),
-                    _TinyAction(
-                      label: l.textStudio_fillAntiAssistantTemplate as String,
-                      accent: true,
-                      onTap: () {
-                        const tpl =
-                            '[ 请直接从上文最后一句话无缝继续沉浸叙事；保持相同语言与人称；严禁输出“好的/接下来”等客服开场白、总结或选项列表，严禁替玩家决定下一步行动。 ]';
-                        _postHistoryCtrl.text = tpl;
-                        widget.actions.onUpdateParams(
-                          p.copyWith(postHistoryInstruction: tpl),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                TextStudioInputField(
-                  controller: _postHistoryCtrl,
-                  hint: l.textStudio_postHistoryHint as String,
-                  minLines: 2,
-                  maxLines: 4,
-                  onChanged: (v) => widget.actions.onUpdateParams(
-                    p.copyWith(postHistoryInstruction: v),
-                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(

@@ -13,6 +13,7 @@ import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../text_studio/text_studio_provider.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_session_provider.dart';
+import 'nai_agent_window_controller.dart';
 import 'nai_agent_workspace_controller.dart';
 import 'nai_agent_workspace_provider.dart';
 import 'nai_text_agent_tools.dart';
@@ -47,6 +48,25 @@ final textAgentQuestionsProvider = ChangeNotifierProvider<NaiAgentQuestions>(
 
 /// Text Agent 抽屉在文本工作区中的展开状态（默认收起，不主动启动子进程）。
 final textAgentDockExpandedProvider = StateProvider<bool>((ref) => false);
+
+/// Text Agent 抽屉专用的桌面窗口向右扩容与恢复控制器（复刻生图页原生窗口展开/缩回体验）。
+final textAgentWindowControllerProvider =
+    ChangeNotifierProvider<NaiAgentWindowController>(
+      (ref) => NaiAgentWindowController(
+        host: ref.read(naiAgentWindowHostProvider),
+        readSettings: () async {
+          final prefs = ref.read(textAgentUiPreferencesProvider);
+          final expanded = ref.read(textAgentDockExpandedProvider);
+          return AgentSettings(
+            panelExpanded: expanded,
+            panelWidth: prefs.settings.panelWidth,
+          );
+        },
+        saveExpanded: (expanded) async {
+          ref.read(textAgentDockExpandedProvider.notifier).state = expanded;
+        },
+      ),
+    );
 
 /// Text Agent 专用业务工具执行器。
 final textAgentToolsProvider = Provider<NaiTextAgentTools>((ref) {

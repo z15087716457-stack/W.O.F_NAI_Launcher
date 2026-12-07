@@ -37,7 +37,6 @@ class _TextStudioViewState extends State<TextStudioView> {
   var _leftOpen = true;
   var _rightOpen = true;
   var _zenMode = false;
-  var _leftCollapsedByAgent = false;
   String? _highlightedLoreId;
   _ToolbarPopover? _openPopover;
   UiPopoverAnchor? _popoverAnchor;
@@ -57,18 +56,6 @@ class _TextStudioViewState extends State<TextStudioView> {
     super.didUpdateWidget(oldWidget);
     if (widget.data.activeStory?.id != _syncedTitleStoryId) {
       _syncTitle();
-    }
-    if (widget.data.agentOpen != oldWidget.data.agentOpen) {
-      if (widget.data.agentOpen) {
-        final width = MediaQuery.maybeSizeOf(context)?.width ?? 1920;
-        if (width < 1640 && _leftOpen) {
-          _leftOpen = false;
-          _leftCollapsedByAgent = true;
-        }
-      } else if (_leftCollapsedByAgent) {
-        if (!_zenMode) _leftOpen = true;
-        _leftCollapsedByAgent = false;
-      }
     }
     if (widget.data.generating && _scrollController.hasClients) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -482,7 +469,7 @@ class _TextStudioViewState extends State<TextStudioView> {
     final l = context.l10n;
     if (_openPopover == _ToolbarPopover.model) {
       final currentParams =
-          widget.data.activeStory?.params ?? TextGenerationParams.balanced;
+          widget.data.activeStory?.params ?? TextGenerationParams.defaultPreset;
       return _ModelSelectorPopover(
         models: widget.data.availableModels,
         activeModel: widget.data.activeModel,
@@ -1474,14 +1461,18 @@ class _TextStudioViewState extends State<TextStudioView> {
     final base =
         editing?.params ??
         widget.data.activeStory?.params ??
-        TextGenerationParams.balanced;
+        TextGenerationParams.defaultPreset;
+    final activeModel = widget.data.activeModel;
+    final showMaxTokens = activeModel.isOfficialNai;
+    final maxTokensLimit = activeModel.isOfficialNai
+        ? activeModel.effectiveMaxOutputTokensLimit
+        : 6144;
     final nameCtrl = TextEditingController(text: editing?.name ?? '');
     final descCtrl = TextEditingController(text: editing?.description ?? '');
     final sysCtrl = TextEditingController(text: base.systemPrompt);
     var temperature = base.temperature;
     var topP = base.topP;
-    var repPenalty = base.repetitionPenalty;
-    var maxTokens = base.maxTokens;
+    var maxTokens = base.maxTokens.clamp(80, maxTokensLimit);
 
     final saved = await showDialog<bool>(
       context: context,
@@ -1579,25 +1570,20 @@ class _TextStudioViewState extends State<TextStudioView> {
                           max: 1.0,
                           onChanged: (v) => setDialogState(() => topP = v),
                         ),
-                        _DialogSliderRow(
-                          label: 'Repetition Penalty',
-                          valueText: repPenalty.toStringAsFixed(2),
-                          value: repPenalty,
-                          min: 1.0,
-                          max: 1.4,
-                          onChanged: (v) =>
-                              setDialogState(() => repPenalty = v),
-                        ),
-                        _DialogSliderRow(
-                          label: 'Max Tokens',
-                          valueText: '$maxTokens',
-                          value: maxTokens.toDouble(),
-                          min: 80,
-                          max: 1200,
-                          onChanged: (v) => setDialogState(
-                            () => maxTokens = (v / 10).round() * 10,
+                        if (showMaxTokens)
+                          _DialogSliderRow(
+                            label: 'Max Tokens',
+                            valueText: '$maxTokens',
+                            value: maxTokens.toDouble(),
+                            min: 80,
+                            max: maxTokensLimit.toDouble(),
+                            onChanged: (v) => setDialogState(
+                              () => maxTokens = ((v / 32).round() * 32).clamp(
+                                80,
+                                maxTokensLimit,
+                              ),
+                            ),
                           ),
-                        ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 5,
@@ -1649,7 +1635,6 @@ class _TextStudioViewState extends State<TextStudioView> {
       final params = base.copyWith(
         temperature: double.parse(temperature.toStringAsFixed(2)),
         topP: double.parse(topP.toStringAsFixed(2)),
-        repetitionPenalty: double.parse(repPenalty.toStringAsFixed(2)),
         maxTokens: maxTokens,
         systemPrompt: sysCtrl.text.trim(),
       );
@@ -2009,26 +1994,27 @@ class _TextStudioViewState extends State<TextStudioView> {
     final c = context.ui;
     final l = context.l10n;
     final activePresetId =
-        widget.data.activeStory?.params.presetId ?? 'balanced';
+        widget.data.activeStory?.params.presetId ?? 'default';
     final topDragHeight = WindowChromeScope.activeOf(context)
         ? WindowChromeScope.heightOf(context)
         : 8.0;
     final scenarios = widget.data.scenarios;
     final customPresets = widget.data.customPresets;
 
-    String formatStats(TextGenerationParams p) =>
-        'T ${p.temperature.toStringAsFixed(2)}   P ${p.topP.toStringAsFixed(2)}   Rep ${p.repetitionPenalty.toStringAsFixed(2)}';
+    String formatStats(TextGenerationParams p) => p.isDefaultPreset
+        ? '${l.textStudio_presetDefaultStats}   ${p.maxTokens} tok'
+        : 'T ${p.temperature.toStringAsFixed(2)}   P ${p.topP.toStringAsFixed(2)}   ${p.maxTokens} tok';
 
     final presetCards = <Widget>[
       _PresetOverviewCard(
-        title: l.textStudio_presetBalanced,
+        title: l.textStudio_presetDefault,
         badge: l.textStudio_presetDefaultBadge,
         badgeColor: c.accent,
-        description: l.textStudio_presetBalancedDesc,
-        selected: activePresetId == 'balanced',
-        stats: formatStats(TextGenerationParams.balanced),
+        description: l.textStudio_presetDefaultDesc,
+        selected: activePresetId == 'default',
+        stats: formatStats(TextGenerationParams.defaultPreset),
         onTap: () =>
-            widget.actions.onUpdateParams(TextGenerationParams.balanced),
+            widget.actions.onUpdateParams(TextGenerationParams.defaultPreset),
       ),
       _PresetOverviewCard(
         title: l.textStudio_presetStrictGmTitle,
@@ -2662,7 +2648,17 @@ class _ModelSelectorPopoverState extends State<_ModelSelectorPopover> {
                   selected:
                       official[i].selectionKey ==
                       widget.activeModel.selectionKey,
-                  highlighted: false,
+                  highlighted:
+                      hovered?.selectionKey == official[i].selectionKey,
+                  effortTag:
+                      official[i].selectionKey ==
+                              widget.activeModel.selectionKey &&
+                          official[i].supportsReasoningEffort
+                      ? _reasoningEffortLabelOf(
+                          l,
+                          widget.currentReasoningEffort,
+                        )
+                      : null,
                   badgeAccent: i == 0,
                   onHover: () => _onHoverModel(official[i]),
                   onTap: () => widget.onSelectModel(official[i]),

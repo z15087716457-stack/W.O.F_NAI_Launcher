@@ -20537,9 +20537,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_exportLorebook => '导出 .lorebook';
 
   @override
-  String get textStudio_presetBalanced => '平衡叙事';
-
-  @override
   String get textStudio_presetStrictGm => '严谨 GM';
 
   @override
@@ -20553,9 +20550,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_maxTokens => '单次输出上限';
-
-  @override
-  String get textStudio_repetitionPenalty => '重复惩罚';
 
   @override
   String get textStudio_advancedParams => '高级选项（停止词 / System）';
@@ -20745,9 +20739,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_presetAdventureBadge => '冒险推荐';
 
   @override
-  String get textStudio_presetBalancedDesc => '适合长篇连载与沉浸式文本冒险，文风自然，细节密度高。';
-
-  @override
   String get textStudio_presetStrictGmTitle => '严谨 GM（跑团）';
 
   @override
@@ -20811,7 +20802,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_thinkingStatus => '正在思考…';
 
   @override
-  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
+  String get textStudio_reasoningEffortTitle => '思考强度';
 
   @override
   String get textStudio_reasoningAuto => 'Auto';
@@ -20825,32 +20816,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get textStudio_thirdPartySamplingHint =>
       '前沿模型通常锁定温度、Top P 与停止词，默认关闭以避免报错；确认上游支持后再手动开启。';
-
-  @override
-  String get textStudio_systemPromptPrefix => '内置提示词前置指令';
-
-  @override
-  String get textStudio_systemPromptPrefixHint =>
-      '插入在内置叙事系统提示词之前（如语言锁定、叙事规则、破限或文风约定）…';
-
-  @override
-  String get textStudio_builtinPromptMode => '内置叙事提示词';
-
-  @override
-  String get textStudio_builtinPromptKeep => '保留并追加';
-
-  @override
-  String get textStudio_builtinPromptReplace => '完全替换';
-
-  @override
-  String get textStudio_postHistoryLabel => '尾段防助手腔指令';
-
-  @override
-  String get textStudio_postHistoryHint =>
-      '附加在请求末尾，强约束第三方对话模型直接续写正文、避免输出解释或客套话…';
-
-  @override
-  String get textStudio_fillAntiAssistantTemplate => '填入模板';
 
   @override
   String get textStudio_agentToggleTooltip => '文本 Agent（世界书与模组助手）';
@@ -20913,6 +20878,18 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get textStudio_agentGreetHint =>
       '专注世界书、跑团模组与设定维护；日常续写交由工作区文本模型，不会擅自抢写正文。';
+
+  @override
+  String get textStudio_presetDefault => '默认';
+
+  @override
+  String get textStudio_presetDefaultDesc => '不覆写采样参数，直接沿用模型服务端的官方默认设置。';
+
+  @override
+  String get textStudio_presetDefaultStats => '跟随默认';
+
+  @override
+  String get textStudio_suggestionsEmpty => '未能生成新的快捷建议，请稍后重试。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -41448,9 +41425,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_exportLorebook => '匯出 .lorebook';
 
   @override
-  String get textStudio_presetBalanced => '平衡敘事';
-
-  @override
   String get textStudio_presetStrictGm => '嚴謹 GM';
 
   @override
@@ -41464,9 +41438,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_maxTokens => '單次輸出上限';
-
-  @override
-  String get textStudio_repetitionPenalty => '重複懲罰';
 
   @override
   String get textStudio_advancedParams => '進階選項（停止詞 / System）';
@@ -41656,9 +41627,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_presetAdventureBadge => '冒險推薦';
 
   @override
-  String get textStudio_presetBalancedDesc => '適合長篇連載與沉浸式文本冒險，文風自然，細節密度高。';
-
-  @override
   String get textStudio_presetStrictGmTitle => '嚴謹 GM（跑團）';
 
   @override
@@ -41722,7 +41690,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_thinkingStatus => '正在思考…';
 
   @override
-  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
+  String get textStudio_reasoningEffortTitle => '思考強度';
 
   @override
   String get textStudio_reasoningAuto => 'Auto';
@@ -41736,32 +41704,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get textStudio_thirdPartySamplingHint =>
       '前沿模型通常鎖定溫度、Top P 與停止詞，預設關閉以避免報錯；確認上游支援後再手動開啟。';
-
-  @override
-  String get textStudio_systemPromptPrefix => '內建提示詞前置指令';
-
-  @override
-  String get textStudio_systemPromptPrefixHint =>
-      '插入在內建敘事系統提示詞之前（如語言鎖定、敘事規則、破限或文風約定）…';
-
-  @override
-  String get textStudio_builtinPromptMode => '內建敘事提示詞';
-
-  @override
-  String get textStudio_builtinPromptKeep => '保留並追加';
-
-  @override
-  String get textStudio_builtinPromptReplace => '完全替換';
-
-  @override
-  String get textStudio_postHistoryLabel => '尾段防助手腔指令';
-
-  @override
-  String get textStudio_postHistoryHint =>
-      '附加在請求末尾，強約束第三方對話模型直接續寫正文、避免輸出解釋或客套話…';
-
-  @override
-  String get textStudio_fillAntiAssistantTemplate => '填入範本';
 
   @override
   String get textStudio_agentToggleTooltip => '文本 Agent（世界書與模組助手）';
@@ -41824,4 +41766,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get textStudio_agentGreetHint =>
       '專注世界書、跑團模組與設定維護；日常續寫交由工作區文本模型，不會擅自搶寫正文。';
+
+  @override
+  String get textStudio_presetDefault => '預設';
+
+  @override
+  String get textStudio_presetDefaultDesc => '不覆寫取樣參數，直接沿用模型服務端的官方預設設定。';
+
+  @override
+  String get textStudio_presetDefaultStats => '跟隨預設';
+
+  @override
+  String get textStudio_suggestionsEmpty => '未能生成新的快捷建議，請稍後重試。';
 }

@@ -21515,9 +21515,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_exportLorebook => 'Export .lorebook';
 
   @override
-  String get textStudio_presetBalanced => 'Balanced';
-
-  @override
   String get textStudio_presetStrictGm => 'Strict GM';
 
   @override
@@ -21531,9 +21528,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_maxTokens => 'Max Output Tokens';
-
-  @override
-  String get textStudio_repetitionPenalty => 'Repetition Penalty';
 
   @override
   String get textStudio_advancedParams => 'Advanced (Stop / System)';
@@ -21726,10 +21720,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_presetAdventureBadge => 'Adventure';
 
   @override
-  String get textStudio_presetBalancedDesc =>
-      'Balanced for long-form serials and immersive adventures with natural prose and rich detail.';
-
-  @override
   String get textStudio_presetStrictGmTitle => 'Strict GM (Tabletop)';
 
   @override
@@ -21819,33 +21809,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.';
 
   @override
-  String get textStudio_systemPromptPrefix =>
-      'Prefix Before Built-in System Prompt';
-
-  @override
-  String get textStudio_systemPromptPrefixHint =>
-      'Inserted before the built-in narration prompt (e.g. persona, genre rules, language lock)…';
-
-  @override
-  String get textStudio_builtinPromptMode => 'Built-in System Prompt';
-
-  @override
-  String get textStudio_builtinPromptKeep => 'Keep & Append';
-
-  @override
-  String get textStudio_builtinPromptReplace => 'Replace Built-in';
-
-  @override
-  String get textStudio_postHistoryLabel => 'Post-History Tail Directive';
-
-  @override
-  String get textStudio_postHistoryHint =>
-      'Appended at the very end of the request to steer third-party chat models into pure prose…';
-
-  @override
-  String get textStudio_fillAntiAssistantTemplate => 'Fill Template';
-
-  @override
   String get textStudio_agentToggleTooltip =>
       'Text Agent (Worldbuilder & Scenario Assistant)';
 
@@ -21915,4 +21878,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_agentGreetHint =>
       'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.';
+
+  @override
+  String get textStudio_presetDefault => 'Default';
+
+  @override
+  String get textStudio_presetDefaultDesc =>
+      'Omits sampling overrides so the model provider uses its default configuration.';
+
+  @override
+  String get textStudio_presetDefaultStats => 'Provider default';
+
+  @override
+  String get textStudio_suggestionsEmpty =>
+      'Could not generate new quick suggestions. Please try again.';
 }

@@ -37284,12 +37284,6 @@ abstract class AppLocalizations {
   /// **'Export .lorebook'**
   String get textStudio_exportLorebook;
 
-  /// No description provided for @textStudio_presetBalanced.
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced'**
-  String get textStudio_presetBalanced;
-
   /// No description provided for @textStudio_presetStrictGm.
   ///
   /// In en, this message translates to:
@@ -37319,12 +37313,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max Output Tokens'**
   String get textStudio_maxTokens;
-
-  /// No description provided for @textStudio_repetitionPenalty.
-  ///
-  /// In en, this message translates to:
-  /// **'Repetition Penalty'**
-  String get textStudio_repetitionPenalty;
 
   /// No description provided for @textStudio_advancedParams.
   ///
@@ -37674,12 +37662,6 @@ abstract class AppLocalizations {
   /// **'Adventure'**
   String get textStudio_presetAdventureBadge;
 
-  /// No description provided for @textStudio_presetBalancedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced for long-form serials and immersive adventures with natural prose and rich detail.'**
-  String get textStudio_presetBalancedDesc;
-
   /// No description provided for @textStudio_presetStrictGmTitle.
   ///
   /// In en, this message translates to:
@@ -37836,54 +37818,6 @@ abstract class AppLocalizations {
   /// **'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.'**
   String get textStudio_thirdPartySamplingHint;
 
-  /// No description provided for @textStudio_systemPromptPrefix.
-  ///
-  /// In en, this message translates to:
-  /// **'Prefix Before Built-in System Prompt'**
-  String get textStudio_systemPromptPrefix;
-
-  /// No description provided for @textStudio_systemPromptPrefixHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Inserted before the built-in narration prompt (e.g. persona, genre rules, language lock)…'**
-  String get textStudio_systemPromptPrefixHint;
-
-  /// No description provided for @textStudio_builtinPromptMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in System Prompt'**
-  String get textStudio_builtinPromptMode;
-
-  /// No description provided for @textStudio_builtinPromptKeep.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep & Append'**
-  String get textStudio_builtinPromptKeep;
-
-  /// No description provided for @textStudio_builtinPromptReplace.
-  ///
-  /// In en, this message translates to:
-  /// **'Replace Built-in'**
-  String get textStudio_builtinPromptReplace;
-
-  /// No description provided for @textStudio_postHistoryLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Post-History Tail Directive'**
-  String get textStudio_postHistoryLabel;
-
-  /// No description provided for @textStudio_postHistoryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Appended at the very end of the request to steer third-party chat models into pure prose…'**
-  String get textStudio_postHistoryHint;
-
-  /// No description provided for @textStudio_fillAntiAssistantTemplate.
-  ///
-  /// In en, this message translates to:
-  /// **'Fill Template'**
-  String get textStudio_fillAntiAssistantTemplate;
-
   /// No description provided for @textStudio_agentToggleTooltip.
   ///
   /// In en, this message translates to:
@@ -37997,6 +37931,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.'**
   String get textStudio_agentGreetHint;
+
+  /// No description provided for @textStudio_presetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get textStudio_presetDefault;
+
+  /// No description provided for @textStudio_presetDefaultDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Omits sampling overrides so the model provider uses its default configuration.'**
+  String get textStudio_presetDefaultDesc;
+
+  /// No description provided for @textStudio_presetDefaultStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider default'**
+  String get textStudio_presetDefaultStats;
+
+  /// No description provided for @textStudio_suggestionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate new quick suggestions. Please try again.'**
+  String get textStudio_suggestionsEmpty;
 }
 
 class _AppLocalizationsDelegate

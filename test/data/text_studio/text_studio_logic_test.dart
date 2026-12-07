@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,34 @@ import 'package:nai_launcher/data/datasources/remote/nai_text_generation_api_ser
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
+
+class _StreamStubAdapter implements HttpClientAdapter {
+  _StreamStubAdapter(this._ssePayload);
+
+  final String _ssePayload;
+  Map<String, dynamic>? lastBody;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.data is Map<String, dynamic>) {
+      lastBody = Map<String, dynamic>.from(options.data as Map<String, dynamic>);
+    }
+    return ResponseBody.fromBytes(
+      utf8.encode(_ssePayload),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/event-stream; charset=utf-8'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 class _FakeTextApi extends NaiTextGenerationApiService {
   _FakeTextApi(this._responses)
@@ -414,71 +444,150 @@ void main() {
       );
     });
 
-    test('ContextAssembly honors systemPromptPrefix, builtinPromptMode and postHistoryInstruction', () {
-      final keepStory = sampleStory(
-        params: TextGenerationParams.balanced.copyWith(
-          systemPromptPrefix: '【前置规则】始终保持简体中文。',
-          builtinPromptMode: 'keep',
-          systemPrompt: '【追加文风】注重冷硬侦探感。',
-          postHistoryInstruction: '【尾段指令】直接续写下一段正文，不输出解释。',
+    test('ContextAssembly uses only explicit systemPrompt, memory and lore without hidden boilerplate', () {
+      final storyWithSys = sampleStory(
+        params: TextGenerationParams.defaultPreset.copyWith(
+          systemPrompt: '【自定义系统提示】注重冷硬侦探感。',
         ),
       );
-      final keepAssembly = TextContextAssembly.assemble(
-        story: keepStory,
+      final assemblyWithSys = TextContextAssembly.assemble(
+        story: storyWithSys,
         availableLorebooks: const [],
       );
-      final keepSys = keepAssembly.messages.first['content']!;
-      expect(keepSys.indexOf('【前置规则】'), lessThan(keepSys.indexOf('immersive second-person text adventure')));
-      expect(keepSys.indexOf('immersive second-person text adventure'), lessThan(keepSys.indexOf('【追加文风】')));
-      expect(keepAssembly.messages.last['content'], contains('【尾段指令】直接续写下一段正文'));
+      final sysContent = assemblyWithSys.messages.first['content']!;
+      expect(sysContent, contains('【自定义系统提示】注重冷硬侦探感。'));
+      expect(sysContent, contains('林雾手持黄铜提灯。'));
+      expect(sysContent, isNot(contains('immersive second-person text adventure')));
+      expect(sysContent, isNot(contains('creative fiction co-writer')));
 
-      final replaceStory = sampleStory(
-        params: TextGenerationParams.balanced.copyWith(
-          systemPromptPrefix: '【全局前缀】',
-          builtinPromptMode: 'replace',
-          systemPrompt: '【纯自定义系统提示】',
-        ),
+      // 当 systemPrompt、title、memory、lorebook 全空时不发空 system 消息
+      final bareStory = TextStory(
+        id: 's_bare',
+        mode: TextStoryMode.story,
+        title: '',
+        memory: '',
+        blocks: [
+          TextStoryBlock(
+            id: 'b1',
+            source: TextBlockSource.prompt,
+            branches: const ['雨落下来了。'],
+            createdAt: DateTime(2026, 12, 7),
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 7),
+        updatedAt: DateTime(2026, 12, 7),
       );
-      final replaceAssembly = TextContextAssembly.assemble(
-        story: replaceStory,
+      final bareAssembly = TextContextAssembly.assemble(
+        story: bareStory,
         availableLorebooks: const [],
       );
-      final replaceSys = replaceAssembly.messages.first['content']!;
-      expect(replaceSys, contains('【全局前缀】'));
-      expect(replaceSys, contains('【纯自定义系统提示】'));
-      expect(replaceSys, isNot(contains('immersive second-person text adventure')));
+      expect(bareAssembly.messages.length, 1);
+      expect(bareAssembly.messages.first['role'], 'user');
+      expect(bareAssembly.stopSequences, isEmpty);
+
+      // 兼容旧存档反序列化：balanced -> default、静默忽略已移除字段、平滑保留旧前缀
+      final migrated = TextGenerationParams.fromJson(const {
+        'presetId': 'balanced',
+        'temperature': 0.85,
+        'topP': 0.92,
+        'maxTokens': 350,
+        'repetitionPenalty': 1.06,
+        'systemPromptPrefix': '旧前置规则',
+        'builtinPromptMode': 'keep',
+        'postHistoryInstruction': '旧尾段',
+      });
+      expect(migrated.presetId, 'default');
+      expect(migrated.isDefaultPreset, isTrue);
+      expect(migrated.systemPrompt, '旧前置规则');
+      expect(migrated.stopSequences, isEmpty);
     });
 
-    test('Official NAI keeps native payload untouched while third-party omits sampling by default', () {
-      final story = sampleStory(
-        params: TextGenerationParams.balanced.copyWith(
-          reasoningEffort: 'high',
-          sendThirdPartySampling: false,
-        ),
+    test('Official NAI default preset omits sampling overrides, handles enable_thinking & per-model max_tokens cap', () {
+      final defaultStory = sampleStory(
+        params: TextGenerationParams.defaultPreset,
       );
       final assembly = TextContextAssembly.assemble(
-        story: story,
+        story: defaultStory,
         availableLorebooks: const [],
       );
 
-      const naiModel = TextModelOption(
+      const xialong = TextModelOption(
         modelId: TextModels.xialongV1,
         displayName: 'Xialong v1',
         badge: 'Opus',
         subtitle: '',
         isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+        maxOutputTokensLimit: 6144,
       );
-      final naiBody = NaiTextGenerationApiService.buildRequestBody(
+      const glm46 = TextModelOption(
+        modelId: TextModels.glm46,
+        displayName: 'GLM-4.6',
+        badge: 'All Tiers',
+        subtitle: '',
+        isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+        maxOutputTokensLimit: 4096,
+      );
+      expect(xialong.supportsReasoningEffort, isTrue);
+      expect(xialong.effectiveReasoningEfforts, ['off', 'on']);
+      expect(glm46.supportsReasoningEffort, isTrue);
+
+      // Default preset + Auto: 省略 temperature / top_p / enable_thinking，不发 repetition_penalty
+      final autoBody = NaiTextGenerationApiService.buildRequestBody(
         TextGenerationRequest(
-          model: naiModel,
+          model: xialong,
           assembly: assembly,
-          params: story.params,
+          params: defaultStory.params,
         ),
       );
-      expect(naiBody['temperature'], story.params.temperature);
-      expect(naiBody['top_p'], story.params.topP);
-      expect(naiBody.containsKey('reasoning_effort'), isFalse);
+      expect(autoBody.containsKey('temperature'), isFalse);
+      expect(autoBody.containsKey('top_p'), isFalse);
+      expect(autoBody.containsKey('repetition_penalty'), isFalse);
+      expect(autoBody.containsKey('enable_thinking'), isFalse);
+      expect(autoBody['max_tokens'], 350);
 
+      // Off: 显式 enable_thinking=false
+      final offBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(
+          model: glm46,
+          assembly: assembly,
+          params: TextGenerationParams.creative.copyWith(reasoningEffort: 'off'),
+        ),
+      );
+      expect(offBody['enable_thinking'], isFalse);
+      expect(offBody['temperature'], TextGenerationParams.creative.temperature);
+      expect(offBody['top_p'], TextGenerationParams.creative.topP);
+      expect(offBody['max_tokens'], TextGenerationParams.creative.maxTokens);
+
+      // On: 显式 enable_thinking=true 且自动加 +2048 思考预算缓冲，封顶模型上限
+      final onXialongBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(
+          model: xialong,
+          assembly: assembly,
+          params: defaultStory.params.copyWith(
+            reasoningEffort: 'on',
+            maxTokens: 350,
+          ),
+        ),
+      );
+      expect(onXialongBody['enable_thinking'], isTrue);
+      expect(onXialongBody['max_tokens'], 2398);
+
+      final onGlmCappedBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(
+          model: glm46,
+          assembly: assembly,
+          params: defaultStory.params.copyWith(
+            reasoningEffort: 'on',
+            maxTokens: 3500,
+          ),
+        ),
+      );
+      expect(onGlmCappedBody['enable_thinking'], isTrue);
+      expect(onGlmCappedBody['max_tokens'], 4096);
+
+      // 第三方模型默认不发采样且最大输出直接跟随 configuredMaxOutputTokens
       const openAiModel = TextModelOption(
         modelId: 'gpt-5',
         displayName: 'GPT-5',
@@ -488,23 +597,37 @@ void main() {
         baseUrl: 'https://api.openai.com/v1',
         protocol: 'openaiChatCompletions',
       );
-      final defaultThirdPartyBody = NaiTextGenerationApiService.buildRequestBody(
+      final thirdPartyBody = NaiTextGenerationApiService.buildRequestBody(
         TextGenerationRequest(
           model: openAiModel,
           assembly: assembly,
-          params: story.params,
+          params: defaultStory.params.copyWith(
+            reasoningEffort: 'high',
+            sendThirdPartySampling: false,
+          ),
         ),
       );
-      expect(defaultThirdPartyBody.containsKey('temperature'), isFalse);
-      expect(defaultThirdPartyBody.containsKey('top_p'), isFalse);
-      expect(defaultThirdPartyBody.containsKey('stop'), isFalse);
-      expect(defaultThirdPartyBody['reasoning_effort'], 'high');
+      expect(thirdPartyBody.containsKey('temperature'), isFalse);
+      expect(thirdPartyBody.containsKey('top_p'), isFalse);
+      expect(thirdPartyBody.containsKey('stop'), isFalse);
+      expect(thirdPartyBody.containsKey('max_tokens'), isFalse);
+      expect(thirdPartyBody['reasoning_effort'], 'high');
 
+      const openAiWithConfiguredMax = TextModelOption(
+        modelId: 'gpt-5',
+        displayName: 'GPT-5',
+        badge: 'OpenAI',
+        subtitle: '',
+        isOfficialNai: false,
+        baseUrl: 'https://api.openai.com/v1',
+        protocol: 'openaiChatCompletions',
+        configuredMaxOutputTokens: 64000,
+      );
       final optInBody = NaiTextGenerationApiService.buildRequestBody(
         TextGenerationRequest(
-          model: openAiModel,
+          model: openAiWithConfiguredMax,
           assembly: assembly,
-          params: story.params.copyWith(
+          params: TextGenerationParams.creative.copyWith(
             sendThirdPartySampling: true,
             sendTemperature: true,
             sendTopP: false,
@@ -512,14 +635,55 @@ void main() {
           ),
         ),
       );
-      expect(optInBody['temperature'], story.params.temperature);
+      expect(optInBody['temperature'], TextGenerationParams.creative.temperature);
       expect(optInBody.containsKey('top_p'), isFalse);
+      expect(optInBody['max_tokens'], 64000);
       expect(optInBody['stop'], isNotEmpty);
     });
 
-    test('Multi-protocol endpoints, request bodies & SSE extraction work across Responses / Anthropic / Gemini', () {
+    test('Official NAI suggestions use streaming + enable_thinking=false and third-party strips <think>', () {
+      final story = sampleStory();
+      const naiModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+        isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+        maxOutputTokensLimit: 6144,
+      );
+      final naiSugBody = NaiTextGenerationApiService.buildSuggestionsRequestBody(
+        model: naiModel,
+        story: story,
+      );
+      expect(naiSugBody['stream'], isTrue);
+      expect(naiSugBody['enable_thinking'], isFalse);
+
+      // 非流式解析兼容夹带 <think> 标签的正文
+      final parsed = NaiTextGenerationApiService.parseSuggestionsResponse(
+        '<think>先分析一下[不需要解析的草稿]</think>\n'
+        '[{"mode":"do","label":"推开铁门","text":"用黄铜扳手抵住门缝缓缓推开铁门"}]',
+      );
+      // parseSuggestionsResponse 本身不剥 think，由 _extractNonStreamContent 先剥离；
+      // 此处验证 ThinkTagStreamSplitter 剥离后可准确解析
+      final splitter = ThinkTagStreamSplitter();
+      final stripped =
+          splitter.push(
+            '<think>先分析一下[不需要解析的草稿]</think>\n'
+            '[{"mode":"do","label":"推开铁门","text":"用黄铜扳手抵住门缝缓缓推开铁门"}]',
+          ).content +
+          splitter.flush().content;
+      final cleanParsed = NaiTextGenerationApiService.parseSuggestionsResponse(
+        stripped,
+      );
+      expect(cleanParsed.length, 1);
+      expect(cleanParsed.first.label, '推开铁门');
+      expect(parsed, isA<List<TextAdventureSuggestion>>());
+    });
+
+    test('Multi-protocol endpoints, modern adaptive reasoning & SSE extraction work across Responses / Anthropic / Gemini', () {
       final story = sampleStory(
-        params: TextGenerationParams.balanced.copyWith(
+        params: TextGenerationParams.creative.copyWith(
           reasoningEffort: 'medium',
           sendThirdPartySampling: true,
           sendTemperature: true,
@@ -540,6 +704,7 @@ void main() {
         isOfficialNai: false,
         baseUrl: 'https://api.openai.com/v1',
         protocol: 'openaiResponses',
+        configuredMaxOutputTokens: 128000,
       );
       expect(
         NaiTextGenerationApiService.resolveEndpointUrl(respModel),
@@ -550,6 +715,7 @@ void main() {
       );
       expect(respBody['instructions'], isNotEmpty);
       expect(respBody['reasoning'], {'effort': 'medium'});
+      expect(respBody['max_output_tokens'], 128000);
       final respReason = NaiTextGenerationApiService.extractSseEvent(
         'data: {"type":"response.reasoning_summary_text.delta","delta":"先检查线索"}',
         protocol: 'openaiResponses',
@@ -561,24 +727,28 @@ void main() {
       );
       expect(respText.content, '门轴轻响');
 
-      // Anthropic Messages (must suppress temperature & top_p when thinking is enabled)
-      const claudeModel = TextModelOption(
-        modelId: 'claude-sonnet-4-5',
-        displayName: 'Claude',
+      // Modern Anthropic Messages (adaptive + output_config.effort, no legacy budget_tokens)
+      const claudeAdaptive = TextModelOption(
+        modelId: 'claude-opus-4-7',
+        displayName: 'Claude Opus 4.7',
         badge: 'Anthropic',
         subtitle: '',
         isOfficialNai: false,
         baseUrl: 'https://api.anthropic.com',
         protocol: 'anthropicMessages',
+        reasoningProtocol: 'adaptive',
+        catalogMaxOutputTokens: 64000,
       );
       expect(
-        NaiTextGenerationApiService.resolveEndpointUrl(claudeModel),
+        NaiTextGenerationApiService.resolveEndpointUrl(claudeAdaptive),
         'https://api.anthropic.com/v1/messages',
       );
       final claudeBody = NaiTextGenerationApiService.buildRequestBody(
-        TextGenerationRequest(model: claudeModel, assembly: assembly, params: story.params),
+        TextGenerationRequest(model: claudeAdaptive, assembly: assembly, params: story.params),
       );
-      expect(claudeBody['thinking'], {'type': 'enabled', 'budget_tokens': 4096});
+      expect(claudeBody['thinking'], {'type': 'adaptive'});
+      expect(claudeBody['output_config'], {'effort': 'medium'});
+      expect(claudeBody['max_tokens'], 64000);
       expect(claudeBody.containsKey('temperature'), isFalse);
       expect(claudeBody.containsKey('top_p'), isFalse);
       final claudeThink = NaiTextGenerationApiService.extractSseEvent(
@@ -587,9 +757,27 @@ void main() {
       );
       expect(claudeThink.reasoning, '分析节奏');
 
-      // Gemini GenerateContent
+      // Legacy Anthropic budget model still sends budget_tokens when explicitly flagged
+      const claudeLegacy = TextModelOption(
+        modelId: 'claude-3-7-sonnet',
+        displayName: 'Claude 3.7',
+        badge: 'Anthropic',
+        subtitle: '',
+        isOfficialNai: false,
+        baseUrl: 'https://api.anthropic.com',
+        protocol: 'anthropicMessages',
+        reasoningFormat: 'anthropicBudget',
+        configuredMaxOutputTokens: 32000,
+      );
+      final claudeLegacyBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(model: claudeLegacy, assembly: assembly, params: story.params),
+      );
+      expect(claudeLegacyBody['thinking'], {'type': 'enabled', 'budget_tokens': 8192});
+      expect(claudeLegacyBody['max_tokens'], 32000);
+
+      // Modern Gemini GenerateContent uses thinkingLevel
       const geminiModel = TextModelOption(
-        modelId: 'gemini-2.5-pro',
+        modelId: 'gemini-3-pro',
         displayName: 'Gemini',
         badge: 'Google',
         subtitle: '',
@@ -599,21 +787,89 @@ void main() {
       );
       expect(
         NaiTextGenerationApiService.resolveEndpointUrl(geminiModel),
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:streamGenerateContent?alt=sse',
       );
       final gemBody = NaiTextGenerationApiService.buildRequestBody(
         TextGenerationRequest(model: geminiModel, assembly: assembly, params: story.params),
       );
       expect(
         (gemBody['generationConfig'] as Map)['thinkingConfig'],
-        {'thinkingBudget': 4096, 'includeThoughts': true},
+        {'thinkingLevel': 'MEDIUM', 'includeThoughts': true},
       );
+      expect((gemBody['generationConfig'] as Map).containsKey('maxOutputTokens'), isFalse);
       final gemEvent = NaiTextGenerationApiService.extractSseEvent(
         'data: {"candidates":[{"content":{"parts":[{"text":"思考中","thought":true},{"text":"雾气散开"}]}}]}',
         protocol: 'geminiGenerateContent',
       );
       expect(gemEvent.reasoning, '思考中');
       expect(gemEvent.content, '雾气散开');
+    });
+
+    test('Official NAI generateSuggestions collects SSE stream and selectModel normalizes effort', () async {
+      final sse = [
+        'data: {"choices":[{"delta":{"role":"assistant","content":""}}]}',
+        'data: {"choices":[{"delta":{"content":"[{\\"mode\\":\\"do\\",\\"label\\":\\"推门探查\\","}}]}',
+        'data: {"choices":[{"delta":{"content":"\\"text\\":\\"举灯推开铁门探查回廊\\"}]"}}]}',
+        'data: [DONE]',
+        '',
+      ].join('\n');
+      final adapter = _StreamStubAdapter(sse);
+      final dio = Dio()..httpClientAdapter = adapter;
+      final api = NaiTextGenerationApiService(
+        dio: dio,
+        readNaiAccessToken: () async => 'pst-test-token',
+      );
+      const xialong = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+        isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+        maxOutputTokensLimit: 6144,
+      );
+      const externalModel = TextModelOption(
+        modelId: 'gpt-5',
+        displayName: 'GPT-5',
+        badge: 'OpenAI',
+        subtitle: '',
+        providerId: 'p1',
+        isOfficialNai: false,
+        availableReasoningEfforts: ['off', 'low', 'medium', 'high'],
+      );
+      final suggestions = await api.generateSuggestions(
+        model: xialong,
+        story: sampleStory(),
+      );
+      expect(adapter.lastBody?['stream'], isTrue);
+      expect(adapter.lastBody?['enable_thinking'], isFalse);
+      expect(suggestions.length, 1);
+      expect(suggestions.first.label, '推门探查');
+      expect(suggestions.first.text, '举灯推开铁门探查回廊');
+
+      // 跨模型切换归一化：第三方 high 切回官方模型时自动回落 auto
+      final tmp = await Directory.systemTemp.createTemp('text_studio_norm_');
+      final storage = TextStudioStorageService(rootDirProvider: () async => tmp);
+      addTearDown(() async {
+        await storage.flush();
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+      final controller = TextStudioController(
+        storage: storage,
+        api: _FakeTextApi(const []),
+        readExternalApiKey: (_) async => 'sk-test',
+        readAvailableModels: () => const [xialong, externalModel],
+      );
+      await controller.ensureLoaded();
+      controller.selectModelForActiveStory(externalModel);
+      controller.updateParams(
+        controller.state.activeStory!.params.copyWith(reasoningEffort: 'high'),
+      );
+      expect(controller.state.activeStory!.params.reasoningEffort, 'high');
+
+      controller.selectModelForActiveStory(xialong);
+      expect(controller.state.activeStory!.params.reasoningEffort, 'auto');
+      controller.dispose();
     });
   });
 }

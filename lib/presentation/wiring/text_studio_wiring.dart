@@ -186,7 +186,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           )
         : null;
 
-    final agentOpen = ref.watch(textAgentDockExpandedProvider);
+    final textAgentWindow = ref.watch(textAgentWindowControllerProvider);
+    final persistedAgentOpen = ref.watch(textAgentDockExpandedProvider);
+    final agentOpen =
+        textAgentWindow.presentationExpanded ?? persistedAgentOpen;
     final agentBadge = ref.exists(textAgentControllerProvider)
         ? ref.watch(textAgentToggleBadgeProvider)
         : AgentToggleBadge.none;
@@ -219,10 +222,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           agentBadge: agentBadge,
         ),
         actions: TextStudioActions(
-          onToggleAgent: () {
-            final notifier = ref.read(textAgentDockExpandedProvider.notifier);
-            notifier.state = !notifier.state;
-          },
+          onToggleAgent: () => unawaited(
+            ref.read(textAgentWindowControllerProvider).toggle(),
+          ),
         onSelectStory: controller.selectStory,
         onCreateStory: ({required mode, required title, required opening}) {
           controller.createStory(mode: mode, title: title, opening: opening);
