@@ -11481,6 +11481,570 @@ abstract class AppLocalizations {
   /// **'{seconds} s'**
   String opusUsage_seconds(Object seconds);
 
+  /// No description provided for @battery_title.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 generation quota'**
+  String get battery_title;
+
+  /// No description provided for @battery_short.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 battery'**
+  String get battery_short;
+
+  /// No description provided for @battery_unread.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery not loaded'**
+  String get battery_unread;
+
+  /// No description provided for @battery_phaseIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used by this model'**
+  String get battery_phaseIdle;
+
+  /// No description provided for @battery_phaseFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get battery_phaseFull;
+
+  /// No description provided for @battery_phaseCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharging'**
+  String get battery_phaseCharging;
+
+  /// No description provided for @battery_phasePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recharging'**
+  String get battery_phasePaused;
+
+  /// No description provided for @battery_phaseLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low · recharging'**
+  String get battery_phaseLow;
+
+  /// No description provided for @battery_phaseCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost empty'**
+  String get battery_phaseCritical;
+
+  /// No description provided for @battery_phaseReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Using backup battery'**
+  String get battery_phaseReserve;
+
+  /// No description provided for @battery_phaseExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty · billed in Anlas'**
+  String get battery_phaseExhausted;
+
+  /// No description provided for @battery_daysHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} d {hours} h'**
+  String battery_daysHours(int days, int hours);
+
+  /// No description provided for @battery_minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String battery_minutes(int minutes);
+
+  /// No description provided for @battery_updatedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated just now'**
+  String get battery_updatedNow;
+
+  /// No description provided for @battery_updatedSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s ago'**
+  String battery_updatedSeconds(int seconds);
+
+  /// No description provided for @battery_updatedMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String battery_updatedMinutes(int minutes);
+
+  /// No description provided for @battery_updatedHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h ago'**
+  String battery_updatedHours(int hours);
+
+  /// No description provided for @battery_refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get battery_refresh;
+
+  /// No description provided for @battery_billed.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed'**
+  String get battery_billed;
+
+  /// No description provided for @battery_lowNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 battery below {threshold}%'**
+  String battery_lowNotice(int threshold);
+
+  /// No description provided for @battery_regularLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get battery_regularLabel;
+
+  /// No description provided for @battery_overflow.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} over'**
+  String battery_overflow(String value);
+
+  /// No description provided for @battery_reserveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get battery_reserveLabel;
+
+  /// No description provided for @battery_reserveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'backup'**
+  String get battery_reserveShort;
+
+  /// No description provided for @battery_reserveInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup inactive'**
+  String get battery_reserveInactive;
+
+  /// No description provided for @battery_reserveNoRecharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t recharge'**
+  String get battery_reserveNoRecharge;
+
+  /// No description provided for @battery_regularRecharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get battery_regularRecharge;
+
+  /// No description provided for @battery_perPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'1% every {time}'**
+  String battery_perPercent(String time);
+
+  /// No description provided for @battery_rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge'**
+  String get battery_rate;
+
+  /// No description provided for @battery_perDay.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {value}%/day'**
+  String battery_perDay(String value);
+
+  /// No description provided for @battery_toFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full in'**
+  String get battery_toFull;
+
+  /// No description provided for @battery_isFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get battery_isFull;
+
+  /// No description provided for @battery_fullAt.
+  ///
+  /// In en, this message translates to:
+  /// **'full at {time}'**
+  String battery_fullAt(String time);
+
+  /// No description provided for @battery_images.
+  ///
+  /// In en, this message translates to:
+  /// **'Images left'**
+  String get battery_images;
+
+  /// No description provided for @battery_imagesValue.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {count}'**
+  String battery_imagesValue(String count);
+
+  /// No description provided for @battery_imagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Official estimate · 1MP'**
+  String get battery_imagesHint;
+
+  /// No description provided for @battery_remaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get battery_remaining;
+
+  /// No description provided for @battery_remainingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to V5'**
+  String get battery_remainingHint;
+
+  /// No description provided for @battery_resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Free again'**
+  String get battery_resume;
+
+  /// No description provided for @battery_resumeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'after recharging to 1%'**
+  String get battery_resumeHint;
+
+  /// No description provided for @battery_exhaustedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular and backup are both empty. Each V5 image is billed in Anlas until the battery recharges to 1%.'**
+  String get battery_exhaustedNote;
+
+  /// No description provided for @battery_legacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'V4.5 and older models don\'t use the battery; small Opus images stay free.'**
+  String get battery_legacyNote;
+
+  /// No description provided for @battery_thisRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'This request'**
+  String get battery_thisRequest;
+
+  /// No description provided for @battery_free.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get battery_free;
+
+  /// No description provided for @battery_noBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'no battery used'**
+  String get battery_noBattery;
+
+  /// No description provided for @battery_costPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ −{value}%'**
+  String battery_costPercent(String value);
+
+  /// No description provided for @battery_overFree.
+  ///
+  /// In en, this message translates to:
+  /// **'not free'**
+  String get battery_overFree;
+
+  /// No description provided for @battery_anlasResets.
+  ///
+  /// In en, this message translates to:
+  /// **'resets {date}'**
+  String battery_anlasResets(String date);
+
+  /// No description provided for @battery_anlasForever.
+  ///
+  /// In en, this message translates to:
+  /// **'never expires'**
+  String get battery_anlasForever;
+
+  /// No description provided for @battery_footerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the capsule to refresh'**
+  String get battery_footerHint;
+
+  /// No description provided for @battery_settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota settings'**
+  String get battery_settings;
+
+  /// No description provided for @battery_exhaustTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 battery is empty'**
+  String get battery_exhaustTitle;
+
+  /// No description provided for @battery_exhaustBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular and backup batteries are both used up, so this V5 generation will cost {cost} Anlas. After you confirm, this session won\'t ask again.'**
+  String battery_exhaustBody(int cost);
+
+  /// No description provided for @battery_exhaustConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Anlas'**
+  String get battery_exhaustConfirm;
+
+  /// No description provided for @set_gnBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 battery protection'**
+  String get set_gnBattery;
+
+  /// No description provided for @set_gnBatterySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Once the battery runs out, free V5 generations quietly switch to Anlas billing.'**
+  String get set_gnBatterySub;
+
+  /// No description provided for @set_gnExhaustConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm before billing Anlas when empty'**
+  String get set_gnExhaustConfirm;
+
+  /// No description provided for @set_gnExhaustConfirmSub.
+  ///
+  /// In en, this message translates to:
+  /// **'When regular and backup are both empty, ask before the first Anlas-billed V5 generation; once confirmed, this session won\'t ask again.'**
+  String get set_gnExhaustConfirmSub;
+
+  /// No description provided for @set_gnLowWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Low battery reminder'**
+  String get set_gnLowWarn;
+
+  /// No description provided for @set_gnLowWarnSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a short notice by the header capsule once the regular battery drops below the threshold.'**
+  String get set_gnLowWarnSub;
+
+  /// No description provided for @set_gnLowThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder threshold'**
+  String get set_gnLowThreshold;
+
+  /// No description provided for @set_gnCapsule.
+  ///
+  /// In en, this message translates to:
+  /// **'Header capsule'**
+  String get set_gnCapsule;
+
+  /// No description provided for @set_gnCapsuleSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The cell icon follows the remaining charge; hover to open the quota card.'**
+  String get set_gnCapsuleSub;
+
+  /// No description provided for @set_gnCapsuleCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Cell + percent'**
+  String get set_gnCapsuleCell;
+
+  /// No description provided for @set_gnCapsulePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Percent only'**
+  String get set_gnCapsulePercent;
+
+  /// No description provided for @set_gnCapsuleHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get set_gnCapsuleHidden;
+
+  /// No description provided for @set_gnBatteryUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery used'**
+  String get set_gnBatteryUsed;
+
+  /// No description provided for @set_gnBatteryUsedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {images} images · +{recharge}% recharged'**
+  String set_gnBatteryUsedSub(String images, String recharge);
+
+  /// No description provided for @set_gnBatteryNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No samples yet today'**
+  String get set_gnBatteryNoData;
+
+  /// No description provided for @set_gnExhaustTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty-battery confirmations'**
+  String get set_gnExhaustTimes;
+
+  /// No description provided for @set_accBatteryRate.
+  ///
+  /// In en, this message translates to:
+  /// **'+{rate}%/h'**
+  String set_accBatteryRate(String rate);
+
+  /// No description provided for @set_accFullIn.
+  ///
+  /// In en, this message translates to:
+  /// **'full in {time}'**
+  String set_accFullIn(String time);
+
+  /// No description provided for @set_accReserveOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup inactive'**
+  String get set_accReserveOff;
+
+  /// No description provided for @set_accReserveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup {value}%'**
+  String set_accReserveOn(String value);
+
+  /// No description provided for @set_accAnlasNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription Anlas resets {date} · purchased Anlas never expire'**
+  String set_accAnlasNote(String date);
+
+  /// No description provided for @set_accAnlasNoteNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased Anlas never expire'**
+  String get set_accAnlasNoteNoDate;
+
+  /// No description provided for @set_accBatteryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The battery only covers V5: single images up to 1MP and 28 steps use the battery first, then the backup; only when both are empty is Anlas charged.'**
+  String get set_accBatteryHint;
+
+  /// No description provided for @navShell_anlasSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub {sub} · Paid {buy}'**
+  String navShell_anlasSplit(String sub, String buy);
+
+  /// No description provided for @stats_batteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 battery'**
+  String get stats_batteryTitle;
+
+  /// No description provided for @stats_batteryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged on this device each time the quota refreshes'**
+  String get stats_batteryHint;
+
+  /// No description provided for @stats_batteryNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get stats_batteryNow;
+
+  /// No description provided for @stats_batteryReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'backup {value}%'**
+  String stats_batteryReserve(String value);
+
+  /// No description provided for @stats_batteryUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get stats_batteryUsed;
+
+  /// No description provided for @stats_batteryImages.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {count} images'**
+  String stats_batteryImages(String count);
+
+  /// No description provided for @stats_batteryLowest.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest'**
+  String get stats_batteryLowest;
+
+  /// No description provided for @stats_batteryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get stats_batteryEmpty;
+
+  /// No description provided for @stats_batteryEmptyHours.
+  ///
+  /// In en, this message translates to:
+  /// **'h · billed in Anlas'**
+  String get stats_batteryEmptyHours;
+
+  /// No description provided for @stats_batteryLegendRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular battery'**
+  String get stats_batteryLegendRegular;
+
+  /// No description provided for @stats_batteryLegendReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup battery'**
+  String get stats_batteryLegendReserve;
+
+  /// No description provided for @stats_batteryLegendEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty, billed in Anlas'**
+  String get stats_batteryLegendEmpty;
+
+  /// No description provided for @stats_batteryEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from images'**
+  String get stats_batteryEstimated;
+
+  /// No description provided for @stats_batteryMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured locally'**
+  String get stats_batteryMeasured;
+
+  /// No description provided for @stats_batteryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The dashed part is inferred from V5 images in the gallery; treat it as a rough guide.'**
+  String get stats_batteryNote;
+
+  /// No description provided for @stats_batteryNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No records yet. Stay signed in and each quota refresh adds one.'**
+  String get stats_batteryNoData;
+
   /// No description provided for @metadataImport_noCharactersReplaceClears.
   ///
   /// In en, this message translates to:
@@ -26100,12 +26664,6 @@ abstract class AppLocalizations {
   /// **'{n} Anlas / month'**
   String set_accMonthly(Object n);
 
-  /// No description provided for @set_accRemaining.
-  ///
-  /// In en, this message translates to:
-  /// **'{n} left'**
-  String set_accRemaining(Object n);
-
   /// No description provided for @set_accResets.
   ///
   /// In en, this message translates to:
@@ -27033,7 +27591,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_gnFreeTip.
   ///
   /// In en, this message translates to:
-  /// **'Opus free generations are already excluded; the threshold only counts what will be charged.'**
+  /// **'Free rules\nV5: a single image up to 28 steps and 1MP uses the battery, not Anlas; once the battery is empty it\'s billed in Anlas.\nV4.5 and older: small Opus images are free and don\'t use the battery.\nThe threshold only counts the Anlas actually charged.'**
   String get set_gnFreeTip;
 
   /// No description provided for @set_stDesc.

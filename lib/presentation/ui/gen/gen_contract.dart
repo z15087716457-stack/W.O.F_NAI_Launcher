@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import '../kit/ui_battery.dart';
 import '../kit/ui_resource_kind.dart';
 import '../channel/channel_contract.dart';
 import '../../../data/models/prompt_reading.dart';
@@ -26,8 +27,7 @@ bool _genEquals(Object? a, Object? b) {
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
     for (final entry in a.entries) {
-      if (!b.containsKey(entry.key) ||
-          !_genEquals(entry.value, b[entry.key])) {
+      if (!b.containsKey(entry.key) || !_genEquals(entry.value, b[entry.key])) {
         return false;
       }
     }
@@ -176,26 +176,36 @@ class GenModel with _GenValue {
   List<Object?> get _values => [id, name, description, legacy];
 }
 
-/// 账号额度胶囊。
+/// 顶栏 V5 电池格的样式（设置「生成与额度 · 顶栏胶囊」）。
+enum GenBatteryStyle { cell, percent, hidden }
+
+/// 账号额度胶囊与悬停额度卡。
 @immutable
 class GenQuota with _GenValue {
   const GenQuota({
-    this.opusPercent,
-    this.opusUsingReserve = false,
-    this.opusTip,
+    this.battery,
+    this.batteryApplies = true,
+    this.batteryStyle = GenBatteryStyle.cell,
+    this.updatedAt,
+    this.lowNotice,
     this.anlas,
     this.subscriptionAnlas,
     this.purchasedAnlas,
+    this.anlasResetsAt,
   });
 
-  /// 当前使用的 Opus 额度池余量，保留超过 100% 的值；null = 不显示这一格。
-  final double? opusPercent;
+  /// V5 电池（Opus 免费额度）；非 Opus 或没有用量数据为 null（不显示电池格和额度卡电池区）。
+  final UiBattery? battery;
 
-  /// 常规额度已用尽，当前显示已激活的备用额度。
-  final bool opusUsingReserve;
+  /// 当前模型受电池限制（V5）。false 时胶囊只留 Anlas，额度卡电池区变灰并说明。
+  final bool batteryApplies;
+  final GenBatteryStyle batteryStyle;
 
-  /// Opus 格的悬停说明，分别列出常规与备用额度。
-  final String? opusTip;
+  /// 最近一次读到订阅数据的时间。
+  final DateTime? updatedAt;
+
+  /// 常规电池刚跌破的提醒阈值（%）；null = 没有提醒。
+  final int? lowNotice;
 
   /// Anlas 余额；null = 未知。
   final int? anlas;
@@ -205,14 +215,26 @@ class GenQuota with _GenValue {
 
   /// 付费购买的 Anlas；null = 未取得明细。
   final int? purchasedAnlas;
+
+  /// 订阅赠送部分的下次重置日（订阅到期 / 续期日）；null = 不显示。
+  final DateTime? anlasResetsAt;
+
+  /// 胶囊里显示电池格。
+  bool get showsBattery =>
+      battery != null &&
+      batteryApplies &&
+      batteryStyle != GenBatteryStyle.hidden;
   @override
   List<Object?> get _values => [
-    opusPercent,
-    opusUsingReserve,
-    opusTip,
+    battery,
+    batteryApplies,
+    batteryStyle,
+    updatedAt,
+    lowNotice,
     anlas,
     subscriptionAnlas,
     purchasedAnlas,
+    anlasResetsAt,
   ];
 }
 
@@ -1622,6 +1644,8 @@ class GenActions {
     required this.onModelChanged,
     required this.onFurryChanged,
     required this.onOpenQuota,
+    this.onOpenQuotaSettings,
+    this.onDismissLowNotice,
     required this.onNegativeTab,
     required this.onClearPrompt,
     required this.onQualityPreset,
@@ -1724,6 +1748,8 @@ class GenActions {
     onModelChanged: (v) => log('onModelChanged($v)'),
     onFurryChanged: (v) => log('onFurryChanged($v)'),
     onOpenQuota: () => log('onOpenQuota'),
+    onOpenQuotaSettings: () => log('onOpenQuotaSettings'),
+    onDismissLowNotice: () => log('onDismissLowNotice'),
     onNegativeTab: (v) => log('onNegativeTab($v)'),
     onClearPrompt: (v) => log('onClearPrompt($v)'),
     onQualityPreset: (v) => log('onQualityPreset($v)'),
@@ -1830,6 +1856,8 @@ class GenActions {
         onModelChanged: onModelChanged,
         onFurryChanged: onFurryChanged,
         onOpenQuota: onOpenQuota,
+        onOpenQuotaSettings: onOpenQuotaSettings,
+        onDismissLowNotice: onDismissLowNotice,
         onNegativeTab: onNegativeTab,
         onClearPrompt: onClearPrompt,
         onQualityPreset: onQualityPreset,
@@ -1933,8 +1961,14 @@ class GenActions {
   final ValueChanged<bool>? onTurboChanged;
   final ValueChanged<bool> onFurryChanged;
 
-  /// 点额度胶囊（打开订阅 / 余额说明）。
+  /// 点额度胶囊 / 额度卡的刷新按钮：刷新订阅与余额。
   final VoidCallback onOpenQuota;
+
+  /// 额度卡底部“额度设置”：打开设置的「生成与额度」页；null = 不显示入口。
+  final VoidCallback? onOpenQuotaSettings;
+
+  /// 低电量提醒显示过或被看到后收起。
+  final VoidCallback? onDismissLowNotice;
 
   // 提示词
   final ValueChanged<bool> onNegativeTab;

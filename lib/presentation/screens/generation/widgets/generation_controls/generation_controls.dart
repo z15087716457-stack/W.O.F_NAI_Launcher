@@ -306,6 +306,7 @@ class _GenerationControlsState extends ConsumerState<GenerationControls> {
       context: context,
       ref: ref,
       cost: cost,
+      model: params.model,
     );
     if (!confirmed || !context.mounted) return;
     if (widget.canGenerate?.call() == false ||

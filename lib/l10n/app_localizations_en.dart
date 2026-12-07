@@ -6638,6 +6638,342 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get battery_title => 'V5 generation quota';
+
+  @override
+  String get battery_short => 'V5 battery';
+
+  @override
+  String get battery_unread => 'Battery not loaded';
+
+  @override
+  String get battery_phaseIdle => 'Not used by this model';
+
+  @override
+  String get battery_phaseFull => 'Full';
+
+  @override
+  String get battery_phaseCharging => 'Recharging';
+
+  @override
+  String get battery_phasePaused => 'Not recharging';
+
+  @override
+  String get battery_phaseLow => 'Low · recharging';
+
+  @override
+  String get battery_phaseCritical => 'Almost empty';
+
+  @override
+  String get battery_phaseReserve => 'Using backup battery';
+
+  @override
+  String get battery_phaseExhausted => 'Empty · billed in Anlas';
+
+  @override
+  String battery_daysHours(int days, int hours) {
+    return '$days d $hours h';
+  }
+
+  @override
+  String battery_minutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get battery_updatedNow => 'Updated just now';
+
+  @override
+  String battery_updatedSeconds(int seconds) {
+    return '${seconds}s ago';
+  }
+
+  @override
+  String battery_updatedMinutes(int minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String battery_updatedHours(int hours) {
+    return '$hours h ago';
+  }
+
+  @override
+  String get battery_refresh => 'Refresh';
+
+  @override
+  String get battery_billed => 'Billed';
+
+  @override
+  String battery_lowNotice(int threshold) {
+    return 'V5 battery below $threshold%';
+  }
+
+  @override
+  String get battery_regularLabel => 'Regular';
+
+  @override
+  String battery_overflow(String value) {
+    return '$value over';
+  }
+
+  @override
+  String get battery_reserveLabel => 'Backup';
+
+  @override
+  String get battery_reserveShort => 'backup';
+
+  @override
+  String get battery_reserveInactive => 'Backup inactive';
+
+  @override
+  String get battery_reserveNoRecharge => 'Doesn\'t recharge';
+
+  @override
+  String get battery_regularRecharge => 'Regular';
+
+  @override
+  String battery_perPercent(String time) {
+    return '1% every $time';
+  }
+
+  @override
+  String get battery_rate => 'Recharge';
+
+  @override
+  String battery_perDay(String value) {
+    return '≈ $value%/day';
+  }
+
+  @override
+  String get battery_toFull => 'Full in';
+
+  @override
+  String get battery_isFull => 'Full';
+
+  @override
+  String battery_fullAt(String time) {
+    return 'full at $time';
+  }
+
+  @override
+  String get battery_images => 'Images left';
+
+  @override
+  String battery_imagesValue(String count) {
+    return '≈ $count';
+  }
+
+  @override
+  String get battery_imagesHint => 'Official estimate · 1MP';
+
+  @override
+  String get battery_remaining => 'Battery';
+
+  @override
+  String get battery_remainingHint => 'Applies to V5';
+
+  @override
+  String get battery_resume => 'Free again';
+
+  @override
+  String get battery_resumeHint => 'after recharging to 1%';
+
+  @override
+  String get battery_exhaustedNote =>
+      'Regular and backup are both empty. Each V5 image is billed in Anlas until the battery recharges to 1%.';
+
+  @override
+  String get battery_legacyNote =>
+      'V4.5 and older models don\'t use the battery; small Opus images stay free.';
+
+  @override
+  String get battery_thisRequest => 'This request';
+
+  @override
+  String get battery_free => 'Free';
+
+  @override
+  String get battery_noBattery => 'no battery used';
+
+  @override
+  String battery_costPercent(String value) {
+    return '≈ −$value%';
+  }
+
+  @override
+  String get battery_overFree => 'not free';
+
+  @override
+  String battery_anlasResets(String date) {
+    return 'resets $date';
+  }
+
+  @override
+  String get battery_anlasForever => 'never expires';
+
+  @override
+  String get battery_footerHint => 'Click the capsule to refresh';
+
+  @override
+  String get battery_settings => 'Quota settings';
+
+  @override
+  String get battery_exhaustTitle => 'V5 battery is empty';
+
+  @override
+  String battery_exhaustBody(int cost) {
+    return 'Regular and backup batteries are both used up, so this V5 generation will cost $cost Anlas. After you confirm, this session won\'t ask again.';
+  }
+
+  @override
+  String get battery_exhaustConfirm => 'Continue with Anlas';
+
+  @override
+  String get set_gnBattery => 'V5 battery protection';
+
+  @override
+  String get set_gnBatterySub =>
+      'Once the battery runs out, free V5 generations quietly switch to Anlas billing.';
+
+  @override
+  String get set_gnExhaustConfirm => 'Confirm before billing Anlas when empty';
+
+  @override
+  String get set_gnExhaustConfirmSub =>
+      'When regular and backup are both empty, ask before the first Anlas-billed V5 generation; once confirmed, this session won\'t ask again.';
+
+  @override
+  String get set_gnLowWarn => 'Low battery reminder';
+
+  @override
+  String get set_gnLowWarnSub =>
+      'Show a short notice by the header capsule once the regular battery drops below the threshold.';
+
+  @override
+  String get set_gnLowThreshold => 'Reminder threshold';
+
+  @override
+  String get set_gnCapsule => 'Header capsule';
+
+  @override
+  String get set_gnCapsuleSub =>
+      'The cell icon follows the remaining charge; hover to open the quota card.';
+
+  @override
+  String get set_gnCapsuleCell => 'Cell + percent';
+
+  @override
+  String get set_gnCapsulePercent => 'Percent only';
+
+  @override
+  String get set_gnCapsuleHidden => 'Hidden';
+
+  @override
+  String get set_gnBatteryUsed => 'Battery used';
+
+  @override
+  String set_gnBatteryUsedSub(String images, String recharge) {
+    return '≈ $images images · +$recharge% recharged';
+  }
+
+  @override
+  String get set_gnBatteryNoData => 'No samples yet today';
+
+  @override
+  String get set_gnExhaustTimes => 'Empty-battery confirmations';
+
+  @override
+  String set_accBatteryRate(String rate) {
+    return '+$rate%/h';
+  }
+
+  @override
+  String set_accFullIn(String time) {
+    return 'full in $time';
+  }
+
+  @override
+  String get set_accReserveOff => 'Backup inactive';
+
+  @override
+  String set_accReserveOn(String value) {
+    return 'Backup $value%';
+  }
+
+  @override
+  String set_accAnlasNote(String date) {
+    return 'Subscription Anlas resets $date · purchased Anlas never expire';
+  }
+
+  @override
+  String get set_accAnlasNoteNoDate => 'Purchased Anlas never expire';
+
+  @override
+  String get set_accBatteryHint =>
+      'The battery only covers V5: single images up to 1MP and 28 steps use the battery first, then the backup; only when both are empty is Anlas charged.';
+
+  @override
+  String navShell_anlasSplit(String sub, String buy) {
+    return 'Sub $sub · Paid $buy';
+  }
+
+  @override
+  String get stats_batteryTitle => 'V5 battery';
+
+  @override
+  String get stats_batteryHint =>
+      'Logged on this device each time the quota refreshes';
+
+  @override
+  String get stats_batteryNow => 'Now';
+
+  @override
+  String stats_batteryReserve(String value) {
+    return 'backup $value%';
+  }
+
+  @override
+  String get stats_batteryUsed => 'Used';
+
+  @override
+  String stats_batteryImages(String count) {
+    return '≈ $count images';
+  }
+
+  @override
+  String get stats_batteryLowest => 'Lowest';
+
+  @override
+  String get stats_batteryEmpty => 'Empty';
+
+  @override
+  String get stats_batteryEmptyHours => 'h · billed in Anlas';
+
+  @override
+  String get stats_batteryLegendRegular => 'Regular battery';
+
+  @override
+  String get stats_batteryLegendReserve => 'Backup battery';
+
+  @override
+  String get stats_batteryLegendEmpty => 'Empty, billed in Anlas';
+
+  @override
+  String get stats_batteryEstimated => 'Estimated from images';
+
+  @override
+  String get stats_batteryMeasured => 'Measured locally';
+
+  @override
+  String get stats_batteryNote =>
+      'The dashed part is inferred from V5 images in the gallery; treat it as a rough guide.';
+
+  @override
+  String get stats_batteryNoData =>
+      'No records yet. Stay signed in and each quota refresh adds one.';
+
+  @override
   String get metadataImport_noCharactersReplaceClears =>
       'No character data; replace clears current characters';
 
@@ -15026,11 +15362,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String set_accRemaining(Object n) {
-    return '$n left';
-  }
-
-  @override
   String set_accResets(Object date) {
     return 'resets $date';
   }
@@ -15549,7 +15880,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_gnFreeTip =>
-      'Opus free generations are already excluded; the threshold only counts what will be charged.';
+      'Free rules\nV5: a single image up to 28 steps and 1MP uses the battery, not Anlas; once the battery is empty it\'s billed in Anlas.\nV4.5 and older: small Opus images are free and don\'t use the battery.\nThe threshold only counts the Anlas actually charged.';
 
   @override
   String get set_stDesc =>

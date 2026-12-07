@@ -3,12 +3,14 @@ import 'package:intl/intl.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/common/studio_icons.dart';
+import '../kit/ui_battery.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_keycap.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_progress.dart';
+import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'nav_contract.dart';
 import 'nav_labels.dart';
@@ -267,7 +269,80 @@ class NavAccountPopover extends StatelessWidget {
               ),
             ),
           ],
-          if (cur != null && data.anlas != null) ...[
+          if (cur != null && data.anlas != null && data.battery != null) ...[
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                key: const Key('account-popover-balances'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: _BalanceTile(
+                      key: const Key('account-popover-battery'),
+                      label: l.battery_short,
+                      icon: UiBatteryGlyph(battery: data.battery!, width: 16),
+                      value: UiBatteryNumber(data.battery!.active, size: 20),
+                      side: data.battery!.perHour > 0
+                          ? '+${UiBatteryFormat.rate(data.battery!.perHour)}/h'
+                          : null,
+                      footer: UiBatteryPack(
+                        battery: data.battery!,
+                        height: 6,
+                        reserveWidth: 24,
+                        showEmptyReserve: false,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _BalanceTile(
+                      key: const Key('account-popover-anlas'),
+                      label: 'Anlas',
+                      icon: UiSvgIcon.asset(
+                        'assets/icons/nai-icon-anlas.svg',
+                        size: 11,
+                        colorFilter: ColorFilter.mode(c.amber, BlendMode.srcIn),
+                      ),
+                      value: Text(
+                        _thousands.format(data.anlas),
+                        style: UiText.mono(
+                          20,
+                          weight: FontWeight.w500,
+                          letterSpacing: -.6,
+                          height: 1,
+                          color: c.ink,
+                        ),
+                      ),
+                      footer:
+                          data.subscriptionAnlas == null ||
+                              data.purchasedAnlas == null
+                          ? null
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                UiAnlasSplitBar(
+                                  subscription: data.subscriptionAnlas!,
+                                  purchased: data.purchasedAnlas!,
+                                  track: c.hover,
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  l.navShell_anlasSplit(
+                                    _thousands.format(data.subscriptionAnlas),
+                                    _thousands.format(data.purchasedAnlas),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(10.5, color: c.faint),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (cur != null && data.anlas != null) ...[
             const SizedBox(height: 12),
             Container(
               key: const Key('account-popover-anlas'),
@@ -344,7 +419,10 @@ class NavAccountPopover extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    subText(a) ?? login(a),
+                                    subText(a) ??
+                                        (data.battery == null
+                                            ? login(a)
+                                            : '${login(a)} · ${l.battery_unread}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: UiText.sans(11, color: subColor(a)),
@@ -393,6 +471,72 @@ class NavAccountPopover extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 账号弹窗里的余额格：标签 + 小图标、大数字（右侧可带一句弱色说明）、底部条。
+class _BalanceTile extends StatelessWidget {
+  const _BalanceTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.value,
+    this.side,
+    this.footer,
+  });
+
+  final String label;
+  final Widget icon;
+  final Widget value;
+  final String? side;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: c.control,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+              ),
+              icon,
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: value,
+                ),
+              ),
+              if (side != null) ...[
+                const Spacer(),
+                Text(side!, style: UiText.mono(10.5, color: c.faint)),
+              ],
+            ],
+          ),
+          if (footer != null) ...[const SizedBox(height: 8), footer!],
         ],
       ),
     );

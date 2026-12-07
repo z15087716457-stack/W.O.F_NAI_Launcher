@@ -8,6 +8,7 @@ import '../channel/channel_contract.dart';
 import '../channel/channel_format.dart';
 import '../channel/channel_geometry.dart';
 import '../channel/channel_settings.dart';
+import '../kit/ui_battery.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
@@ -32,7 +33,6 @@ class SettingsAccountPage extends StatelessWidget {
     final d = s.data;
     final cur = d.account.current;
     final tier = cur?.tier;
-    final anlas = cur?.anlas;
     return SettingsPageFrame(
       title: SettingsPageTitle(
         eyebrow: SettingsFormat.eyebrow(SettingsPageId.account),
@@ -42,59 +42,13 @@ class SettingsAccountPage extends StatelessWidget {
       aside: [
         if (tier != null && tier != SettingsTier.none)
           SettingsAsideCard(
+            key: const Key('account-subscription'),
             title: l.set_accSub,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  spacing: 8,
-                  children: [
-                    UiMini(SettingsFormat.tier(tier), tone: UiMiniTone.accent),
-                    Text(
-                      l.set_accMonthly(
-                        SettingsFormat.count(d.account.monthlyAnlas),
-                      ),
-                      style: UiText.sans(12, color: c.muted),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SettingsBar(
-                  value: anlas == null || d.account.monthlyAnlas == 0
-                      ? 0
-                      : anlas / d.account.monthlyAnlas,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(
-                      anlas == null
-                          ? l.set_accBalanceUnread
-                          : l.set_accRemaining(SettingsFormat.count(anlas)),
-                      style: UiText.sans(11, color: c.faint),
-                    ),
-                    const Spacer(),
-                    if (cur!.renewsAt != null)
-                      Text(
-                        l.set_accResets(SettingsFormat.monthDay(cur.renewsAt!)),
-                        style: UiText.sans(11, color: c.faint),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    SettingsBtn(
-                      label: l.set_accPortal,
-                      glyph: SettingsGlyphs.external,
-                      small: true,
-                      onTap: s.actions.onOpenAccountPortal,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+            badge: UiMini(SettingsFormat.tier(tier), tone: UiMiniTone.accent),
+            child: _SubscriptionAside(account: cur!, data: d.account),
           ),
+        if (cur?.battery != null)
+          SettingsHint.text(context, l.set_accBatteryHint),
         SettingsHint.text(context, l.set_accSwitchHint),
       ],
       children: [
@@ -137,6 +91,175 @@ class SettingsAccountPage extends StatelessWidget {
               title: l.set_accAutoLogin,
               subtitle: l.set_accAutoLoginSub,
               control: const SetSwitch(SettingKey.autoLogin),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 账号页右栏订阅卡：上半 V5 电池（大号百分比、迷你电池组、回充与备用），
+/// 下半 Anlas（订阅赠送 / 付费分段，不再把合计当成月额度的进度）。
+class _SubscriptionAside extends StatelessWidget {
+  const _SubscriptionAside({required this.account, required this.data});
+  final SettingsAccount account;
+  final SettingsAccountData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = context.ui;
+    final s = SettingsScope.of(context);
+    final b = account.battery;
+    final anlas = account.anlas;
+    final sub = data.subscriptionAnlas;
+    final buy = data.purchasedAnlas;
+    final faint = UiText.sans(11, color: c.faint);
+    Widget line(String k, String v, [String? suffix]) => SizedBox(
+      height: 22,
+      child: Row(
+        children: [
+          Text(k, style: UiText.sans(12, color: c.muted)),
+          const Spacer(),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: v),
+                if (suffix != null)
+                  TextSpan(
+                    text: ' $suffix',
+                    style: UiText.sans(12, color: c.faint),
+                  ),
+              ],
+            ),
+            style: UiText.mono(12, weight: FontWeight.w500, color: c.ink),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (b != null) ...[
+          Row(
+            children: [
+              Text(l.battery_short, style: UiText.sans(12, color: c.muted)),
+              const Spacer(),
+              UiBatteryStatus(battery: b, size: 11.5),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: UiBatteryNumber(
+              b.active,
+              size: 30,
+              color: b.usingReserve
+                  ? c.quotaReserve
+                  : b.exhausted
+                  ? c.error
+                  : c.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          UiBatteryPack(
+            key: const Key('account-battery-pack'),
+            battery: b,
+            height: 8,
+            reserveWidth: 30,
+            showEmptyReserve: false,
+          ),
+          const SizedBox(height: 6),
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    if (b.perHour > 0)
+                      l.set_accBatteryRate(UiBatteryFormat.rate(b.perHour)),
+                    if (b.untilFull case final full?)
+                      l.set_accFullIn(UiBatteryFormat.duration(l, full)),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: faint,
+                ),
+              ),
+              Text(
+                b.hasReserve
+                    ? l.set_accReserveOn(UiBatteryFormat.number(b.reserve))
+                    : l.set_accReserveOff,
+                style: faint.copyWith(
+                  color: b.hasReserve ? c.quotaReserve : c.faint,
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1, thickness: 1, color: c.line),
+          ),
+        ],
+        Row(
+          children: [
+            Text('Anlas', style: UiText.sans(12, color: c.muted)),
+            const Spacer(),
+            Text(
+              anlas == null
+                  ? l.set_accBalanceUnread
+                  : SettingsFormat.count(anlas),
+              style: UiText.mono(15, weight: FontWeight.w500, color: c.ink),
+            ),
+          ],
+        ),
+        if (sub != null && buy != null) ...[
+          const SizedBox(height: 8),
+          UiAnlasSplitBar(subscription: sub, purchased: buy),
+          const SizedBox(height: 8),
+          line(
+            l.anlas_subscription,
+            SettingsFormat.count(sub),
+            data.monthlyAnlas > 0
+                ? '/ ${SettingsFormat.count(data.monthlyAnlas)}'
+                : null,
+          ),
+          line(l.anlas_purchased, SettingsFormat.count(buy)),
+          const SizedBox(height: 4),
+          Text(
+            account.renewsAt == null
+                ? l.set_accAnlasNoteNoDate
+                : l.set_accAnlasNote(
+                    SettingsFormat.monthDay(account.renewsAt!),
+                  ),
+            style: faint,
+          ),
+        ] else ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                l.set_accMonthly(SettingsFormat.count(data.monthlyAnlas)),
+                style: faint,
+              ),
+              const Spacer(),
+              if (account.renewsAt != null)
+                Text(
+                  l.set_accResets(SettingsFormat.monthDay(account.renewsAt!)),
+                  style: faint,
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            SettingsBtn(
+              label: l.set_accPortal,
+              glyph: SettingsGlyphs.external,
+              small: true,
+              onTap: s.actions.onOpenAccountPortal,
             ),
           ],
         ),
@@ -194,6 +317,25 @@ class _AccountRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
+          if (a.battery case final b?) ...[
+            Column(
+              key: Key('account-battery-${a.id}'),
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    UiBatteryGlyph(battery: b, width: 18),
+                    UiBatteryNumber(b.active, size: 13.5),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(l.battery_short, style: UiText.sans(11, color: c.faint)),
+              ],
+            ),
+            Container(width: 1, height: 26, color: c.line),
+          ],
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Column(
@@ -996,10 +1138,7 @@ class _ChannelSectionState extends State<_ChannelSection> {
               title,
               style: UiText.sans(11.5, weight: FontWeight.w600, color: c.muted),
             ),
-            Text(
-              '${list.length}',
-              style: UiText.mono(11, color: c.faint),
-            ),
+            Text('${list.length}', style: UiText.mono(11, color: c.faint)),
           ],
         ),
         Wrap(
@@ -1013,8 +1152,7 @@ class _ChannelSectionState extends State<_ChannelSection> {
                 on: ch.mode == ChannelMode.fixed
                     ? ch.fixed == t
                     : ch.pool.contains(t),
-                faded:
-                    ch.mode == ChannelMode.random && !ch.pool.contains(t),
+                faded: ch.mode == ChannelMode.random && !ch.pool.contains(t),
                 onTap: () => tap(t),
               ),
           ],

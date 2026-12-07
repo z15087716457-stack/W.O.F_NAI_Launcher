@@ -3,6 +3,8 @@
 // 把 NavActions 接到路由 / service 上。界面不 import 任何 provider、路由或旧界面。
 import 'package:flutter/widgets.dart';
 
+import '../kit/ui_battery.dart';
+
 /// 导航栏上的页面。顺序和分组由界面固定（[navGroups]），接线方只做和 `AppBranch` 的一一映射。
 enum NavPage {
   generation,
@@ -151,6 +153,9 @@ class NavAccountData {
     this.current,
     this.others = const [],
     this.anlas,
+    this.subscriptionAnlas,
+    this.purchasedAnlas,
+    this.battery,
     this.plan,
     this.busy = false,
   });
@@ -163,6 +168,13 @@ class NavAccountData {
 
   /// Anlas 余额（`subscriptionNotifierProvider` 的 `anlasBalance`）；拿不到为 null，弹窗里不显示这一块。
   final int? anlas;
+
+  /// 订阅赠送 / 付费购买的 Anlas；拿不到明细为 null，弹窗不画分段条。
+  final int? subscriptionAnlas;
+  final int? purchasedAnlas;
+
+  /// 当前 Opus 账号的 V5 电池；有它时弹窗把余额格拆成“V5 电池 / Anlas”两格。
+  final UiBattery? battery;
 
   /// 套餐名，例如 `Opus`；拿不到为 null，展开浮层头部只写 Anlas。
   final String? plan;

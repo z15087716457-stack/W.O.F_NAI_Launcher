@@ -11,9 +11,12 @@ import '../../../data/models/upscale/local_upscale_models.dart';
 import '../../../data/services/anlas_statistics_service.dart';
 import '../../../data/services/anlas_usage_metrics.dart';
 import '../../../data/services/danbooru_auth_service.dart';
+import '../../../data/services/opus_battery_history.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../providers/account_manager_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/subscription_provider.dart';
 import '../../providers/canvas_channel_provider.dart';
 import '../../providers/cost_estimate_provider.dart';
 import '../../providers/font_provider.dart';
@@ -28,6 +31,7 @@ import '../../providers/update_provider.dart';
 import '../../ui/channel/channel_contract.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../../ui/settings/settings_format.dart';
+import '../opus_battery_mapping.dart';
 import 'settings_accounts.dart';
 import 'settings_agent.dart';
 import 'settings_backups.dart';
@@ -67,6 +71,7 @@ SettingsValueLabel settingsValueLabels(
       return switch (key) {
         SettingKey.uiScale => '${(value * 100).round()}%',
         SettingKey.costThreshold => '${value.round()} Anlas',
+        SettingKey.opusLowThreshold => '${value.round()}%',
         SettingKey.seedInputNoise ||
         SettingKey.seedLatentNoise => value.toStringAsFixed(2),
         _ => '${value.round()}',
@@ -154,6 +159,16 @@ Map<SettingKey, List<SettingsOption>> settingsOptions(
   };
 }
 
+/// 今天（本地 0 点起）的电池消耗与回充；当前账号今天不足两次采样为 null。
+OpusBatteryUsage? settingsBatteryToday(WidgetRef ref, DateTime now) {
+  final account = ref.watch(authNotifierProvider.select((a) => a.accountId));
+  final samples =
+      ref.watch(opusBatteryHistoryProvider).valueOrNull?[account] ?? const [];
+  final midnight = DateTime(now.year, now.month, now.day);
+  if (samples.where((s) => !s.at.isBefore(midnight)).length < 2) return null;
+  return opusBatteryUsage(samples, midnight, now);
+}
+
 SettingsViewData settingsViewData(
   BuildContext context,
   WidgetRef ref,
@@ -166,12 +181,11 @@ SettingsViewData settingsViewData(
       ? settingsAccountsData(
           settingsAccountFacts(ref),
           todayUsed:
-              ref
-                  .watch(
-                    anlasStatisticsServiceProvider.select(
-                      (v) => v.valueOrNull?.todayCost,
-                    ),
-                  ) ??
+              ref.watch(
+                anlasStatisticsServiceProvider.select(
+                  (v) => v.valueOrNull?.todayCost,
+                ),
+              ) ??
               0,
         )
       : const SettingsAccountData();
@@ -230,6 +244,10 @@ SettingsViewData settingsViewData(
   final metrics = needsGeneration
       ? ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now)
       : null;
+  final battery = needsGeneration
+      ? uiBatteryOf(ref.watch(subscriptionNotifierProvider).subscription)
+      : null;
+  final batteryToday = battery == null ? null : settingsBatteryToday(ref, now);
   final translation = config.interfaceFor(LauncherInterface.translate);
   final tagTranslation = config.interfaceFor(LauncherInterface.tagTranslate);
   final needsPrivacy = page == SettingsPageId.privacy;
@@ -348,6 +366,10 @@ SettingsViewData settingsViewData(
       hourlyUsage: metrics?.hourly ?? const [],
       warningsToday: metrics?.warnings ?? 0,
       maxSingleToday: metrics?.maxDeduction ?? 0,
+      battery: battery,
+      batteryUsedToday: batteryToday?.used,
+      batteryRechargedToday: batteryToday?.recharged ?? 0,
+      exhaustedToday: metrics?.exhaustedConfirms ?? 0,
       translationModel: translation.isConfigured ? translation.model : null,
       ragTagsReady: ragSettings.enabled && (ragStatus?.available ?? false),
     ),

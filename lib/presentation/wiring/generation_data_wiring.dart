@@ -14,7 +14,6 @@ import '../../data/models/prompt_block/pill_document.dart';
 import '../../core/services/anlas_calculator.dart';
 import '../../core/services/prompt_token_counter_service.dart';
 import '../../data/models/image/image_params.dart' show ImageParamsExtension;
-import '../../data/models/user/user_subscription.dart';
 import '../../data/services/alias_resolver_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -46,13 +45,14 @@ import '../providers/prompt_block_library_provider.dart';
 import '../providers/prompt_token_counter_provider.dart';
 import '../providers/prompt_translation_provider.dart';
 import '../providers/quality_preset_provider.dart';
+import '../providers/opus_battery_provider.dart';
+import '../providers/share_image_settings_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/uc_preset_provider.dart';
 import '../screens/generation/widgets/generation_controls/generate_button_copy.dart';
 import '../ui/gen/gen_contract.dart';
 import '../widgets/bridge/agent_bridge_indicator.dart';
 import '../utils/official_image_variations.dart';
-import '../utils/opus_usage_presentation.dart';
 import '../utils/generation_error_presentation.dart';
 import 'generation_backend.dart';
 import 'generation_drop_wiring.dart';
@@ -60,6 +60,7 @@ import 'generation_reference_identity.dart';
 import 'generation_references.dart';
 import 'generation_settings.dart';
 import 'generation_view_mapping.dart';
+import 'opus_battery_mapping.dart';
 import 'tools_generation_wiring.dart';
 import 'resource_window_wiring.dart';
 
@@ -268,9 +269,7 @@ final _generationModelsViewProvider = Provider.autoDispose
       );
       return List<GenModel>.unmodifiable([
         for (final id in {
-          ...ImageModels.allModels.where(
-            (id) => !ImageModels.isTurboModel(id),
-          ),
+          ...ImageModels.allModels.where((id) => !ImageModels.isTurboModel(id)),
           ImageModels.baseModelForTurboModel(model) ?? model,
         })
           GenModel(
@@ -295,16 +294,27 @@ final _generationQuotaViewProvider = Provider.autoDispose
         ),
       );
       final subscription = sub.subscription;
-      final usage = opusUsageLimit ? subscription?.usage : null;
+      final style = ref.watch(
+        shareImageSettingsProvider.select((s) => s.opusCapsuleStyle),
+      );
       return GenQuota(
         anlas: sub.balance,
         subscriptionAnlas:
             subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
         purchasedAnlas: subscription?.trainingStepsLeft?.purchasedTrainingSteps,
+        anlasResetsAt: subscriptionRenewsAt(subscription),
         // 常规优先，备用启用后展示备用余量；数字不裁剪到 100%。
-        opusPercent: usage?.activePercent,
-        opusUsingReserve: usage?.isUsingReserve ?? false,
-        opusTip: usage == null ? null : generationOpusTip(l, usage),
+        battery: uiBatteryOf(subscription),
+        batteryApplies: opusUsageLimit,
+        batteryStyle: switch (style) {
+          OpusCapsuleStyle.cell => GenBatteryStyle.cell,
+          OpusCapsuleStyle.percent => GenBatteryStyle.percent,
+          OpusCapsuleStyle.hidden => GenBatteryStyle.hidden,
+        },
+        updatedAt: ref.watch(subscriptionUpdatedAtProvider),
+        lowNotice: opusUsageLimit
+            ? ref.watch(opusLowBatteryNoticeProvider)
+            : null,
       );
     });
 
@@ -327,10 +337,8 @@ final _generationPromptViewProvider = Provider.autoDispose
     .family<GenPromptData, AppLocalizations>((ref, l) {
       final paramSlice = ref.watch(
         generationParamsNotifierProvider.select(
-          (p) => (
-            model: p.model,
-            transparentBackground: p.transparentBackground,
-          ),
+          (p) =>
+              (model: p.model, transparentBackground: p.transparentBackground),
         ),
       );
       final spec = ModelSpecs.of(paramSlice.model);
@@ -445,7 +453,9 @@ final _generationPromptViewProvider = Provider.autoDispose
         ),
         for (final role in projectedCharacters)
           laneDocument(
-            negative ? PillScopes.charNeg(role.id) : PillScopes.charPos(role.id),
+            negative
+                ? PillScopes.charNeg(role.id)
+                : PillScopes.charPos(role.id),
             draft.documents['characters']['lanes'][role.id][negative
                     ? 'negative'
                     : 'positive']
@@ -514,8 +524,9 @@ final _generationPromptViewProvider = Provider.autoDispose
             ? QualityTagPreset.standard.name
             : quality.nativePreset.name,
         ucPresets: [
-          for (final type
-              in UcPresets.getPresetsForModel(paramSlice.model).keys)
+          for (final type in UcPresets.getPresetsForModel(
+            paramSlice.model,
+          ).keys)
             GenOption(id: type.name, label: generationUcLabel(l, type)),
           for (final id in uc.customEntryIds)
             if (library?.blockById(id) case final block?)
@@ -708,7 +719,9 @@ final _generationBusyProvider = Provider.autoDispose<bool>((ref) {
   return ref.watch(
         generationEncodingReferencesProvider.select((s) => s.isNotEmpty),
       ) ||
-      ref.watch(imageGenerationNotifierProvider.select((g) => g.isGenerating)) ||
+      ref.watch(
+        imageGenerationNotifierProvider.select((g) => g.isGenerating),
+      ) ||
       ref.watch(
         imageWorkflowControllerProvider.select((w) => w.isToolRunning),
       ) ||
@@ -967,9 +980,7 @@ final generationViewDataProvider = Provider.autoDispose
         generate: ref.watch(_generationGenerateViewProvider(l)),
         canvas: GenCanvasData(
           channel: ref.watch(canvasChannelNotifierProvider),
-          channelTop: ref.watch(
-            canvasChannelFeedProvider.select((f) => f.top),
-          ),
+          channelTop: ref.watch(canvasChannelFeedProvider.select((f) => f.top)),
           focus: focus,
           info: ref.watch(_generationFocusInfoProvider),
           upscale: ref.watch(_generationUpscaleViewProvider(l)),
@@ -1000,6 +1011,3 @@ String generationUcLabel(AppLocalizations l, UcPresetType value) =>
       UcPresetType.lowQuality => l.ucPreset_lowQuality,
       UcPresetType.badAnatomy => l.ucPreset_badAnatomy,
     };
-String generationOpusTip(AppLocalizations l, OpusUsage usage) {
-  return opusUsageTooltip(l, usage);
-}

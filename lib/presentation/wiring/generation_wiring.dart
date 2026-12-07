@@ -24,6 +24,8 @@ import '../providers/prompt_translation_provider.dart';
 import '../providers/prompt_translation_mode_provider.dart';
 import '../providers/prompt_auto_translation_provider.dart';
 import '../widgets/common/undo_snack_bar.dart';
+import '../providers/opus_battery_provider.dart';
+import '../providers/settings_navigation_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../router/app_router.dart';
 import '../ui/gen/gen_contract.dart';
@@ -330,6 +332,12 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
           () =>
               ref.read(subscriptionNotifierProvider.notifier).refreshBalance(),
         ),
+        onOpenQuotaSettings: () {
+          ref.read(settingsGenerationOpenRequestProvider.notifier).state++;
+          context.go('${AppRoutes.settings}?section=generation');
+        },
+        onDismissLowNotice: () =>
+            ref.read(opusLowBatteryNoticeProvider.notifier).state = null,
         onNegativeTab: (value) {
           if (currentData().prompt.negativeSupported) {
             ref.read(generationNegativeTabProvider.notifier).state = value;

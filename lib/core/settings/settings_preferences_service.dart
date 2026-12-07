@@ -31,6 +31,7 @@ class SettingsPreferencesService {
       StorageKeys.canvasReducedMotion,
       StorageKeys.canvasZoomToFill,
       StorageKeys.notificationSoundEnabled,
+      StorageKeys.opusBatteryCapsuleStyle,
     ],
     PreferenceGroup.input: [
       StorageKeys.promptAutocompleteEnabled,
@@ -46,6 +47,9 @@ class SettingsPreferencesService {
       StorageKeys.protectionPreventOverwrite,
       StorageKeys.protectionWarnHighAnlasCost,
       StorageKeys.protectionHighAnlasCostThreshold,
+      StorageKeys.protectionConfirmOpusExhausted,
+      StorageKeys.protectionWarnLowOpusBattery,
+      StorageKeys.protectionLowOpusBatteryThreshold,
     ],
   };
   static const _retiredGenerationPacingKeys = {
@@ -84,6 +88,12 @@ class SettingsPreferencesService {
     }
     if (key == StorageKeys.protectionHighAnlasCostThreshold) {
       return value is int && value > 0 && value <= 1000000;
+    }
+    if (key == StorageKeys.protectionLowOpusBatteryThreshold) {
+      return value is int && value >= 1 && value <= 99;
+    }
+    if (key == StorageKeys.opusBatteryCapsuleStyle) {
+      return ['cell', 'percent', 'hidden'].contains(value);
     }
     return value is bool;
   }

@@ -422,6 +422,13 @@ class StorageKeys {
       'protection_warn_high_anlas_cost';
   static const String protectionHighAnlasCostThreshold =
       'protection_high_anlas_cost_threshold';
+  static const String protectionConfirmOpusExhausted =
+      'protection_confirm_opus_exhausted';
+  static const String protectionWarnLowOpusBattery =
+      'protection_warn_low_opus_battery';
+  static const String protectionLowOpusBatteryThreshold =
+      'protection_low_opus_battery_threshold';
+  static const String opusBatteryCapsuleStyle = 'opus_battery_capsule_style';
   static const String protectionLimitGenerationInterval =
       'protection_limit_generation_interval';
   static const String protectionGenerationIntervalSeconds =

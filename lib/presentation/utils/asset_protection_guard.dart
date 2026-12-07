@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/network/nai_api_endpoint_service.dart';
+import '../../core/constants/model_spec.dart';
+import '../providers/auth_provider.dart';
 import '../providers/cost_estimate_provider.dart';
+import '../providers/opus_battery_provider.dart';
 import '../providers/share_image_settings_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../widgets/common/app_toast.dart';
@@ -46,10 +49,13 @@ class AssetProtectionGuard {
     );
   }
 
+  /// [model] 是这次生成请求用的模型；V5（受 Opus 电池限制）且电池已耗尽时，
+  /// 按设置先确认一次“改按 Anlas 计费”。放大、增强等非生成请求不传。
   static Future<bool> confirmHighAnlasCost({
     required BuildContext context,
     required WidgetRef ref,
     int? cost,
+    String? model,
   }) async {
     final int estimatedCost = cost ?? ref.read(estimatedCostProvider);
     if (estimatedCost == AnlasCalculator.invalidCost) {
@@ -77,6 +83,40 @@ class AssetProtectionGuard {
       }
     }
     final settings = ref.read(shareImageSettingsProvider);
+    if (!isThirdParty &&
+        model != null &&
+        estimatedCost > 0 &&
+        settings.confirmOpusExhausted &&
+        ModelSpecs.of(model).opusUsageLimit &&
+        container.exists(subscriptionNotifierProvider)) {
+      final subscription = ref.read(subscriptionNotifierProvider).subscription;
+      final account = ref.read(authNotifierProvider).accountId ?? '';
+      if (subscription != null &&
+          subscription.isOpusUsageExhausted &&
+          !ref.read(opusExhaustedConfirmedProvider).contains(account)) {
+        unawaited(
+          ref
+              .read(anlasUsageMetricsProvider.notifier)
+              .record(exhausted: true)
+              .catchError((Object _) {}),
+        );
+        final l10n = context.l10n;
+        final confirmed = await ThemedConfirmDialog.show(
+          context: context,
+          title: l10n.battery_exhaustTitle,
+          content: l10n.battery_exhaustBody(estimatedCost),
+          confirmText: l10n.battery_exhaustConfirm,
+          cancelText: l10n.common_cancel,
+          type: ThemedConfirmDialogType.warning,
+          icon: Icons.battery_alert_outlined,
+        );
+        if (!confirmed || !context.mounted) return false;
+        final confirmedAccounts = ref.read(
+          opusExhaustedConfirmedProvider.notifier,
+        );
+        confirmedAccounts.state = {...confirmedAccounts.state, account};
+      }
+    }
     if (!settings.effectiveWarnHighAnlasCost) {
       return true;
     }

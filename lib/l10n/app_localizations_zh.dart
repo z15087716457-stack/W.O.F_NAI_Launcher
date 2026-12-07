@@ -6269,6 +6269,335 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get battery_title => 'V5 生成额度';
+
+  @override
+  String get battery_short => 'V5 电池';
+
+  @override
+  String get battery_unread => '电池未读取';
+
+  @override
+  String get battery_phaseIdle => '当前模型不计电池';
+
+  @override
+  String get battery_phaseFull => '已充满';
+
+  @override
+  String get battery_phaseCharging => '回充中';
+
+  @override
+  String get battery_phasePaused => '暂不回充';
+
+  @override
+  String get battery_phaseLow => '电量偏低 · 回充中';
+
+  @override
+  String get battery_phaseCritical => '即将耗尽';
+
+  @override
+  String get battery_phaseReserve => '正在使用备用电池';
+
+  @override
+  String get battery_phaseExhausted => '已耗尽 · 按 Anlas 计费';
+
+  @override
+  String battery_daysHours(int days, int hours) {
+    return '$days 天 $hours 小时';
+  }
+
+  @override
+  String battery_minutes(int minutes) {
+    return '$minutes 分';
+  }
+
+  @override
+  String get battery_updatedNow => '刚刚更新';
+
+  @override
+  String battery_updatedSeconds(int seconds) {
+    return '$seconds 秒前';
+  }
+
+  @override
+  String battery_updatedMinutes(int minutes) {
+    return '$minutes 分钟前';
+  }
+
+  @override
+  String battery_updatedHours(int hours) {
+    return '$hours 小时前';
+  }
+
+  @override
+  String get battery_refresh => '刷新';
+
+  @override
+  String get battery_billed => '计费';
+
+  @override
+  String battery_lowNotice(int threshold) {
+    return 'V5 电池低于 $threshold%';
+  }
+
+  @override
+  String get battery_regularLabel => '常规';
+
+  @override
+  String battery_overflow(String value) {
+    return '超出 $value';
+  }
+
+  @override
+  String get battery_reserveLabel => '备用电池';
+
+  @override
+  String get battery_reserveShort => '备用';
+
+  @override
+  String get battery_reserveInactive => '备用电池 未激活';
+
+  @override
+  String get battery_reserveNoRecharge => '不回充，用完即止';
+
+  @override
+  String get battery_regularRecharge => '常规回充';
+
+  @override
+  String battery_perPercent(String time) {
+    return '每 1% · $time';
+  }
+
+  @override
+  String get battery_rate => '回充速率';
+
+  @override
+  String battery_perDay(String value) {
+    return '约 $value%/天';
+  }
+
+  @override
+  String get battery_toFull => '回满';
+
+  @override
+  String get battery_isFull => '已满';
+
+  @override
+  String battery_fullAt(String time) {
+    return '$time 满';
+  }
+
+  @override
+  String get battery_images => '约可出图';
+
+  @override
+  String battery_imagesValue(String count) {
+    return '≈ $count 张';
+  }
+
+  @override
+  String get battery_imagesHint => '官方估算 · 1MP';
+
+  @override
+  String get battery_remaining => '电池余量';
+
+  @override
+  String get battery_remainingHint => '切回 V5 后生效';
+
+  @override
+  String get battery_resume => '恢复免费';
+
+  @override
+  String get battery_resumeHint => '回充到 1% 后自动恢复';
+
+  @override
+  String get battery_exhaustedNote =>
+      '常规与备用都已用完。V5 每张按 Anlas 计费，回充到 1% 后自动恢复免费。';
+
+  @override
+  String get battery_legacyNote => 'V4.5 及更早模型不受电池限制，Opus 小图继续免费。';
+
+  @override
+  String get battery_thisRequest => '本次生成';
+
+  @override
+  String get battery_free => '免费';
+
+  @override
+  String get battery_noBattery => '不耗电池';
+
+  @override
+  String battery_costPercent(String value) {
+    return '约 −$value%';
+  }
+
+  @override
+  String get battery_overFree => '超出免费条件';
+
+  @override
+  String battery_anlasResets(String date) {
+    return '$date 重置';
+  }
+
+  @override
+  String get battery_anlasForever => '长期有效';
+
+  @override
+  String get battery_footerHint => '点击胶囊刷新';
+
+  @override
+  String get battery_settings => '额度设置';
+
+  @override
+  String get battery_exhaustTitle => 'V5 电池已耗尽';
+
+  @override
+  String battery_exhaustBody(int cost) {
+    return '常规与备用电池都已用完，这次 V5 生成将扣 $cost Anlas。确认后本次会话不再询问。';
+  }
+
+  @override
+  String get battery_exhaustConfirm => '继续并扣 Anlas';
+
+  @override
+  String get set_gnBattery => 'V5 电池保护';
+
+  @override
+  String get set_gnBatterySub => '电池用完后，V5 免费档会悄悄改成按 Anlas 计费。';
+
+  @override
+  String get set_gnExhaustConfirm => '耗尽后转扣 Anlas 前先确认';
+
+  @override
+  String get set_gnExhaustConfirmSub =>
+      '常规与备用都用完时，第一次按 Anlas 生成 V5 前弹窗；确认后本次会话不再询问。';
+
+  @override
+  String get set_gnLowWarn => '低电量提醒';
+
+  @override
+  String get set_gnLowWarnSub => '常规电池降到阈值时，在顶栏胶囊旁轻提示一次。';
+
+  @override
+  String get set_gnLowThreshold => '提醒阈值';
+
+  @override
+  String get set_gnCapsule => '顶栏胶囊';
+
+  @override
+  String get set_gnCapsuleSub => '电芯图标随余量变化；悬停展开额度卡。';
+
+  @override
+  String get set_gnCapsuleCell => '电芯 + 百分比';
+
+  @override
+  String get set_gnCapsulePercent => '仅百分比';
+
+  @override
+  String get set_gnCapsuleHidden => '隐藏';
+
+  @override
+  String get set_gnBatteryUsed => '电池消耗';
+
+  @override
+  String set_gnBatteryUsedSub(String images, String recharge) {
+    return '≈ $images 张 · 回充 +$recharge%';
+  }
+
+  @override
+  String get set_gnBatteryNoData => '今天还没有记录';
+
+  @override
+  String get set_gnExhaustTimes => '耗尽确认触发';
+
+  @override
+  String set_accBatteryRate(String rate) {
+    return '+$rate%/h';
+  }
+
+  @override
+  String set_accFullIn(String time) {
+    return '$time后回满';
+  }
+
+  @override
+  String get set_accReserveOff => '备用 未激活';
+
+  @override
+  String set_accReserveOn(String value) {
+    return '备用 $value%';
+  }
+
+  @override
+  String set_accAnlasNote(String date) {
+    return '$date 订阅赠送重置 · 付费部分长期有效';
+  }
+
+  @override
+  String get set_accAnlasNoteNoDate => '付费部分长期有效';
+
+  @override
+  String get set_accBatteryHint =>
+      '电池只管 V5：单张 ≤1MP、≤28 步时先扣电池，常规用完再用备用，都用完才按 Anlas 计费。';
+
+  @override
+  String navShell_anlasSplit(String sub, String buy) {
+    return '订阅 $sub · 付费 $buy';
+  }
+
+  @override
+  String get stats_batteryTitle => 'V5 电池';
+
+  @override
+  String get stats_batteryHint => '本机每次刷新额度记一笔';
+
+  @override
+  String get stats_batteryNow => '当前';
+
+  @override
+  String stats_batteryReserve(String value) {
+    return '备用 $value%';
+  }
+
+  @override
+  String get stats_batteryUsed => '消耗';
+
+  @override
+  String stats_batteryImages(String count) {
+    return '≈ $count 张';
+  }
+
+  @override
+  String get stats_batteryLowest => '最低点';
+
+  @override
+  String get stats_batteryEmpty => '触底';
+
+  @override
+  String get stats_batteryEmptyHours => '小时 · 按 Anlas';
+
+  @override
+  String get stats_batteryLegendRegular => '常规电池';
+
+  @override
+  String get stats_batteryLegendReserve => '备用电池';
+
+  @override
+  String get stats_batteryLegendEmpty => '耗尽、按 Anlas 计费';
+
+  @override
+  String get stats_batteryEstimated => '按出图记录估算';
+
+  @override
+  String get stats_batteryMeasured => '本地实测';
+
+  @override
+  String get stats_batteryNote => '虚线段由图库 V5 出图数反推，仅供参考。';
+
+  @override
+  String get stats_batteryNoData => '还没有记录。保持登录，每次刷新额度都会记下一笔。';
+
+  @override
   String get metadataImport_noCharactersReplaceClears => '无角色数据；替换模式会清空当前角色';
 
   @override
@@ -14395,11 +14724,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String set_accRemaining(Object n) {
-    return '剩余 $n';
-  }
-
-  @override
   String set_accResets(Object date) {
     return '$date 重置';
   }
@@ -14898,7 +15222,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_gnFreeTip =>
-      '免费额度规则（Opus 小图不扣 Anlas）由生图页按当前参数计算，这里的阈值只看实际要扣的数。';
+      '免费规则\nV5：单张、≤28 步、≤1MP 时扣电池，不扣 Anlas；电池耗尽后改按 Anlas。\nV4.5 及更早：Opus 小图不扣 Anlas，不受电池限制。\n阈值只看实际要扣的 Anlas。';
 
   @override
   String get set_stDesc => '图片保存在哪里、画廊读哪些文件夹，以及占用与清理。';
@@ -26858,6 +27182,335 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get battery_title => 'V5 生成額度';
+
+  @override
+  String get battery_short => 'V5 電池';
+
+  @override
+  String get battery_unread => '電池未讀取';
+
+  @override
+  String get battery_phaseIdle => '當前模型不計電池';
+
+  @override
+  String get battery_phaseFull => '已充滿';
+
+  @override
+  String get battery_phaseCharging => '回充中';
+
+  @override
+  String get battery_phasePaused => '暫不回充';
+
+  @override
+  String get battery_phaseLow => '電量偏低 · 回充中';
+
+  @override
+  String get battery_phaseCritical => '即將耗盡';
+
+  @override
+  String get battery_phaseReserve => '正在使用備用電池';
+
+  @override
+  String get battery_phaseExhausted => '已耗盡 · 按 Anlas 計費';
+
+  @override
+  String battery_daysHours(int days, int hours) {
+    return '$days 天 $hours 小時';
+  }
+
+  @override
+  String battery_minutes(int minutes) {
+    return '$minutes 分';
+  }
+
+  @override
+  String get battery_updatedNow => '剛剛更新';
+
+  @override
+  String battery_updatedSeconds(int seconds) {
+    return '$seconds 秒前';
+  }
+
+  @override
+  String battery_updatedMinutes(int minutes) {
+    return '$minutes 分鐘前';
+  }
+
+  @override
+  String battery_updatedHours(int hours) {
+    return '$hours 小時前';
+  }
+
+  @override
+  String get battery_refresh => '重新整理';
+
+  @override
+  String get battery_billed => '計費';
+
+  @override
+  String battery_lowNotice(int threshold) {
+    return 'V5 電池低於 $threshold%';
+  }
+
+  @override
+  String get battery_regularLabel => '常規';
+
+  @override
+  String battery_overflow(String value) {
+    return '超出 $value';
+  }
+
+  @override
+  String get battery_reserveLabel => '備用電池';
+
+  @override
+  String get battery_reserveShort => '備用';
+
+  @override
+  String get battery_reserveInactive => '備用電池 未啟用';
+
+  @override
+  String get battery_reserveNoRecharge => '不回充，用完即止';
+
+  @override
+  String get battery_regularRecharge => '常規回充';
+
+  @override
+  String battery_perPercent(String time) {
+    return '每 1% · $time';
+  }
+
+  @override
+  String get battery_rate => '回充速率';
+
+  @override
+  String battery_perDay(String value) {
+    return '約 $value%/天';
+  }
+
+  @override
+  String get battery_toFull => '回滿';
+
+  @override
+  String get battery_isFull => '已滿';
+
+  @override
+  String battery_fullAt(String time) {
+    return '$time 滿';
+  }
+
+  @override
+  String get battery_images => '約可出圖';
+
+  @override
+  String battery_imagesValue(String count) {
+    return '≈ $count 張';
+  }
+
+  @override
+  String get battery_imagesHint => '官方估算 · 1MP';
+
+  @override
+  String get battery_remaining => '電池餘量';
+
+  @override
+  String get battery_remainingHint => '切回 V5 後生效';
+
+  @override
+  String get battery_resume => '恢復免費';
+
+  @override
+  String get battery_resumeHint => '回充到 1% 後自動恢復';
+
+  @override
+  String get battery_exhaustedNote =>
+      '常規與備用都已用完。V5 每張按 Anlas 計費，回充到 1% 後自動恢復免費。';
+
+  @override
+  String get battery_legacyNote => 'V4.5 及更早模型不受電池限制，Opus 小圖繼續免費。';
+
+  @override
+  String get battery_thisRequest => '本次生成';
+
+  @override
+  String get battery_free => '免費';
+
+  @override
+  String get battery_noBattery => '不耗電池';
+
+  @override
+  String battery_costPercent(String value) {
+    return '約 −$value%';
+  }
+
+  @override
+  String get battery_overFree => '超出免費條件';
+
+  @override
+  String battery_anlasResets(String date) {
+    return '$date 重設';
+  }
+
+  @override
+  String get battery_anlasForever => '長期有效';
+
+  @override
+  String get battery_footerHint => '點選膠囊重新整理';
+
+  @override
+  String get battery_settings => '額度設定';
+
+  @override
+  String get battery_exhaustTitle => 'V5 電池已耗盡';
+
+  @override
+  String battery_exhaustBody(int cost) {
+    return '常規與備用電池都已用完，這次 V5 生成將扣 $cost Anlas。確認後本次會話不再詢問。';
+  }
+
+  @override
+  String get battery_exhaustConfirm => '繼續並扣 Anlas';
+
+  @override
+  String get set_gnBattery => 'V5 電池保護';
+
+  @override
+  String get set_gnBatterySub => '電池用完後，V5 免費檔會悄悄改成按 Anlas 計費。';
+
+  @override
+  String get set_gnExhaustConfirm => '耗盡後轉扣 Anlas 前先確認';
+
+  @override
+  String get set_gnExhaustConfirmSub =>
+      '常規與備用都用完時，第一次按 Anlas 生成 V5 前彈窗；確認後本次會話不再詢問。';
+
+  @override
+  String get set_gnLowWarn => '低電量提醒';
+
+  @override
+  String get set_gnLowWarnSub => '常規電池降到閾值時，在頂欄膠囊旁輕提示一次。';
+
+  @override
+  String get set_gnLowThreshold => '提醒閾值';
+
+  @override
+  String get set_gnCapsule => '頂欄膠囊';
+
+  @override
+  String get set_gnCapsuleSub => '電芯圖示隨餘量變化；懸停展開額度卡。';
+
+  @override
+  String get set_gnCapsuleCell => '電芯 + 百分比';
+
+  @override
+  String get set_gnCapsulePercent => '僅百分比';
+
+  @override
+  String get set_gnCapsuleHidden => '隱藏';
+
+  @override
+  String get set_gnBatteryUsed => '電池消耗';
+
+  @override
+  String set_gnBatteryUsedSub(String images, String recharge) {
+    return '≈ $images 張 · 回充 +$recharge%';
+  }
+
+  @override
+  String get set_gnBatteryNoData => '今天還沒有記錄';
+
+  @override
+  String get set_gnExhaustTimes => '耗盡確認觸發';
+
+  @override
+  String set_accBatteryRate(String rate) {
+    return '+$rate%/h';
+  }
+
+  @override
+  String set_accFullIn(String time) {
+    return '$time後回滿';
+  }
+
+  @override
+  String get set_accReserveOff => '備用 未啟用';
+
+  @override
+  String set_accReserveOn(String value) {
+    return '備用 $value%';
+  }
+
+  @override
+  String set_accAnlasNote(String date) {
+    return '$date 訂閱贈送重設 · 付費部分長期有效';
+  }
+
+  @override
+  String get set_accAnlasNoteNoDate => '付費部分長期有效';
+
+  @override
+  String get set_accBatteryHint =>
+      '電池只管 V5：單張 ≤1MP、≤28 步時先扣電池，常規用完再用備用，都用完才按 Anlas 計費。';
+
+  @override
+  String navShell_anlasSplit(String sub, String buy) {
+    return '訂閱 $sub · 付費 $buy';
+  }
+
+  @override
+  String get stats_batteryTitle => 'V5 電池';
+
+  @override
+  String get stats_batteryHint => '本機每次重新整理額度記一筆';
+
+  @override
+  String get stats_batteryNow => '當前';
+
+  @override
+  String stats_batteryReserve(String value) {
+    return '備用 $value%';
+  }
+
+  @override
+  String get stats_batteryUsed => '消耗';
+
+  @override
+  String stats_batteryImages(String count) {
+    return '≈ $count 張';
+  }
+
+  @override
+  String get stats_batteryLowest => '最低點';
+
+  @override
+  String get stats_batteryEmpty => '觸底';
+
+  @override
+  String get stats_batteryEmptyHours => '小時 · 按 Anlas';
+
+  @override
+  String get stats_batteryLegendRegular => '常規電池';
+
+  @override
+  String get stats_batteryLegendReserve => '備用電池';
+
+  @override
+  String get stats_batteryLegendEmpty => '耗盡、按 Anlas 計費';
+
+  @override
+  String get stats_batteryEstimated => '按出圖記錄估算';
+
+  @override
+  String get stats_batteryMeasured => '本地實測';
+
+  @override
+  String get stats_batteryNote => '虛線段由圖庫 V5 出圖數反推，僅供參考。';
+
+  @override
+  String get stats_batteryNoData => '還沒有記錄。保持登入，每次重新整理額度都會記下一筆。';
+
+  @override
   String get metadataImport_noCharactersReplaceClears => '無角色資料；替換模式會清空當前角色';
 
   @override
@@ -34984,11 +35637,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String set_accRemaining(Object n) {
-    return '剩餘 $n';
-  }
-
-  @override
   String set_accResets(Object date) {
     return '$date 重設';
   }
@@ -35487,7 +36135,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_gnFreeTip =>
-      '免費額度規則（Opus 小圖不扣 Anlas）由生圖頁按當前參數計算，這裡的閾值只看實際要扣的數。';
+      '免費規則\nV5：單張、≤28 步、≤1MP 時扣電池，不扣 Anlas；電池耗盡後改按 Anlas。\nV4.5 及更早：Opus 小圖不扣 Anlas，不受電池限制。\n閾值只看實際要扣的 Anlas。';
 
   @override
   String get set_stDesc => '圖片儲存在哪裡、畫廊讀哪些資料夾，以及佔用與清理。';

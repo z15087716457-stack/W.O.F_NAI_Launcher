@@ -30,6 +30,7 @@ import '../ui/nav/nav_shell.dart';
 import '../widgets/auth/account_switch_helper.dart';
 import '../widgets/auth/add_account_dialog.dart';
 import '../widgets/common/update_check_dialog.dart';
+import 'opus_battery_mapping.dart';
 
 const navBranchPages = <AppBranch, NavPage>{
   AppBranch.generation: NavPage.generation,
@@ -129,6 +130,15 @@ NavAccountData navAccountData({
       sortedAccounts.where((account) => account.id != current?.id).map(convert),
     ),
     anlas: auth.isAuthenticated ? subscription.balance : null,
+    subscriptionAnlas: auth.isAuthenticated
+        ? subscription.subscription?.trainingStepsLeft?.fixedTrainingStepsLeft
+        : null,
+    purchasedAnlas: auth.isAuthenticated
+        ? subscription.subscription?.trainingStepsLeft?.purchasedTrainingSteps
+        : null,
+    battery: auth.isAuthenticated
+        ? uiBatteryOf(subscription.subscription)
+        : null,
     plan: auth.isAuthenticated ? subscription.subscription?.tierName : null,
     busy: auth.isLoading,
   );
@@ -308,18 +318,21 @@ class _NavWiringState extends ConsumerState<NavWiring> {
     if (cached != null) return cached;
     if (_pendingAvatarChecks.add(path)) {
       unawaited(
-        File(path).exists().then((exists) {
-          _pendingAvatarChecks.remove(path);
-          if (!mounted) return;
-          final previous = _avatarExists[path];
-          _avatarExists[path] = exists;
-          if (exists && previous != true) {
-            setState(() {});
-          }
-        }).catchError((_) {
-          _pendingAvatarChecks.remove(path);
-          _avatarExists[path] = false;
-        }),
+        File(path)
+            .exists()
+            .then((exists) {
+              _pendingAvatarChecks.remove(path);
+              if (!mounted) return;
+              final previous = _avatarExists[path];
+              _avatarExists[path] = exists;
+              if (exists && previous != true) {
+                setState(() {});
+              }
+            })
+            .catchError((_) {
+              _pendingAvatarChecks.remove(path);
+              _avatarExists[path] = false;
+            }),
       );
     }
     return false;
@@ -376,9 +389,7 @@ class _NavWiringState extends ConsumerState<NavWiring> {
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
     final textSubPage = ref.watch(textStudioSubPageProvider);
     final generatingText = ref.exists(textStudioControllerProvider)
-        ? ref.watch(
-            textStudioControllerProvider.select((s) => s.generating),
-          )
+        ? ref.watch(textStudioControllerProvider.select((s) => s.generating))
         : false;
     return NavShell(
       data: NavViewData(
@@ -396,9 +407,7 @@ class _NavWiringState extends ConsumerState<NavWiring> {
         ),
         shortcuts: navShortcutKeycaps(config),
         showShortcutsInTips: config?.showShortcutInTooltip ?? true,
-        hidden: Set.unmodifiable(
-          navLayout.hidden.map(navPageForBranch),
-        ),
+        hidden: Set.unmodifiable(navLayout.hidden.map(navPageForBranch)),
         ctrlNumbers: navLayout.ctrlNumbers,
         ctrlHintSeen: navLayout.ctrlHintSeen,
         pinned: navLayout.pinned,

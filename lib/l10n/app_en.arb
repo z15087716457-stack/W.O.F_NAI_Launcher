@@ -3620,6 +3620,263 @@
       "seconds": {}
     }
   },
+  "battery_title": "V5 generation quota",
+  "battery_short": "V5 battery",
+  "battery_unread": "Battery not loaded",
+  "battery_phaseIdle": "Not used by this model",
+  "battery_phaseFull": "Full",
+  "battery_phaseCharging": "Recharging",
+  "battery_phasePaused": "Not recharging",
+  "battery_phaseLow": "Low · recharging",
+  "battery_phaseCritical": "Almost empty",
+  "battery_phaseReserve": "Using backup battery",
+  "battery_phaseExhausted": "Empty · billed in Anlas",
+  "battery_daysHours": "{days} d {hours} h",
+  "@battery_daysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_minutes": "{minutes} min",
+  "@battery_minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedNow": "Updated just now",
+  "battery_updatedSeconds": "{seconds}s ago",
+  "@battery_updatedSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedMinutes": "{minutes} min ago",
+  "@battery_updatedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedHours": "{hours} h ago",
+  "@battery_updatedHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_refresh": "Refresh",
+  "battery_billed": "Billed",
+  "battery_lowNotice": "V5 battery below {threshold}%",
+  "@battery_lowNotice": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_regularLabel": "Regular",
+  "battery_overflow": "{value} over",
+  "@battery_overflow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_reserveLabel": "Backup",
+  "battery_reserveShort": "backup",
+  "battery_reserveInactive": "Backup inactive",
+  "battery_reserveNoRecharge": "Doesn't recharge",
+  "battery_regularRecharge": "Regular",
+  "battery_perPercent": "1% every {time}",
+  "@battery_perPercent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_rate": "Recharge",
+  "battery_perDay": "≈ {value}%/day",
+  "@battery_perDay": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_toFull": "Full in",
+  "battery_isFull": "Full",
+  "battery_fullAt": "full at {time}",
+  "@battery_fullAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_images": "Images left",
+  "battery_imagesValue": "≈ {count}",
+  "@battery_imagesValue": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_imagesHint": "Official estimate · 1MP",
+  "battery_remaining": "Battery",
+  "battery_remainingHint": "Applies to V5",
+  "battery_resume": "Free again",
+  "battery_resumeHint": "after recharging to 1%",
+  "battery_exhaustedNote": "Regular and backup are both empty. Each V5 image is billed in Anlas until the battery recharges to 1%.",
+  "battery_legacyNote": "V4.5 and older models don't use the battery; small Opus images stay free.",
+  "battery_thisRequest": "This request",
+  "battery_free": "Free",
+  "battery_noBattery": "no battery used",
+  "battery_costPercent": "≈ −{value}%",
+  "@battery_costPercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_overFree": "not free",
+  "battery_anlasResets": "resets {date}",
+  "@battery_anlasResets": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_anlasForever": "never expires",
+  "battery_footerHint": "Click the capsule to refresh",
+  "battery_settings": "Quota settings",
+  "battery_exhaustTitle": "V5 battery is empty",
+  "battery_exhaustBody": "Regular and backup batteries are both used up, so this V5 generation will cost {cost} Anlas. After you confirm, this session won't ask again.",
+  "@battery_exhaustBody": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_exhaustConfirm": "Continue with Anlas",
+  "set_gnBattery": "V5 battery protection",
+  "set_gnBatterySub": "Once the battery runs out, free V5 generations quietly switch to Anlas billing.",
+  "set_gnExhaustConfirm": "Confirm before billing Anlas when empty",
+  "set_gnExhaustConfirmSub": "When regular and backup are both empty, ask before the first Anlas-billed V5 generation; once confirmed, this session won't ask again.",
+  "set_gnLowWarn": "Low battery reminder",
+  "set_gnLowWarnSub": "Show a short notice by the header capsule once the regular battery drops below the threshold.",
+  "set_gnLowThreshold": "Reminder threshold",
+  "set_gnCapsule": "Header capsule",
+  "set_gnCapsuleSub": "The cell icon follows the remaining charge; hover to open the quota card.",
+  "set_gnCapsuleCell": "Cell + percent",
+  "set_gnCapsulePercent": "Percent only",
+  "set_gnCapsuleHidden": "Hidden",
+  "set_gnBatteryUsed": "Battery used",
+  "set_gnBatteryUsedSub": "≈ {images} images · +{recharge}% recharged",
+  "@set_gnBatteryUsedSub": {
+    "placeholders": {
+      "images": {
+        "type": "String"
+      },
+      "recharge": {
+        "type": "String"
+      }
+    }
+  },
+  "set_gnBatteryNoData": "No samples yet today",
+  "set_gnExhaustTimes": "Empty-battery confirmations",
+  "set_accBatteryRate": "+{rate}%/h",
+  "@set_accBatteryRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accFullIn": "full in {time}",
+  "@set_accFullIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accReserveOff": "Backup inactive",
+  "set_accReserveOn": "Backup {value}%",
+  "@set_accReserveOn": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNote": "Subscription Anlas resets {date} · purchased Anlas never expire",
+  "@set_accAnlasNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNoteNoDate": "Purchased Anlas never expire",
+  "set_accBatteryHint": "The battery only covers V5: single images up to 1MP and 28 steps use the battery first, then the backup; only when both are empty is Anlas charged.",
+  "navShell_anlasSplit": "Sub {sub} · Paid {buy}",
+  "@navShell_anlasSplit": {
+    "placeholders": {
+      "sub": {
+        "type": "String"
+      },
+      "buy": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryTitle": "V5 battery",
+  "stats_batteryHint": "Logged on this device each time the quota refreshes",
+  "stats_batteryNow": "Now",
+  "stats_batteryReserve": "backup {value}%",
+  "@stats_batteryReserve": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryUsed": "Used",
+  "stats_batteryImages": "≈ {count} images",
+  "@stats_batteryImages": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryLowest": "Lowest",
+  "stats_batteryEmpty": "Empty",
+  "stats_batteryEmptyHours": "h · billed in Anlas",
+  "stats_batteryLegendRegular": "Regular battery",
+  "stats_batteryLegendReserve": "Backup battery",
+  "stats_batteryLegendEmpty": "Empty, billed in Anlas",
+  "stats_batteryEstimated": "Estimated from images",
+  "stats_batteryMeasured": "Measured locally",
+  "stats_batteryNote": "The dashed part is inferred from V5 images in the gallery; treat it as a rough guide.",
+  "stats_batteryNoData": "No records yet. Stay signed in and each quota refresh adds one.",
   "metadataImport_noCharactersReplaceClears": "No character data; replace clears current characters",
   "metadataImport_replaceCharacters": "Replace characters",
   "metadataImport_appendCharacters": "Append characters",
@@ -8157,12 +8414,6 @@
       "n": {}
     }
   },
-  "set_accRemaining": "{n} left",
-  "@set_accRemaining": {
-    "placeholders": {
-      "n": {}
-    }
-  },
   "set_accResets": "resets {date}",
   "@set_accResets": {
     "placeholders": {
@@ -8406,7 +8657,7 @@
     }
   },
   "set_gnMaxSingle": "Largest single request",
-  "set_gnFreeTip": "Opus free generations are already excluded; the threshold only counts what will be charged.",
+  "set_gnFreeTip": "Free rules\nV5: a single image up to 28 steps and 1MP uses the battery, not Anlas; once the battery is empty it's billed in Anlas.\nV4.5 and older: small Opus images are free and don't use the battery.\nThe threshold only counts the Anlas actually charged.",
   "set_stDesc": "Where images are saved, which folders the gallery reads, and cleanup.",
   "set_stUsage": "Usage",
   "set_stFree": "{size} free on {disk}",

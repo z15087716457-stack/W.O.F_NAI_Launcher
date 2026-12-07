@@ -192,6 +192,7 @@ class ImageWorkflowLauncher {
               context: context,
               ref: ref,
               cost: cost,
+              model: ref.read(generationParamsNotifierProvider).model,
             ),
             alive: () => context.mounted,
           );
@@ -337,6 +338,7 @@ class ImageWorkflowLauncher {
             context: context,
             ref: ref,
             cost: quoted,
+            model: params.model,
           ) ||
           !canSubmit()) {
         return;

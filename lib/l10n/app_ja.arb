@@ -3672,6 +3672,263 @@
       "seconds": {}
     }
   },
+  "battery_title": "V5 生成枠",
+  "battery_short": "V5 バッテリー",
+  "battery_unread": "バッテリー未取得",
+  "battery_phaseIdle": "このモデルでは消費しません",
+  "battery_phaseFull": "満充電",
+  "battery_phaseCharging": "回復中",
+  "battery_phasePaused": "回復停止中",
+  "battery_phaseLow": "残量少 · 回復中",
+  "battery_phaseCritical": "まもなく空",
+  "battery_phaseReserve": "予備バッテリー使用中",
+  "battery_phaseExhausted": "空 · Anlas で課金",
+  "battery_daysHours": "{days} 日 {hours} 時間",
+  "@battery_daysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_minutes": "{minutes} 分",
+  "@battery_minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedNow": "たった今更新",
+  "battery_updatedSeconds": "{seconds} 秒前",
+  "@battery_updatedSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedMinutes": "{minutes} 分前",
+  "@battery_updatedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedHours": "{hours} 時間前",
+  "@battery_updatedHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_refresh": "更新",
+  "battery_billed": "課金",
+  "battery_lowNotice": "V5 バッテリーが {threshold}% を下回りました",
+  "@battery_lowNotice": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_regularLabel": "通常",
+  "battery_overflow": "{value} 超過",
+  "@battery_overflow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_reserveLabel": "予備",
+  "battery_reserveShort": "予備",
+  "battery_reserveInactive": "予備 未有効",
+  "battery_reserveNoRecharge": "回復しません",
+  "battery_regularRecharge": "通常の回復",
+  "battery_perPercent": "1% ごとに {time}",
+  "@battery_perPercent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_rate": "回復速度",
+  "battery_perDay": "約 {value}%/日",
+  "@battery_perDay": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_toFull": "満充電まで",
+  "battery_isFull": "満充電",
+  "battery_fullAt": "{time} に満充電",
+  "@battery_fullAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_images": "生成可能",
+  "battery_imagesValue": "≈ {count} 枚",
+  "@battery_imagesValue": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_imagesHint": "公式の目安 · 1MP",
+  "battery_remaining": "残量",
+  "battery_remainingHint": "V5 で使用",
+  "battery_resume": "無料に戻る",
+  "battery_resumeHint": "1% まで回復すると自動で再開",
+  "battery_exhaustedNote": "通常・予備ともに空です。1% まで回復するまで、V5 は 1 枚ごとに Anlas で課金されます。",
+  "battery_legacyNote": "V4.5 以前のモデルはバッテリーを消費せず、Opus の小サイズ画像は引き続き無料です。",
+  "battery_thisRequest": "今回の生成",
+  "battery_free": "無料",
+  "battery_noBattery": "バッテリー消費なし",
+  "battery_costPercent": "約 −{value}%",
+  "@battery_costPercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_overFree": "無料条件外",
+  "battery_anlasResets": "{date} にリセット",
+  "@battery_anlasResets": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_anlasForever": "無期限",
+  "battery_footerHint": "カプセルをクリックで更新",
+  "battery_settings": "枠の設定",
+  "battery_exhaustTitle": "V5 バッテリーが空です",
+  "battery_exhaustBody": "通常・予備バッテリーともに使い切ったため、今回の V5 生成では {cost} Anlas を消費します。確認後、このセッション中は再度確認しません。",
+  "@battery_exhaustBody": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_exhaustConfirm": "Anlas で続行",
+  "set_gnBattery": "V5 バッテリー保護",
+  "set_gnBatterySub": "バッテリーが尽きると、V5 の無料生成は Anlas 課金に切り替わります。",
+  "set_gnExhaustConfirm": "空になったら Anlas 課金の前に確認",
+  "set_gnExhaustConfirmSub": "通常・予備ともに空のとき、最初の Anlas 課金の V5 生成前に確認します。確認後はこのセッション中は確認しません。",
+  "set_gnLowWarn": "残量低下の通知",
+  "set_gnLowWarnSub": "通常バッテリーがしきい値を下回ると、ヘッダーのカプセル横に一度だけ表示します。",
+  "set_gnLowThreshold": "通知のしきい値",
+  "set_gnCapsule": "ヘッダーのカプセル",
+  "set_gnCapsuleSub": "セルのアイコンが残量に合わせて変わり、ホバーで枠カードを開きます。",
+  "set_gnCapsuleCell": "セル + パーセント",
+  "set_gnCapsulePercent": "パーセントのみ",
+  "set_gnCapsuleHidden": "非表示",
+  "set_gnBatteryUsed": "バッテリー消費",
+  "set_gnBatteryUsedSub": "≈ {images} 枚 · 回復 +{recharge}%",
+  "@set_gnBatteryUsedSub": {
+    "placeholders": {
+      "images": {
+        "type": "String"
+      },
+      "recharge": {
+        "type": "String"
+      }
+    }
+  },
+  "set_gnBatteryNoData": "今日の記録はまだありません",
+  "set_gnExhaustTimes": "空バッテリーの確認",
+  "set_accBatteryRate": "+{rate}%/h",
+  "@set_accBatteryRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accFullIn": "{time}で満充電",
+  "@set_accFullIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accReserveOff": "予備 未有効",
+  "set_accReserveOn": "予備 {value}%",
+  "@set_accReserveOn": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNote": "{date} にサブスク分がリセット · 購入分は無期限",
+  "@set_accAnlasNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNoteNoDate": "購入分は無期限",
+  "set_accBatteryHint": "バッテリーは V5 専用です。1 枚・1MP 以下・28 ステップ以下なら通常、次に予備を消費し、両方が空になってから Anlas で課金されます。",
+  "navShell_anlasSplit": "サブスク {sub} · 購入 {buy}",
+  "@navShell_anlasSplit": {
+    "placeholders": {
+      "sub": {
+        "type": "String"
+      },
+      "buy": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryTitle": "V5 バッテリー",
+  "stats_batteryHint": "枠を更新するたびにこの端末で記録",
+  "stats_batteryNow": "現在",
+  "stats_batteryReserve": "予備 {value}%",
+  "@stats_batteryReserve": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryUsed": "消費",
+  "stats_batteryImages": "≈ {count} 枚",
+  "@stats_batteryImages": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryLowest": "最低",
+  "stats_batteryEmpty": "空",
+  "stats_batteryEmptyHours": "時間 · Anlas 課金",
+  "stats_batteryLegendRegular": "通常バッテリー",
+  "stats_batteryLegendReserve": "予備バッテリー",
+  "stats_batteryLegendEmpty": "空、Anlas で課金",
+  "stats_batteryEstimated": "生成記録から推定",
+  "stats_batteryMeasured": "ローカル実測",
+  "stats_batteryNote": "破線部分はギャラリーの V5 画像数から推定した目安です。",
+  "stats_batteryNoData": "まだ記録がありません。ログインしたままにすると、枠の更新ごとに記録されます。",
   "metadataImport_noCharactersReplaceClears": "キャラクターデータがありません。置き換えモードでは現在のキャラクターが消去されます",
   "metadataImport_replaceCharacters": "キャラクターを置き換え",
   "metadataImport_appendCharacters": "キャラクターを追加",
@@ -8205,12 +8462,6 @@
       "n": {}
     }
   },
-  "set_accRemaining": "残り {n}",
-  "@set_accRemaining": {
-    "placeholders": {
-      "n": {}
-    }
-  },
   "set_accResets": "{date} にリセット",
   "@set_accResets": {
     "placeholders": {
@@ -8454,7 +8705,7 @@
     }
   },
   "set_gnMaxSingle": "最大 1 回の消費",
-  "set_gnFreeTip": "Opus の無料枠は計算済みです。しきい値は実際の消費だけを見ます。",
+  "set_gnFreeTip": "無料の条件\nV5：1 枚・28 ステップ以下・1MP 以下はバッテリーを消費し、Anlas は消費しません。バッテリーが空になると Anlas で課金されます。\nV4.5 以前：Opus の小サイズ画像は無料で、バッテリーも消費しません。\nしきい値は実際に消費する Anlas だけを見ます。",
   "set_stDesc": "画像の保存先、ギャラリーが読むフォルダー、容量と整理。",
   "set_stUsage": "使用量",
   "set_stFree": "{disk} 空き {size}",

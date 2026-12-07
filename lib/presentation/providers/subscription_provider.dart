@@ -9,6 +9,7 @@ import '../../data/models/user/user_subscription.dart';
 import '../../data/services/anlas_statistics_service.dart';
 import 'account_manager_provider.dart';
 import 'auth_provider.dart';
+import 'opus_battery_provider.dart';
 
 part 'subscription_provider.g.dart';
 
@@ -401,6 +402,7 @@ class AnlasBalanceWatcher extends _$AnlasBalanceWatcher {
 
   @override
   void build() {
+    ref.watch(opusBatteryWatcherProvider);
     final account = ref.watch(
       authNotifierProvider.select((state) => state.accountId),
     );

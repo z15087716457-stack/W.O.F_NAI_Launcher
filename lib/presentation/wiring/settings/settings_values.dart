@@ -107,6 +107,10 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
     SettingKey.navNumberBadges: shortcuts?.showShortcutBadges ?? true,
     SettingKey.costWarning: privacy.warnHighAnlasCost,
     SettingKey.costThreshold: privacy.highAnlasCostThreshold.toDouble(),
+    SettingKey.opusExhaustConfirm: privacy.confirmOpusExhausted,
+    SettingKey.opusLowWarning: privacy.warnLowOpusBattery,
+    SettingKey.opusLowThreshold: privacy.lowOpusBatteryThreshold.toDouble(),
+    SettingKey.opusCapsule: privacy.opusCapsuleStyle.name,
     SettingKey.wheelWeight: ref.watch(promptWeightScrollSettingsProvider),
     SettingKey.wheelModifier: ref.watch(
       promptWeightScrollModifierSettingsProvider,
@@ -300,6 +304,22 @@ class SettingsValueStore {
         await ref
             .read(shareImageSettingsProvider.notifier)
             .setHighAnlasCostThreshold(n.toInt());
+      case SettingKey.opusExhaustConfirm:
+        await ref
+            .read(shareImageSettingsProvider.notifier)
+            .setConfirmOpusExhausted(b);
+      case SettingKey.opusLowWarning:
+        await ref
+            .read(shareImageSettingsProvider.notifier)
+            .setWarnLowOpusBattery(b);
+      case SettingKey.opusLowThreshold:
+        await ref
+            .read(shareImageSettingsProvider.notifier)
+            .setLowOpusBatteryThreshold(n.toInt());
+      case SettingKey.opusCapsule:
+        await ref
+            .read(shareImageSettingsProvider.notifier)
+            .setOpusCapsuleStyle(OpusCapsuleStyle.parse(text));
       case SettingKey.wheelWeight:
         await ref.read(promptWeightScrollSettingsProvider.notifier).set(b);
       case SettingKey.wheelModifier:

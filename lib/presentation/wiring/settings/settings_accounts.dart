@@ -11,7 +11,9 @@ import '../../widgets/auth/account_switch_helper.dart';
 import '../../widgets/auth/add_account_dialog.dart';
 import '../../widgets/settings/account_credentials_dialog.dart';
 import '../../widgets/settings/account_profile_sheet.dart';
+import '../../ui/kit/ui_battery.dart';
 import '../../ui/settings/settings_contract.dart';
+import '../opus_battery_mapping.dart';
 
 /// Unknown subscription/balance stay null.
 /// Reading settings never logs into every saved account to fill its row.
@@ -22,10 +24,15 @@ class SettingsAccountFact {
     required this.credentialExpired,
     this.balance,
     this.tier,
+    this.battery,
+    this.subscriptionAnlas,
+    this.purchasedAnlas,
   });
   final SavedAccount account;
   final bool current, credentialExpired;
   final int? balance, tier;
+  final UiBattery? battery;
+  final int? subscriptionAnlas, purchasedAnlas;
 }
 
 List<SettingsAccountFact> settingsAccountFacts(WidgetRef ref) {
@@ -42,6 +49,21 @@ List<SettingsAccountFact> settingsAccountFacts(WidgetRef ref) {
             : null,
         tier: auth.isAuthenticated && account.id == auth.accountId
             ? subscription.subscription?.tier
+            : null,
+        battery: auth.isAuthenticated && account.id == auth.accountId
+            ? uiBatteryOf(subscription.subscription)
+            : null,
+        subscriptionAnlas: auth.isAuthenticated && account.id == auth.accountId
+            ? subscription
+                  .subscription
+                  ?.trainingStepsLeft
+                  ?.fixedTrainingStepsLeft
+            : null,
+        purchasedAnlas: auth.isAuthenticated && account.id == auth.accountId
+            ? subscription
+                  .subscription
+                  ?.trainingStepsLeft
+                  ?.purchasedTrainingSteps
             : null,
         credentialExpired:
             account.id == auth.accountId &&
@@ -66,6 +88,8 @@ SettingsAccountData settingsAccountsData(
       _ => 0,
     },
     todayUsed: todayUsed,
+    subscriptionAnlas: current?.subscriptionAnlas,
+    purchasedAnlas: current?.purchasedAnlas,
     accounts: [
       for (final fact in facts)
         SettingsAccount(
@@ -79,6 +103,7 @@ SettingsAccountData settingsAccountsData(
             _ => SettingsTier.none,
           },
           anlas: fact.balance,
+          battery: fact.battery,
           loginKind: fact.account.accountType == AccountType.credentials
               ? SettingsLoginKind.email
               : SettingsLoginKind.token,

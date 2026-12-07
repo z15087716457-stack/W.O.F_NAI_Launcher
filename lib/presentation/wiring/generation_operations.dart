@@ -139,6 +139,7 @@ class GenerationOperations {
     context: context,
     ref: ref,
     cost: cost,
+    model: ref.read(generationParamsNotifierProvider).model,
   );
   Future<void> generate() =>
       backend.generate(confirm: confirm, alive: () => mounted);

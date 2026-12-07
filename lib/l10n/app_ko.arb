@@ -3672,6 +3672,263 @@
       "seconds": {}
     }
   },
+  "battery_title": "V5 생성 한도",
+  "battery_short": "V5 배터리",
+  "battery_unread": "배터리 미확인",
+  "battery_phaseIdle": "현재 모델은 배터리를 쓰지 않음",
+  "battery_phaseFull": "가득 참",
+  "battery_phaseCharging": "충전 중",
+  "battery_phasePaused": "충전 안 됨",
+  "battery_phaseLow": "부족 · 충전 중",
+  "battery_phaseCritical": "곧 소진",
+  "battery_phaseReserve": "예비 배터리 사용 중",
+  "battery_phaseExhausted": "소진 · Anlas로 과금",
+  "battery_daysHours": "{days}일 {hours}시간",
+  "@battery_daysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_minutes": "{minutes}분",
+  "@battery_minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedNow": "방금 갱신",
+  "battery_updatedSeconds": "{seconds}초 전",
+  "@battery_updatedSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedMinutes": "{minutes}분 전",
+  "@battery_updatedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedHours": "{hours}시간 전",
+  "@battery_updatedHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_refresh": "새로고침",
+  "battery_billed": "과금",
+  "battery_lowNotice": "V5 배터리 {threshold}% 미만",
+  "@battery_lowNotice": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_regularLabel": "일반",
+  "battery_overflow": "{value} 초과",
+  "@battery_overflow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_reserveLabel": "예비",
+  "battery_reserveShort": "예비",
+  "battery_reserveInactive": "예비 비활성",
+  "battery_reserveNoRecharge": "충전되지 않음",
+  "battery_regularRecharge": "일반 충전",
+  "battery_perPercent": "1%당 {time}",
+  "@battery_perPercent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_rate": "충전 속도",
+  "battery_perDay": "약 {value}%/일",
+  "@battery_perDay": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_toFull": "완충까지",
+  "battery_isFull": "가득 참",
+  "battery_fullAt": "{time} 완충",
+  "@battery_fullAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_images": "생성 가능",
+  "battery_imagesValue": "≈ {count}장",
+  "@battery_imagesValue": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_imagesHint": "공식 추정 · 1MP",
+  "battery_remaining": "잔량",
+  "battery_remainingHint": "V5에서 적용",
+  "battery_resume": "무료 복귀",
+  "battery_resumeHint": "1%까지 충전되면 자동 복귀",
+  "battery_exhaustedNote": "일반과 예비가 모두 소진되었습니다. 1%까지 충전될 때까지 V5는 장마다 Anlas로 과금됩니다.",
+  "battery_legacyNote": "V4.5 이전 모델은 배터리를 쓰지 않으며 Opus 소형 이미지는 계속 무료입니다.",
+  "battery_thisRequest": "이번 생성",
+  "battery_free": "무료",
+  "battery_noBattery": "배터리 사용 안 함",
+  "battery_costPercent": "약 −{value}%",
+  "@battery_costPercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_overFree": "무료 조건 초과",
+  "battery_anlasResets": "{date} 초기화",
+  "@battery_anlasResets": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_anlasForever": "기한 없음",
+  "battery_footerHint": "캡슐을 눌러 새로고침",
+  "battery_settings": "한도 설정",
+  "battery_exhaustTitle": "V5 배터리 소진",
+  "battery_exhaustBody": "일반·예비 배터리를 모두 사용해 이번 V5 생성에 {cost} Anlas가 차감됩니다. 확인하면 이번 세션에서는 다시 묻지 않습니다.",
+  "@battery_exhaustBody": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_exhaustConfirm": "Anlas로 계속",
+  "set_gnBattery": "V5 배터리 보호",
+  "set_gnBatterySub": "배터리가 다 떨어지면 V5 무료 생성이 Anlas 과금으로 바뀝니다.",
+  "set_gnExhaustConfirm": "소진 후 Anlas 차감 전에 확인",
+  "set_gnExhaustConfirmSub": "일반·예비가 모두 소진되면 첫 Anlas 과금 V5 생성 전에 묻습니다. 확인하면 이번 세션에서는 다시 묻지 않습니다.",
+  "set_gnLowWarn": "배터리 부족 알림",
+  "set_gnLowWarnSub": "일반 배터리가 기준 아래로 내려가면 상단 캡슐 옆에 한 번 알려 줍니다.",
+  "set_gnLowThreshold": "알림 기준",
+  "set_gnCapsule": "상단 캡슐",
+  "set_gnCapsuleSub": "셀 아이콘이 잔량에 따라 바뀌고, 마우스를 올리면 한도 카드가 열립니다.",
+  "set_gnCapsuleCell": "셀 + 퍼센트",
+  "set_gnCapsulePercent": "퍼센트만",
+  "set_gnCapsuleHidden": "숨김",
+  "set_gnBatteryUsed": "배터리 사용",
+  "set_gnBatteryUsedSub": "≈ {images}장 · 충전 +{recharge}%",
+  "@set_gnBatteryUsedSub": {
+    "placeholders": {
+      "images": {
+        "type": "String"
+      },
+      "recharge": {
+        "type": "String"
+      }
+    }
+  },
+  "set_gnBatteryNoData": "오늘 기록 없음",
+  "set_gnExhaustTimes": "소진 확인 횟수",
+  "set_accBatteryRate": "+{rate}%/h",
+  "@set_accBatteryRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accFullIn": "{time} 후 완충",
+  "@set_accFullIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accReserveOff": "예비 비활성",
+  "set_accReserveOn": "예비 {value}%",
+  "@set_accReserveOn": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNote": "{date} 구독분 초기화 · 구매분은 기한 없음",
+  "@set_accAnlasNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNoteNoDate": "구매분은 기한 없음",
+  "set_accBatteryHint": "배터리는 V5 전용입니다. 1장·1MP·28스텝 이하면 일반, 다음 예비 순으로 쓰고 둘 다 소진되어야 Anlas로 과금됩니다.",
+  "navShell_anlasSplit": "구독 {sub} · 구매 {buy}",
+  "@navShell_anlasSplit": {
+    "placeholders": {
+      "sub": {
+        "type": "String"
+      },
+      "buy": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryTitle": "V5 배터리",
+  "stats_batteryHint": "한도를 갱신할 때마다 이 기기에 기록",
+  "stats_batteryNow": "현재",
+  "stats_batteryReserve": "예비 {value}%",
+  "@stats_batteryReserve": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryUsed": "사용",
+  "stats_batteryImages": "≈ {count}장",
+  "@stats_batteryImages": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryLowest": "최저",
+  "stats_batteryEmpty": "소진",
+  "stats_batteryEmptyHours": "시간 · Anlas 과금",
+  "stats_batteryLegendRegular": "일반 배터리",
+  "stats_batteryLegendReserve": "예비 배터리",
+  "stats_batteryLegendEmpty": "소진, Anlas 과금",
+  "stats_batteryEstimated": "생성 기록으로 추정",
+  "stats_batteryMeasured": "로컬 실측",
+  "stats_batteryNote": "점선 구간은 갤러리의 V5 이미지 수로 추정한 참고값입니다.",
+  "stats_batteryNoData": "아직 기록이 없습니다. 로그인 상태를 유지하면 한도를 갱신할 때마다 기록됩니다.",
   "metadataImport_noCharactersReplaceClears": "캐릭터 데이터가 없습니다. 교체하면 현재 캐릭터가 지워집니다",
   "metadataImport_replaceCharacters": "캐릭터 교체",
   "metadataImport_appendCharacters": "캐릭터 추가",
@@ -8205,12 +8462,6 @@
       "n": {}
     }
   },
-  "set_accRemaining": "{n} 남음",
-  "@set_accRemaining": {
-    "placeholders": {
-      "n": {}
-    }
-  },
   "set_accResets": "{date} 초기화",
   "@set_accResets": {
     "placeholders": {
@@ -8454,7 +8705,7 @@
     }
   },
   "set_gnMaxSingle": "최대 단일 요청",
-  "set_gnFreeTip": "Opus 무료 생성은 이미 제외되며 임계값은 실제 차감량만 봅니다.",
+  "set_gnFreeTip": "무료 조건\nV5: 1장·28스텝·1MP 이하는 배터리를 쓰고 Anlas는 차감하지 않습니다. 배터리가 소진되면 Anlas로 과금됩니다.\nV4.5 이전: Opus 소형 이미지는 무료이며 배터리도 쓰지 않습니다.\n기준은 실제로 차감되는 Anlas만 봅니다.",
   "set_stDesc": "이미지 저장 위치, 갤러리가 읽는 폴더, 용량과 정리.",
   "set_stUsage": "사용량",
   "set_stFree": "{disk} 여유 {size}",

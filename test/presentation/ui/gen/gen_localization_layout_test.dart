@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import '../../../helpers/uiux_frontend_capture.dart';
@@ -19,6 +20,8 @@ void main() {
           t,
           data: GenFixture.view(v45: true).copyWith(
             quota: GenQuota(
+              battery: const UiBattery(regular: 67.4, secondsPerPercent: 6000),
+              batteryApplies: false,
               anlas: 10668,
               subscriptionAnlas: dark ? 10668 : 10000,
               purchasedAnlas: dark ? 0 : 668,
@@ -29,19 +32,28 @@ void main() {
         );
         final quota = find.byKey(const Key('gen-quota'));
         final l = AppLocalizations.of(t.element(quota))!;
-        final message =
-            '${l.gen_anlasTip('10,668')}\n'
-            '${l.anlas_subscription}: ${dark ? '10,668' : '10,000'}\n'
-            '${l.anlas_purchased}: ${dark ? '0' : '668'}';
         final pointer = await hoverOver(t, quota);
         await t.pump(const Duration(seconds: 1));
-        expect(find.text(message), findsOneWidget);
+        final card = find.byKey(const Key('gen-quota-card'));
+        Finder inCard(String text) =>
+            find.descendant(of: card, matching: find.text(text));
+        expect(inCard('10,668'), findsWidgets);
+        expect(inCard(l.anlas_subscription), findsOneWidget);
+        expect(inCard(dark ? '10,668' : '10,000'), findsWidgets);
+        expect(inCard(l.anlas_purchased), findsOneWidget);
+        expect(inCard(dark ? '0' : '668'), findsOneWidget);
+        expect(inCard(l.battery_legacyNote), findsOneWidget);
         expect(t.takeException(), isNull);
         await captureUiuxRegion(
           t,
           find.byKey(const Key('gen-capture')),
           'quota-$locale-$dark',
-          const Rect.fromLTWH(0, 0, 650, 210),
+          Rect.fromLTRB(
+            t.getRect(card).left - 24,
+            0,
+            t.getRect(card).right + 8,
+            t.getRect(card).bottom + 12,
+          ),
         );
         await pointer.moveTo(Offset.zero);
         await t.pumpAndSettle();

@@ -61,6 +61,10 @@ String settingTitle(BuildContext context, SettingKey k) {
     SettingKey.navNumberBadges => l.set_scBadges,
     SettingKey.costWarning => l.set_gnWarn,
     SettingKey.costThreshold => l.set_gnThreshold,
+    SettingKey.opusExhaustConfirm => l.set_gnExhaustConfirm,
+    SettingKey.opusLowWarning => l.set_gnLowWarn,
+    SettingKey.opusLowThreshold => l.set_gnLowThreshold,
+    SettingKey.opusCapsule => l.set_gnCapsule,
     SettingKey.wheelWeight => l.set_gnWheel,
     SettingKey.wheelModifier => l.set_gnWheel,
     SettingKey.relatedTags => l.set_gnRelated,
@@ -130,6 +134,10 @@ String settingSection(BuildContext context, SettingKey k) {
     SettingKey.shortcutsInMenus ||
     SettingKey.navNumberBadges => l.set_scDisplay,
     SettingKey.costWarning || SettingKey.costThreshold => l.set_gnCost,
+    SettingKey.opusExhaustConfirm ||
+    SettingKey.opusLowWarning ||
+    SettingKey.opusLowThreshold ||
+    SettingKey.opusCapsule => l.set_gnBattery,
     SettingKey.wheelWeight ||
     SettingKey.wheelModifier ||
     SettingKey.relatedTags ||
@@ -188,6 +196,7 @@ String settingValue(BuildContext context, SettingKey k, SettingsValues v) {
       return switch (k) {
         SettingKey.uiScale => '${(n * 100).round()}%',
         SettingKey.costThreshold => '${n.round()} Anlas',
+        SettingKey.opusLowThreshold => '${n.round()}%',
         SettingKey.thumbnailCacheLimitGb => '${n.round()} GB',
         SettingKey.seedInputNoise ||
         SettingKey.seedLatentNoise => n.toStringAsFixed(2),
@@ -210,6 +219,10 @@ const _synonyms = <SettingKey, String>{
   SettingKey.thumbnailCacheLimitGb: 'thumbnail cache global limit GB GiB',
   SettingKey.costWarning: 'anlas cost',
   SettingKey.costThreshold: 'anlas cost',
+  SettingKey.opusExhaustConfirm: 'opus v5 battery quota empty anlas 电池 额度',
+  SettingKey.opusLowWarning: 'opus v5 battery low 电池 低电量',
+  SettingKey.opusLowThreshold: 'opus v5 battery low 电池 低电量',
+  SettingKey.opusCapsule: 'opus v5 battery header capsule 电池 胶囊',
   SettingKey.agentExternalGuidance:
       'external agent mcp guidance instructions skills prompt 外部 指引 提示词',
   SettingKey.themeMode: 'dark light theme',
@@ -253,7 +266,11 @@ List<SettingsHit> settingsIndex(BuildContext context) {
               )
             : SetStepper(
                 k,
-                unit: k == SettingKey.costThreshold ? 'Anlas' : null,
+                unit: switch (k) {
+                  SettingKey.costThreshold => 'Anlas',
+                  SettingKey.opusLowThreshold => '%',
+                  _ => null,
+                },
               ),
       SettingKind.choice =>
         spec.choices.isNotEmpty && spec.choices.length <= 4

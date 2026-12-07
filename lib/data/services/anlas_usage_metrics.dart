@@ -12,10 +12,14 @@ class AnlasUsageMetrics {
     this.hourly = const [],
     this.warnings = 0,
     this.maxDeduction = 0,
+    this.exhaustedConfirms = 0,
   });
   final String day;
   final List<int> hourly;
   final int warnings, maxDeduction;
+
+  /// V5 电池耗尽后转扣 Anlas 的确认弹窗次数（旧数据没有这一项，按 0 读）。
+  final int exhaustedConfirms;
   static String dateKey(DateTime time) =>
       '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
   AnlasUsageMetrics at(DateTime time) =>
@@ -24,6 +28,7 @@ class AnlasUsageMetrics {
     DateTime time, {
     int cost = 0,
     bool warning = false,
+    bool exhausted = false,
   }) {
     final current = at(time);
     final hours = List<int>.from(
@@ -35,6 +40,7 @@ class AnlasUsageMetrics {
       hourly: hours,
       warnings: current.warnings + (warning ? 1 : 0),
       maxDeduction: cost > current.maxDeduction ? cost : current.maxDeduction,
+      exhaustedConfirms: current.exhaustedConfirms + (exhausted ? 1 : 0),
     );
   }
 
@@ -44,6 +50,7 @@ class AnlasUsageMetrics {
     'hourly': hourly,
     'warnings': warnings,
     'maxDeduction': maxDeduction,
+    'exhausted': exhaustedConfirms,
   };
   static AnlasUsageMetrics decode(String raw) {
     final data = jsonDecode(raw);
@@ -56,7 +63,9 @@ class AnlasUsageMetrics {
         data['warnings'] is! int ||
         data['warnings'] < 0 ||
         data['maxDeduction'] is! int ||
-        data['maxDeduction'] < 0) {
+        data['maxDeduction'] < 0 ||
+        (data['exhausted'] != null &&
+            (data['exhausted'] is! int || data['exhausted'] < 0))) {
       throw const FormatException('Invalid usage metrics');
     }
     return AnlasUsageMetrics(
@@ -64,6 +73,7 @@ class AnlasUsageMetrics {
       hourly: (data['hourly'] as List).cast<int>(),
       warnings: data['warnings'],
       maxDeduction: data['maxDeduction'],
+      exhaustedConfirms: data['exhausted'] ?? 0,
     );
   }
 }
@@ -97,7 +107,12 @@ class AnlasUsageMetricsStore extends AsyncNotifier<AnlasUsageMetrics> {
     }
   }
 
-  Future<void> record({int cost = 0, bool warning = false, DateTime? at}) {
+  Future<void> record({
+    int cost = 0,
+    bool warning = false,
+    bool exhausted = false,
+    DateTime? at,
+  }) {
     if (cost < 0) throw ArgumentError.value(cost);
     final time = at ?? DateTime.now();
     final next = _pending.catchError((Object _) {}).then((_) async {
@@ -108,7 +123,12 @@ class AnlasUsageMetricsStore extends AsyncNotifier<AnlasUsageMetrics> {
           AnlasUsageMetrics.dateKey(DateTime.now())) {
         return;
       }
-      final updated = current.record(time, cost: cost, warning: warning);
+      final updated = current.record(
+        time,
+        cost: cost,
+        warning: warning,
+        exhausted: exhausted,
+      );
       if (!await _preferences.setString(
         storageKey,
         jsonEncode(updated.toJson()),

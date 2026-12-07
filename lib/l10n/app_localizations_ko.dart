@@ -6423,6 +6423,337 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get battery_title => 'V5 생성 한도';
+
+  @override
+  String get battery_short => 'V5 배터리';
+
+  @override
+  String get battery_unread => '배터리 미확인';
+
+  @override
+  String get battery_phaseIdle => '현재 모델은 배터리를 쓰지 않음';
+
+  @override
+  String get battery_phaseFull => '가득 참';
+
+  @override
+  String get battery_phaseCharging => '충전 중';
+
+  @override
+  String get battery_phasePaused => '충전 안 됨';
+
+  @override
+  String get battery_phaseLow => '부족 · 충전 중';
+
+  @override
+  String get battery_phaseCritical => '곧 소진';
+
+  @override
+  String get battery_phaseReserve => '예비 배터리 사용 중';
+
+  @override
+  String get battery_phaseExhausted => '소진 · Anlas로 과금';
+
+  @override
+  String battery_daysHours(int days, int hours) {
+    return '$days일 $hours시간';
+  }
+
+  @override
+  String battery_minutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String get battery_updatedNow => '방금 갱신';
+
+  @override
+  String battery_updatedSeconds(int seconds) {
+    return '$seconds초 전';
+  }
+
+  @override
+  String battery_updatedMinutes(int minutes) {
+    return '$minutes분 전';
+  }
+
+  @override
+  String battery_updatedHours(int hours) {
+    return '$hours시간 전';
+  }
+
+  @override
+  String get battery_refresh => '새로고침';
+
+  @override
+  String get battery_billed => '과금';
+
+  @override
+  String battery_lowNotice(int threshold) {
+    return 'V5 배터리 $threshold% 미만';
+  }
+
+  @override
+  String get battery_regularLabel => '일반';
+
+  @override
+  String battery_overflow(String value) {
+    return '$value 초과';
+  }
+
+  @override
+  String get battery_reserveLabel => '예비';
+
+  @override
+  String get battery_reserveShort => '예비';
+
+  @override
+  String get battery_reserveInactive => '예비 비활성';
+
+  @override
+  String get battery_reserveNoRecharge => '충전되지 않음';
+
+  @override
+  String get battery_regularRecharge => '일반 충전';
+
+  @override
+  String battery_perPercent(String time) {
+    return '1%당 $time';
+  }
+
+  @override
+  String get battery_rate => '충전 속도';
+
+  @override
+  String battery_perDay(String value) {
+    return '약 $value%/일';
+  }
+
+  @override
+  String get battery_toFull => '완충까지';
+
+  @override
+  String get battery_isFull => '가득 참';
+
+  @override
+  String battery_fullAt(String time) {
+    return '$time 완충';
+  }
+
+  @override
+  String get battery_images => '생성 가능';
+
+  @override
+  String battery_imagesValue(String count) {
+    return '≈ $count장';
+  }
+
+  @override
+  String get battery_imagesHint => '공식 추정 · 1MP';
+
+  @override
+  String get battery_remaining => '잔량';
+
+  @override
+  String get battery_remainingHint => 'V5에서 적용';
+
+  @override
+  String get battery_resume => '무료 복귀';
+
+  @override
+  String get battery_resumeHint => '1%까지 충전되면 자동 복귀';
+
+  @override
+  String get battery_exhaustedNote =>
+      '일반과 예비가 모두 소진되었습니다. 1%까지 충전될 때까지 V5는 장마다 Anlas로 과금됩니다.';
+
+  @override
+  String get battery_legacyNote =>
+      'V4.5 이전 모델은 배터리를 쓰지 않으며 Opus 소형 이미지는 계속 무료입니다.';
+
+  @override
+  String get battery_thisRequest => '이번 생성';
+
+  @override
+  String get battery_free => '무료';
+
+  @override
+  String get battery_noBattery => '배터리 사용 안 함';
+
+  @override
+  String battery_costPercent(String value) {
+    return '약 −$value%';
+  }
+
+  @override
+  String get battery_overFree => '무료 조건 초과';
+
+  @override
+  String battery_anlasResets(String date) {
+    return '$date 초기화';
+  }
+
+  @override
+  String get battery_anlasForever => '기한 없음';
+
+  @override
+  String get battery_footerHint => '캡슐을 눌러 새로고침';
+
+  @override
+  String get battery_settings => '한도 설정';
+
+  @override
+  String get battery_exhaustTitle => 'V5 배터리 소진';
+
+  @override
+  String battery_exhaustBody(int cost) {
+    return '일반·예비 배터리를 모두 사용해 이번 V5 생성에 $cost Anlas가 차감됩니다. 확인하면 이번 세션에서는 다시 묻지 않습니다.';
+  }
+
+  @override
+  String get battery_exhaustConfirm => 'Anlas로 계속';
+
+  @override
+  String get set_gnBattery => 'V5 배터리 보호';
+
+  @override
+  String get set_gnBatterySub => '배터리가 다 떨어지면 V5 무료 생성이 Anlas 과금으로 바뀝니다.';
+
+  @override
+  String get set_gnExhaustConfirm => '소진 후 Anlas 차감 전에 확인';
+
+  @override
+  String get set_gnExhaustConfirmSub =>
+      '일반·예비가 모두 소진되면 첫 Anlas 과금 V5 생성 전에 묻습니다. 확인하면 이번 세션에서는 다시 묻지 않습니다.';
+
+  @override
+  String get set_gnLowWarn => '배터리 부족 알림';
+
+  @override
+  String get set_gnLowWarnSub => '일반 배터리가 기준 아래로 내려가면 상단 캡슐 옆에 한 번 알려 줍니다.';
+
+  @override
+  String get set_gnLowThreshold => '알림 기준';
+
+  @override
+  String get set_gnCapsule => '상단 캡슐';
+
+  @override
+  String get set_gnCapsuleSub => '셀 아이콘이 잔량에 따라 바뀌고, 마우스를 올리면 한도 카드가 열립니다.';
+
+  @override
+  String get set_gnCapsuleCell => '셀 + 퍼센트';
+
+  @override
+  String get set_gnCapsulePercent => '퍼센트만';
+
+  @override
+  String get set_gnCapsuleHidden => '숨김';
+
+  @override
+  String get set_gnBatteryUsed => '배터리 사용';
+
+  @override
+  String set_gnBatteryUsedSub(String images, String recharge) {
+    return '≈ $images장 · 충전 +$recharge%';
+  }
+
+  @override
+  String get set_gnBatteryNoData => '오늘 기록 없음';
+
+  @override
+  String get set_gnExhaustTimes => '소진 확인 횟수';
+
+  @override
+  String set_accBatteryRate(String rate) {
+    return '+$rate%/h';
+  }
+
+  @override
+  String set_accFullIn(String time) {
+    return '$time 후 완충';
+  }
+
+  @override
+  String get set_accReserveOff => '예비 비활성';
+
+  @override
+  String set_accReserveOn(String value) {
+    return '예비 $value%';
+  }
+
+  @override
+  String set_accAnlasNote(String date) {
+    return '$date 구독분 초기화 · 구매분은 기한 없음';
+  }
+
+  @override
+  String get set_accAnlasNoteNoDate => '구매분은 기한 없음';
+
+  @override
+  String get set_accBatteryHint =>
+      '배터리는 V5 전용입니다. 1장·1MP·28스텝 이하면 일반, 다음 예비 순으로 쓰고 둘 다 소진되어야 Anlas로 과금됩니다.';
+
+  @override
+  String navShell_anlasSplit(String sub, String buy) {
+    return '구독 $sub · 구매 $buy';
+  }
+
+  @override
+  String get stats_batteryTitle => 'V5 배터리';
+
+  @override
+  String get stats_batteryHint => '한도를 갱신할 때마다 이 기기에 기록';
+
+  @override
+  String get stats_batteryNow => '현재';
+
+  @override
+  String stats_batteryReserve(String value) {
+    return '예비 $value%';
+  }
+
+  @override
+  String get stats_batteryUsed => '사용';
+
+  @override
+  String stats_batteryImages(String count) {
+    return '≈ $count장';
+  }
+
+  @override
+  String get stats_batteryLowest => '최저';
+
+  @override
+  String get stats_batteryEmpty => '소진';
+
+  @override
+  String get stats_batteryEmptyHours => '시간 · Anlas 과금';
+
+  @override
+  String get stats_batteryLegendRegular => '일반 배터리';
+
+  @override
+  String get stats_batteryLegendReserve => '예비 배터리';
+
+  @override
+  String get stats_batteryLegendEmpty => '소진, Anlas 과금';
+
+  @override
+  String get stats_batteryEstimated => '생성 기록으로 추정';
+
+  @override
+  String get stats_batteryMeasured => '로컬 실측';
+
+  @override
+  String get stats_batteryNote => '점선 구간은 갤러리의 V5 이미지 수로 추정한 참고값입니다.';
+
+  @override
+  String get stats_batteryNoData =>
+      '아직 기록이 없습니다. 로그인 상태를 유지하면 한도를 갱신할 때마다 기록됩니다.';
+
+  @override
   String get metadataImport_noCharactersReplaceClears =>
       '캐릭터 데이터가 없습니다. 교체하면 현재 캐릭터가 지워집니다';
 
@@ -14621,11 +14952,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String set_accRemaining(Object n) {
-    return '$n 남음';
-  }
-
-  @override
   String set_accResets(Object date) {
     return '$date 초기화';
   }
@@ -15129,7 +15455,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_gnMaxSingle => '최대 단일 요청';
 
   @override
-  String get set_gnFreeTip => 'Opus 무료 생성은 이미 제외되며 임계값은 실제 차감량만 봅니다.';
+  String get set_gnFreeTip =>
+      '무료 조건\nV5: 1장·28스텝·1MP 이하는 배터리를 쓰고 Anlas는 차감하지 않습니다. 배터리가 소진되면 Anlas로 과금됩니다.\nV4.5 이전: Opus 소형 이미지는 무료이며 배터리도 쓰지 않습니다.\n기준은 실제로 차감되는 Anlas만 봅니다.';
 
   @override
   String get set_stDesc => '이미지 저장 위치, 갤러리가 읽는 폴더, 용량과 정리.';

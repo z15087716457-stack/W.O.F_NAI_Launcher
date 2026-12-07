@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:nai_launcher/data/models/user/user_subscription.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
 import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/providers/auth_provider.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
 import 'package:nai_launcher/presentation/providers/statistics/statistics_provider.dart';
+import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
 import 'package:nai_launcher/presentation/router/gallery_navigation_request.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_contract.dart';
@@ -17,6 +20,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fake_local_gallery_service.dart';
 import 'statistics_fakes.dart';
+
+class _OfflineAuth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(accountId: 'acc-1');
+}
+
+class _LoadedSubscription extends SubscriptionNotifier {
+  @override
+  SubscriptionState build() => const SubscriptionState.loaded(
+    UserSubscription(
+      tier: 3,
+      active: true,
+      usage: OpusUsage(percent: 67.4, timeUntilNextPercent: 6000),
+    ),
+  );
+}
 
 void main() {
   final today = DateTime(2026, 10, 11);
@@ -264,6 +283,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            authNotifierProvider.overrideWith(_OfflineAuth.new),
+            subscriptionNotifierProvider.overrideWith(_LoadedSubscription.new),
             statisticsRepositoryProvider.overrideWith(
               (ref) async => repository,
             ),

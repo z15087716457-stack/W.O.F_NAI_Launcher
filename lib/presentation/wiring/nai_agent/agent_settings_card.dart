@@ -44,6 +44,16 @@ const agentSettingRows = <String, (SettingKey?, String)>{
     SettingKey.costThreshold,
     'generation',
   ),
+  'protection_confirm_opus_exhausted': (
+    SettingKey.opusExhaustConfirm,
+    'generation',
+  ),
+  'protection_warn_low_opus_battery': (SettingKey.opusLowWarning, 'generation'),
+  'protection_low_opus_battery_threshold': (
+    SettingKey.opusLowThreshold,
+    'generation',
+  ),
+  'opus_battery_capsule_style': (SettingKey.opusCapsule, 'generation'),
 };
 
 String agentSettingLabel(String storageKey) {
@@ -69,6 +79,10 @@ String agentSettingLabel(String storageKey) {
     SettingKey.noOverwrite => l.set_pvOverwrite,
     SettingKey.costWarning => l.set_gnWarn,
     SettingKey.costThreshold => l.set_gnThreshold,
+    SettingKey.opusExhaustConfirm => l.set_gnExhaustConfirm,
+    SettingKey.opusLowWarning => l.set_gnLowWarn,
+    SettingKey.opusLowThreshold => l.set_gnLowThreshold,
+    SettingKey.opusCapsule => l.set_gnCapsule,
     _ => storageKey,
   };
 }
@@ -91,6 +105,9 @@ String agentSettingValue(String key, Object? value) {
     ('history_click_behavior', 'open_detail') => l.set_cvOpenDetail,
     ('history_click_behavior', 'select_preview') => l.set_cvLinked,
     ('prompt_weight_scroll_modifier', 'none') => l.set_gnNoKey,
+    ('opus_battery_capsule_style', 'cell') => l.set_gnCapsuleCell,
+    ('opus_battery_capsule_style', 'percent') => l.set_gnCapsulePercent,
+    ('opus_battery_capsule_style', 'hidden') => l.set_gnCapsuleHidden,
     _ => '$value',
   };
 }

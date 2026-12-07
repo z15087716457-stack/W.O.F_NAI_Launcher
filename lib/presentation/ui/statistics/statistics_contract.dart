@@ -20,6 +20,8 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../kit/ui_battery.dart';
+
 /// 顶栏的时间范围。默认 [all]；用户的选择由转接层持久化（存储键 `statistics_range`）。
 enum StatsRange {
   days7(7),
@@ -58,6 +60,7 @@ class StatsViewData {
     this.countingImages,
     this.snapshot,
     this.errorMessage,
+    this.battery,
   });
 
   /// 当前时间范围。
@@ -85,6 +88,83 @@ class StatsViewData {
 
   /// 没有任何结果时的错误信息（原样显示给用户）。
   final String? errorMessage;
+
+  StatsViewData withBattery(StatsBattery? battery) => StatsViewData(
+    range: range,
+    naiOnly: naiOnly,
+    today: today,
+    sync: sync,
+    updatedAt: updatedAt,
+    countingImages: countingImages,
+    snapshot: snapshot,
+    errorMessage: errorMessage,
+    battery: battery,
+  );
+
+  /// V5 电池走势（当前 Opus 账号）；非 Opus 或没有用量数据为 null，不显示这张卡。
+  /// **不受**时间范围和仅 NAI 约束，卡片自己切 7 / 30 天。
+  final StatsBattery? battery;
+}
+
+/// 电池走势上的一个点。
+@immutable
+class StatsBatteryPoint {
+  const StatsBatteryPoint(
+    this.at,
+    this.regular,
+    this.reserve, {
+    this.exhausted = false,
+  });
+  final DateTime at;
+
+  /// 常规余量（%），可超过 100（画图时封顶）。
+  final double regular;
+  final double reserve;
+  final bool exhausted;
+}
+
+/// 一个时间窗（近 7 / 30 天）的电池汇总。
+@immutable
+class StatsBatteryWindow {
+  const StatsBatteryWindow({
+    this.used,
+    this.lowest,
+    this.lowestAt,
+    this.emptyHours = 0,
+  });
+
+  /// 消耗的百分比（常规 + 备用，按本机采样估算）；采样不足为 null。
+  final double? used;
+
+  /// 常规最低点；没有任何点为 null。
+  final double? lowest;
+  final DateTime? lowestAt;
+
+  /// 两池都耗尽、改按 Anlas 计费的时长（小时）。
+  final double emptyHours;
+}
+
+@immutable
+class StatsBattery {
+  const StatsBattery({
+    required this.current,
+    required this.now,
+    this.samples = const [],
+    this.estimated = const [],
+    this.windows = const {},
+  });
+
+  final UiBattery current;
+  final DateTime now;
+
+  /// 本机采样（时间升序，最多近 30 天）。
+  final List<StatsBatteryPoint> samples;
+
+  /// 第一次采样之前，按图库每天的 V5 张数和回充速度倒推的估算点（时间升序，末点接第一次采样）。
+  final List<StatsBatteryPoint> estimated;
+
+  /// 键是天数（7 / 30）。
+  final Map<int, StatsBatteryWindow> windows;
 }
 
 /// 一次统计的结果。

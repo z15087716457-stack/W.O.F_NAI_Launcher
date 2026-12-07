@@ -499,8 +499,9 @@ void main() {
     expect(data.quota.anlas, 90);
     expect(data.quota.subscriptionAnlas, 70);
     expect(data.quota.purchasedAnlas, 20);
-    expect(data.quota.opusPercent, 27.5);
-    expect(data.quota.opusTip, contains('27.5'));
+    expect(data.quota.battery?.active, 27.5);
+    expect(data.quota.batteryApplies, isTrue);
+    expect(data.quota.showsBattery, isTrue);
     expect(data.image.count, 3);
     expect(data.image.repeat, 7);
     expect(data.generate.total, 21);
@@ -534,9 +535,12 @@ void main() {
               as DataSubscription)
           .publish(SubscriptionState.loaded(account.copyWith(usage: usage)));
       final quota = container.read(provider).quota;
-      expect(quota.opusPercent, expected, reason: '$usage');
-      expect(quota.opusUsingReserve, usage?.isUsingReserve ?? false);
-      expect(quota.opusTip, usage == null ? null : generationOpusTip(l, usage));
+      expect(quota.battery?.active, expected, reason: '$usage');
+      expect(
+        quota.battery?.usingReserve ?? false,
+        usage?.isUsingReserve ?? false,
+      );
+      expect(quota.battery?.exhausted ?? false, usage?.isNegative ?? false);
       expect(quota.anlas, 90);
       if (usage != null) {
         expect(usage.displayPercent, expected!.clamp(0, 100));
@@ -593,7 +597,8 @@ void main() {
     expect(data.refs.vibes, isNotNull);
     expect(data.refs.precise, isNotNull);
     expect(data.prompt.transparent, isNull);
-    expect(data.quota.opusPercent, isNull);
+    expect(data.quota.batteryApplies, isFalse);
+    expect(data.quota.showsBattery, isFalse);
     params.updateModel(ImageModels.animeDiffusionV3);
     data = container.read(provider);
     expect(data.characters, isNull);

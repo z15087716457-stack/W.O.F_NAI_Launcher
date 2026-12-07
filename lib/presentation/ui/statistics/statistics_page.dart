@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_text.dart';
+import 'statistics_battery.dart';
 import 'statistics_calendar.dart';
 import 'statistics_cards.dart';
 import 'statistics_contract.dart';
@@ -86,6 +87,8 @@ class _Report extends StatelessWidget {
           actions: actions,
           layout: layout,
         ),
+        if (data.battery case final battery?)
+          StatsBatteryCard(battery: battery),
         StatsCardGrid(
           columns: layout.columns,
           children: [

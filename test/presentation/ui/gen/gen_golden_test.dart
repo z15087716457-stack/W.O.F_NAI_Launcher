@@ -276,6 +276,14 @@ void main() {
             masks.add(t.getRect(icon));
           }
         }
+        // 2026-12-07: V5 battery capsule replaces the old quota pill. Exclude
+        // only the quota pill slot in the header (preserving model capsule and
+        // the rest of the header and page).
+        final quota = find.byKey(const Key('gen-quota'));
+        if (quota.evaluate().isNotEmpty) {
+          final q = t.getRect(quota);
+          masks.add(Rect.fromLTRB(q.left - 8, q.top, q.right, q.bottom));
+        }
         masks.addAll(promptEditorSlotRegions(t));
         await expectOutsideApprovedRegions(
           t,

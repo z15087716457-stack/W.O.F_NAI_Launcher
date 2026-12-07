@@ -572,6 +572,10 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       settingsBridgeOpenRequestProvider,
       (_, __) => setState(() => _page = SettingsPageId.bridges),
     );
+    ref.listen(
+      settingsGenerationOpenRequestProvider,
+      (_, __) => setState(() => _page = SettingsPageId.generation),
+    );
     final data = settingsViewData(context, ref, _page);
     _syncCacheTimer();
     return SettingsPage(

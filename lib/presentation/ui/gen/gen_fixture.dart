@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../kit/ui_battery.dart';
 import '../kit/ui_fixture_image.dart';
 import 'gen_contract.dart';
 
@@ -131,9 +132,11 @@ abstract final class GenFixture {
       turbo: v45 ? null : false,
       furry: false,
       quota: GenQuota(
-        opusPercent: v45 ? null : 147,
-        opusTip: v45 ? null : 'Opus 免费额度剩余 147%',
+        battery: const UiBattery(regular: 147, secondsPerPercent: 6000),
+        batteryApplies: !v45,
         anlas: 2218,
+        subscriptionAnlas: 1800,
+        purchasedAnlas: 418,
       ),
       layout: layout,
       prompt: GenPromptData(

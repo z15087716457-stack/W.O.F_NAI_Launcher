@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../channel/channel_contract.dart';
+import '../kit/ui_battery.dart';
 import '../model_providers/model_providers_contract.dart';
 
 /// 设置页（新界面）的唯一契约。界面只吃 [SettingsViewData]、只调 [SettingsActions]。
@@ -87,6 +88,10 @@ enum SettingKey {
   // 生成与额度
   costWarning,
   costThreshold, // Anlas
+  opusExhaustConfirm, // V5 电池耗尽后转扣 Anlas 前确认
+  opusLowWarning,
+  opusLowThreshold, // %
+  opusCapsule, // cell / percent / hidden
   wheelWeight,
   wheelModifier, // alt / ctrl / shift / none
   relatedTags,
@@ -266,6 +271,21 @@ class SettingSpec {
       max: 9999,
       step: 5,
       defaultValue: 50.0,
+    ),
+    SettingKey.opusExhaustConfirm: SettingSpec._(_t, _ge, defaultValue: true),
+    SettingKey.opusLowWarning: SettingSpec._(_t, _ge, defaultValue: true),
+    SettingKey.opusLowThreshold: SettingSpec._(
+      _n,
+      _ge,
+      min: 1,
+      max: 99,
+      defaultValue: 10.0,
+    ),
+    SettingKey.opusCapsule: SettingSpec._(
+      _c,
+      _ge,
+      choices: ['cell', 'percent', 'hidden'],
+      defaultValue: 'cell',
     ),
     SettingKey.wheelWeight: SettingSpec._(_t, _ge, defaultValue: true),
     SettingKey.wheelModifier: SettingSpec._(
@@ -662,6 +682,7 @@ class SettingsAccount {
     this.isDefault = false,
     this.expired = false,
     this.color,
+    this.battery,
   });
 
   final String id;
@@ -687,6 +708,9 @@ class SettingsAccount {
 
   /// 头像底色（ARGB）；null 用品牌蓝。
   final int? color;
+
+  /// V5 电池；只有当前 Opus 账号读得到，其余为 null。
+  final UiBattery? battery;
 }
 
 @immutable
@@ -695,6 +719,8 @@ class SettingsAccountData {
     this.accounts = const [],
     this.monthlyAnlas = 0,
     this.todayUsed = 0,
+    this.subscriptionAnlas,
+    this.purchasedAnlas,
   });
 
   final List<SettingsAccount> accounts;
@@ -704,6 +730,10 @@ class SettingsAccountData {
 
   /// 今天已用（统计数据），概览和生成页侧注显示。
   final int todayUsed;
+
+  /// 当前账号的订阅赠送 / 付费购买 Anlas；null = 未取得明细。
+  final int? subscriptionAnlas;
+  final int? purchasedAnlas;
 
   SettingsAccount? get current {
     for (final a in accounts) {
@@ -815,6 +845,10 @@ class SettingsGenerationData {
     this.maxSingleToday = 0,
     this.translationModel,
     this.ragTagsReady = false,
+    this.battery,
+    this.batteryUsedToday,
+    this.batteryRechargedToday = 0,
+    this.exhaustedToday = 0,
   });
 
   /// 按当前生图参数估算一次的消耗；null = 拿不到（不显示那一行）。
@@ -828,6 +862,16 @@ class SettingsGenerationData {
   /// 提示词翻译当前用的模型显示名；null = 未配置。
   final String? translationModel;
   final bool ragTagsReady;
+
+  /// 当前账号的 V5 电池；非 Opus 为 null（不显示电池相关的今日数据）。
+  final UiBattery? battery;
+
+  /// 今天消耗的电池百分比（本机采样估算）；还没有两次采样为 null。
+  final double? batteryUsedToday;
+  final double batteryRechargedToday;
+
+  /// 今天弹出“电池耗尽转扣 Anlas”确认的次数。
+  final int exhaustedToday;
 }
 
 // ── 存储与图库

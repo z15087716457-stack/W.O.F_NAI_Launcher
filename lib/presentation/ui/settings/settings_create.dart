@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../kit/ui_battery.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
@@ -31,6 +32,8 @@ class SettingsGenerationPage extends StatelessWidget {
     final warnOn = v.flag(SettingKey.costWarning);
     final threshold = v.number(SettingKey.costThreshold);
     final est = d.generation.estimate;
+    final lowOn = v.flag(SettingKey.opusLowWarning);
+    final lowThreshold = v.number(SettingKey.opusLowThreshold);
     return SettingsPageFrame(
       title: SettingsPageTitle(
         eyebrow: SettingsFormat.eyebrow(SettingsPageId.generation),
@@ -43,9 +46,56 @@ class SettingsGenerationPage extends StatelessWidget {
           trailing: l.set_readOnly,
           child: _TodayUsage(data: d),
         ),
-        SettingsHint.text(context, l.set_gnFreeTip),
+        const _FreeRules(),
       ],
       children: [
+        SettingsSection(
+          title: l.set_gnBattery,
+          subtitle: l.set_gnBatterySub,
+          children: [
+            SettingKeyRow(
+              SettingKey.opusExhaustConfirm,
+              title: l.set_gnExhaustConfirm,
+              subtitle: l.set_gnExhaustConfirmSub,
+              control: const SetSwitch(SettingKey.opusExhaustConfirm),
+            ),
+            SettingKeyRow(
+              SettingKey.opusLowWarning,
+              title: l.set_gnLowWarn,
+              subtitle: l.set_gnLowWarnSub,
+              control: const SetSwitch(SettingKey.opusLowWarning),
+            ),
+            SettingKeyRow(
+              SettingKey.opusLowThreshold,
+              title: l.set_gnLowThreshold,
+              sub: true,
+              disabled: !lowOn,
+              control: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  for (final p in const [5, 10, 20, 30])
+                    SettingsChip(
+                      key: Key('battery-threshold-$p'),
+                      label: '$p%',
+                      mono: true,
+                      selected: lowThreshold == p,
+                      onTap: () => s.actions.onChanged(
+                        SettingKey.opusLowThreshold,
+                        p.toDouble(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SettingKeyRow(
+              SettingKey.opusCapsule,
+              title: l.set_gnCapsule,
+              subtitle: l.set_gnCapsuleSub,
+              control: const SetSeg(SettingKey.opusCapsule),
+            ),
+          ],
+        ),
         SettingsSection(
           title: l.set_gnCost,
           subtitle: l.set_gnCostSub,
@@ -235,23 +285,112 @@ class _TodayUsage extends StatelessWidget {
     final start = data.now.subtract(
       Duration(hours: math.max(0, bars.length - 1)),
     );
+    final battery = g.battery;
+    final used = g.batteryUsedToday;
+    Widget tile({
+      required Key key,
+      required String label,
+      required Widget value,
+      String? sub,
+    }) => Expanded(
+      child: Container(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: c.control,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(11, color: c.faint),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: value,
+            ),
+            if (sub != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(10.5, color: c.faint),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final anlas = Text(
+      SettingsFormat.count(data.account.todayUsed),
+      style: settingsBig(context, size: battery == null ? 26 : 18),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: 6,
-          children: [
-            Text(
-              SettingsFormat.count(data.account.todayUsed),
-              style: settingsBig(context, size: 26),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(l.set_gnUsed, style: UiText.sans(12, color: c.muted)),
-            ),
-          ],
-        ),
+        if (battery == null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 6,
+            children: [
+              anlas,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  l.set_gnUsed,
+                  style: UiText.sans(12, color: c.muted),
+                ),
+              ),
+            ],
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              tile(
+                key: const Key('today-battery'),
+                label: l.set_gnBatteryUsed,
+                value: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: used == null
+                            ? '—'
+                            : '−${UiBatteryFormat.number(used)}',
+                      ),
+                      if (used != null)
+                        TextSpan(
+                          text: '%',
+                          style: UiText.mono(11, color: c.faint),
+                        ),
+                    ],
+                  ),
+                  style: settingsBig(context, size: 18),
+                ),
+                sub: used == null
+                    ? l.set_gnBatteryNoData
+                    : l.set_gnBatteryUsedSub(
+                        SettingsFormat.count(
+                          (used * UiBattery.imagesPerPercent).round(),
+                        ),
+                        UiBatteryFormat.number(g.batteryRechargedToday),
+                      ),
+              ),
+              tile(
+                key: const Key('today-anlas'),
+                label: l.set_gnUsed,
+                value: anlas,
+              ),
+            ],
+          ),
         if (bars.isNotEmpty) ...[
           const SizedBox(height: 12),
           SizedBox(
@@ -290,6 +429,21 @@ class _TodayUsage extends StatelessWidget {
         const SizedBox(height: 8),
         SettingsAsideList(
           rows: [
+            if (battery != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.set_gnExhaustTimes,
+                      style: UiText.sans(12, color: c.ink),
+                    ),
+                  ),
+                  Text(
+                    l.set_gnTimes('${g.exhaustedToday}'),
+                    style: UiText.mono(12, color: c.ink),
+                  ),
+                ],
+              ),
             Row(
               children: [
                 Expanded(
@@ -325,6 +479,34 @@ class _TodayUsage extends StatelessWidget {
   }
 }
 
+/// 免费规则：首行加粗作标题，其余每条一行。
+class _FreeRules extends StatelessWidget {
+  const _FreeRules();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final lines = context.l10n.set_gnFreeTip.split('\n');
+    final body = UiText.sans(12, color: c.muted, height: 1.6);
+    return SettingsHint(
+      key: const Key('generation-free-rules'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, line) in lines.indexed)
+            Text(
+              line,
+              style: i == 0 && lines.length > 1
+                  ? body.copyWith(color: c.ink, fontWeight: FontWeight.w500)
+                  : i == lines.length - 1 && lines.length > 2
+                  ? body.copyWith(color: c.faint)
+                  : body,
+            ),
+        ],
+      ),
+    );
+  }
+}
 // ───────────────────────────── 存储与图库 ─────────────────────────────
 
 class SettingsStoragePage extends StatelessWidget {

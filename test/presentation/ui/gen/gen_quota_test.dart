@@ -6,13 +6,29 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
-import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
-import 'package:nai_launcher/presentation/utils/opus_usage_presentation.dart';
+import 'package:nai_launcher/presentation/wiring/opus_battery_mapping.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import '../../../helpers/uiux_frontend_capture.dart';
 import 'gen_test_harness.dart';
+
+Future<TestGesture> _hover(WidgetTester t, Finder target) async {
+  final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: Offset.zero);
+  await mouse.moveTo(t.getCenter(target));
+  await t.pump(const Duration(milliseconds: 350));
+  await t.pump(const Duration(milliseconds: 50));
+  return mouse;
+}
+
+Future<void> _leave(WidgetTester t, TestGesture mouse) async {
+  await mouse.moveTo(Offset.zero);
+  await t.pump(const Duration(milliseconds: 200));
+  await mouse.removePointer();
+  await t.pumpAndSettle();
+}
 
 void main() {
   setUpAll(loadStudioCaptureFonts);
@@ -38,10 +54,17 @@ void main() {
         find.descendant(of: quota, matching: find.text(l.gen_balanceUnknown)),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('gen-quota-battery')), findsNothing);
+      final mouse = await _hover(t, quota);
+      final card = find.byKey(const Key('gen-quota-card'));
+      expect(card, findsOneWidget);
       expect(
-        find.byTooltip(l.gen_anlasTip(l.gen_balanceUnknown)),
+        find.descendant(of: card, matching: find.text(l.gen_balanceUnknown)),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('gen-quota-request')), findsNothing);
+      await _leave(t, mouse);
+      expect(card, findsNothing);
       final cost = find.byKey(const Key('gen-cost'));
       expect(
         find.descendant(of: cost, matching: find.text(l.gen_officialEstimate)),
@@ -69,27 +92,36 @@ void main() {
               'normal',
               const OpusUsage(percent: 50, purchasedPercent: 200),
               c.accent,
+              0,
             ),
             (
               'reserve-same-number',
               const OpusUsage(purchasedPercent: 50),
               c.quotaReserve,
+              0,
             ),
             (
               'blue-boundary',
               const OpusUsage(percent: 20, purchasedPercent: 200),
               c.accent,
+              0,
             ),
             (
               'yellow',
               const OpusUsage(percent: 19.9, purchasedPercent: 200),
               c.warn,
+              0,
             ),
-            ('yellow-boundary', const OpusUsage(percent: 5), c.warn),
+            ('yellow-boundary', const OpusUsage(percent: 5), c.warn, 0),
             (
               'red',
-              const OpusUsage(percent: 4.9, purchasedPercent: 200),
+              const OpusUsage(
+                percent: 4.9,
+                purchasedPercent: 200,
+                timeUntilNextPercent: 6000,
+              ),
               c.error,
+              0,
             ),
             (
               'reserve',
@@ -98,67 +130,66 @@ void main() {
                 timeUntilNextPercent: 90,
               ),
               c.quotaReserve,
+              0,
             ),
-            ('empty', const OpusUsage(isNegative: true), c.error),
+            (
+              'full-over',
+              const OpusUsage(percent: 147, timeUntilNextPercent: 6000),
+              c.accent,
+              45,
+            ),
+            (
+              'empty',
+              const OpusUsage(isNegative: true, timeUntilNextPercent: 5400),
+              c.error,
+              26,
+            ),
           ];
-          for (final (name, usage, color) in states) {
+          for (final (name, usage, color, cost) in states) {
+            final battery = uiBatteryFromUsage(usage);
             await pumpGen(
               t,
               window: width,
-              height: 700,
+              height: 760,
               dark: dark,
               locale: locale.toString(),
               actions: recorder.actions,
               data: GenFixture.view().copyWith(
                 quota: GenQuota(
-                  opusPercent: usage.activePercent,
-                  opusUsingReserve: usage.isUsingReserve,
-                  opusTip: opusUsageTooltip(l, usage),
+                  battery: battery,
                   anlas: 9736,
                   subscriptionAnlas: 7518,
                   purchasedAnlas: 2218,
+                  anlasResetsAt: DateTime(2027, 1, 5),
                 ),
+                generate: GenGenerateData(label: 'Generate', cost: cost),
               ),
             );
             final quota = find.byKey(const Key('gen-quota'));
-            final bolt = find.descendant(
+            final glyph = find.descendant(
               of: quota,
-              matching: find.byType(UiGlyph),
+              matching: find.byType(UiBatteryGlyph),
             );
-            expect(t.widget<UiGlyph>(bolt).color, color, reason: name);
-            final number =
-                usage.activePercent == usage.activePercent.roundToDouble()
-                ? '${usage.activePercent.round()}%'
-                : '${usage.activePercent.toStringAsFixed(1)}%';
+            expect(glyph, findsOneWidget, reason: name);
+            expect(
+              t.widget<UiBatteryGlyph>(glyph).battery.color(c),
+              color,
+              reason: name,
+            );
+            final number = '${UiBatteryFormat.number(usage.activePercent)}%';
             expect(
               find.descendant(of: quota, matching: find.text(number)),
               findsOneWidget,
+              reason: name,
             );
             expect(
               find.descendant(of: quota, matching: find.text('9,736')),
               findsOneWidget,
             );
-            final tooltip = t.widget<Tooltip>(
-              find.ancestor(of: quota, matching: find.byType(Tooltip)),
-            );
             expect(
-              tooltip.message,
-              contains(
-                l.opusUsage_regularRemaining(
-                  usage.regularPercent.toStringAsFixed(1),
-                ),
-              ),
+              find.descendant(of: quota, matching: find.text(l.battery_billed)),
+              usage.isNegative ? findsOneWidget : findsNothing,
             );
-            expect(
-              tooltip.message,
-              contains(
-                l.opusUsage_reserveRemaining(
-                  usage.reservePercent.toStringAsFixed(1),
-                ),
-              ),
-            );
-            expect(tooltip.message, contains('7,518'));
-            expect(tooltip.message, contains('2,218'));
             expect(t.getSize(find.byKey(const Key('gen-header'))).height, 37);
             expect(t.takeException(), isNull, reason: name);
             if (locale.languageCode == 'zh' &&
@@ -171,33 +202,140 @@ void main() {
                 t.getRect(find.byKey(const Key('gen-header'))),
               );
             }
-            if (name == 'reserve') {
-              final mouse = await t.createGesture(
-                kind: PointerDeviceKind.mouse,
-              );
-              await mouse.addPointer(location: Offset.zero);
-              await mouse.moveTo(t.getCenter(quota));
-              await t.pump(const Duration(seconds: 1));
-              await t.pump(const Duration(milliseconds: 200));
-              expect(find.text(tooltip.message!), findsOneWidget);
-              expect(t.takeException(), isNull);
-              if (width == 1100) {
-                await captureUiuxRegion(
-                  t,
-                  find.byKey(const Key('gen-capture')),
-                  'quota-hover-${locale.toString()}-${dark ? 'dark' : 'light'}',
-                  const Rect.fromLTWH(0, 0, 1052, 270),
-                );
-              }
-              await mouse.removePointer();
-              await t.pumpAndSettle();
-              await t.tap(quota);
-              await t.pump();
-              expect(recorder.called('onOpenQuota'), isTrue);
+
+            final mouse = await _hover(t, quota);
+            final card = find.byKey(const Key('gen-quota-card'));
+            expect(card, findsOneWidget, reason: name);
+            Finder inCard(String text) =>
+                find.descendant(of: card, matching: find.text(text));
+            expect(
+              find.descendant(
+                of: find.descendant(
+                  of: card,
+                  matching: find.byType(UiBatteryStatus),
+                ),
+                matching: find.text(UiBatteryFormat.phase(l, battery)),
+              ),
+              findsOneWidget,
+              reason: name,
+            );
+            expect(inCard('7,518'), findsOneWidget);
+            expect(inCard('2,218'), findsOneWidget);
+            expect(inCard('9,736'), findsOneWidget);
+            expect(
+              inCard(l.battery_exhaustedNote),
+              usage.isNegative ? findsOneWidget : findsNothing,
+            );
+            expect(
+              find.byKey(const Key('gen-quota-images')),
+              usage.isNegative ? findsNothing : findsOneWidget,
+            );
+            if (usage.isNegative || cost == 0) {
+              expect(inCard(l.battery_overFree), findsNothing);
+            } else {
+              expect(inCard('· ${l.battery_overFree}'), findsOneWidget);
             }
+            final rect = t.getRect(card);
+            expect(rect.width, 304);
+            expect(rect.right, lessThanOrEqualTo(width));
+            expect(t.takeException(), isNull, reason: name);
+            if (width == 1100 &&
+                (locale.languageCode != 'zh' || locale.countryCode == null) &&
+                const {
+                  'normal',
+                  'reserve',
+                  'empty',
+                  'full-over',
+                }.contains(name)) {
+              await captureUiuxRegion(
+                t,
+                find.byKey(const Key('gen-capture')),
+                'quota-card-$name-${locale.toString()}-${dark ? 'dark' : 'light'}',
+                Rect.fromLTRB(rect.left - 24, 0, width, rect.bottom + 16),
+              );
+            }
+            if (name == 'normal') {
+              await t.tap(find.byKey(const Key('gen-quota-settings')));
+              await t.pump();
+              expect(recorder.called('onOpenQuotaSettings'), isTrue);
+            }
+            await _leave(t, mouse);
+            expect(card, findsNothing);
           }
+          await t.tap(find.byKey(const Key('gen-quota')));
+          await t.pump();
+          expect(recorder.called('onOpenQuota'), isTrue);
         });
       }
     }
   }
+
+  testWidgets('V4.5 hides the battery cell and dims the card', (t) async {
+    final l = lookupAppLocalizations(const Locale('zh'));
+    await pumpGen(
+      t,
+      window: 1100,
+      height: 760,
+      data: GenFixture.view(v45: true),
+    );
+    final quota = find.byKey(const Key('gen-quota'));
+    expect(find.byKey(const Key('gen-quota-battery')), findsNothing);
+    final mouse = await _hover(t, quota);
+    final card = find.byKey(const Key('gen-quota-card'));
+    expect(
+      find.descendant(of: card, matching: find.text(l.battery_legacyNote)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text(l.battery_phaseIdle)),
+      findsOneWidget,
+    );
+    await _leave(t, mouse);
+  });
+
+  testWidgets('capsule style setting: percent only and hidden', (t) async {
+    for (final (style, glyphs, cells) in [
+      (GenBatteryStyle.cell, findsOneWidget, findsOneWidget),
+      (GenBatteryStyle.percent, findsNothing, findsOneWidget),
+      (GenBatteryStyle.hidden, findsNothing, findsNothing),
+    ]) {
+      await pumpGen(
+        t,
+        window: 1100,
+        height: 700,
+        data: GenFixture.view().copyWith(
+          quota: GenQuota(
+            battery: const UiBattery(regular: 67.4, secondsPerPercent: 6000),
+            batteryStyle: style,
+            anlas: 11803,
+          ),
+        ),
+      );
+      expect(find.byType(UiBatteryGlyph), glyphs, reason: '$style');
+      expect(find.byKey(const Key('gen-quota-battery')), cells);
+      expect(find.text('11,803'), findsOneWidget);
+    }
+  });
+
+  testWidgets('low battery notice shows once and dismisses itself', (t) async {
+    final l = lookupAppLocalizations(const Locale('zh'));
+    final recorder = GenRecorder();
+    await pumpGen(
+      t,
+      window: 1100,
+      height: 700,
+      actions: recorder.actions,
+      data: GenFixture.view().copyWith(
+        quota: const GenQuota(
+          battery: UiBattery(regular: 9.6, secondsPerPercent: 6000),
+          lowNotice: 10,
+          anlas: 11803,
+        ),
+      ),
+    );
+    await t.pump();
+    expect(find.text(l.battery_lowNotice(10)), findsOneWidget);
+    await t.pump(const Duration(seconds: 9));
+    expect(recorder.called('onDismissLowNotice'), isTrue);
+  });
 }

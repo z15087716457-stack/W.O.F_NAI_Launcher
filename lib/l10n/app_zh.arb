@@ -3672,6 +3672,263 @@
       "seconds": {}
     }
   },
+  "battery_title": "V5 生成额度",
+  "battery_short": "V5 电池",
+  "battery_unread": "电池未读取",
+  "battery_phaseIdle": "当前模型不计电池",
+  "battery_phaseFull": "已充满",
+  "battery_phaseCharging": "回充中",
+  "battery_phasePaused": "暂不回充",
+  "battery_phaseLow": "电量偏低 · 回充中",
+  "battery_phaseCritical": "即将耗尽",
+  "battery_phaseReserve": "正在使用备用电池",
+  "battery_phaseExhausted": "已耗尽 · 按 Anlas 计费",
+  "battery_daysHours": "{days} 天 {hours} 小时",
+  "@battery_daysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_minutes": "{minutes} 分",
+  "@battery_minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedNow": "刚刚更新",
+  "battery_updatedSeconds": "{seconds} 秒前",
+  "@battery_updatedSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedMinutes": "{minutes} 分钟前",
+  "@battery_updatedMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_updatedHours": "{hours} 小时前",
+  "@battery_updatedHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_refresh": "刷新",
+  "battery_billed": "计费",
+  "battery_lowNotice": "V5 电池低于 {threshold}%",
+  "@battery_lowNotice": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_regularLabel": "常规",
+  "battery_overflow": "超出 {value}",
+  "@battery_overflow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_reserveLabel": "备用电池",
+  "battery_reserveShort": "备用",
+  "battery_reserveInactive": "备用电池 未激活",
+  "battery_reserveNoRecharge": "不回充，用完即止",
+  "battery_regularRecharge": "常规回充",
+  "battery_perPercent": "每 1% · {time}",
+  "@battery_perPercent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_rate": "回充速率",
+  "battery_perDay": "约 {value}%/天",
+  "@battery_perDay": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_toFull": "回满",
+  "battery_isFull": "已满",
+  "battery_fullAt": "{time} 满",
+  "@battery_fullAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_images": "约可出图",
+  "battery_imagesValue": "≈ {count} 张",
+  "@battery_imagesValue": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_imagesHint": "官方估算 · 1MP",
+  "battery_remaining": "电池余量",
+  "battery_remainingHint": "切回 V5 后生效",
+  "battery_resume": "恢复免费",
+  "battery_resumeHint": "回充到 1% 后自动恢复",
+  "battery_exhaustedNote": "常规与备用都已用完。V5 每张按 Anlas 计费，回充到 1% 后自动恢复免费。",
+  "battery_legacyNote": "V4.5 及更早模型不受电池限制，Opus 小图继续免费。",
+  "battery_thisRequest": "本次生成",
+  "battery_free": "免费",
+  "battery_noBattery": "不耗电池",
+  "battery_costPercent": "约 −{value}%",
+  "@battery_costPercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_overFree": "超出免费条件",
+  "battery_anlasResets": "{date} 重置",
+  "@battery_anlasResets": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "battery_anlasForever": "长期有效",
+  "battery_footerHint": "点击胶囊刷新",
+  "battery_settings": "额度设置",
+  "battery_exhaustTitle": "V5 电池已耗尽",
+  "battery_exhaustBody": "常规与备用电池都已用完，这次 V5 生成将扣 {cost} Anlas。确认后本次会话不再询问。",
+  "@battery_exhaustBody": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "battery_exhaustConfirm": "继续并扣 Anlas",
+  "set_gnBattery": "V5 电池保护",
+  "set_gnBatterySub": "电池用完后，V5 免费档会悄悄改成按 Anlas 计费。",
+  "set_gnExhaustConfirm": "耗尽后转扣 Anlas 前先确认",
+  "set_gnExhaustConfirmSub": "常规与备用都用完时，第一次按 Anlas 生成 V5 前弹窗；确认后本次会话不再询问。",
+  "set_gnLowWarn": "低电量提醒",
+  "set_gnLowWarnSub": "常规电池降到阈值时，在顶栏胶囊旁轻提示一次。",
+  "set_gnLowThreshold": "提醒阈值",
+  "set_gnCapsule": "顶栏胶囊",
+  "set_gnCapsuleSub": "电芯图标随余量变化；悬停展开额度卡。",
+  "set_gnCapsuleCell": "电芯 + 百分比",
+  "set_gnCapsulePercent": "仅百分比",
+  "set_gnCapsuleHidden": "隐藏",
+  "set_gnBatteryUsed": "电池消耗",
+  "set_gnBatteryUsedSub": "≈ {images} 张 · 回充 +{recharge}%",
+  "@set_gnBatteryUsedSub": {
+    "placeholders": {
+      "images": {
+        "type": "String"
+      },
+      "recharge": {
+        "type": "String"
+      }
+    }
+  },
+  "set_gnBatteryNoData": "今天还没有记录",
+  "set_gnExhaustTimes": "耗尽确认触发",
+  "set_accBatteryRate": "+{rate}%/h",
+  "@set_accBatteryRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accFullIn": "{time}后回满",
+  "@set_accFullIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accReserveOff": "备用 未激活",
+  "set_accReserveOn": "备用 {value}%",
+  "@set_accReserveOn": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNote": "{date} 订阅赠送重置 · 付费部分长期有效",
+  "@set_accAnlasNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "set_accAnlasNoteNoDate": "付费部分长期有效",
+  "set_accBatteryHint": "电池只管 V5：单张 ≤1MP、≤28 步时先扣电池，常规用完再用备用，都用完才按 Anlas 计费。",
+  "navShell_anlasSplit": "订阅 {sub} · 付费 {buy}",
+  "@navShell_anlasSplit": {
+    "placeholders": {
+      "sub": {
+        "type": "String"
+      },
+      "buy": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryTitle": "V5 电池",
+  "stats_batteryHint": "本机每次刷新额度记一笔",
+  "stats_batteryNow": "当前",
+  "stats_batteryReserve": "备用 {value}%",
+  "@stats_batteryReserve": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryUsed": "消耗",
+  "stats_batteryImages": "≈ {count} 张",
+  "@stats_batteryImages": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "stats_batteryLowest": "最低点",
+  "stats_batteryEmpty": "触底",
+  "stats_batteryEmptyHours": "小时 · 按 Anlas",
+  "stats_batteryLegendRegular": "常规电池",
+  "stats_batteryLegendReserve": "备用电池",
+  "stats_batteryLegendEmpty": "耗尽、按 Anlas 计费",
+  "stats_batteryEstimated": "按出图记录估算",
+  "stats_batteryMeasured": "本地实测",
+  "stats_batteryNote": "虚线段由图库 V5 出图数反推，仅供参考。",
+  "stats_batteryNoData": "还没有记录。保持登录，每次刷新额度都会记下一笔。",
   "metadataImport_noCharactersReplaceClears": "无角色数据；替换模式会清空当前角色",
   "metadataImport_replaceCharacters": "替换角色",
   "metadataImport_appendCharacters": "追加角色",
@@ -8205,12 +8462,6 @@
       "n": {}
     }
   },
-  "set_accRemaining": "剩余 {n}",
-  "@set_accRemaining": {
-    "placeholders": {
-      "n": {}
-    }
-  },
   "set_accResets": "{date} 重置",
   "@set_accResets": {
     "placeholders": {
@@ -8454,7 +8705,7 @@
     }
   },
   "set_gnMaxSingle": "最大单次消耗",
-  "set_gnFreeTip": "免费额度规则（Opus 小图不扣 Anlas）由生图页按当前参数计算，这里的阈值只看实际要扣的数。",
+  "set_gnFreeTip": "免费规则\nV5：单张、≤28 步、≤1MP 时扣电池，不扣 Anlas；电池耗尽后改按 Anlas。\nV4.5 及更早：Opus 小图不扣 Anlas，不受电池限制。\n阈值只看实际要扣的 Anlas。",
   "set_stDesc": "图片保存在哪里、画廊读哪些文件夹，以及占用与清理。",
   "set_stUsage": "占用",
   "set_stFree": "{disk} 盘剩余 {size}",

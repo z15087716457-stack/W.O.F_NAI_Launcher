@@ -357,6 +357,42 @@ Future<void> _expectCenteredGolden(WidgetTester t, String name) async {
       final mark = t.getRect(find.byWidget(e.widget));
       masks.add(Rect.fromCenter(center: mark.center, width: 18, height: 18));
     }
+    // 2026-12-07：账号页右栏订阅卡重做（V5 电池 + Anlas 分段）；只排除右侧栏从订阅卡往下，
+    // 左侧账号列表与标题照旧逐像素锁定。
+    final accountSub = find.byKey(const Key('account-subscription'));
+    if (accountSub.evaluate().isNotEmpty) {
+      final capture = t.getRect(find.byKey(const Key('settings-capture')));
+      final card = t.getRect(accountSub);
+      masks.add(Rect.fromLTRB(card.left, card.top, card.right, capture.bottom));
+    }
+    // 2026-12-07：生成与额度页新增「V5 电池保护」分区及侧栏今天卡/免费规则说明；
+    // 从新分区顶边往下及侧栏一起排除，标题与导航照旧逐像素锁定。
+    final batteryRow = find.byKey(const Key('setting-opusExhaustConfirm'));
+    if (batteryRow.evaluate().isNotEmpty) {
+      final capture = t.getRect(find.byKey(const Key('settings-capture')));
+      final section = t.getRect(
+        find
+            .ancestor(of: batteryRow, matching: find.byType(SettingsSection))
+            .first,
+      );
+      for (final e in find.text(l.set_gnDesc).evaluate()) {
+        final r = t.getRect(find.byWidget(e.widget));
+        masks.add(Rect.fromLTRB(r.left, r.top, section.right, r.bottom));
+      }
+      masks.add(
+        Rect.fromLTRB(section.left, section.top, section.right, capture.bottom),
+      );
+      final aside = find
+          .byType(SettingsAsideCard)
+          .evaluate()
+          .map((e) => t.getRect(find.byWidget(e.widget)));
+      if (aside.isNotEmpty) {
+        final first = aside.reduce((a, b) => a.expandToInclude(b));
+        masks.add(
+          Rect.fromLTRB(first.left, first.top, first.right, capture.bottom),
+        );
+      }
+    }
     final brand = find.byKey(const Key('about-brand-slot'));
     if (brand.evaluate().isNotEmpty) {
       masks.add(

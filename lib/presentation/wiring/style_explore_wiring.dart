@@ -182,6 +182,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         context: context,
         ref: ref,
         cost: cost,
+        model: ref.read(generationParamsNotifierProvider).model,
       );
       if (!confirmed || !mounted) return;
       final latest = await backend.run(id);
@@ -238,6 +239,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         context: context,
         ref: ref,
         cost: cost,
+        model: ref.read(generationParamsNotifierProvider).model,
       );
       if (!confirmed || !mounted) return;
       final latest = await backend.run(id);
@@ -528,29 +530,16 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         }
       }),
       onBreed: (line, keys, retainedParentIds) => withRun(
-        (id) => backend.breed(
-          id,
-          line,
-          keys,
-          retainedParentIds: retainedParentIds,
-        ),
+        (id) =>
+            backend.breed(id, line, keys, retainedParentIds: retainedParentIds),
       ),
       onPromoteToCurrentGen: (line, keys, parentIds) => withRun(
-        (id) => backend.promoteToCurrentGen(
-          id,
-          line,
-          keys,
-          parentIds: parentIds,
-        ),
+        (id) =>
+            backend.promoteToCurrentGen(id, line, keys, parentIds: parentIds),
       ),
       onGenerateChildren: (line, count, mode, {generationId}) => withRun(
-        (id) => _children(
-          id,
-          line,
-          count,
-          mode: mode,
-          generationId: generationId,
-        ),
+        (id) =>
+            _children(id, line, count, mode: mode, generationId: generationId),
       ),
       onRemoveParent: (line, parentId) =>
           withRun((id) => backend.removeParent(id, line, parentId)),

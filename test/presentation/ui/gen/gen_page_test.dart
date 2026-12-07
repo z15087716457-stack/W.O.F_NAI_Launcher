@@ -9,6 +9,7 @@ import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_parts.dart'
     show GenIb, GenNaiIcon, GenTokenBar;
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_preview_image.dart';
 import 'package:nai_launcher/presentation/utils/generation_error_presentation.dart';
@@ -75,7 +76,10 @@ void main() {
       expect(find.byKey(const Key('gen-history-strip')), findsOneWidget);
       // 左浮岛：N5 模型按钮直弹模型菜单
       await tapKey(t, 'gen-dock-model');
-      expect(find.byKey(const Key('gen-model-nai-diffusion-3')), findsOneWidget);
+      expect(
+        find.byKey(const Key('gen-model-nai-diffusion-3')),
+        findsOneWidget,
+      );
       await tapKey(t, 'gen-model-nai-diffusion-3');
       expect(r.last('onModelChanged'), 'onModelChanged(nai-diffusion-3)');
       // 左浮岛：锁定/随机种子切换
@@ -157,7 +161,7 @@ void main() {
         await pump(
           t,
           GenFixture.view().copyWith(
-            quota: GenQuota(opusPercent: percent, anlas: 10668),
+            quota: GenQuota(battery: UiBattery(regular: percent), anlas: 10668),
           ),
           1100,
           700,
