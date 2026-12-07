@@ -733,6 +733,9 @@ class TextModelOption {
     this.reasoningProtocol = 'standard',
     this.reasoningFormat,
     this.vendor,
+    this.providerPreset,
+    this.timeoutSeconds,
+    this.isOfficialOpenCode = false,
     this.budgetMin,
     this.budgetMax,
   });
@@ -768,6 +771,15 @@ class TextModelOption {
 
   /// 第三方服务商预设标识（如 `'deepseek'`、`'qwen'`）。
   final String? vendor;
+
+  /// 第三方服务商具体预设名称（如 `'openaiChat'`、`'openCodeGo'`、`'pollinations'`）。
+  final String? providerPreset;
+
+  /// 第三方服务商在设置里配置的请求超时时间（秒）。
+  final int? timeoutSeconds;
+
+  /// 是否指向官方 OpenCode（`opencode.ai`）端点，需要携带 `x-opencode-session` 请求头。
+  final bool isOfficialOpenCode;
 
   /// 旧版预算型思考模型的最小/最大思考预算（仅 `anthropicBudget` / `geminiBudget` 使用）。
   final int? budgetMin;

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/storage/secure_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
@@ -13,6 +12,7 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/text_studio_storage_service.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../../prompt_assistant/services/opencode_routing.dart';
 import '../nai_agent/nai_agent_model_provider.dart';
 
 /// 顶层双工作区模式：图像工作区 vs 文本工作区。
@@ -126,16 +126,30 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required NaiTextGenerationApiService api,
     required Future<String?> Function(String providerId) readExternalApiKey,
     required List<TextModelOption> Function() readAvailableModels,
+    Future<Map<String, String>> Function(String providerId)?
+    readExternalHeaders,
+    Future<({Map<String, String> headers, Map<String, dynamic> body})> Function(
+      String providerId,
+      String modelId,
+    )?
+    readModelRequestOverrides,
   }) : _storage = storage,
        _api = api,
        _readExternalApiKey = readExternalApiKey,
        _readAvailableModels = readAvailableModels,
+       _readExternalHeaders = readExternalHeaders,
+       _readModelRequestOverrides = readModelRequestOverrides,
        super(const TextStudioState());
 
   final TextStudioStorageService _storage;
   final NaiTextGenerationApiService _api;
   final Future<String?> Function(String providerId) _readExternalApiKey;
   final List<TextModelOption> Function() _readAvailableModels;
+  final Future<Map<String, String>> Function(String providerId)?
+  _readExternalHeaders;
+  final Future<({Map<String, String> headers, Map<String, dynamic> body})>
+  Function(String providerId, String modelId)?
+  _readModelRequestOverrides;
   final _uuid = const Uuid();
 
   CancelToken? _activeCancelToken;
@@ -503,10 +517,46 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       steeringInstruction: steeringInstruction,
     );
 
-    String? externalKey;
-    if (!model.isOfficialNai && model.providerId != null) {
-      externalKey = await _readExternalApiKey(model.providerId!);
+    Future<
+      ({
+        String? apiKey,
+        Map<String, String> headers,
+        Map<String, dynamic> bodyOverrides,
+      })
+    >
+    loadExternalConfig(TextModelOption target) async {
+      if (target.isOfficialNai || target.providerId == null) {
+        return (
+          apiKey: null,
+          headers: const <String, String>{},
+          bodyOverrides: const <String, dynamic>{},
+        );
+      }
+      final pid = target.providerId!;
+      final apiKey = await _readExternalApiKey(pid);
+      final providerHeaders =
+          await _readExternalHeaders?.call(pid) ?? const <String, String>{};
+      final overrides = await _readModelRequestOverrides?.call(
+        pid,
+        target.modelId,
+      );
+      final mergedHeaders = <String, String>{...providerHeaders};
+      if (overrides != null && overrides.headers.isNotEmpty) {
+        for (final entry in overrides.headers.entries) {
+          mergedHeaders.removeWhere(
+            (existing, _) => existing.toLowerCase() == entry.key.toLowerCase(),
+          );
+          mergedHeaders[entry.key] = entry.value;
+        }
+      }
+      return (
+        apiKey: apiKey,
+        headers: mergedHeaders,
+        bodyOverrides: overrides?.body ?? const <String, dynamic>{},
+      );
     }
+
+    final externalConfig = await loadExternalConfig(model);
 
     final cancelToken = CancelToken();
     _activeCancelToken = cancelToken;
@@ -563,7 +613,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           model: model,
           assembly: assembly,
           params: story.params,
-          externalApiKey: externalKey,
+          externalApiKey: externalConfig.apiKey,
+          sessionId: 'text-studio-${story.id}',
+          externalHeaders: externalConfig.headers,
+          externalBodyOverrides: externalConfig.bodyOverrides,
         ),
         cancelToken: cancelToken,
       );
@@ -679,6 +732,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   String _formatError(Object err) {
+    if (err is TextGenerationApiException) return err.message;
     if (err is StateError) return err.message;
     if (err is DioException) {
       final code = err.response?.statusCode;
@@ -717,13 +771,35 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     try {
       String? externalKey;
+      final mergedHeaders = <String, String>{};
+      var bodyOverrides = const <String, dynamic>{};
       if (!model.isOfficialNai && model.providerId != null) {
-        externalKey = await _readExternalApiKey(model.providerId!);
+        final pid = model.providerId!;
+        externalKey = await _readExternalApiKey(pid);
+        final providerHeaders =
+            await _readExternalHeaders?.call(pid) ?? const <String, String>{};
+        mergedHeaders.addAll(providerHeaders);
+        final overrides = await _readModelRequestOverrides?.call(
+          pid,
+          model.modelId,
+        );
+        if (overrides != null) {
+          for (final entry in overrides.headers.entries) {
+            mergedHeaders.removeWhere(
+              (existing, _) => existing.toLowerCase() == entry.key.toLowerCase(),
+            );
+            mergedHeaders[entry.key] = entry.value;
+          }
+          bodyOverrides = overrides.body;
+        }
       }
       final next = await _api.generateSuggestions(
         model: model,
         story: story,
         externalApiKey: externalKey,
+        sessionId: 'text-studio-${story.id}',
+        externalHeaders: mergedHeaders,
+        externalBodyOverrides: bodyOverrides,
         avoidSuggestions: avoidCurrent ? story.suggestions : const [],
         cancelToken: token,
       );
@@ -1167,19 +1243,28 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
     for (final p in paConfig.providers)
       if (p.enabled &&
           supportedProtocols.contains(p.protocol) &&
-          p.baseUrl.trim().isNotEmpty)
+          (p.baseUrl.trim().isNotEmpty ||
+              p.type == ProviderType.pollinations ||
+              p.preset == ProviderPreset.pollinations))
         p.id: p,
   };
   for (final model in paConfig.models) {
     final provider = providersById[model.providerId];
     if (provider == null || model.isPlaceholder) continue;
-    final logoAsset = _resolveModelLogoAsset(provider, model.name);
+    final routed = resolveOpenCodeRoute(provider, model.name);
+    final effectiveProvider = routed.provider;
+    final effectiveBaseUrl =
+        effectiveProvider.type == ProviderType.pollinations ||
+            effectiveProvider.preset == ProviderPreset.pollinations
+        ? 'https://gen.pollinations.ai/v1'
+        : effectiveProvider.baseUrl;
+    final logoAsset = _resolveModelLogoAsset(effectiveProvider, model.name);
     final providerMark = logoAsset == null
-        ? provider.name.trim().isEmpty
+        ? effectiveProvider.name.trim().isEmpty
               ? 'AI'
-              : provider.name
+              : effectiveProvider.name
                     .trim()
-                    .substring(0, provider.name.trim().length.clamp(1, 2))
+                    .substring(0, effectiveProvider.name.trim().length.clamp(1, 2))
                     .toUpperCase()
         : null;
     options.add(
@@ -1188,12 +1273,12 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
         displayName: model.displayName.trim().isNotEmpty
             ? model.displayName.trim()
             : model.name,
-        badge: provider.name,
-        subtitle: provider.baseUrl,
-        providerId: provider.id,
+        badge: effectiveProvider.name,
+        subtitle: effectiveBaseUrl,
+        providerId: effectiveProvider.id,
         isOfficialNai: false,
-        baseUrl: provider.baseUrl,
-        protocol: provider.protocol.name,
+        baseUrl: effectiveBaseUrl,
+        protocol: routed.protocol.name,
         availableReasoningEfforts: naiAgentReasoningEfforts(provider, model),
         logoAsset: logoAsset,
         providerMark: providerMark,
@@ -1203,7 +1288,10 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
         catalogMaxOutputTokens: model.catalogEntry?.outputLimit,
         reasoningProtocol: model.reasoningProtocol.name,
         reasoningFormat: model.reasoningFormat,
-        vendor: provider.preset?.vendor.name,
+        vendor: effectiveProvider.preset?.vendor.name,
+        providerPreset: effectiveProvider.preset?.name,
+        timeoutSeconds: effectiveProvider.timeoutSeconds,
+        isOfficialOpenCode: isOfficialOpenCodeUrl(effectiveBaseUrl),
         budgetMin: model.catalogEntry?.budgetMin,
         budgetMax: model.catalogEntry?.budgetMax,
       ),
@@ -1311,11 +1399,30 @@ final textStudioControllerProvider =
     StateNotifierProvider<TextStudioController, TextStudioState>((ref) {
       final storage = ref.read(textStudioStorageServiceProvider);
       final api = ref.watch(naiTextGenerationApiServiceProvider);
-      final secure = ref.read(secureStorageServiceProvider);
+      final paNotifier = ref.read(promptAssistantConfigProvider.notifier);
       return TextStudioController(
         storage: storage,
         api: api,
-        readExternalApiKey: secure.getPromptAssistantApiKey,
+        readExternalApiKey: paNotifier.getProviderApiKey,
+        readExternalHeaders: paNotifier.getProviderHeaders,
+        readModelRequestOverrides: (providerId, modelId) async {
+          final current = ref.read(promptAssistantConfigProvider);
+          final target = current.models
+              .where((m) => m.providerId == providerId && m.name == modelId)
+              .firstOrNull;
+          if (target == null) {
+            return (
+              headers: const <String, String>{},
+              body: const <String, dynamic>{},
+            );
+          }
+          final loaded = await paNotifier.loadModelRequestOverrides(target);
+          final overrides = loaded.requestOverrides;
+          return (
+            headers: overrides?.headers ?? const <String, String>{},
+            body: overrides?.body ?? const <String, dynamic>{},
+          );
+        },
         readAvailableModels: () => ref.read(textStudioAvailableModelsProvider),
       );
     });

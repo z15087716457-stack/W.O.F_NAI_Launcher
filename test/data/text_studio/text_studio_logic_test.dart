@@ -3,17 +3,28 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/datasources/remote/nai_text_generation_api_service.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
+import 'package:nai_launcher/presentation/prompt_assistant/models/prompt_assistant_models.dart';
+import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 
 class _StreamStubAdapter implements HttpClientAdapter {
-  _StreamStubAdapter(this._ssePayload);
+  _StreamStubAdapter(
+    this._ssePayload, {
+    this.statusCode = 200,
+    this.contentType = 'text/event-stream; charset=utf-8',
+  });
 
   final String _ssePayload;
+  final int statusCode;
+  final String contentType;
   Map<String, dynamic>? lastBody;
+  Map<String, dynamic>? lastHeaders;
+  Uri? lastUri;
 
   @override
   Future<ResponseBody> fetch(
@@ -21,14 +32,16 @@ class _StreamStubAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    lastUri = options.uri;
+    lastHeaders = Map<String, dynamic>.from(options.headers);
     if (options.data is Map<String, dynamic>) {
       lastBody = Map<String, dynamic>.from(options.data as Map<String, dynamic>);
     }
     return ResponseBody.fromBytes(
       utf8.encode(_ssePayload),
-      200,
+      statusCode,
       headers: {
-        Headers.contentTypeHeader: ['text/event-stream; charset=utf-8'],
+        Headers.contentTypeHeader: [contentType],
       },
     );
   }
@@ -52,6 +65,9 @@ class _FakeTextApi extends NaiTextGenerationApiService {
     required TextModelOption model,
     required TextStory story,
     String? externalApiKey,
+    String? sessionId,
+    Map<String, String> externalHeaders = const {},
+    Map<String, dynamic> externalBodyOverrides = const {},
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     CancelToken? cancelToken,
   }) async {
@@ -871,5 +887,263 @@ void main() {
       expect(controller.state.activeStory!.params.reasoningEffort, 'auto');
       controller.dispose();
     });
+
+    test('OpenCode Go injects x-opencode-session, preserves max reasoning, caps suggestion tokens and decodes stream HTTP 400 errors', () async {
+      final story = sampleStory(
+        params: TextGenerationParams.defaultPreset.copyWith(
+          reasoningEffort: 'max',
+        ),
+      );
+      final assembly = TextContextAssembly.assemble(
+        story: story,
+        availableLorebooks: const [],
+      );
+      const glmGo = TextModelOption(
+        modelId: 'glm-5.3',
+        displayName: 'GLM-5.3',
+        badge: 'OpenCode Go',
+        subtitle: 'https://opencode.ai/inference/go/openai/v1',
+        providerId: 'opencode_go',
+        isOfficialNai: false,
+        baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+        protocol: 'openaiChatCompletions',
+        availableReasoningEfforts: ['low', 'high', 'max'],
+        configuredMaxOutputTokens: 131072,
+        providerPreset: 'openCodeGo',
+        isOfficialOpenCode: true,
+      );
+
+      // 1) 主请求保留 max 思考强度、允许合并 body 覆写但不覆盖 stream/model
+      final reqBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(
+          model: glmGo,
+          assembly: assembly,
+          params: story.params,
+          externalBodyOverrides: const {
+            'stream': false,
+            'model': 'evil',
+            'extra_flag': true,
+          },
+        ),
+      );
+      expect(reqBody['reasoning_effort'], 'max');
+      expect(reqBody['max_tokens'], 131072);
+      expect(reqBody['stream'], isTrue);
+      expect(reqBody['model'], 'glm-5.3');
+      expect(reqBody['extra_flag'], isTrue);
+
+      // 2) OpenAI Chat 预设使用 max_completion_tokens
+      const openAiChat = TextModelOption(
+        modelId: 'gpt-5',
+        displayName: 'GPT-5',
+        badge: 'OpenAI',
+        subtitle: 'https://api.openai.com/v1',
+        isOfficialNai: false,
+        baseUrl: 'https://api.openai.com/v1',
+        protocol: 'openaiChatCompletions',
+        configuredMaxOutputTokens: 16384,
+        providerPreset: 'openaiChat',
+      );
+      final openAiBody = NaiTextGenerationApiService.buildRequestBody(
+        TextGenerationRequest(
+          model: openAiChat,
+          assembly: assembly,
+          params: TextGenerationParams.defaultPreset,
+        ),
+      );
+      expect(openAiBody['max_completion_tokens'], 16384);
+      expect(openAiBody.containsKey('max_tokens'), isFalse);
+
+      // 3) 第三方快捷建议上限夹紧至 4096，防止 131072 / 1048576 触发网关或 Anthropic 400
+      final sugBody = NaiTextGenerationApiService.buildSuggestionsRequestBody(
+        model: glmGo,
+        story: story,
+      );
+      expect(sugBody['max_tokens'], 4096);
+      expect(sugBody['stream'], isFalse);
+
+      // 4) 请求头：官方 OpenCode 自动带 x-opencode-session 且不带 NovelAI UA；自定义中转不加
+      final goHeaders = NaiTextGenerationApiService.buildHeaders(
+        glmGo,
+        'oc_secret_key_12345',
+        stream: true,
+        sessionId: 'text-studio-s1',
+      );
+      expect(goHeaders['x-opencode-session'], 'text-studio-s1');
+      expect(goHeaders['Authorization'], 'Bearer oc_secret_key_12345');
+      expect(goHeaders.containsKey('User-Agent'), isFalse);
+
+      final relayHeaders = NaiTextGenerationApiService.buildHeaders(
+        openAiChat,
+        'sk-test',
+        stream: true,
+        sessionId: 'text-studio-s1',
+      );
+      expect(relayHeaders.containsKey('x-opencode-session'), isFalse);
+
+      // 5) 实发流式请求验证头透传，并验证本地 Ollama 允许无 API Key
+      final okSse = [
+        'data: {"choices":[{"delta":{"reasoning_content":"先想一下","content":"游园地大门吱呀开启。"}}]}',
+        'data: [DONE]',
+        '',
+      ].join('\n');
+      final okAdapter = _StreamStubAdapter(okSse);
+      final okApi = NaiTextGenerationApiService(
+        dio: Dio()..httpClientAdapter = okAdapter,
+        readNaiAccessToken: () async => null,
+      );
+      final chunks = await okApi
+          .generateStream(
+            TextGenerationRequest(
+              model: glmGo,
+              assembly: assembly,
+              params: story.params,
+              externalApiKey: 'oc_secret_key_12345',
+              sessionId: 'text-studio-story-42',
+              externalHeaders: const {'X-Custom-Trace': 'trace-1'},
+            ),
+          )
+          .toList();
+      expect(okAdapter.lastHeaders?['x-opencode-session'], 'text-studio-story-42');
+      expect(okAdapter.lastHeaders?['X-Custom-Trace'], 'trace-1');
+      expect(chunks.map((c) => c.delta).join(), '游园地大门吱呀开启。');
+      expect(chunks.map((c) => c.reasoningDelta).join(), '先想一下');
+
+      const ollamaModel = TextModelOption(
+        modelId: 'qwen3:8b',
+        displayName: 'Qwen3',
+        badge: 'Ollama',
+        subtitle: 'http://127.0.0.1:11434/v1',
+        isOfficialNai: false,
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        protocol: 'ollamaChatCompletions',
+      );
+      final ollamaChunks = await okApi
+          .generateStream(
+            TextGenerationRequest(
+              model: ollamaModel,
+              assembly: assembly,
+              params: TextGenerationParams.defaultPreset,
+              externalApiKey: null,
+            ),
+          )
+          .toList();
+      expect(ollamaChunks.map((c) => c.delta).join(), '游园地大门吱呀开启。');
+
+      // 6) 流式 HTTP 400 错误体正确解码并脱敏（绝不泄露密钥）
+      final errAdapter = _StreamStubAdapter(
+        '{"type":"error","error":{"type":"MissingSessionID","message":"Missing header for key oc_secret_key_12345"}}',
+        statusCode: 400,
+        contentType: 'application/json',
+      );
+      final errApi = NaiTextGenerationApiService(
+        dio: Dio()..httpClientAdapter = errAdapter,
+        readNaiAccessToken: () async => null,
+      );
+      await expectLater(
+        () => errApi
+            .generateStream(
+              TextGenerationRequest(
+                model: glmGo,
+                assembly: assembly,
+                params: story.params,
+                externalApiKey: 'oc_secret_key_12345',
+              ),
+            )
+            .toList(),
+        throwsA(
+          isA<TextGenerationApiException>()
+              .having((e) => e.statusCode, 'statusCode', 400)
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('HTTP 400: Missing header for key [redacted]'),
+                  isNot(contains('oc_secret_key_12345')),
+                ),
+              ),
+        ),
+      );
+    });
+
+    test('textStudioAvailableModelsProvider resolves OpenCode Go per-model protocol and baseUrl', () {
+      final goProvider = ProviderPreset.openCodeGo.createConfig(
+        id: 'opencode_go',
+      );
+      final config = PromptAssistantConfigState.defaults().copyWith(
+        providers: [goProvider],
+        models: const [
+          ModelConfig(
+            name: 'glm-5.3',
+            displayName: 'GLM-5.3',
+            providerId: 'opencode_go',
+            maxOutputTokens: 131072,
+          ),
+          ModelConfig(
+            name: 'minimax-m3',
+            displayName: 'MiniMax-M3',
+            providerId: 'opencode_go',
+          ),
+          ModelConfig(
+            name: 'qwen4-max',
+            displayName: 'Qwen4 Max',
+            providerId: 'opencode_go',
+          ),
+          ModelConfig(
+            name: 'gpt-6-luna',
+            displayName: 'GPT-6 Luna',
+            providerId: 'opencode_go',
+          ),
+          ModelConfig(
+            name: 'gemini-4-argon',
+            displayName: 'Gemini 4 Argon',
+            providerId: 'opencode_go',
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          promptAssistantConfigProvider.overrideWith(
+            (ref) => _StaticPromptAssistantConfigNotifier(config),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final models = container.read(textStudioAvailableModelsProvider);
+      TextModelOption byId(String id) =>
+          models.firstWhere((m) => !m.isOfficialNai && m.modelId == id);
+
+      final glm = byId('glm-5.3');
+      expect(glm.protocol, 'openaiChatCompletions');
+      expect(glm.baseUrl, 'https://opencode.ai/inference/go/openai/v1');
+      expect(glm.isOfficialOpenCode, isTrue);
+
+      final minimax = byId('minimax-m3');
+      expect(minimax.protocol, 'anthropicMessages');
+      expect(minimax.baseUrl, 'https://opencode.ai/inference/go/anthropic/v1');
+      expect(minimax.isOfficialOpenCode, isTrue);
+
+      final qwen4 = byId('qwen4-max');
+      expect(qwen4.protocol, 'anthropicMessages');
+      expect(qwen4.baseUrl, 'https://opencode.ai/inference/go/anthropic/v1');
+
+      final gpt = byId('gpt-6-luna');
+      expect(gpt.protocol, 'openaiResponses');
+      expect(gpt.baseUrl, 'https://opencode.ai/inference/go/openai/v1');
+
+      final gemini = byId('gemini-4-argon');
+      expect(gemini.protocol, 'geminiGenerateContent');
+      expect(gemini.baseUrl, 'https://opencode.ai/inference/go/google/v1beta');
+    });
   });
+}
+
+class _StaticPromptAssistantConfigNotifier
+    extends StateNotifier<PromptAssistantConfigState>
+    implements PromptAssistantConfigNotifier {
+  _StaticPromptAssistantConfigNotifier(super.state);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -29,6 +29,7 @@ const Map<String, ProviderProtocol> _goKnownProtocols = {
   'qwen3.7-plus': ProviderProtocol.anthropicMessages,
   'qwen3.8-flash': ProviderProtocol.anthropicMessages,
   'qwen3.8-max': ProviderProtocol.anthropicMessages,
+  'qwen4-max': ProviderProtocol.anthropicMessages,
   // google-generative-ai
   'gemini-4-argon': ProviderProtocol.geminiGenerateContent,
   // openai-responses

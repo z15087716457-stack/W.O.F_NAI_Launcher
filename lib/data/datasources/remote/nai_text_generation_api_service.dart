@@ -99,6 +99,20 @@ class ThinkTagStreamSplitter {
   }
 }
 
+/// 上游文本生成接口返回的规范化错误（包含解码且脱敏后的响应体摘要）。
+class TextGenerationApiException implements Exception {
+  const TextGenerationApiException({
+    required this.message,
+    this.statusCode,
+  });
+
+  final int? statusCode;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// 文本生成请求参数。
 class TextGenerationRequest {
   const TextGenerationRequest({
@@ -106,12 +120,18 @@ class TextGenerationRequest {
     required this.assembly,
     required this.params,
     this.externalApiKey,
+    this.sessionId,
+    this.externalHeaders = const {},
+    this.externalBodyOverrides = const {},
   });
 
   final TextModelOption model;
   final TextContextAssembly assembly;
   final TextGenerationParams params;
   final String? externalApiKey;
+  final String? sessionId;
+  final Map<String, String> externalHeaders;
+  final Map<String, dynamic> externalBodyOverrides;
 }
 
 /// 新一代 NovelAI 文本生成与外部 OpenAI 兼容流式客户端。
@@ -127,6 +147,20 @@ class NaiTextGenerationApiService {
   final Dio _dio;
   final Future<String?> Function() _readNaiAccessToken;
 
+  static const String _openCodeSessionHeader = 'x-opencode-session';
+  static const int _thirdPartySuggestionsMaxTokensCap = 4096;
+  static const Set<String> _protectedOverrideBodyKeys = {
+    'model',
+    'stream',
+    'messages',
+    'input',
+    'system',
+    'contents',
+    'systemInstruction',
+    'system_instruction',
+    'instructions',
+  };
+
   /// 解析目标协议的完整请求地址。
   static String resolveEndpointUrl(
     TextModelOption model, {
@@ -135,7 +169,10 @@ class NaiTextGenerationApiService {
     if (model.isOfficialNai) {
       return '${ApiConstants.textBaseUrl}${ApiConstants.textChatCompletionsEndpoint}';
     }
-    final raw = (model.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    var raw = (model.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    if (raw.isEmpty && model.providerPreset == 'pollinations') {
+      raw = 'https://gen.pollinations.ai/v1';
+    }
     switch (model.protocol) {
       case 'openaiResponses':
         if (raw.endsWith('/responses')) return raw;
@@ -162,26 +199,120 @@ class NaiTextGenerationApiService {
     }
   }
 
-  static Map<String, String> _buildHeaders(
+  static bool _isOfficialOpenCodeEndpoint(TextModelOption model, String url) {
+    if (model.isOfficialOpenCode) return true;
+    final uri = Uri.tryParse(url.trim());
+    return uri != null &&
+        uri.hasScheme &&
+        uri.host.toLowerCase() == 'opencode.ai';
+  }
+
+  static bool _hasExternalAuth(
+    TextModelOption model,
+    String normalizedToken,
+    Map<String, String> externalHeaders,
+  ) {
+    if (normalizedToken.isNotEmpty) return true;
+    if (model.protocol == 'ollamaChatCompletions') return true;
+    for (final entry in externalHeaders.entries) {
+      final key = entry.key.trim().toLowerCase();
+      if ((key == 'authorization' ||
+              key == 'x-api-key' ||
+              key == 'x-goog-api-key' ||
+              key == 'api-key') &&
+          entry.value.trim().isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 构建请求头（合并服务商/模型自定义头，并为官方 OpenCode 端点注入 `x-opencode-session`）。
+  static Map<String, String> buildHeaders(
     TextModelOption model,
     String token, {
     required bool stream,
+    String? endpointUrl,
+    String? sessionId,
+    Map<String, String> externalHeaders = const {},
   }) {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': stream ? 'text/event-stream' : 'application/json',
-      'User-Agent': ApiConstants.userAgent,
+      if (model.isOfficialNai) 'User-Agent': ApiConstants.userAgent,
     };
+    if (token.isNotEmpty) {
+      if (!model.isOfficialNai && model.protocol == 'anthropicMessages') {
+        headers['x-api-key'] = token;
+      } else if (!model.isOfficialNai &&
+          model.protocol == 'geminiGenerateContent') {
+        headers['x-goog-api-key'] = token;
+      } else {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
     if (!model.isOfficialNai && model.protocol == 'anthropicMessages') {
-      headers['x-api-key'] = token;
       headers['anthropic-version'] = '2023-06-01';
-    } else if (!model.isOfficialNai &&
-        model.protocol == 'geminiGenerateContent') {
-      headers['x-goog-api-key'] = token;
-    } else {
-      headers['Authorization'] = 'Bearer $token';
+    }
+    if (!model.isOfficialNai && externalHeaders.isNotEmpty) {
+      for (final entry in externalHeaders.entries) {
+        final key = entry.key.trim();
+        if (key.isEmpty) continue;
+        headers.removeWhere(
+          (existing, _) => existing.toLowerCase() == key.toLowerCase(),
+        );
+        headers[key] = entry.value;
+      }
+    }
+    if (!model.isOfficialNai &&
+        _isOfficialOpenCodeEndpoint(
+          model,
+          endpointUrl ?? (model.baseUrl ?? ''),
+        )) {
+      final hasSession = headers.keys.any(
+        (key) => key.toLowerCase() == _openCodeSessionHeader,
+      );
+      if (!hasSession) {
+        final normalizedSession = (sessionId ?? '').trim();
+        headers[_openCodeSessionHeader] = normalizedSession.isNotEmpty
+            ? normalizedSession
+            : 'text-studio-session';
+      }
     }
     return headers;
+  }
+
+  static Map<String, dynamic> _mergeBodyOverrides(
+    Map<String, dynamic> base,
+    Map<String, dynamic> overrides,
+  ) {
+    if (overrides.isEmpty) return base;
+    Map<String, dynamic> mergeMaps(
+      Map<String, dynamic> target,
+      Map<String, dynamic> patch, {
+      required bool topLevel,
+    }) {
+      final result = Map<String, dynamic>.from(target);
+      for (final entry in patch.entries) {
+        if (topLevel && _protectedOverrideBodyKeys.contains(entry.key)) {
+          continue;
+        }
+        final current = result[entry.key];
+        final incoming = entry.value;
+        if (current is Map && incoming is Map) {
+          result[entry.key] = mergeMaps(
+            Map<String, dynamic>.from(current),
+            Map<String, dynamic>.from(incoming),
+            topLevel: false,
+          );
+        } else {
+          result[entry.key] = incoming;
+        }
+      }
+      return result;
+    }
+
+    return mergeMaps(base, overrides, topLevel: true);
   }
 
   /// 仅用于显式标记为旧版 `anthropicBudget` / `geminiBudget` 协议的模型计算思考预算。
@@ -264,7 +395,6 @@ class NaiTextGenerationApiService {
             'effort': switch (effort) {
               'off' || 'none' => 'none',
               'on' => 'medium',
-              'max' => 'xhigh',
               _ => effort,
             },
           };
@@ -273,7 +403,7 @@ class NaiTextGenerationApiService {
           if (p.sendTemperature) body['temperature'] = p.temperature;
           if (p.sendTopP) body['top_p'] = p.topP;
         }
-        return body;
+        return _mergeBodyOverrides(body, req.externalBodyOverrides);
 
       case 'anthropicMessages':
         final anthropicMax =
@@ -318,7 +448,7 @@ class NaiTextGenerationApiService {
             body['stop_sequences'] = req.assembly.stopSequences;
           }
         }
-        return body;
+        return _mergeBodyOverrides(body, req.externalBodyOverrides);
 
       case 'geminiGenerateContent':
         final genConfig = <String, dynamic>{
@@ -347,7 +477,7 @@ class NaiTextGenerationApiService {
             };
           }
         }
-        return {
+        return _mergeBodyOverrides({
           if (systemMsg.isNotEmpty)
             'systemInstruction': {
               'parts': [
@@ -365,21 +495,23 @@ class NaiTextGenerationApiService {
               )
               .toList(growable: false),
           if (genConfig.isNotEmpty) 'generationConfig': genConfig,
-        };
+        }, req.externalBodyOverrides);
 
       default:
         // OpenAI Chat Completions / Ollama 兼容协议（对齐 model_request_options.dart）
+        final maxTokensField = req.model.providerPreset == 'openaiChat'
+            ? 'max_completion_tokens'
+            : 'max_tokens';
         final body = <String, dynamic>{
           'model': req.model.modelId,
           'messages': req.assembly.messages,
           'stream': true,
-          if (configuredMax != null) 'max_tokens': configuredMax,
+          if (configuredMax != null) maxTokensField: configuredMax,
         };
         if (effort != 'auto') {
           final mapped = switch (effort) {
             'off' => 'none',
             'on' => 'medium',
-            'max' => 'high',
             _ => effort,
           };
           if (req.model.vendor == 'deepseek') {
@@ -399,7 +531,7 @@ class NaiTextGenerationApiService {
             body['stop'] = req.assembly.stopSequences;
           }
         }
-        return body;
+        return _mergeBodyOverrides(body, req.externalBodyOverrides);
     }
   }
 
@@ -549,12 +681,16 @@ class NaiTextGenerationApiService {
     final normalized = (token ?? '')
         .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
         .trim();
-    if (normalized.isEmpty) {
-      throw StateError(
-        request.model.isOfficialNai
-            ? 'MISSING_NAI_TOKEN'
-            : 'MISSING_EXTERNAL_API_KEY',
-      );
+    if (request.model.isOfficialNai) {
+      if (normalized.isEmpty) {
+        throw StateError('MISSING_NAI_TOKEN');
+      }
+    } else if (!_hasExternalAuth(
+      request.model,
+      normalized,
+      request.externalHeaders,
+    )) {
+      throw StateError('MISSING_EXTERNAL_API_KEY');
     }
 
     final url = resolveEndpointUrl(request.model, stream: true);
@@ -562,21 +698,44 @@ class NaiTextGenerationApiService {
     final protocol = request.model.isOfficialNai
         ? 'openaiChatCompletions'
         : request.model.protocol;
+    final receiveTimeout = request.model.isOfficialNai
+        ? const Duration(seconds: 120)
+        : Duration(seconds: (request.model.timeoutSeconds ?? 120).clamp(15, 600));
     AppLogger.i(
       'TextStudio request model=${request.model.modelId} protocol=$protocol official=${request.model.isOfficialNai} tokens~${request.assembly.totalTokens}',
       'TEXT_STUDIO',
     );
 
-    final response = await _dio.post<ResponseBody>(
-      url,
-      data: body,
-      cancelToken: cancelToken,
-      options: Options(
-        responseType: ResponseType.stream,
-        headers: _buildHeaders(request.model, normalized, stream: true),
-        receiveTimeout: const Duration(seconds: 120),
-      ),
-    );
+    final Response<ResponseBody> response;
+    try {
+      response = await _dio.post<ResponseBody>(
+        url,
+        data: body,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: buildHeaders(
+            request.model,
+            normalized,
+            stream: true,
+            endpointUrl: url,
+            sessionId: request.sessionId,
+            externalHeaders: request.externalHeaders,
+          ),
+          receiveTimeout: receiveTimeout,
+        ),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      final formatted = await formatDioError(
+        e,
+        secrets: [normalized, ...request.externalHeaders.values],
+      );
+      throw TextGenerationApiException(
+        statusCode: e.response?.statusCode,
+        message: formatted,
+      );
+    }
 
     final stream = response.data?.stream;
     if (stream == null) {
@@ -672,6 +831,7 @@ class NaiTextGenerationApiService {
     required TextModelOption model,
     required TextStory story,
     List<TextAdventureSuggestion> avoidSuggestions = const [],
+    Map<String, dynamic> externalBodyOverrides = const {},
   }) {
     const maxOutputTokens = 768;
     final recentBlocks = story.blocks
@@ -732,30 +892,35 @@ class NaiTextGenerationApiService {
 
     if (!model.isOfficialNai) {
       final configuredMax = model.configuredMaxOutputTokens;
+      final cappedMax = configuredMax != null
+          ? math.min(configuredMax, _thirdPartySuggestionsMaxTokensCap)
+          : null;
       switch (model.protocol) {
         case 'openaiResponses':
-          return {
+          return _mergeBodyOverrides({
             'model': model.modelId,
             'instructions': systemPrompt,
             'input': [
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            if (configuredMax != null) 'max_output_tokens': configuredMax,
-          };
+            if (cappedMax != null) 'max_output_tokens': cappedMax,
+          }, externalBodyOverrides);
         case 'anthropicMessages':
-          return {
+          return _mergeBodyOverrides({
             'model': model.modelId,
             'system': systemPrompt,
             'messages': [
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens':
-                configuredMax ?? model.catalogMaxOutputTokens ?? 4096,
-          };
+            'max_tokens': math.min(
+              configuredMax ?? model.catalogMaxOutputTokens ?? 4096,
+              _thirdPartySuggestionsMaxTokensCap,
+            ),
+          }, externalBodyOverrides);
         case 'geminiGenerateContent':
-          return {
+          return _mergeBodyOverrides({
             'systemInstruction': {
               'parts': [
                 {'text': systemPrompt},
@@ -769,19 +934,22 @@ class NaiTextGenerationApiService {
                 ],
               },
             ],
-            if (configuredMax != null)
-              'generationConfig': {'maxOutputTokens': configuredMax},
-          };
+            if (cappedMax != null)
+              'generationConfig': {'maxOutputTokens': cappedMax},
+          }, externalBodyOverrides);
         default:
-          return {
+          final maxTokensField = model.providerPreset == 'openaiChat'
+              ? 'max_completion_tokens'
+              : 'max_tokens';
+          return _mergeBodyOverrides({
             'model': model.modelId,
             'messages': [
               {'role': 'system', 'content': systemPrompt},
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            if (configuredMax != null) 'max_tokens': configuredMax,
-          };
+            if (cappedMax != null) maxTokensField: cappedMax,
+          }, externalBodyOverrides);
       }
     }
 
@@ -967,6 +1135,9 @@ class NaiTextGenerationApiService {
     required TextModelOption model,
     required TextStory story,
     String? externalApiKey,
+    String? sessionId,
+    Map<String, String> externalHeaders = const {},
+    Map<String, dynamic> externalBodyOverrides = const {},
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     CancelToken? cancelToken,
   }) async {
@@ -976,10 +1147,12 @@ class NaiTextGenerationApiService {
     final normalized = (token ?? '')
         .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
         .trim();
-    if (normalized.isEmpty) {
-      throw StateError(
-        model.isOfficialNai ? 'MISSING_NAI_TOKEN' : 'MISSING_EXTERNAL_API_KEY',
-      );
+    if (model.isOfficialNai) {
+      if (normalized.isEmpty) {
+        throw StateError('MISSING_NAI_TOKEN');
+      }
+    } else if (!_hasExternalAuth(model, normalized, externalHeaders)) {
+      throw StateError('MISSING_EXTERNAL_API_KEY');
     }
 
     final useStream = model.isOfficialNai;
@@ -988,19 +1161,39 @@ class NaiTextGenerationApiService {
       model: model,
       story: story,
       avoidSuggestions: avoidSuggestions,
+      externalBodyOverrides: externalBodyOverrides,
     );
+    final effectiveSessionId = (sessionId ?? '').trim().isNotEmpty
+        ? sessionId!.trim()
+        : 'text-studio-${story.id}';
 
     if (useStream) {
-      final response = await _dio.post<ResponseBody>(
-        url,
-        data: body,
-        cancelToken: cancelToken,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: _buildHeaders(model, normalized, stream: true),
-          receiveTimeout: const Duration(seconds: 35),
-        ),
-      );
+      final Response<ResponseBody> response;
+      try {
+        response = await _dio.post<ResponseBody>(
+          url,
+          data: body,
+          cancelToken: cancelToken,
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: buildHeaders(
+              model,
+              normalized,
+              stream: true,
+              endpointUrl: url,
+              sessionId: effectiveSessionId,
+            ),
+            receiveTimeout: const Duration(seconds: 35),
+          ),
+        );
+      } on DioException catch (e) {
+        if (CancelToken.isCancel(e)) rethrow;
+        final formatted = await formatDioError(e, secrets: [normalized]);
+        throw TextGenerationApiException(
+          statusCode: e.response?.statusCode,
+          message: formatted,
+        );
+      }
       final stream = response.data?.stream;
       if (stream == null) return const [];
       final splitter = ThinkTagStreamSplitter();
@@ -1033,16 +1226,38 @@ class NaiTextGenerationApiService {
       return parseSuggestionsResponse(contentBuf.toString());
     }
 
-    final response = await _dio.post<dynamic>(
-      url,
-      data: body,
-      cancelToken: cancelToken,
-      options: Options(
-        responseType: ResponseType.json,
-        headers: _buildHeaders(model, normalized, stream: false),
-        receiveTimeout: const Duration(seconds: 35),
-      ),
-    );
+    final Response<dynamic> response;
+    try {
+      response = await _dio.post<dynamic>(
+        url,
+        data: body,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.json,
+          headers: buildHeaders(
+            model,
+            normalized,
+            stream: false,
+            endpointUrl: url,
+            sessionId: effectiveSessionId,
+            externalHeaders: externalHeaders,
+          ),
+          receiveTimeout: Duration(
+            seconds: (model.timeoutSeconds ?? 45).clamp(20, 90),
+          ),
+        ),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      final formatted = await formatDioError(
+        e,
+        secrets: [normalized, ...externalHeaders.values],
+      );
+      throw TextGenerationApiException(
+        statusCode: e.response?.statusCode,
+        message: formatted,
+      );
+    }
 
     final data = response.data is String
         ? jsonDecode(response.data as String)
@@ -1053,6 +1268,98 @@ class NaiTextGenerationApiService {
       protocol: model.protocol,
     );
     return parseSuggestionsResponse(content);
+  }
+
+  /// 读取并解码 Dio 错误响应体（兼容 `ResponseType.stream` 的 `ResponseBody`），脱敏后返回可读错误摘要。
+  static Future<String> formatDioError(
+    DioException err, {
+    Iterable<String> secrets = const [],
+  }) async {
+    final code = err.response?.statusCode;
+    String? detail;
+    final raw = err.response?.data;
+    if (raw is ResponseBody) {
+      try {
+        final bytes = <int>[];
+        const maxBytes = 8192;
+        await for (final chunk in raw.stream.timeout(
+          const Duration(seconds: 2),
+        )) {
+          final remaining = maxBytes - bytes.length;
+          if (remaining <= 0) break;
+          if (chunk.length <= remaining) {
+            bytes.addAll(chunk);
+          } else {
+            bytes.addAll(chunk.sublist(0, remaining));
+            break;
+          }
+        }
+        if (bytes.isNotEmpty) {
+          detail = _extractErrorDetail(utf8.decode(bytes, allowMalformed: true));
+        }
+      } catch (_) {
+        // 读取流失败时回退到 Dio 消息
+      }
+    } else if (raw != null) {
+      detail = _extractErrorDetail(raw);
+    }
+    detail ??= err.message ?? err.error?.toString() ?? 'Request failed';
+    final sanitized = _redactSecrets(detail, secrets);
+    return code != null ? 'HTTP $code: $sanitized' : sanitized;
+  }
+
+  static String? _extractErrorDetail(dynamic raw) {
+    dynamic data = raw;
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.isEmpty) return null;
+      try {
+        data = jsonDecode(trimmed);
+      } catch (_) {
+        return _previewErrorText(trimmed);
+      }
+    }
+    if (data is Map) {
+      final map = data.map((k, v) => MapEntry(k.toString(), v));
+      final errObj = map['error'];
+      if (errObj is String && errObj.trim().isNotEmpty) {
+        return _previewErrorText(errObj);
+      }
+      if (errObj is Map) {
+        final nested =
+            errObj['message'] ?? errObj['error'] ?? errObj['detail'] ?? errObj['type'];
+        if (nested is String && nested.trim().isNotEmpty) {
+          return _previewErrorText(nested);
+        }
+      }
+      final topMsg = map['message'] ?? map['detail'];
+      if (topMsg is String && topMsg.trim().isNotEmpty) {
+        return _previewErrorText(topMsg);
+      }
+      try {
+        return _previewErrorText(jsonEncode(map));
+      } catch (_) {
+        return _previewErrorText(map.toString());
+      }
+    }
+    return _previewErrorText(data.toString());
+  }
+
+  static String _previewErrorText(String text) {
+    final compact = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (compact.length <= 320) return compact;
+    return '${compact.substring(0, 320)}...';
+  }
+
+  static String _redactSecrets(String text, Iterable<String> secrets) {
+    var out = text;
+    for (final secret in secrets) {
+      final trimmed = secret.trim();
+      if (trimmed.length >= 6 && out.contains(trimmed)) {
+        out = out.replaceAll(trimmed, '[redacted]');
+      }
+    }
+    return out;
   }
 
   static String _stripThinkTags(String raw) {
