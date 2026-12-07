@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/data/models/user/user_subscription.dart';
+import 'package:nai_launcher/data/services/anlas_usage_metrics.dart';
 import 'package:nai_launcher/data/services/opus_battery_history.dart';
 import 'package:nai_launcher/l10n/app_localizations_zh.dart';
 import 'package:nai_launcher/presentation/providers/auth_provider.dart';
@@ -64,6 +65,23 @@ void main() {
       expect(charging.untilFull, const Duration(hours: 33));
       expect(charging.untilFree, isNull);
       expect(charging.imagesLeft, ((67.4 + 50) * 17.3).round());
+      // 按步数线性缩放：28 步少于 23 步，14 步多于 23 步
+      expect(
+        charging.imagesLeftFor(steps: 28),
+        ((67.4 + 50) * 17.3 * 23 / 28).round(),
+      );
+      expect(
+        charging.imagesLeftFor(steps: 14),
+        ((67.4 + 50) * 17.3 * 23 / 14).round(),
+      );
+      expect(
+        UiBattery.percentPerImageFor(steps: 28),
+        greaterThan(UiBattery.percentPerImageFor(steps: 23)),
+      );
+      expect(
+        UiBattery.percentPerImageFor(steps: 14),
+        lessThan(UiBattery.percentPerImageFor(steps: 23)),
+      );
       expect(charging.phase, UiBatteryPhase.charging);
       expect(charging.color(c), c.accent);
       expect(UiBatteryFormat.number(67.44), '67.4');
@@ -446,6 +464,31 @@ void main() {
           ),
         );
         expect(v5Map, {DateTime(2026, 12, 5): 15});
+      },
+    );
+  });
+
+  group('AnlasUsageMetrics billedCount', () {
+    test(
+      'increments on positive cost and stays backwards-compatible with old JSON',
+      () {
+        final t0 = DateTime(2026, 12, 7, 14, 0);
+        var m = const AnlasUsageMetrics().record(t0, cost: 20);
+        expect(m.billedCount, 1);
+        m = m.record(t0, cost: 40);
+        expect(m.billedCount, 2);
+        m = m.record(t0, warning: true);
+        expect(m.billedCount, 2);
+
+        final roundTrip = AnlasUsageMetrics.decode(
+          '{"version":1,"day":"2026-12-07","hourly":[${List.filled(24, 0).join(',')}],"warnings":1,"maxDeduction":40,"exhausted":1,"billed":2}',
+        );
+        expect(roundTrip.billedCount, 2);
+
+        final legacy = AnlasUsageMetrics.decode(
+          '{"version":1,"day":"2026-12-07","hourly":[${List.filled(24, 0).join(',')}],"warnings":0,"maxDeduction":0}',
+        );
+        expect(legacy.billedCount, 0);
       },
     );
   });

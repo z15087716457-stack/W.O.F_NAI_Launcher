@@ -13,6 +13,7 @@ class AnlasUsageMetrics {
     this.warnings = 0,
     this.maxDeduction = 0,
     this.exhaustedConfirms = 0,
+    this.billedCount = 0,
   });
   final String day;
   final List<int> hourly;
@@ -20,6 +21,9 @@ class AnlasUsageMetrics {
 
   /// V5 电池耗尽后转扣 Anlas 的确认弹窗次数（旧数据没有这一项，按 0 读）。
   final int exhaustedConfirms;
+
+  /// 今日按 Anlas 计费的出图/扣费次数（旧数据没有这一项，按 0 读）。
+  final int billedCount;
   static String dateKey(DateTime time) =>
       '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
   AnlasUsageMetrics at(DateTime time) =>
@@ -29,18 +33,21 @@ class AnlasUsageMetrics {
     int cost = 0,
     bool warning = false,
     bool exhausted = false,
+    int? billed,
   }) {
     final current = at(time);
     final hours = List<int>.from(
       current.hourly.isEmpty ? List.filled(24, 0) : current.hourly,
     );
     hours[time.hour] += cost;
+    final billedDelta = billed ?? (cost > 0 ? 1 : 0);
     return AnlasUsageMetrics(
       day: current.day,
       hourly: hours,
       warnings: current.warnings + (warning ? 1 : 0),
       maxDeduction: cost > current.maxDeduction ? cost : current.maxDeduction,
       exhaustedConfirms: current.exhaustedConfirms + (exhausted ? 1 : 0),
+      billedCount: current.billedCount + (billedDelta > 0 ? billedDelta : 0),
     );
   }
 
@@ -51,6 +58,7 @@ class AnlasUsageMetrics {
     'warnings': warnings,
     'maxDeduction': maxDeduction,
     'exhausted': exhaustedConfirms,
+    'billed': billedCount,
   };
   static AnlasUsageMetrics decode(String raw) {
     final data = jsonDecode(raw);
@@ -65,7 +73,9 @@ class AnlasUsageMetrics {
         data['maxDeduction'] is! int ||
         data['maxDeduction'] < 0 ||
         (data['exhausted'] != null &&
-            (data['exhausted'] is! int || data['exhausted'] < 0))) {
+            (data['exhausted'] is! int || data['exhausted'] < 0)) ||
+        (data['billed'] != null &&
+            (data['billed'] is! int || data['billed'] < 0))) {
       throw const FormatException('Invalid usage metrics');
     }
     return AnlasUsageMetrics(
@@ -74,6 +84,7 @@ class AnlasUsageMetrics {
       warnings: data['warnings'],
       maxDeduction: data['maxDeduction'],
       exhaustedConfirms: data['exhausted'] ?? 0,
+      billedCount: data['billed'] ?? 0,
     );
   }
 }
@@ -111,6 +122,7 @@ class AnlasUsageMetricsStore extends AsyncNotifier<AnlasUsageMetrics> {
     int cost = 0,
     bool warning = false,
     bool exhausted = false,
+    int? billed,
     DateTime? at,
   }) {
     if (cost < 0) throw ArgumentError.value(cost);
@@ -128,6 +140,7 @@ class AnlasUsageMetricsStore extends AsyncNotifier<AnlasUsageMetrics> {
         cost: cost,
         warning: warning,
         exhausted: exhausted,
+        billed: billed,
       );
       if (!await _preferences.setString(
         storageKey,

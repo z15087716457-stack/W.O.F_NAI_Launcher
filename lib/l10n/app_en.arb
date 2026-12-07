@@ -3735,7 +3735,14 @@
       }
     }
   },
-  "battery_imagesHint": "Official estimate · 1MP",
+  "battery_imagesHint": "At {steps} steps · 1MP",
+  "@battery_imagesHint": {
+    "placeholders": {
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "battery_remaining": "Battery",
   "battery_remainingHint": "Applies to V5",
   "battery_resume": "Free again",
@@ -3800,6 +3807,14 @@
     }
   },
   "set_gnBatteryNoData": "No samples yet today",
+  "set_gnAnlasBilled": "{count} billed in Anlas",
+  "@set_gnAnlasBilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "set_gnExhaustTimes": "Empty-battery confirmations",
   "set_accBatteryRate": "+{rate}%/h",
   "@set_accBatteryRate": {
@@ -11717,6 +11732,7 @@
   "textStudio_emptyStories": "No stories yet. Click New to begin.",
   "textStudio_deleteStory": "Delete story",
   "textStudio_modelOfficialGroup": "NovelAI Next-Gen Text Models",
+  "textStudio_modelAllTiers": "All Tiers",
   "textStudio_modelExternalGroup": "Configured External Providers",
   "textStudio_composerDo": "Do",
   "textStudio_composerSay": "Say",
@@ -11899,10 +11915,6 @@
   "textStudio_thinkingStatus": "Thinking…",
   "textStudio_reasoningEffortTitle": "Reasoning Effort",
   "textStudio_reasoningAuto": "Auto",
-  "textStudio_reasoningOff": "Off",
-  "textStudio_reasoningLow": "Low",
-  "textStudio_reasoningMedium": "Med",
-  "textStudio_reasoningHigh": "High",
   "textStudio_reasoningEffortHint": "Auto omits reasoning parameters so the upstream model uses its own default.",
   "textStudio_thirdPartySamplingToggle": "Override upstream sampling",
   "textStudio_thirdPartySamplingHint": "Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.",

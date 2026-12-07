@@ -20,8 +20,15 @@ class UiBattery {
     this.debt = 0,
   });
 
-  /// 官网前端按 `Math.round(17.3 * percent)` 估算剩余张数（1MP 单张）。
+  /// 官网前端按 23 步 · 1MP 基准 `Math.round(17.3 * percent)` 估算剩余张数；
+  /// 步数越高每张消耗越多，按 `23 / steps` 线性缩放。
   static const imagesPerPercent = 17.3;
+  static const baselineSteps = 23;
+
+  static double imagesPerPercentFor({int? steps}) {
+    final s = steps ?? baselineSteps;
+    return s <= 0 ? imagesPerPercent : imagesPerPercent * baselineSteps / s;
+  }
 
   /// 常规余量（%），可以超过 100；耗尽时为 0。
   final double regular;
@@ -68,12 +75,20 @@ class UiBattery {
           seconds: ((debt < 0 ? 0 : debt) + 1).ceil() * secondsPerPercent,
         );
 
-  /// 两池合计还能出的 1MP 单张数（估算）。
-  int get imagesLeft =>
-      exhausted ? 0 : ((regular + reserve) * imagesPerPercent).round();
+  /// 两池合计还能出的 1MP 单张数（默认按 23 步基准估算）。
+  int get imagesLeft => imagesLeftFor();
 
-  /// 一张 1MP 单图大约消耗的百分比。
-  static double get percentPerImage => 1 / imagesPerPercent;
+  /// 按指定步数估算两池合计还能出的 1MP 单张数。
+  int imagesLeftFor({int? steps}) => exhausted
+      ? 0
+      : ((regular + reserve) * imagesPerPercentFor(steps: steps)).round();
+
+  /// 一张 1MP 单图大约消耗的百分比（默认 23 步基准）。
+  static double get percentPerImage => percentPerImageFor();
+
+  /// 按指定步数估算一张 1MP 单图消耗的百分比。
+  static double percentPerImageFor({int? steps}) =>
+      1 / imagesPerPercentFor(steps: steps);
 
   UiBatteryPhase get phase {
     if (exhausted) return UiBatteryPhase.exhausted;

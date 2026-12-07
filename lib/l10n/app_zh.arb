@@ -3787,7 +3787,14 @@
       }
     }
   },
-  "battery_imagesHint": "官方估算 · 1MP",
+  "battery_imagesHint": "按当前 {steps} 步 · 1MP",
+  "@battery_imagesHint": {
+    "placeholders": {
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "battery_remaining": "电池余量",
   "battery_remainingHint": "切回 V5 后生效",
   "battery_resume": "恢复免费",
@@ -3852,6 +3859,14 @@
     }
   },
   "set_gnBatteryNoData": "今天还没有记录",
+  "set_gnAnlasBilled": "{count} 张按 Anlas 计费",
+  "@set_gnAnlasBilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "set_gnExhaustTimes": "耗尽确认触发",
   "set_accBatteryRate": "+{rate}%/h",
   "@set_accBatteryRate": {
@@ -11713,6 +11728,7 @@
   "textStudio_emptyStories": "暂无故事，点击「新建」开始创作。",
   "textStudio_deleteStory": "删除故事",
   "textStudio_modelOfficialGroup": "NovelAI 新一代文本模型",
+  "textStudio_modelAllTiers": "All Tiers",
   "textStudio_modelExternalGroup": "复用已配置外部服务商",
   "textStudio_composerDo": "行动",
   "textStudio_composerSay": "对话",
@@ -11893,13 +11909,9 @@
   "textStudio_fillFromCurrentStory": "从当前故事填入",
   "textStudio_scenarioDescHint": "简要介绍世界观、开局冲突与玩法定位",
   "textStudio_thinkingStatus": "正在思考…",
-  "textStudio_reasoningEffortTitle": "思考强度",
-  "textStudio_reasoningAuto": "自动",
-  "textStudio_reasoningOff": "关闭",
-  "textStudio_reasoningLow": "低",
-  "textStudio_reasoningMedium": "中",
-  "textStudio_reasoningHigh": "高",
-  "textStudio_reasoningEffortHint": "「自动」时不附带思考参数，交由上游模型默认决定。",
+  "textStudio_reasoningEffortTitle": "Reasoning Effort",
+  "textStudio_reasoningAuto": "Auto",
+  "textStudio_reasoningEffortHint": "「Auto」时不附带思考参数，交由上游模型默认决定。",
   "textStudio_thirdPartySamplingToggle": "手动覆盖上游采样参数",
   "textStudio_thirdPartySamplingHint": "前沿模型通常锁定温度、Top P 与停止词，默认关闭以避免报错；确认上游支持后再手动开启。",
   "textStudio_systemPromptPrefix": "内置提示词前置指令",

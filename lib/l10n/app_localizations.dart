@@ -11694,8 +11694,8 @@ abstract class AppLocalizations {
   /// No description provided for @battery_imagesHint.
   ///
   /// In en, this message translates to:
-  /// **'Official estimate · 1MP'**
-  String get battery_imagesHint;
+  /// **'At {steps} steps · 1MP'**
+  String battery_imagesHint(int steps);
 
   /// No description provided for @battery_remaining.
   ///
@@ -11894,6 +11894,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No samples yet today'**
   String get set_gnBatteryNoData;
+
+  /// No description provided for @set_gnAnlasBilled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} billed in Anlas'**
+  String set_gnAnlasBilled(int count);
 
   /// No description provided for @set_gnExhaustTimes.
   ///
@@ -36978,6 +36984,12 @@ abstract class AppLocalizations {
   /// **'NovelAI Next-Gen Text Models'**
   String get textStudio_modelOfficialGroup;
 
+  /// No description provided for @textStudio_modelAllTiers.
+  ///
+  /// In en, this message translates to:
+  /// **'All Tiers'**
+  String get textStudio_modelAllTiers;
+
   /// No description provided for @textStudio_modelExternalGroup.
   ///
   /// In en, this message translates to:
@@ -37805,30 +37817,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto'**
   String get textStudio_reasoningAuto;
-
-  /// No description provided for @textStudio_reasoningOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get textStudio_reasoningOff;
-
-  /// No description provided for @textStudio_reasoningLow.
-  ///
-  /// In en, this message translates to:
-  /// **'Low'**
-  String get textStudio_reasoningLow;
-
-  /// No description provided for @textStudio_reasoningMedium.
-  ///
-  /// In en, this message translates to:
-  /// **'Med'**
-  String get textStudio_reasoningMedium;
-
-  /// No description provided for @textStudio_reasoningHigh.
-  ///
-  /// In en, this message translates to:
-  /// **'High'**
-  String get textStudio_reasoningHigh;
 
   /// No description provided for @textStudio_reasoningEffortHint.
   ///

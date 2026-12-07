@@ -91,7 +91,7 @@ class _StatsProductionCardState extends State<StatsProductionCard> {
           ),
           LayoutBuilder(
             builder: (context, constraints) {
-              final wide = widget.layout.wide;
+              final wide = widget.layout.wide && constraints.maxWidth >= 820;
               final chartWidth = wide
                   ? ((constraints.maxWidth - 28) * .65).floorToDouble()
                   : constraints.maxWidth;

@@ -3787,7 +3787,14 @@
       }
     }
   },
-  "battery_imagesHint": "公式の目安 · 1MP",
+  "battery_imagesHint": "現在 {steps} ステップ · 1MP",
+  "@battery_imagesHint": {
+    "placeholders": {
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "battery_remaining": "残量",
   "battery_remainingHint": "V5 で使用",
   "battery_resume": "無料に戻る",
@@ -3852,6 +3859,14 @@
     }
   },
   "set_gnBatteryNoData": "今日の記録はまだありません",
+  "set_gnAnlasBilled": "{count} 枚 Anlas 消費",
+  "@set_gnAnlasBilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "set_gnExhaustTimes": "空バッテリーの確認",
   "set_accBatteryRate": "+{rate}%/h",
   "@set_accBatteryRate": {
@@ -11713,6 +11728,7 @@
   "textStudio_emptyStories": "物語がありません。「新規」から開始できます。",
   "textStudio_deleteStory": "物語を削除",
   "textStudio_modelOfficialGroup": "NovelAI 次世代テキストモデル",
+  "textStudio_modelAllTiers": "All Tiers",
   "textStudio_modelExternalGroup": "設定済みの外部プロバイダー",
   "textStudio_composerDo": "行動",
   "textStudio_composerSay": "セリフ",
@@ -11893,13 +11909,9 @@
   "textStudio_fillFromCurrentStory": "現在の物語から取り込む",
   "textStudio_scenarioDescHint": "世界観・導入のフック・プレイスタイルを簡潔に記入",
   "textStudio_thinkingStatus": "思考中…",
-  "textStudio_reasoningEffortTitle": "推論強度",
-  "textStudio_reasoningAuto": "自動",
-  "textStudio_reasoningOff": "オフ",
-  "textStudio_reasoningLow": "低",
-  "textStudio_reasoningMedium": "中",
-  "textStudio_reasoningHigh": "高",
-  "textStudio_reasoningEffortHint": "「自動」では推論パラメータを送らず、モデルの既定設定に任せます。",
+  "textStudio_reasoningEffortTitle": "Reasoning Effort",
+  "textStudio_reasoningAuto": "Auto",
+  "textStudio_reasoningEffortHint": "「Auto」では推論パラメータを送らず、モデルの既定設定に任せます。",
   "textStudio_thirdPartySamplingToggle": "上流のサンプリング設定を上書き",
   "textStudio_thirdPartySamplingHint": "最新モデルの多くは Temperature / Top P / Stop を固定しています。上流が対応している場合のみ有効にしてください。",
   "textStudio_systemPromptPrefix": "組み込みシステムプロンプト前置指示",

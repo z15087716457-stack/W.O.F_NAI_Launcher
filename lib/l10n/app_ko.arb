@@ -3787,7 +3787,14 @@
       }
     }
   },
-  "battery_imagesHint": "공식 추정 · 1MP",
+  "battery_imagesHint": "현재 {steps} 스텝 · 1MP",
+  "@battery_imagesHint": {
+    "placeholders": {
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "battery_remaining": "잔량",
   "battery_remainingHint": "V5에서 적용",
   "battery_resume": "무료 복귀",
@@ -3852,6 +3859,14 @@
     }
   },
   "set_gnBatteryNoData": "오늘 기록 없음",
+  "set_gnAnlasBilled": "{count}장 Anlas 과금",
+  "@set_gnAnlasBilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "set_gnExhaustTimes": "소진 확인 횟수",
   "set_accBatteryRate": "+{rate}%/h",
   "@set_accBatteryRate": {
@@ -11713,6 +11728,7 @@
   "textStudio_emptyStories": "스토리가 없습니다. 새로 만들기를 눌러 시작하세요.",
   "textStudio_deleteStory": "스토리 삭제",
   "textStudio_modelOfficialGroup": "NovelAI 차세대 텍스트 모델",
+  "textStudio_modelAllTiers": "All Tiers",
   "textStudio_modelExternalGroup": "설정된 외부 공급자",
   "textStudio_composerDo": "행동",
   "textStudio_composerSay": "대화",
@@ -11893,13 +11909,9 @@
   "textStudio_fillFromCurrentStory": "현재 이야기에서 가져오기",
   "textStudio_scenarioDescHint": "세계관, 시작 상황, 플레이 분위기를 간단히 소개",
   "textStudio_thinkingStatus": "생각 중…",
-  "textStudio_reasoningEffortTitle": "추론 강도",
-  "textStudio_reasoningAuto": "자동",
-  "textStudio_reasoningOff": "끄기",
-  "textStudio_reasoningLow": "낮음",
-  "textStudio_reasoningMedium": "중간",
-  "textStudio_reasoningHigh": "높음",
-  "textStudio_reasoningEffortHint": "「자동」이면 추론 파라미터를 보내지 않고 상위 모델의 기본 설정을 따릅니다.",
+  "textStudio_reasoningEffortTitle": "Reasoning Effort",
+  "textStudio_reasoningAuto": "Auto",
+  "textStudio_reasoningEffortHint": "「Auto」이면 추론 파라미터를 보내지 않고 상위 모델의 기본 설정을 따릅니다.",
   "textStudio_thirdPartySamplingToggle": "상위 모델 샘플링 파라미터 덮어쓰기",
   "textStudio_thirdPartySamplingHint": "최신 프론티어 모델은 Temperature / Top P / Stop을 잠그는 경우가 많아 기본으로 꺼집니다. 지원되는 엔드포인트에서만 켜세요.",
   "textStudio_systemPromptPrefix": "내장 시스템 프롬프트 전치 지시",

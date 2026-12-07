@@ -176,19 +176,26 @@ SettingsViewData settingsViewData(
 ) {
   final now = DateTime.now();
   final isOverview = page == SettingsPageId.overview;
+  final needsGeneration = page == SettingsPageId.generation;
   final needsAccounts = isOverview || page == SettingsPageId.account;
+  final needsTodayUsed = needsAccounts || needsGeneration;
+  final todayCost = needsTodayUsed
+      ? ref.watch(
+              anlasStatisticsServiceProvider.select(
+                (v) => v.valueOrNull?.todayCost,
+              ),
+            ) ??
+            0
+      : 0;
+  final metrics = needsGeneration
+      ? ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now)
+      : null;
+  final metricsTodayCost =
+      metrics?.hourly.fold<int>(0, (sum, value) => sum + value) ?? 0;
+  final todayUsed = todayCost > metricsTodayCost ? todayCost : metricsTodayCost;
   final accounts = needsAccounts
-      ? settingsAccountsData(
-          settingsAccountFacts(ref),
-          todayUsed:
-              ref.watch(
-                anlasStatisticsServiceProvider.select(
-                  (v) => v.valueOrNull?.todayCost,
-                ),
-              ) ??
-              0,
-        )
-      : const SettingsAccountData();
+      ? settingsAccountsData(settingsAccountFacts(ref), todayUsed: todayUsed)
+      : SettingsAccountData(todayUsed: todayUsed);
   final values = ref.watch(settingsValuesProvider);
   final edits = ref.watch(settingsEditsProvider);
   final config = ref.watch(promptAssistantConfigProvider);
@@ -237,12 +244,8 @@ SettingsViewData settingsViewData(
   final storage = isStoragePage
       ? ref.watch(settingsStorageDataProvider)
       : const AsyncLoading<SettingsStorageData>();
-  final needsGeneration = page == SettingsPageId.generation;
   final generation = needsGeneration
       ? ref.watch(generationRequestParamsProvider)
-      : null;
-  final metrics = needsGeneration
-      ? ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now)
       : null;
   final battery = needsGeneration
       ? uiBatteryOf(ref.watch(subscriptionNotifierProvider).subscription)
@@ -370,6 +373,7 @@ SettingsViewData settingsViewData(
       batteryUsedToday: batteryToday?.used,
       batteryRechargedToday: batteryToday?.recharged ?? 0,
       exhaustedToday: metrics?.exhaustedConfirms ?? 0,
+      billedToday: metrics?.billedCount ?? 0,
       translationModel: translation.isConfigured ? translation.model : null,
       ragTagsReady: ragSettings.enabled && (ragStatus?.available ?? false),
     ),

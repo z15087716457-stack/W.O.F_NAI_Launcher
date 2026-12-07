@@ -849,6 +849,7 @@ class SettingsGenerationData {
     this.batteryUsedToday,
     this.batteryRechargedToday = 0,
     this.exhaustedToday = 0,
+    this.billedToday = 0,
   });
 
   /// 按当前生图参数估算一次的消耗；null = 拿不到（不显示那一行）。
@@ -872,6 +873,9 @@ class SettingsGenerationData {
 
   /// 今天弹出“电池耗尽转扣 Anlas”确认的次数。
   final int exhaustedToday;
+
+  /// 今天按 Anlas 计费的扣费/出图次数。
+  final int billedToday;
 }
 
 // ── 存储与图库

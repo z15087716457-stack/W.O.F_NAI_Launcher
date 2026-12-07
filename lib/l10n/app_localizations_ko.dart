@@ -6550,7 +6550,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get battery_imagesHint => '공식 추정 · 1MP';
+  String battery_imagesHint(int steps) {
+    return '현재 $steps 스텝 · 1MP';
+  }
 
   @override
   String get battery_remaining => '잔량';
@@ -6661,6 +6663,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_gnBatteryNoData => '오늘 기록 없음';
+
+  @override
+  String set_gnAnlasBilled(int count) {
+    return '$count장 Anlas 과금';
+  }
 
   @override
   String get set_gnExhaustTimes => '소진 확인 횟수';
@@ -20683,6 +20690,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_modelOfficialGroup => 'NovelAI 차세대 텍스트 모델';
 
   @override
+  String get textStudio_modelAllTiers => 'All Tiers';
+
+  @override
   String get textStudio_modelExternalGroup => '설정된 외부 공급자';
 
   @override
@@ -21110,26 +21120,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_thinkingStatus => '생각 중…';
 
   @override
-  String get textStudio_reasoningEffortTitle => '추론 강도';
+  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
 
   @override
-  String get textStudio_reasoningAuto => '자동';
-
-  @override
-  String get textStudio_reasoningOff => '끄기';
-
-  @override
-  String get textStudio_reasoningLow => '낮음';
-
-  @override
-  String get textStudio_reasoningMedium => '중간';
-
-  @override
-  String get textStudio_reasoningHigh => '높음';
+  String get textStudio_reasoningAuto => 'Auto';
 
   @override
   String get textStudio_reasoningEffortHint =>
-      '「자동」이면 추론 파라미터를 보내지 않고 상위 모델의 기본 설정을 따릅니다.';
+      '「Auto」이면 추론 파라미터를 보내지 않고 상위 모델의 기본 설정을 따릅니다.';
 
   @override
   String get textStudio_thirdPartySamplingToggle => '상위 모델 샘플링 파라미터 덮어쓰기';

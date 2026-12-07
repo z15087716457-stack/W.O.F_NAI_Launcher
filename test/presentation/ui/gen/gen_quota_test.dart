@@ -338,4 +338,73 @@ void main() {
     await t.pump(const Duration(seconds: 9));
     expect(recorder.called('onDismissLowNotice'), isTrue);
   });
+
+  testWidgets('estimated images and per-image drain scale with current steps', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('zh'));
+    const battery = UiBattery(regular: 100, secondsPerPercent: 6000);
+    for (final (steps, expectedImages, expectedDrain) in [
+      (14, '≈ 2,842 张', '· 约 −0.04%'),
+      (23, '≈ 1,730 张', '· 约 −0.06%'),
+      (28, '≈ 1,421 张', '· 约 −0.07%'),
+    ]) {
+      final base = GenFixture.view();
+      await pumpGen(
+        t,
+        window: 1100,
+        height: 760,
+        dark: true,
+        data: base.copyWith(
+          params: GenParamsData(
+            steps: steps,
+            scale: base.params.scale,
+            cfgRescale: base.params.cfgRescale,
+            sampler: base.params.sampler,
+            noise: base.params.noise,
+            samplers: base.params.samplers,
+            noises: base.params.noises,
+            seed: base.params.seed,
+          ),
+          quota: const GenQuota(
+            battery: battery,
+            anlas: 11803,
+            subscriptionAnlas: 9675,
+            purchasedAnlas: 2128,
+          ),
+          generate: const GenGenerateData(label: 'Generate', cost: 0),
+        ),
+      );
+      final mouse = await _hover(t, find.byKey(const Key('gen-quota')));
+      final card = find.byKey(const Key('gen-quota-card'));
+      expect(
+        find.descendant(of: card, matching: find.text(expectedImages)),
+        findsOneWidget,
+        reason: 'steps=$steps',
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text(l.battery_imagesHint(steps)),
+        ),
+        findsOneWidget,
+        reason: 'steps=$steps',
+      );
+      expect(
+        find.descendant(of: card, matching: find.text(expectedDrain)),
+        findsOneWidget,
+        reason: 'steps=$steps',
+      );
+      if (steps == 28) {
+        final rect = t.getRect(card);
+        await captureUiuxRegion(
+          t,
+          find.byKey(const Key('gen-capture')),
+          'quota-card-28steps-dark',
+          Rect.fromLTRB(rect.left - 24, 0, 1100, rect.bottom + 16),
+        );
+      }
+      await _leave(t, mouse);
+    }
+  });
 }

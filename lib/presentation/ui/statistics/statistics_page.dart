@@ -81,14 +81,6 @@ class _Report extends StatelessWidget {
           actions: actions,
           layout: layout,
         ),
-        StatsProductionCard(
-          data: data,
-          snapshot: snapshot,
-          actions: actions,
-          layout: layout,
-        ),
-        if (data.battery case final battery?)
-          StatsBatteryCard(battery: battery),
         StatsCardGrid(
           columns: layout.columns,
           children: [
@@ -108,6 +100,39 @@ class _Report extends StatelessWidget {
             ),
           ],
         ),
+        if (data.battery case final battery?)
+          if (layout.wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: StatsProductionCard(
+                    data: data,
+                    snapshot: snapshot,
+                    actions: actions,
+                    layout: layout,
+                  ),
+                ),
+                const SizedBox(width: StatsLayout.gap),
+                Expanded(child: StatsBatteryCard(battery: battery)),
+              ],
+            )
+          else ...[
+            StatsProductionCard(
+              data: data,
+              snapshot: snapshot,
+              actions: actions,
+              layout: layout,
+            ),
+            StatsBatteryCard(battery: battery),
+          ]
+        else
+          StatsProductionCard(
+            data: data,
+            snapshot: snapshot,
+            actions: actions,
+            layout: layout,
+          ),
       ],
     );
   }

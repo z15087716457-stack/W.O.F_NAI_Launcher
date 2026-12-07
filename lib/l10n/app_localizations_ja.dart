@@ -6532,7 +6532,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get battery_imagesHint => '公式の目安 · 1MP';
+  String battery_imagesHint(int steps) {
+    return '現在 $steps ステップ · 1MP';
+  }
 
   @override
   String get battery_remaining => '残量';
@@ -6643,6 +6645,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_gnBatteryNoData => '今日の記録はまだありません';
+
+  @override
+  String set_gnAnlasBilled(int count) {
+    return '$count 枚 Anlas 消費';
+  }
 
   @override
   String get set_gnExhaustTimes => '空バッテリーの確認';
@@ -20609,6 +20616,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_modelOfficialGroup => 'NovelAI 次世代テキストモデル';
 
   @override
+  String get textStudio_modelAllTiers => 'All Tiers';
+
+  @override
   String get textStudio_modelExternalGroup => '設定済みの外部プロバイダー';
 
   @override
@@ -21036,26 +21046,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_thinkingStatus => '思考中…';
 
   @override
-  String get textStudio_reasoningEffortTitle => '推論強度';
+  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
 
   @override
-  String get textStudio_reasoningAuto => '自動';
-
-  @override
-  String get textStudio_reasoningOff => 'オフ';
-
-  @override
-  String get textStudio_reasoningLow => '低';
-
-  @override
-  String get textStudio_reasoningMedium => '中';
-
-  @override
-  String get textStudio_reasoningHigh => '高';
+  String get textStudio_reasoningAuto => 'Auto';
 
   @override
   String get textStudio_reasoningEffortHint =>
-      '「自動」では推論パラメータを送らず、モデルの既定設定に任せます。';
+      '「Auto」では推論パラメータを送らず、モデルの既定設定に任せます。';
 
   @override
   String get textStudio_thirdPartySamplingToggle => '上流のサンプリング設定を上書き';

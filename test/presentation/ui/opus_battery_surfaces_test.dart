@@ -477,6 +477,7 @@ void main() {
                 batteryUsedToday: 3.6,
                 batteryRechargedToday: 14.2,
                 exhaustedToday: 1,
+                billedToday: 3,
               ),
               storage: base.storage,
               dictionaries: base.dictionaries,
@@ -512,6 +513,15 @@ void main() {
             expect(
               find.byKey(const Key('setting-opusCapsule')),
               findsOneWidget,
+            );
+            final l = AppLocalizationsZh();
+            expect(find.text(l.set_gnAnlasBilled(3)), findsOneWidget);
+            expect(
+              t.getSize(find.byKey(const Key('today-battery'))).height,
+              closeTo(
+                t.getSize(find.byKey(const Key('today-anlas'))).height,
+                .5,
+              ),
             );
             await t.tap(find.byKey(const Key('battery-threshold-20')));
             await t.pumpAndSettle();
@@ -597,13 +607,25 @@ void main() {
               data: StatsFixture.view().withBattery(battery),
               dark: dark,
               window: 1400,
-              height: 1500,
+              height: 1900,
             );
             final card = find.byKey(const Key('stats-battery'));
+            final prod = find.byKey(const Key('stats-production'));
+            final anlas = find.byKey(const Key('stats-anlas'));
             expect(card, findsOneWidget);
+            expect(prod, findsOneWidget);
             expect(find.byType(StatsBatteryCard), findsOneWidget);
             expect(find.textContaining('67.4%'), findsOneWidget);
             expect(find.textContaining('84.5%'), findsOneWidget);
+            // 排法 A：紧凑卡片位于上面，产量与模型和 V5 电池在下方宽屏并排。
+            expect(t.getRect(anlas).bottom, lessThan(t.getRect(prod).top));
+            expect(t.getRect(prod).top, closeTo(t.getRect(card).top, 1.0));
+            expect(t.getRect(prod).right, lessThan(t.getRect(card).left));
+            await _maybeCapture(
+              t,
+              find.byKey(const Key('stats-capture')),
+              'stats-page-layout-a-${dark ? 'dark' : 'light'}',
+            );
             await _maybeCapture(
               t,
               find.byKey(const Key('stats-capture')),
@@ -639,7 +661,7 @@ void main() {
         t,
         data: StatsFixture.view().withBattery(battery),
         window: 1200,
-        height: 900,
+        height: 1900,
       );
       final l = AppLocalizationsZh();
       expect(find.text(l.stats_batteryNoData), findsOneWidget);

@@ -540,6 +540,7 @@ class GenQuotaCard extends StatelessWidget {
     final l = context.l10n;
     final scope = GenScope.of(context, GenAspect.header);
     final cost = GenScope.of(context, GenAspect.generate).data.generate.cost;
+    final steps = GenScope.of(context, GenAspect.params).data.params.steps;
     final q = scope.data.quota;
     final b = q.battery;
     final idle = !q.batteryApplies;
@@ -683,8 +684,12 @@ class GenQuotaCard extends StatelessWidget {
         rows.add(
           kv(
             l.battery_images,
-            mono(l.battery_imagesValue(GenFormat.thousands(b.imagesLeft))),
-            l.battery_imagesHint,
+            mono(
+              l.battery_imagesValue(
+                GenFormat.thousands(b.imagesLeftFor(steps: steps)),
+              ),
+            ),
+            l.battery_imagesHint(steps),
             const Key('gen-quota-images'),
           ),
         );
@@ -698,7 +703,9 @@ class GenQuotaCard extends StatelessWidget {
         final hint = idle || b == null
             ? l.battery_noBattery
             : l.battery_costPercent(
-                    UiBattery.percentPerImage.toStringAsFixed(2),
+                    UiBattery.percentPerImageFor(
+                      steps: steps,
+                    ).toStringAsFixed(2),
                   ) +
                   (b.usingReserve ? ' ${l.battery_reserveShort}' : '');
         return Row(

@@ -6765,7 +6765,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get battery_imagesHint => 'Official estimate · 1MP';
+  String battery_imagesHint(int steps) {
+    return 'At $steps steps · 1MP';
+  }
 
   @override
   String get battery_remaining => 'Battery';
@@ -6879,6 +6881,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_gnBatteryNoData => 'No samples yet today';
+
+  @override
+  String set_gnAnlasBilled(int count) {
+    return '$count billed in Anlas';
+  }
 
   @override
   String get set_gnExhaustTimes => 'Empty-battery confirmations';
@@ -21353,6 +21360,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_modelOfficialGroup => 'NovelAI Next-Gen Text Models';
 
   @override
+  String get textStudio_modelAllTiers => 'All Tiers';
+
+  @override
   String get textStudio_modelExternalGroup => 'Configured External Providers';
 
   @override
@@ -21795,18 +21805,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_reasoningAuto => 'Auto';
-
-  @override
-  String get textStudio_reasoningOff => 'Off';
-
-  @override
-  String get textStudio_reasoningLow => 'Low';
-
-  @override
-  String get textStudio_reasoningMedium => 'Med';
-
-  @override
-  String get textStudio_reasoningHigh => 'High';
 
   @override
   String get textStudio_reasoningEffortHint =>

@@ -6396,7 +6396,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get battery_imagesHint => '官方估算 · 1MP';
+  String battery_imagesHint(int steps) {
+    return '按当前 $steps 步 · 1MP';
+  }
 
   @override
   String get battery_remaining => '电池余量';
@@ -6506,6 +6508,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_gnBatteryNoData => '今天还没有记录';
+
+  @override
+  String set_gnAnlasBilled(int count) {
+    return '$count 张按 Anlas 计费';
+  }
 
   @override
   String get set_gnExhaustTimes => '耗尽确认触发';
@@ -20380,6 +20387,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_modelOfficialGroup => 'NovelAI 新一代文本模型';
 
   @override
+  String get textStudio_modelAllTiers => 'All Tiers';
+
+  @override
   String get textStudio_modelExternalGroup => '复用已配置外部服务商';
 
   @override
@@ -20801,25 +20811,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_thinkingStatus => '正在思考…';
 
   @override
-  String get textStudio_reasoningEffortTitle => '思考强度';
+  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
 
   @override
-  String get textStudio_reasoningAuto => '自动';
+  String get textStudio_reasoningAuto => 'Auto';
 
   @override
-  String get textStudio_reasoningOff => '关闭';
-
-  @override
-  String get textStudio_reasoningLow => '低';
-
-  @override
-  String get textStudio_reasoningMedium => '中';
-
-  @override
-  String get textStudio_reasoningHigh => '高';
-
-  @override
-  String get textStudio_reasoningEffortHint => '「自动」时不附带思考参数，交由上游模型默认决定。';
+  String get textStudio_reasoningEffortHint => '「Auto」时不附带思考参数，交由上游模型默认决定。';
 
   @override
   String get textStudio_thirdPartySamplingToggle => '手动覆盖上游采样参数';
@@ -27309,7 +27307,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get battery_imagesHint => '官方估算 · 1MP';
+  String battery_imagesHint(int steps) {
+    return '按當前 $steps 步 · 1MP';
+  }
 
   @override
   String get battery_remaining => '電池餘量';
@@ -27419,6 +27419,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_gnBatteryNoData => '今天還沒有記錄';
+
+  @override
+  String set_gnAnlasBilled(int count) {
+    return '$count 張按 Anlas 計費';
+  }
 
   @override
   String get set_gnExhaustTimes => '耗盡確認觸發';
@@ -41293,6 +41298,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_modelOfficialGroup => 'NovelAI 新一代文本模型';
 
   @override
+  String get textStudio_modelAllTiers => 'All Tiers';
+
+  @override
   String get textStudio_modelExternalGroup => '複用已配置外部服務商';
 
   @override
@@ -41714,25 +41722,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_thinkingStatus => '正在思考…';
 
   @override
-  String get textStudio_reasoningEffortTitle => '思考強度';
+  String get textStudio_reasoningEffortTitle => 'Reasoning Effort';
 
   @override
-  String get textStudio_reasoningAuto => '自動';
+  String get textStudio_reasoningAuto => 'Auto';
 
   @override
-  String get textStudio_reasoningOff => '關閉';
-
-  @override
-  String get textStudio_reasoningLow => '低';
-
-  @override
-  String get textStudio_reasoningMedium => '中';
-
-  @override
-  String get textStudio_reasoningHigh => '高';
-
-  @override
-  String get textStudio_reasoningEffortHint => '「自動」時不附帶思考參數，交由上游模型預設決定。';
+  String get textStudio_reasoningEffortHint => '「Auto」時不附帶思考參數，交由上游模型預設決定。';
 
   @override
   String get textStudio_thirdPartySamplingToggle => '手動覆蓋上游取樣參數';

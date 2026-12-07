@@ -351,45 +351,48 @@ class _TodayUsage extends StatelessWidget {
             ],
           )
         else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              tile(
-                key: const Key('today-battery'),
-                label: l.set_gnBatteryUsed,
-                value: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: used == null
-                            ? '—'
-                            : '−${UiBatteryFormat.number(used)}',
-                      ),
-                      if (used != null)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                tile(
+                  key: const Key('today-battery'),
+                  label: l.set_gnBatteryUsed,
+                  value: Text.rich(
+                    TextSpan(
+                      children: [
                         TextSpan(
-                          text: '%',
-                          style: UiText.mono(11, color: c.faint),
+                          text: used == null
+                              ? '—'
+                              : '−${UiBatteryFormat.number(used)}',
                         ),
-                    ],
+                        if (used != null)
+                          TextSpan(
+                            text: '%',
+                            style: UiText.mono(11, color: c.faint),
+                          ),
+                      ],
+                    ),
+                    style: settingsBig(context, size: 18),
                   ),
-                  style: settingsBig(context, size: 18),
-                ),
-                sub: used == null
-                    ? l.set_gnBatteryNoData
-                    : l.set_gnBatteryUsedSub(
-                        SettingsFormat.count(
-                          (used * UiBattery.imagesPerPercent).round(),
+                  sub: used == null
+                      ? l.set_gnBatteryNoData
+                      : l.set_gnBatteryUsedSub(
+                          SettingsFormat.count(
+                            (used * UiBattery.imagesPerPercent).round(),
+                          ),
+                          UiBatteryFormat.number(g.batteryRechargedToday),
                         ),
-                        UiBatteryFormat.number(g.batteryRechargedToday),
-                      ),
-              ),
-              tile(
-                key: const Key('today-anlas'),
-                label: l.set_gnUsed,
-                value: anlas,
-              ),
-            ],
+                ),
+                tile(
+                  key: const Key('today-anlas'),
+                  label: l.set_gnUsed,
+                  value: anlas,
+                  sub: l.set_gnAnlasBilled(g.billedToday),
+                ),
+              ],
+            ),
           ),
         if (bars.isNotEmpty) ...[
           const SizedBox(height: 12),
