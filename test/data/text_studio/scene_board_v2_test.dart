@@ -1,18 +1,52 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
+import 'package:nai_launcher/core/nai_agent/pi_host_client.dart';
 import 'package:nai_launcher/data/datasources/remote/nai_text_generation_api_service.dart';
 import 'package:nai_launcher/data/models/text_studio/scene_html_sanitizer.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
+import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/text_scene_forge_session_provider.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_scene_forge_service.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_story_gm_tools.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_story_pi_bridge.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
+
+class _FakeBoardPiClient implements PiHostClient {
+  _FakeBoardPiClient(this._state);
+
+  final Map<String, dynamic> _state;
+  final _events = StreamController<Map<String, dynamic>>.broadcast();
+  var _closed = false;
+
+  @override
+  Map<String, dynamic> get initialState => Map.of(_state);
+
+  @override
+  Stream<Map<String, dynamic>> get events => _events.stream;
+
+  @override
+  bool get isClosed => _closed;
+
+  @override
+  Future<Map<String, dynamic>> state() async => Map.of(_state);
+
+  @override
+  Future<void> close() async {
+    _closed = true;
+    await _events.close();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _SlowFakePiBridge implements TextStoryPiEngineBridge {
   int abortCount = 0;
@@ -657,6 +691,236 @@ void main() {
       await firstTurn;
       expect(fakeBridge.runCount, 1);
       expect(controller.state.piContextWindow, 1000000);
+    });
+
+    test('B4·8.6: legacy unassigned starter lorebooks auto-migrate onto starter_adv_clocktower and never leak into new stories', () async {
+      final migDir = await Directory.systemTemp.createTemp('lore_mig_b4_');
+      addTearDown(() async {
+        if (await migDir.exists()) {
+          await migDir.delete(recursive: true);
+        }
+      });
+      final migDataDir = Directory('${migDir.path}/text_studio');
+      await migDataDir.create(recursive: true);
+      final legacyLoreFile = File('${migDataDir.path}/lorebooks.json');
+      await legacyLoreFile.writeAsString(
+        jsonEncode([
+          {
+            'id': 'lore_clocktower',
+            'name': '潮汐钟楼',
+            'keys': ['潮汐钟楼'],
+            'content': '百年石塔',
+            'enabled': true,
+          },
+          {
+            'id': 'lore_linwu',
+            'name': '林雾',
+            'keys': ['林雾'],
+            'content': '守夜人',
+            'enabled': true,
+          },
+          {
+            'id': 'lore_silver_key',
+            'name': '银钥徽章',
+            'keys': ['银钥'],
+            'content': '旧信物',
+            'enabled': true,
+          },
+          {
+            'id': 'lore_custom_global',
+            'name': '自定义全局词条',
+            'keys': ['全局'],
+            'content': '保留不改动',
+            'enabled': true,
+          },
+        ]),
+      );
+
+      final migStorage = TextStudioStorageService(
+        rootDirProvider: () async => migDir,
+      );
+      final loaded = await migStorage.loadAll();
+      final byId = {for (final e in loaded.lorebooks) e.id: e};
+      expect(byId['lore_clocktower']!.storyId, 'starter_adv_clocktower');
+      expect(byId['lore_linwu']!.storyId, 'starter_adv_clocktower');
+      expect(byId['lore_silver_key']!.storyId, 'starter_adv_clocktower');
+      expect(byId['lore_custom_global']!.storyId, isNull);
+
+      // New unrelated story should NOT see the migrated starter lorebooks
+      final now = DateTime(2026, 12, 8);
+      final newStory = TextStory(
+        id: 'story_cyberpunk_clinic',
+        title: '义体诊所',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final visible = loaded.lorebooks
+          .where((e) => e.appliesToStory(newStory))
+          .map((e) => e.id)
+          .toList();
+      expect(visible, isNot(contains('lore_clocktower')));
+      expect(visible, isNot(contains('lore_linwu')));
+      expect(visible, isNot(contains('lore_silver_key')));
+      expect(visible, contains('lore_custom_global'));
+    });
+
+    test('B4·8.7: TextStoryToolStep.inputDetail & TextReadingPrefs sidebar widths roundtrip with clamping', () {
+      const step = TextStoryToolStep(
+        id: 'tc_b4',
+        name: 'board_agent',
+        summary: '置顶倒计时卡',
+        inputDetail: '请把术室 B3 倒计时置顶并标红剩余时间',
+        status: 'done',
+        resultSummary: '已置顶 countdown_b3',
+      );
+      final stepRound = TextStoryToolStep.fromJson(step.toJson());
+      expect(stepRound.inputDetail, '请把术室 B3 倒计时置顶并标红剩余时间');
+      expect(stepRound.resultSummary, '已置顶 countdown_b3');
+
+      final prefs = TextReadingPrefs.fromJson(const {
+        'leftSidebarWidth': 500.0, // clamped to max 380
+        'rightInspectorWidth': 120.0, // clamped to min 260
+      });
+      expect(prefs.leftSidebarWidth, TextReadingPrefs.maxLeftSidebarWidth);
+      expect(prefs.rightInspectorWidth, TextReadingPrefs.minRightInspectorWidth);
+
+      const customPrefs = TextReadingPrefs(
+        leftSidebarWidth: 310,
+        rightInspectorWidth: 460,
+      );
+      final roundPrefs = TextReadingPrefs.fromJson(customPrefs.toJson());
+      expect(roundPrefs.leftSidebarWidth, 310);
+      expect(roundPrefs.rightInspectorWidth, 460);
+    });
+
+    test('B4·8.3: TextSceneForgeSessionController hydrates paged historyMessages and hot-reloads on sessionUpdates', () async {
+      final story = controller.state.activeStory!;
+      final sessionPath = '${tmpDir.path}/board_agent.jsonl';
+      await File(sessionPath).writeAsString('{}\n');
+      controller.setBoardAgentSessionFile(story.id, sessionPath);
+
+      final fakeNode = File('${tmpDir.path}/fake_node.exe');
+      final fakeHost = File('${tmpDir.path}/fake_host.mjs');
+      await fakeNode.writeAsString('');
+      await fakeHost.writeAsString('');
+
+      final sessionUpdates = StreamController<String>.broadcast();
+      addTearDown(sessionUpdates.close);
+
+      var startCount = 0;
+      final forgeSession = TextSceneForgeSessionController(
+        storage: storage,
+        textAgentStore: AgentWorkspaceStore(Directory('${tmpDir.path}/agent')),
+        runtimePaths: NaiAgentRuntimePaths(
+          node: fakeNode.path,
+          host: fakeHost.path,
+        ),
+        sessionStarter: ({
+          required providerId,
+          required modelId,
+          required workspaceId,
+          chatId,
+          required workspace,
+          required data,
+          required nodeExecutable,
+          required hostScript,
+          required systemPrompt,
+          sessionDirectory,
+          sessionFile,
+          sessionName,
+          maxRequestsPerRun,
+          reasoningEffort,
+          permissionMode,
+          cacheWarming,
+          nextSuggestion,
+          keepThinkingHistory,
+          autoCompactionEnabled,
+          compactionKeepRecentTokens,
+          extraBodyOverrides,
+          agentProfile = 'image',
+          executeDomainTool,
+          domainToolNames,
+          executeExtraTool,
+          extraToolNames,
+          extensionPaths,
+          mcp,
+          skills,
+          prompts,
+          packages,
+        }) async {
+          startCount++;
+          final history = <Map<String, dynamic>>[
+            {
+              'role': 'user',
+              'content': '主代理发来的第 1 条面板指令',
+              'timestamp': 1000,
+            },
+            {
+              'role': 'assistant',
+              'content': [
+                {'type': 'text', 'text': '已更新倒计时卡并置顶'},
+              ],
+              'timestamp': 1001,
+            },
+            if (startCount >= 2) ...[
+              {
+                'role': 'user',
+                'content': '主代理发来的第 2 条增量指令',
+                'timestamp': 2000,
+              },
+              {
+                'role': 'assistant',
+                'content': [
+                  {'type': 'text', 'text': '已补充热敏纸队列卡'},
+                ],
+                'timestamp': 2001,
+              },
+            ],
+          ];
+          return _FakeBoardPiClient({
+            'sessionFile': sessionPath,
+            'messages': const [], // Pi pagedHistory mode sends persisted turns in historyMessages!
+            'historyMessages': history,
+            'historyOffset': 0,
+            'historyUserOffset': 0,
+            'context': {'tokens': 1850, 'contextWindow': 1000000},
+          });
+        },
+        readStory: (id) =>
+            controller.state.stories.where((s) => s.id == id).firstOrNull,
+        resolveForgeModel: (_) => millionModel,
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (sid, cid) =>
+            controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
+        setBoardAgentSessionFile: controller.setBoardAgentSessionFile,
+        readFallbackModel: () => ('prov_google', 'gemini-3-pro'),
+        sessionUpdates: sessionUpdates.stream,
+      );
+      addTearDown(forgeSession.dispose);
+
+      // 1. Opening target hydrates persisted paged historyMessages & contextUsage (never blank / 0%!)
+      await forgeSession.openTarget(
+        TextSceneForgeTarget(storyId: story.id, storyTitle: story.title),
+      );
+      expect(forgeSession.runtime, isNotNull);
+      expect(forgeSession.runtime!.displayMessages.length, 2);
+      expect(forgeSession.runtime!.context['tokens'], 1850);
+
+      // 2. Main GM finishes a new board_agent turn -> sessionUpdates triggers hot-reload in open sidebar!
+      sessionUpdates.add(story.id);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(startCount, 2);
+      expect(forgeSession.runtime!.displayMessages.length, 4);
     });
   });
 }

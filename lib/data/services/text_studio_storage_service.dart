@@ -217,6 +217,29 @@ class TextStudioStorageService {
       await saveLorebooks(lorebooks);
     }
 
+    // 兼容旧版初始存档：若内置《雾港钟楼》示例世界书词条落盘时未绑定 storyId，自动归位防止跨故事串台
+    const clocktowerStarterLoreIds = {
+      'lore_clocktower',
+      'lore_linwu',
+      'lore_silver_key',
+      'lore_port_guild',
+    };
+    var migratedLore = false;
+    lorebooks = [
+      for (final entry in lorebooks)
+        if (clocktowerStarterLoreIds.contains(entry.id) &&
+            entry.isUnassigned) ...[
+          () {
+            migratedLore = true;
+            return entry.copyWith(storyId: 'starter_adv_clocktower');
+          }(),
+        ] else
+          entry,
+    ];
+    if (migratedLore) {
+      await saveLorebooks(lorebooks);
+    }
+
     // 兼容旧版初始存档：若雾港钟楼仍停留在开局第一段且尚未带新版短标签建议，升级为开局双层建议
     stories = [
       for (final s in stories)

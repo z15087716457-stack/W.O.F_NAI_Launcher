@@ -27,12 +27,14 @@ void main() {
     VoidCallback? onToggleMode,
     ValueChanged<TextComposerMode>? onSetComposer,
     ValueChanged<TextGenerationParams>? onUpdateParams,
+    ValueChanged<TextReadingPrefs>? onUpdateReadingPrefs,
     VoidCallback? onRefreshSuggestions,
     void Function(String text, TextComposerMode mode)? onSendSceneAction,
     ValueChanged<TextStoryBoardCard>? onOpenSceneForge,
     void Function({TextStoryBoardCard? focusCard})? onOpenBoardAgent,
     ValueChanged<List<String>>? onReorderBoardCards,
     ValueChanged<String>? onRollbackBoardScene,
+    VoidCallback? onToggleAgent,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -51,7 +53,7 @@ void main() {
     onUpdateGenreTags: ({genre, tags}) {},
     onUpdateAdventureNotes: (_) {},
     onUpdateParams: onUpdateParams ?? (_) {},
-    onUpdateReadingPrefs: (_) {},
+    onUpdateReadingPrefs: onUpdateReadingPrefs ?? (_) {},
     onSetComposerMode: onSetComposer ?? (_) {},
     onCycleComposerMode: () {},
     onSubmitGenerate: onSubmit ?? (_) {},
@@ -86,6 +88,7 @@ void main() {
     onOpenBoardAgent: onOpenBoardAgent,
     onReorderBoardCards: onReorderBoardCards,
     onRollbackBoardScene: onRollbackBoardScene,
+    onToggleAgent: onToggleAgent,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -1584,8 +1587,12 @@ void main() {
       expect(sceneAction?.text, '前往摩天轮');
       expect(sceneAction?.mode, TextComposerMode.doAction);
 
-      // Clicking bespoke Forge button fires onOpenSceneForge
-      await tester.tap(find.byKey(const Key('text-studio-scene-forge-btn-park_map')));
+      // Clicking the single top Board header Forge button fires onOpenSceneForge fallback (8.5 consolidated entry)
+      expect(
+        find.byKey(const Key('text-studio-scene-forge-btn-park_map')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('text-studio-board-forge-btn')));
       await tester.pump();
       expect(forgedCard?.id, 'park_map');
 
@@ -1732,9 +1739,9 @@ void main() {
       expect(find.text('幕后 · 你'), findsOneWidget);
       expect(find.text('幕后 · GM'), findsOneWidget);
 
-      // Board header Forge button + SVG card Forge button + drag handles + de-NAI notes title
+      // Board header Forge button is the single consolidated entry (no per-card SVG forge button), plus drag handles & de-NAI notes title
       expect(find.byKey(const Key('text-studio-board-forge-btn')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-board-forge-ticket_svg')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-board-forge-ticket_svg')), findsNothing);
       expect(find.byKey(const Key('text-studio-board-drag-status')), findsOneWidget);
       expect(find.byKey(const Key('text-studio-board-drag-ticket_svg')), findsOneWidget);
       expect(find.text('背景与导演备忘'), findsOneWidget);
@@ -1743,10 +1750,6 @@ void main() {
       await tester.pump();
       expect(boardAgentOpened, isTrue);
       expect(boardAgentFocus, isNull);
-
-      await tester.tap(find.byKey(const Key('text-studio-board-forge-ticket_svg')));
-      await tester.pump();
-      expect(boardAgentFocus?.id, 'ticket_svg');
 
       // 2. OOC composer mode uses OOC send label & hides OOC blocks when showOocBlocks == false
       await tester.pumpWidget(
@@ -1765,6 +1768,255 @@ void main() {
         find.byKey(const Key('text-studio-presets-sampling-section')),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'B4: board_agent animated expandable strip, resizable sidebars, and full CJK Markdown + lorebook highlight',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 8, 21, 0);
+      const thirdPartyModel = TextModelOption(
+        modelId: 'deepseek-v4.1-flash',
+        displayName: 'DeepSeek V4.1 Flash',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        providerId: 'prov_ds',
+        isOfficialNai: false,
+        protocol: 'openaiCompatible',
+        contextLimit: 1000000,
+      );
+      const loreEntry = TextLorebookEntry(
+        id: 'lore_clinic',
+        storyId: 'st_b4',
+        name: '义体诊所',
+        keys: ['义体诊所'],
+        content: '下城区地下二层的旧式义体诊所。',
+      );
+      final story = TextStory(
+        id: 'st_b4',
+        title: '霓虹雨夜 · 义体诊所',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        modelId: thirdPartyModel.modelId,
+        providerId: thirdPartyModel.providerId,
+        blocks: [
+          TextStoryBlock(
+            id: 'b_prose',
+            source: TextBlockSource.ai,
+            branches: const [
+              '你推开义体诊所的铁门，听见对讲机把编号称作「**供体栏**」。',
+            ],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_a',
+            source: TextBlockSource.oocAi,
+            branches: const [
+              '**面板（6 张卡） **\n- `countdown_b3` 倒计时置顶\n- 已核对状态卡',
+            ],
+            branchToolSteps: const [
+              [
+                TextStoryToolStep(
+                  id: 'tc_done',
+                  name: 'board_agent',
+                  summary: '请把术室 B3 倒计时卡置顶并同步更新现场状态卡的供电与时间条目',
+                  inputDetail: '请把术室 B3 倒计时卡置顶，并把时间改为 03:08，同时补齐证物热敏纸队列。',
+                  status: 'done',
+                  resultSummary: '已完成：**术室 B3** 已置顶，共更新 2 张卡。',
+                ),
+              ],
+            ],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_streaming',
+            source: TextBlockSource.ai,
+            branches: const [''],
+            createdAt: now,
+          ),
+        ],
+        boardCards: [
+          TextStoryBoardCard(
+            id: 'doubt',
+            title: '疑点 · 供体栏',
+            kind: TextStoryBoardCardKind.text,
+            text: '对讲机称作「**供体栏**」，随即改口为「病人栏」。',
+            updatedAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final tpStats = ThirdPartyContextStats.compute(
+        story: story,
+        availableLorebooks: [loreEntry],
+        contextWindow: 1000000,
+      );
+      var currentPrefs = const TextReadingPrefs();
+
+      const liveStep = TextStoryToolStep(
+        id: 'tc_live',
+        name: 'board_agent',
+        summary: '剧情推进，请更新面板并加一个醒目的术室 B3 倒计时告警组件以提醒玩家时间紧迫',
+        inputDetail: '剧情推进：请把术室 B3 倒计时拨到 09:00，并高亮铁皮工具箱的异响线索。',
+        status: 'running',
+      );
+
+      Widget buildApp({required bool generating, required TextReadingPrefs prefs}) =>
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+            home: Scaffold(
+              body: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [story],
+                  activeStory: story,
+                  lorebooks: const [loreEntry],
+                  availableModels: const [thirdPartyModel],
+                  activeModel: thirdPartyModel,
+                  contextAssembly: null,
+                  thirdPartyContextStats: tpStats,
+                  readingPrefs: prefs,
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: TextStudioStorageService.builtInScenarios,
+                  generating: generating,
+                  activeToolSteps: generating ? const [liveStep] : const [],
+                  boardAgentOpen: true,
+                ),
+                actions: noopActions(
+                  onOpenBoardAgent: ({focusCard}) {},
+                  onUpdateReadingPrefs: (next) => currentPrefs = next,
+                ),
+              ),
+            ),
+          );
+
+      // 1. Live running board_agent strip: animated icon, adaptive >180px width, expandable while running!
+      await tester.pumpWidget(buildApp(generating: true, prefs: currentPrefs));
+      await tester.pump(const Duration(milliseconds: 60));
+
+      expect(
+        find.byKey(const Key('text-studio-board-agent-animated-icon')),
+        findsOneWidget,
+      );
+      final livePillFinder = find.byKey(const Key('text-studio-tool-pill-tc_live'));
+      expect(livePillFinder, findsOneWidget);
+      expect(tester.getSize(livePillFinder).width, greaterThan(220));
+
+      // Tap running pill -> expands detail card showing sent instruction & working label
+      await tester.ensureVisible(livePillFinder);
+      await tester.tap(livePillFinder);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        find.byKey(const Key('text-studio-tool-detail-tc_live')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('铁皮工具箱的异响线索'), findsOneWidget);
+
+      // 2. Done board_agent pill expands with sent instruction + Markdown reply
+      final donePillFinder = find.byKey(const Key('text-studio-tool-pill-tc_done'));
+      await tester.ensureVisible(donePillFinder);
+      await tester.tap(donePillFinder);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        find.byKey(const Key('text-studio-tool-detail-tc_done')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('热敏纸队列'), findsOneWidget);
+      expect(find.textContaining('共更新 2 张卡'), findsOneWidget);
+
+      // 3. Full CJK Markdown rendering: ZERO raw `**` markers in OOC, Prose, Board text card, or tool detail!
+      expect(find.textContaining('**'), findsNothing);
+      expect(find.textContaining('面板（6 张卡）'), findsOneWidget);
+      expect(find.textContaining('countdown_b3'), findsOneWidget);
+      expect(find.textContaining('供体栏'), findsWidgets);
+
+      // 4. Resizable sidebars (8.4): drag right divider left to widen inspector, double-tap resets to 320
+      await tester.pumpWidget(buildApp(generating: false, prefs: currentPrefs));
+      await tester.pumpAndSettle();
+
+      final leftHandle = find.byKey(const Key('text-studio-left-resize-handle'));
+      final rightHandle = find.byKey(const Key('text-studio-right-resize-handle'));
+      expect(leftHandle, findsOneWidget);
+      expect(rightHandle, findsOneWidget);
+
+      // Drag right divider -100px (leftward) -> inspector widens from 320 to ~420
+      await tester.drag(rightHandle, const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(currentPrefs.rightInspectorWidth, greaterThanOrEqualTo(400));
+
+      // Re-pump with persisted width, then double-tap right handle to reset to 320
+      await tester.pumpWidget(buildApp(generating: false, prefs: currentPrefs));
+      await tester.pumpAndSettle();
+      await tester.tap(rightHandle);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(rightHandle);
+      await tester.pumpAndSettle();
+      expect(currentPrefs.rightInspectorWidth, TextReadingPrefs.defaultRightInspectorWidth);
+
+      // Drag left divider +80px (rightward, accounting for gesture slop) -> left sidebar widens past 300
+      await tester.drag(leftHandle, const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(currentPrefs.leftSidebarWidth, greaterThanOrEqualTo(300));
+    },
+  );
+
+  testWidgets(
+    'B4·8.9: empty stories list reserves Windows caption button width in top toolbar',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: WindowChromeScope(
+              enabled: true,
+              child: TextStudioView(
+                data: const TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [],
+                  activeStory: null,
+                  lorebooks: [],
+                  availableModels: [model],
+                  activeModel: model,
+                  contextAssembly: null,
+                  readingPrefs: TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: TextStudioStorageService.builtInScenarios,
+                ),
+                actions: noopActions(onToggleAgent: () {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final agentBtn = find.byKey(const Key('text-studio-agent-toggle'));
+      expect(agentBtn, findsOneWidget);
+      final rect = tester.getRect(agentBtn);
+      // Must stay strictly left of the 138px Windows - / □ / × caption cluster
+      expect(rect.right, lessThanOrEqualTo(1440 - 138));
     },
   );
 }

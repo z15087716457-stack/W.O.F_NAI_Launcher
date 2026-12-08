@@ -12023,5 +12023,11 @@
   "textStudio_boardNotesBackground": "故事背景備忘",
   "textStudio_boardNotesDirector": "常駐導演提示",
   "textStudio_dragReorderTooltip": "拖曳調整卡片順序",
-  "textStudio_boardAgentTooltip": "開啟本故事專屬面板工匠，直接對話定製或重排全部元件"
+  "textStudio_boardAgentTooltip": "開啟本故事專屬面板工匠，直接對話定製或重排全部元件",
+  "textStudio_boardAgentSentLabel": "傳送給元件工匠",
+  "textStudio_boardAgentReplyLabel": "工匠回覆",
+  "textStudio_boardAgentWorking": "元件工匠正在處理中…",
+  "textStudio_toolInputLabel": "呼叫參數",
+  "textStudio_toolResultLabel": "執行結果",
+  "textStudio_sidebarResizeTooltip": "拖曳調整欄寬，雙擊還原預設"
 }

@@ -161,9 +161,14 @@ class NaiAgentWindowController extends ChangeNotifier {
     final settings = await readSettings();
     await _setExpanded(!settings.panelExpanded, settings.panelWidth);
   });
-  Future<void> close() => _serial(() => _setExpanded(false, 0));
+  Future<void> close() => _serial(() async {
+    final settings = await readSettings();
+    if (!settings.panelExpanded && !_docked) return;
+    await _setExpanded(false, 0);
+  });
   Future<void> open() => _serial(() async {
     final settings = await readSettings();
+    if (settings.panelExpanded || _docked) return;
     await _setExpanded(true, settings.panelWidth);
   });
 

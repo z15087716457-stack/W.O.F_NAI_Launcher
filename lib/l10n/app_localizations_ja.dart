@@ -21346,4 +21346,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_boardAgentTooltip => 'この物語専用のボード職人を開き、全カードやシーンを直接調整';
+
+  @override
+  String get textStudio_boardAgentSentLabel => 'ボード職人への指示';
+
+  @override
+  String get textStudio_boardAgentReplyLabel => '職人の返信';
+
+  @override
+  String get textStudio_boardAgentWorking => 'ボード職人が処理中…';
+
+  @override
+  String get textStudio_toolInputLabel => '入力パラメータ';
+
+  @override
+  String get textStudio_toolResultLabel => '実行結果';
+
+  @override
+  String get textStudio_sidebarResizeTooltip => 'ドラッグで幅調整・ダブルクリックで初期化';
 }

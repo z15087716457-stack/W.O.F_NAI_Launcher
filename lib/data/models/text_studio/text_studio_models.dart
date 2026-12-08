@@ -494,6 +494,7 @@ class TextStoryToolStep {
     required this.id,
     required this.name,
     this.summary = '',
+    this.inputDetail = '',
     this.status = 'done',
     this.resultSummary = '',
   });
@@ -501,6 +502,7 @@ class TextStoryToolStep {
   final String id;
   final String name;
   final String summary;
+  final String inputDetail;
   final String status; // 'running' | 'done' | 'failed'
   final String resultSummary;
 
@@ -508,12 +510,14 @@ class TextStoryToolStep {
     String? id,
     String? name,
     String? summary,
+    String? inputDetail,
     String? status,
     String? resultSummary,
   }) => TextStoryToolStep(
     id: id ?? this.id,
     name: name ?? this.name,
     summary: summary ?? this.summary,
+    inputDetail: inputDetail ?? this.inputDetail,
     status: status ?? this.status,
     resultSummary: resultSummary ?? this.resultSummary,
   );
@@ -522,6 +526,7 @@ class TextStoryToolStep {
     'id': id,
     'name': name,
     if (summary.isNotEmpty) 'summary': summary,
+    if (inputDetail.isNotEmpty) 'inputDetail': inputDetail,
     'status': status,
     if (resultSummary.isNotEmpty) 'resultSummary': resultSummary,
   };
@@ -531,6 +536,7 @@ class TextStoryToolStep {
         id: (json['id'] as String?) ?? '',
         name: (json['name'] as String?) ?? '',
         summary: (json['summary'] as String?) ?? '',
+        inputDetail: (json['inputDetail'] as String?) ?? '',
         status: (json['status'] as String?) ?? 'done',
         resultSummary: (json['resultSummary'] as String?) ?? '',
       );
@@ -1224,11 +1230,23 @@ class TextStory {
             .clamp(1, 999999)
       : blocks.where((b) => !b.source.isOoc).length;
 
+  static final _mdHeadingOrQuoteRe = RegExp(r'^\s{0,3}(?:#{1,6}\s+|>\s+)', multiLine: true);
+  static final _mdInlineEmphasisRe = RegExp(r'\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`');
+
   String get excerpt {
     for (final b in blocks.reversed) {
       if (b.source.isOoc) continue;
       final t = b.activeText.trim();
-      if (t.isNotEmpty) return t;
+      if (t.isNotEmpty) {
+        return t
+            .replaceAll(_mdHeadingOrQuoteRe, '')
+            .replaceAllMapped(
+              _mdInlineEmphasisRe,
+              (m) => (m.group(1) ?? m.group(2) ?? m.group(3) ?? m.group(4) ?? '').trim(),
+            )
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+      }
     }
     return '';
   }
@@ -1399,10 +1417,19 @@ class TextReadingPrefs {
     this.showIllustrations = true,
     this.showSuggestions = true,
     this.showOocBlocks = true,
+    this.leftSidebarWidth = 262.0,
+    this.rightInspectorWidth = 320.0,
     this.suggestionsModelKey = '',
     this.suggestionsReasoningEffort = 'min',
     this.sceneForgeModelKey = '',
   });
+
+  static const double defaultLeftSidebarWidth = 262.0;
+  static const double minLeftSidebarWidth = 210.0;
+  static const double maxLeftSidebarWidth = 380.0;
+  static const double defaultRightInspectorWidth = 320.0;
+  static const double minRightInspectorWidth = 260.0;
+  static const double maxRightInspectorWidth = 600.0;
 
   final bool serifFont;
   final double fontSize;
@@ -1411,6 +1438,8 @@ class TextReadingPrefs {
   final bool showIllustrations;
   final bool showSuggestions;
   final bool showOocBlocks;
+  final double leftSidebarWidth;
+  final double rightInspectorWidth;
 
   /// 全局行动建议模型 selectionKey（空字符串表示跟随当前故事模型）。
   final String suggestionsModelKey;
@@ -1429,6 +1458,8 @@ class TextReadingPrefs {
     bool? showIllustrations,
     bool? showSuggestions,
     bool? showOocBlocks,
+    double? leftSidebarWidth,
+    double? rightInspectorWidth,
     String? suggestionsModelKey,
     String? suggestionsReasoningEffort,
     String? sceneForgeModelKey,
@@ -1440,6 +1471,12 @@ class TextReadingPrefs {
     showIllustrations: showIllustrations ?? this.showIllustrations,
     showSuggestions: showSuggestions ?? this.showSuggestions,
     showOocBlocks: showOocBlocks ?? this.showOocBlocks,
+    leftSidebarWidth: (leftSidebarWidth ?? this.leftSidebarWidth)
+        .clamp(minLeftSidebarWidth, maxLeftSidebarWidth)
+        .toDouble(),
+    rightInspectorWidth: (rightInspectorWidth ?? this.rightInspectorWidth)
+        .clamp(minRightInspectorWidth, maxRightInspectorWidth)
+        .toDouble(),
     suggestionsModelKey: suggestionsModelKey ?? this.suggestionsModelKey,
     suggestionsReasoningEffort:
         suggestionsReasoningEffort ?? this.suggestionsReasoningEffort,
@@ -1454,6 +1491,10 @@ class TextReadingPrefs {
     'showIllustrations': showIllustrations,
     'showSuggestions': showSuggestions,
     if (!showOocBlocks) 'showOocBlocks': false,
+    if (leftSidebarWidth != defaultLeftSidebarWidth)
+      'leftSidebarWidth': leftSidebarWidth,
+    if (rightInspectorWidth != defaultRightInspectorWidth)
+      'rightInspectorWidth': rightInspectorWidth,
     if (suggestionsModelKey.isNotEmpty)
       'suggestionsModelKey': suggestionsModelKey,
     if (suggestionsReasoningEffort != 'min')
@@ -1471,6 +1512,16 @@ class TextReadingPrefs {
         showIllustrations: json['showIllustrations'] != false,
         showSuggestions: json['showSuggestions'] != false,
         showOocBlocks: json['showOocBlocks'] != false,
+        leftSidebarWidth:
+            ((json['leftSidebarWidth'] as num?)?.toDouble() ??
+                    defaultLeftSidebarWidth)
+                .clamp(minLeftSidebarWidth, maxLeftSidebarWidth)
+                .toDouble(),
+        rightInspectorWidth:
+            ((json['rightInspectorWidth'] as num?)?.toDouble() ??
+                    defaultRightInspectorWidth)
+                .clamp(minRightInspectorWidth, maxRightInspectorWidth)
+                .toDouble(),
         suggestionsModelKey: (json['suggestionsModelKey'] as String?) ?? '',
         suggestionsReasoningEffort:
             (json['suggestionsReasoningEffort'] as String?) ?? 'min',

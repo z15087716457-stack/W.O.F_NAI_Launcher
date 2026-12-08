@@ -49,6 +49,7 @@ class TextStudioViewData {
     this.errorMessage,
     this.isNaiAuthenticated = false,
     this.agentOpen = false,
+    this.boardAgentOpen = false,
     this.agentBadge = AgentToggleBadge.none,
   });
 
@@ -79,6 +80,7 @@ class TextStudioViewData {
   final String? errorMessage;
   final bool isNaiAuthenticated;
   final bool agentOpen;
+  final bool boardAgentOpen;
   final AgentToggleBadge agentBadge;
 }
 

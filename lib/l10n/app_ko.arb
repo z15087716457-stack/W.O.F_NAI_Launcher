@@ -12023,5 +12023,11 @@
   "textStudio_boardNotesBackground": "스토리 배경 메모",
   "textStudio_boardNotesDirector": "상시 디렉터 지침",
   "textStudio_dragReorderTooltip": "드래그하여 카드 순서 변경",
-  "textStudio_boardAgentTooltip": "이 스토리 전용 보드 공방 에이전트를 열어 카드와 장면을 직접 조정"
+  "textStudio_boardAgentTooltip": "이 스토리 전용 보드 공방 에이전트를 열어 카드와 장면을 직접 조정",
+  "textStudio_boardAgentSentLabel": "보드 공방으로 보낸 지시",
+  "textStudio_boardAgentReplyLabel": "보드 공방 응답",
+  "textStudio_boardAgentWorking": "보드 공방이 작업 중…",
+  "textStudio_toolInputLabel": "입력 매개변수",
+  "textStudio_toolResultLabel": "실행 결과",
+  "textStudio_sidebarResizeTooltip": "드래그하여 너비 조절, 더블클릭으로 기본값 복원"
 }

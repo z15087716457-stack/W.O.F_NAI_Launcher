@@ -97,6 +97,39 @@ class TextSceneForgeService {
   _setBoardAgentSessionFile;
   final bool Function() _isAlive;
 
+  final StreamController<String> _sessionUpdates =
+      StreamController<String>.broadcast();
+  final Map<String, Future<void>> _storyLocks = {};
+
+  /// 主代理或后台写完本故事 `board_agent` 会话 `.jsonl` 后发出的广播（载荷为 `storyId`），
+  /// 供右侧工匠侧栏即时热重载历史记录与真实上下文占用。
+  Stream<String> get sessionUpdates => _sessionUpdates.stream;
+
+  /// 按 `storyId` 串行化对该故事唯一 `board_agent` `.jsonl` 的读写，防止主代理与侧栏并发写入冲突。
+  Future<T> runExclusive<T>(String storyId, Future<T> Function() action) {
+    final prev = _storyLocks[storyId] ?? Future<void>.value();
+    final completer = Completer<T>();
+    final next = prev.catchError((Object _) {}).then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    _storyLocks[storyId] = next.whenComplete(() {
+      if (identical(_storyLocks[storyId], next)) {
+        _storyLocks.remove(storyId);
+      }
+    });
+    return completer.future;
+  }
+
+  void dispose() {
+    if (!_sessionUpdates.isClosed) {
+      unawaited(_sessionUpdates.close());
+    }
+  }
+
   /// 构建故事专属组件子代理（`board_agent`）的系统提示词。
   static String buildBoardAgentSystemPrompt({
     required TextStory story,
@@ -639,7 +672,7 @@ Board Craft & Organization Rules:
     String? focusedCardId,
     String? focusedCardTitle,
     void Function(TextStoryBoardCard committed)? onSceneCommitted,
-  }) async {
+  }) => runExclusive(storyId, () async {
     cancellation.check();
     if (!_isAlive()) {
       throw const NaiAgentToolError('closed', 'Board Agent service is closed.');
@@ -680,6 +713,7 @@ Board Craft & Organization Rules:
     );
 
     String? resolvedSessionFile = resumeFile?.path;
+    final changedIds = <String>{};
     final workspaceId = 'board_agent_${story.id}';
 
     final client = await _sessionStarter(
@@ -701,17 +735,33 @@ Board Craft & Organization Rules:
       agentProfile: 'board_agent',
       executeDomainTool: (name, params, toolCancel) async {
         cancellation.check();
-        return executeBoardAgentTool(
+        final res = executeBoardAgentTool(
           toolName: name,
           params: params,
           storyId: story.id,
           readStory: _readStory,
-          upsertBoardCard: _upsertBoardCard,
-          removeBoardCard: _removeBoardCard,
-          reorderBoardCards: _reorderBoardCards,
+          upsertBoardCard: (sid, card, {position, afterId}) {
+            changedIds.add(card.id);
+            _upsertBoardCard(
+              sid,
+              card,
+              position: position,
+              afterId: afterId,
+            );
+          },
+          removeBoardCard: (sid, cid) {
+            final ok = _removeBoardCard(sid, cid);
+            if (ok) changedIds.add(cid);
+            return ok;
+          },
+          reorderBoardCards: (sid, ids) {
+            changedIds.addAll(ids);
+            _reorderBoardCards(sid, ids);
+          },
           boardSessionFile: resolvedSessionFile,
           onSceneCommitted: onSceneCommitted,
         );
+        return res;
       },
       domainToolNames: const [],
       extraToolNames: const [],
@@ -741,8 +791,10 @@ Board Craft & Organization Rules:
           }
         });
 
+    var wroteSession = false;
     try {
       final response = await client.prompt(message);
+      wroteSession = true;
       final finalSession =
           (response['sessionFile'] as String?)?.trim() ?? resolvedSessionFile;
       if (finalSession != null &&
@@ -761,30 +813,21 @@ Board Craft & Organization Rules:
 
       final reply = _extractLastAssistantText(response);
       final updatedStory = _readStory(story.id);
-      final compactCards = [
-        for (final c in updatedStory?.boardCards ?? const <TextStoryBoardCard>[])
-          {
-            'id': c.id,
-            'title': c.title,
-            'kind': c.kind.name,
-            if (c.summary.isNotEmpty) 'summary': c.summary,
-            if (c.isScene && c.sceneState.isNotEmpty) 'state': c.sceneState,
-            if (c.isScene && c.actionsEmitted.isNotEmpty)
-              'actions_emitted': c.actionsEmitted,
-          },
-      ];
-
+      // 8.7 精简回执：只返回子代理回复、变更卡片 ID 与面板总数，避免每轮全量重复快照膨胀主线上下文
       return {
         'ok': true,
         'reply': reply.isEmpty ? 'Board updated.' : reply,
-        'board_count': compactCards.length,
-        'cards': compactCards,
+        if (changedIds.isNotEmpty) 'changed_ids': changedIds.toList(),
+        'board_count': updatedStory?.boardCards.length ?? 0,
       };
     } finally {
       await cancelSub.cancel();
       await client.close();
+      if (wroteSession && !_sessionUpdates.isClosed) {
+        _sessionUpdates.add(story.id);
+      }
     }
-  }
+  });
 
   static String _extractLastAssistantText(Map<String, dynamic> response) {
     final candidates = <dynamic>[
@@ -894,8 +937,7 @@ Board Craft & Organization Rules:
 /// 全局故事专属面板与组件子代理服务 Provider。
 final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
   var alive = true;
-  ref.onDispose(() => alive = false);
-  return TextSceneForgeService(
+  final service = TextSceneForgeService(
     storage: ref.read(textStudioStorageServiceProvider),
     textAgentStore: ref.read(textAgentWorkspaceStoreProvider),
     runtimePaths: ref.read(naiAgentRuntimePathsProvider),
@@ -927,4 +969,9 @@ final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
         .setBoardAgentSessionFile(storyId, sessionFile),
     isAlive: () => alive,
   );
+  ref.onDispose(() {
+    alive = false;
+    service.dispose();
+  });
+  return service;
 });

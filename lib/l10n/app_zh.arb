@@ -12023,5 +12023,11 @@
   "textStudio_boardNotesBackground": "故事背景备忘",
   "textStudio_boardNotesDirector": "常驻导演提示",
   "textStudio_dragReorderTooltip": "拖拽调整卡片顺序",
-  "textStudio_boardAgentTooltip": "打开本故事专属面板工匠，直接对话定制或重排全部组件"
+  "textStudio_boardAgentTooltip": "打开本故事专属面板工匠，直接对话定制或重排全部组件",
+  "textStudio_boardAgentSentLabel": "发送给组件工匠",
+  "textStudio_boardAgentReplyLabel": "工匠回复",
+  "textStudio_boardAgentWorking": "组件工匠正在处理中…",
+  "textStudio_toolInputLabel": "调用参数",
+  "textStudio_toolResultLabel": "执行结果",
+  "textStudio_sidebarResizeTooltip": "拖拽调整栏宽，双击还原默认"
 }

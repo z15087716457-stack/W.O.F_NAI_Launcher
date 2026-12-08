@@ -645,6 +645,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
             id: id,
             name: toolName,
             summary: _summarizeToolArgs(toolName, args),
+            inputDetail: _formatToolInputDetail(toolName, args),
             status: 'running',
           );
           stepIndexById[id] = steps.length;
@@ -657,7 +658,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
             final isError = event['isError'] == true;
             steps[idx] = steps[idx].copyWith(
               status: isError ? 'failed' : 'done',
-              resultSummary: _summarizeToolResult(event['result']),
+              resultSummary: _summarizeToolResult(
+                steps[idx].name,
+                event['result'],
+              ),
             );
             onEvent(TextStoryPiTurnEvent(toolSteps: List.unmodifiable(steps)));
           }
@@ -876,7 +880,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           RegExp(r'\s+'),
           ' ',
         );
-        return msg.length > 52 ? '${msg.substring(0, 52)}…' : msg;
+        return msg.length > 240 ? '${msg.substring(0, 240)}…' : msg;
       case 'story_board':
         final action = (args['action'] ?? '').toString();
         final title = (args['title'] ?? args['id'] ?? '').toString();
@@ -887,8 +891,11 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
             .toString();
         return name.isNotEmpty ? '$action · $name' : action;
       case 'bash':
-        final cmd = (args['command'] ?? '').toString().trim();
-        return cmd.length > 60 ? '${cmd.substring(0, 60)}…' : cmd;
+        final cmd = (args['command'] ?? '').toString().trim().replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
+        return cmd.length > 160 ? '${cmd.substring(0, 160)}…' : cmd;
       case 'read':
       case 'write':
       case 'edit':
@@ -896,18 +903,62 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         return path.isEmpty ? '' : p.basename(path);
       default:
         final encoded = jsonEncode(args);
-        return encoded.length > 60 ? '${encoded.substring(0, 60)}…' : encoded;
+        return encoded.length > 120 ? '${encoded.substring(0, 120)}…' : encoded;
     }
   }
 
-  static String _summarizeToolResult(Object? result) {
+  static String _formatToolInputDetail(String toolName, Object? args) {
+    if (args is! Map) return '';
+    switch (toolName) {
+      case 'board_agent':
+        return (args['message'] ?? '').toString().trim();
+      case 'bash':
+        return (args['command'] ?? '').toString().trim();
+      case 'read':
+      case 'write':
+      case 'edit':
+        return (args['path'] ?? '').toString().trim();
+      default:
+        try {
+          return const JsonEncoder.withIndent('  ').convert(args);
+        } catch (_) {
+          return args.toString();
+        }
+    }
+  }
+
+  static String _summarizeToolResult(String toolName, Object? result) {
     if (result is! Map) return '';
     final content = result['content'];
     if (content is List && content.isNotEmpty) {
       final first = content.first;
       if (first is Map && first['text'] is String) {
-        final text = (first['text'] as String).trim();
-        return text.length > 140 ? '${text.substring(0, 140)}…' : text;
+        final raw = (first['text'] as String).trim();
+        if (toolName == 'board_agent') {
+          try {
+            final parsed = jsonDecode(raw);
+            if (parsed is Map) {
+              final reply = (parsed['reply'] ?? '').toString().trim();
+              final changed = (parsed['changed_ids'] as List?)
+                  ?.map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+              final buf = StringBuffer();
+              if (reply.isNotEmpty) buf.write(reply);
+              if (changed != null && changed.isNotEmpty) {
+                if (buf.isNotEmpty) buf.write('\n\n');
+                buf.write('Changed: `${changed.join('`, `')}`');
+              }
+              final formatted = buf.toString().trim();
+              if (formatted.isNotEmpty) {
+                return formatted.length > 1600
+                    ? '${formatted.substring(0, 1600)}…'
+                    : formatted;
+              }
+            }
+          } catch (_) {}
+        }
+        return raw.length > 1000 ? '${raw.substring(0, 1000)}…' : raw;
       }
     }
     return '';

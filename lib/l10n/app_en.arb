@@ -12027,5 +12027,11 @@
   "textStudio_boardNotesBackground": "Story background notes",
   "textStudio_boardNotesDirector": "Persistent director guidance",
   "textStudio_dragReorderTooltip": "Drag to reorder card",
-  "textStudio_boardAgentTooltip": "Open this story's dedicated Board & Scene Craft agent"
+  "textStudio_boardAgentTooltip": "Open this story's dedicated Board & Scene Craft agent",
+  "textStudio_boardAgentSentLabel": "Sent to Board Craft",
+  "textStudio_boardAgentReplyLabel": "Board Craft Reply",
+  "textStudio_boardAgentWorking": "Board Craft is updating the board…",
+  "textStudio_toolInputLabel": "Input",
+  "textStudio_toolResultLabel": "Output",
+  "textStudio_sidebarResizeTooltip": "Drag to resize, double-click to reset"
 }

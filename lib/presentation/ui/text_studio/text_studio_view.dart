@@ -60,6 +60,9 @@ class _TextStudioViewState extends State<TextStudioView> {
   var _popoutOffset = const Offset(28, 56);
   var _popoutSize = const Size(740, 460);
   var _modalDepth = 0;
+  double? _dragLeftWidth;
+  double? _dragRightWidth;
+  var _resizingSidebar = false;
 
   @override
   void initState() {
@@ -1151,23 +1154,123 @@ class _TextStudioViewState extends State<TextStudioView> {
               .where((card) => card.id == _activeSceneId)
               .firstOrNull ??
           sceneCards.first;
-    final hiddenForModal = _modalDepth > 0 || _openPopover != null;
+    final hiddenForModal =
+        _modalDepth > 0 || _openPopover != null || _resizingSidebar;
+    final showLeft = _leftOpen;
+    final showRight = _rightOpen && story != null;
+    final prefs = widget.data.readingPrefs;
 
     return LayoutBuilder(
-      builder: (context, constraints) => ColoredBox(
-        key: const Key('text-studio-workbench'),
-        color: c.bg,
-        child: Stack(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-          if (_leftOpen)
-            TextStudioStorySidebar(
-              data: widget.data,
-              actions: widget.actions,
-              onOpenNewStory: _openNewStoryDialog,
-            ),
+      builder: (context, constraints) {
+        final totalWidth = constraints.maxWidth;
+        const minCenter = 420.0;
+        var effectiveLeft = showLeft
+            ? (_dragLeftWidth ?? prefs.leftSidebarWidth).clamp(
+                TextReadingPrefs.minLeftSidebarWidth,
+                TextReadingPrefs.maxLeftSidebarWidth,
+              ).toDouble()
+            : 0.0;
+        var effectiveRight = showRight
+            ? (_dragRightWidth ?? prefs.rightInspectorWidth).clamp(
+                TextReadingPrefs.minRightInspectorWidth,
+                TextReadingPrefs.maxRightInspectorWidth,
+              ).toDouble()
+            : 0.0;
+        if (showLeft && showRight) {
+          final budget = math.max(
+            TextReadingPrefs.minLeftSidebarWidth +
+                TextReadingPrefs.minRightInspectorWidth,
+            totalWidth - minCenter,
+          );
+          if (effectiveLeft + effectiveRight > budget) {
+            final excess = (effectiveLeft + effectiveRight) - budget;
+            final rightSlack =
+                effectiveRight - TextReadingPrefs.minRightInspectorWidth;
+            final leftSlack =
+                effectiveLeft - TextReadingPrefs.minLeftSidebarWidth;
+            final totalSlack = rightSlack + leftSlack;
+            if (totalSlack > 0) {
+              final takeRight = (excess * (rightSlack / totalSlack))
+                  .clamp(0.0, rightSlack);
+              final takeLeft = (excess - takeRight).clamp(0.0, leftSlack);
+              effectiveRight -= takeRight;
+              effectiveLeft -= takeLeft;
+            }
+          }
+        } else if (showLeft) {
+          final maxW = math.max(
+            TextReadingPrefs.minLeftSidebarWidth,
+            totalWidth - minCenter,
+          );
+          effectiveLeft = math.min(effectiveLeft, maxW);
+        } else if (showRight) {
+          final maxW = math.max(
+            TextReadingPrefs.minRightInspectorWidth,
+            totalWidth - minCenter,
+          );
+          effectiveRight = math.min(effectiveRight, maxW);
+        }
+
+        final maxLeftForDrag = math.min(
+          TextReadingPrefs.maxLeftSidebarWidth,
+          math.max(
+            TextReadingPrefs.minLeftSidebarWidth,
+            totalWidth - minCenter - (showRight ? effectiveRight : 0.0),
+          ),
+        );
+        final maxRightForDrag = math.min(
+          TextReadingPrefs.maxRightInspectorWidth,
+          math.max(
+            TextReadingPrefs.minRightInspectorWidth,
+            totalWidth - minCenter - (showLeft ? effectiveLeft : 0.0),
+          ),
+        );
+
+        void commitLeftWidth(double next) {
+          final committed = next
+              .clamp(TextReadingPrefs.minLeftSidebarWidth, maxLeftForDrag)
+              .roundToDouble();
+          setState(() {
+            _dragLeftWidth = null;
+            _resizingSidebar = false;
+          });
+          if ((committed - prefs.leftSidebarWidth).abs() >= 0.5) {
+            widget.actions.onUpdateReadingPrefs(
+              prefs.copyWith(leftSidebarWidth: committed),
+            );
+          }
+        }
+
+        void commitRightWidth(double next) {
+          final committed = next
+              .clamp(TextReadingPrefs.minRightInspectorWidth, maxRightForDrag)
+              .roundToDouble();
+          setState(() {
+            _dragRightWidth = null;
+            _resizingSidebar = false;
+          });
+          if ((committed - prefs.rightInspectorWidth).abs() >= 0.5) {
+            widget.actions.onUpdateReadingPrefs(
+              prefs.copyWith(rightInspectorWidth: committed),
+            );
+          }
+        }
+
+        return ColoredBox(
+          key: const Key('text-studio-workbench'),
+          color: c.bg,
+          child: Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showLeft)
+                    TextStudioStorySidebar(
+                      data: widget.data,
+                      actions: widget.actions,
+                      onOpenNewStory: _openNewStoryDialog,
+                      width: effectiveLeft,
+                    ),
           Expanded(
             child: Column(
               children: [
@@ -1183,7 +1286,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                       padding: EdgeInsets.fromLTRB(
                         12,
                         0,
-                        _rightOpen ? 12 : chromeReserve + 10,
+                        showRight ? 12 : chromeReserve + 10,
                         0,
                       ),
                       child: Row(
@@ -1290,7 +1393,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                           ),
                           _ToolbarIconBtn(
                             icon: Icons.dock_outlined,
-                            active: _rightOpen,
+                            active: showRight,
                             tooltip: l.textStudio_tabStatusMemory,
                             onTap: () => setState(() {
                               _rightOpen = !_rightOpen;
@@ -1521,10 +1624,11 @@ class _TextStudioViewState extends State<TextStudioView> {
               ],
             ),
           ),
-          if (_rightOpen && story != null)
+          if (showRight)
             TextStudioInspector(
               data: widget.data,
               actions: widget.actions,
+              width: effectiveRight,
               highlightedLoreId: _highlightedLoreId,
               topChromeHeight: chromeReserve > 0
                   ? WindowChromeScope.heightOf(context)
@@ -1542,50 +1646,110 @@ class _TextStudioViewState extends State<TextStudioView> {
               onFillComposer: _fillComposerFromScene,
               onModalOverlayChanged: _setModalOpen,
             ),
+                ],
+              ),
+              if (showLeft)
+                Positioned(
+                  left: effectiveLeft - 4,
+                  top: 0,
+                  bottom: 0,
+                  width: 8,
+                  child: _SidebarResizeDivider(
+                    key: const Key('text-studio-left-resize-handle'),
+                    tooltip: l.textStudio_sidebarResizeTooltip,
+                    onDragStart: () => setState(() {
+                      _resizingSidebar = true;
+                      _dragLeftWidth = effectiveLeft;
+                    }),
+                    onDragDelta: (dx) => setState(() {
+                      final base = _dragLeftWidth ?? effectiveLeft;
+                      _dragLeftWidth = (base + dx)
+                          .clamp(
+                            TextReadingPrefs.minLeftSidebarWidth,
+                            maxLeftForDrag,
+                          )
+                          .toDouble();
+                    }),
+                    onDragEnd: () =>
+                        commitLeftWidth(_dragLeftWidth ?? effectiveLeft),
+                    onDoubleTap: () => commitLeftWidth(
+                      TextReadingPrefs.defaultLeftSidebarWidth,
+                    ),
+                  ),
+                ),
+              if (showRight)
+                Positioned(
+                  right: effectiveRight - 4,
+                  top: 0,
+                  bottom: 0,
+                  width: 8,
+                  child: _SidebarResizeDivider(
+                    key: const Key('text-studio-right-resize-handle'),
+                    tooltip: l.textStudio_sidebarResizeTooltip,
+                    onDragStart: () => setState(() {
+                      _resizingSidebar = true;
+                      _dragRightWidth = effectiveRight;
+                    }),
+                    onDragDelta: (dx) => setState(() {
+                      final base = _dragRightWidth ?? effectiveRight;
+                      _dragRightWidth = (base - dx)
+                          .clamp(
+                            TextReadingPrefs.minRightInspectorWidth,
+                            maxRightForDrag,
+                          )
+                          .toDouble();
+                    }),
+                    onDragEnd: () =>
+                        commitRightWidth(_dragRightWidth ?? effectiveRight),
+                    onDoubleTap: () => commitRightWidth(
+                      TextReadingPrefs.defaultRightInspectorWidth,
+                    ),
+                  ),
+                ),
+              if (_scenePoppedOut && activeScene != null)
+                _StoryScenePopoutWindow(
+                  bounds: constraints.biggest,
+                  offset: _popoutOffset,
+                  size: _popoutSize,
+                  sceneCards: sceneCards,
+                  activeCard: activeScene,
+                  generating: widget.data.generating,
+                  paused: _scenePaused,
+                  hiddenForModal: hiddenForModal,
+                  viewportBuilder: widget.sceneViewportBuilder,
+                  onMove: (nextOffset) =>
+                      setState(() => _popoutOffset = nextOffset),
+                  onResize: (nextSize) => setState(() => _popoutSize = nextSize),
+                  onSelectScene: (id) => setState(() => _activeSceneId = id),
+                  onDockBack: () => setState(() => _scenePoppedOut = false),
+                  onTogglePaused: () =>
+                      setState(() => _scenePaused = !_scenePaused),
+                  onOpenForge: widget.actions.onOpenBoardAgent != null
+                      ? () => widget.actions.onOpenBoardAgent!(
+                          focusCard: activeScene,
+                        )
+                      : (widget.actions.onOpenSceneForge == null
+                            ? null
+                            : () =>
+                                  widget.actions.onOpenSceneForge!(activeScene)),
+                  onRollback:
+                      activeScene.canRollbackScene &&
+                          widget.actions.onRollbackBoardScene != null
+                      ? () => widget.actions.onRollbackBoardScene!(activeScene.id)
+                      : null,
+                  onSetState: (patch) =>
+                      widget.actions.onPatchBoardCardState?.call(
+                        activeScene.id,
+                        patch,
+                      ),
+                  onSendAction: (text, mode) =>
+                      widget.actions.onSendSceneAction?.call(text, mode),
+                  onFillInput: _fillComposerFromScene,
+                ),
             ],
           ),
-            if (_scenePoppedOut && activeScene != null)
-              _StoryScenePopoutWindow(
-                bounds: constraints.biggest,
-                offset: _popoutOffset,
-                size: _popoutSize,
-                sceneCards: sceneCards,
-                activeCard: activeScene,
-                generating: widget.data.generating,
-                paused: _scenePaused,
-                hiddenForModal: hiddenForModal,
-                viewportBuilder: widget.sceneViewportBuilder,
-                onMove: (nextOffset) =>
-                    setState(() => _popoutOffset = nextOffset),
-                onResize: (nextSize) => setState(() => _popoutSize = nextSize),
-                onSelectScene: (id) => setState(() => _activeSceneId = id),
-                onDockBack: () => setState(() => _scenePoppedOut = false),
-                onTogglePaused: () =>
-                    setState(() => _scenePaused = !_scenePaused),
-                onOpenForge: widget.actions.onOpenBoardAgent != null
-                    ? () => widget.actions.onOpenBoardAgent!(
-                        focusCard: activeScene,
-                      )
-                    : (widget.actions.onOpenSceneForge == null
-                          ? null
-                          : () => widget.actions.onOpenSceneForge!(activeScene)),
-                onRollback:
-                    activeScene.canRollbackScene &&
-                        widget.actions.onRollbackBoardScene != null
-                    ? () => widget.actions.onRollbackBoardScene!(activeScene.id)
-                    : null,
-                onSetState: (patch) =>
-                    widget.actions.onPatchBoardCardState?.call(
-                      activeScene.id,
-                      patch,
-                    ),
-                onSendAction: (text, mode) =>
-                    widget.actions.onSendSceneAction?.call(text, mode),
-                onFillInput: _fillComposerFromScene,
-              ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -4765,6 +4929,81 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 文本工作台左右侧栏边界拖拽调宽手柄（8px 隐形热区，悬停/拖拽时高亮 2px 竖线，双击恢复默认宽）。
+class _SidebarResizeDivider extends StatefulWidget {
+  const _SidebarResizeDivider({
+    super.key,
+    required this.tooltip,
+    required this.onDragStart,
+    required this.onDragDelta,
+    required this.onDragEnd,
+    required this.onDoubleTap,
+  });
+
+  final String tooltip;
+  final VoidCallback onDragStart;
+  final ValueChanged<double> onDragDelta;
+  final VoidCallback onDragEnd;
+  final VoidCallback onDoubleTap;
+
+  @override
+  State<_SidebarResizeDivider> createState() => _SidebarResizeDividerState();
+}
+
+class _SidebarResizeDividerState extends State<_SidebarResizeDivider> {
+  var _hovered = false;
+  var _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final active = _hovered || _dragging;
+    return Tooltip(
+      message: widget.tooltip,
+      waitDuration: const Duration(milliseconds: 650),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeColumn,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) {
+            setState(() => _dragging = true);
+            widget.onDragStart();
+          },
+          onHorizontalDragUpdate: (details) {
+            widget.onDragDelta(details.delta.dx);
+          },
+          onHorizontalDragEnd: (_) {
+            setState(() => _dragging = false);
+            widget.onDragEnd();
+          },
+          onHorizontalDragCancel: () {
+            setState(() => _dragging = false);
+            widget.onDragEnd();
+          },
+          onDoubleTap: widget.onDoubleTap,
+          child: SizedBox.expand(
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 110),
+                width: active ? 2 : 0,
+                decoration: BoxDecoration(
+                  color: _dragging
+                      ? c.accent
+                      : (_hovered
+                            ? c.accent.withValues(alpha: .55)
+                            : Colors.transparent),
+                ),
+              ),
+            ),
           ),
         ),
       ),

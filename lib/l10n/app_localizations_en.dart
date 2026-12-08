@@ -22120,4 +22120,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_boardAgentTooltip =>
       'Open this story\'s dedicated Board & Scene Craft agent';
+
+  @override
+  String get textStudio_boardAgentSentLabel => 'Sent to Board Craft';
+
+  @override
+  String get textStudio_boardAgentReplyLabel => 'Board Craft Reply';
+
+  @override
+  String get textStudio_boardAgentWorking =>
+      'Board Craft is updating the board…';
+
+  @override
+  String get textStudio_toolInputLabel => 'Input';
+
+  @override
+  String get textStudio_toolResultLabel => 'Output';
+
+  @override
+  String get textStudio_sidebarResizeTooltip =>
+      'Drag to resize, double-click to reset';
 }

@@ -19,6 +19,7 @@ import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
+import 'text_studio_markdown.dart';
 
 /// 左侧：本地故事库侧栏（262px，与原型对齐）。
 class TextStudioStorySidebar extends StatefulWidget {
@@ -27,11 +28,13 @@ class TextStudioStorySidebar extends StatefulWidget {
     required this.data,
     required this.actions,
     required this.onOpenNewStory,
+    this.width = TextReadingPrefs.defaultLeftSidebarWidth,
   });
 
   final TextStudioViewData data;
   final TextStudioActions actions;
   final VoidCallback onOpenNewStory;
+  final double width;
 
   @override
   State<TextStudioStorySidebar> createState() => _TextStudioStorySidebarState();
@@ -75,7 +78,7 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
 
     return Container(
       key: const Key('text-studio-story-sidebar'),
-      width: 262,
+      width: widget.width,
       decoration: BoxDecoration(
         color: c.panel,
         border: Border(right: BorderSide(color: c.border)),
@@ -591,18 +594,50 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           ? FontWeight.w500
           : FontWeight.w400,
     );
+    final caret = widget.isStreamingThis
+        ? _StreamingCaret(
+            key: const Key('text-studio-streaming-caret'),
+            color: isOoc ? c.evo : c.accent,
+            fontSize: style.fontSize ?? 15,
+            blinking: text.isEmpty,
+            leadingGap: text.isNotEmpty ? 2.0 : 0.0,
+          )
+        : null;
+
+    if (isOoc) {
+      return TextStudioMarkdown(
+        data: text,
+        fontSize: style.fontSize ?? 14.0,
+        lineHeight: style.height ?? 1.68,
+        textColor: c.ink,
+        selectable: !widget.isStreamingThis,
+        trailingCaret: caret,
+      );
+    }
+
+    final isPlayerAction =
+        widget.block.source == TextBlockSource.doAction ||
+        widget.block.source == TextBlockSource.sayAction;
+    if (!isPlayerAction) {
+      return TextStudioProseMarkdown(
+        rawText: text,
+        baseStyle: style,
+        activeLorebooks: widget.activeLorebooks,
+        onTapLoreKeyword: widget.onTapLoreKeyword,
+        trailingCaret: caret,
+      );
+    }
+
     final keywordMap = <String, TextLorebookEntry>{};
-    if (!isOoc) {
-      for (final entry in widget.activeLorebooks) {
-        if (!entry.enabled) continue;
-        for (final k in entry.keys) {
-          final trimmed = k.trim();
-          if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
-        }
+    for (final entry in widget.activeLorebooks) {
+      if (!entry.enabled) continue;
+      for (final k in entry.keys) {
+        final trimmed = k.trim();
+        if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
       }
     }
     if (keywordMap.isEmpty) {
-      if (!widget.isStreamingThis) {
+      if (caret == null) {
         return SelectableText(text, style: style);
       }
       return Text.rich(
@@ -610,16 +645,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           style: style,
           children: [
             if (text.isNotEmpty) TextSpan(text: text),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: _StreamingCaret(
-                key: const Key('text-studio-streaming-caret'),
-                color: c.accent,
-                fontSize: style.fontSize ?? 15,
-                blinking: text.isEmpty,
-                leadingGap: text.isNotEmpty ? 2.0 : 0.0,
-              ),
-            ),
+            WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
           ],
         ),
       );
@@ -678,18 +704,9 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     if (cursor < text.length) {
       spans.add(TextSpan(text: text.substring(cursor)));
     }
-    if (widget.isStreamingThis) {
+    if (caret != null) {
       spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: _StreamingCaret(
-            key: const Key('text-studio-streaming-caret'),
-            color: c.accent,
-            fontSize: style.fontSize ?? 15,
-            blinking: text.isEmpty,
-            leadingGap: text.isNotEmpty ? 2.0 : 0.0,
-          ),
-        ),
+        WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
       );
     }
     return Text.rich(TextSpan(style: style, children: spans));
@@ -2197,6 +2214,7 @@ class TextStudioInspector extends StatefulWidget {
     super.key,
     required this.data,
     required this.actions,
+    this.width = TextReadingPrefs.defaultRightInspectorWidth,
     this.initialTab = 0,
     this.highlightedLoreId,
     this.topChromeHeight = 0,
@@ -2214,6 +2232,7 @@ class TextStudioInspector extends StatefulWidget {
 
   final TextStudioViewData data;
   final TextStudioActions actions;
+  final double width;
   final int initialTab;
   final String? highlightedLoreId;
   final double topChromeHeight;
@@ -2471,7 +2490,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
 
     return Container(
       key: const Key('text-studio-inspector'),
-      width: 320,
+      width: widget.width,
       decoration: BoxDecoration(
         color: c.panel,
         border: Border(left: BorderSide(color: c.border)),
@@ -2668,20 +2687,33 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ),
             ),
             const Spacer(),
-            if (widget.actions.onOpenBoardAgent != null) ...[
+            if (widget.actions.onOpenBoardAgent != null ||
+                widget.actions.onOpenSceneForge != null) ...[
               Tooltip(
                 message: l.textStudio_boardAgentTooltip,
                 child: InkWell(
                   key: const Key('text-studio-board-forge-btn'),
-                  onTap: () => widget.actions.onOpenBoardAgent!(),
+                  onTap: () {
+                    if (widget.actions.onOpenBoardAgent != null) {
+                      widget.actions.onOpenBoardAgent!();
+                    } else if (activeScene != null) {
+                      widget.actions.onOpenSceneForge?.call(activeScene);
+                    }
+                  },
                   borderRadius: BorderRadius.circular(5),
                   child: Container(
                     height: 24,
                     padding: const EdgeInsets.symmetric(horizontal: 7),
                     decoration: BoxDecoration(
-                      color: c.evo.withValues(alpha: .14),
+                      color: c.evo.withValues(
+                        alpha: widget.data.boardAgentOpen ? .24 : .14,
+                      ),
                       borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: c.evo.withValues(alpha: .32)),
+                      border: Border.all(
+                        color: c.evo.withValues(
+                          alpha: widget.data.boardAgentOpen ? .78 : .32,
+                        ),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2736,12 +2768,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 widget.actions.onToggleBoardCardCollapsed?.call(activeScene.id),
             onTogglePin: () =>
                 widget.actions.onToggleBoardCardPinned?.call(activeScene.id),
-            onOpenForge: widget.actions.onOpenBoardAgent != null
-                ? () => widget.actions.onOpenBoardAgent!(focusCard: activeScene)
-                : (widget.actions.onOpenSceneForge == null
-                      ? null
-                      : () =>
-                            widget.actions.onOpenSceneForge!.call(activeScene)),
             onRollback:
                 activeScene.canRollbackScene &&
                     widget.actions.onRollbackBoardScene != null
@@ -2837,12 +2863,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                       ?.call(card.id, idx),
                   onZoomSvg: card.kind == TextStoryBoardCardKind.svg
                       ? () => _openSvgZoomDialog(card)
-                      : null,
-                  onOpenForge:
-                      card.kind == TextStoryBoardCardKind.svg &&
-                          widget.actions.onOpenBoardAgent != null
-                      ? () =>
-                            widget.actions.onOpenBoardAgent!(focusCard: card)
                       : null,
                 ),
               );
@@ -5538,7 +5558,6 @@ class _StorySceneDockedStage extends StatelessWidget {
     required this.onTogglePause,
     required this.onToggleCollapse,
     required this.onTogglePin,
-    required this.onOpenForge,
     required this.onRollback,
     required this.onDelete,
     required this.onSetState,
@@ -5559,7 +5578,6 @@ class _StorySceneDockedStage extends StatelessWidget {
   final VoidCallback onTogglePause;
   final VoidCallback onToggleCollapse;
   final VoidCallback onTogglePin;
-  final VoidCallback? onOpenForge;
   final VoidCallback? onRollback;
   final VoidCallback onDelete;
   final void Function(Map<String, dynamic> patch) onSetState;
@@ -5695,40 +5713,6 @@ class _StorySceneDockedStage extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (onOpenForge != null)
-                  Tooltip(
-                    message: l.textStudio_sceneForgeTooltip,
-                    child: InkWell(
-                      key: Key('text-studio-scene-forge-btn-${activeScene.id}'),
-                      onTap: onOpenForge,
-                      borderRadius: BorderRadius.circular(5),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.evo.withValues(alpha: .14),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            SceneForgeIcon(size: 12.5, color: c.evo),
-                            Text(
-                              l.textStudio_sceneForgeBtn,
-                              style: UiText.sans(
-                                10.5,
-                                weight: FontWeight.w600,
-                                color: c.evo,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                 if (onRollback != null)
                   Tooltip(
                     message: l.textStudio_sceneRollbackTooltip,
@@ -5934,7 +5918,6 @@ class _StoryBoardCardTile extends StatelessWidget {
     required this.onDelete,
     required this.onToggleListItem,
     this.onZoomSvg,
-    this.onOpenForge,
   });
 
   final TextStoryBoardCard card;
@@ -5945,7 +5928,6 @@ class _StoryBoardCardTile extends StatelessWidget {
   final VoidCallback onDelete;
   final ValueChanged<int> onToggleListItem;
   final VoidCallback? onZoomSvg;
-  final VoidCallback? onOpenForge;
 
   @override
   Widget build(BuildContext context) {
@@ -6018,19 +6000,6 @@ class _StoryBoardCardTile extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onOpenForge != null)
-                Tooltip(
-                  message: l.textStudio_sceneForgeTooltip,
-                  child: InkWell(
-                    key: Key('text-studio-board-forge-${card.id}'),
-                    onTap: onOpenForge,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: SceneForgeIcon(size: 13, color: c.evo),
-                    ),
-                  ),
-                ),
               Tooltip(
                 message: l.textStudio_boardPinContext,
                 child: InkWell(
@@ -6086,9 +6055,14 @@ class _StoryBoardCardTile extends StatelessWidget {
   Widget _buildBody(BuildContext context, UiColors c) {
     switch (card.kind) {
       case TextStoryBoardCardKind.text:
-        return SelectableText(
-          card.text.isEmpty ? '—' : card.text,
-          style: UiText.sans(11.5, color: c.muted, height: 1.55),
+        if (card.text.trim().isEmpty) {
+          return Text('—', style: UiText.sans(11.5, color: c.faint));
+        }
+        return TextStudioMarkdown(
+          data: card.text,
+          fontSize: 11.5,
+          lineHeight: 1.55,
+          textColor: c.muted,
         );
       case TextStoryBoardCardKind.tags:
         if (card.items.isEmpty) {
@@ -6303,7 +6277,133 @@ class _StoryBoardCardTile extends StatelessWidget {
   }
 }
 
-/// 第三方 Pi 引擎正文块上方轻量工具调用过程条（可折叠展开单步结果详情）。
+/// 面板工匠子代理沟通中的专属动态图标（柔和紫系呼吸光晕 + 微律动；减弱动效下静稳展示）。
+class _AnimatedBoardAgentIcon extends StatefulWidget {
+  const _AnimatedBoardAgentIcon({required this.running, required this.color});
+
+  final bool running;
+  final Color color;
+
+  @override
+  State<_AnimatedBoardAgentIcon> createState() =>
+      _AnimatedBoardAgentIconState();
+}
+
+class _AnimatedBoardAgentIconState extends State<_AnimatedBoardAgentIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedBoardAgentIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.running && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!widget.running && _ctrl.isAnimating) {
+      _ctrl
+        ..stop()
+        ..reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (!widget.running) {
+      return SceneForgeIcon(size: 13, color: widget.color);
+    }
+    if (reduced) {
+      return Container(
+        key: const Key('text-studio-board-agent-animated-icon'),
+        width: 16,
+        height: 16,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: widget.color.withValues(alpha: .16),
+          shape: BoxShape.circle,
+        ),
+        child: SceneForgeIcon(size: 12.5, color: widget.color),
+      );
+    }
+    return AnimatedBuilder(
+      key: const Key('text-studio-board-agent-animated-icon'),
+      animation: _ctrl,
+      builder: (context, _) {
+        final t = _ctrl.value;
+        final pulse = 0.5 + 0.5 * math.sin(t * math.pi * 2);
+        return SizedBox(
+          width: 18,
+          height: 18,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.rotate(
+                angle: t * math.pi * 2,
+                child: CustomPaint(
+                  size: const Size.square(18),
+                  painter: _ForgeOrbitPainter(
+                    color: widget.color.withValues(alpha: 0.45 + 0.45 * pulse),
+                  ),
+                ),
+              ),
+              Transform.scale(
+                scale: 0.94 + 0.08 * pulse,
+                child: SceneForgeIcon(
+                  size: 11.5,
+                  color: widget.color.withValues(alpha: 0.8 + 0.2 * pulse),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ForgeOrbitPainter extends CustomPainter {
+  const _ForgeOrbitPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    canvas.drawArc(rect.deflate(1.0), -math.pi / 2, math.pi * 0.85, false, paint);
+    canvas.drawArc(
+      rect.deflate(1.0),
+      math.pi / 2,
+      math.pi * 0.45,
+      false,
+      paint..color = color.withValues(alpha: color.a * 0.45),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ForgeOrbitPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// 第三方 Pi 引擎正文块上方工具调用过程条（8.2：工匠动效图标、按内容自适应铺满宽、全程可点击展开看收发详情）。
 class _StoryToolStepsBar extends StatefulWidget {
   const _StoryToolStepsBar({super.key, required this.steps});
 
@@ -6327,105 +6427,278 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 5,
+    final l = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxPillWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 700.0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 5,
           children: [
-            for (final step in widget.steps)
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => setState(
-                    () => _expandedId = _expandedId == step.id ? null : step.id,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.raised,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: _expandedId == step.id ? c.strong : c.border,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 5,
-                      children: [
-                        if (step.status == 'running')
-                          SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.4,
-                              color: c.accent,
-                            ),
-                          )
-                        else
-                          Icon(
-                            step.status == 'failed'
-                                ? Icons.error_outline_rounded
-                                : Icons.check_rounded,
-                            size: 11.5,
-                            color: step.status == 'failed' ? c.error : c.ok,
+            Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              children: [
+                for (final step in widget.steps)
+                  Builder(
+                    builder: (_) {
+                      final isBoardAgent = step.name == 'board_agent';
+                      final isRunning = step.status == 'running';
+                      final isExpanded = _expandedId == step.id;
+                      final accentBorder = isExpanded
+                          ? (isBoardAgent ? c.evo.withValues(alpha: .72) : c.strong)
+                          : (isBoardAgent && isRunning
+                                ? c.evo.withValues(alpha: .42)
+                                : c.border);
+                      final pillBg = isBoardAgent
+                          ? (isExpanded || isRunning
+                                ? c.evo.withValues(alpha: c.dark ? .11 : .07)
+                                : c.raised)
+                          : c.raised;
+                      return MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          key: Key('text-studio-tool-pill-${step.id}'),
+                          onTap: () => setState(
+                            () => _expandedId = isExpanded ? null : step.id,
                           ),
-                        Icon(_toolIcon(step.name), size: 11.5, color: c.muted),
-                        Text(
-                          step.name,
-                          style: UiText.mono(
-                            10.5,
-                            weight: FontWeight.w600,
-                            color: c.ink,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxPillWidth),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pillBg,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: accentBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 6,
+                                children: [
+                                  if (isBoardAgent) ...[
+                                    if (!isRunning)
+                                      Icon(
+                                        step.status == 'failed'
+                                            ? Icons.error_outline_rounded
+                                            : Icons.check_rounded,
+                                        size: 12,
+                                        color: step.status == 'failed'
+                                            ? c.error
+                                            : c.ok,
+                                      ),
+                                    _AnimatedBoardAgentIcon(
+                                      running: isRunning,
+                                      color: step.status == 'failed'
+                                          ? c.error
+                                          : c.evo,
+                                    ),
+                                  ] else ...[
+                                    if (isRunning)
+                                      SizedBox(
+                                        width: 11,
+                                        height: 11,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.5,
+                                          color: c.accent,
+                                        ),
+                                      )
+                                    else
+                                      Icon(
+                                        step.status == 'failed'
+                                            ? Icons.error_outline_rounded
+                                            : Icons.check_rounded,
+                                        size: 12,
+                                        color: step.status == 'failed'
+                                            ? c.error
+                                            : c.ok,
+                                      ),
+                                    Icon(
+                                      _toolIcon(step.name),
+                                      size: 12,
+                                      color: c.muted,
+                                    ),
+                                  ],
+                                  Text(
+                                    step.name,
+                                    style: UiText.mono(
+                                      10.5,
+                                      weight: FontWeight.w600,
+                                      color: isBoardAgent ? c.evo : c.ink,
+                                    ),
+                                  ),
+                                  if (step.summary.isNotEmpty)
+                                    Flexible(
+                                      child: Text(
+                                        step.summary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: UiText.sans(
+                                          11,
+                                          color: isExpanded ? c.ink : c.muted,
+                                        ),
+                                      ),
+                                    ),
+                                  Icon(
+                                    isExpanded
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 14,
+                                    color: c.faint,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                        if (step.summary.isNotEmpty)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 180),
-                            child: Text(
-                              step.summary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiText.sans(10.5, color: c.faint),
-                            ),
-                          ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                ),
+              ],
+            ),
+            if (_expandedId != null)
+              Builder(
+                builder: (_) {
+                  final step = widget.steps
+                      .where((s) => s.id == _expandedId)
+                      .firstOrNull;
+                  if (step == null) return const SizedBox.shrink();
+                  final isBoardAgent = step.name == 'board_agent';
+                  final sentText = step.inputDetail.trim().isNotEmpty
+                      ? step.inputDetail.trim()
+                      : step.summary.trim();
+                  final resultText = step.resultSummary.trim();
+                  final isRunning = step.status == 'running';
+                  return Container(
+                    key: Key('text-studio-tool-detail-${step.id}'),
+                    width: double.infinity,
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                    decoration: BoxDecoration(
+                      color: c.bg.withValues(alpha: c.dark ? .68 : .82),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isBoardAgent
+                            ? c.evo.withValues(alpha: .36)
+                            : c.border,
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          if (sentText.isNotEmpty) ...[
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 4,
+                              children: [
+                                Text(
+                                  isBoardAgent
+                                      ? l.textStudio_boardAgentSentLabel
+                                      : l.textStudio_toolInputLabel,
+                                  style: UiText.sans(
+                                    10.5,
+                                    weight: FontWeight.w600,
+                                    color: isBoardAgent ? c.evo : c.faint,
+                                  ),
+                                ),
+                                if (isBoardAgent)
+                                  TextStudioMarkdown(
+                                    data: sentText,
+                                    fontSize: 12,
+                                    lineHeight: 1.55,
+                                    textColor: c.ink,
+                                  )
+                                else
+                                  SelectableText(
+                                    sentText,
+                                    style: UiText.mono(
+                                      10.5,
+                                      color: c.ink,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          if (isRunning)
+                            Row(
+                              spacing: 6,
+                              children: [
+                                if (isBoardAgent)
+                                  _AnimatedBoardAgentIcon(
+                                    running: true,
+                                    color: c.evo,
+                                  )
+                                else
+                                  SizedBox(
+                                    width: 11,
+                                    height: 11,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.5,
+                                      color: c.accent,
+                                    ),
+                                  ),
+                                Text(
+                                  l.textStudio_boardAgentWorking,
+                                  style: UiText.sans(11, color: c.muted),
+                                ),
+                              ],
+                            )
+                          else if (resultText.isNotEmpty) ...[
+                            if (sentText.isNotEmpty)
+                              Divider(height: 1, color: c.border),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 4,
+                              children: [
+                                Text(
+                                  isBoardAgent
+                                      ? l.textStudio_boardAgentReplyLabel
+                                      : l.textStudio_toolResultLabel,
+                                  style: UiText.sans(
+                                    10.5,
+                                    weight: FontWeight.w600,
+                                    color: step.status == 'failed'
+                                        ? c.error
+                                        : c.ok,
+                                  ),
+                                ),
+                                if (isBoardAgent)
+                                  TextStudioMarkdown(
+                                    data: resultText,
+                                    fontSize: 12,
+                                    lineHeight: 1.55,
+                                    textColor: c.muted,
+                                  )
+                                else
+                                  SelectableText(
+                                    resultText,
+                                    style: UiText.mono(
+                                      10.5,
+                                      color: c.muted,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
           ],
-        ),
-        if (_expandedId != null)
-          Builder(
-            builder: (_) {
-              final step = widget.steps
-                  .where((s) => s.id == _expandedId)
-                  .firstOrNull;
-              if (step == null || step.resultSummary.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: c.bg.withValues(alpha: c.dark ? .55 : .7),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: c.border),
-                ),
-                child: SelectableText(
-                  step.resultSummary,
-                  style: UiText.mono(10.5, color: c.muted, height: 1.45),
-                ),
-              );
-            },
-          ),
-      ],
+        );
+      },
     );
   }
 }

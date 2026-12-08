@@ -76,6 +76,9 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     required void Function(String storyId, String sessionFile)
     setBoardAgentSessionFile,
     required (String providerId, String modelId) Function() readFallbackModel,
+    Stream<String>? sessionUpdates,
+    Future<T> Function<T>(String storyId, Future<T> Function() action)?
+    runExclusive,
   }) : _storage = storage,
        _textAgentStore = textAgentStore,
        _runtimePaths = runtimePaths,
@@ -86,7 +89,15 @@ class TextSceneForgeSessionController extends ChangeNotifier {
        _removeBoardCard = removeBoardCard,
        _reorderBoardCards = reorderBoardCards,
        _setBoardAgentSessionFile = setBoardAgentSessionFile,
-       _readFallbackModel = readFallbackModel;
+       _readFallbackModel = readFallbackModel,
+       _runExclusive = runExclusive {
+    if (sessionUpdates != null) {
+      _sessionUpdatesSub = sessionUpdates.listen((storyId) {
+        if (_disposed || _target?.storyId != storyId) return;
+        unawaited(reloadCurrentSession());
+      });
+    }
+  }
 
   final TextStudioStorageService _storage;
   final AgentWorkspaceStore _textAgentStore;
@@ -107,6 +118,9 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   final void Function(String storyId, String sessionFile)
   _setBoardAgentSessionFile;
   final (String providerId, String modelId) Function() _readFallbackModel;
+  final Future<T> Function<T>(String storyId, Future<T> Function() action)?
+  _runExclusive;
+  StreamSubscription<String>? _sessionUpdatesSub;
 
   TextSceneForgeTarget? _target;
   AgentChatRuntime? _runtime;
@@ -138,9 +152,20 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   /// 打开指定故事的专属组件子代理会话；若已有历史 `.jsonl` 会话文件则自动拉起续传并展示历史轮次。
   Future<void> openTarget(TextSceneForgeTarget nextTarget) async {
     if (_disposed) return;
+    final story = _readStory(nextTarget.storyId);
+    final existingSession = _resolveExistingSessionPath(story, nextTarget);
     final sameStory = _target?.storyId == nextTarget.storyId && _runtime != null;
     if (sameStory) {
       _target = nextTarget;
+      final rt = _runtime!;
+      final sessionChanged =
+          existingSession != null &&
+          existingSession.isNotEmpty &&
+          (rt.chat.sessionFile != existingSession || rt.client == null);
+      if (sessionChanged && !rt.running) {
+        await reloadCurrentSession();
+        return;
+      }
       _notifyNow();
       return;
     }
@@ -150,7 +175,6 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     if (_disposed || gen != _openingGeneration) return;
 
     _target = nextTarget;
-    final story = _readStory(nextTarget.storyId);
 
     if (story != null) {
       final preferred = _resolveForgeModel(story);
@@ -176,7 +200,6 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     );
     if (_disposed || gen != _openingGeneration) return;
 
-    final existingSession = _resolveExistingSessionPath(story, nextTarget);
     final workspace = AgentWorkspace(
       id: 'board_agent_${nextTarget.storyId}',
       name: nextTarget.storyTitle,
@@ -212,6 +235,37 @@ class TextSceneForgeSessionController extends ChangeNotifier {
           rt.starting = false;
           _notifyNow();
         }
+      }
+    }
+  }
+
+  /// 主代理通过 `board_agent(message)` 写入同一 `.jsonl` 后，热重载当前工匠侧栏历史与真实上下文统计。
+  Future<void> reloadCurrentSession() async {
+    final tgt = _target;
+    final rt = _runtime;
+    if (_disposed || tgt == null || rt == null || rt.running) return;
+    final story = _readStory(tgt.storyId);
+    final latestPath = _resolveExistingSessionPath(story, tgt);
+    if (latestPath == null ||
+        latestPath.isEmpty ||
+        _providerId.isEmpty ||
+        _modelId.isEmpty ||
+        !await File(latestPath).exists()) {
+      return;
+    }
+    final gen = ++_openingGeneration;
+    await _closeClientOnly();
+    if (_disposed || gen != _openingGeneration || !identical(_runtime, rt)) {
+      return;
+    }
+    rt.chat = rt.chat.copyWith(sessionFile: latestPath);
+    try {
+      await _ensureClient(rt);
+    } catch (e) {
+      if (!_disposed && identical(_runtime, rt)) {
+        rt.error = e.toString();
+        rt.starting = false;
+        _notifyNow();
       }
     }
   }
@@ -317,37 +371,44 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     rt.uiRevision++;
     _notifyNow();
 
-    try {
-      final client = await _ensureClient(rt);
-      if (_disposed || !identical(_runtime, rt)) return false;
+    Future<bool> executeSend() async {
+      try {
+        final client = await _ensureClient(rt);
+        if (_disposed || !identical(_runtime, rt)) return false;
 
-      final payload = (tgt.cardId != null && tgt.cardId!.isNotEmpty)
-          ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$rawText'
-          : rawText;
-      final response = await client.prompt(payload, steer: steer);
-      if (_disposed || !identical(_runtime, rt)) return false;
+        final payload = (tgt.cardId != null && tgt.cardId!.isNotEmpty)
+            ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$rawText'
+            : rawText;
+        final response = await client.prompt(payload, steer: steer);
+        if (_disposed || !identical(_runtime, rt)) return false;
 
-      _applyState(rt, response);
-      _persistSessionFileIfNeeded(tgt, response['sessionFile'] as String?);
-      final assistantErr = response['lastAssistantError'];
-      if (assistantErr is Map && assistantErr['errorMessage'] is String) {
-        final msg = (assistantErr['errorMessage'] as String).trim();
-        if (msg.isNotEmpty) rt.error = msg;
-      }
-      return true;
-    } catch (e) {
-      if (!_disposed && identical(_runtime, rt)) {
-        rt.error = e.toString();
-      }
-      return false;
-    } finally {
-      if (!_disposed && identical(_runtime, rt)) {
-        rt.running = false;
-        rt.starting = false;
-        rt.uiRevision++;
-        _notifyNow();
+        _applyState(rt, response);
+        _persistSessionFileIfNeeded(tgt, response['sessionFile'] as String?);
+        final assistantErr = response['lastAssistantError'];
+        if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+          final msg = (assistantErr['errorMessage'] as String).trim();
+          if (msg.isNotEmpty) rt.error = msg;
+        }
+        return true;
+      } catch (e) {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.error = e.toString();
+        }
+        return false;
+      } finally {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.running = false;
+          rt.starting = false;
+          rt.uiRevision++;
+          _notifyNow();
+        }
       }
     }
+
+    final exclusive = _runExclusive;
+    return exclusive != null
+        ? exclusive(tgt.storyId, executeSend)
+        : executeSend();
   }
 
   Future<bool> stop() async {
@@ -499,6 +560,23 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   }
 
   void _applyState(AgentChatRuntime rt, Map<String, dynamic> state) {
+    // 8.3: Pi 宿主分页模式下，所有已落盘对话历史位于 `historyMessages`，`messages` 仅含未落盘流式增量
+    final rawHistory = state['historyMessages'];
+    if (rawHistory is List) {
+      rt.historyMessages = [
+        for (final item in rawHistory)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    }
+    if (state['historyOffset'] is num) {
+      rt.historyOffset = (state['historyOffset'] as num).toInt();
+    }
+    if (state['historyUserOffset'] is num) {
+      rt.historyUserOffset = (state['historyUserOffset'] as num).toInt();
+    }
+    if (state.containsKey('historyCursor')) {
+      rt.historyCursor = state['historyCursor'] as String?;
+    }
     final rawMessages = state['messages'];
     if (rawMessages is List) {
       rt.messages = [
@@ -616,6 +694,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _streamNotifyTimer?.cancel();
+    unawaited(_sessionUpdatesSub?.cancel());
     unawaited(_closeClientOnly());
     super.dispose();
   }
@@ -654,6 +733,8 @@ final textSceneForgeSessionProvider =
         setBoardAgentSessionFile: (storyId, sessionFile) => ref
             .read(textStudioControllerProvider.notifier)
             .setBoardAgentSessionFile(storyId, sessionFile),
+        sessionUpdates: ref.read(textSceneForgeServiceProvider).sessionUpdates,
+        runExclusive: ref.read(textSceneForgeServiceProvider).runExclusive,
         readFallbackModel: () {
           final textSettings = ref.read(textAgentUiPreferencesProvider).settings;
           if (textSettings.providerId.isNotEmpty &&

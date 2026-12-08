@@ -21109,6 +21109,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_boardAgentTooltip => '打开本故事专属面板工匠，直接对话定制或重排全部组件';
+
+  @override
+  String get textStudio_boardAgentSentLabel => '发送给组件工匠';
+
+  @override
+  String get textStudio_boardAgentReplyLabel => '工匠回复';
+
+  @override
+  String get textStudio_boardAgentWorking => '组件工匠正在处理中…';
+
+  @override
+  String get textStudio_toolInputLabel => '调用参数';
+
+  @override
+  String get textStudio_toolResultLabel => '执行结果';
+
+  @override
+  String get textStudio_sidebarResizeTooltip => '拖拽调整栏宽，双击还原默认';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -42216,4 +42234,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_boardAgentTooltip => '開啟本故事專屬面板工匠，直接對話定製或重排全部元件';
+
+  @override
+  String get textStudio_boardAgentSentLabel => '傳送給元件工匠';
+
+  @override
+  String get textStudio_boardAgentReplyLabel => '工匠回覆';
+
+  @override
+  String get textStudio_boardAgentWorking => '元件工匠正在處理中…';
+
+  @override
+  String get textStudio_toolInputLabel => '呼叫參數';
+
+  @override
+  String get textStudio_toolResultLabel => '執行結果';
+
+  @override
+  String get textStudio_sidebarResizeTooltip => '拖曳調整欄寬，雙擊還原預設';
 }

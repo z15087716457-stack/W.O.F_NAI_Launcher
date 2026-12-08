@@ -253,6 +253,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
     final persistedAgentOpen = ref.watch(textAgentDockExpandedProvider);
     final agentOpen =
         textAgentWindow.presentationExpanded ?? persistedAgentOpen;
+    final forgeTarget = ref.watch(textSceneForgeTargetProvider);
+    final boardAgentOpen =
+        agentOpen &&
+        forgeTarget != null &&
+        activeStory != null &&
+        forgeTarget.storyId == activeStory.id;
     final agentBadge = ref.exists(textAgentControllerProvider)
         ? ref.watch(textAgentToggleBadgeProvider)
         : AgentToggleBadge.none;
@@ -323,6 +329,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           errorMessage: state.errorMessage,
           isNaiAuthenticated: auth.isAuthenticated,
           agentOpen: agentOpen,
+          boardAgentOpen: boardAgentOpen,
           agentBadge: agentBadge,
         ),
         actions: TextStudioActions(
@@ -488,26 +495,50 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onOpenSceneForge: (card) {
           final currentStory = ref.read(textStudioControllerProvider).activeStory;
           if (currentStory == null) return;
-          ref.read(textSceneForgeTargetProvider.notifier).state =
-              TextSceneForgeTarget(
-                storyId: currentStory.id,
-                storyTitle: currentStory.title,
-                cardId: card.id,
-                cardTitle: card.title,
-              );
-          unawaited(ref.read(textAgentWindowControllerProvider).open());
+          final nextTarget = TextSceneForgeTarget(
+            storyId: currentStory.id,
+            storyTitle: currentStory.title,
+            cardId: card.id,
+            cardTitle: card.title,
+          );
+          final currentTarget = ref.read(textSceneForgeTargetProvider);
+          final bool persistedOpen = ref.read(textAgentDockExpandedProvider);
+          final bool isOpen =
+              ref.read(textAgentWindowControllerProvider).presentationExpanded ??
+              persistedOpen;
+          if (isOpen && currentTarget == nextTarget) {
+            ref.read(textSceneForgeTargetProvider.notifier).state = null;
+            unawaited(ref.read(textAgentWindowControllerProvider).close());
+            return;
+          }
+          ref.read(textSceneForgeTargetProvider.notifier).state = nextTarget;
+          if (!isOpen) {
+            unawaited(ref.read(textAgentWindowControllerProvider).open());
+          }
         },
         onOpenBoardAgent: ({focusCard}) {
           final currentStory = ref.read(textStudioControllerProvider).activeStory;
           if (currentStory == null) return;
-          ref.read(textSceneForgeTargetProvider.notifier).state =
-              TextSceneForgeTarget(
-                storyId: currentStory.id,
-                storyTitle: currentStory.title,
-                cardId: focusCard?.id,
-                cardTitle: focusCard?.title,
-              );
-          unawaited(ref.read(textAgentWindowControllerProvider).open());
+          final nextTarget = TextSceneForgeTarget(
+            storyId: currentStory.id,
+            storyTitle: currentStory.title,
+            cardId: focusCard?.id,
+            cardTitle: focusCard?.title,
+          );
+          final currentTarget = ref.read(textSceneForgeTargetProvider);
+          final bool persistedOpen = ref.read(textAgentDockExpandedProvider);
+          final bool isOpen =
+              ref.read(textAgentWindowControllerProvider).presentationExpanded ??
+              persistedOpen;
+          if (isOpen && currentTarget == nextTarget) {
+            ref.read(textSceneForgeTargetProvider.notifier).state = null;
+            unawaited(ref.read(textAgentWindowControllerProvider).close());
+            return;
+          }
+          ref.read(textSceneForgeTargetProvider.notifier).state = nextTarget;
+          if (!isOpen) {
+            unawaited(ref.read(textAgentWindowControllerProvider).open());
+          }
         },
         onCompactNow: () => unawaited(controller.compactActiveStory()),
         onUpdateCompactionSummary: (id, summary) =>

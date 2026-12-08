@@ -355,4 +355,34 @@ void main() {
       );
     },
   );
+
+  test(
+    'B4·8.1: repeated open() and close() are idempotent without double-stretching the window',
+    () async {
+      final original = window.rect;
+      await controller.open();
+      expect(settings.panelExpanded, isTrue);
+      expect(controller.docked, isTrue);
+      expect(window.rect.width, original.width + 528);
+      expect(window.writes, hasLength(1));
+
+      // Second open() while already expanded MUST NOT stretch the window a second time
+      await controller.open();
+      expect(settings.panelExpanded, isTrue);
+      expect(controller.docked, isTrue);
+      expect(window.rect.width, original.width + 528);
+      expect(window.writes, hasLength(1));
+
+      // Close restores original bounds once; repeated close() is a no-op
+      await controller.close();
+      expect(settings.panelExpanded, isFalse);
+      expect(controller.docked, isFalse);
+      expect(window.rect, original);
+      expect(window.writes, hasLength(2));
+
+      await controller.close();
+      expect(window.rect, original);
+      expect(window.writes, hasLength(2));
+    },
+  );
 }

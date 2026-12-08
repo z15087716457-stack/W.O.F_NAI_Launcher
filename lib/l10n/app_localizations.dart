@@ -38369,6 +38369,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open this story\'s dedicated Board & Scene Craft agent'**
   String get textStudio_boardAgentTooltip;
+
+  /// No description provided for @textStudio_boardAgentSentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to Board Craft'**
+  String get textStudio_boardAgentSentLabel;
+
+  /// No description provided for @textStudio_boardAgentReplyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Board Craft Reply'**
+  String get textStudio_boardAgentReplyLabel;
+
+  /// No description provided for @textStudio_boardAgentWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Board Craft is updating the board…'**
+  String get textStudio_boardAgentWorking;
+
+  /// No description provided for @textStudio_toolInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get textStudio_toolInputLabel;
+
+  /// No description provided for @textStudio_toolResultLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get textStudio_toolResultLabel;
+
+  /// No description provided for @textStudio_sidebarResizeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, double-click to reset'**
+  String get textStudio_sidebarResizeTooltip;
 }
 
 class _AppLocalizationsDelegate

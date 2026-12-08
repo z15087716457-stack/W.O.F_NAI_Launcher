@@ -21426,4 +21426,22 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_boardAgentTooltip =>
       '이 스토리 전용 보드 공방 에이전트를 열어 카드와 장면을 직접 조정';
+
+  @override
+  String get textStudio_boardAgentSentLabel => '보드 공방으로 보낸 지시';
+
+  @override
+  String get textStudio_boardAgentReplyLabel => '보드 공방 응답';
+
+  @override
+  String get textStudio_boardAgentWorking => '보드 공방이 작업 중…';
+
+  @override
+  String get textStudio_toolInputLabel => '입력 매개변수';
+
+  @override
+  String get textStudio_toolResultLabel => '실행 결과';
+
+  @override
+  String get textStudio_sidebarResizeTooltip => '드래그하여 너비 조절, 더블클릭으로 기본값 복원';
 }
