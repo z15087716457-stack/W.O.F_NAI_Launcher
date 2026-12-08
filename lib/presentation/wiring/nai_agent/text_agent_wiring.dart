@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -480,10 +481,21 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       ],
       thinking: AgentThinkingData(
         options: [for (final e in efforts) (e, reasoningEffortLabel(l, e))],
-        selected: efforts.contains(c.settings.reasoningEffort)
-            ? c.settings.reasoningEffort
-            : model?.reasoningEffort,
-        followsModel: !efforts.contains(c.settings.reasoningEffort),
+        selected: () {
+          final currentEffort =
+              c.settings.reasoningEffortFor(
+                selectedProviderId,
+                selectedModelId,
+              ) ??
+              c.settings.reasoningEffort;
+          return efforts.contains(currentEffort)
+              ? currentEffort
+              : model?.reasoningEffort;
+        }(),
+        followsModel: !efforts.contains(
+          c.settings.reasoningEffortFor(selectedProviderId, selectedModelId) ??
+              c.settings.reasoningEffort,
+        ),
       ),
       permission:
           AgentPermissionMode.values
@@ -780,13 +792,26 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         () => c.updateSettings({'providerId': providerId, 'modelId': modelId}),
       ),
       onOpenModelSettings: () => _openSettings(models: true),
-      onThinking: (effort) => _run(
-        () => c.setReasoningEffort(
+      onThinking: (effort) => _run(() async {
+        if (selectedProviderId.isNotEmpty &&
+            selectedModelId.isNotEmpty &&
+            (c.settings.providerId.isEmpty || c.settings.modelId.isEmpty)) {
+          await c.updateSettings({
+            'providerId': selectedProviderId,
+            'modelId': selectedModelId,
+            'reasoningEfforts': {
+              jsonEncode([selectedProviderId, selectedModelId]): effort,
+            },
+          });
+          return true;
+        }
+        await c.setReasoningEffort(
           effort,
           providerId: c.settings.providerId,
           modelId: c.settings.modelId,
-        ),
-      ),
+        );
+        return true;
+      }),
       onPermission: (mode) =>
           _run(() => c.updateSettings({'permissionMode': mode.name})),
       onSilenceBypass: () async {
@@ -1121,8 +1146,14 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onSteerQueued: (_) async => false,
       onWithdrawQueued: (_) async => false,
       onRestoreQueued: (_) async => false,
-      onResendFrom: (_, _, _) async => false,
-      onRegenerate: () async => false,
+      onResendFrom: (entryId, text, _) => session.resendFrom(entryId, text),
+      onRegenerate: () {
+        final lastUser = mapping?.turns.lastOrNull?.user;
+        return session.regenerate(
+          entryId: lastUser?.entryId,
+          fallbackText: lastUser?.text,
+        );
+      },
       onAnswer: (_, _) {},
       onCancelAsk: (_) {},
       onApprove: (_, _) {},
@@ -1215,7 +1246,6 @@ class _SceneForgeScopedBanner extends StatelessWidget {
       child: Row(
         spacing: 8,
         children: [
-          SceneForgeIcon(size: 16, color: c.accent),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -419,14 +419,28 @@ class _AccountRow extends StatelessWidget {
 
 /// 主题缩略图用的固定配色（画的是“那个主题长什么样”，不随当前主题变）。
 class _Swatch {
-  const _Swatch(this.bg, this.panel, this.line, this.text, this.mute);
+  const _Swatch(
+    this.bg,
+    this.panel,
+    this.line,
+    this.text,
+    this.mute,
+    this.tiles,
+  );
   final Color bg, panel, line, text, mute;
+  final List<List<Color>> tiles;
   static const light = _Swatch(
     Color(0xFFFFFFFF),
     Color(0xFFFAFAFA),
     Color(0xFFE6E6E6),
     Color(0xFF171717),
     Color(0xFFCFCFCF),
+    [
+      [Color(0xFFECEFF4), Color(0xFFE3E7EF)],
+      [Color(0xFFEEECE8), Color(0xFFE5E4DF)],
+      [Color(0xFFECEBF2), Color(0xFFE3E2EC)],
+      [Color(0xFFE9EFF2), Color(0xFFE0E7EC)],
+    ],
   );
   static const dark = _Swatch(
     Color(0xFF111111),
@@ -434,14 +448,14 @@ class _Swatch {
     Color(0xFF2E2E2E),
     Color(0xFFEDEDED),
     Color(0xFF555555),
+    [
+      [Color(0xFF21242B), Color(0xFF191C22)],
+      [Color(0xFF222226), Color(0xFF1A1B1E)],
+      [Color(0xFF211F28), Color(0xFF191820)],
+      [Color(0xFF1E2329), Color(0xFF181B20)],
+    ],
   );
   static const brand = Color(0xFF1F6BFF);
-  static const tiles = [
-    [Color(0xFFF4C3D0), Color(0xFFA7B7F4)],
-    [Color(0xFFBFE3D4), Color(0xFFE9D7A8)],
-    [Color(0xFFCDB8F0), Color(0xFFF2C4A8)],
-    [Color(0xFFA9D3F2), Color(0xFFF3B1C4)],
-  ];
 }
 
 class _ThemeMini extends StatelessWidget {
@@ -527,10 +541,14 @@ class _ThemeMini extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(3),
+                                border: Border.all(
+                                  color: x.line,
+                                  width: 0.75,
+                                ),
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: _Swatch.tiles[i],
+                                  colors: x.tiles[i],
                                 ),
                               ),
                             ),

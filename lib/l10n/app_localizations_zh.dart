@@ -20824,37 +20824,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_agentStoryCardEyebrow => '当前故事';
 
   @override
-  String get textStudio_agentSkillDesc => '世界书构建、可玩模组开局设计、冒险便签与本地故事管理';
+  String get textStudio_agentSkillDesc => '双引擎世界书、共享世界观组、可玩模组开局、动态面板与本地故事维护';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '设计可玩跑团开局';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '成套产出开场白、记忆、便签、快捷选项与世界书';
+  String get textStudio_agentQuickScenarioHint => '先确认引擎，再成套产出剧本、动态面板/便签与世界书';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '帮我设计一套完整可玩的冒险模组开局（先向我确认题材、基调和主角定位，再一并创建场景模板、初始快捷选项与配套世界书词条）。';
+      '帮我设计一套完整可玩的冒险模组开局（先向我确认使用 NovelAI 官方引擎还是第三方模型引擎，以及题材、基调和主角定位，再按引擎配套创建剧本、开局动态面板或冒险便签以及专属/共享世界书）。';
 
   @override
-  String get textStudio_agentQuickLoreTitle => '补全当前故事世界书';
+  String get textStudio_agentQuickLoreTitle => '补全故事设定库词条';
 
   @override
-  String get textStudio_agentQuickLoreHint => '提炼角色、势力、地点与高命中触发词';
+  String get textStudio_agentQuickLoreHint => '提炼角色、势力、地点与高命中触发词（支持专属或共享组）';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先读取当前故事与已有世界书，再为关键角色、势力与核心地点补充 5 条精炼且触发词精准的世界书词条。';
+      '先读取当前故事与「故事设定库」已有词条和共享世界观组，再为关键角色、势力与核心地点补充 5 条精炼且触发词精准的专属世界书词条。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '同步冒险便签与记忆';
+  String get textStudio_agentQuickNotesTitle => '同步面板、记忆与备忘';
 
   @override
-  String get textStudio_agentQuickNotesHint => '根据最新剧情整理记忆摘要、地点、背包与目标';
+  String get textStudio_agentQuickNotesHint => '按当前引擎更新动态面板或冒险便签、记忆与导演备忘';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '读取当前故事最新剧情，整理并同步更新 Memory、当前地点、背包物品、角色状态与当前目标。';
+      '先读取当前故事的引擎类型与最新剧情，整理并同步更新 Memory、作者注/导演备忘，以及动态面板状态卡片（第三方引擎优先通过 board_agent 维护）或冒险便签（官方引擎）。';
 
   @override
   String get textStudio_agentQuickAuditTitle => '体检世界书与设定冲突';
@@ -20864,7 +20864,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '体检当前故事的世界书命中率、过宽噪音词、Token 占比以及 Memory / 作者注与最新剧情的一致性，并给出具体优化建议。';
+      '先读取当前故事的引擎类型与完整状态，体检当前生效世界书的命中率、过宽噪音词、Token 占比，以及 Memory、导演备忘/作者注与动态面板或冒险便签和最新剧情的一致性，并给出具体优化建议。';
 
   @override
   String get textStudio_agentGreetMorning => '上午好，今天构筑什么世界？';
@@ -20877,7 +20877,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_agentGreetHint =>
-      '专注世界书、跑团模组与设定维护；日常续写交由工作区文本模型，不会擅自抢写正文。';
+      '专注双引擎开局、故事设定库与动态面板维护；日常续写交由故事主引擎，不会擅自抢写正文。';
 
   @override
   String get textStudio_presetDefault => '默认';
@@ -41949,37 +41949,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_agentStoryCardEyebrow => '當前故事';
 
   @override
-  String get textStudio_agentSkillDesc => '世界書構建、可玩模組開局設計、冒險便籤與本地故事管理';
+  String get textStudio_agentSkillDesc => '雙引擎世界書、共享世界觀組、可玩模組開局、動態面板與本地故事維護';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '設計可玩跑團開局';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '成套產出開場白、記憶、便籤、快捷選項與世界書';
+  String get textStudio_agentQuickScenarioHint => '先確認引擎，再成套產出劇本、動態面板/便籤與世界書';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '幫我設計一套完整可玩的冒險模組開局（先向我確認題材、基調和主角定位，再一併建立場景範本、初始快捷選項與配套世界書詞條）。';
+      '幫我設計一套完整可玩的冒險模組開局（先向我確認使用 NovelAI 官方引擎還是第三方模型引擎，以及題材、基調和主角定位，再按引擎配套建立劇本、開局動態面板或冒險便籤以及專屬/共享世界書）。';
 
   @override
-  String get textStudio_agentQuickLoreTitle => '補全當前故事世界書';
+  String get textStudio_agentQuickLoreTitle => '補全故事設定庫詞條';
 
   @override
-  String get textStudio_agentQuickLoreHint => '提煉角色、勢力、地點與高命中觸發詞';
+  String get textStudio_agentQuickLoreHint => '提煉角色、勢力、地點與高命中觸發詞（支援專屬或共享組）';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先讀取當前故事與已有世界書，再為關鍵角色、勢力與核心地點補充 5 條精煉且觸發詞精準的世界書詞條。';
+      '先讀取當前故事與「故事設定庫」已有詞條和共享世界觀組，再為關鍵角色、勢力與核心地點補充 5 條精煉且觸發詞精準的專屬世界書詞條。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '同步冒險便籤與記憶';
+  String get textStudio_agentQuickNotesTitle => '同步面板、記憶與備忘';
 
   @override
-  String get textStudio_agentQuickNotesHint => '根據最新劇情整理記憶摘要、地點、背包與目標';
+  String get textStudio_agentQuickNotesHint => '按當前引擎更新動態面板或冒險便籤、記憶與導演備忘';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '讀取當前故事最新劇情，整理並同步更新 Memory、當前地點、背包物品、角色狀態與當前目標。';
+      '先讀取當前故事的引擎類型與最新劇情，整理並同步更新 Memory、作者注/導演備忘，以及動態面板狀態卡片（第三方引擎優先通過 board_agent 維護）或冒險便籤（官方引擎）。';
 
   @override
   String get textStudio_agentQuickAuditTitle => '體檢世界書與設定衝突';
@@ -41989,7 +41989,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '體檢當前故事的世界書命中率、過寬噪音詞、Token 佔比以及 Memory / 作者注與最新劇情的一致性，並給出具體最佳化建議。';
+      '先讀取當前故事的引擎類型與完整狀態，體檢當前生效世界書的命中率、過寬噪音詞、Token 佔比，以及 Memory、導演備忘/作者注與動態面板或冒險便籤和最新劇情的一致性，並給出具體最佳化建議。';
 
   @override
   String get textStudio_agentGreetMorning => '上午好，今天構築什麼世界？';
@@ -42002,7 +42002,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_agentGreetHint =>
-      '專注世界書、跑團模組與設定維護；日常續寫交由工作區文本模型，不會擅自搶寫正文。';
+      '專注雙引擎開局、故事設定庫與動態面板維護；日常續寫交由故事主引擎，不會擅自搶寫正文。';
 
   @override
   String get textStudio_presetDefault => '預設';

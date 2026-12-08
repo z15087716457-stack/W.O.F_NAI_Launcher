@@ -749,4 +749,71 @@ void main() {
     expect(find.text('当前为 AI 选择，坐标不生效，由模型自行安排位置。'), findsOneWidget);
     expect(find.byKey(const Key('agent-position-board-p')), findsNothing);
   });
+
+  testWidgets(
+    'B6·10.1: expanded live thinking auto-follows bottom, detaches on wheel-up, and re-attaches at bottom',
+    (tester) async {
+      String lines(int count) => [
+        for (var i = 1; i <= count; i++)
+          'Step $i: analyzing reasoning chain carefully for layout and logic.',
+      ].join('\n\n');
+
+      AgentViewData liveView(int count, int rev) => _view(
+        [
+          AgentTurn(
+            id: 't-think',
+            user: AgentUserMessage(text: 'Think', at: DateTime(2026, 12, 8)),
+            reply: AgentReply(
+              live: true,
+              blocks: [AgentThinkingBlock(lines(count), live: true)],
+            ),
+          ),
+        ],
+        rev,
+        status: AgentRunStatus.working,
+      );
+
+      await _pump(tester, liveView(30, 1));
+      await tester.tap(find.byKey(const Key('agent-thinking')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+
+      final scrollFinder = find.byKey(const Key('agent-thinking-scroll'));
+      expect(scrollFinder, findsOneWidget);
+      final scroll = tester.widget<SingleChildScrollView>(scrollFinder).controller!;
+      expect(scroll.position.maxScrollExtent, greaterThan(100));
+      expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 1.0));
+
+      // Streaming more thinking text continues sticking to the bottom
+      await _pump(tester, liveView(45, 2));
+      await tester.pump();
+      final maxAfterGrow = scroll.position.maxScrollExtent;
+      expect(scroll.offset, closeTo(maxAfterGrow, 1.0));
+
+      // Scrolling up via mouse wheel detaches auto-follow
+      final center = tester.getCenter(scrollFinder);
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: center,
+          scrollDelta: const Offset(0, -180),
+        ),
+      );
+      await tester.pump();
+      final offsetAfterWheelUp = scroll.offset;
+      expect(offsetAfterWheelUp, lessThan(maxAfterGrow - 50));
+
+      // More thinking arrives -> stays detached at user's reading position
+      await _pump(tester, liveView(60, 3));
+      await tester.pump();
+      expect(scroll.offset, closeTo(offsetAfterWheelUp, 1.0));
+
+      // Scrolling back to bottom re-attaches auto-follow
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pump();
+      await _pump(tester, liveView(75, 4));
+      await tester.pump();
+      expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 1.0));
+    },
+  );
 }

@@ -411,6 +411,120 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         : executeSend();
   }
 
+  /// 9.5: 在指定历史用户消息节点重新发送（支持切模型后重启宿主并无损分叉原失败分支）。
+  Future<bool> resendFrom(String entryId, String text) async {
+    final rt = _runtime;
+    final tgt = _target;
+    final cleaned = text.trim();
+    if (rt == null || tgt == null || rt.running || rt.starting || cleaned.isEmpty) {
+      return false;
+    }
+    if (_providerId.isEmpty || _modelId.isEmpty) {
+      rt.error = 'Missing third-party model for Board & Scene Craft subagent.';
+      _notifyNow();
+      return false;
+    }
+
+    rt.error = null;
+    rt.running = true;
+    rt.uiRevision++;
+    _notifyNow();
+
+    Future<bool> executeResend() async {
+      try {
+        final client = await _ensureClient(rt);
+        if (_disposed || !identical(_runtime, rt)) return false;
+
+        if (entryId.trim().isNotEmpty) {
+          final nav = await client.navigate(entryId.trim());
+          if (_disposed || !identical(_runtime, rt)) return false;
+          _applyState(rt, nav);
+          if (nav['cancelled'] == true) return false;
+        }
+
+        final payload = (tgt.cardId != null &&
+                tgt.cardId!.isNotEmpty &&
+                !cleaned.startsWith('[Focused Card:'))
+            ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$cleaned'
+            : cleaned;
+        final response = await client.prompt(payload, steer: false);
+        if (_disposed || !identical(_runtime, rt)) return false;
+
+        _applyState(rt, response);
+        _persistSessionFileIfNeeded(tgt, response['sessionFile'] as String?);
+        final assistantErr = response['lastAssistantError'];
+        if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+          final msg = (assistantErr['errorMessage'] as String).trim();
+          if (msg.isNotEmpty) rt.error = msg;
+        }
+        return true;
+      } catch (e) {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.error = e.toString();
+        }
+        return false;
+      } finally {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.running = false;
+          rt.starting = false;
+          rt.uiRevision++;
+          _notifyNow();
+        }
+      }
+    }
+
+    final exclusive = _runExclusive;
+    return exclusive != null
+        ? exclusive(tgt.storyId, executeResend)
+        : executeResend();
+  }
+
+  /// 9.5: 重试最近一条用户消息（常见于上一轮因余额不足/网络超时失败，切完模型后点击「重试」）。
+  Future<bool> regenerate({String? entryId, String? fallbackText}) async {
+    final rt = _runtime;
+    if (rt == null || rt.running || rt.starting) return false;
+
+    String? targetEntryId = entryId?.trim();
+    String targetText = (fallbackText ?? '').trim();
+
+    if (targetEntryId != null && targetEntryId.isNotEmpty && targetText.isEmpty) {
+      final msg = rt.userMessageForEntry(targetEntryId);
+      if (msg != null) {
+        targetText = _extractUserMessageText(msg).trim();
+      }
+    }
+
+    if (targetText.isEmpty || targetEntryId == null || targetEntryId.isEmpty) {
+      final lastUser = rt.displayMessages
+          .where((m) => m['role'] == 'user')
+          .lastOrNull;
+      if (lastUser != null) {
+        if (targetText.isEmpty) {
+          targetText = _extractUserMessageText(lastUser).trim();
+        }
+        if (targetEntryId == null || targetEntryId.isEmpty) {
+          targetEntryId = rt.userEntryIdsByTimestamp[lastUser['timestamp']];
+        }
+      }
+    }
+
+    if (targetText.isEmpty) return false;
+    return resendFrom(targetEntryId ?? '', targetText);
+  }
+
+  static String _extractUserMessageText(Map<String, dynamic> message) {
+    final content = message['content'];
+    if (content is String) return content;
+    if (content is List) {
+      return content
+          .whereType<Map>()
+          .where((part) => part['type'] == 'text' && part['text'] is String)
+          .map((part) => part['text'] as String)
+          .join('\n');
+    }
+    return '';
+  }
+
   Future<bool> stop() async {
     final client = _runtime?.client;
     if (client == null || client.isClosed) return false;
@@ -588,6 +702,13 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     if (rawEntries is List) {
       rt.entries = [
         for (final item in rawEntries)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    }
+    final rawUserEntries = state['userMessages'];
+    if (rawUserEntries is List) {
+      rt.userEntries = [
+        for (final item in rawUserEntries)
           if (item is Map) Map<String, dynamic>.from(item),
       ];
     }

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { textTools, textDomainTools } from '../lib/text-tools.mjs';
 import { builtinTextSkillsDirectory, resolveStudioSkills } from '../lib/skills.mjs';
 import { validateStudioMcp } from '../lib/mcp.mjs';
+import { createNaiPermissions } from '../lib/extensions/permissions.mjs';
 
-test('textTools exposes only Text Studio tools and never image tools', () => {
+test('textTools exposes only Text Studio tools (including B5 lorebook_group_manage & board_agent) and never image tools', () => {
   const extra = [
     ...textDomainTools.map(t => t.name),
     'ask_user',
@@ -18,16 +19,91 @@ test('textTools exposes only Text Studio tools and never image tools', () => {
   assert.deepEqual(names, [
     'text_context',
     'lorebook_manage',
+    'lorebook_group_manage',
     'scenario_manage',
     'story_setup_update',
     'story_blocks_manage',
     'preset_manage',
+    'board_agent',
     'story_board',
     'ask_user',
   ]);
   for (const forbidden of ['studio_context', 'prompt_update', 'image_read', 'gallery_query']) {
     assert.equal(names.includes(forbidden), false, `unexpected image tool ${forbidden}`);
   }
+});
+
+test('B5 text-tools schemas expose dual-engine params, shared lore groups, board_agent, and drop obsolete preset fields', () => {
+  const byName = Object.fromEntries(textDomainTools.map(t => [t.name, t.parameters]));
+  const enumValues = prop => prop?.enum ?? prop?.anyOf?.map(x => x.const) ?? [];
+
+  // scenario_manage & story_blocks_manage expose engine/model_id/provider_id
+  assert.ok(byName.scenario_manage.properties.engine);
+  assert.ok(byName.scenario_manage.properties.model_id);
+  assert.ok(byName.scenario_manage.properties.provider_id);
+  assert.ok(byName.story_blocks_manage.properties.engine);
+  assert.ok(byName.story_blocks_manage.properties.model_id);
+  assert.ok(byName.story_blocks_manage.properties.provider_id);
+  const blockActions = enumValues(byName.story_blocks_manage.properties.action);
+  assert.ok(blockActions.includes('delete_story'));
+  const blockSources = enumValues(byName.story_blocks_manage.properties.source);
+  assert.ok(blockSources.includes('oocUser'));
+  assert.ok(blockSources.includes('oocAi'));
+
+  // lorebook_manage exposes group_id, scope, ids & batch_move
+  assert.ok(byName.lorebook_manage.properties.group_id);
+  assert.ok(byName.lorebook_manage.properties.scope);
+  assert.ok(byName.lorebook_manage.properties.ids);
+  const loreActions = enumValues(byName.lorebook_manage.properties.action);
+  assert.ok(loreActions.includes('batch_move'));
+
+  // lorebook_group_manage exposes CRUD + attach_story / detach_story
+  const groupActions = enumValues(byName.lorebook_group_manage.properties.action);
+  for (const act of ['list', 'create', 'update', 'delete', 'attach_story', 'detach_story']) {
+    assert.ok(groupActions.includes(act), `missing lorebook_group_manage action ${act}`);
+  }
+
+  // preset_manage removes obsolete NAI fields, raises max_tokens to 6144, completes reasoning_effort
+  assert.equal(byName.preset_manage.properties.repetition_penalty, undefined);
+  assert.equal(byName.preset_manage.properties.builtin_prompt_mode, undefined);
+  assert.equal(byName.preset_manage.properties.post_history_instruction, undefined);
+  assert.equal(byName.preset_manage.properties.max_tokens.maximum, 6144);
+  const efforts = enumValues(byName.preset_manage.properties.reasoning_effort);
+  for (const level of ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
+    assert.ok(efforts.includes(level), `missing reasoning_effort ${level}`);
+  }
+
+  // board_agent requires message and allows story_id
+  assert.ok(byName.board_agent.properties.message);
+  assert.ok(byName.board_agent.properties.story_id);
+});
+
+test('permissions classify B5 text tools cleanly under readonly and auto modes', async () => {
+  const perms = createNaiPermissions({ cwd: process.cwd(), mode: 'readonly' });
+  let handler;
+  perms.extension.factory({
+    on(event, fn) {
+      if (event === 'tool_call') handler = fn;
+    },
+  });
+  const ctx = { hasUI: false };
+
+  // Read-only actions allowed in readonly mode
+  assert.equal(await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'list' } }, ctx), undefined);
+  assert.equal(await handler({ toolName: 'mcp__nai_text__story_board', input: { action: 'get', id: 'c1' } }, ctx), undefined);
+
+  // Edits blocked in readonly mode
+  const blockBoardAgent = await handler({ toolName: 'mcp__nai_text__board_agent', input: { message: 'update map' } }, ctx);
+  assert.equal(blockBoardAgent?.block, true);
+  const blockGroupCreate = await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'create', name: 'G' } }, ctx);
+  assert.equal(blockGroupCreate?.block, true);
+
+  // Auto mode allows routine edits (board_agent / attach_story) but still requires approval for destructive delete_story
+  perms.setMode('auto');
+  assert.equal(await handler({ toolName: 'mcp__nai_text__board_agent', input: { message: 'update map' } }, ctx), undefined);
+  assert.equal(await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'attach_story', id: 'g1' } }, ctx), undefined);
+  const blockDeleteStory = await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'delete_story', story_id: 's1' } }, ctx);
+  assert.equal(blockDeleteStory?.block, true);
 });
 
 test('builtinTextSkillsDirectory resolves nai-text-studio without image skills', () => {

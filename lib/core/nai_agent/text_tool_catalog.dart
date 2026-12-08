@@ -1,10 +1,12 @@
 /// Text Studio Agent 专用工具清单（与生图 Agent 工具完全隔离）。
 const naiTextAgentDomainToolNames = [
   'lorebook_manage',
+  'lorebook_group_manage',
   'scenario_manage',
   'story_setup_update',
   'story_blocks_manage',
   'preset_manage',
+  'board_agent',
   'story_board',
 ];
 

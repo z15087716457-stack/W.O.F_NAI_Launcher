@@ -1613,16 +1613,15 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     }
   }
 
-  Future<void> send({
+  Future<bool> send({
     bool steer = false,
     Future<bool> Function(String)? onSlashAction,
   }) async {
     final input = selected?.composer.text ?? '';
     if (isBuiltinSlashCommand(input)) {
-      await sendSlashCommand(input, onAction: onSlashAction);
-      return;
+      return await sendSlashCommand(input, onAction: onSlashAction) ?? false;
     }
-    await _send(steer: steer);
+    return _send(steer: steer);
   }
 
   Future<bool?> sendSlashCommand(

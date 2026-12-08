@@ -2095,7 +2095,17 @@ class _AgentThinkingState extends State<AgentThinking>
     with SingleTickerProviderStateMixin {
   var _open = false;
   var _still = true;
+  var _followBottom = true;
+  var _programmaticScroll = false;
+  var _followScheduled = false;
+  final _scroll = ScrollController();
   late final _progress = AgentStreamProgress(this, widget.block.text);
+
+  @override
+  void initState() {
+    super.initState();
+    _progress.addListener(_onProgressTick);
+  }
 
   @override
   void didChangeDependencies() {
@@ -2112,13 +2122,66 @@ class _AgentThinkingState extends State<AgentThinking>
         widget.block.text,
         animate: widget.block.live && !_still && _open,
       );
+      if (_open && widget.block.live && _followBottom) {
+        _scheduleFollowBottom();
+      }
     }
     if (!widget.block.live) _progress.finish();
   }
 
+  void _onProgressTick() {
+    if (_open && widget.block.live && _followBottom) {
+      _scheduleFollowBottom();
+    }
+  }
+
+  void _scheduleFollowBottom() {
+    if (_followScheduled) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (!mounted || !_open || !widget.block.live || !_followBottom) return;
+      if (!_scroll.hasClients) return;
+      final max = _scroll.position.maxScrollExtent;
+      if ((max - _scroll.offset).abs() <= 0.5) return;
+      _programmaticScroll = true;
+      try {
+        _scroll.jumpTo(max);
+      } finally {
+        _programmaticScroll = false;
+      }
+    });
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (_programmaticScroll) return false;
+    if (notification is ScrollMetricsNotification) {
+      if (_open &&
+          widget.block.live &&
+          _followBottom &&
+          notification.metrics.extentAfter > 0.5) {
+        _scheduleFollowBottom();
+      }
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta;
+      if (delta != null && delta < 0) {
+        _followBottom = false;
+      } else if (notification.metrics.extentAfter <= 20.0) {
+        _followBottom = true;
+      } else if (notification.dragDetails != null) {
+        _followBottom = false;
+      }
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    _progress.removeListener(_onProgressTick);
     _progress.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -2150,10 +2213,18 @@ class _AgentThinkingState extends State<AgentThinking>
             open: _open,
             onTap: b.text.isEmpty
                 ? null
-                : () => setState(() {
-                    _progress.finish();
-                    _open = !_open;
-                  }),
+                : () {
+                    setState(() {
+                      _progress.finish();
+                      _open = !_open;
+                      if (_open) {
+                        _followBottom = b.live;
+                      }
+                    });
+                    if (_open && b.live) {
+                      _scheduleFollowBottom();
+                    }
+                  },
           ),
         ),
         if (_open)
@@ -2166,15 +2237,25 @@ class _AgentThinkingState extends State<AgentThinking>
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: c.border, width: 1)),
               ),
-              child: SingleChildScrollView(
-                child: Listener(
-                  onPointerDown: (_) => _progress.finish(),
-                  child: RepaintBoundary(
-                    child: AgentStreamReveal(
-                      progress: _progress,
-                      child: Text(
-                        b.text,
-                        style: UiText.sans(11.5, color: c.muted, height: 1.65),
+              child: Listener(
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent && event.scrollDelta.dy < 0) {
+                    _followBottom = false;
+                  }
+                },
+                onPointerDown: (_) => _progress.finish(),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScrollNotification,
+                  child: SingleChildScrollView(
+                    key: const Key('agent-thinking-scroll'),
+                    controller: _scroll,
+                    child: RepaintBoundary(
+                      child: AgentStreamReveal(
+                        progress: _progress,
+                        child: Text(
+                          b.text,
+                          style: UiText.sans(11.5, color: c.muted, height: 1.65),
+                        ),
                       ),
                     ),
                   ),

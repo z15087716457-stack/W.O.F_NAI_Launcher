@@ -2019,4 +2019,151 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(1440 - 138));
     },
   );
+
+  testWidgets(
+    'B6·10.2 & 10.4: board notes drawer toggles cleanly with content, and Story Codex shows framework icons right of title without provider logos',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const dsModel = TextModelOption(
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        displayName: 'DeepSeek R1',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        logoAsset: 'deepseek-color',
+        isOfficialNai: false,
+      );
+      final tpStory = TextStory(
+        id: 'st_b6',
+        title: '硝基特快 · 副驾空缺',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        memory: '卡带市：十二张关卡，永不熄火。',
+        authorsNote: '保持公路赛博张力。',
+        blocks: [
+          TextStoryBlock(
+            id: 'b_open',
+            source: TextBlockSource.prompt,
+            branches: const ['凌晨两点，雨刮器发出刺耳摩擦。'],
+            createdAt: DateTime(2026),
+          ),
+        ],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+      final sharedGroup = TextLorebookGroup(
+        id: 'grp_b6',
+        name: '卡带市通史',
+        description: '双引擎共享世界观',
+        createdAt: DateTime(2026),
+      );
+
+      // 1. B6·10.2: Board tab notes drawer starts collapsed even when memory/authorsNote are populated, and toggles open/closed
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: [tpStory],
+                activeStory: tpStory,
+                lorebooks: const [],
+                lorebookGroups: [sharedGroup],
+                availableModels: const [dsModel],
+                activeModel: dsModel,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const Key('text-studio-board-notes-toggle'));
+      expect(toggle, findsOneWidget);
+      // Collapsed by default even though memory & authorsNote are non-empty
+      expect(find.text('故事背景备忘'), findsNothing);
+
+      // Tap -> expands
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('故事背景备忘'), findsOneWidget);
+      expect(find.text('常驻导演提示'), findsOneWidget);
+
+      // Tap again -> collapses cleanly (previously stuck open by `|| hasManualNotes`)
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('故事背景备忘'), findsNothing);
+
+      // 2. B6·10.4: Story Codex has NO provider logo in sidebar, and shows official Pi/NAI framework icons right of title
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.lorebook,
+                stories: [tpStory],
+                activeStory: tpStory,
+                lorebooks: const [],
+                lorebookGroups: [sharedGroup],
+                availableModels: const [dsModel],
+                activeModel: dsModel,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Sidebar story row has zero TextStoryEngineBadge / provider SVG
+      final sidebarRow = find.byKey(const Key('codex-group-story-st_b6'));
+      expect(
+        find.descendant(
+          of: sidebarRow,
+          matching: find.byType(TextStoryEngineBadge),
+        ),
+        findsNothing,
+      );
+
+      // Header right of title shows official Pi framework badge (forcePiIcon: true -> pi-icon.svg)
+      final piHeaderBadge = find.byKey(const Key('codex-header-engine-thirdParty'));
+      expect(piHeaderBadge, findsOneWidget);
+      final piSvg = tester.widget<SvgPicture>(
+        find.descendant(of: piHeaderBadge, matching: find.byType(SvgPicture)),
+      );
+      expect(
+        (piSvg.bytesLoader as SvgAssetLoader).assetName,
+        'assets/icons/pi-icon.svg',
+      );
+      expect(find.byKey(const Key('codex-header-engine-officialNai')), findsNothing);
+
+      // Switching to Shared Worldbook Group shows BOTH NAI + Pi framework icons
+      await tester.tap(find.byKey(const Key('codex-group-shared-grp_b6')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-header-engine-officialNai')), findsOneWidget);
+      expect(find.byKey(const Key('codex-header-engine-thirdParty')), findsOneWidget);
+    },
+  );
 }

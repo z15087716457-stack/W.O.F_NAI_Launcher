@@ -73,10 +73,20 @@ final textAgentWindowControllerProvider =
 final textAgentToolsProvider = Provider<NaiTextAgentTools>((ref) {
   var alive = true;
   ref.onDispose(() => alive = false);
+  final forgeSvc = ref.read(textSceneForgeServiceProvider);
   return NaiTextAgentTools(
     readController: () => ref.read(textStudioControllerProvider.notifier),
     readState: () => ref.read(textStudioControllerProvider),
-    forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
+    forgeScene: forgeSvc.forgeScene,
+    delegateBoard: ({
+      required storyId,
+      required message,
+      required cancellation,
+    }) => forgeSvc.delegateBoardMessage(
+      storyId: storyId,
+      message: message,
+      cancellation: cancellation,
+    ),
     isAlive: () => alive,
   );
 });
@@ -126,7 +136,9 @@ final textAgentClientFactoryProvider = Provider<AgentClientFactory>(
       sessionFile: resume,
       sessionName: chat.title,
       maxRequestsPerRun: settings.maxRequestsPerRun,
-      reasoningEffort: settings.reasoningEffort,
+      reasoningEffort:
+          settings.reasoningEffortFor(providerId, modelId) ??
+          settings.reasoningEffort,
       permissionMode: settings.permissionMode,
       cacheWarming: settings.cacheWarming,
       nextSuggestion: settings.nextSuggestion,

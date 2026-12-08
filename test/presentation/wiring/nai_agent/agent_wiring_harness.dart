@@ -160,11 +160,12 @@ class AgentTestController extends NaiAgentWorkspaceController {
   final resends = <(String, String, List<int>)>[];
   bool canResend = true;
   @override
-  Future<void> send({
+  Future<bool> send({
     bool steer = false,
     Future<bool> Function(String)? onSlashAction,
   }) async {
     calls.add(steer ? 'steer' : 'send');
+    return true;
   }
 
   @override

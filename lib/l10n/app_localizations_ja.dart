@@ -21059,37 +21059,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_agentStoryCardEyebrow => '現在の物語';
 
   @override
-  String get textStudio_agentSkillDesc => '世界観設定・ロアブック作成・プレイ可能シナリオ設計・物語状態管理';
+  String get textStudio_agentSkillDesc =>
+      'デュアルエンジン世界観構築、共有ロアブック、シナリオ設計、動的ボード管理';
 
   @override
   String get textStudio_agentQuickScenarioTitle => 'プレイ可能シナリオ設計';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '導入・記憶・ノート・選択肢・ロアブックを一式作成';
+  String get textStudio_agentQuickScenarioHint =>
+      'エンジンを確認し、シナリオ・動的ボード/ノート・ロアブックを一式作成';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      'プレイ可能なアドベンチャーシナリオを一式設計してください（まずテーマ・雰囲気・主人公を簡単に確認してから、シナリオと関連ロアブックを作成してください）。';
+      'プレイ可能なアドベンチャーシナリオを一式設計してください（まず NovelAI 公式エンジンかサードパーティ Pi エンジンか、およびテーマ・雰囲気・主人公を確認し、エンジンに合わせてシナリオ・初期動的ボードまたは冒険ノート・関連ロアブックを作成してください）。';
 
   @override
-  String get textStudio_agentQuickLoreTitle => 'ロアブック詞条を拡充';
+  String get textStudio_agentQuickLoreTitle => '設定庫ロアブックを拡充';
 
   @override
-  String get textStudio_agentQuickLoreHint => '登場人物・勢力・場所と的確なトリガー語を抽出';
+  String get textStudio_agentQuickLoreHint =>
+      '人物・勢力・場所と的確なトリガー語を物語専用/共有グループに整理';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '現在の物語と既存ロアブックを読み取り、主要な人物・勢力・場所について的確なトリガー語付きのロアブックを5件追加してください。';
+      '現在の物語と設定庫の既存ロアブック・共有グループを読み取り、主要な人物・勢力・場所について的確なトリガー語付きの物語専用ロアブックを5件追加してください。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '記憶と冒険ノートを同期';
+  String get textStudio_agentQuickNotesTitle => 'ボード・記憶・メモを同期';
 
   @override
-  String get textStudio_agentQuickNotesHint => '最新展開から記憶・現在地・所持品・目標を更新';
+  String get textStudio_agentQuickNotesHint =>
+      'エンジンに合わせて動的ボードまたは冒険ノート・記憶・演出メモを更新';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '現在の物語の最新ブロックを読み取り、Memory・現在地・所持品・状態・目標を最新状況に合わせて更新してください。';
+      '現在の物語のエンジン種別と最新ブロックを読み取り、Memory・著者注/演出メモに加え、動的ボード（サードパーティ時は board_agent 優先）または冒険ノート（公式エンジン時）を最新状況に合わせて同期してください。';
 
   @override
   String get textStudio_agentQuickAuditTitle => 'ロアブックと設定を診断';
@@ -21099,7 +21103,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '現在の物語のロアブック命中率、広すぎるトリガー語、トークン消費、および Memory・著者注・本文間の整合性を診断して改善案を提案してください。';
+      '現在の物語のエンジン種別と状態を読み取り、有効なロアブックの命中率、広すぎるトリガー語、トークン消費、Memory・演出メモ/著者注・動的ボードまたは冒険ノートと本文間の整合性を診断して改善案を提案してください。';
 
   @override
   String get textStudio_agentGreetMorning => 'おはようございます。今日はどんな世界を作りましょうか？';
@@ -21112,7 +21116,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_agentGreetHint =>
-      'ロアブック・シナリオ設計・設定管理を担当します。本文の執筆はテキストモデルに任せます。';
+      'デュアルエンジン設計・設定庫・動的ボード管理を担当し、本文執筆は物語エンジンに任せます。';
 
   @override
   String get textStudio_presetDefault => 'デフォルト';

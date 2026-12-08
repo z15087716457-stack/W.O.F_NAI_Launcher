@@ -15,13 +15,14 @@ const readActions = {
   image_tool: new Set(['list', 'status', 'cancel', 'prepare']),
   image_generate: new Set(['prepare', 'status', 'cancel']),
   explore_manage: new Set(['list', 'read', 'status', 'prepare', 'pause', 'cancel']),
-  story_board: new Set(['list']),
+  story_board: new Set(['list', 'get']),
   lorebook_manage: new Set(['list', 'get', 'read', 'analyze']),
+  lorebook_group_manage: new Set(['list']),
   scenario_manage: new Set(['list', 'read']),
   story_blocks_manage: new Set(['read_blocks']),
   preset_manage: new Set(['list']),
 };
-const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'story_board', 'lorebook_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage']);
+const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 
 export async function canonical(path) {

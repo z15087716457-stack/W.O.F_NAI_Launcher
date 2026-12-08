@@ -330,15 +330,6 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           for (final s in widget.data.stories)
                             _MoveOptionRow(
                               label: s.title,
-                              leading: TextStoryEngineBadge(
-                                engine: s.engine,
-                                modelOption: resolveModelOptionForStory(
-                                  s,
-                                  widget.data.availableModels,
-                                ),
-                                modelId: s.modelId,
-                                size: 14,
-                              ),
                               onTap: () => Navigator.pop(ctx, (
                                 storyId: s.id,
                                 groupId: null,
@@ -537,15 +528,6 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                             _CodexBucketKind.story,
                             s.id,
                           ).length,
-                          leading: TextStoryEngineBadge(
-                            engine: s.engine,
-                            modelOption: resolveModelOptionForStory(
-                              s,
-                              widget.data.availableModels,
-                            ),
-                            modelId: s.modelId,
-                            size: 14,
-                          ),
                           onTap: () => setState(() {
                             _bucketKind = _CodexBucketKind.story;
                             _selectedId = s.id;
@@ -661,34 +643,49 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.center,
                                     children: [
-                                      if (selectedStory != null) ...[
-                                        TextStoryEngineBadge(
-                                          engine: selectedStory.engine,
-                                          modelOption:
-                                              resolveModelOptionForStory(
-                                                selectedStory,
-                                                widget.data.availableModels,
-                                              ),
-                                          modelId: selectedStory.modelId,
-                                          size: 20,
-                                        ),
-                                        const SizedBox(width: 10),
-                                      ],
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           spacing: 3,
                                           children: [
-                                            Text(
-                                              activeTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: UiText.sans(
-                                                18,
-                                                weight: FontWeight.w700,
-                                                color: c.ink,
-                                              ).copyWith(letterSpacing: -0.3),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              spacing: 8,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    activeTitle,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: UiText.sans(
+                                                      18,
+                                                      weight: FontWeight.w700,
+                                                      color: c.ink,
+                                                    ).copyWith(
+                                                      letterSpacing: -0.3,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (selectedStory != null)
+                                                  _CodexFrameworkBadges(
+                                                    engines: [
+                                                      selectedStory.engine,
+                                                    ],
+                                                  )
+                                                else if (selectedGroup != null)
+                                                  const _CodexFrameworkBadges(
+                                                    engines: [
+                                                      TextStoryEngine
+                                                          .officialNai,
+                                                      TextStoryEngine
+                                                          .thirdParty,
+                                                    ],
+                                                  ),
+                                              ],
                                             ),
                                             Text(
                                               selectedGroup != null &&
@@ -1246,7 +1243,7 @@ class _CodexSidebarItem extends StatefulWidget {
     required this.selected,
     required this.title,
     required this.count,
-    required this.leading,
+    this.leading,
     required this.onTap,
     this.onDelete,
   });
@@ -1254,7 +1251,7 @@ class _CodexSidebarItem extends StatefulWidget {
   final bool selected;
   final String title;
   final int count;
-  final Widget leading;
+  final Widget? leading;
   final VoidCallback onTap;
   final VoidCallback? onDelete;
 
@@ -1289,7 +1286,7 @@ class _CodexSidebarItemState extends State<_CodexSidebarItem> {
           child: Row(
             spacing: 8,
             children: [
-              widget.leading,
+              if (widget.leading != null) widget.leading!,
               Expanded(
                 child: Text(
                   widget.title,
@@ -1324,12 +1321,12 @@ class _CodexSidebarItemState extends State<_CodexSidebarItem> {
 class _MoveOptionRow extends StatefulWidget {
   const _MoveOptionRow({
     required this.label,
-    required this.leading,
+    this.leading,
     required this.onTap,
   });
 
   final String label;
-  final Widget leading;
+  final Widget? leading;
   final VoidCallback onTap;
 
   @override
@@ -1357,7 +1354,7 @@ class _MoveOptionRowState extends State<_MoveOptionRow> {
           child: Row(
             spacing: 8,
             children: [
-              widget.leading,
+              if (widget.leading != null) widget.leading!,
               Expanded(
                 child: Text(
                   widget.label,
@@ -1370,6 +1367,46 @@ class _MoveOptionRowState extends State<_MoveOptionRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CodexFrameworkBadges extends StatelessWidget {
+  const _CodexFrameworkBadges({required this.engines});
+
+  final List<TextStoryEngine> engines;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        for (final engine in engines)
+          Tooltip(
+            message: engine == TextStoryEngine.officialNai
+                ? l.textStudio_engineOfficial
+                : l.textStudio_engineThirdParty,
+            child: Container(
+              key: Key('codex-header-engine-${engine.name}'),
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.raised,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: c.border),
+              ),
+              child: TextStoryEngineBadge(
+                engine: engine,
+                forcePiIcon: true,
+                size: 13.5,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -21134,37 +21134,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentSkillDesc =>
-      '세계관 구축, 로어북 작성, 플레이 가능한 시나리오 설계 및 스토리 상태 관리';
+      '듀얼 엔진 세계관 구축, 공유 로어북 그룹, 플레이 시나리오 및 동적 보드 관리';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '플레이 시나리오 설계';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '오프닝·메모리·노트·선택지·로어북을 한 번에 구성';
+  String get textStudio_agentQuickScenarioHint =>
+      '엔진을 먼저 확인하고 시나리오·동적 보드/노트·로어북을 구성';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '플레이 가능한 어드벤처 시나리오 세트를 설계해 주세요 (먼저 테마·분위기·주인공을 간단히 확인한 뒤, 시나리오 템플릿과 로어북을 함께 만들어 주세요).';
+      '플레이 가능한 어드벤처 시나리오 세트를 설계해 주세요 (먼저 NovelAI 공식 엔진과 서드파티 Pi 엔진 중 선택 여부와 테마·분위기·주인공을 확인한 뒤, 엔진에 맞춰 시나리오, 초기 동적 보드 또는 모험 노트, 관련 로어북을 만들어 주세요).';
 
   @override
-  String get textStudio_agentQuickLoreTitle => '로어북 항목 확충';
+  String get textStudio_agentQuickLoreTitle => '스토리 설정집 로어북 확충';
 
   @override
-  String get textStudio_agentQuickLoreHint => '등장인물·세력·장소와 정확한 트리거 키워드 추출';
+  String get textStudio_agentQuickLoreHint =>
+      '인물·세력·장소와 정확한 트리거 키워드를 전용/공유 그룹에 정리';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '현재 스토리와 기존 로어북을 읽은 뒤, 핵심 인물·세력·장소에 대한 간결하고 트리거 키워드가 정확한 로어북 5개를 추가해 주세요.';
+      '현재 스토리와 설정집의 기존 로어북 및 공유 세계관 그룹을 읽은 뒤, 핵심 인물·세력·장소에 대한 간결하고 트리거 키워드가 정확한 스토리 전용 로어북 5개를 추가해 주세요.';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '메모리·모험 노트 동기화';
+  String get textStudio_agentQuickNotesTitle => '보드·메모리·메모 동기화';
 
   @override
-  String get textStudio_agentQuickNotesHint => '최신 전개에 맞춰 메모리·위치·소지품·목표를 정리';
+  String get textStudio_agentQuickNotesHint =>
+      '현재 엔진에 맞춰 동적 보드 또는 모험 노트·메모리·연출 메모 정리';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '현재 스토리의 최신 블록을 읽고 Memory, 현재 위치, 소지품, 상태, 목표를 최신 전개에 맞게 동기화해 주세요.';
+      '현재 스토리의 엔진 종류와 최신 블록을 읽고 Memory, 작가/연출 메모와 함께 동적 보드(서드파티 엔진은 board_agent 우선) 또는 모험 노트(공식 엔진)를 최신 전개에 맞게 동기화해 주세요.';
 
   @override
   String get textStudio_agentQuickAuditTitle => '로어북·설정 진단';
@@ -21174,7 +21177,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '현재 스토리의 로어북 적중률, 너무 넓은 트리거 키, 토큰 비중, Memory·작가 노트·본문 간 일관성을 점검하고 개선안을 제안해 주세요.';
+      '현재 스토리의 엔진 종류와 전체 상태를 읽고, 활성 로어북 적중률, 너무 넓은 트리거 키, 토큰 비중, Memory·연출/작가 메모·동적 보드 또는 모험 노트와 본문 간 일관성을 점검하고 개선안을 제안해 주세요.';
 
   @override
   String get textStudio_agentGreetMorning => '좋은 아침입니다. 오늘은 어떤 세계를 만들어 볼까요?';
@@ -21187,7 +21190,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentGreetHint =>
-      '로어북·시나리오 설계·설정 관리를 담당하며, 본문 집필은 텍스트 모델에 맡깁니다.';
+      '듀얼 엔진 시나리오·스토리 설정집·동적 보드 관리를 담당하며, 본문 집필은 스토리 엔진에 맡깁니다.';
 
   @override
   String get textStudio_presetDefault => '기본값';

@@ -21,10 +21,10 @@ void main() {
   test('storyGmDefaultSystemPromptFor uses pure narrative GM guidance without image prompt jargon', () {
     final zh = storyGmDefaultSystemPromptFor(AppLanguage.simplifiedChinese);
     final en = storyGmDefaultSystemPromptFor(AppLanguage.english);
-    expect(zh, contains('story_board'));
+    expect(zh, contains('board_agent'));
     expect(zh, contains('lorebook_manage'));
     expect(zh, isNot(contains('nai-prompt')));
-    expect(en, contains('story_board'));
+    expect(en, contains('board_agent'));
     expect(en, contains('lorebook_manage'));
     expect(en, isNot(contains('nai-prompt')));
   });

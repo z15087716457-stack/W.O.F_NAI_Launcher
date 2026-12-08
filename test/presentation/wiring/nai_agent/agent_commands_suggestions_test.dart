@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/nai_agent/pi_host_client.dart';
+import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_skills_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
@@ -282,6 +284,59 @@ void main() {
         view.AgentCacheWarmingData.fromJson(const {}).expectedSavings,
         isNull,
       );
+    },
+  );
+
+  testWidgets(
+    'B5·9.1: clicking queue-send clears active IME composing and sends, while Enter preserves IME composing',
+    (tester) async {
+      await tester.runAsync(() async {
+        await c.updateSettings({'panelExpanded': true});
+      });
+      await h.pump(tester, width: 380);
+      c.selected!.running = true;
+      c.notifyListeners();
+      await tester.pump();
+
+      final inputFinder = find.byKey(const Key('agent-input'));
+      await tester.tap(inputFinder);
+      await tester.pump();
+
+      final controller = tester.widget<TextField>(inputFinder).controller!;
+      // Simulate real Windows Chinese IME active composing text via platform TextInput channel
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '不过你搞错了，改成第三方模型引擎',
+          selection: TextSelection.collapsed(offset: 16),
+          composing: TextRange(start: 10, end: 16),
+        ),
+      );
+      await tester.pump();
+      expect(h.panel(tester).data.composer.canSend, isTrue);
+
+      // Keyboard Enter must NOT send while IME composing is active
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(c.calls, isEmpty);
+
+      // Mouse tap on Queue Send button (Key('agent-send')) clears composing and sends!
+      await tester.tap(find.byKey(const Key('agent-send')));
+      await tester.pump();
+      expect(controller.value.composing, TextRange.empty);
+      expect(c.calls, ['send']);
+      expect(c.selected!.composer.text, '不过你搞错了，改成第三方模型引擎');
+
+      // AgentSettings.reasoningEffortFor reads target model key cleanly
+      const settings = AgentSettings(
+        reasoningEfforts: {
+          '["prov_opencode","deepseek-v4.1"]': 'max',
+        },
+      );
+      expect(
+        settings.reasoningEffortFor('prov_opencode', 'deepseek-v4.1'),
+        'max',
+      );
+      expect(settings.reasoningEffort, isNull);
     },
   );
 }

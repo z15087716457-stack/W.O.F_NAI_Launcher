@@ -37833,7 +37833,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentSkillDesc.
   ///
   /// In en, this message translates to:
-  /// **'Worldbuilding, Lorebook crafting, playable scenarios, and story state stewardship'**
+  /// **'Dual-engine worldbuilding, Story Codex groups, playable scenarios, Story Board & state stewardship'**
   String get textStudio_agentSkillDesc;
 
   /// No description provided for @textStudio_agentQuickScenarioTitle.
@@ -37845,49 +37845,49 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickScenarioHint.
   ///
   /// In en, this message translates to:
-  /// **'Build opening, memory, notes, starter choices & lorebook'**
+  /// **'Confirm engine, then build scenario, board/notes & lorebook'**
   String get textStudio_agentQuickScenarioHint;
 
   /// No description provided for @textStudio_agentQuickScenarioPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Help me design a complete playable adventure scenario template (ask me a few quick questions about theme, tone, and protagonist first, then build the scenario and matching Lorebook entries).'**
+  /// **'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter Story Board or Adventure Notes, and matching Story Codex lorebook entries).'**
   String get textStudio_agentQuickScenarioPrompt;
 
   /// No description provided for @textStudio_agentQuickLoreTitle.
   ///
   /// In en, this message translates to:
-  /// **'Expand Lorebook Entries'**
+  /// **'Expand Story Codex Lore'**
   String get textStudio_agentQuickLoreTitle;
 
   /// No description provided for @textStudio_agentQuickLoreHint.
   ///
   /// In en, this message translates to:
-  /// **'Extract characters, factions & locations with tight keywords'**
+  /// **'Extract characters, factions & locations into story or shared groups'**
   String get textStudio_agentQuickLoreHint;
 
   /// No description provided for @textStudio_agentQuickLorePrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the current story and existing Lorebook entries, then create 5 concise, high-impact Lorebook entries with accurate trigger keys for the key characters, factions, and locations.'**
+  /// **'Read the current story, its Story Codex entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with accurate trigger keys for key characters, factions, and locations.'**
   String get textStudio_agentQuickLorePrompt;
 
   /// No description provided for @textStudio_agentQuickNotesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync Memory & Notes'**
+  /// **'Sync Board, Memory & Notes'**
   String get textStudio_agentQuickNotesTitle;
 
   /// No description provided for @textStudio_agentQuickNotesHint.
   ///
   /// In en, this message translates to:
-  /// **'Update Memory, Location, Inventory & Objectives from recent prose'**
+  /// **'Sync Story Board or Notes, Memory & Director Notes for this engine'**
   String get textStudio_agentQuickNotesHint;
 
   /// No description provided for @textStudio_agentQuickNotesPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the latest blocks of the active story and update Memory, Location, Inventory, Status, and Objectives to match the current state cleanly.'**
+  /// **'Read the active story\'s engine and latest blocks, then update Memory, Author\'s/Director Notes, and either the Dynamic Story Board (preferring board_agent on third-party stories) or Adventure Notes (on official NAI stories).'**
   String get textStudio_agentQuickNotesPrompt;
 
   /// No description provided for @textStudio_agentQuickAuditTitle.
@@ -37905,7 +37905,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickAuditPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Run a full audit on the current story\'s Lorebook hit rate, overly broad keys, token overhead, and continuity between Memory, Author\'s Note, and recent prose, then propose concrete fixes.'**
+  /// **'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Memory, Director/Author\'s Notes, Story Board or Adventure Notes, and recent prose, proposing concrete fixes.'**
   String get textStudio_agentQuickAuditPrompt;
 
   /// No description provided for @textStudio_agentGreetMorning.
@@ -37929,7 +37929,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentGreetHint.
   ///
   /// In en, this message translates to:
-  /// **'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.'**
+  /// **'Builds dual-engine scenarios, Story Codex groups & Story Board setups; leaves live prose to your story engine.'**
   String get textStudio_agentGreetHint;
 
   /// No description provided for @textStudio_presetDefault.

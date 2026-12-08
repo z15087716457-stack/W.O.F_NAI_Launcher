@@ -1557,11 +1557,11 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            c.bg,
-            c.bg.withValues(alpha: .94),
-            c.bg.withValues(alpha: 0),
+            c.page,
+            c.page.withValues(alpha: .92),
+            c.page.withValues(alpha: 0),
           ],
-          stops: const [0, 0.72, 1],
+          stops: const [0, 0.58, 1],
         ),
       ),
       child: Center(
@@ -1611,17 +1611,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(
-                            alpha: c.dark ? .52 : .08,
+                            alpha: c.dark ? .16 : .05,
                           ),
-                          blurRadius: 32,
-                          offset: const Offset(0, 12),
-                        ),
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: c.dark ? .30 : .05,
-                          ),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
@@ -2662,7 +2655,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             sceneCards.first;
     final hasManualNotes =
         story.memory.trim().isNotEmpty || story.authorsNote.trim().isNotEmpty;
-    final notesOpen = _boardNotesExpanded || hasManualNotes;
+    final notesOpen = _boardNotesExpanded;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2882,6 +2875,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
+                  key: const Key('text-studio-board-notes-toggle'),
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(
                     () => _boardNotesExpanded = !notesOpen,
@@ -2908,6 +2902,16 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                           ),
                         ),
                       ),
+                      if (!notesOpen && hasManualNotes)
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(right: 2),
+                          decoration: BoxDecoration(
+                            color: c.accent.withValues(alpha: .78),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -5181,20 +5185,23 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
   late bool _expanded = widget.initiallyExpanded;
   bool _hover = false;
   bool _hOverflow = false;
-  bool _stickToBottom = true;
+  late bool _stickToBottom = !widget.completed;
+  bool _programmaticScroll = false;
 
   @override
   void initState() {
     super.initState();
     _vScroll.addListener(_onVerticalScroll);
-    _scheduleScrollSync(jumpVertical: _expanded);
+    _scheduleScrollSync(jumpVertical: _expanded && !widget.completed);
   }
 
   @override
   void didUpdateWidget(covariant TextStudioThinkingStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.thinkingText != widget.thinkingText) {
-      _scheduleScrollSync(jumpVertical: _expanded && _stickToBottom);
+      _scheduleScrollSync(
+        jumpVertical: _expanded && !widget.completed && _stickToBottom,
+      );
     }
   }
 
@@ -5207,7 +5214,7 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
   }
 
   void _onVerticalScroll() {
-    if (!_vScroll.hasClients) return;
+    if (_programmaticScroll || !_vScroll.hasClients) return;
     final pos = _vScroll.position;
     final atBottom = (pos.maxScrollExtent - pos.pixels) <= 24.0;
     if (atBottom != _stickToBottom) {
@@ -5231,7 +5238,12 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
       if (jumpVertical && _expanded && _vScroll.hasClients) {
         final max = _vScroll.position.maxScrollExtent;
         if ((_vScroll.offset - max).abs() > 0.5) {
-          _vScroll.jumpTo(max);
+          _programmaticScroll = true;
+          try {
+            _vScroll.jumpTo(max);
+          } finally {
+            _programmaticScroll = false;
+          }
         }
       }
     });
@@ -5241,10 +5253,10 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
     setState(() {
       _expanded = !_expanded;
       if (_expanded) {
-        _stickToBottom = true;
+        _stickToBottom = !widget.completed;
       }
     });
-    _scheduleScrollSync(jumpVertical: _expanded);
+    _scheduleScrollSync(jumpVertical: _expanded && !widget.completed);
   }
 
   @override
@@ -5389,19 +5401,27 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
                         child: Scrollbar(
                           controller: _vScroll,
                           thumbVisibility: true,
-                          child: SingleChildScrollView(
-                            key: const Key('text-studio-thinking-body-scroll'),
-                            controller: _vScroll,
-                            padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-                            child: SelectionArea(
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: Text(
-                                  fullText,
-                                  style: UiText.sans(
-                                    11.5,
-                                    color: c.muted,
-                                    height: 1.6,
+                          child: Listener(
+                            onPointerSignal: (event) {
+                              if (event is PointerScrollEvent &&
+                                  event.scrollDelta.dy < 0) {
+                                _stickToBottom = false;
+                              }
+                            },
+                            child: SingleChildScrollView(
+                              key: const Key('text-studio-thinking-body-scroll'),
+                              controller: _vScroll,
+                              padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                              child: SelectionArea(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    fullText,
+                                    style: UiText.sans(
+                                      11.5,
+                                      color: c.muted,
+                                      height: 1.6,
+                                    ),
                                   ),
                                 ),
                               ),

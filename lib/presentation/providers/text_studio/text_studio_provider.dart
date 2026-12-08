@@ -248,6 +248,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
+  List<TextModelOption> get availableModels => _readAvailableModels();
+
   TextModelOption resolveModelOption(TextStory story) {
     final models = _readAvailableModels();
     for (final m in models) {
@@ -544,9 +546,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void selectModelForActiveStory(TextModelOption option) {
-    _updateActiveStory((s) {
-      // 双引擎彻底分治：故事出生即锁死引擎，禁止中途跨引擎切换
-      if (option.engine != s.engine) return s;
+    final activeId = state.activeStoryId;
+    if (activeId == null) return;
+    selectModelForStory(activeId, option);
+  }
+
+  /// 同引擎切换指定故事的模型（严格禁止跨引擎互换），若为当前活跃第三方故事则同步 Pi 选项。
+  bool selectModelForStory(String storyId, TextModelOption option) {
+    final current = state.stories.where((s) => s.id == storyId).firstOrNull;
+    if (current == null || option.engine != current.engine) return false;
+    updateStoryById(storyId, (s) {
       final nextParams = option.acceptsReasoningEffort(s.params.reasoningEffort)
           ? s.params
           : s.params.copyWith(reasoningEffort: 'auto');
@@ -557,6 +566,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         params: nextParams,
       );
     });
+    if (storyId == state.activeStoryId) {
+      _syncPiOptionsForActiveStory();
+    }
+    return true;
+  }
+
+  /// 对外暴露当前活跃故事的 Pi 选项热同步（供 Text Agent 更新第三方参数后调用）。
+  void syncPiOptionsIfActive(String storyId) {
+    if (storyId == state.activeStoryId) {
+      _syncPiOptionsForActiveStory();
+    }
+  }
+
+  /// 登记一次第三方故事段落修订记录，确保下一轮 `<turn_context>` 通知 Pi 主引擎。
+  void recordPiPendingEdit(
+    String storyId,
+    String previousText,
+    String nextText,
+  ) {
+    final story = state.stories.where((s) => s.id == storyId).firstOrNull;
+    if (story == null || !story.isThirdPartyEngine) return;
+    final prev = previousText.trim();
+    final next = nextText.trim();
+    if (prev == next) return;
+    String clip(String s) => s.length > 220 ? '${s.substring(0, 220)}…' : s;
+    final list = _pendingBlockEdits.putIfAbsent(storyId, () => <String>[]);
+    list.add('- Replaced: "${clip(prev)}" -> "${clip(next)}"');
+    if (list.length > 12) list.removeAt(0);
   }
 
   void updateMemory(String memory) {
@@ -2371,12 +2408,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         String content,
         bool enabled,
         String? storyId,
+        String? groupId,
       })
     >
     items,
   ) {
     final created = <TextLorebookEntry>[];
     for (final item in items) {
+      final gid = item.groupId?.trim().isNotEmpty == true
+          ? item.groupId!.trim()
+          : null;
+      final sid = gid == null && item.storyId?.trim().isNotEmpty == true
+          ? item.storyId!.trim()
+          : null;
       created.add(
         TextLorebookEntry(
           id: 'lore_${_uuid.v4()}',
@@ -2386,7 +2430,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ),
           content: item.content.trim(),
           enabled: item.enabled,
-          storyId: item.storyId,
+          storyId: sid,
+          groupId: gid,
         ),
       );
     }

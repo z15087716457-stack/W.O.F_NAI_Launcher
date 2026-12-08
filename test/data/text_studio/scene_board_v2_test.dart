@@ -20,9 +20,15 @@ import 'package:nai_launcher/presentation/providers/text_studio/text_studio_prov
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
 
 class _FakeBoardPiClient implements PiHostClient {
-  _FakeBoardPiClient(this._state);
+  _FakeBoardPiClient(
+    this._state, {
+    this.onNavigate,
+    this.onPrompt,
+  });
 
   final Map<String, dynamic> _state;
+  final Future<Map<String, dynamic>> Function(String entryId)? onNavigate;
+  final Future<Map<String, dynamic>> Function(String text, bool steer)? onPrompt;
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   var _closed = false;
 
@@ -37,6 +43,23 @@ class _FakeBoardPiClient implements PiHostClient {
 
   @override
   Future<Map<String, dynamic>> state() async => Map.of(_state);
+
+  @override
+  Future<Map<String, dynamic>> navigate(String entryId) async {
+    if (onNavigate != null) return onNavigate!(entryId);
+    return Map.of(_state);
+  }
+
+  @override
+  Future<Map<String, dynamic>> prompt(
+    String text, {
+    List<Map<String, dynamic>>? images,
+    String? queueId,
+    bool steer = false,
+  }) async {
+    if (onPrompt != null) return onPrompt!(text, steer);
+    return Map.of(_state);
+  }
 
   @override
   Future<void> close() async {
@@ -921,6 +944,186 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(startCount, 2);
       expect(forgeSession.runtime!.displayMessages.length, 4);
+    });
+
+    test('B5·9.5: forge sidebar regenerate & resendFrom recover after 402 error and model switch', () async {
+      final story = controller.state.activeStory!;
+      final sessionPath = '${tmpDir.path}/board_retry.jsonl';
+      await File(sessionPath).writeAsString('{}\n');
+      controller.setBoardAgentSessionFile(story.id, sessionPath);
+
+      final fakeNode = File('${tmpDir.path}/fake_node_retry.exe');
+      final fakeHost = File('${tmpDir.path}/fake_host_retry.mjs');
+      await fakeNode.writeAsString('');
+      await fakeHost.writeAsString('');
+
+      final startedModels = <String>[];
+      final navigatedIds = <String>[];
+      final promptedTexts = <String>[];
+
+      final forgeSession = TextSceneForgeSessionController(
+        storage: storage,
+        textAgentStore: AgentWorkspaceStore(Directory('${tmpDir.path}/agent_retry')),
+        runtimePaths: NaiAgentRuntimePaths(
+          node: fakeNode.path,
+          host: fakeHost.path,
+        ),
+        sessionStarter: ({
+          required providerId,
+          required modelId,
+          required workspaceId,
+          chatId,
+          required workspace,
+          required data,
+          required nodeExecutable,
+          required hostScript,
+          required systemPrompt,
+          sessionDirectory,
+          sessionFile,
+          sessionName,
+          maxRequestsPerRun,
+          reasoningEffort,
+          permissionMode,
+          cacheWarming,
+          nextSuggestion,
+          keepThinkingHistory,
+          autoCompactionEnabled,
+          compactionKeepRecentTokens,
+          extraBodyOverrides,
+          agentProfile = 'image',
+          executeDomainTool,
+          domainToolNames,
+          executeExtraTool,
+          extraToolNames,
+          extensionPaths,
+          mcp,
+          skills,
+          prompts,
+          packages,
+        }) async {
+          startedModels.add('$providerId/$modelId');
+          final initialHistory = <Map<String, dynamic>>[
+            {
+              'role': 'user',
+              'content': '升级面板卡片为 3D 像素风 SVG',
+              'timestamp': 1000,
+            },
+            {
+              'role': 'assistant',
+              'stopReason': 'error',
+              'errorMessage': '402: Insufficient Balance',
+              'content': const [],
+              'timestamp': 1001,
+            },
+          ];
+          final entries = <Map<String, dynamic>>[
+            {
+              'id': 'u_entry_1',
+              'type': 'message',
+              'message': initialHistory.first,
+            },
+          ];
+          return _FakeBoardPiClient(
+            {
+              'sessionFile': sessionPath,
+              'messages': const [],
+              'historyMessages': initialHistory,
+              'historyOffset': 0,
+              'historyUserOffset': 0,
+              'entries': entries,
+              'userMessages': entries,
+              'lastAssistantError': {
+                'stopReason': 'error',
+                'errorMessage': '402: Insufficient Balance',
+              },
+            },
+            onNavigate: (entryId) async {
+              navigatedIds.add(entryId);
+              return {
+                'sessionFile': sessionPath,
+                'messages': const [],
+                'historyMessages': const [],
+                'entries': const [],
+                'userMessages': entries,
+              };
+            },
+            onPrompt: (text, steer) async {
+              promptedTexts.add(text);
+              return {
+                'sessionFile': sessionPath,
+                'messages': const [],
+                'historyMessages': [
+                  {'role': 'user', 'content': text, 'timestamp': 2000},
+                  {
+                    'role': 'assistant',
+                    'content': [
+                      {'type': 'text', 'text': '已完成 SVG 升级'},
+                    ],
+                    'timestamp': 2001,
+                  },
+                ],
+                'entries': [
+                  {
+                    'id': 'u_entry_2',
+                    'type': 'message',
+                    'message': {'role': 'user', 'content': text, 'timestamp': 2000},
+                  },
+                ],
+                'userMessages': [
+                  {
+                    'id': 'u_entry_2',
+                    'type': 'message',
+                    'message': {'role': 'user', 'content': text, 'timestamp': 2000},
+                  },
+                ],
+              };
+            },
+          );
+        },
+        readStory: (id) =>
+            controller.state.stories.where((s) => s.id == id).firstOrNull,
+        resolveForgeModel: (_) => millionModel,
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (sid, cid) =>
+            controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
+        setBoardAgentSessionFile: controller.setBoardAgentSessionFile,
+        readFallbackModel: () => ('prov_google', 'gemini-3-pro'),
+      );
+      addTearDown(forgeSession.dispose);
+
+      // 1. Open sidebar showing the 402 failed turn
+      await forgeSession.openTarget(
+        TextSceneForgeTarget(storyId: story.id, storyTitle: story.title),
+      );
+      expect(startedModels, ['prov_google/gemini-3-pro']);
+      expect(forgeSession.runtime!.userEntryIdsByTimestamp[1000], 'u_entry_1');
+
+      // 2. User switches model to OpenCode DeepSeek and clicks Retry (regenerate)
+      await forgeSession.selectModel('prov_opencode', 'deepseek-v4.1');
+      final retried = await forgeSession.regenerate(
+        entryId: 'u_entry_1',
+        fallbackText: '升级面板卡片为 3D 像素风 SVG',
+      );
+      expect(retried, isTrue);
+      expect(startedModels.last, 'prov_opencode/deepseek-v4.1');
+      expect(navigatedIds, ['u_entry_1']);
+      expect(promptedTexts, ['升级面板卡片为 3D 像素风 SVG']);
+      expect(forgeSession.runtime!.error, isNull);
+      expect(forgeSession.runtime!.displayMessages.last['role'], 'assistant');
+
+      // 3. Edit & Resend from the new user entry also succeeds
+      final resent = await forgeSession.resendFrom('u_entry_2', '改为暗金高对比度风格');
+      expect(resent, isTrue);
+      expect(navigatedIds, ['u_entry_1', 'u_entry_2']);
+      expect(promptedTexts.last, '改为暗金高对比度风格');
     });
   });
 }

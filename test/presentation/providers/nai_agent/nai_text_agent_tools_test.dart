@@ -18,32 +18,66 @@ class _NoopTextApi extends NaiTextGenerationApiService {
 }
 
 void main() {
-  group('NaiTextAgentTools — 6 domain tools & isolation', () {
+  group('NaiTextAgentTools — dual-engine, Story Codex & board_agent (B5)', () {
     late Directory tempDir;
     late TextStudioStorageService storage;
     late TextStudioController controller;
     late NaiTextAgentTools tools;
     late NaiAgentCancellation token;
+    late List<({String storyId, String message})> boardDelegations;
+
+    const naiModel = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '',
+    );
+    const tpModelA = TextModelOption(
+      modelId: 'deepseek-v3.2',
+      displayName: 'DeepSeek V3.2',
+      badge: 'OpenCode',
+      subtitle: 'opencode',
+      providerId: 'prov_opencode',
+      isOfficialNai: false,
+      contextLimit: 128000,
+    );
+    const tpModelB = TextModelOption(
+      modelId: 'gemini-3-pro',
+      displayName: 'Gemini 3 Pro',
+      badge: 'Google',
+      subtitle: 'google',
+      providerId: 'prov_google',
+      isOfficialNai: false,
+      contextLimit: 1000000,
+    );
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('text_agent_tools_test_');
       storage = TextStudioStorageService(rootDirProvider: () async => tempDir);
-      const model = TextModelOption(
-        modelId: TextModels.xialongV1,
-        displayName: 'Xialong v1',
-        badge: 'Opus',
-        subtitle: '',
-      );
+      boardDelegations = [];
       controller = TextStudioController(
         storage: storage,
         api: _NoopTextApi(),
         readExternalApiKey: (_) async => null,
-        readAvailableModels: () => const [model],
+        readAvailableModels: () => const [naiModel, tpModelA, tpModelB],
       );
       await controller.ensureLoaded();
       tools = NaiTextAgentTools(
         readController: () => controller,
         readState: () => controller.state,
+        delegateBoard: ({
+          required storyId,
+          required message,
+          required cancellation,
+        }) async {
+          boardDelegations.add((storyId: storyId, message: message));
+          return {
+            'ok': true,
+            'story_id': storyId,
+            'reply': '已由工匠完成更新',
+            'cards': const [],
+          };
+        },
         isAlive: () => true,
       );
       token = NaiAgentCancellation();
@@ -57,7 +91,7 @@ void main() {
       }
     });
 
-    test('six-layer isolation: data directory and default system prompt stay separate from image agent', () {
+    test('six-layer isolation: data directory and dual-engine system prompt stay separate from image agent', () {
       expect(
         AppBundlePaths.textAgentDataDirectory,
         isNot(equals(AppBundlePaths.agentDataDirectory)),
@@ -72,11 +106,14 @@ void main() {
       );
       expect(textPromptZh, contains('mcp__nai_text'));
       expect(textPromptZh, contains('nai-text-studio'));
+      expect(textPromptZh, contains('officialNai'));
+      expect(textPromptZh, contains('thirdParty'));
+      expect(textPromptZh, contains('board_agent'));
       expect(textPromptZh, isNot(contains('nai-prompt')));
       expect(imagePromptZh, contains('nai-prompt'));
     });
 
-    test('text_context returns active story, version hash, lorebook & assembly summary', () async {
+    test('text_context returns engine-aware story summary, available_models, lorebook_groups & context_budget', () async {
       final res = await tools.execute(
         'text_context',
         {'scope': 'full'},
@@ -85,17 +122,37 @@ void main() {
       final details = res['details'] as Map<String, dynamic>;
       expect(details['active_story'], isNotNull);
       final story = details['active_story'] as Map<String, dynamic>;
+      expect(story['engine'], 'officialNai');
       expect(story['story_version'], isA<String>());
       expect((story['story_version'] as String).isNotEmpty, isTrue);
+      expect(story['adventure_notes'], isA<Map>());
       expect(details['lorebooks'], isA<List>());
-      expect(details['context_budget'], isA<Map>());
+      expect(details['lorebook_groups'], isA<List>());
+      expect(details['available_models'], isA<List>());
+      expect((details['available_models'] as List).length, 3);
+      expect((details['context_budget'] as Map)['engine'], 'officialNai');
     });
 
-    test('lorebook_manage supports batch_create, update, analyze and delete', () async {
+    test('lorebook_group_manage & lorebook_manage support shared worldbook groups, scoped list/analyze and batch_move', () async {
+      // 1. Create a shared worldbook group
+      final createdGroup = await tools.execute(
+        'lorebook_group_manage',
+        {
+          'action': 'create',
+          'name': '白礁港世界观',
+          'description': '跨局复用港口设定',
+        },
+        token,
+      );
+      final groupId = ((createdGroup['details'] as Map)['group'] as Map)['id'] as String;
+      expect(controller.state.lorebookGroups.any((g) => g.id == groupId), isTrue);
+
+      // 2. Batch create entries inside the shared group
       final created = await tools.execute(
         'lorebook_manage',
         {
           'action': 'batch_create',
+          'group_id': groupId,
           'entries': [
             {
               'name': '港务守夜人',
@@ -117,14 +174,64 @@ void main() {
           .toList();
       expect(ids.length, 2);
 
+      // Before attach, active_story scoped list does NOT include group entries
+      final beforeAttach = await tools.execute(
+        'lorebook_manage',
+        {'action': 'list', 'scope': 'active_story'},
+        token,
+      );
+      final beforeIds = ((beforeAttach['details'] as Map)['entries'] as List)
+          .cast<Map>()
+          .map((e) => e['id'])
+          .toList();
+      expect(beforeIds, isNot(contains(ids.first)));
+
+      // 3. Attach shared group to active story
+      await tools.execute(
+        'lorebook_group_manage',
+        {'action': 'attach_story', 'id': groupId},
+        token,
+      );
+      expect(controller.state.activeStory!.attachedLoreGroupIds, contains(groupId));
+
       final audit = await tools.execute(
         'lorebook_manage',
-        {'action': 'analyze'},
+        {'action': 'analyze', 'scope': 'active_story'},
         token,
       );
       final auditDetails = audit['details'] as Map<String, dynamic>;
       expect(auditDetails['total_entries'], greaterThanOrEqualTo(2));
       expect(auditDetails['warnings'], isNotEmpty);
+
+      // 4. Move an entry from shared group into current story-exclusive scope
+      final activeStoryId = controller.state.activeStory!.id;
+      await tools.execute(
+        'lorebook_manage',
+        {
+          'action': 'batch_move',
+          'ids': [ids.first],
+          'story_id': activeStoryId,
+        },
+        token,
+      );
+      final moved = controller.state.lorebooks.firstWhere((e) => e.id == ids.first);
+      expect(moved.storyId, activeStoryId);
+      expect(moved.groupId, isNull);
+
+      // 5. Detach and delete group
+      await tools.execute(
+        'lorebook_group_manage',
+        {'action': 'detach_story', 'id': groupId},
+        token,
+      );
+      expect(controller.state.activeStory!.attachedLoreGroupIds, isNot(contains(groupId)));
+
+      await tools.execute(
+        'lorebook_group_manage',
+        {'action': 'delete', 'id': groupId},
+        token,
+      );
+      expect(controller.state.lorebookGroups.any((g) => g.id == groupId), isFalse);
 
       await tools.execute(
         'lorebook_manage',
@@ -134,7 +241,7 @@ void main() {
       expect(controller.state.lorebooks.any((e) => e.id == ids.last), isFalse);
     });
 
-    test('story_setup_update enforces optimistic lock expected_version and merges adventure notes', () async {
+    test('story_setup_update enforces optimistic lock expected_version and merges adventure notes on officialNai', () async {
       final ctx = await tools.execute('text_context', const {}, token);
       final version =
           ((ctx['details'] as Map)['active_story'] as Map)['story_version']
@@ -176,6 +283,148 @@ void main() {
       expect(story.suggestions.first.label, '探查铁门');
     });
 
+    test('B5 dual-engine lifecycle: thirdParty create_story, same-engine switch, engine_mismatch, board_agent, oocUser & delete_story', () async {
+      // Official NAI story rejects board_agent and story_board
+      await expectLater(
+        () => tools.execute('board_agent', {'message': '建一个面板'}, token),
+        throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'unsupported_engine'),
+        ),
+      );
+
+      // 1. Create a thirdParty story explicitly selecting DeepSeek V3.2
+      final created = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'create_story',
+          'title': '硝基特快 · 副驾空缺',
+          'mode': 'adventure',
+          'engine': 'thirdParty',
+          'model_id': tpModelA.modelId,
+          'provider_id': tpModelA.providerId,
+          'opening': '凌晨两点，酸雨拍打着卡车挡风玻璃。',
+        },
+        token,
+      );
+      final createdDetails = created['details'] as Map<String, dynamic>;
+      final tpStoryId = createdDetails['story_id'] as String;
+      expect(createdDetails['engine'], 'thirdParty');
+      expect(createdDetails['model_id'], tpModelA.modelId);
+      expect(controller.state.activeStory!.engine, TextStoryEngine.thirdParty);
+      expect(controller.state.activeStory!.providerId, tpModelA.providerId);
+
+      // 2. text_context reflects thirdParty stats, board_cards, and omits NAI-only fields
+      final tpCtx = await tools.execute(
+        'text_context',
+        {'scope': 'active_story'},
+        token,
+      );
+      final tpCtxDetails = tpCtx['details'] as Map<String, dynamic>;
+      final activeJson = tpCtxDetails['active_story'] as Map<String, dynamic>;
+      expect(activeJson['engine'], 'thirdParty');
+      expect(activeJson.containsKey('adventure_notes'), isFalse);
+      expect(activeJson['board_cards'], isA<List>());
+      expect((tpCtxDetails['context_budget'] as Map)['engine'], 'thirdParty');
+      final v1 = activeJson['story_version'] as String;
+
+      // 3. Cross-engine model switch via story_setup_update must throw engine_mismatch
+      await expectLater(
+        () => tools.execute(
+          'story_setup_update',
+          {
+            'expected_version': v1,
+            'model_id': naiModel.modelId,
+          },
+          token,
+        ),
+        throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'engine_mismatch'),
+        ),
+      );
+
+      // 4. Same-engine model switch + thirdParty params + ignored NAI field warning
+      final patched = await tools.execute(
+        'story_setup_update',
+        {
+          'expected_version': v1,
+          'model_id': tpModelB.modelId,
+          'provider_id': tpModelB.providerId,
+          'system_prompt_prefix': '硬核赛博公路片基调',
+          'keep_thinking_history': true,
+          'auto_compaction_enabled': false,
+          'adventure_notes': {'location': '应被忽略'},
+        },
+        token,
+      );
+      final patchedDetails = patched['details'] as Map<String, dynamic>;
+      expect(patchedDetails['ignored_nai_only_fields'], contains('adventure_notes'));
+      final updatedStory = controller.state.activeStory!;
+      expect(updatedStory.modelId, tpModelB.modelId);
+      expect(updatedStory.providerId, tpModelB.providerId);
+      expect(updatedStory.params.systemPromptPrefix, '硬核赛博公路片基调');
+      expect(updatedStory.params.keepThinkingHistory, isTrue);
+      expect(updatedStory.params.autoCompact, isFalse);
+
+      // 5. preset_manage(apply) rejects thirdParty story
+      await expectLater(
+        () => tools.execute('preset_manage', {'action': 'apply', 'id': 'default'}, token),
+        throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'unsupported_engine'),
+        ),
+      );
+
+      // 6. board_agent delegates to persistent per-story craft subagent
+      final delegated = await tools.execute(
+        'board_agent',
+        {'message': '建一张仪表盘卡片显示油量与引擎温度'},
+        token,
+      );
+      expect((delegated['details'] as Map)['ok'], isTrue);
+      expect(boardDelegations.length, 1);
+      expect(boardDelegations.single.storyId, tpStoryId);
+      expect(boardDelegations.single.message, contains('仪表盘'));
+
+      // 7. Append an oocUser block & rewind
+      final v2 = NaiTextAgentTools.storyVersionOf(controller.state.activeStory!);
+      final appended = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'append_block',
+          'expected_version': v2,
+          'source': 'oocUser',
+          'text': '幕后测试：把下一站改成废弃加油站',
+        },
+        token,
+      );
+      expect(controller.state.activeStory!.blocks.last.source, TextBlockSource.oocUser);
+      final v3 = (appended['details'] as Map)['story_version'] as String;
+      final firstId = controller.state.activeStory!.blocks.first.id;
+
+      final rewound = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'rewind',
+          'expected_version': v3,
+          'block_id': firstId,
+        },
+        token,
+      );
+      expect((rewound['details'] as Map)['dropped_blocks'], 1);
+      expect(controller.state.activeStory!.blocks.length, 1);
+
+      // 8. Delete the temporary story
+      final deleted = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'delete_story',
+          'story_id': tpStoryId,
+        },
+        token,
+      );
+      expect((deleted['details'] as Map)['deleted_story_id'], tpStoryId);
+      expect(controller.state.stories.any((s) => s.id == tpStoryId), isFalse);
+    });
+
     test('story_blocks_manage supports append_block and lossless as_branch edit_block', () async {
       final storyBefore = controller.state.activeStory!;
       final firstBlockId = storyBefore.blocks.first.id;
@@ -213,7 +462,7 @@ void main() {
       expect(controller.state.activeStory!.blocks.last.activeText, '石阶尽头传来缓慢的金属摩擦声。');
     });
 
-    test('scenario_manage creates playable scenario with starter suggestions and starts story', () async {
+    test('scenario_manage creates playable scenario and starts story with explicit thirdParty engine', () async {
       final created = await tools.execute(
         'scenario_manage',
         {
@@ -234,21 +483,31 @@ void main() {
 
       final started = await tools.execute(
         'scenario_manage',
-        {'action': 'start_story', 'id': scenarioId},
+        {
+          'action': 'start_story',
+          'id': scenarioId,
+          'engine': 'thirdParty',
+          'model_id': tpModelA.modelId,
+          'provider_id': tpModelA.providerId,
+        },
         token,
       );
       expect((started['details'] as Map)['title'], '轨道站 · 静默协议');
+      expect((started['details'] as Map)['engine'], 'thirdParty');
+      expect((started['details'] as Map)['model_id'], tpModelA.modelId);
       expect(controller.state.activeStory!.title, '轨道站 · 静默协议');
+      expect(controller.state.activeStory!.engine, TextStoryEngine.thirdParty);
       expect(controller.state.activeStory!.suggestions.single.label, '检查气闸');
     });
 
-    test('preset_manage creates custom preset with system prompt & reasoning fields and applies it', () async {
+    test('preset_manage creates custom preset with clean fields and applies it to officialNai story', () async {
       final created = await tools.execute(
         'preset_manage',
         {
           'action': 'create',
-          'name': '第三方长文叙事',
-          'description': '适用于 GPT-5 / Claude / Gemini 的纯叙事预设',
+          'name': '高长度叙事',
+          'description': '适用于 Xialong v1 的长文预设',
+          'max_tokens': 6144,
           'reasoning_effort': 'medium',
           'send_third_party_sampling': false,
           'system_prompt': '始终使用细腻的中文小说笔触。',
@@ -262,6 +521,7 @@ void main() {
         token,
       );
       final activeParams = controller.state.activeStory!.params;
+      expect(activeParams.maxTokens, 6144);
       expect(activeParams.reasoningEffort, 'medium');
       expect(activeParams.sendThirdPartySampling, isFalse);
       expect(activeParams.systemPrompt, '始终使用细腻的中文小说笔触。');

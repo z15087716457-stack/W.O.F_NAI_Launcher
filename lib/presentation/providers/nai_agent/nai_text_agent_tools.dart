@@ -10,16 +10,18 @@ import '../../../data/services/text_studio_storage_service.dart';
 import '../text_studio/text_story_gm_tools.dart';
 import '../text_studio/text_studio_provider.dart';
 
-/// Text Studio Agent 专用工具执行器（与生图 Agent 完全隔离）。
+/// Text Studio Agent 专用工具执行器（与生图 Agent 工具完全隔离）。
 class NaiTextAgentTools {
   NaiTextAgentTools({
     required TextStudioController Function() readController,
     required TextStudioState Function() readState,
     SceneForgeExecutor? forgeScene,
+    BoardAgentExecutor? delegateBoard,
     bool Function()? isAlive,
   }) : _readController = readController,
        _readState = readState,
        _forgeScene = forgeScene,
+       _delegateBoard = delegateBoard,
        _isAlive = isAlive ?? _alwaysAlive;
 
   static bool _alwaysAlive() => true;
@@ -27,26 +29,48 @@ class NaiTextAgentTools {
   final TextStudioController Function() _readController;
   final TextStudioState Function() _readState;
   final SceneForgeExecutor? _forgeScene;
+  final BoardAgentExecutor? _delegateBoard;
   final bool Function() _isAlive;
   final _uuid = const Uuid();
 
   List<String> get domainToolNames => naiTextAgentDomainToolNames;
 
-  /// 计算故事稳定乐观锁版本号（任意设定或段落改动均会刷新）。
+  /// 计算故事稳定乐观锁版本号（任意设定、引擎/模型、动态面板、挂载组或段落改动均会刷新）。
   static String storyVersionOf(TextStory story) {
     final digest = sha1.convert(
       utf8.encode(
         jsonEncode({
           'id': story.id,
+          'engine': story.engine.name,
           'mode': story.mode.name,
           'title': story.title,
+          'folder': story.folder,
+          'modelId': story.modelId,
+          'providerId': story.providerId,
           'genre': story.genre,
           'tags': story.tags,
           'memory': story.memory,
           'authorsNote': story.authorsNote,
           'adventureNotes': story.adventureNotes.toJson(),
+          'attachedLoreGroupIds': story.attachedLoreGroupIds,
           'params': story.params.toJson(),
           'suggestions': story.suggestions.map((s) => s.toJson()).toList(),
+          'boardCards': story.boardCards
+              .map(
+                (c) => {
+                  'id': c.id,
+                  'title': c.title,
+                  'kind': c.kind.name,
+                  'pinToContext': c.pinToContext,
+                  'summary': c.summary,
+                  'text': c.text,
+                  'items': c.items,
+                  'entries': c.entries,
+                  'sceneState': c.sceneState,
+                },
+              )
+              .toList(),
+          'compactions': story.compactions.map((c) => c.id).toList(),
           'blocks': story.blocks
               .map(
                 (b) => {
@@ -79,13 +103,133 @@ class NaiTextAgentTools {
     return switch (name) {
       'text_context' => _handleTextContext(params),
       'lorebook_manage' => _handleLorebookManage(params),
+      'lorebook_group_manage' => _handleLorebookGroupManage(params),
       'scenario_manage' => _handleScenarioManage(params),
       'story_setup_update' => _handleStorySetupUpdate(params),
       'story_blocks_manage' => _handleStoryBlocksManage(params),
       'preset_manage' => _handlePresetManage(params),
+      'board_agent' => await _handleBoardAgent(params, cancellation),
       'story_board' => await _handleStoryBoard(params, cancellation),
       _ => throw NaiAgentToolError('unknown_tool', 'Unknown text tool: $name'),
     };
+  }
+
+  TextStoryEngine? _parseEngineParam(Object? raw) {
+    if (raw == null) return null;
+    final value = raw.toString().trim();
+    if (value.isEmpty) return null;
+    if (value == 'officialNai') return TextStoryEngine.officialNai;
+    if (value == 'thirdParty') return TextStoryEngine.thirdParty;
+    throw NaiAgentToolError(
+      'invalid_args',
+      'Invalid engine "$value". Must be "officialNai" or "thirdParty".',
+    );
+  }
+
+  TextModelOption _resolveRequestedModel(
+    TextStudioController ctrl, {
+    required TextStoryEngine requiredEngine,
+    required String modelId,
+    String? providerId,
+  }) {
+    final targetModel = modelId.trim();
+    final targetProvider = providerId?.trim() ?? '';
+    final all = ctrl.availableModels;
+
+    TextModelOption? findIn(Iterable<TextModelOption> pool) {
+      if (targetProvider.isNotEmpty) {
+        final exact = pool
+            .where(
+              (m) => m.modelId == targetModel && m.providerId == targetProvider,
+            )
+            .firstOrNull;
+        if (exact != null) return exact;
+      }
+      final byId = pool.where((m) => m.modelId == targetModel).firstOrNull;
+      if (byId != null) return byId;
+      final byKey = pool
+          .where((m) => m.selectionKey == targetModel)
+          .firstOrNull;
+      if (byKey != null) return byKey;
+      final lower = targetModel.toLowerCase();
+      return pool
+          .where(
+            (m) =>
+                m.modelId.toLowerCase() == lower ||
+                m.displayName.toLowerCase() == lower,
+          )
+          .firstOrNull;
+    }
+
+    final sameEngine = all.where((m) => m.engine == requiredEngine);
+    final match = findIn(sameEngine);
+    if (match != null) return match;
+
+    final wrongEngine = findIn(all.where((m) => m.engine != requiredEngine));
+    if (wrongEngine != null) {
+      throw NaiAgentToolError(
+        'engine_mismatch',
+        'Model "${wrongEngine.modelId}" belongs to engine "${wrongEngine.engine.name}", '
+            'but this story is locked to "${requiredEngine.name}". '
+            'Story engine is locked at creation—create a new story with engine="${wrongEngine.engine.name}" instead.',
+      );
+    }
+
+    throw NaiAgentToolError(
+      'model_not_found',
+      'Model "$targetModel" not found for engine "${requiredEngine.name}". '
+          'Call text_context to inspect available_models.',
+    );
+  }
+
+  void _applyOptionalInitialModel(
+    TextStudioController ctrl,
+    TextStory story,
+    Map<String, dynamic> params,
+  ) {
+    final modelId = (params['model_id'] as String? ?? '').trim();
+    if (modelId.isEmpty) return;
+    final option = _resolveRequestedModel(
+      ctrl,
+      requiredEngine: story.engine,
+      modelId: modelId,
+      providerId: params['provider_id'] as String?,
+    );
+    ctrl.selectModelForStory(story.id, option);
+  }
+
+  Future<Map<String, dynamic>> _handleBoardAgent(
+    Map<String, dynamic> params,
+    NaiAgentCancellation cancellation,
+  ) async {
+    final story = _requireStory(params['story_id'] as String?);
+    if (!story.isThirdPartyEngine) {
+      throw const NaiAgentToolError(
+        'unsupported_engine',
+        'Dynamic Story Board and board_agent are only available for thirdParty stories. '
+            'Official NAI stories use adventure_notes, memory, and authors_note via story_setup_update.',
+      );
+    }
+    final message = (params['message'] as String? ?? '').trim();
+    if (message.isEmpty) {
+      throw const NaiAgentToolError(
+        'invalid_args',
+        'message is required for board_agent.',
+      );
+    }
+    final delegate = _delegateBoard;
+    if (delegate == null) {
+      throw const NaiAgentToolError(
+        'board_agent_unavailable',
+        'Board & Scene Craft subagent is unavailable in this environment; use story_board directly instead.',
+      );
+    }
+    final res = await delegate(
+      storyId: story.id,
+      message: message,
+      cancellation: cancellation,
+    );
+    return naiAgentTextResult(res);
   }
 
   Future<Map<String, dynamic>> _handleStoryBoard(
@@ -93,6 +237,12 @@ class NaiTextAgentTools {
     NaiAgentCancellation cancellation,
   ) {
     final story = _requireStory(params['story_id'] as String?);
+    if (!story.isThirdPartyEngine) {
+      throw const NaiAgentToolError(
+        'unsupported_engine',
+        'Dynamic Story Board is only available for thirdParty stories.',
+      );
+    }
     final ctrl = _readController();
     final gm = TextStoryGmTools(
       storyId: story.id,
@@ -124,6 +274,7 @@ class NaiTextAgentTools {
       updateLorebook: ctrl.updateLorebook,
       deleteLorebook: ctrl.deleteLorebook,
       forgeScene: _forgeScene,
+      delegateBoard: _delegateBoard,
       isAlive: _isAlive,
     );
     return gm.execute('story_board', params, cancellation);
@@ -188,6 +339,30 @@ class NaiTextAgentTools {
     'group_id': e.groupId,
     'estimated_tokens': e.estimatedTokens,
     if (triggered != null) 'triggered': triggered,
+  };
+
+  Map<String, dynamic> _serializeLorebookGroup(
+    TextLorebookGroup g,
+    List<TextLorebookEntry> allEntries,
+  ) => {
+    'id': g.id,
+    'name': g.name,
+    'description': g.description,
+    'entry_count': allEntries.where((e) => e.groupId == g.id).length,
+  };
+
+  Map<String, dynamic> _serializeBoardCardSummary(
+    TextStoryBoardCard c,
+    int index,
+  ) => {
+    'index': index,
+    'id': c.id,
+    'title': c.title,
+    'kind': c.kind.name,
+    'pinned': c.pinToContext,
+    if (c.summary.isNotEmpty) 'summary': c.summary,
+    if (c.isScene && c.sceneState.isNotEmpty) 'state': c.sceneState,
+    if (c.isScene) 'can_rollback': c.canRollbackScene,
   };
 
   Map<String, dynamic> _serializeScenario(TextScenarioTemplate s) => {
@@ -276,6 +451,7 @@ class NaiTextAgentTools {
 
   // ==================== 1. text_context ====================
   Map<String, dynamic> _handleTextContext(Map<String, dynamic> params) {
+    final ctrl = _readController();
     final state = _readState();
     final scope = (params['scope'] as String? ?? 'summary').trim();
     final story = _findStory(params['story_id'] as String?);
@@ -288,43 +464,121 @@ class NaiTextAgentTools {
     var blocksJson = const <Map<String, dynamic>>[];
 
     if (story != null) {
-      final ctrl = _readController();
       final model = ctrl.resolveModelOption(story);
-      final assembly = TextContextAssembly.assemble(
-        story: story,
-        availableLorebooks: state.lorebooks,
-        contextBudget: model.contextLimit,
-      );
-      activeStoryJson = {
-        'story_id': story.id,
-        'story_version': storyVersionOf(story),
-        'mode': story.mode.name,
-        'title': story.title,
-        'folder': story.folder,
-        'model_id': story.modelId,
-        'provider_id': story.providerId,
-        'is_official_nai_model': model.isOfficialNai,
-        'genre': story.genre,
-        'tags': story.tags,
-        'memory': story.memory,
-        'authors_note': story.authorsNote,
-        'adventure_notes': story.adventureNotes.toJson(),
-        'params': story.params.toJson(),
-        'suggestions': story.suggestions.map((s) => s.toJson()).toList(),
-        'total_blocks': story.blocks.length,
-        'total_chars': story.totalCharacters,
-      };
-      budgetJson = {
-        'total_tokens': assembly.totalTokens,
-        'budget_tokens': assembly.contextBudget,
-        'memory_tokens': assembly.memoryTokens,
-        'lorebook_tokens': assembly.lorebookTokens,
-        'story_tokens': assembly.storyTokens,
-        'authors_note_tokens': assembly.authorsNoteTokens,
-        'triggered_lorebooks': assembly.triggeredLorebooks
-            .map((e) => {'id': e.id, 'name': e.name, 'tokens': e.estimatedTokens})
-            .toList(),
-      };
+      if (story.isThirdPartyEngine) {
+        final ctxWindow = state.piContextWindow ?? model.contextLimit;
+        final tpStats = ThirdPartyContextStats.compute(
+          story: story,
+          availableLorebooks: state.lorebooks,
+          contextWindow: ctxWindow,
+        );
+        activeStoryJson = {
+          'story_id': story.id,
+          'story_version': storyVersionOf(story),
+          'engine': story.engine.name,
+          'mode': story.mode.name,
+          'title': story.title,
+          'folder': story.folder,
+          'model_id': story.modelId,
+          'provider_id': story.providerId,
+          'is_official_nai_model': false,
+          'attached_lore_group_ids': story.attachedLoreGroupIds,
+          'memory': story.memory,
+          'authors_note': story.authorsNote,
+          'board_cards': [
+            for (var i = 0; i < story.boardCards.length; i++)
+              _serializeBoardCardSummary(story.boardCards[i], i),
+          ],
+          'has_board_agent_session':
+              (story.boardAgentSessionFile ?? '').trim().isNotEmpty,
+          'compaction_count': story.compactions.length,
+          'params': {
+            'system_prompt': story.params.systemPrompt,
+            'system_prompt_prefix': story.params.systemPromptPrefix,
+            'reasoning_effort': story.params.reasoningEffort,
+            'keep_thinking_history': story.params.keepThinkingHistory,
+            'auto_compaction_enabled': story.params.autoCompact,
+            'send_third_party_sampling': story.params.sendThirdPartySampling,
+            if (story.params.sendThirdPartySampling) ...{
+              'temperature': story.params.temperature,
+              'top_p': story.params.topP,
+            },
+            if (story.params.stopSequences.isNotEmpty)
+              'stop_sequences': story.params.stopSequences,
+          },
+          'suggestions': story.suggestions.map((s) => s.toJson()).toList(),
+          'total_blocks': story.blocks.length,
+          'total_chars': story.totalCharacters,
+          'turn_count': story.turnCount,
+        };
+        budgetJson = {
+          'engine': 'thirdParty',
+          'context_window': tpStats.contextWindow,
+          'estimated_total_tokens': tpStats.estimatedTotalTokens,
+          'static_tokens': tpStats.staticTokens,
+          'board_tokens': tpStats.boardTokens,
+          'lorebook_tokens': tpStats.loreTokens,
+          'notes_tokens': tpStats.notesTokens,
+          'story_tokens': tpStats.storyTokens,
+          'pinned_board_count': tpStats.pinnedBoardSnippets.length,
+          'triggered_lorebooks': tpStats.triggeredLorebooks
+              .map(
+                (e) => {
+                  'id': e.id,
+                  'name': e.name,
+                  'tokens': e.estimatedTokens,
+                },
+              )
+              .toList(),
+        };
+      } else {
+        final assembly = TextContextAssembly.assemble(
+          story: story,
+          availableLorebooks: state.lorebooks,
+          contextBudget: model.contextLimit,
+        );
+        activeStoryJson = {
+          'story_id': story.id,
+          'story_version': storyVersionOf(story),
+          'engine': story.engine.name,
+          'mode': story.mode.name,
+          'title': story.title,
+          'folder': story.folder,
+          'model_id': story.modelId,
+          'provider_id': story.providerId,
+          'is_official_nai_model': true,
+          'attached_lore_group_ids': story.attachedLoreGroupIds,
+          'genre': story.genre,
+          'tags': story.tags,
+          'memory': story.memory,
+          'authors_note': story.authorsNote,
+          'adventure_notes': story.adventureNotes.toJson(),
+          'params': story.params.toJson(),
+          'suggestions': story.suggestions.map((s) => s.toJson()).toList(),
+          'total_blocks': story.blocks.length,
+          'total_chars': story.totalCharacters,
+          'turn_count': story.turnCount,
+        };
+        budgetJson = {
+          'engine': 'officialNai',
+          'total_tokens': assembly.totalTokens,
+          'budget_tokens': assembly.contextBudget,
+          'memory_tokens': assembly.memoryTokens,
+          'lorebook_tokens': assembly.lorebookTokens,
+          'story_tokens': assembly.storyTokens,
+          'authors_note_tokens': assembly.authorsNoteTokens,
+          'triggered_lorebooks': assembly.triggeredLorebooks
+              .map(
+                (e) => {
+                  'id': e.id,
+                  'name': e.name,
+                  'tokens': e.estimatedTokens,
+                },
+              )
+              .toList(),
+        };
+      }
+
       final rawOffset = (params['block_offset'] as num?)?.toInt();
       final start = rawOffset != null
           ? rawOffset.clamp(0, story.blocks.length)
@@ -341,22 +595,43 @@ class NaiTextAgentTools {
       'active_story': activeStoryJson,
       'context_budget': budgetJson,
       'blocks': blocksJson,
+      'available_models': ctrl.availableModels
+          .map(
+            (m) => {
+              'engine': m.engine.name,
+              'model_id': m.modelId,
+              if (m.providerId != null) 'provider_id': m.providerId,
+              'display_name': m.displayName,
+              'badge': m.badge,
+              'context_limit': m.contextLimit,
+              'supports_reasoning': m.supportsReasoningEffort,
+            },
+          )
+          .toList(),
       'stories': state.stories
           .map(
             (s) => {
               'story_id': s.id,
               'title': s.title,
+              'engine': s.engine.name,
               'mode': s.mode.name,
+              'model_id': s.modelId,
+              if (s.providerId != null) 'provider_id': s.providerId,
               'folder': s.folder,
               'block_count': s.blocks.length,
+              if (s.isThirdPartyEngine) 'board_card_count': s.boardCards.length,
               'updated_at': s.updatedAt.toIso8601String(),
               'is_active': s.id == state.activeStory?.id,
             },
           )
           .toList(),
+      'lorebook_groups': state.lorebookGroups
+          .map((g) => _serializeLorebookGroup(g, state.lorebooks))
+          .toList(),
       'counts': {
         'stories': state.stories.length,
         'lorebooks': state.lorebooks.length,
+        'lorebook_groups': state.lorebookGroups.length,
         'custom_presets': state.customPresets.length,
         'built_in_scenarios': TextStudioStorageService.builtInScenarios.length,
         'custom_scenarios': state.customScenarios.length,
@@ -385,7 +660,23 @@ class NaiTextAgentTools {
     switch (action) {
       case 'list':
         final q = (params['query'] as String? ?? '').trim().toLowerCase();
+        final listScope = (params['scope'] as String? ?? '').trim();
+        final filterGroupId = (params['group_id'] as String?)?.trim();
+        final filterStoryId = (params['story_id'] as String?)?.trim();
+        final scopedStory = filterStoryId != null && filterStoryId.isNotEmpty
+            ? _findStory(filterStoryId)
+            : (listScope == 'active_story' ? state.activeStory : null);
+
         final filtered = state.lorebooks.where((e) {
+          if (filterGroupId != null && filterGroupId.isNotEmpty) {
+            if (e.groupId != filterGroupId) return false;
+          } else if (listScope == 'unassigned') {
+            if (!e.isUnassigned) return false;
+          } else if (scopedStory != null) {
+            if (!e.appliesToStory(scopedStory)) return false;
+          } else if (filterStoryId != null && filterStoryId.isNotEmpty) {
+            if (e.storyId != filterStoryId) return false;
+          }
           if (q.isEmpty) return true;
           return e.name.toLowerCase().contains(q) ||
               e.keys.any((k) => k.toLowerCase().contains(q));
@@ -421,8 +712,9 @@ class NaiTextAgentTools {
           );
         }
         final groupId = (params['group_id'] as String?)?.trim();
+        final hasGroup = groupId != null && groupId.isNotEmpty;
         final hasExplicitStory = params.containsKey('story_id');
-        final targetStoryId = groupId != null && groupId.isNotEmpty
+        final targetStoryId = hasGroup
             ? null
             : (hasExplicitStory
                   ? params['story_id'] as String?
@@ -432,7 +724,7 @@ class NaiTextAgentTools {
           keys: keys,
           content: content,
           storyId: targetStoryId,
-          groupId: groupId != null && groupId.isNotEmpty ? groupId : null,
+          groupId: hasGroup ? groupId : null,
         );
         if (params['enabled'] == false) {
           ctrl.toggleLorebook(created.id);
@@ -452,6 +744,11 @@ class NaiTextAgentTools {
             'entries array is required for batch_create.',
           );
         }
+        final defaultGroupId = (params['group_id'] as String?)?.trim();
+        final hasDefaultStory = params.containsKey('story_id');
+        final defaultStoryId = hasDefaultStory
+            ? params['story_id'] as String?
+            : state.activeStory?.id;
         final batch =
             <
               ({
@@ -460,6 +757,7 @@ class NaiTextAgentTools {
                 String content,
                 bool enabled,
                 String? storyId,
+                String? groupId,
               })
             >[];
         for (final item in rawEntries) {
@@ -472,14 +770,22 @@ class NaiTextAgentTools {
               .where((e) => e.isNotEmpty)
               .toList();
           if (name.isEmpty || content.isEmpty) continue;
+          final itemGroup = map.containsKey('group_id')
+              ? (map['group_id'] as String?)?.trim()
+              : defaultGroupId;
+          final hasItemGroup = itemGroup != null && itemGroup.isNotEmpty;
+          final itemStory = hasItemGroup
+              ? null
+              : (map.containsKey('story_id')
+                    ? map['story_id'] as String?
+                    : defaultStoryId);
           batch.add((
             name: name,
             keys: keys,
             content: content,
             enabled: map['enabled'] != false,
-            storyId: map.containsKey('story_id')
-                ? map['story_id'] as String?
-                : state.activeStory?.id,
+            storyId: itemStory,
+            groupId: hasItemGroup ? itemGroup : null,
           ));
         }
         final created = ctrl.batchAddLorebooks(batch);
@@ -495,6 +801,15 @@ class NaiTextAgentTools {
         if (existing == null) {
           throw NaiAgentToolError('not_found', 'Lorebook entry not found: $id');
         }
+        final nextGroupRaw = params.containsKey('group_id')
+            ? (params['group_id'] as String?)?.trim()
+            : null;
+        final assigningGroup = nextGroupRaw != null && nextGroupRaw.isNotEmpty;
+        final nextStoryRaw = params.containsKey('story_id')
+            ? (params['story_id'] as String?)?.trim()
+            : null;
+        final assigningStory = nextStoryRaw != null && nextStoryRaw.isNotEmpty;
+
         final updated = existing.copyWith(
           name: params.containsKey('name')
               ? (params['name'] as String? ?? existing.name).trim()
@@ -510,21 +825,57 @@ class NaiTextAgentTools {
               ? (params['content'] as String? ?? existing.content).trim()
               : null,
           enabled: params['enabled'] as bool?,
-          storyId: params.containsKey('story_id')
-              ? params['story_id'] as String?
-              : null,
+          storyId: assigningGroup
+              ? null
+              : (assigningStory ? nextStoryRaw : null),
           clearStoryId:
-              params.containsKey('story_id') && params['story_id'] == null,
-          groupId: params.containsKey('group_id')
-              ? params['group_id'] as String?
-              : null,
+              assigningGroup ||
+              (params.containsKey('story_id') && !assigningStory),
+          groupId: assigningStory
+              ? null
+              : (assigningGroup ? nextGroupRaw : null),
           clearGroupId:
-              params.containsKey('group_id') && params['group_id'] == null,
+              assigningStory ||
+              (params.containsKey('group_id') && !assigningGroup),
         );
         ctrl.updateLorebook(updated);
         return naiAgentTextResult({
           'ok': true,
           'entry': _serializeLorebook(updated),
+        });
+
+      case 'batch_move':
+        final rawIds = params['ids'];
+        if (rawIds is! List || rawIds.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'ids array is required for batch_move.',
+          );
+        }
+        final ids = rawIds
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (ids.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'At least one entry id is required for batch_move.',
+          );
+        }
+        final targetGroup = (params['group_id'] as String?)?.trim();
+        final targetStory = (params['story_id'] as String?)?.trim();
+        ctrl.batchMoveLorebooks(
+          ids,
+          storyId: targetStory,
+          groupId: targetGroup,
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'moved_count': ids.length,
+          'story_id': (targetGroup != null && targetGroup.isNotEmpty)
+              ? null
+              : targetStory,
+          'group_id': targetGroup,
         });
 
       case 'toggle':
@@ -550,22 +901,35 @@ class NaiTextAgentTools {
         return naiAgentTextResult({'ok': true, 'deleted_id': id});
 
       case 'analyze':
-        final story = state.activeStory;
+        final story = _findStory(params['story_id'] as String?);
+        final scopedEntries = story != null
+            ? state.lorebooks
+                  .where((e) => e.appliesToStory(story))
+                  .toList(growable: false)
+            : state.lorebooks;
         final triggeredIds = <String>{};
         var triggeredTokens = 0;
         if (story != null) {
-          final assembly = TextContextAssembly.assemble(
-            story: story,
-            availableLorebooks: state.lorebooks,
-          );
-          for (final e in assembly.triggeredLorebooks) {
+          final model = ctrl.resolveModelOption(story);
+          final triggered = story.isThirdPartyEngine
+              ? ThirdPartyContextStats.compute(
+                  story: story,
+                  availableLorebooks: state.lorebooks,
+                  contextWindow: state.piContextWindow ?? model.contextLimit,
+                ).triggeredLorebooks
+              : TextContextAssembly.assemble(
+                  story: story,
+                  availableLorebooks: state.lorebooks,
+                  contextBudget: model.contextLimit,
+                ).triggeredLorebooks;
+          for (final e in triggered) {
             triggeredIds.add(e.id);
             triggeredTokens += e.estimatedTokens;
           }
         }
         final warnings = <Map<String, dynamic>>[];
         final keyOwners = <String, List<String>>{};
-        for (final e in state.lorebooks) {
+        for (final e in scopedEntries) {
           if (e.estimatedTokens > 320) {
             warnings.add({
               'type': 'oversized_entry',
@@ -599,10 +963,12 @@ class NaiTextAgentTools {
         return naiAgentTextResult({
           'ok': true,
           'story_id': story?.id,
-          'total_entries': state.lorebooks.length,
+          'engine': story?.engine.name,
+          'total_entries': scopedEntries.length,
+          'library_total_entries': state.lorebooks.length,
           'triggered_count': triggeredIds.length,
           'triggered_tokens': triggeredTokens,
-          'entries': state.lorebooks
+          'entries': scopedEntries
               .map(
                 (e) => _serializeLorebook(
                   e,
@@ -617,6 +983,98 @@ class NaiTextAgentTools {
         throw NaiAgentToolError(
           'invalid_action',
           'Unsupported lorebook_manage action: $action',
+        );
+    }
+  }
+
+  // ==================== 2b. lorebook_group_manage ====================
+  Map<String, dynamic> _handleLorebookGroupManage(Map<String, dynamic> params) {
+    final ctrl = _readController();
+    final state = _readState();
+    final action = (params['action'] as String? ?? '').trim();
+
+    switch (action) {
+      case 'list':
+        return naiAgentTextResult({
+          'ok': true,
+          'count': state.lorebookGroups.length,
+          'groups': state.lorebookGroups
+              .map((g) => _serializeLorebookGroup(g, state.lorebooks))
+              .toList(),
+        });
+
+      case 'create':
+        final name = (params['name'] as String? ?? '').trim();
+        if (name.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'name is required for lorebook_group_manage create.',
+          );
+        }
+        final created = ctrl.addLorebookGroup(
+          name: name,
+          description: (params['description'] as String? ?? '').trim(),
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'group': _serializeLorebookGroup(created, _readState().lorebooks),
+        });
+
+      case 'update':
+        final id = (params['id'] as String? ?? '').trim();
+        final existing = state.lorebookGroups
+            .where((g) => g.id == id)
+            .firstOrNull;
+        if (existing == null) {
+          throw NaiAgentToolError('not_found', 'Lorebook group not found: $id');
+        }
+        final updated = existing.copyWith(
+          name: params.containsKey('name')
+              ? (params['name'] as String? ?? existing.name).trim()
+              : null,
+          description: params.containsKey('description')
+              ? (params['description'] as String? ?? '').trim()
+              : null,
+        );
+        ctrl.updateLorebookGroup(updated);
+        return naiAgentTextResult({
+          'ok': true,
+          'group': _serializeLorebookGroup(updated, _readState().lorebooks),
+        });
+
+      case 'delete':
+        final id = (params['id'] as String? ?? '').trim();
+        if (!state.lorebookGroups.any((g) => g.id == id)) {
+          throw NaiAgentToolError('not_found', 'Lorebook group not found: $id');
+        }
+        ctrl.deleteLorebookGroup(id);
+        return naiAgentTextResult({'ok': true, 'deleted_id': id});
+
+      case 'attach_story':
+      case 'detach_story':
+        final id = (params['id'] as String? ?? '').trim();
+        if (!state.lorebookGroups.any((g) => g.id == id)) {
+          throw NaiAgentToolError('not_found', 'Lorebook group not found: $id');
+        }
+        final story = _requireStory(params['story_id'] as String?);
+        final currentlyAttached = story.attachedLoreGroupIds.contains(id);
+        final wantAttached = action == 'attach_story';
+        if (currentlyAttached != wantAttached) {
+          ctrl.toggleStoryAttachedLoreGroup(story.id, id);
+        }
+        final updatedStory = _requireStory(story.id);
+        return naiAgentTextResult({
+          'ok': true,
+          'story_id': updatedStory.id,
+          'group_id': id,
+          'attached': updatedStory.attachedLoreGroupIds.contains(id),
+          'attached_lore_group_ids': updatedStory.attachedLoreGroupIds,
+        });
+
+      default:
+        throw NaiAgentToolError(
+          'invalid_action',
+          'Unsupported lorebook_group_manage action: $action',
         );
     }
   }
@@ -652,7 +1110,9 @@ class NaiTextAgentTools {
 
       case 'create':
       case 'update':
-        final id = action == 'update' ? (params['id'] as String? ?? '').trim() : null;
+        final id = action == 'update'
+            ? (params['id'] as String? ?? '').trim()
+            : null;
         TextScenarioTemplate? existing;
         if (action == 'update') {
           existing = state.customScenarios.where((s) => s.id == id).firstOrNull;
@@ -684,7 +1144,8 @@ class NaiTextAgentTools {
             : (existing?.adventureNotes ?? const TextAdventureNotes());
         final initialSuggestions = params.containsKey('initial_suggestions')
             ? _parseSuggestionsParam(params['initial_suggestions'])
-            : (existing?.initialSuggestions ?? const <TextAdventureSuggestion>[]);
+            : (existing?.initialSuggestions ??
+                  const <TextAdventureSuggestion>[]);
 
         final saved = ctrl.saveCustomScenario(
           id: existing?.id,
@@ -736,13 +1197,33 @@ class NaiTextAgentTools {
         if (found == null) {
           throw NaiAgentToolError('not_found', 'Scenario not found: $id');
         }
-        final created = ctrl.createFromScenario(found);
+        var targetEngine = _parseEngineParam(params['engine']);
+        final reqProvider = (params['provider_id'] as String? ?? '').trim();
+        final reqModel = (params['model_id'] as String? ?? '').trim();
+        if (targetEngine == null && reqProvider.isNotEmpty) {
+          targetEngine = TextStoryEngine.thirdParty;
+        }
+        if (targetEngine != null && reqModel.isNotEmpty) {
+          // 预检模型是否与引擎匹配，避免创建后再抛错留下半成品故事
+          _resolveRequestedModel(
+            ctrl,
+            requiredEngine: targetEngine,
+            modelId: reqModel,
+            providerId: reqProvider,
+          );
+        }
+        final created = ctrl.createFromScenario(found, engine: targetEngine);
+        _applyOptionalInitialModel(ctrl, created, params);
+        final latest = _requireStory(created.id);
         return naiAgentTextResult({
           'ok': true,
-          'story_id': created.id,
-          'story_version': storyVersionOf(created),
-          'title': created.title,
-          'mode': created.mode.name,
+          'story_id': latest.id,
+          'story_version': storyVersionOf(latest),
+          'title': latest.title,
+          'engine': latest.engine.name,
+          'mode': latest.mode.name,
+          'model_id': latest.modelId,
+          if (latest.providerId != null) 'provider_id': latest.providerId,
         });
 
       default:
@@ -759,30 +1240,90 @@ class NaiTextAgentTools {
     final story = _requireStory(params['story_id'] as String?);
     _assertVersion(story, params['expected_version'] as String?);
 
+    // 校验同引擎切模型（严格拒绝跨引擎修改）
+    TextModelOption? nextModel;
+    final reqModel = (params['model_id'] as String? ?? '').trim();
+    if (reqModel.isNotEmpty) {
+      nextModel = _resolveRequestedModel(
+        ctrl,
+        requiredEngine: story.engine,
+        modelId: reqModel,
+        providerId: params['provider_id'] as String?,
+      );
+    }
+
+    final ignoredNaiFields = <String>[];
     final notesPatch = params['adventure_notes'];
-    final nextNotes = notesPatch is Map
-        ? _applyAdventureNotesPatch(
-            story.adventureNotes,
-            Map<String, dynamic>.from(notesPatch),
-          )
-        : story.adventureNotes;
+    var nextNotes = story.adventureNotes;
+    if (story.isThirdPartyEngine) {
+      if (params.containsKey('genre')) ignoredNaiFields.add('genre');
+      if (params.containsKey('tags')) ignoredNaiFields.add('tags');
+      if (notesPatch is Map) ignoredNaiFields.add('adventure_notes');
+    } else if (notesPatch is Map) {
+      nextNotes = _applyAdventureNotesPatch(
+        story.adventureNotes,
+        Map<String, dynamic>.from(notesPatch),
+      );
+    }
 
     final nextSuggestions = params.containsKey('suggestions')
         ? _parseSuggestionsParam(params['suggestions'])
         : story.suggestions;
 
+    final hasParamChange =
+        params.containsKey('system_prompt') ||
+        params.containsKey('system_prompt_prefix') ||
+        params.containsKey('reasoning_effort') ||
+        params.containsKey('keep_thinking_history') ||
+        params.containsKey('auto_compaction_enabled') ||
+        params.containsKey('send_third_party_sampling') ||
+        params.containsKey('temperature') ||
+        params.containsKey('top_p') ||
+        params.containsKey('max_tokens') ||
+        params.containsKey('stop_sequences');
+
     ctrl.updateStoryById(story.id, (s) {
+      var nextParams = s.params;
+      if (hasParamChange) {
+        nextParams = nextParams.copyWith(
+          systemPrompt: params.containsKey('system_prompt')
+              ? (params['system_prompt'] as String? ?? '')
+              : null,
+          systemPromptPrefix: params.containsKey('system_prompt_prefix')
+              ? (params['system_prompt_prefix'] as String? ?? '')
+              : null,
+          reasoningEffort: params.containsKey('reasoning_effort')
+              ? (params['reasoning_effort'] as String? ?? 'auto').trim()
+              : null,
+          keepThinkingHistory: params['keep_thinking_history'] as bool?,
+          autoCompact: params['auto_compaction_enabled'] as bool?,
+          sendThirdPartySampling: params['send_third_party_sampling'] as bool?,
+          temperature: (params['temperature'] as num?)?.toDouble(),
+          topP: (params['top_p'] as num?)?.toDouble(),
+          maxTokens: (params['max_tokens'] as num?)?.toInt(),
+          stopSequences: params.containsKey('stop_sequences')
+              ? List.unmodifiable(
+                  ((params['stop_sequences'] as List?) ?? const [])
+                      .map((e) => e.toString().trim())
+                      .where((e) => e.isNotEmpty),
+                )
+              : null,
+        );
+      }
       return s.copyWith(
         title: params.containsKey('title')
             ? (params['title'] as String? ?? s.title).trim()
             : null,
+        folder: params.containsKey('folder')
+            ? (params['folder'] as String? ?? '').trim()
+            : null,
         mode: params.containsKey('mode')
             ? TextStoryMode.fromName(params['mode'] as String?)
             : null,
-        genre: params.containsKey('genre')
+        genre: !s.isThirdPartyEngine && params.containsKey('genre')
             ? (params['genre'] as String? ?? '').trim()
             : null,
-        tags: params.containsKey('tags')
+        tags: !s.isThirdPartyEngine && params.containsKey('tags')
             ? (params['tags'] as String? ?? '').trim()
             : null,
         memory: params.containsKey('memory')
@@ -793,17 +1334,30 @@ class NaiTextAgentTools {
             : null,
         adventureNotes: nextNotes,
         suggestions: nextSuggestions,
+        params: nextParams,
       );
     });
+
+    if (nextModel != null) {
+      ctrl.selectModelForStory(story.id, nextModel);
+    } else if (hasParamChange) {
+      ctrl.syncPiOptionsIfActive(story.id);
+    }
 
     final updated = _requireStory(story.id);
     return naiAgentTextResult({
       'ok': true,
       'story_id': updated.id,
       'story_version': storyVersionOf(updated),
+      'engine': updated.engine.name,
       'title': updated.title,
       'mode': updated.mode.name,
-      'adventure_notes': updated.adventureNotes.toJson(),
+      'model_id': updated.modelId,
+      if (updated.providerId != null) 'provider_id': updated.providerId,
+      if (!updated.isThirdPartyEngine)
+        'adventure_notes': updated.adventureNotes.toJson(),
+      if (ignoredNaiFields.isNotEmpty)
+        'ignored_nai_only_fields': ignoredNaiFields,
     });
   }
 
@@ -817,17 +1371,43 @@ class NaiTextAgentTools {
         final mode = TextStoryMode.fromName(params['mode'] as String?);
         final title = (params['title'] as String? ?? '').trim();
         final opening = (params['opening'] as String? ?? '').trim();
+        var targetEngine = _parseEngineParam(params['engine']);
+        final reqProvider = (params['provider_id'] as String? ?? '').trim();
+        final reqModel = (params['model_id'] as String? ?? '').trim();
+        if (targetEngine == null && reqProvider.isNotEmpty) {
+          targetEngine = TextStoryEngine.thirdParty;
+        }
+        if (targetEngine != null && reqModel.isNotEmpty) {
+          _resolveRequestedModel(
+            ctrl,
+            requiredEngine: targetEngine,
+            modelId: reqModel,
+            providerId: reqProvider,
+          );
+        }
         final created = ctrl.createStory(
           mode: mode,
           title: title,
+          engine: targetEngine,
           opening: opening,
+          folder: (params['folder'] as String? ?? '').trim(),
+          genre: (params['genre'] as String? ?? '').trim(),
+          tags: (params['tags'] as String? ?? '').trim(),
+          memory: (params['memory'] as String? ?? '').trim(),
+          authorsNote: (params['authors_note'] as String? ?? '').trim(),
         );
+        _applyOptionalInitialModel(ctrl, created, params);
+        final latest = _requireStory(created.id);
         return naiAgentTextResult({
           'ok': true,
-          'story_id': created.id,
-          'story_version': storyVersionOf(created),
-          'title': created.title,
-          'block_count': created.blocks.length,
+          'story_id': latest.id,
+          'story_version': storyVersionOf(latest),
+          'title': latest.title,
+          'engine': latest.engine.name,
+          'mode': latest.mode.name,
+          'model_id': latest.modelId,
+          if (latest.providerId != null) 'provider_id': latest.providerId,
+          'block_count': latest.blocks.length,
         });
 
       case 'select_story':
@@ -838,7 +1418,28 @@ class NaiTextAgentTools {
           'ok': true,
           'story_id': target.id,
           'story_version': storyVersionOf(target),
+          'engine': target.engine.name,
           'title': target.title,
+        });
+
+      case 'delete_story':
+        final id = (params['story_id'] as String? ?? '').trim();
+        if (id.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'story_id is required for delete_story.',
+          );
+        }
+        final target = _requireStory(id);
+        if (params.containsKey('expected_version')) {
+          _assertVersion(target, params['expected_version'] as String?);
+        }
+        ctrl.deleteStory(target.id);
+        return naiAgentTextResult({
+          'ok': true,
+          'deleted_story_id': target.id,
+          'title': target.title,
+          'remaining_stories': _readState().stories.length,
         });
 
       case 'read_blocks':
@@ -886,6 +1487,9 @@ class NaiTextAgentTools {
           story.id,
           (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, blk])),
         );
+        if (story.isThirdPartyEngine) {
+          ctrl.recordPiPendingEdit(story.id, '', text);
+        }
         final updated = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
@@ -912,31 +1516,37 @@ class NaiTextAgentTools {
         if (idx < 0) {
           throw NaiAgentToolError('not_found', 'Block not found: $blockId');
         }
+        final previousText = story.blocks[idx].activeText;
         // 默认无损分支写入，保留旧稿以便随时切换对比
         final asBranch = action == 'add_branch' || params['as_branch'] != false;
-        ctrl.updateStoryById(story.id, (s) {
-          final nextBlocks = [
-            for (final b in s.blocks)
-              if (b.id == blockId)
-                asBranch
-                    ? b.copyWith(
-                        branches: List.unmodifiable([...b.branches, text]),
-                        branchIndex: b.branches.length,
-                      )
-                    : b.copyWith(
-                        source: b.source == TextBlockSource.ai
-                            ? TextBlockSource.edited
-                            : b.source,
-                        branches: List.unmodifiable([
-                          for (var i = 0; i < b.branches.length; i++)
-                            i == b.branchIndex ? text : b.branches[i],
-                        ]),
-                      )
-              else
-                b,
-          ];
-          return s.copyWith(blocks: List.unmodifiable(nextBlocks));
-        });
+        if (!asBranch && story.id == _readState().activeStoryId) {
+          ctrl.editBlock(blockId, text);
+        } else {
+          ctrl.updateStoryById(story.id, (s) {
+            final nextBlocks = [
+              for (final b in s.blocks)
+                if (b.id == blockId)
+                  asBranch
+                      ? b.copyWith(
+                          branches: List.unmodifiable([...b.branches, text]),
+                          branchIndex: b.branches.length,
+                        )
+                      : b.copyWith(
+                          source: b.source == TextBlockSource.ai
+                              ? TextBlockSource.edited
+                              : b.source,
+                          branches: List.unmodifiable([
+                            for (var i = 0; i < b.branches.length; i++)
+                              i == b.branchIndex ? text : b.branches[i],
+                          ]),
+                        )
+                else
+                  b,
+            ];
+            return s.copyWith(blocks: List.unmodifiable(nextBlocks));
+          });
+          ctrl.recordPiPendingEdit(story.id, previousText, text);
+        }
         final updated = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
@@ -955,12 +1565,17 @@ class NaiTextAgentTools {
           throw NaiAgentToolError('not_found', 'Block not found: $blockId');
         }
         final dropped = story.blocks.length - (idx + 1);
-        ctrl.updateStoryById(
-          story.id,
-          (s) => s.copyWith(
-            blocks: List.unmodifiable(s.blocks.sublist(0, idx + 1)),
-          ),
-        );
+        final prevActiveId = _readState().activeStoryId;
+        if (story.id == prevActiveId) {
+          ctrl.rewindToBlock(blockId);
+        } else {
+          // 若操作非活跃故事，先切过去用原生 rewindToBlock 同步清理 Pi 会话树与压缩检查点，再切回原活跃故事
+          ctrl.selectStory(story.id);
+          ctrl.rewindToBlock(blockId);
+          if (prevActiveId != null && prevActiveId != story.id) {
+            ctrl.selectStory(prevActiveId);
+          }
+        }
         final updated = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
@@ -989,16 +1604,27 @@ class NaiTextAgentTools {
         return naiAgentTextResult({
           'ok': true,
           'built_in': [
-            {'id': 'default', 'params': TextGenerationParams.defaultPreset.toJson()},
-            {'id': 'strict_gm', 'params': TextGenerationParams.strictGm.toJson()},
-            {'id': 'creative', 'params': TextGenerationParams.creative.toJson()},
+            {
+              'id': 'default',
+              'params': TextGenerationParams.defaultPreset.toJson(),
+            },
+            {
+              'id': 'strict_gm',
+              'params': TextGenerationParams.strictGm.toJson(),
+            },
+            {
+              'id': 'creative',
+              'params': TextGenerationParams.creative.toJson(),
+            },
           ],
           'custom': state.customPresets.map((p) => p.toJson()).toList(),
         });
 
       case 'create':
       case 'update':
-        final id = action == 'update' ? (params['id'] as String? ?? '').trim() : null;
+        final id = action == 'update'
+            ? (params['id'] as String? ?? '').trim()
+            : null;
         TextSamplingPreset? existing;
         if (action == 'update') {
           existing = state.customPresets.where((p) => p.id == id).firstOrNull;
@@ -1034,6 +1660,7 @@ class NaiTextAgentTools {
                 )
               : null,
           systemPrompt: params['system_prompt'] as String?,
+          systemPromptPrefix: params['system_prompt_prefix'] as String?,
           reasoningEffort: params['reasoning_effort'] as String?,
           sendThirdPartySampling: params['send_third_party_sampling'] as bool?,
         );
@@ -1058,6 +1685,13 @@ class NaiTextAgentTools {
       case 'apply':
         final id = (params['id'] as String? ?? '').trim();
         final story = _requireStory(null);
+        if (story.isThirdPartyEngine) {
+          throw const NaiAgentToolError(
+            'unsupported_engine',
+            'NAI sampling presets do not apply to thirdParty Pi stories. '
+                'Use story_setup_update to patch thirdParty story parameters instead.',
+          );
+        }
         TextGenerationParams? target;
         if (id == 'default' || id == 'balanced') {
           target = TextGenerationParams.defaultPreset;

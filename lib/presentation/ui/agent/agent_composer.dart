@@ -479,7 +479,7 @@ class AgentComposerState extends State<AgentComposer> {
     if (k.isShiftPressed || k.isAltPressed) return KeyEventResult.ignored;
     final enterSends = AgentScope.composerOf(context).data.composer.enterSends;
     if (enterSends || k.isControlPressed || k.isMetaPressed) {
-      _send(steer: false);
+      _send(steer: false, fromKeyboard: true);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -494,9 +494,15 @@ class AgentComposerState extends State<AgentComposer> {
     return text;
   }
 
-  void _send({required bool steer}) {
+  void _send({required bool steer, bool fromKeyboard = false}) {
     final s = AgentScope.composerOf(context);
-    if (!s.data.composer.canSend || _composing) return;
+    if (!s.data.composer.canSend) return;
+    // 回车键仍需尊重中文输入法候选态，防止按回车选字误发；鼠标主动点击发送/排队按钮时直接结束组合态并发送。
+    if (fromKeyboard && _composing) return;
+    if (_composing) {
+      _text.value = _text.value.copyWith(composing: TextRange.empty);
+      _changed();
+    }
     unawaited(AgentNavigationScope.of(context)?.latest?.call());
     unawaited(s.run(() => s.actions.onSend(steer: steer)));
   }

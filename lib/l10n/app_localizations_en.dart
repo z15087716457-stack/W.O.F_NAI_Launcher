@@ -21817,40 +21817,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentSkillDesc =>
-      'Worldbuilding, Lorebook crafting, playable scenarios, and story state stewardship';
+      'Dual-engine worldbuilding, Story Codex groups, playable scenarios, Story Board & state stewardship';
 
   @override
   String get textStudio_agentQuickScenarioTitle => 'Design Playable Scenario';
 
   @override
   String get textStudio_agentQuickScenarioHint =>
-      'Build opening, memory, notes, starter choices & lorebook';
+      'Confirm engine, then build scenario, board/notes & lorebook';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      'Help me design a complete playable adventure scenario template (ask me a few quick questions about theme, tone, and protagonist first, then build the scenario and matching Lorebook entries).';
+      'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter Story Board or Adventure Notes, and matching Story Codex lorebook entries).';
 
   @override
-  String get textStudio_agentQuickLoreTitle => 'Expand Lorebook Entries';
+  String get textStudio_agentQuickLoreTitle => 'Expand Story Codex Lore';
 
   @override
   String get textStudio_agentQuickLoreHint =>
-      'Extract characters, factions & locations with tight keywords';
+      'Extract characters, factions & locations into story or shared groups';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      'Read the current story and existing Lorebook entries, then create 5 concise, high-impact Lorebook entries with accurate trigger keys for the key characters, factions, and locations.';
+      'Read the current story, its Story Codex entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with accurate trigger keys for key characters, factions, and locations.';
 
   @override
-  String get textStudio_agentQuickNotesTitle => 'Sync Memory & Notes';
+  String get textStudio_agentQuickNotesTitle => 'Sync Board, Memory & Notes';
 
   @override
   String get textStudio_agentQuickNotesHint =>
-      'Update Memory, Location, Inventory & Objectives from recent prose';
+      'Sync Story Board or Notes, Memory & Director Notes for this engine';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      'Read the latest blocks of the active story and update Memory, Location, Inventory, Status, and Objectives to match the current state cleanly.';
+      'Read the active story\'s engine and latest blocks, then update Memory, Author\'s/Director Notes, and either the Dynamic Story Board (preferring board_agent on third-party stories) or Adventure Notes (on official NAI stories).';
 
   @override
   String get textStudio_agentQuickAuditTitle => 'Audit Lorebook & Setup';
@@ -21861,7 +21861,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      'Run a full audit on the current story\'s Lorebook hit rate, overly broad keys, token overhead, and continuity between Memory, Author\'s Note, and recent prose, then propose concrete fixes.';
+      'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Memory, Director/Author\'s Notes, Story Board or Adventure Notes, and recent prose, proposing concrete fixes.';
 
   @override
   String get textStudio_agentGreetMorning =>
@@ -21877,7 +21877,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentGreetHint =>
-      'Builds Lorebooks, playable scenarios & story notes; leaves live prose to your writing model.';
+      'Builds dual-engine scenarios, Story Codex groups & Story Board setups; leaves live prose to your story engine.';
 
   @override
   String get textStudio_presetDefault => 'Default';
