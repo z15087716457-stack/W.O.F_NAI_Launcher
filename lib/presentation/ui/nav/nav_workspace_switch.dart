@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
@@ -7,11 +8,30 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_text.dart';
 import 'nav_contract.dart';
 
-/// B1 · 晶釉双面翻牌工作区切换令牌（星芒画框 × 羽毛钢笔）。
+/// 内部共享悬停信号：让 [NavWorkspaceFluidDock] 与 [NavWorkspaceFlipSwitch]
+/// 共享同一槽位悬停态，实现图标轻浮、3D 微侧倾与底部磁悬浮尾流的一体化联动。
+class _WorkspaceFluidDockScope extends InheritedWidget {
+  const _WorkspaceFluidDockScope({
+    required this.hoverListenable,
+    required super.child,
+  });
+
+  final ValueListenable<double> hoverListenable;
+
+  static _WorkspaceFluidDockScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_WorkspaceFluidDockScope>();
+
+  @override
+  bool updateShouldNotify(covariant _WorkspaceFluidDockScope oldWidget) =>
+      oldWidget.hoverListenable != hoverListenable;
+}
+
+/// 晶釉双面翻牌工作区切换令牌（星芒画框 × 羽毛钢笔）。
 ///
-/// - 收起态（48px 导航栏）：38×38 纯图标单格令牌，彻底无文字；悬停微侧倾并浮现折角提示点。
-/// - 展开态（236px 面板）：同款 3D Y 轴翻牌条，带定制图标、工作区名与右侧切换提示。
-/// - 点击或按 `Ctrl+Shift+M` 均触发 460ms 弹性 Y 轴 180° 翻转 + 斜向镜面扫光。
+/// - 收起态（48px 导航栏）：配合 [NavWorkspaceFluidDock]（N3 磁悬浮光槽）使用，
+///   彻底移除旧灰底圆角框与悬停白点；图标带与当前模式同色系的极轻色偏与暗部投影，
+///   悬停时随光槽短尾流一起向上轻浮并微侧倾，点击或按 `Ctrl+Shift+M` 触发 3D Y 轴 180° 翻转。
+/// - 展开态（236px 面板）：同款 3D Y 轴翻牌条，带定制图标、工作区名、斜向扫光与右侧切换提示。
 class NavWorkspaceFlipSwitch extends StatefulWidget {
   const NavWorkspaceFlipSwitch({
     super.key,
@@ -75,7 +95,9 @@ class _NavWorkspaceFlipSwitchState extends State<NavWorkspaceFlipSwitch>
         _flipCtrl.value = target;
       } else {
         _flipCtrl.animateTo(target);
-        _sheenCtrl.forward(from: 0);
+        if (widget.expanded) {
+          _sheenCtrl.forward(from: 0);
+        }
       }
     }
   }
@@ -113,12 +135,71 @@ class _NavWorkspaceFlipSwitchState extends State<NavWorkspaceFlipSwitch>
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
+    final dockHover = !widget.expanded
+        ? _WorkspaceFluidDockScope.maybeOf(context)?.hoverListenable
+        : null;
     final targetLabel = widget.mode == NavWorkspaceMode.image
         ? l.navShell_workspace_text
         : l.navShell_workspace_image;
     final tooltip = widget.tipsEnabled
         ? '${l.navShell_workspace_switchTip} → $targetLabel (Ctrl+Shift+M)'
         : '';
+
+    final listenables = <Listenable>[
+      _flipAnim,
+      _hoverCtrl,
+      _sheenCtrl,
+      if (dockHover != null) dockHover,
+    ];
+
+    Widget animatedFace = AnimatedBuilder(
+      animation: Listenable.merge(listenables),
+      builder: (context, _) {
+        final flipT = _flipAnim.value;
+        final rawHover = dockHover != null
+            ? math.max(_hoverCtrl.value, dockHover.value)
+            : _hoverCtrl.value;
+        final hoverT = Curves.easeOutCubic.transform(rawHover);
+        final baseAngle = flipT * math.pi;
+        final showingBack = baseAngle > math.pi / 2;
+        // 悬停时向当前面的反方向微侧倾（收起态 14° / 展开态 4.5°），带 1.04 微放大
+        final tiltSign = showingBack ? -1.0 : 1.0;
+        final hoverTilt = (widget.expanded ? 0.08 : 0.245) * hoverT * tiltSign;
+        final totalAngle = baseAngle + hoverTilt;
+        final displayAngle = showingBack ? totalAngle - math.pi : totalAngle;
+        final scale = 1.0 + (widget.expanded ? 0.012 : 0.04) * hoverT;
+
+        final matrix = Matrix4.identity()
+          ..setEntry(3, 2, 0.0022)
+          ..rotateY(displayAngle)
+          ..multiply(Matrix4.diagonal3Values(scale, scale, 1.0));
+
+        return Transform(
+          alignment: Alignment.center,
+          transform: matrix,
+          child: _buildFace(
+            context,
+            c: c,
+            isTextFace: showingBack,
+            hoverT: hoverT,
+            sheenT: widget.expanded && _sheenCtrl.isAnimating
+                ? _sheenCtrl.value
+                : -1,
+          ),
+        );
+      },
+    );
+
+    // 挂在 N3 磁悬浮光槽内时，将点击与光标热区铺满整槽（含底部发光像素槽），
+    // 同时只对居中的 38×34 图标层施加 3D 翻牌旋转，确保轴心精确落在图标正中。
+    if (!widget.expanded && dockHover != null) {
+      animatedFace = SizedBox.expand(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 11),
+          child: Center(child: animatedFace),
+        ),
+      );
+    }
 
     return Tooltip(
       message: tooltip,
@@ -146,47 +227,7 @@ class _NavWorkspaceFlipSwitchState extends State<NavWorkspaceFlipSwitch>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _triggerToggle,
-              child: AnimatedBuilder(
-                animation: Listenable.merge([
-                  _flipAnim,
-                  _hoverCtrl,
-                  _sheenCtrl,
-                ]),
-                builder: (context, _) {
-                  final flipT = _flipAnim.value;
-                  final hoverT = Curves.easeOutCubic.transform(
-                    _hoverCtrl.value,
-                  );
-                  final baseAngle = flipT * math.pi;
-                  final showingBack = baseAngle > math.pi / 2;
-                  // 悬停时向当前面的反方向微侧倾 16°，带 1.04 微放大
-                  final tiltSign = showingBack ? -1.0 : 1.0;
-                  final hoverTilt =
-                      (widget.expanded ? 0.08 : 0.28) * hoverT * tiltSign;
-                  final totalAngle = baseAngle + hoverTilt;
-                  final displayAngle = showingBack
-                      ? totalAngle - math.pi
-                      : totalAngle;
-                  final scale = 1.0 + (widget.expanded ? 0.012 : 0.04) * hoverT;
-
-                  final matrix = Matrix4.identity()
-                    ..setEntry(3, 2, 0.0022)
-                    ..rotateY(displayAngle)
-                    ..multiply(Matrix4.diagonal3Values(scale, scale, 1.0));
-
-                  return Transform(
-                    alignment: Alignment.center,
-                    transform: matrix,
-                    child: _buildFace(
-                      context,
-                      c: c,
-                      isTextFace: showingBack,
-                      hoverT: hoverT,
-                      sheenT: _sheenCtrl.isAnimating ? _sheenCtrl.value : -1,
-                    ),
-                  );
-                },
-              ),
+              child: animatedFace,
             ),
           ),
         ),
@@ -202,81 +243,44 @@ class _NavWorkspaceFlipSwitchState extends State<NavWorkspaceFlipSwitch>
     required double sheenT,
   }) {
     final l = context.l10n;
-    final fg = c.ink.withValues(alpha: (c.dark ? .84 : .80) + hoverT * .16);
     final isFlipping = sheenT >= 0;
 
-    // 收起态：常态完全无外框/无底色/无阴影，避免与顶部「鳄」头像形成双圆角方块堆叠；
-    // 仅在悬停、聚焦或翻转瞬间呈现与侧栏一致的极轻柔和底色与扫光。
+    // 收起态（N3 磁悬浮光槽归一化）：
+    // 无任何灰底悬停框或孤立角点，采用与底部像素光槽同色系的极轻色偏图标 + 暗部微投影，
+    // 仅在键盘聚焦时呈现细轮廓环。
     if (!widget.expanded) {
-      final plateAlpha = isFlipping
-          ? (c.dark ? .10 : .07)
-          : hoverT * (c.dark ? .10 : .06);
-      final plateColor = plateAlpha > 0.001
-          ? (c.dark
-                ? Colors.white.withValues(alpha: plateAlpha)
-                : Colors.black.withValues(alpha: plateAlpha))
-          : Colors.transparent;
+      final baseColor = isTextFace
+          ? (c.dark ? const Color(0xFFFFF3D6) : const Color(0xFF9A4D09))
+          : (c.dark ? const Color(0xFFE6F7FF) : const Color(0xFF0B47A8));
+      final glyphColor = baseColor.withValues(
+        alpha: (c.dark ? 0.90 : 0.92) + hoverT * (c.dark ? 0.10 : 0.08),
+      );
 
       return Container(
         width: 38,
-        height: 36,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
-          color: plateColor,
-          border: _focus
-              ? Border.all(color: c.ink.withValues(alpha: .55), width: 1.4)
-              : null,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(9),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: NavWorkspaceGlyph(
-                  mode: isTextFace
-                      ? NavWorkspaceMode.text
-                      : NavWorkspaceMode.image,
-                  size: 20,
-                  color: fg,
+        height: 34,
+        decoration: _focus
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: glyphColor.withValues(alpha: .55),
+                  width: 1.4,
                 ),
-              ),
-              if (hoverT > 0.01)
-                Positioned(
-                  right: 5,
-                  bottom: 5,
-                  child: Opacity(
-                    opacity: (hoverT * 0.65).clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: 0.55 + 0.45 * hoverT,
-                      child: Container(
-                        width: 3.5,
-                        height: 3.5,
-                        decoration: BoxDecoration(
-                          color: c.ink,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (isFlipping)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _SpecularSheenPainter(
-                        progress: Curves.easeOutCubic.transform(sheenT),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+              )
+            : null,
+        child: Center(
+          child: NavWorkspaceGlyph(
+            mode: isTextFace ? NavWorkspaceMode.text : NavWorkspaceMode.image,
+            size: 20,
+            color: glyphColor,
+            dropShadow: c.dark,
           ),
         ),
       );
     }
 
     // 展开态（236px 面板）：轻盈无重框的行内切换条，融入侧栏层级。
+    final fg = c.ink.withValues(alpha: (c.dark ? .84 : .80) + hoverT * .16);
     final expandedBg = hoverT > 0.01
         ? Color.lerp(c.control, c.hover, hoverT)!
         : c.control.withValues(alpha: c.dark ? .65 : .75);
@@ -355,7 +359,12 @@ class _SpecularSheenPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dx = (progress * 2.4 - 0.7) * size.width;
-    final rect = Rect.fromLTWH(dx - size.width * 0.45, 0, size.width * 0.9, size.height);
+    final rect = Rect.fromLTWH(
+      dx - size.width * 0.45,
+      0,
+      size.width * 0.9,
+      size.height,
+    );
     final paint = Paint()
       ..shader = LinearGradient(
         begin: const Alignment(-0.8, -0.5),
@@ -374,44 +383,46 @@ class _SpecularSheenPainter extends CustomPainter {
       old.progress != progress;
 }
 
-/// 定制矢量工作区图标（图标组 1：星芒画框 × 羽毛钢笔）。
+/// 定制矢量工作区图标（星芒画框 × 羽毛钢笔）。
 class NavWorkspaceGlyph extends StatelessWidget {
   const NavWorkspaceGlyph({
     super.key,
     required this.mode,
     required this.size,
     required this.color,
+    this.dropShadow = false,
   });
 
   final NavWorkspaceMode mode;
   final double size;
   final Color color;
+  final bool dropShadow;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size.square(size),
-      painter: _WorkspaceGlyphPainter(mode: mode, color: color),
+      painter: _WorkspaceGlyphPainter(
+        mode: mode,
+        color: color,
+        dropShadow: dropShadow,
+      ),
     );
   }
 }
 
 class _WorkspaceGlyphPainter extends CustomPainter {
-  const _WorkspaceGlyphPainter({required this.mode, required this.color});
+  const _WorkspaceGlyphPainter({
+    required this.mode,
+    required this.color,
+    this.dropShadow = false,
+  });
 
   final NavWorkspaceMode mode;
   final Color color;
+  final bool dropShadow;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24.0;
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.85 * s
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
+  void _paintGlyph(Canvas canvas, double s, Paint stroke, Paint fill) {
     if (mode == NavWorkspaceMode.image) {
       // 1) 缺角画框（右上留空给四芒星）
       final frame = Path()
@@ -461,7 +472,7 @@ class _WorkspaceGlyphPainter extends CustomPainter {
         ..lineTo(cx - rOut, cy)
         ..lineTo(cx - rIn, cy - rIn)
         ..close();
-      canvas.drawPath(star, Paint()..color = color);
+      canvas.drawPath(star, fill);
     } else {
       // 羽毛钢笔（Quill Feather，呼应 NovelAI 经典文学符号）
       final plume = Path()
@@ -485,15 +496,46 @@ class _WorkspaceGlyphPainter extends CustomPainter {
   }
 
   @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    if (dropShadow) {
+      final shadowStroke = Paint()
+        ..color = Colors.black.withValues(alpha: 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.95 * s
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
+      final shadowFill = Paint()
+        ..color = Colors.black.withValues(alpha: 0.72)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
+      canvas.save();
+      canvas.translate(0, 1.0 * s);
+      _paintGlyph(canvas, s, shadowStroke, shadowFill);
+      canvas.restore();
+    }
+
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.85 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()..color = color;
+    _paintGlyph(canvas, s, stroke, fill);
+  }
+
+  @override
   bool shouldRepaint(covariant _WorkspaceGlyphPainter old) =>
-      old.mode != mode || old.color != color;
+      old.mode != mode || old.color != color || old.dropShadow != dropShadow;
 }
 
-/// P3 · Bayer 4×4 有序抖动反重力像素流体基座（48px 导航栏工作区切换专用）。
+/// N3 · 磁悬浮光槽（Antigravity Pedestal，48px 导航栏工作区切换专用）。
 ///
-/// 垫于 [NavWorkspaceFlipSwitch] 底层，从底部分隔像素基线向上翻涌并完整穿透图标背面，
-/// 在顶缘无痕淡出；随图像/文字模式切换平滑过渡棱镜流彩并触发上涌脉冲波。
-/// 在 `reducedMotion` 或系统关闭动画时优雅定格为静态点阵边界，不启动循环 Ticker。
+/// 底部两行像素发射槽向上托出收束 Bayer 4×4 短尾流，轻托工作区图标底部而不侵入笔画前景；
+/// 整槽共享悬停状态：悬停时图标轻浮 -2.5px、尾流升高提速、发射槽增亮；
+/// 点击切换模式时平滑过渡蓝青↔暖金棱镜流彩并触发上涌脉冲波；
+/// 在 `reducedMotion` 或系统关闭动画时优雅定格为静态磁悬浮光槽，不启动循环 Ticker。
 class NavWorkspaceFluidDock extends StatefulWidget {
   const NavWorkspaceFluidDock({
     super.key,
@@ -514,9 +556,13 @@ class _NavWorkspaceFluidDockState extends State<NavWorkspaceFluidDock>
     with TickerProviderStateMixin {
   AnimationController? _clock;
   late final AnimationController _modeCtrl;
+  late final AnimationController _hoverCtrl;
   late final AnimationController _pulseCtrl;
   bool _still = false;
   bool _initialized = false;
+  bool _hovered = false;
+  double _phase = 1.35 * 2.4;
+  double _lastClockSec = 0.0;
 
   @override
   void initState() {
@@ -525,6 +571,10 @@ class _NavWorkspaceFluidDockState extends State<NavWorkspaceFluidDock>
       vsync: this,
       duration: const Duration(milliseconds: 480),
       value: widget.mode == NavWorkspaceMode.text ? 1.0 : 0.0,
+    );
+    _hoverCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
     );
     _pulseCtrl = AnimationController(
       vsync: this,
@@ -566,24 +616,53 @@ class _NavWorkspaceFluidDockState extends State<NavWorkspaceFluidDock>
     }
   }
 
+  void _onClockTick() {
+    final nowSec = (_clock?.value ?? 0.0) * 60.0;
+    var dt = nowSec - _lastClockSec;
+    if (dt < 0) dt += 60.0;
+    dt = dt.clamp(0.0, 0.05);
+    _lastClockSec = nowSec;
+    final hoverT = Curves.easeOutCubic.transform(_hoverCtrl.value);
+    // 悬停时平滑提速且保持相位单调递增，避免 60s 回绕或离开悬停时的倒流跳帧
+    _phase += dt * (2.4 + hoverT * 1.4);
+  }
+
   void _syncClock() {
     if (_still) {
       _clock?.stop();
     } else {
-      _clock ??= AnimationController(
-        vsync: this,
-        duration: const Duration(seconds: 60),
-      );
+      if (_clock == null) {
+        _clock = AnimationController(
+          vsync: this,
+          duration: const Duration(seconds: 60),
+        )..addListener(_onClockTick);
+        _lastClockSec = 0.0;
+      }
       if (!_clock!.isAnimating) {
+        _lastClockSec = _clock!.value * 60.0;
         _clock!.repeat();
       }
     }
   }
 
+  void _setHover(bool value) {
+    if (_hovered == value) return;
+    _hovered = value;
+    if (_still) {
+      _hoverCtrl.value = value ? 1.0 : 0.0;
+    } else if (value) {
+      _hoverCtrl.forward();
+    } else {
+      _hoverCtrl.reverse();
+    }
+  }
+
   @override
   void dispose() {
+    _clock?.removeListener(_onClockTick);
     _clock?.dispose();
     _modeCtrl.dispose();
+    _hoverCtrl.dispose();
     _pulseCtrl.dispose();
     super.dispose();
   }
@@ -593,57 +672,82 @@ class _NavWorkspaceFluidDockState extends State<NavWorkspaceFluidDock>
     final c = context.ui;
     final listenables = <Listenable>[
       _modeCtrl,
+      _hoverCtrl,
       _pulseCtrl,
       if (_clock != null) _clock!,
     ];
-    return SizedBox(
-      width: double.infinity,
-      height: 58,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: Listenable.merge(listenables),
-                builder: (context, _) {
-                  final t = _still ? 1.35 : (_clock?.value ?? 0.0) * 60.0;
-                  final pt = _pulseCtrl.value;
-                  final pulse = !_still && pt < 1.0
-                      ? math.sin(pt * math.pi) * math.exp(-pt * 1.4)
-                      : 0.0;
-                  return CustomPaint(
-                    painter: _BayerFluidDividerPainter(
-                      time: t,
-                      modeLerp: _modeCtrl.value,
-                      pulse: pulse,
-                      dark: c.dark,
-                    ),
-                  );
-                },
+    return MouseRegion(
+      onEnter: (_) => _setHover(true),
+      onExit: (_) => _setHover(false),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge(listenables),
+                  builder: (context, _) {
+                    final hoverT = Curves.easeOutCubic.transform(
+                      _hoverCtrl.value,
+                    );
+                    final pt = _pulseCtrl.value;
+                    final pulse = !_still && pt < 1.0
+                        ? math.sin(pt * math.pi) * math.exp(-pt * 1.4)
+                        : 0.0;
+                    return CustomPaint(
+                      painter: _AntigravityPedestalPainter(
+                        phase: _still ? 1.35 * 2.4 : _phase,
+                        modeLerp: _modeCtrl.value,
+                        hover: hoverT,
+                        pulse: pulse,
+                        dark: c.dark,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: widget.child,
-          ),
-        ],
+            Positioned.fill(
+              child: _WorkspaceFluidDockScope(
+                hoverListenable: _hoverCtrl,
+                child: AnimatedBuilder(
+                  animation: _hoverCtrl,
+                  builder: (context, child) {
+                    final hoverT = Curves.easeOutCubic.transform(
+                      _hoverCtrl.value,
+                    );
+                    final liftY = _still ? 0.0 : -2.5 * hoverT;
+                    return Transform.translate(
+                      offset: Offset(0, liftY),
+                      child: child,
+                    );
+                  },
+                  child: widget.child,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _BayerFluidDividerPainter extends CustomPainter {
-  const _BayerFluidDividerPainter({
-    required this.time,
+class _AntigravityPedestalPainter extends CustomPainter {
+  const _AntigravityPedestalPainter({
+    required this.phase,
     required this.modeLerp,
+    required this.hover,
     required this.pulse,
     required this.dark,
   });
 
-  final double time;
+  final double phase;
   final double modeLerp;
+  final double hover;
   final double pulse;
   final bool dark;
 
@@ -678,64 +782,73 @@ class _BayerFluidDividerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    if (w <= 6 || h <= 8) return;
+    if (w <= 16 || h <= 16) return;
 
     const step = 2.0;
     const dotSize = 1.6;
-    final baseY = h - 4.0;
+    final baseY = h - 5.0;
     final cx = w * 0.5;
     final paint = Paint()..style = PaintingStyle.fill;
 
+    // 1) 收束磁悬浮短尾流：从底部发射槽向上轻托图标下缘，不侵入前景笔画
+    final plumeHeight = 20.0 + hover * 6.0 + pulse * 8.0;
+    final topY = baseY - plumeHeight;
+    final startPy = math.max(12.0, (topY / step).floor() * step);
+
     var row = 0;
-    for (var py = 2.0; py < baseY; py += step, row++) {
-      final u = (baseY - py) / (baseY - 2.0);
-      final topFade = u > 0.80 ? (1.0 - u) / 0.20 : 1.0;
+    for (var py = startPy; py < baseY; py += step, row++) {
+      final u = (baseY - py) / plumeHeight;
+      if (u < 0.0 || u > 1.0) continue;
+      final coneHalf = 15.0 - u * 4.5;
       var col = 0;
-      for (var px = 2.0; px < w - 2.0; px += step, col++) {
-        final xNorm = (px - cx) / (w * 0.48);
-        final radial = (1.0 - xNorm * xNorm * 0.82).clamp(0.0, 1.0);
-        if (radial <= 0.02) continue;
-
-        final w1 = math.sin(
-          px * 0.24 - time * 2.1 + math.cos(py * 0.14 + time * 2.8) * 1.4,
-        );
-        final w2 = math.cos(px * 0.16 + py * 0.22 + time * 3.2);
+      for (var px = 6.0; px < w - 6.0; px += step, col++) {
+        final xDist = (px - cx).abs() / coneHalf;
+        if (xDist >= 1.0) continue;
+        final xNorm = (px - cx) / 16.0;
+        final radial = 1.0 - xDist * xDist;
+        final w1 = math.sin(px * 0.30 - phase + py * 0.22);
+        final w2 = math.cos(px * 0.22 + py * 0.26 + phase * 1.4167);
         final plume = (w1 * 0.5 + w2 * 0.5) * 0.5 + 0.5;
-
-        var density =
-            radial * math.pow(1.0 - u, 1.05).toDouble() * (0.46 + plume * 0.86) +
-            pulse * radial * (1.0 - u * 0.6) * 0.45;
-        if (py >= baseY - 4.0) {
-          density += 0.46 * radial;
-        }
-        density *= topFade;
+        final density =
+            radial *
+                math.pow(1.0 - u, 1.15).toDouble() *
+                (0.55 + plume * 0.75 + hover * 0.26) +
+            pulse * radial * 0.40;
 
         final threshold = _bayer4[row & 3][col & 3];
         if (density > threshold) {
-          final alpha = (0.32 + (density - threshold) * 1.28)
-              .clamp(0.0, dark ? 0.90 : 0.78);
+          final alpha = (0.35 + (density - threshold) * 1.30)
+              .clamp(0.0, dark ? 0.94 : 0.80);
           paint.color = _samplePrismColor(u, xNorm).withValues(alpha: alpha);
           canvas.drawRect(Rect.fromLTWH(px, py, dotSize, dotSize), paint);
         }
       }
     }
 
-    // 底部清晰亮像素边界（视觉锚点，区别于普通组间细灰短线）
-    for (var px = 3.0; px < w - 3.0; px += step) {
-      final xNorm = (px - cx) / (w * 0.46);
-      final env = (1.0 - xNorm.abs() * 0.72).clamp(0.0, 1.0);
-      paint.color = _samplePrismColor(
-        0.12,
-        xNorm,
-      ).withValues(alpha: (dark ? 0.80 : 0.72) * env);
-      canvas.drawRect(Rect.fromLTWH(px, baseY, dotSize, dotSize), paint);
+    // 2) 底部双行发光像素发射槽（视觉底座兼分组锚点）
+    for (var rOff = 0; rOff < 2; rOff++) {
+      final py = baseY + rOff * 2.0;
+      final margin = rOff == 0 ? 8.0 : 11.0;
+      for (var px = margin; px < w - margin; px += step) {
+        final xNorm = (px - cx) / 16.0;
+        final env = (1.0 - xNorm.abs() * 0.55).clamp(0.0, 1.0);
+        final baseAlpha =
+            (rOff == 0 ? 0.92 : 0.48) + hover * (rOff == 0 ? 0.08 : 0.14);
+        final alpha = (baseAlpha * env).clamp(0.0, dark ? 1.0 : 0.88);
+        paint.color = _samplePrismColor(
+          rOff == 0 ? 0.18 : 0.04,
+          xNorm,
+        ).withValues(alpha: alpha);
+        canvas.drawRect(Rect.fromLTWH(px, py, dotSize, dotSize), paint);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _BayerFluidDividerPainter old) =>
-      old.time != time ||
+  bool shouldRepaint(covariant _AntigravityPedestalPainter old) =>
+      old.phase != phase ||
       old.modeLerp != modeLerp ||
+      old.hover != hover ||
       old.pulse != pulse ||
       old.dark != dark;
 }

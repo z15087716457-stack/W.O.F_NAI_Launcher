@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
@@ -8,6 +9,7 @@ import 'package:nai_launcher/presentation/themes/app_theme.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_engine_badge.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
@@ -668,6 +670,11 @@ void main() {
     await tester.pump();
     expect(openedTextPage, NavTextPage.lorebook);
     expect(find.byKey(const Key('main-nav-workspace-fluid')), findsOneWidget);
+    // 悬停整槽（N3 磁悬浮光槽）并再次点击切换回图像模式，确保联动无异常
+    await hoverOver(tester, find.byKey(const Key('main-nav-workspace-fluid')));
+    await tester.tap(find.byKey(const Key('main-nav-workspace-fluid')));
+    await tester.pump();
+    expect(switchedMode, NavWorkspaceMode.image);
   });
 
   testWidgets('thinking strip scrolls ticker horizontally, expands with scroll body, and preserves expanded state on completion', (
@@ -1310,5 +1317,109 @@ void main() {
     await tester.tap(find.text('检查铜铃'));
     await tester.pump();
     expect(toggledListItem, ('quests', 0));
+  });
+
+  testWidgets('new story third-party engine choice uses official Pi SVG while story list keeps provider icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const dsModel = TextModelOption(
+      providerId: 'deepseek',
+      modelId: 'deepseek-reasoner',
+      displayName: 'DeepSeek R1',
+      badge: 'DeepSeek',
+      subtitle: 'https://api.deepseek.com',
+      logoAsset: 'deepseek-color',
+      isOfficialNai: false,
+    );
+    const officialModel = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+      isOfficialNai: true,
+    );
+    final dsStory = TextStory(
+      id: 'st_ds',
+      title: '深海钟楼',
+      mode: TextStoryMode.adventure,
+      engine: TextStoryEngine.thirdParty,
+      providerId: 'deepseek',
+      modelId: 'deepseek-reasoner',
+      blocks: const [],
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+    final assembly = TextContextAssembly.assemble(
+      story: dsStory,
+      availableLorebooks: const [],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: [dsStory],
+              activeStory: dsStory,
+              lorebooks: const [],
+              availableModels: const [officialModel, dsModel],
+              activeModel: dsModel,
+              contextAssembly: assembly,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: TextStudioStorageService.builtInScenarios,
+            ),
+            actions: noopActions(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 列表故事卡仍显示具体第三方模型厂商图标（DeepSeek）
+    final cardBadgeSvg = tester.widget<SvgPicture>(
+      find.descendant(
+        of: find.byKey(const Key('story-engine-badge-st_ds')),
+        matching: find.byType(SvgPicture),
+      ),
+    );
+    expect(
+      (cardBadgeSvg.bytesLoader as SvgAssetLoader).assetName,
+      'assets/icons/providers/deepseek-color.svg',
+    );
+
+    // 打开「新建本地故事」对话框：第三方引擎选择卡必须强制显示官方 Pi SVG
+    await tester.tap(find.byKey(const Key('text-studio-new-story')));
+    await tester.pumpAndSettle();
+
+    final thirdPartyCard = find.byKey(const Key('new-story-engine-third-party'));
+    expect(thirdPartyCard, findsOneWidget);
+    final badge = tester.widget<TextStoryEngineBadge>(
+      find.descendant(
+        of: thirdPartyCard,
+        matching: find.byType(TextStoryEngineBadge),
+      ),
+    );
+    expect(badge.forcePiIcon, isTrue);
+
+    final choiceSvg = tester.widget<SvgPicture>(
+      find.descendant(
+        of: thirdPartyCard,
+        matching: find.byType(SvgPicture),
+      ),
+    );
+    expect(
+      (choiceSvg.bytesLoader as SvgAssetLoader).assetName,
+      'assets/icons/pi-icon.svg',
+    );
   });
 }

@@ -150,9 +150,6 @@ class _TextStudioViewState extends State<TextStudioView> {
     final hasThirdParty = widget.data.availableModels.any(
       (m) => !m.isOfficialNai,
     );
-    final thirdPartySample = hasThirdParty
-        ? widget.data.availableModels.firstWhere((m) => !m.isOfficialNai)
-        : null;
     var mode = TextStoryMode.adventure;
     var engine = widget.data.activeStory?.engine ?? TextStoryEngine.officialNai;
     if (engine == TextStoryEngine.thirdParty && !hasThirdParty) {
@@ -262,9 +259,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       engine == TextStoryEngine.thirdParty,
                                   enabled: hasThirdParty,
                                   accentColor: c.accent,
-                                  icon: TextStoryEngineBadge(
+                                  icon: const TextStoryEngineBadge(
                                     engine: TextStoryEngine.thirdParty,
-                                    modelOption: thirdPartySample,
+                                    forcePiIcon: true,
                                     size: 16,
                                   ),
                                   title: l.textStudio_engineThirdParty,
