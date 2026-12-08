@@ -7,6 +7,7 @@ import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/text_tool_catalog.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/text_studio_storage_service.dart';
+import '../text_studio/text_story_gm_tools.dart';
 import '../text_studio/text_studio_provider.dart';
 
 /// Text Studio Agent 专用工具执行器（与生图 Agent 完全隔离）。
@@ -14,15 +15,18 @@ class NaiTextAgentTools {
   NaiTextAgentTools({
     required TextStudioController Function() readController,
     required TextStudioState Function() readState,
+    SceneForgeExecutor? forgeScene,
     bool Function()? isAlive,
   }) : _readController = readController,
        _readState = readState,
+       _forgeScene = forgeScene,
        _isAlive = isAlive ?? _alwaysAlive;
 
   static bool _alwaysAlive() => true;
 
   final TextStudioController Function() _readController;
   final TextStudioState Function() _readState;
+  final SceneForgeExecutor? _forgeScene;
   final bool Function() _isAlive;
   final _uuid = const Uuid();
 
@@ -79,8 +83,43 @@ class NaiTextAgentTools {
       'story_setup_update' => _handleStorySetupUpdate(params),
       'story_blocks_manage' => _handleStoryBlocksManage(params),
       'preset_manage' => _handlePresetManage(params),
+      'story_board' => await _handleStoryBoard(params, cancellation),
       _ => throw NaiAgentToolError('unknown_tool', 'Unknown text tool: $name'),
     };
+  }
+
+  Future<Map<String, dynamic>> _handleStoryBoard(
+    Map<String, dynamic> params,
+    NaiAgentCancellation cancellation,
+  ) {
+    final story = _requireStory(params['story_id'] as String?);
+    final ctrl = _readController();
+    final gm = TextStoryGmTools(
+      storyId: story.id,
+      readStory: (id) =>
+          _readState().stories.where((s) => s.id == id).firstOrNull,
+      readLorebooks: () => _readState().lorebooks,
+      upsertBoardCard: (id, card) => ctrl.upsertBoardCard(card, storyId: id),
+      removeBoardCard: (id, cardId) =>
+          ctrl.removeBoardCard(cardId, storyId: id),
+      addLorebook: ({
+        required name,
+        required keys,
+        required content,
+        storyId,
+        enabled = true,
+      }) => ctrl.addLorebook(
+        name: name,
+        keys: keys,
+        content: content,
+        storyId: storyId,
+      ),
+      updateLorebook: ctrl.updateLorebook,
+      deleteLorebook: ctrl.deleteLorebook,
+      forgeScene: _forgeScene,
+      isAlive: _isAlive,
+    );
+    return gm.execute('story_board', params, cancellation);
   }
 
   TextStory? _findStory(String? storyId) {

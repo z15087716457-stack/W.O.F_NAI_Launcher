@@ -5,6 +5,7 @@ const naiTextAgentDomainToolNames = [
   'story_setup_update',
   'story_blocks_manage',
   'preset_manage',
+  'story_board',
 ];
 
 const naiTextAgentToolNames = [

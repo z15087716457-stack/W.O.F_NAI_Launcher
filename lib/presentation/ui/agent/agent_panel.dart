@@ -481,6 +481,7 @@ class _AgentPanelState extends State<AgentPanel> {
       body = Column(
         children: [
           _headerView!,
+          if (widget.slots.scopedBanner != null) widget.slots.scopedBanner!,
           if (d.externalNotice != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

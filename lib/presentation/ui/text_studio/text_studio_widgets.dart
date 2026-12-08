@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
@@ -14,6 +16,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
+import 'scene_forge_icon.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 
@@ -592,9 +595,26 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       }
     }
     if (keywordMap.isEmpty) {
-      return SelectableText(
-        widget.isStreamingThis ? '$text▍' : text,
-        style: style,
+      if (!widget.isStreamingThis) {
+        return SelectableText(text, style: style);
+      }
+      return Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            if (text.isNotEmpty) TextSpan(text: text),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: _StreamingCaret(
+                key: const Key('text-studio-streaming-caret'),
+                color: c.accent,
+                fontSize: style.fontSize ?? 15,
+                blinking: text.isEmpty,
+                leadingGap: text.isNotEmpty ? 2.0 : 0.0,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -653,9 +673,15 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     }
     if (widget.isStreamingThis) {
       spans.add(
-        TextSpan(
-          text: ' ▍',
-          style: style.copyWith(color: c.accent),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: _StreamingCaret(
+            key: const Key('text-studio-streaming-caret'),
+            color: c.accent,
+            fontSize: style.fontSize ?? 15,
+            blinking: text.isEmpty,
+            leadingGap: text.isNotEmpty ? 2.0 : 0.0,
+          ),
         ),
       );
     }
@@ -1204,11 +1230,14 @@ class TextStudioComposerDock extends StatefulWidget {
     required this.data,
     required this.actions,
     required this.onOpenContextModal,
+    this.externalFillNotifier,
   });
 
   final TextStudioViewData data;
   final TextStudioActions actions;
   final VoidCallback onOpenContextModal;
+  final ValueNotifier<({String text, TextComposerMode mode})?>?
+  externalFillNotifier;
 
   @override
   State<TextStudioComposerDock> createState() => _TextStudioComposerDockState();
@@ -1219,7 +1248,35 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
   final _focusNode = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    widget.externalFillNotifier?.addListener(_onExternalFill);
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStudioComposerDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalFillNotifier != widget.externalFillNotifier) {
+      oldWidget.externalFillNotifier?.removeListener(_onExternalFill);
+      widget.externalFillNotifier?.addListener(_onExternalFill);
+    }
+  }
+
+  void _onExternalFill() {
+    final req = widget.externalFillNotifier?.value;
+    if (req == null) return;
+    widget.actions.onSetComposerMode(req.mode);
+    _controller.value = TextEditingValue(
+      text: req.text,
+      selection: TextSelection.collapsed(offset: req.text.length),
+    );
+    _focusNode.requestFocus();
+    widget.externalFillNotifier?.value = null;
+  }
+
+  @override
   void dispose() {
+    widget.externalFillNotifier?.removeListener(_onExternalFill);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -2017,6 +2074,16 @@ class TextStudioInspector extends StatefulWidget {
     this.initialTab = 0,
     this.highlightedLoreId,
     this.topChromeHeight = 0,
+    this.sceneViewportBuilder,
+    this.activeSceneId,
+    this.scenePoppedOut = false,
+    this.scenePaused = false,
+    this.hiddenForModal = false,
+    this.onSelectScene,
+    this.onToggleScenePopout,
+    this.onToggleScenePaused,
+    this.onFillComposer,
+    this.onModalOverlayChanged,
   });
 
   final TextStudioViewData data;
@@ -2024,6 +2091,16 @@ class TextStudioInspector extends StatefulWidget {
   final int initialTab;
   final String? highlightedLoreId;
   final double topChromeHeight;
+  final TextSceneViewportBuilder? sceneViewportBuilder;
+  final String? activeSceneId;
+  final bool scenePoppedOut;
+  final bool scenePaused;
+  final bool hiddenForModal;
+  final ValueChanged<String>? onSelectScene;
+  final ValueChanged<bool>? onToggleScenePopout;
+  final VoidCallback? onToggleScenePaused;
+  final void Function(String text, TextComposerMode mode)? onFillComposer;
+  final ValueChanged<bool>? onModalOverlayChanged;
 
   @override
   State<TextStudioInspector> createState() => _TextStudioInspectorState();
@@ -2325,12 +2402,100 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   }
 
   Future<void> _openBoardCardDialog({TextStoryBoardCard? editing}) async {
-    final result = await showDialog<TextStoryBoardCard>(
-      context: context,
-      builder: (_) => _BoardCardEditDialog(editing: editing),
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextStoryBoardCard>(
+        context: context,
+        builder: (_) => _BoardCardEditDialog(editing: editing),
+      );
+      if (result != null) {
+        widget.actions.onUpsertBoardCard?.call(result);
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openSvgZoomDialog(TextStoryBoardCard card) async {
+    final c = context.ui;
+    final sanitized = SceneHtmlSanitizer.sanitizeBoardSvg(
+      card.svg,
+      themeVars: buildStudioThemeCssVars(c),
     );
-    if (result != null) {
-      widget.actions.onUpsertBoardCard?.call(result);
+    if (sanitized == null) return;
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          key: Key('text-studio-svg-zoom-${card.id}'),
+          backgroundColor: c.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620, maxHeight: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          card.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            13.5,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.pop(ctx),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(Icons.close, size: 15, color: c.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.bg,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Center(
+                        child: SvgPicture.string(
+                          sanitized,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (card.summary.trim().isNotEmpty)
+                    Text(
+                      card.summary.trim(),
+                      style: UiText.sans(11.5, color: c.muted, height: 1.45),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
     }
   }
 
@@ -2340,6 +2505,14 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     TextStory story,
   ) {
     final cards = story.boardCards;
+    final sceneCards = cards.where((card) => card.isScene).toList();
+    final regularCards = cards.where((card) => !card.isScene).toList();
+    final activeScene = sceneCards.isEmpty
+        ? null
+        : sceneCards
+              .where((card) => card.id == widget.activeSceneId)
+              .firstOrNull ??
+            sceneCards.first;
     final hasManualNotes =
         story.memory.trim().isNotEmpty || story.authorsNote.trim().isNotEmpty;
     final notesOpen = _boardNotesExpanded || hasManualNotes;
@@ -2375,6 +2548,43 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ),
           ],
         ),
+        if (activeScene != null)
+          _StorySceneDockedStage(
+            key: Key('text-studio-scene-stage-${activeScene.id}'),
+            scenes: sceneCards,
+            activeScene: activeScene,
+            generating: widget.data.generating,
+            poppedOut: widget.scenePoppedOut,
+            paused: widget.scenePaused,
+            hiddenForModal: widget.hiddenForModal,
+            viewportBuilder: widget.sceneViewportBuilder,
+            onSelectScene: (id) => widget.onSelectScene?.call(id),
+            onTogglePopout: (open) => widget.onToggleScenePopout?.call(open),
+            onTogglePause: () => widget.onToggleScenePaused?.call(),
+            onToggleCollapse: () =>
+                widget.actions.onToggleBoardCardCollapsed?.call(activeScene.id),
+            onTogglePin: () =>
+                widget.actions.onToggleBoardCardPinned?.call(activeScene.id),
+            onOpenForge: widget.actions.onOpenSceneForge == null
+                ? null
+                : () => widget.actions.onOpenSceneForge!.call(activeScene),
+            onRollback:
+                activeScene.canRollbackScene &&
+                    widget.actions.onRollbackBoardScene != null
+                ? () =>
+                    widget.actions.onRollbackBoardScene!.call(activeScene.id)
+                : null,
+            onDelete: () =>
+                widget.actions.onRemoveBoardCard?.call(activeScene.id),
+            onSetState: (patch) => widget.actions.onPatchBoardCardState?.call(
+              activeScene.id,
+              patch,
+            ),
+            onSendAction: (text, mode) =>
+                widget.actions.onSendSceneAction?.call(text, mode),
+            onFillInput: (text, mode) =>
+                widget.onFillComposer?.call(text, mode),
+          ),
         if (cards.isEmpty)
           Container(
             key: const Key('text-studio-board-empty'),
@@ -2403,7 +2613,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ),
           )
         else
-          for (final card in cards)
+          for (final card in regularCards)
             _StoryBoardCardTile(
               key: Key('text-studio-board-card-${card.id}'),
               card: card,
@@ -2417,6 +2627,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   .actions
                   .onToggleBoardListItemChecked
                   ?.call(card.id, idx),
+              onZoomSvg: card.kind == TextStoryBoardCardKind.svg
+                  ? () => _openSvgZoomDialog(card)
+                  : null,
             ),
         // 折叠式长期记忆 & 作者注抽屉（默认收起，保持空白面板的零冗余感）
         Container(
@@ -3041,6 +3254,84 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ),
             ],
           ),
+          if (models.any((m) => !m.isOfficialNai)) ...[
+            Builder(
+              builder: (_) {
+                final thirdPartyModels = models
+                    .where((m) => !m.isOfficialNai)
+                    .toList();
+                final forgeKey = prefs.sceneForgeModelKey.trim();
+                final hasForge =
+                    forgeKey.isNotEmpty &&
+                    thirdPartyModels.any((m) => m.selectionKey == forgeKey);
+                final effectiveForgeKey = hasForge ? forgeKey : '';
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: [
+                    Row(
+                      spacing: 5,
+                      children: [
+                        SceneForgeIcon(size: 12, color: c.evo),
+                        Text(
+                          l.textStudio_sceneForgeModelLabel,
+                          style: UiText.sans(11, color: c.faint),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          key: const Key('text-studio-scene-forge-model-dropdown'),
+                          value: effectiveForgeKey,
+                          isExpanded: true,
+                          dropdownColor: c.raised,
+                          style: UiText.sans(11.5, color: c.ink),
+                          icon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: c.muted,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(
+                                l.textStudio_suggestionsFollowCurrent,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            for (final m in thirdPartyModels)
+                              DropdownMenuItem(
+                                value: m.selectionKey,
+                                child: Text(
+                                  '${m.displayName} (${m.badge})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v == null) return;
+                            widget.actions.onUpdateReadingPrefs(
+                              prefs.copyWith(sceneForgeModelKey: v),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -4891,9 +5182,114 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
   }
 }
 
-String _fmtTok(int tokens) {
-  if (tokens >= 1000) return '${(tokens / 1000).toStringAsFixed(1)}k';
+/// 统一格式化文本工坊 Token 数值（支持 `M` / `k` / 原值，兼容 1M+ 长上下文窗口）。
+String formatTextStudioTokens(int tokens) {
+  if (tokens >= 1000000) {
+    final raw = (tokens / 1000000).toStringAsFixed(
+      tokens % 1000000 == 0 ? 0 : 2,
+    );
+    final trimmed = raw.contains('.')
+        ? raw.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+        : raw;
+    return '${trimmed}M';
+  }
+  if (tokens >= 1000) {
+    final raw = (tokens / 1000).toStringAsFixed(tokens % 1000 == 0 ? 0 : 1);
+    return '${raw}k';
+  }
   return '$tokens';
+}
+
+String _fmtTok(int tokens) => formatTextStudioTokens(tokens);
+
+/// 流式生成光标：未出字等待态按标准编辑器节奏（~530ms）自然闪烁并贴齐行首，
+/// 持续吐字时常亮跟随字尾；系统关闭动画时优雅定格不启动循环 Ticker。
+class _StreamingCaret extends StatefulWidget {
+  const _StreamingCaret({
+    super.key,
+    required this.color,
+    required this.fontSize,
+    required this.blinking,
+    this.leadingGap = 0,
+  });
+
+  final Color color;
+  final double fontSize;
+  final bool blinking;
+  final double leadingGap;
+
+  @override
+  State<_StreamingCaret> createState() => _StreamingCaretState();
+}
+
+class _StreamingCaretState extends State<_StreamingCaret>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _ctrl;
+  bool _still = false;
+
+  void _sync() {
+    final shouldBlink = widget.blinking && !_still;
+    if (shouldBlink) {
+      _ctrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1060),
+      );
+      if (!_ctrl!.isAnimating) {
+        _ctrl!.repeat();
+      }
+    } else {
+      _ctrl?.stop();
+      _ctrl?.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StreamingCaret oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.blinking != widget.blinking) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = Padding(
+      padding: EdgeInsets.only(left: widget.leadingGap),
+      child: Container(
+        width: 2.0,
+        height: (widget.fontSize * 1.12).clamp(14.0, 26.0),
+        decoration: BoxDecoration(
+          color: widget.color,
+          borderRadius: BorderRadius.circular(1.0),
+        ),
+      ),
+    );
+    final ctrl = _ctrl;
+    if (!widget.blinking || _still || ctrl == null) {
+      return bar;
+    }
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (_, child) => Opacity(
+        opacity: ctrl.value < 0.5 ? 1.0 : 0.0,
+        child: child,
+      ),
+      child: bar,
+    );
+  }
 }
 
 String _formatRelativeTime(DateTime updatedAt) {
@@ -4905,7 +5301,347 @@ String _formatRelativeTime(DateTime updatedAt) {
   return '${updatedAt.month}/${updatedAt.day}';
 }
 
-/// 第三方引擎右侧「面板」自定义卡片渲染组件（支持 text / tags / kv / list 四形态）。
+/// 第三方引擎右侧「面板」顶部单活微场景（`scene`）沙盒画布视窗：
+/// - 多个 `scene` 卡共用唯一 1 个活跃 WebView2 宿主 + 紧凑标签切换；
+/// - 弹出至方案 B 独立放大窗时自动收成轻量占位收回条，确保全局单活；
+/// - 顶栏提供手绘 `SceneForgeIcon`「工匠」按钮，点击直接复用右侧文本 Agent 侧栏进入该卡一对一精修。
+class _StorySceneDockedStage extends StatelessWidget {
+  const _StorySceneDockedStage({
+    super.key,
+    required this.scenes,
+    required this.activeScene,
+    required this.generating,
+    required this.poppedOut,
+    required this.paused,
+    required this.hiddenForModal,
+    required this.viewportBuilder,
+    required this.onSelectScene,
+    required this.onTogglePopout,
+    required this.onTogglePause,
+    required this.onToggleCollapse,
+    required this.onTogglePin,
+    required this.onOpenForge,
+    required this.onRollback,
+    required this.onDelete,
+    required this.onSetState,
+    required this.onSendAction,
+    required this.onFillInput,
+  });
+
+  final List<TextStoryBoardCard> scenes;
+  final TextStoryBoardCard activeScene;
+  final bool generating;
+  final bool poppedOut;
+  final bool paused;
+  final bool hiddenForModal;
+  final TextSceneViewportBuilder? viewportBuilder;
+  final ValueChanged<String> onSelectScene;
+  final ValueChanged<bool> onTogglePopout;
+  final VoidCallback onTogglePause;
+  final VoidCallback onToggleCollapse;
+  final VoidCallback onTogglePin;
+  final VoidCallback? onOpenForge;
+  final VoidCallback? onRollback;
+  final VoidCallback onDelete;
+  final void Function(Map<String, dynamic> patch) onSetState;
+  final void Function(String text, TextComposerMode mode) onSendAction;
+  final void Function(String text, TextComposerMode mode) onFillInput;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+            decoration: BoxDecoration(
+              color: c.raised,
+              border: Border(bottom: BorderSide(color: c.border)),
+            ),
+            child: Row(
+              spacing: 4,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 4,
+                      children: [
+                        for (final sc in scenes)
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              onTap: () => onSelectScene(sc.id),
+                              child: Container(
+                                key: Key('text-studio-scene-tab-${sc.id}'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: sc.id == activeScene.id
+                                      ? c.accent.withValues(alpha: .16)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  sc.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(
+                                    11,
+                                    weight: sc.id == activeScene.id
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: sc.id == activeScene.id
+                                        ? c.accent
+                                        : c.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (onOpenForge != null)
+                  Tooltip(
+                    message: l.textStudio_sceneForgeTooltip,
+                    child: InkWell(
+                      key: Key('text-studio-scene-forge-btn-${activeScene.id}'),
+                      onTap: onOpenForge,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.evo.withValues(alpha: .14),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            SceneForgeIcon(size: 12.5, color: c.evo),
+                            Text(
+                              l.textStudio_sceneForgeBtn,
+                              style: UiText.sans(
+                                10.5,
+                                weight: FontWeight.w600,
+                                color: c.evo,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (onRollback != null)
+                  Tooltip(
+                    message: l.textStudio_sceneRollbackTooltip,
+                    child: InkWell(
+                      key: Key('text-studio-scene-rollback-${activeScene.id}'),
+                      onTap: onRollback,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Icon(Icons.undo_rounded, size: 13.5, color: c.muted),
+                      ),
+                    ),
+                  ),
+                Tooltip(
+                  message: poppedOut
+                      ? l.textStudio_sceneDockBack
+                      : l.textStudio_scenePopout,
+                  child: InkWell(
+                    key: Key('text-studio-scene-popout-${activeScene.id}'),
+                    onTap: () => onTogglePopout(!poppedOut),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(
+                        poppedOut
+                            ? Icons.close_fullscreen_rounded
+                            : Icons.open_in_full_rounded,
+                        size: 13,
+                        color: c.accent,
+                      ),
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: paused
+                      ? l.textStudio_sceneResume
+                      : l.textStudio_scenePause,
+                  child: InkWell(
+                    key: Key('text-studio-scene-pause-${activeScene.id}'),
+                    onTap: onTogglePause,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(
+                        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                        size: 13.5,
+                        color: c.muted,
+                      ),
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: l.textStudio_boardPinContext,
+                  child: InkWell(
+                    onTap: onTogglePin,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(
+                        activeScene.pinToContext
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                        size: 12.5,
+                        color: activeScene.pinToContext ? c.accent : c.faint,
+                      ),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: onToggleCollapse,
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      activeScene.collapsed
+                          ? Icons.keyboard_arrow_right
+                          : Icons.keyboard_arrow_down,
+                      size: 14,
+                      color: c.muted,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  key: Key('text-studio-board-delete-${activeScene.id}'),
+                  onTap: onDelete,
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(Icons.close, size: 13, color: c.faint),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (poppedOut)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.textStudio_sceneRunningInPopout,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(11, color: c.muted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    key: const Key('text-studio-scene-dock-back-banner'),
+                    onTap: () => onTogglePopout(false),
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.accent.withValues(alpha: .16),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        l.textStudio_sceneDockBack,
+                        style: UiText.sans(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (!activeScene.collapsed)
+            SizedBox(
+              height: 224,
+              child: viewportBuilder != null
+                  ? viewportBuilder!(
+                      context,
+                      card: activeScene,
+                      generating: generating,
+                      paused: paused,
+                      hiddenForModal: hiddenForModal,
+                      onSetState: onSetState,
+                      onSendAction: onSendAction,
+                      onFillInput: onFillInput,
+                    )
+                  : _SceneFallbackPreview(card: activeScene),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SceneFallbackPreview extends StatelessWidget {
+  const _SceneFallbackPreview({required this.card});
+
+  final TextStoryBoardCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Container(
+      color: c.bg,
+      padding: const EdgeInsets.all(12),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          SceneForgeIcon(size: 20, color: c.evo),
+          Text(
+            card.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+          ),
+          if (card.summary.trim().isNotEmpty)
+            Text(
+              card.summary.trim(),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: UiText.sans(11, color: c.muted, height: 1.45),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 第三方引擎右侧「面板」自定义卡片渲染组件（支持 text / tags / kv / list / meters / svg）。
 class _StoryBoardCardTile extends StatelessWidget {
   const _StoryBoardCardTile({
     super.key,
@@ -4915,6 +5651,7 @@ class _StoryBoardCardTile extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onToggleListItem,
+    this.onZoomSvg,
   });
 
   final TextStoryBoardCard card;
@@ -4923,6 +5660,7 @@ class _StoryBoardCardTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<int> onToggleListItem;
+  final VoidCallback? onZoomSvg;
 
   @override
   Widget build(BuildContext context) {
@@ -5014,13 +5752,21 @@ class _StoryBoardCardTile extends StatelessWidget {
               ),
             ],
           ),
-          if (!card.collapsed) _buildBody(c),
+          if (!card.collapsed) _buildBody(context, c),
         ],
       ),
     );
   }
 
-  Widget _buildBody(UiColors c) {
+  Color _meterToneColor(UiColors c, String tone) => switch (tone.toLowerCase()) {
+    'ok' || 'green' || 'emerald' => c.ok,
+    'warn' || 'amber' || 'yellow' => c.warn,
+    'err' || 'error' || 'red' || 'danger' => c.error,
+    'muted' || 'gray' => c.muted,
+    _ => c.accent,
+  };
+
+  Widget _buildBody(BuildContext context, UiColors c) {
     switch (card.kind) {
       case TextStoryBoardCardKind.text:
         return SelectableText(
@@ -5130,6 +5876,112 @@ class _StoryBoardCardTile extends StatelessWidget {
               ),
           ],
         );
+      case TextStoryBoardCardKind.meters:
+        if (card.meters.isEmpty) {
+          return Text('—', style: UiText.sans(11.5, color: c.faint));
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            for (final m in card.meters)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          m.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                      ),
+                      Text(
+                        m.formattedReadout,
+                        style: UiText.mono(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: Container(
+                      height: 6,
+                      color: c.control,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: m.ratio.clamp(0.03, 1.0),
+                          child: ColoredBox(color: _meterToneColor(c, m.tone)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (m.note.isNotEmpty)
+                    Text(
+                      m.note,
+                      style: UiText.sans(10.5, color: c.faint),
+                    ),
+                ],
+              ),
+          ],
+        );
+      case TextStoryBoardCardKind.svg:
+        final sanitized = SceneHtmlSanitizer.sanitizeBoardSvg(
+          card.svg,
+          themeVars: buildStudioThemeCssVars(c),
+        );
+        if (sanitized == null) {
+          return Text(
+            card.summary.isNotEmpty ? card.summary : '—',
+            style: UiText.sans(11.5, color: c.faint),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            MouseRegion(
+              cursor: onZoomSvg != null
+                  ? SystemMouseCursors.click
+                  : MouseCursor.defer,
+              child: GestureDetector(
+                onTap: onZoomSvg,
+                child: Container(
+                  key: Key('text-studio-board-svg-${card.id}'),
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: c.bg,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Center(
+                    child: SvgPicture.string(
+                      sanitized,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (card.summary.trim().isNotEmpty)
+              Text(
+                card.summary.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(10.5, color: c.faint, height: 1.4),
+              ),
+          ],
+        );
+      case TextStoryBoardCardKind.scene:
+        return _SceneFallbackPreview(card: card);
     }
   }
 }
@@ -5367,6 +6219,14 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
                 .map((e) => '${e.key}: ${e.value}')
                 .join('\n'),
             TextStoryBoardCardKind.list => widget.editing!.items.join('\n'),
+            TextStoryBoardCardKind.meters => widget.editing!.meters
+                .map(
+                  (m) =>
+                      '${m.label}: ${m.value}/${m.max}${m.unit.isNotEmpty ? " ${m.unit}" : ""}${m.tone != "accent" ? " | ${m.tone}" : ""}',
+                )
+                .join('\n'),
+            TextStoryBoardCardKind.svg => widget.editing!.svg,
+            TextStoryBoardCardKind.scene => widget.editing!.summary,
           },
   );
 
@@ -5393,6 +6253,9 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
     var items = const <String>[];
     var entries = const <String, String>{};
     var checked = const <bool>[];
+    var meters = const <TextStoryBoardMeter>[];
+    var svg = '';
+    var summary = editing?.summary ?? '';
 
     switch (_kind) {
       case TextStoryBoardCardKind.text:
@@ -5434,6 +6297,47 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
           for (var i = 0; i < lines.length; i++)
             i < prevChecked.length ? prevChecked[i] : false,
         ]);
+      case TextStoryBoardCardKind.meters:
+        final parsed = <TextStoryBoardMeter>[];
+        for (final line in rawBody.split(RegExp(r'\r?\n'))) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+          final parts = trimmed.split('|');
+          final tone = parts.length > 1 ? parts[1].trim() : 'accent';
+          final main = parts[0].trim();
+          final colon = main.indexOf(':');
+          final cnColon = main.indexOf('：');
+          final idx = (colon >= 0 && (cnColon < 0 || colon < cnColon))
+              ? colon
+              : cnColon;
+          if (idx <= 0) continue;
+          final label = main.substring(0, idx).trim();
+          final rhs = main.substring(idx + 1).trim();
+          final match = RegExp(
+            r'^(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?:\s+(.+))?$',
+          ).firstMatch(rhs);
+          if (match == null) continue;
+          final val = double.tryParse(match.group(1)!) ?? 0;
+          final max = double.tryParse(match.group(2)!) ?? 100;
+          final unit = (match.group(3) ?? '').trim();
+          if (label.isNotEmpty && max > 0) {
+            parsed.add(
+              TextStoryBoardMeter(
+                label: label,
+                value: val,
+                max: max,
+                unit: unit,
+                tone: tone.isEmpty ? 'accent' : tone,
+              ),
+            );
+          }
+        }
+        meters = List.unmodifiable(parsed);
+      case TextStoryBoardCardKind.svg:
+        svg = SceneHtmlSanitizer.sanitizeBoardSvg(rawBody) ?? rawBody.trim();
+        if (summary.isEmpty) summary = title;
+      case TextStoryBoardCardKind.scene:
+        summary = rawBody.trim();
     }
 
     Navigator.pop(
@@ -5446,6 +6350,15 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         items: items,
         entries: entries,
         checked: checked,
+        meters: meters,
+        svg: svg,
+        html: editing?.html ?? '',
+        previousHtml: editing?.previousHtml ?? '',
+        summary: summary,
+        sceneState: editing?.sceneState ?? const {},
+        stateSchema: editing?.stateSchema ?? const {},
+        actionsEmitted: editing?.actionsEmitted ?? const [],
+        forgeSessionFile: editing?.forgeSessionFile,
         collapsed: editing?.collapsed ?? false,
         pinToContext: _pinned,
         updatedAt: DateTime.now(),
@@ -5457,11 +6370,22 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.ui;
+    const editableKinds = [
+      TextStoryBoardCardKind.text,
+      TextStoryBoardCardKind.tags,
+      TextStoryBoardCardKind.kv,
+      TextStoryBoardCardKind.list,
+      TextStoryBoardCardKind.meters,
+      TextStoryBoardCardKind.svg,
+    ];
     final hint = switch (_kind) {
       TextStoryBoardCardKind.text => 'Freeform notes, current scene summary...',
       TextStoryBoardCardKind.tags => 'Comma or newline separated tags',
       TextStoryBoardCardKind.kv => 'Key: Value (one per line)',
       TextStoryBoardCardKind.list => 'One checklist item per line',
+      TextStoryBoardCardKind.meters => 'SAN: 82/100 | accent (one per line)',
+      TextStoryBoardCardKind.svg => '<svg viewBox="0 0 240 120">...</svg>',
+      TextStoryBoardCardKind.scene => 'Scene summary',
     };
     return AlertDialog(
       backgroundColor: c.raised,
@@ -5476,7 +6400,7 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
       ),
       content: SizedBox(
-        width: 400,
+        width: 440,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5487,19 +6411,23 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
               controller: _titleCtrl,
               autofocus: true,
             ),
-            UiSegmented<TextStoryBoardCardKind>(
-              values: TextStoryBoardCardKind.values,
-              selected: _kind,
-              height: 28,
-              itemPadding: 8,
-              labelOf: (k) => switch (k) {
-                TextStoryBoardCardKind.text => 'Text',
-                TextStoryBoardCardKind.tags => 'Tags',
-                TextStoryBoardCardKind.kv => 'KV',
-                TextStoryBoardCardKind.list => 'List',
-              },
-              onChanged: (k) => setState(() => _kind = k),
-            ),
+            if (editableKinds.contains(_kind))
+              UiSegmented<TextStoryBoardCardKind>(
+                values: editableKinds,
+                selected: _kind,
+                height: 28,
+                itemPadding: 7,
+                labelOf: (k) => switch (k) {
+                  TextStoryBoardCardKind.text => 'Text',
+                  TextStoryBoardCardKind.tags => 'Tags',
+                  TextStoryBoardCardKind.kv => 'KV',
+                  TextStoryBoardCardKind.list => 'List',
+                  TextStoryBoardCardKind.meters => 'Meters',
+                  TextStoryBoardCardKind.svg => 'SVG',
+                  TextStoryBoardCardKind.scene => 'Scene',
+                },
+                onChanged: (k) => setState(() => _kind = k),
+              ),
             TextStudioInputField(
               controller: _bodyCtrl,
               hint: hint,

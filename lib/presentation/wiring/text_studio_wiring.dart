@@ -13,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/generation/generation_params_notifier.dart';
 import '../providers/nai_agent/nai_agent_questions.dart';
 import '../providers/nai_agent/nai_text_agent_provider.dart';
+import '../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../providers/text_studio/text_story_pi_bridge.dart';
 import '../providers/text_studio/text_studio_provider.dart';
 import '../ui/agent/agent_mark.dart';
@@ -21,6 +22,7 @@ import '../ui/text_studio/text_studio_contract.dart';
 import '../ui/text_studio/text_studio_view.dart';
 import 'nai_agent/text_agent_dock_host.dart';
 import 'nai_agent/text_agent_wiring.dart';
+import 'text_studio/story_scene_web_viewport.dart';
 
 /// 文本工作区接线层：负责连接 Riverpod 状态、文件选择导入导出与生图草稿互通。
 class TextStudioWiring extends ConsumerStatefulWidget {
@@ -262,6 +264,26 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
 
     return TextAgentDockHost(
       child: TextStudioView(
+        sceneViewportBuilder:
+            (
+              ctx, {
+              required card,
+              required generating,
+              required paused,
+              required hiddenForModal,
+              required onSetState,
+              required onSendAction,
+              required onFillInput,
+            }) => StorySceneWebViewport(
+              key: ValueKey('story-scene-viewport-${card.id}'),
+              card: card,
+              generating: generating,
+              paused: paused,
+              hiddenForModal: hiddenForModal,
+              onSetState: onSetState,
+              onSendAction: onSendAction,
+              onFillInput: onFillInput,
+            ),
         data: TextStudioViewData(
           subPage: _mapSubPage(subPage),
           stories: state.stories,
@@ -295,9 +317,14 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           agentBadge: agentBadge,
         ),
         actions: TextStudioActions(
-          onToggleAgent: () => unawaited(
-            ref.read(textAgentWindowControllerProvider).toggle(),
-          ),
+          onToggleAgent: () {
+            if (agentOpen) {
+              ref.read(textSceneForgeTargetProvider.notifier).state = null;
+            }
+            unawaited(
+              ref.read(textAgentWindowControllerProvider).toggle(),
+            );
+          },
         onSelectStory: controller.selectStory,
         onCreateStory: ({
           required mode,
@@ -442,6 +469,24 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onToggleBoardCardCollapsed: controller.toggleBoardCardCollapsed,
         onToggleBoardCardPinned: controller.toggleBoardCardPinned,
         onToggleBoardListItemChecked: controller.toggleBoardListItemChecked,
+        onPatchBoardCardState: (cardId, patch) =>
+            controller.patchBoardCardState(cardId, patch),
+        onRollbackBoardScene: (cardId) =>
+            controller.rollbackBoardSceneHtml(cardId),
+        onSendSceneAction: (text, mode) =>
+            unawaited(controller.submitActionFromScene(text, mode: mode)),
+        onOpenSceneForge: (card) {
+          final currentStory = ref.read(textStudioControllerProvider).activeStory;
+          if (currentStory == null) return;
+          ref.read(textSceneForgeTargetProvider.notifier).state =
+              TextSceneForgeTarget(
+                storyId: currentStory.id,
+                storyTitle: currentStory.title,
+                cardId: card.id,
+                cardTitle: card.title,
+              );
+          unawaited(ref.read(textAgentWindowControllerProvider).open());
+        },
         onCompactNow: () => unawaited(controller.compactActiveStory()),
         onUpdateCompactionSummary: (id, summary) =>
             unawaited(controller.updateCompactionSummary(id, summary)),

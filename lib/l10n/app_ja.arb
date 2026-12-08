@@ -11986,5 +11986,32 @@
   "textStudio_storyPrefixHint": "内蔵システムプロンプトの最上部に配置されます。空欄時はテキスト Agent 設定のグローバル前置を継承します。",
   "set_agScopeImage": "画像",
   "set_agScopeText": "テキスト",
-  "set_agTextStoryEnginePrompt": "物語エンジン内蔵プロンプト（Pi GM）"
+  "set_agTextStoryEnginePrompt": "物語エンジン内蔵プロンプト（Pi GM）",
+  "textStudio_sceneForgeModelLabel": "シーン職人モデル",
+  "textStudio_sceneForgeBtn": "職人",
+  "textStudio_sceneForgeTooltip": "右側テキスト Agent サイドバーでこのシーンを個別調整",
+  "textStudio_sceneRollbackTooltip": "直前のシーンバージョンに戻す",
+  "textStudio_scenePopout": "独立ウィンドウで開く",
+  "textStudio_sceneDockBack": "パネルへ戻す",
+  "textStudio_scenePause": "描画アニメーションを一時停止",
+  "textStudio_sceneResume": "描画アニメーションを再開",
+  "textStudio_sceneRunningInPopout": "ミニシーンは独立ウィンドウで実行中です",
+  "textStudio_scenePopoutTitle": "動的ミニシーン · 独立ウィンドウ",
+  "textStudio_sceneForgeBannerTitle": "シーン職人 · {cardTitle}",
+  "@textStudio_sceneForgeBannerTitle": {
+    "placeholders": {
+      "cardTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeBannerSub": "{storyTitle} · 分離セッション（本編へ影響なし）",
+  "@textStudio_sceneForgeBannerSub": {
+    "placeholders": {
+      "storyTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeExit": "通常へ戻る"
 }

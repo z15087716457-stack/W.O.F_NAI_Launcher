@@ -285,6 +285,21 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return resolveModelOption(story);
   }
 
+  /// 解析组件工匠子代理（Scene Forge）应使用的第三方模型（空或已移除时安全回退当前故事或首个第三方模型）。
+  TextModelOption resolveSceneForgeModelOption(TextStory story) {
+    final models = _readAvailableModels();
+    final key = state.readingPrefs.sceneForgeModelKey.trim();
+    if (key.isNotEmpty) {
+      final matched = models
+          .where((m) => !m.isOfficialNai && m.selectionKey == key)
+          .firstOrNull;
+      if (matched != null) return matched;
+    }
+    final current = resolveModelOption(story);
+    if (!current.isOfficialNai) return current;
+    return models.where((m) => !m.isOfficialNai).firstOrNull ?? current;
+  }
+
   TextContextAssembly? buildActiveContext({String? steeringInstruction}) {
     final story = state.activeStory;
     if (story == null) return null;
@@ -619,6 +634,67 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(boardCards: List.unmodifiable(next));
     });
+  }
+
+  void patchBoardCardState(
+    String cardId,
+    Map<String, dynamic> patch, {
+    String? storyId,
+  }) {
+    if (patch.isEmpty) return;
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    updateStoryById(targetId, (s) {
+      final next = [
+        for (final c in s.boardCards)
+          if (c.id == cardId && c.isScene)
+            c.copyWith(
+              sceneState: Map.unmodifiable({
+                ...c.sceneState,
+                ...patch,
+              }),
+              updatedAt: DateTime.now(),
+            )
+          else
+            c,
+      ];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    }, touchUpdatedAt: false);
+  }
+
+  bool rollbackBoardSceneHtml(String cardId, {String? storyId}) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return false;
+    final story = state.stories.where((s) => s.id == targetId).firstOrNull;
+    final card = story?.boardCards.where((c) => c.id == cardId).firstOrNull;
+    if (card == null || !card.canRollbackScene) return false;
+    updateStoryById(targetId, (s) {
+      final next = [
+        for (final c in s.boardCards)
+          if (c.id == cardId && c.canRollbackScene)
+            c.copyWith(
+              html: c.previousHtml,
+              previousHtml: c.html,
+              updatedAt: DateTime.now(),
+            )
+          else
+            c,
+      ];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    });
+    return true;
+  }
+
+  /// 画布内互动按钮直接发送行动（生成中严格防重入，绝不误触停止生成）。
+  Future<void> submitActionFromScene(
+    String rawInput, {
+    TextComposerMode mode = TextComposerMode.doAction,
+  }) async {
+    if (state.generating) return;
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return;
+    setComposerMode(mode);
+    await submitAndGenerate(rawInput: trimmed);
   }
 
   void updateReadingPrefs(TextReadingPrefs prefs) {
@@ -2382,7 +2458,9 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
         availableReasoningEfforts: naiAgentReasoningEfforts(provider, model),
         logoAsset: logoAsset,
         providerMark: providerMark,
-        contextLimit: (model.contextWindow ?? 32768).clamp(4096, 131072),
+        contextLimit:
+            (model.contextWindow ?? model.catalogEntry?.contextLimit ?? 32768)
+                .clamp(4096, 10000000),
         rolloverLimit: 0,
         configuredMaxOutputTokens: model.maxOutputTokens,
         catalogMaxOutputTokens: model.catalogEntry?.outputLimit,

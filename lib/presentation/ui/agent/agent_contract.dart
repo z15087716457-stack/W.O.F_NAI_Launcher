@@ -1709,6 +1709,7 @@ enum AgentMemoryTarget { global, chatPrefix, workspace, skills, quick }
 class AgentSlots {
   const AgentSlots({
     this.headerMark,
+    this.scopedBanner,
     this.draftCard,
     this.draftMentions,
     this.readDraftMentions,
@@ -1719,6 +1720,9 @@ class AgentSlots {
 
   /// The status mark subscribes independently of the conversation panel.
   final Widget? headerMark;
+
+  /// 可选临时作用域横幅（例如组件工匠模式横幅，紧贴顶栏下方展示退出与回退入口）。
+  final Widget? scopedBanner;
   final Widget? draftCard;
   final Widget Function(Widget Function(List<AgentMention>))? draftMentions;
   final List<AgentMention> Function()? readDraftMentions;

@@ -11986,5 +11986,32 @@
   "textStudio_storyPrefixHint": "기본 시스템 프롬프트 최상단에 추가됩니다. 비워 두면 텍스트 Agent 설정의 전역 앞부분을 상속합니다.",
   "set_agScopeImage": "이미지",
   "set_agScopeText": "텍스트",
-  "set_agTextStoryEnginePrompt": "스토리 엔진 기본 프롬프트 (Pi GM)"
+  "set_agTextStoryEnginePrompt": "스토리 엔진 기본 프롬프트 (Pi GM)",
+  "textStudio_sceneForgeModelLabel": "장면 공방 모델",
+  "textStudio_sceneForgeBtn": "공방",
+  "textStudio_sceneForgeTooltip": "오른쪽 텍스트 Agent 사이드바에서 이 장면을 1:1로 미세 조정",
+  "textStudio_sceneRollbackTooltip": "이전 장면 버전으로 되돌리기",
+  "textStudio_scenePopout": "독립 창으로 팝아웃",
+  "textStudio_sceneDockBack": "패널로 도킹",
+  "textStudio_scenePause": "캔버스 애니메이션 일시 정지",
+  "textStudio_sceneResume": "캔버스 애니메이션 재개",
+  "textStudio_sceneRunningInPopout": "미니 장면이 독립 창에서 실행 중입니다",
+  "textStudio_scenePopoutTitle": "동적 미니 장면 · 독립 창",
+  "textStudio_sceneForgeBannerTitle": "장면 공방 · {cardTitle}",
+  "@textStudio_sceneForgeBannerTitle": {
+    "placeholders": {
+      "cardTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeBannerSub": "{storyTitle} · 격리된 전용 세션",
+  "@textStudio_sceneForgeBannerSub": {
+    "placeholders": {
+      "storyTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeExit": "기본으로 복귀"
 }

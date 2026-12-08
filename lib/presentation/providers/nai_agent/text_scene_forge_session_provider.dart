@@ -1,0 +1,649 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/nai_agent/pi_host_client.dart';
+import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/services/nai_agent/agent_workspace_store.dart';
+import '../../../data/services/text_studio_storage_service.dart';
+import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../text_studio/text_scene_forge_service.dart';
+import '../text_studio/text_studio_provider.dart';
+import 'nai_agent_session_provider.dart';
+import 'nai_agent_workspace_controller.dart';
+import 'nai_agent_workspace_provider.dart';
+import 'nai_text_agent_provider.dart';
+
+/// 右侧文本 Agent 侧栏「临时组件工匠态」当前绑定的目标卡片。
+/// 仅在用户点击 `scene` 卡片上的工匠按钮时置为非空；退出、关闭侧栏或切换故事立即清空并恢复常规文本 Agent。
+@immutable
+class TextSceneForgeTarget {
+  const TextSceneForgeTarget({
+    required this.storyId,
+    required this.storyTitle,
+    required this.cardId,
+    required this.cardTitle,
+  });
+
+  final String storyId;
+  final String storyTitle;
+  final String cardId;
+  final String cardTitle;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextSceneForgeTarget &&
+      other.storyId == storyId &&
+      other.storyTitle == storyTitle &&
+      other.cardId == cardId &&
+      other.cardTitle == cardTitle;
+
+  @override
+  int get hashCode => Object.hash(storyId, storyTitle, cardId, cardTitle);
+}
+
+/// 当前是否处于「组件工匠临时对话」态（null = 常规文本 Agent）。
+final textSceneForgeTargetProvider = StateProvider<TextSceneForgeTarget?>(
+  (ref) => null,
+);
+
+/// 复用右侧文本 Agent `AgentPanel` 的隔离组件工匠会话控制器：
+/// - 独立运行 `agentProfile: 'scene_forge'` Pi 进程，严格只暴露 `forge_read_scene` / `forge_commit_scene`；
+/// - 断点续传并持久化每张卡片独立的 `<story>/sessions/*.jsonl` 会话文件，绝不污染常规文本 Agent 历史与故事主线；
+/// - 将 Pi 流式事件直接投影进 [AgentChatRuntime]，从而无缝复用 `AgentThreadMapper`、`AgentThread` 与 `AgentComposer`。
+class TextSceneForgeSessionController extends ChangeNotifier {
+  TextSceneForgeSessionController({
+    required TextStudioStorageService storage,
+    required AgentWorkspaceStore textAgentStore,
+    required NaiAgentRuntimePaths runtimePaths,
+    required NaiAgentSessionStarter sessionStarter,
+    required TextStory? Function(String storyId) readStory,
+    required TextModelOption Function(TextStory story) resolveForgeModel,
+    required void Function(String storyId, TextStoryBoardCard card)
+    upsertBoardCard,
+    required (String providerId, String modelId) Function() readFallbackModel,
+  }) : _storage = storage,
+       _textAgentStore = textAgentStore,
+       _runtimePaths = runtimePaths,
+       _sessionStarter = sessionStarter,
+       _readStory = readStory,
+       _resolveForgeModel = resolveForgeModel,
+       _upsertBoardCard = upsertBoardCard,
+       _readFallbackModel = readFallbackModel;
+
+  final TextStudioStorageService _storage;
+  final AgentWorkspaceStore _textAgentStore;
+  final NaiAgentRuntimePaths _runtimePaths;
+  final NaiAgentSessionStarter _sessionStarter;
+  final TextStory? Function(String storyId) _readStory;
+  final TextModelOption Function(TextStory story) _resolveForgeModel;
+  final void Function(String storyId, TextStoryBoardCard card) _upsertBoardCard;
+  final (String providerId, String modelId) Function() _readFallbackModel;
+
+  TextSceneForgeTarget? _target;
+  AgentChatRuntime? _runtime;
+  String _providerId = '';
+  String _modelId = '';
+  String? _reasoningEffort;
+  String? _clientConfigKey;
+  Timer? _streamNotifyTimer;
+  var _disposed = false;
+  var _openingGeneration = 0;
+
+  TextSceneForgeTarget? get target => _target;
+  AgentChatRuntime? get runtime => _runtime;
+  String get providerId => _providerId;
+  String get modelId => _modelId;
+  String? get reasoningEffort => _reasoningEffort;
+
+  void _notifyNow() {
+    _streamNotifyTimer?.cancel();
+    _streamNotifyTimer = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  void _notifyCoalesced() {
+    if (_disposed) return;
+    _streamNotifyTimer ??= Timer(const Duration(milliseconds: 90), _notifyNow);
+  }
+
+  /// 打开指定 `scene` 卡片的隔离工匠会话；若已有历史 `.jsonl` 会话文件则自动拉起续传并展示历史轮次。
+  Future<void> openTarget(TextSceneForgeTarget nextTarget) async {
+    if (_disposed) return;
+    final sameCard =
+        _target?.storyId == nextTarget.storyId &&
+        _target?.cardId == nextTarget.cardId &&
+        _runtime != null;
+    if (sameCard) {
+      _target = nextTarget;
+      _notifyNow();
+      return;
+    }
+
+    final gen = ++_openingGeneration;
+    await _closeClientOnly();
+    if (_disposed || gen != _openingGeneration) return;
+
+    _target = nextTarget;
+    final story = _readStory(nextTarget.storyId);
+    final card = story?.boardCards
+        .where((c) => c.id == nextTarget.cardId)
+        .firstOrNull;
+
+    if (story != null) {
+      final preferred = _resolveForgeModel(story);
+      if (!preferred.isOfficialNai &&
+          preferred.providerId != null &&
+          preferred.providerId!.isNotEmpty) {
+        _providerId = preferred.providerId!;
+        _modelId = preferred.modelId;
+      } else {
+        final fallback = _readFallbackModel();
+        _providerId = fallback.$1;
+        _modelId = fallback.$2;
+      }
+    } else {
+      final fallback = _readFallbackModel();
+      _providerId = fallback.$1;
+      _modelId = fallback.$2;
+    }
+    _reasoningEffort = null;
+
+    final workspaceDir = await _storage.resolveStoryWorkspaceDir(
+      nextTarget.storyId,
+    );
+    if (_disposed || gen != _openingGeneration) return;
+
+    final workspace = AgentWorkspace(
+      id: 'scene_forge_${nextTarget.storyId}',
+      name: nextTarget.storyTitle,
+      directory: workspaceDir,
+      createdAt: story?.createdAt ?? DateTime.now(),
+    );
+    final chat = AgentChat(
+      id: 'forge_${nextTarget.storyId}_${nextTarget.cardId}',
+      workspaceId: workspace.id,
+      title: card?.title ?? nextTarget.cardTitle,
+      createdAt: card?.updatedAt ?? DateTime.now(),
+      lastActivityAt: card?.updatedAt,
+      sessionFile: card?.forgeSessionFile,
+    );
+    final rt = AgentChatRuntime(workspace, chat, const AgentComposerState());
+    _runtime = rt;
+    _notifyNow();
+
+    // 若卡片已由 story_gm 子代理或上次工匠会话落盘过独立 .jsonl，自动加载历史记录方便接力微调
+    final sessionPath = card?.forgeSessionFile?.trim() ?? '';
+    if (sessionPath.isNotEmpty &&
+        _providerId.isNotEmpty &&
+        _modelId.isNotEmpty &&
+        await File(sessionPath).exists()) {
+      if (_disposed || gen != _openingGeneration) return;
+      try {
+        await _ensureClient(rt);
+      } catch (e) {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.error = e.toString();
+          rt.starting = false;
+          _notifyNow();
+        }
+      }
+    }
+  }
+
+  /// 退出临时工匠模式并释放 Pi 子进程，彻底回归常规文本 Agent。
+  Future<void> closeSession() async {
+    _openingGeneration++;
+    await _closeClientOnly();
+    _target = null;
+    _runtime = null;
+    _notifyNow();
+  }
+
+  void updateComposerDraft(String text) {
+    final rt = _runtime;
+    if (rt == null || rt.composer.text == text) return;
+    final prev = rt.composer.text;
+    rt.composer = AgentComposerState(
+      text: text,
+      attachments: rt.composer.attachments,
+      pending: rt.composer.pending,
+      interrupted: rt.composer.interrupted,
+    );
+    if (prev.trim().isEmpty != text.trim().isEmpty ||
+        prev.isEmpty != text.isEmpty) {
+      _notifyNow();
+    }
+  }
+
+  void saveComposer(String text) {
+    final rt = _runtime;
+    if (rt == null) return;
+    rt.composer = AgentComposerState(
+      text: text,
+      attachments: rt.composer.attachments,
+      pending: rt.composer.pending,
+      interrupted: rt.composer.interrupted,
+    );
+    _notifyNow();
+  }
+
+  Future<bool> selectModel(String providerId, String modelId) async {
+    if (_providerId == providerId && _modelId == modelId) return true;
+    _providerId = providerId;
+    _modelId = modelId;
+    _reasoningEffort = null;
+    if (_runtime != null && !_runtime!.running) {
+      await _closeClientOnly();
+    }
+    _notifyNow();
+    return true;
+  }
+
+  Future<bool> selectThinking(String? effort) async {
+    if (_reasoningEffort == effort) return true;
+    _reasoningEffort = effort;
+    final client = _runtime?.client;
+    if (client != null && !client.isClosed && _runtime?.running != true) {
+      try {
+        await client.updateSettings(thinkingLevel: effort ?? 'medium');
+      } catch (_) {
+        await _closeClientOnly();
+      }
+    }
+    _notifyNow();
+    return true;
+  }
+
+  Future<bool> send({String? overrideText, bool steer = false}) async {
+    final rt = _runtime;
+    final tgt = _target;
+    if (rt == null || tgt == null) return false;
+    final text = (overrideText ?? rt.composer.text).trim();
+    if (text.isEmpty) return false;
+    if (_providerId.isEmpty || _modelId.isEmpty) {
+      rt.error = 'Missing third-party model for Scene Forge.';
+      _notifyNow();
+      return false;
+    }
+
+    if (overrideText == null) {
+      rt.composer = const AgentComposerState();
+    }
+    rt.error = null;
+    rt.running = true;
+    rt.uiRevision++;
+    _notifyNow();
+
+    try {
+      final client = await _ensureClient(rt);
+      if (_disposed || !identical(_runtime, rt)) return false;
+
+      final response = await client.prompt(text, steer: steer);
+      if (_disposed || !identical(_runtime, rt)) return false;
+
+      _applyState(rt, response);
+      _persistSessionFileIfNeeded(tgt, response['sessionFile'] as String?);
+      final assistantErr = response['lastAssistantError'];
+      if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+        final msg = (assistantErr['errorMessage'] as String).trim();
+        if (msg.isNotEmpty) rt.error = msg;
+      }
+      return true;
+    } catch (e) {
+      if (!_disposed && identical(_runtime, rt)) {
+        rt.error = e.toString();
+      }
+      return false;
+    } finally {
+      if (!_disposed && identical(_runtime, rt)) {
+        rt.running = false;
+        rt.starting = false;
+        rt.uiRevision++;
+        _notifyNow();
+      }
+    }
+  }
+
+  Future<bool> stop() async {
+    final client = _runtime?.client;
+    if (client == null || client.isClosed) return false;
+    try {
+      await client.abort();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> refreshUsage() async {
+    final rt = _runtime;
+    final client = rt?.client;
+    if (rt == null || client == null || client.isClosed) return;
+    try {
+      final snapshot = await client.state();
+      if (_disposed || !identical(_runtime, rt)) return;
+      _applyState(rt, snapshot);
+      _notifyNow();
+    } catch (_) {}
+  }
+
+  Future<PiHostClient> _ensureClient(AgentChatRuntime rt) async {
+    final tgt = _target!;
+    final configKey =
+        '${tgt.storyId}:${tgt.cardId}:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
+    if (rt.client != null &&
+        !rt.client!.isClosed &&
+        _clientConfigKey == configKey) {
+      return rt.client!;
+    }
+
+    await _closeClientOnly();
+    final story = _readStory(tgt.storyId);
+    if (story == null) {
+      throw StateError('Story no longer exists.');
+    }
+    final card = story.boardCards
+        .where((c) => c.id == tgt.cardId)
+        .firstOrNull;
+
+    rt.starting = true;
+    rt.uiRevision++;
+    _notifyNow();
+
+    try {
+      await _runtimePaths.check();
+      final workspaceDir = await _storage.resolveStoryWorkspaceDir(story.id);
+      final sessionsDir = await _storage.resolveStorySessionsDir(story.id);
+      final textSettings = await _textAgentStore.readSettings();
+
+      File? resumeFile;
+      final prevPath = card?.forgeSessionFile ?? rt.chat.sessionFile;
+      if (prevPath != null && prevPath.trim().isNotEmpty) {
+        final f = File(prevPath.trim());
+        if (await f.exists()) resumeFile = f;
+      }
+
+      String? resolvedSessionFile = resumeFile?.path;
+      final systemPrompt = TextSceneForgeService.buildSystemPrompt(
+        story: story,
+        cardId: tgt.cardId,
+        cardTitle: card?.title ?? tgt.cardTitle,
+      );
+
+      final client = await _sessionStarter(
+        providerId: _providerId,
+        modelId: _modelId,
+        workspaceId: 'scene_forge_${story.id}_${tgt.cardId}',
+        chatId: rt.chat.id,
+        workspace: workspaceDir,
+        data: _textAgentStore.root,
+        sessionDirectory: sessionsDir,
+        sessionFile: resumeFile,
+        sessionName: 'Forge: ${card?.title ?? tgt.cardTitle}',
+        maxRequestsPerRun: 12,
+        reasoningEffort: _reasoningEffort,
+        permissionMode: textSettings.permissionMode,
+        cacheWarming: textSettings.cacheWarming,
+        nextSuggestion: false,
+        agentProfile: 'scene_forge',
+        executeDomainTool: (name, params, toolCancel) async {
+          toolCancel.check();
+          return TextSceneForgeService.executeForgeTool(
+            toolName: name,
+            params: params,
+            storyId: story.id,
+            cardId: tgt.cardId,
+            defaultTitle: card?.title ?? tgt.cardTitle,
+            defaultPinned: card?.pinToContext ?? true,
+            readStory: _readStory,
+            upsertBoardCard: _upsertBoardCard,
+            forgeSessionFile: resolvedSessionFile,
+          );
+        },
+        domainToolNames: const [],
+        extraToolNames: const [],
+        executeExtraTool: (_, _, _) async => const {'ok': false},
+        nodeExecutable: _runtimePaths.node,
+        hostScript: _runtimePaths.host,
+        systemPrompt: systemPrompt,
+        extensionPaths: const [],
+        packages: const {},
+        prompts: const {},
+        skills: const {},
+        mcp: const {'mcpServers': {}, 'builtinEnabled': false},
+      );
+
+      if (_disposed || !identical(_runtime, rt)) {
+        await client.close();
+        throw StateError('Forge session closed while starting.');
+      }
+
+      rt.client = client;
+      _clientConfigKey = configKey;
+      final initSession = (client.initialState['sessionFile'] as String?)
+          ?.trim();
+      if (initSession != null && initSession.isNotEmpty) {
+        resolvedSessionFile = initSession;
+        rt.chat = rt.chat.copyWith(sessionFile: initSession);
+        _persistSessionFileIfNeeded(tgt, initSession);
+      }
+      _applyState(rt, client.initialState);
+      rt.subscription = client.events.listen(
+        (envelope) => _onEvent(rt, envelope),
+      );
+      return client;
+    } finally {
+      if (!_disposed && identical(_runtime, rt)) {
+        rt.starting = false;
+        rt.uiRevision++;
+        _notifyNow();
+      }
+    }
+  }
+
+  void _persistSessionFileIfNeeded(
+    TextSceneForgeTarget tgt,
+    String? sessionFile,
+  ) {
+    final cleaned = sessionFile?.trim() ?? '';
+    if (cleaned.isEmpty) return;
+    final story = _readStory(tgt.storyId);
+    final card = story?.boardCards
+        .where((c) => c.id == tgt.cardId)
+        .firstOrNull;
+    if (story == null || card == null || card.forgeSessionFile == cleaned) {
+      return;
+    }
+    _upsertBoardCard(story.id, card.copyWith(forgeSessionFile: cleaned));
+  }
+
+  void _applyState(AgentChatRuntime rt, Map<String, dynamic> state) {
+    final rawMessages = state['messages'];
+    if (rawMessages is List) {
+      rt.messages = [
+        for (final item in rawMessages)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    }
+    final rawEntries = state['entries'];
+    if (rawEntries is List) {
+      rt.entries = [
+        for (final item in rawEntries)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    }
+    if (state['stats'] is Map) {
+      rt.stats = Map<String, dynamic>.from(state['stats'] as Map);
+    }
+    if (state['context'] is Map) {
+      rt.context = Map<String, dynamic>.from(state['context'] as Map);
+    }
+    if (state['cacheWarming'] is Map) {
+      rt.cacheWarming = Map<String, dynamic>.from(state['cacheWarming'] as Map);
+    }
+    rt.uiRevision++;
+  }
+
+  static Object _messageKey(Map<String, dynamic> m) =>
+      (m['role'], m['timestamp'], m['toolCallId']);
+
+  void _onEvent(AgentChatRuntime rt, Map<String, dynamic> envelope) {
+    if (_disposed || !identical(_runtime, rt)) return;
+    rt.recordActivityEvent(envelope);
+    rt.uiRevision++;
+    if (envelope['type'] == 'usage') {
+      if (envelope['stats'] is Map) {
+        rt.stats = Map<String, dynamic>.from(envelope['stats'] as Map);
+      }
+      if (envelope['context'] is Map) {
+        rt.context = Map<String, dynamic>.from(envelope['context'] as Map);
+      }
+      if (envelope['cacheWarming'] is Map) {
+        rt.cacheWarming = Map<String, dynamic>.from(
+          envelope['cacheWarming'] as Map,
+        );
+      }
+    }
+    if (envelope['waitingForSlot'] case final bool waiting) {
+      rt.waitingForSlot = waiting;
+    }
+    if (envelope['type'] == 'closed') {
+      rt.running = false;
+      rt.waitingForSlot = false;
+      _notifyNow();
+      return;
+    }
+    final event = envelope['event'] as Map?;
+    if (event != null) {
+      final type = event['type'];
+      if (type == 'message_start' && event['message'] is Map) {
+        final msg = Map<String, dynamic>.from(event['message'] as Map);
+        rt.messages = [...rt.messages, msg];
+      } else if ((type == 'message_update' || type == 'message_end') &&
+          event['message'] is Map) {
+        final msg = Map<String, dynamic>.from(event['message'] as Map);
+        final key = _messageKey(msg);
+        final idx = rt.messages.lastIndexWhere((m) => _messageKey(m) == key);
+        if (idx >= 0) {
+          rt.messages = [
+            for (var i = 0; i < rt.messages.length; i++)
+              i == idx ? msg : rt.messages[i],
+          ];
+        } else {
+          rt.messages = [...rt.messages, msg];
+        }
+      } else if ((type == 'tool_execution_start' ||
+              type == 'tool_execution_update' ||
+              type == 'tool_execution_end') &&
+          event['toolCallId'] is String) {
+        final id = event['toolCallId'] as String;
+        rt.tools[id] = {
+          ...?rt.tools[id],
+          ...Map<String, dynamic>.from(event),
+        };
+      }
+    }
+
+    final delta = event?['assistantMessageEvent'] as Map?;
+    if (event?['type'] == 'message_update' &&
+        const {
+          'thinking_delta',
+          'text_delta',
+          'toolcall_delta',
+        }.contains(delta?['type'])) {
+      _notifyCoalesced();
+    } else {
+      _notifyNow();
+    }
+  }
+
+  Future<void> _closeClientOnly() async {
+    final rt = _runtime;
+    _clientConfigKey = null;
+    if (rt == null) return;
+    final sub = rt.subscription;
+    rt.subscription = null;
+    await sub?.cancel();
+    final client = rt.client;
+    rt.client = null;
+    if (client != null && !client.isClosed) {
+      await client.close();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _streamNotifyTimer?.cancel();
+    unawaited(_closeClientOnly());
+    super.dispose();
+  }
+}
+
+/// 隔离组件工匠侧栏会话控制器 Provider：自动响应 [textSceneForgeTargetProvider] 的进入/切换/退出。
+final textSceneForgeSessionProvider =
+    ChangeNotifierProvider<TextSceneForgeSessionController>((ref) {
+      final ctrl = TextSceneForgeSessionController(
+        storage: ref.read(textStudioStorageServiceProvider),
+        textAgentStore: ref.read(textAgentWorkspaceStoreProvider),
+        runtimePaths: ref.read(naiAgentRuntimePathsProvider),
+        sessionStarter: ref.read(naiAgentSessionStarterProvider),
+        readStory: (id) => ref
+            .read(textStudioControllerProvider)
+            .stories
+            .where((s) => s.id == id)
+            .firstOrNull,
+        resolveForgeModel: (story) => ref
+            .read(textStudioControllerProvider.notifier)
+            .resolveSceneForgeModelOption(story),
+        upsertBoardCard: (storyId, card) => ref
+            .read(textStudioControllerProvider.notifier)
+            .upsertBoardCard(card, storyId: storyId),
+        readFallbackModel: () {
+          final textSettings = ref.read(textAgentUiPreferencesProvider).settings;
+          if (textSettings.providerId.isNotEmpty &&
+              textSettings.modelId.isNotEmpty) {
+            return (textSettings.providerId, textSettings.modelId);
+          }
+          final imageSettings = ref.read(naiAgentUiPreferencesProvider).settings;
+          if (imageSettings.providerId.isNotEmpty &&
+              imageSettings.modelId.isNotEmpty) {
+            return (imageSettings.providerId, imageSettings.modelId);
+          }
+          final config = ref.read(promptAssistantConfigProvider);
+          for (final p in config.providers.where((p) => p.enabled)) {
+            final m = config.models
+                .where(
+                  (m) =>
+                      m.providerId == p.id &&
+                      !m.isPlaceholder &&
+                      m.supportsTools != false,
+                )
+                .firstOrNull;
+            if (m != null) return (p.id, m.name);
+          }
+          return ('', '');
+        },
+      );
+
+      final initialTarget = ref.read(textSceneForgeTargetProvider);
+      if (initialTarget != null) {
+        unawaited(ctrl.openTarget(initialTarget));
+      }
+
+      ref.listen<TextSceneForgeTarget?>(textSceneForgeTargetProvider, (
+        prev,
+        next,
+      ) {
+        if (next == null) {
+          unawaited(ctrl.closeSession());
+        } else {
+          unawaited(ctrl.openTarget(next));
+        }
+      });
+
+      return ctrl;
+    });

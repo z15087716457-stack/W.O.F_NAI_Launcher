@@ -8,6 +8,7 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/scene_forge_icon.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_engine_badge.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
@@ -27,6 +28,9 @@ void main() {
     ValueChanged<TextComposerMode>? onSetComposer,
     ValueChanged<TextGenerationParams>? onUpdateParams,
     VoidCallback? onRefreshSuggestions,
+    void Function(String text, TextComposerMode mode)? onSendSceneAction,
+    ValueChanged<TextStoryBoardCard>? onOpenSceneForge,
+    ValueChanged<String>? onRollbackBoardScene,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -75,6 +79,9 @@ void main() {
     onExportLorebook: () {},
     onDismissError: () {},
     onRefreshSuggestions: onRefreshSuggestions,
+    onSendSceneAction: onSendSceneAction,
+    onOpenSceneForge: onOpenSceneForge,
+    onRollbackBoardScene: onRollbackBoardScene,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -1422,4 +1429,178 @@ void main() {
       'assets/icons/pi-icon.svg',
     );
   });
+
+  testWidgets(
+    'B1+B2: 1M third-party context dialog, streaming caret, meters/svg/scene single-active popout & custom Forge icon',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 8, 17, 30);
+      const millionModel = TextModelOption(
+        modelId: 'gemini-3-pro',
+        displayName: 'Gemini 3 Pro',
+        badge: 'Google',
+        subtitle: 'https://generativelanguage.googleapis.com',
+        providerId: 'prov_google',
+        isOfficialNai: false,
+        protocol: 'googleGemini',
+        contextLimit: 1000000,
+        catalogMaxOutputTokens: 65536,
+      );
+      final story = TextStory(
+        id: 'st_b2',
+        title: '午夜游乐园',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        modelId: millionModel.modelId,
+        providerId: millionModel.providerId,
+        memory: '暴雨夜里的废弃游乐园。',
+        blocks: [
+          TextStoryBlock(
+            id: 'b_open',
+            source: TextBlockSource.prompt,
+            branches: const ['生锈的检票口铁门微微敞开。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_stream',
+            source: TextBlockSource.ai,
+            branches: const [''],
+            createdAt: now,
+          ),
+        ],
+        boardCards: [
+          TextStoryBoardCard(
+            id: 'park_map',
+            title: '游乐园动态地图',
+            kind: TextStoryBoardCardKind.scene,
+            html: '<canvas id="map"></canvas>',
+            previousHtml: '<canvas id="prev"></canvas>',
+            summary: '像素游乐园互动地图',
+            sceneState: const {'location': 'gate'},
+            updatedAt: now,
+          ),
+          TextStoryBoardCard(
+            id: 'vitals',
+            title: '角色状态',
+            kind: TextStoryBoardCardKind.meters,
+            meters: const [
+              TextStoryBoardMeter(label: '理智', value: 78, max: 100, tone: 'warn'),
+            ],
+            updatedAt: now,
+          ),
+          TextStoryBoardCard(
+            id: 'emblem',
+            title: '游乐园徽章',
+            kind: TextStoryBoardCardKind.svg,
+            svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--accent)"/></svg>',
+            summary: '生锈的黄铜徽章',
+            updatedAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final assembly = TextContextAssembly.assemble(
+        story: story,
+        availableLorebooks: const [],
+        contextBudget: 1000000,
+      );
+
+      TextStoryBoardCard? forgedCard;
+      ({String text, TextComposerMode mode})? sceneAction;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: TextStudioView(
+              sceneViewportBuilder:
+                  (
+                    ctx, {
+                    required card,
+                    required generating,
+                    required paused,
+                    required hiddenForModal,
+                    required onSetState,
+                    required onSendAction,
+                    required onFillInput,
+                  }) => GestureDetector(
+                    key: Key('fake-scene-viewport-${card.id}'),
+                    onTap: () => onSendAction('前往摩天轮', TextComposerMode.doAction),
+                    child: Center(child: Text('LIVE:${card.title}:$hiddenForModal')),
+                  ),
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: [story],
+                activeStory: story,
+                lorebooks: const [],
+                availableModels: const [millionModel],
+                activeModel: millionModel,
+                contextAssembly: assembly,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: TextStudioStorageService.builtInScenarios,
+                generating: true,
+                piContextTokens: 4200,
+                piContextWindow: 1000000,
+              ),
+              actions: noopActions(
+                onOpenSceneForge: (card) => forgedCard = card,
+                onSendSceneAction: (text, mode) =>
+                    sceneAction = (text: text, mode: mode),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // B1·5.5: streaming empty AI block shows crisp blinking caret
+      expect(find.byKey(const Key('text-studio-streaming-caret')), findsOneWidget);
+
+      // B1·5.4: 1M context window displayed in composer pill (never 131.1k!)
+      expect(find.text('4.2k / 1M'), findsOneWidget);
+
+      // B2: meters card, svg card, and single-active docked scene viewport all render
+      expect(find.text('理智'), findsOneWidget);
+      expect(find.text('游乐园徽章'), findsOneWidget);
+      expect(find.byKey(const Key('fake-scene-viewport-park_map')), findsOneWidget);
+      expect(find.byType(SceneForgeIcon), findsWidgets);
+
+      // Clicking canvas triggers sendAction callback directly
+      await tester.tap(find.byKey(const Key('fake-scene-viewport-park_map')));
+      await tester.pump();
+      expect(sceneAction?.text, '前往摩天轮');
+      expect(sceneAction?.mode, TextComposerMode.doAction);
+
+      // Clicking bespoke Forge button fires onOpenSceneForge
+      await tester.tap(find.byKey(const Key('text-studio-scene-forge-btn-park_map')));
+      await tester.pump();
+      expect(forgedCard?.id, 'park_map');
+
+      // Option B pop-out: single-active viewport moves into floating window, docked stage shows banner!
+      await tester.tap(find.byKey(const Key('text-studio-scene-popout-park_map')));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const Key('text-studio-scene-popout')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-scene-dock-back-banner')), findsOneWidget);
+      expect(find.byKey(const Key('fake-scene-viewport-park_map')), findsOneWidget);
+
+      // Opening third-party 1M context dialog renders dedicated dialog without NAI official endpoint
+      await tester.tap(find.text('4.2k / 1M'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.byKey(const Key('text-studio-third-party-context-dialog')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ctx 1M'), findsOneWidget);
+      expect(find.textContaining('text.novelai.net'), findsNothing);
+    },
+  );
 }

@@ -22,6 +22,7 @@ test('textTools exposes only Text Studio tools and never image tools', () => {
     'story_setup_update',
     'story_blocks_manage',
     'preset_manage',
+    'story_board',
     'ask_user',
   ]);
   for (const forbidden of ['studio_context', 'prompt_update', 'image_read', 'gallery_query']) {

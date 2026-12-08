@@ -1,8 +1,22 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../agent/agent_mark.dart';
 import '../nav/nav_contract.dart';
+
+/// 沙盒微场景（`scene` 卡片）视图构建器契约：由接线层注入真实 WebView2 沙盒，
+/// 保持 `lib/presentation/ui/` 纯 Flutter 零平台插件依赖，同时方便组件测试直接替身验证。
+typedef TextSceneViewportBuilder =
+    Widget Function(
+      BuildContext context, {
+      required TextStoryBoardCard card,
+      required bool generating,
+      required bool paused,
+      required bool hiddenForModal,
+      required void Function(Map<String, dynamic> patch) onSetState,
+      required void Function(String text, TextComposerMode mode) onSendAction,
+      required void Function(String text, TextComposerMode mode) onFillInput,
+    });
 
 /// 文本工作区纯界面数据契约（不依赖 Riverpod / 服务 / 路由）。
 @immutable
@@ -128,6 +142,10 @@ class TextStudioActions {
     this.onToggleBoardCardCollapsed,
     this.onToggleBoardCardPinned,
     this.onToggleBoardListItemChecked,
+    this.onPatchBoardCardState,
+    this.onRollbackBoardScene,
+    this.onSendSceneAction,
+    this.onOpenSceneForge,
     this.onCompactNow,
     this.onUpdateCompactionSummary,
     this.onUndoCompaction,
@@ -237,6 +255,11 @@ class TextStudioActions {
   final ValueChanged<String>? onToggleBoardCardPinned;
   final void Function(String cardId, int itemIndex)?
   onToggleBoardListItemChecked;
+  final void Function(String cardId, Map<String, dynamic> patch)?
+  onPatchBoardCardState;
+  final ValueChanged<String>? onRollbackBoardScene;
+  final void Function(String text, TextComposerMode mode)? onSendSceneAction;
+  final ValueChanged<TextStoryBoardCard>? onOpenSceneForge;
   final VoidCallback? onCompactNow;
   final void Function(String checkpointId, String newSummary)?
   onUpdateCompactionSummary;

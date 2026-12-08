@@ -22,6 +22,7 @@ import '../../providers/nai_agent/nai_agent_model_provider.dart';
 import '../../providers/nai_agent/nai_agent_workspace_controller.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
+import '../../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../../providers/text_studio/text_studio_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/agent/agent_contract.dart';
@@ -30,6 +31,7 @@ import '../../ui/agent/agent_panel.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
+import '../../ui/text_studio/scene_forge_icon.dart';
 import '../../utils/nai_agent_file_link.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/drop/global_drop_handler.dart';
@@ -222,11 +224,43 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     final r = c.selected;
     final l = context.l10n;
     final questions = ref.watch(textAgentQuestionsProvider);
+    final forgeTarget = ref.watch(textSceneForgeTargetProvider);
+    final forgeSession = ref.watch(textSceneForgeSessionProvider);
+    final studioState = ref.watch(textStudioControllerProvider);
     ref.listen(textAgentControllerProvider, (_, _) => _revision++);
     ref.listen(textAgentQuestionsProvider, (_, _) => _revision++);
+    ref.listen(textSceneForgeSessionProvider, (_, _) => _revision++);
 
     final config = ref.watch(promptAssistantConfigProvider);
     final chatGpt = ref.watch(naiAgentChatGptProvider);
+
+    if (forgeTarget != null) {
+      final activeStory = studioState.activeStory;
+      final forgeCard = activeStory?.id == forgeTarget.storyId
+          ? activeStory?.boardCards
+                .where((card) => card.id == forgeTarget.cardId && card.isScene)
+                .firstOrNull
+          : null;
+      if (activeStory == null || forgeCard == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              ref.read(textSceneForgeTargetProvider) == forgeTarget) {
+            ref.read(textSceneForgeTargetProvider.notifier).state = null;
+          }
+        });
+      } else {
+        return _buildSceneForgePanel(
+          context: context,
+          target: forgeTarget,
+          story: activeStory,
+          card: forgeCard,
+          session: forgeSession,
+          config: config,
+          chatGpt: chatGpt,
+          enterToSend: c.settings.enterToSend,
+        );
+      }
+    }
     final pending = <AgentPending>[
       if (r != null)
         for (final q in questions.forChat(r.chat.id)) agentQuestionData(q),
@@ -810,6 +844,427 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           headerMark: AgentStatusMark(badge: badge),
           draftCard: const _TextAgentStoryCard(),
         ),
+      ),
+    );
+  }
+
+  /// 临时组件工匠态：直接复用同一个 [AgentPanel]，不重复造对话抽屉，也不污染常规 Text Agent 历史。
+  Widget _buildSceneForgePanel({
+    required BuildContext context,
+    required TextSceneForgeTarget target,
+    required TextStory story,
+    required TextStoryBoardCard card,
+    required TextSceneForgeSessionController session,
+    required PromptAssistantConfigState config,
+    required NaiAgentChatGpt chatGpt,
+    required bool enterToSend,
+  }) {
+    final l = context.l10n;
+    final ui = context.ui;
+    final rt = session.runtime;
+    final mapping = rt == null ? null : _mapper.map(rt);
+    final turns = mapping?.turns ?? const <AgentTurn>[];
+    final tokenStats = agentMap(rt?.stats['tokens']);
+
+    final selectedProviderId = session.providerId;
+    final selectedModelId = session.modelId;
+    final provider = config.providers
+        .where((p) => p.enabled && p.id == selectedProviderId)
+        .firstOrNull;
+    final model = config.models
+        .where(
+          (m) =>
+              m.providerId == provider?.id &&
+              m.name == selectedModelId &&
+              !m.isPlaceholder &&
+              m.supportsTools != false,
+        )
+        .firstOrNull;
+    final chatGptModel = selectedProviderId == chatGptAgentProviderId
+        ? chatGpt.models.where((m) => m.id == selectedModelId).firstOrNull
+        : null;
+    final efforts =
+        chatGptModel?.efforts ??
+        (provider == null || model == null
+            ? <String>[]
+            : naiAgentReasoningEfforts(provider, model));
+    final blocked = model == null && chatGptModel == null
+        ? AgentSendBlock.noModel
+        : rt?.starting == true
+        ? AgentSendBlock.starting
+        : null;
+
+    final forgeChat = AgentChatInfo(
+      id: rt?.chat.id ?? 'forge_${story.id}_${card.id}',
+      title: card.title.isEmpty ? target.cardTitle : card.title,
+      createdAt: card.updatedAt.toLocal(),
+      lastActivityAt: card.updatedAt.toLocal(),
+      state: rt != null && (rt.running || rt.starting)
+          ? AgentChatState.running
+          : AgentChatState.idle,
+    );
+
+    final isZh = Localizations.localeOf(context).languageCode.startsWith('zh');
+    final forgeQuick = isZh
+        ? const [
+            AgentQuickItem(
+              id: 'forge-pixel',
+              glyph: 'wand',
+              title: '升级 3D 像素与光影氛围',
+              hint: '重绘为更具层次的 3D 像素/体素或细腻光影动效，兼容深浅主题',
+              prompt:
+                  '请保留当前组件的全部状态字段与点击交互，将视觉表现升级为更具景深层次的 3D 像素风与柔和光影氛围，并确保侧栏小窗与独立大窗都能清晰自适应。',
+            ),
+            AgentQuickItem(
+              id: 'forge-controls',
+              glyph: 'pen',
+              title: '丰富交互按钮与细节反馈',
+              hint: '增加局部切换控件、悬停高亮与更清晰的点击反馈',
+              prompt:
+                  '请为这个动态组件补充更细腻的悬停提示、局部切换控件（用 storyHost.setState 零成本保存）与清晰的动作反馈，在故事生成中时自动禁用触发按钮。',
+            ),
+            AgentQuickItem(
+              id: 'forge-layout',
+              glyph: 'search',
+              title: '优化小窗 / 大窗双形态排版',
+              hint: '在 310px 侧栏与 740px 独立大窗下都保持清爽不拥挤',
+              prompt:
+                  '请检查并优化本组件的响应式布局：在侧栏紧凑形态下只展示核心信息与主互动区，弹出大窗后自动展开更多细节与图例，消除文字裁切或重叠。',
+            ),
+          ]
+        : const [
+            AgentQuickItem(
+              id: 'forge-pixel',
+              glyph: 'wand',
+              title: 'Upgrade to 3D Pixel / Atmospheric Art',
+              hint: 'Enhance canvas depth, pixel lighting, and theme adaptation',
+              prompt:
+                  'Keep all existing state keys and storyHost actions, and upgrade the visuals with rich 3D pixel/isometric depth and subtle lighting that adapts cleanly to both dark and light themes.',
+            ),
+            AgentQuickItem(
+              id: 'forge-controls',
+              glyph: 'pen',
+              title: 'Polish Interactions & Local Controls',
+              hint: 'Add local tabs/toggles via storyHost.setState & hover polish',
+              prompt:
+                  'Enhance hover polish, add crisp local UI controls persisted via storyHost.setState, and ensure action buttons cleanly disable while storyHost.isGenerating is true.',
+            ),
+            AgentQuickItem(
+              id: 'forge-layout',
+              glyph: 'search',
+              title: 'Tune Compact + Popout Responsive Layout',
+              hint: 'Keep both 310px docked and 740px floating views crisp',
+              prompt:
+                  'Optimize responsive layout so the 310px docked stage stays uncluttered while the popped-out floating window reveals full legends and spatial detail with zero clipping.',
+            ),
+          ];
+
+    final data = AgentViewData(
+      now: DateTime.now(),
+      welcomeTitle: l.textStudio_sceneForgeBannerTitle(card.title),
+      welcomeSubtitle: l.textStudio_sceneForgeBannerSub(story.title),
+      workspace: AgentWorkspaceInfo(
+        id: 'scene_forge_${story.id}',
+        name: story.title,
+      ),
+      chat: forgeChat,
+      workspaces: [
+        AgentWorkspaceInfo(id: 'scene_forge_${story.id}', name: story.title),
+      ],
+      chats: [forgeChat],
+      composer: AgentComposerData(
+        text: rt?.composer.text ?? '',
+        attachments: const [],
+        queue: const [],
+        pending: const [],
+        blocked: blocked,
+        canSend:
+            blocked == null &&
+            rt != null &&
+            !rt.running &&
+            rt.composer.text.trim().isNotEmpty,
+        importing: 0,
+        canAttachCanvas: false,
+        enterSends: enterToSend,
+      ),
+      thread: turns,
+      shelf: mapping?.shelf ?? const AgentShelfData(),
+      memory: null,
+      usage: AgentUsageData(
+        tokens: agentInt(rt?.context['tokens']),
+        window: rt?.context['windowKnown'] == false
+            ? null
+            : agentInt(rt?.context['contextWindow']),
+        input: agentInt(tokenStats['input']),
+        output: agentInt(tokenStats['output']),
+        cacheRead: agentInt(tokenStats['cacheRead']),
+        cacheWrite: agentInt(tokenStats['cacheWrite']),
+        total: agentInt(tokenStats['total']),
+        userMessages: agentInt(rt?.stats['userMessages']),
+        assistantMessages: agentInt(rt?.stats['assistantMessages']),
+        toolCalls: agentInt(rt?.stats['toolCalls']),
+        cacheWarming: AgentCacheWarmingData.fromJson(rt?.cacheWarming ?? {}),
+      ),
+      models: [
+        for (final p in config.providers.where((p) => p.enabled))
+          for (final m in config.models.where(
+            (m) =>
+                m.providerId == p.id &&
+                !m.isPlaceholder &&
+                m.supportsTools != false,
+          ))
+            AgentModelOption(
+              providerId: p.id,
+              modelId: m.name,
+              label: m.displayName.isEmpty ? m.name : m.displayName,
+              provider: p.name,
+              selected: selectedProviderId == p.id && selectedModelId == m.name,
+              logoAsset: providerUsesMark(p) ? null : p.preset?.logoAsset,
+              mark: providerUsesMark(p)
+                  ? p.name.characters.take(2).toString().toUpperCase()
+                  : null,
+            ),
+        for (final m in chatGpt.models)
+          AgentModelOption(
+            providerId: chatGptAgentProviderId,
+            modelId: m.id,
+            label: m.name,
+            provider: chatGptAgentProviderName,
+            selected: m == chatGptModel,
+            logoAsset: 'openai',
+            chatGptUsageUrl: chatGptAgentUsageUrl,
+          ),
+      ],
+      thinking: AgentThinkingData(
+        options: [for (final e in efforts) (e, reasoningEffortLabel(l, e))],
+        selected: efforts.contains(session.reasoningEffort)
+            ? session.reasoningEffort
+            : model?.reasoningEffort,
+        followsModel: !efforts.contains(session.reasoningEffort),
+      ),
+      permission: AgentPermissionMode.auto,
+      mentions: const [],
+      skills: const [],
+      slashCommands: const [],
+      status: rt?.starting == true
+          ? AgentRunStatus.starting
+          : rt?.waitingForSlot == true
+          ? AgentRunStatus.waitingSlot
+          : rt?.running == true
+          ? AgentRunStatus.working
+          : AgentRunStatus.idle,
+      error: rt?.error,
+      loading: rt == null,
+      revision: _revision + (rt?.uiRevision ?? 0),
+      quick: forgeQuick,
+    );
+
+    void exitForgeMode() {
+      ref.read(textSceneForgeTargetProvider.notifier).state = null;
+    }
+
+    final actions = AgentActions(
+      onClose: () {
+        exitForgeMode();
+        widget.onClose();
+      },
+      onNewChat: () async => false,
+      onSelectChat: (_) async => false,
+      onRenameChat: (_, _) async => false,
+      onDeleteChat: (_) async => null,
+      onDeleteWorkspace: (_) async => null,
+      onUndoDelete: (_) async => false,
+      onSearchChats: (_) async => const [],
+      onSelectWorkspace: (_) async => false,
+      onCreateWorkspace: (_) async => false,
+      onRenameWorkspace: (_, _) async => false,
+      onOpenWorkspaceFolder: () {
+        if (rt != null) {
+          _background(
+            () => FileExplorerUtils.openDirectory(rt.workspace.directory.path),
+          );
+        }
+      },
+      onCompact: () async => false,
+      onExport: () async => false,
+      onOpenSettings: _openSettings,
+      onOpenSettingAt: (section, anchor) => context.go(
+        Uri(
+          path: AppRoutes.settings,
+          queryParameters: {'section': section, 'anchor': anchor},
+        ).toString(),
+      ),
+      onSelectSlashCommand: (_) async => false,
+      onAcceptSuggestion: () async => false,
+      onComposerChanged: session.updateComposerDraft,
+      onSend: ({required steer}) => session.send(steer: steer),
+      onContinue: () => session.send(overrideText: l.ag_continueMessage),
+      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
+      onStop: session.stop,
+      onPickImages: () async => false,
+      onAttachCanvas: () async => false,
+      onAttachImage: (_) async => false,
+      onImageAction: (_, _) async => false,
+      onPaste: () async {
+        final clip = await Clipboard.getData(Clipboard.kTextPlain);
+        return clip?.text;
+      },
+      onRemoveAttachment: (_) async => false,
+      onEditQueued: (_, _) async => false,
+      onSteerQueued: (_) async => false,
+      onWithdrawQueued: (_) async => false,
+      onRestoreQueued: (_) async => false,
+      onResendFrom: (_, _, _) async => false,
+      onRegenerate: () async => false,
+      onAnswer: (_, _) {},
+      onCancelAsk: (_) {},
+      onApprove: (_, _) {},
+      onCancelApproval: (_) {},
+      onDecideGate: (_, {required confirm}) {},
+      onUndoDiff: (_) async => false,
+      onUndoDiffs: (_) async => false,
+      onRevealImage: (_) {},
+      onOpenFile: (_) {},
+      onOpenLink: _openLink,
+      onSelectModel: session.selectModel,
+      onOpenModelSettings: () => _openSettings(models: true),
+      onThinking: session.selectThinking,
+      onPermission: (_) async => false,
+      onSilenceBypass: () async => false,
+      onRefreshUsage: session.refreshUsage,
+      onDismissNotices: () {},
+      onRetryInit: () => unawaited(session.openTarget(target)),
+      onEditMemory: (_) {},
+    );
+
+    return MetaData(
+      metaData: GlobalDropHandler.excludedRegion,
+      behavior: HitTestBehavior.opaque,
+      child: AgentPanel(
+        key: ValueKey('text-agent-forge-${story.id}-${card.id}'),
+        data: data,
+        actions: actions,
+        slots: AgentSlots(
+          headerMark: Container(
+            key: const Key('text-agent-forge-mark'),
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: ui.accent.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: ui.accent.withValues(alpha: .42)),
+            ),
+            child: SceneForgeIcon(size: 15, color: ui.accent),
+          ),
+          scopedBanner: _SceneForgeScopedBanner(
+            storyTitle: story.title,
+            cardTitle: card.title,
+            canRollback: card.canRollbackScene,
+            onRollback: () => ref
+                .read(textStudioControllerProvider.notifier)
+                .rollbackBoardSceneHtml(card.id),
+            onExit: exitForgeMode,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 侧栏顶部临时组件工匠态标识横幅：清晰标明所属故事与组件、一键回退与退出恢复常规 Agent。
+class _SceneForgeScopedBanner extends StatelessWidget {
+  const _SceneForgeScopedBanner({
+    required this.storyTitle,
+    required this.cardTitle,
+    required this.canRollback,
+    required this.onRollback,
+    required this.onExit,
+  });
+
+  final String storyTitle;
+  final String cardTitle;
+  final bool canRollback;
+  final VoidCallback onRollback;
+  final VoidCallback onExit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    return Container(
+      key: const Key('text-agent-forge-banner'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: c.accent.withValues(alpha: c.dark ? .10 : .07),
+        border: Border(
+          bottom: BorderSide(color: c.accent.withValues(alpha: .32)),
+        ),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          SceneForgeIcon(size: 16, color: c.accent),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 1,
+              children: [
+                Text(
+                  l.textStudio_sceneForgeBannerTitle(cardTitle),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11.5, weight: FontWeight.w600, color: c.ink),
+                ),
+                Text(
+                  l.textStudio_sceneForgeBannerSub(storyTitle),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(10.5, color: c.muted),
+                ),
+              ],
+            ),
+          ),
+          if (canRollback)
+            Tooltip(
+              message: l.textStudio_sceneRollbackTooltip,
+              child: InkWell(
+                key: const Key('text-agent-forge-rollback'),
+                onTap: onRollback,
+                borderRadius: BorderRadius.circular(5),
+                child: Container(
+                  height: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: c.raised,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Icon(Icons.undo_rounded, size: 13, color: c.ink),
+                ),
+              ),
+            ),
+          InkWell(
+            key: const Key('text-agent-forge-exit'),
+            onTap: onExit,
+            borderRadius: BorderRadius.circular(5),
+            child: Container(
+              height: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.raised,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: c.strong),
+              ),
+              child: Text(
+                l.textStudio_sceneForgeExit,
+                style: UiText.sans(11, weight: FontWeight.w500, color: c.ink),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

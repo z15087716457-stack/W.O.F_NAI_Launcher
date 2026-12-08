@@ -11990,5 +11990,32 @@
   "textStudio_storyPrefixHint": "Prepended before all built-in instructions for this story; leave empty to inherit the global Text Agent prefix.",
   "set_agScopeImage": "Image",
   "set_agScopeText": "Text",
-  "set_agTextStoryEnginePrompt": "Story Engine Built-in Prompt (Pi GM)"
+  "set_agTextStoryEnginePrompt": "Story Engine Built-in Prompt (Pi GM)",
+  "textStudio_sceneForgeModelLabel": "Scene Forge Model",
+  "textStudio_sceneForgeBtn": "Forge",
+  "textStudio_sceneForgeTooltip": "Open Text Agent sidebar to fine-tune this scene 1-on-1",
+  "textStudio_sceneRollbackTooltip": "Roll back to previous scene snapshot",
+  "textStudio_scenePopout": "Pop out floating window",
+  "textStudio_sceneDockBack": "Dock back",
+  "textStudio_scenePause": "Pause scene animation",
+  "textStudio_sceneResume": "Resume scene animation",
+  "textStudio_sceneRunningInPopout": "Scene is running in the floating window",
+  "textStudio_scenePopoutTitle": "Interactive Scene · Floating View",
+  "textStudio_sceneForgeBannerTitle": "Scene Forge · {cardTitle}",
+  "@textStudio_sceneForgeBannerTitle": {
+    "placeholders": {
+      "cardTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeBannerSub": "{storyTitle} · Isolated craft session",
+  "@textStudio_sceneForgeBannerSub": {
+    "placeholders": {
+      "storyTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeExit": "Back to Agent"
 }

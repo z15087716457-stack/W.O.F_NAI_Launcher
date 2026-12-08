@@ -17,6 +17,7 @@ import '../nai_agent/nai_agent_questions.dart';
 import '../nai_agent/nai_agent_session_provider.dart';
 import '../nai_agent/nai_agent_workspace_provider.dart';
 import '../nai_agent/nai_text_agent_provider.dart';
+import 'text_scene_forge_service.dart';
 import 'text_story_gm_tools.dart';
 import 'text_studio_provider.dart';
 
@@ -920,6 +921,7 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
       deleteLorebook: (id) => ref
           .read(textStudioControllerProvider.notifier)
           .deleteLorebook(id),
+      forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
       isAlive: () => alive,
     ),
   );

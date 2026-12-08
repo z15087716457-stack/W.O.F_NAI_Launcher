@@ -10,6 +10,7 @@ import '../../../core/utils/app_bundle_paths.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../text_studio/text_scene_forge_service.dart';
 import '../text_studio/text_studio_provider.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_session_provider.dart';
@@ -75,6 +76,7 @@ final textAgentToolsProvider = Provider<NaiTextAgentTools>((ref) {
   return NaiTextAgentTools(
     readController: () => ref.read(textStudioControllerProvider.notifier),
     readState: () => ref.read(textStudioControllerProvider),
+    forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
     isAlive: () => alive,
   );
 });

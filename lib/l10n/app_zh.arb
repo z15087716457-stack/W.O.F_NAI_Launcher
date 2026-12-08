@@ -11986,5 +11986,32 @@
   "textStudio_storyPrefixHint": "置顶拼在内置提示词最最前面；留空则自动沿用「设置 → NAI Agent（文字）」中的全局前置内容。",
   "set_agScopeImage": "生图",
   "set_agScopeText": "文字",
-  "set_agTextStoryEnginePrompt": "故事主引擎内置提示词（Pi GM）"
+  "set_agTextStoryEnginePrompt": "故事主引擎内置提示词（Pi GM）",
+  "textStudio_sceneForgeModelLabel": "组件工匠模型",
+  "textStudio_sceneForgeBtn": "工匠",
+  "textStudio_sceneForgeTooltip": "打开右侧文本 Agent 侧栏一对一调教此组件",
+  "textStudio_sceneRollbackTooltip": "回退到上一版组件源码",
+  "textStudio_scenePopout": "弹出独立大窗",
+  "textStudio_sceneDockBack": "收回面板",
+  "textStudio_scenePause": "暂停画布动效",
+  "textStudio_sceneResume": "恢复画布动效",
+  "textStudio_sceneRunningInPopout": "微场景已在独立大窗运行",
+  "textStudio_scenePopoutTitle": "动态微场景 · 独立视窗",
+  "textStudio_sceneForgeBannerTitle": "组件工匠 · {cardTitle}",
+  "@textStudio_sceneForgeBannerTitle": {
+    "placeholders": {
+      "cardTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeBannerSub": "{storyTitle} · 独立隔离会话（不影响主线）",
+  "@textStudio_sceneForgeBannerSub": {
+    "placeholders": {
+      "storyTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeExit": "返回常规"
 }

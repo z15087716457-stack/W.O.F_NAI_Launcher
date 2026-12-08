@@ -22042,4 +22042,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get set_agTextStoryEnginePrompt =>
       'Story Engine Built-in Prompt (Pi GM)';
+
+  @override
+  String get textStudio_sceneForgeModelLabel => 'Scene Forge Model';
+
+  @override
+  String get textStudio_sceneForgeBtn => 'Forge';
+
+  @override
+  String get textStudio_sceneForgeTooltip =>
+      'Open Text Agent sidebar to fine-tune this scene 1-on-1';
+
+  @override
+  String get textStudio_sceneRollbackTooltip =>
+      'Roll back to previous scene snapshot';
+
+  @override
+  String get textStudio_scenePopout => 'Pop out floating window';
+
+  @override
+  String get textStudio_sceneDockBack => 'Dock back';
+
+  @override
+  String get textStudio_scenePause => 'Pause scene animation';
+
+  @override
+  String get textStudio_sceneResume => 'Resume scene animation';
+
+  @override
+  String get textStudio_sceneRunningInPopout =>
+      'Scene is running in the floating window';
+
+  @override
+  String get textStudio_scenePopoutTitle => 'Interactive Scene · Floating View';
+
+  @override
+  String textStudio_sceneForgeBannerTitle(String cardTitle) {
+    return 'Scene Forge · $cardTitle';
+  }
+
+  @override
+  String textStudio_sceneForgeBannerSub(String storyTitle) {
+    return '$storyTitle · Isolated craft session';
+  }
+
+  @override
+  String get textStudio_sceneForgeExit => 'Back to Agent';
 }

@@ -21036,6 +21036,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_agTextStoryEnginePrompt => '故事主引擎内置提示词（Pi GM）';
+
+  @override
+  String get textStudio_sceneForgeModelLabel => '组件工匠模型';
+
+  @override
+  String get textStudio_sceneForgeBtn => '工匠';
+
+  @override
+  String get textStudio_sceneForgeTooltip => '打开右侧文本 Agent 侧栏一对一调教此组件';
+
+  @override
+  String get textStudio_sceneRollbackTooltip => '回退到上一版组件源码';
+
+  @override
+  String get textStudio_scenePopout => '弹出独立大窗';
+
+  @override
+  String get textStudio_sceneDockBack => '收回面板';
+
+  @override
+  String get textStudio_scenePause => '暂停画布动效';
+
+  @override
+  String get textStudio_sceneResume => '恢复画布动效';
+
+  @override
+  String get textStudio_sceneRunningInPopout => '微场景已在独立大窗运行';
+
+  @override
+  String get textStudio_scenePopoutTitle => '动态微场景 · 独立视窗';
+
+  @override
+  String textStudio_sceneForgeBannerTitle(String cardTitle) {
+    return '组件工匠 · $cardTitle';
+  }
+
+  @override
+  String textStudio_sceneForgeBannerSub(String storyTitle) {
+    return '$storyTitle · 独立隔离会话（不影响主线）';
+  }
+
+  @override
+  String get textStudio_sceneForgeExit => '返回常规';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -42070,4 +42113,47 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_agTextStoryEnginePrompt => '故事主引擎內建提示詞（Pi GM）';
+
+  @override
+  String get textStudio_sceneForgeModelLabel => '元件工匠模型';
+
+  @override
+  String get textStudio_sceneForgeBtn => '工匠';
+
+  @override
+  String get textStudio_sceneForgeTooltip => '開啟右側文本 Agent 側欄一對一調教此元件';
+
+  @override
+  String get textStudio_sceneRollbackTooltip => '回退到上一版元件原始碼';
+
+  @override
+  String get textStudio_scenePopout => '彈出獨立大窗';
+
+  @override
+  String get textStudio_sceneDockBack => '收回面板';
+
+  @override
+  String get textStudio_scenePause => '暫停畫布動效';
+
+  @override
+  String get textStudio_sceneResume => '恢復畫布動效';
+
+  @override
+  String get textStudio_sceneRunningInPopout => '微場景已在獨立大窗執行';
+
+  @override
+  String get textStudio_scenePopoutTitle => '動態微場景 · 獨立視窗';
+
+  @override
+  String textStudio_sceneForgeBannerTitle(String cardTitle) {
+    return '元件工匠 · $cardTitle';
+  }
+
+  @override
+  String textStudio_sceneForgeBannerSub(String storyTitle) {
+    return '$storyTitle · 獨立隔離會話（不影響主線）';
+  }
+
+  @override
+  String get textStudio_sceneForgeExit => '返回常規';
 }

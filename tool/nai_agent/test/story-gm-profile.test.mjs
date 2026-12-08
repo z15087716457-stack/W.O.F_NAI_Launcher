@@ -1,13 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { storyGmTools } from '../lib/story-gm-tools.mjs';
+import {
+  storyBoardToolDefinition,
+  storyGmTools,
+  sceneForgeTools,
+} from '../lib/story-gm-tools.mjs';
 import { stripHistoricalThinking } from '../lib/thinking-context.mjs';
 import { hostFixture, finishReply } from './fixture-host.mjs';
 
-test('storyGmTools exposes only story_board and lorebook_manage', () => {
+test('storyGmTools exposes only story_board and lorebook_manage, with 2.0 schema', () => {
   const defs = storyGmTools(async () => ({ content: [] }));
   const names = defs.map(d => d.name);
   assert.deepEqual(names, ['story_board', 'lorebook_manage']);
+  const actions = storyBoardToolDefinition.parameters.properties.action.enum;
+  assert.deepEqual(actions, [
+    'list',
+    'get',
+    'set_card',
+    'patch_state',
+    'build_scene',
+    'edit_scene',
+    'remove_card',
+  ]);
+  const kinds = storyBoardToolDefinition.parameters.properties.kind.enum;
+  assert.deepEqual(kinds, ['text', 'tags', 'kv', 'list', 'meters', 'svg', 'scene']);
+});
+
+test('sceneForgeTools exposes strictly forge_read_scene and forge_commit_scene', () => {
+  const defs = sceneForgeTools(async () => ({ content: [] }));
+  assert.deepEqual(defs.map(d => d.name), ['forge_read_scene', 'forge_commit_scene']);
 });
 
 test('stripHistoricalThinking strips only completed prior turns when false and preserves active turn & immutability', () => {
@@ -125,6 +146,41 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
     const rewound = await fixture.request('branch_to', { entryId: firstAssistant.id });
     assert.equal(rewound.leafId, firstAssistant.id);
     assert.equal(rewound.entries.filter(e => e.role === 'assistant').length, 1);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('scene_forge profile isolates strictly to forge_read_scene and forge_commit_scene with zero shell/fs/codemode tools', async () => {
+  const fixture = await hostFixture({
+    config: {
+      agentProfile: 'scene_forge',
+      cacheWarming: 'off',
+    },
+    respond(res) {
+      finishReply(res, 'Scene committed cleanly.');
+    },
+  });
+
+  try {
+    await fixture.request('prompt', { text: 'Build a compact radar scene.' });
+    assert.equal(fixture.requests.length, 1);
+    const declaredTools = (fixture.requests[0].tools ?? [])
+      .map(t => t.function?.name ?? t.name)
+      .sort();
+    assert.deepEqual(declaredTools, ['forge_commit_scene', 'forge_read_scene']);
+    for (const forbidden of [
+      'bash',
+      'read',
+      'write',
+      'edit',
+      'codemode',
+      'story_board',
+      'lorebook_manage',
+      'studio_context',
+    ]) {
+      assert.equal(declaredTools.includes(forbidden), false, `unexpected tool ${forbidden}`);
+    }
   } finally {
     await fixture.close();
   }

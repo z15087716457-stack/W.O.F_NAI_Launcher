@@ -1,4 +1,5 @@
 import { Type } from 'typebox';
+import { storyBoardToolDefinition } from './story-gm-tools.mjs';
 
 const E = values => Type.Unsafe({
   type: values.every(Number.isInteger) ? 'integer' : typeof values[0] === 'number' ? 'number' : 'string',
@@ -119,6 +120,7 @@ export const textDomainTools = [
       send_third_party_sampling: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },
+  storyBoardToolDefinition,
 ];
 
 export function textTools(execute, extraToolNames = []) {

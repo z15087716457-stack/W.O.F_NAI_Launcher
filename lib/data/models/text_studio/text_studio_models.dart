@@ -133,22 +133,100 @@ class TextSceneIllustration {
       );
 }
 
-/// 第三方故事右侧动态面板卡片的原生排版形态。
+/// 第三方故事右侧动态面板卡片的原生与扩展排版形态（初始 100% 空白零模板）。
 enum TextStoryBoardCardKind {
   text,
   tags,
   kv,
-  list;
+  list,
+  meters,
+  svg,
+  scene;
 
-  static TextStoryBoardCardKind fromName(String? raw) => switch (raw) {
+  static TextStoryBoardCardKind fromName(String? raw) => switch (raw?.trim().toLowerCase()) {
     'tags' => TextStoryBoardCardKind.tags,
     'kv' => TextStoryBoardCardKind.kv,
     'list' => TextStoryBoardCardKind.list,
+    'meter' || 'meters' => TextStoryBoardCardKind.meters,
+    'svg' => TextStoryBoardCardKind.svg,
+    'scene' => TextStoryBoardCardKind.scene,
     _ => TextStoryBoardCardKind.text,
   };
 }
 
+/// 动态面板 `meters` 卡片单条数值槽（如 HP、SAN、好感度、闭园倒计时）。
+@immutable
+class TextStoryBoardMeter {
+  const TextStoryBoardMeter({
+    required this.label,
+    required this.value,
+    required this.max,
+    this.unit = '',
+    this.tone = 'accent',
+    this.note = '',
+  });
+
+  final String label;
+  final double value;
+  final double max;
+  final String unit;
+  final String tone; // 'accent' | 'ok' | 'warn' | 'err' | 'muted'
+  final String note;
+
+  double get ratio => max <= 0 ? 0.0 : (value / max).clamp(0.0, 1.0);
+
+  String get formattedReadout {
+    String fmt(double n) =>
+        n == n.roundToDouble() ? n.round().toString() : n.toStringAsFixed(1);
+    if (unit.trim().isNotEmpty) {
+      return '${fmt(value)} / ${fmt(max)} ${unit.trim()}';
+    }
+    return '${fmt(value)} / ${fmt(max)}';
+  }
+
+  TextStoryBoardMeter copyWith({
+    String? label,
+    double? value,
+    double? max,
+    String? unit,
+    String? tone,
+    String? note,
+  }) => TextStoryBoardMeter(
+    label: label ?? this.label,
+    value: value ?? this.value,
+    max: max ?? this.max,
+    unit: unit ?? this.unit,
+    tone: tone ?? this.tone,
+    note: note ?? this.note,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'label': label,
+    'value': value,
+    'max': max,
+    if (unit.isNotEmpty) 'unit': unit,
+    if (tone != 'accent') 'tone': tone,
+    if (note.isNotEmpty) 'note': note,
+  };
+
+  factory TextStoryBoardMeter.fromJson(Map<String, dynamic> json) =>
+      TextStoryBoardMeter(
+        label: (json['label'] as String? ?? '').trim(),
+        value: (json['value'] as num?)?.toDouble() ?? 0,
+        max: (json['max'] as num?)?.toDouble() ?? 100,
+        unit: (json['unit'] as String? ?? '').trim(),
+        tone: (json['tone'] as String? ?? 'accent').trim(),
+        note: (json['note'] as String? ?? '').trim(),
+      );
+}
+
 /// 第三方 Pi 引擎动态自定义侧栏卡片（初始为空，由模型或用户按题材自由创建与维护）。
+///
+/// 支持三层原语：
+/// 1. 基础数据卡：`text` / `tags` / `kv` / `list` / `meters`
+/// 2. 原生矢量卡：`svg`（纯矢量源码仅用于渲染，`summary` 进每轮上下文）
+/// 3. 沙盒微场景：`scene`（`html` + `sceneState` + `summary`/`stateSchema` 三段解耦，
+///    每张卡可绑定独立工匠子代理持久化会话 `forgeSessionFile`）
 @immutable
 class TextStoryBoardCard {
   const TextStoryBoardCard({
@@ -159,6 +237,15 @@ class TextStoryBoardCard {
     this.items = const [],
     this.entries = const {},
     this.checked = const [],
+    this.meters = const [],
+    this.svg = '',
+    this.html = '',
+    this.previousHtml = '',
+    this.summary = '',
+    this.sceneState = const {},
+    this.stateSchema = const {},
+    this.actionsEmitted = const [],
+    this.forgeSessionFile,
     this.collapsed = false,
     this.pinToContext = true,
     required this.updatedAt,
@@ -171,9 +258,22 @@ class TextStoryBoardCard {
   final List<String> items;
   final Map<String, String> entries;
   final List<bool> checked;
+  final List<TextStoryBoardMeter> meters;
+  final String svg;
+  final String html;
+  final String previousHtml;
+  final String summary;
+  final Map<String, dynamic> sceneState;
+  final Map<String, String> stateSchema;
+  final List<String> actionsEmitted;
+  final String? forgeSessionFile;
   final bool collapsed;
   final bool pinToContext;
   final DateTime updatedAt;
+
+  bool get isScene => kind == TextStoryBoardCardKind.scene;
+  bool get canRollbackScene =>
+      isScene && previousHtml.trim().isNotEmpty && previousHtml != html;
 
   String toContextSnippet() {
     final buf = StringBuffer('[$title]\n');
@@ -204,6 +304,33 @@ class TextStoryBoardCard {
         }
         if (lines.isEmpty) return '';
         buf.write(lines.join('\n'));
+      case TextStoryBoardCardKind.meters:
+        final lines = <String>[];
+        for (final m in meters) {
+          if (m.label.trim().isEmpty) continue;
+          final notePart = m.note.isNotEmpty ? ' (${m.note})' : '';
+          lines.add('${m.label}: ${m.formattedReadout}$notePart');
+        }
+        if (lines.isEmpty) return '';
+        buf.write(lines.join('\n'));
+      case TextStoryBoardCardKind.svg:
+        // 严禁把原始 <svg> 源码塞进每轮上下文，仅附挂紧凑摘要
+        final cleanSummary = summary.trim().isNotEmpty ? summary.trim() : text.trim();
+        if (cleanSummary.isEmpty && svg.trim().isEmpty) return '';
+        buf.write(cleanSummary.isNotEmpty ? cleanSummary : '(Vector illustration card)');
+      case TextStoryBoardCardKind.scene:
+        // 严禁把原始 HTML/JS 源码塞进每轮上下文；仅附挂 ~80 token 契约摘要 + 轻量实时 state
+        if (summary.trim().isEmpty && sceneState.isEmpty && html.trim().isEmpty) {
+          return '';
+        }
+        final lines = <String>[
+          'Interactive Scene (id=$id)',
+          if (summary.trim().isNotEmpty) 'Summary: ${summary.trim()}',
+          if (sceneState.isNotEmpty) 'State: ${jsonEncode(sceneState)}',
+          if (stateSchema.isNotEmpty)
+            'Patchable fields: ${stateSchema.entries.map((e) => "${e.key}(${e.value})").join(", ")}',
+        ];
+        buf.write(lines.join('\n'));
     }
     return buf.toString();
   }
@@ -216,6 +343,16 @@ class TextStoryBoardCard {
     List<String>? items,
     Map<String, String>? entries,
     List<bool>? checked,
+    List<TextStoryBoardMeter>? meters,
+    String? svg,
+    String? html,
+    String? previousHtml,
+    String? summary,
+    Map<String, dynamic>? sceneState,
+    Map<String, String>? stateSchema,
+    List<String>? actionsEmitted,
+    String? forgeSessionFile,
+    bool clearForgeSessionFile = false,
     bool? collapsed,
     bool? pinToContext,
     DateTime? updatedAt,
@@ -227,6 +364,17 @@ class TextStoryBoardCard {
     items: items ?? this.items,
     entries: entries ?? this.entries,
     checked: checked ?? this.checked,
+    meters: meters ?? this.meters,
+    svg: svg ?? this.svg,
+    html: html ?? this.html,
+    previousHtml: previousHtml ?? this.previousHtml,
+    summary: summary ?? this.summary,
+    sceneState: sceneState ?? this.sceneState,
+    stateSchema: stateSchema ?? this.stateSchema,
+    actionsEmitted: actionsEmitted ?? this.actionsEmitted,
+    forgeSessionFile: clearForgeSessionFile
+        ? null
+        : (forgeSessionFile ?? this.forgeSessionFile),
     collapsed: collapsed ?? this.collapsed,
     pinToContext: pinToContext ?? this.pinToContext,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -240,6 +388,16 @@ class TextStoryBoardCard {
     if (items.isNotEmpty) 'items': items,
     if (entries.isNotEmpty) 'entries': entries,
     if (checked.isNotEmpty) 'checked': checked,
+    if (meters.isNotEmpty) 'meters': meters.map((m) => m.toJson()).toList(),
+    if (svg.isNotEmpty) 'svg': svg,
+    if (html.isNotEmpty) 'html': html,
+    if (previousHtml.isNotEmpty) 'previousHtml': previousHtml,
+    if (summary.isNotEmpty) 'summary': summary,
+    if (sceneState.isNotEmpty) 'sceneState': sceneState,
+    if (stateSchema.isNotEmpty) 'stateSchema': stateSchema,
+    if (actionsEmitted.isNotEmpty) 'actionsEmitted': actionsEmitted,
+    if (forgeSessionFile != null && forgeSessionFile!.isNotEmpty)
+      'forgeSessionFile': forgeSessionFile,
     if (collapsed) 'collapsed': true,
     if (!pinToContext) 'pinToContext': false,
     'updatedAt': updatedAt.toIso8601String(),
@@ -253,6 +411,28 @@ class TextStoryBoardCard {
         parsedEntries[k.toString()] = v?.toString() ?? '';
       });
     }
+    final rawMeters = json['meters'];
+    final parsedMeters = <TextStoryBoardMeter>[];
+    if (rawMeters is List) {
+      for (final item in rawMeters.whereType<Map>()) {
+        final m = TextStoryBoardMeter.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+        if (m.label.isNotEmpty) parsedMeters.add(m);
+      }
+    }
+    final rawSceneState = json['sceneState'];
+    final parsedSceneState = rawSceneState is Map
+        ? Map<String, dynamic>.from(rawSceneState)
+        : const <String, dynamic>{};
+    final rawSchema = json['stateSchema'];
+    final parsedSchema = <String, String>{};
+    if (rawSchema is Map) {
+      rawSchema.forEach((k, v) {
+        parsedSchema[k.toString()] = v?.toString() ?? '';
+      });
+    }
+    final rawForgeSession = (json['forgeSessionFile'] as String?)?.trim();
     return TextStoryBoardCard(
       id: (json['id'] as String?) ?? '',
       title: (json['title'] as String?) ?? '',
@@ -265,6 +445,19 @@ class TextStoryBoardCard {
       checked: List.unmodifiable(
         ((json['checked'] as List?) ?? const []).map((e) => e == true),
       ),
+      meters: List.unmodifiable(parsedMeters),
+      svg: (json['svg'] as String?) ?? '',
+      html: (json['html'] as String?) ?? '',
+      previousHtml: (json['previousHtml'] as String?) ?? '',
+      summary: (json['summary'] as String?) ?? '',
+      sceneState: Map.unmodifiable(parsedSceneState),
+      stateSchema: Map.unmodifiable(parsedSchema),
+      actionsEmitted: List.unmodifiable(
+        ((json['actionsEmitted'] as List?) ?? const []).map((e) => e.toString()),
+      ),
+      forgeSessionFile: (rawForgeSession != null && rawForgeSession.isNotEmpty)
+          ? rawForgeSession
+          : null,
       collapsed: json['collapsed'] == true,
       pinToContext: json['pinToContext'] != false,
       updatedAt:
@@ -1175,6 +1368,7 @@ class TextReadingPrefs {
     this.showSuggestions = true,
     this.suggestionsModelKey = '',
     this.suggestionsReasoningEffort = 'min',
+    this.sceneForgeModelKey = '',
   });
 
   final bool serifFont;
@@ -1190,6 +1384,9 @@ class TextReadingPrefs {
   /// 全局行动建议思考强度（`'min'` 表示自动取模型与服务商已配置好的最低可用档位）。
   final String suggestionsReasoningEffort;
 
+  /// 全局组件工匠（Scene Forge 子代理）模型 selectionKey（空字符串表示跟随当前故事模型）。
+  final String sceneForgeModelKey;
+
   TextReadingPrefs copyWith({
     bool? serifFont,
     double? fontSize,
@@ -1199,6 +1396,7 @@ class TextReadingPrefs {
     bool? showSuggestions,
     String? suggestionsModelKey,
     String? suggestionsReasoningEffort,
+    String? sceneForgeModelKey,
   }) => TextReadingPrefs(
     serifFont: serifFont ?? this.serifFont,
     fontSize: fontSize ?? this.fontSize,
@@ -1209,6 +1407,7 @@ class TextReadingPrefs {
     suggestionsModelKey: suggestionsModelKey ?? this.suggestionsModelKey,
     suggestionsReasoningEffort:
         suggestionsReasoningEffort ?? this.suggestionsReasoningEffort,
+    sceneForgeModelKey: sceneForgeModelKey ?? this.sceneForgeModelKey,
   );
 
   Map<String, dynamic> toJson() => {
@@ -1222,6 +1421,8 @@ class TextReadingPrefs {
       'suggestionsModelKey': suggestionsModelKey,
     if (suggestionsReasoningEffort != 'min')
       'suggestionsReasoningEffort': suggestionsReasoningEffort,
+    if (sceneForgeModelKey.isNotEmpty)
+      'sceneForgeModelKey': sceneForgeModelKey,
   };
 
   factory TextReadingPrefs.fromJson(Map<String, dynamic> json) =>
@@ -1235,6 +1436,7 @@ class TextReadingPrefs {
         suggestionsModelKey: (json['suggestionsModelKey'] as String?) ?? '',
         suggestionsReasoningEffort:
             (json['suggestionsReasoningEffort'] as String?) ?? 'min',
+        sceneForgeModelKey: (json['sceneForgeModelKey'] as String?) ?? '',
       );
 }
 

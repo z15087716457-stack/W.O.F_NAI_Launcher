@@ -21350,4 +21350,48 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_agTextStoryEnginePrompt => '스토리 엔진 기본 프롬프트 (Pi GM)';
+
+  @override
+  String get textStudio_sceneForgeModelLabel => '장면 공방 모델';
+
+  @override
+  String get textStudio_sceneForgeBtn => '공방';
+
+  @override
+  String get textStudio_sceneForgeTooltip =>
+      '오른쪽 텍스트 Agent 사이드바에서 이 장면을 1:1로 미세 조정';
+
+  @override
+  String get textStudio_sceneRollbackTooltip => '이전 장면 버전으로 되돌리기';
+
+  @override
+  String get textStudio_scenePopout => '독립 창으로 팝아웃';
+
+  @override
+  String get textStudio_sceneDockBack => '패널로 도킹';
+
+  @override
+  String get textStudio_scenePause => '캔버스 애니메이션 일시 정지';
+
+  @override
+  String get textStudio_sceneResume => '캔버스 애니메이션 재개';
+
+  @override
+  String get textStudio_sceneRunningInPopout => '미니 장면이 독립 창에서 실행 중입니다';
+
+  @override
+  String get textStudio_scenePopoutTitle => '동적 미니 장면 · 독립 창';
+
+  @override
+  String textStudio_sceneForgeBannerTitle(String cardTitle) {
+    return '장면 공방 · $cardTitle';
+  }
+
+  @override
+  String textStudio_sceneForgeBannerSub(String storyTitle) {
+    return '$storyTitle · 격리된 전용 세션';
+  }
+
+  @override
+  String get textStudio_sceneForgeExit => '기본으로 복귀';
 }

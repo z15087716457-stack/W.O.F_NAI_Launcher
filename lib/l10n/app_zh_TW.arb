@@ -11986,5 +11986,32 @@
   "textStudio_storyPrefixHint": "置頂拼在內建提示詞最最前面；留空則自動沿用「設定 → NAI Agent（文字）」中的全域前置內容。",
   "set_agScopeImage": "生圖",
   "set_agScopeText": "文字",
-  "set_agTextStoryEnginePrompt": "故事主引擎內建提示詞（Pi GM）"
+  "set_agTextStoryEnginePrompt": "故事主引擎內建提示詞（Pi GM）",
+  "textStudio_sceneForgeModelLabel": "元件工匠模型",
+  "textStudio_sceneForgeBtn": "工匠",
+  "textStudio_sceneForgeTooltip": "開啟右側文本 Agent 側欄一對一調教此元件",
+  "textStudio_sceneRollbackTooltip": "回退到上一版元件原始碼",
+  "textStudio_scenePopout": "彈出獨立大窗",
+  "textStudio_sceneDockBack": "收回面板",
+  "textStudio_scenePause": "暫停畫布動效",
+  "textStudio_sceneResume": "恢復畫布動效",
+  "textStudio_sceneRunningInPopout": "微場景已在獨立大窗執行",
+  "textStudio_scenePopoutTitle": "動態微場景 · 獨立視窗",
+  "textStudio_sceneForgeBannerTitle": "元件工匠 · {cardTitle}",
+  "@textStudio_sceneForgeBannerTitle": {
+    "placeholders": {
+      "cardTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeBannerSub": "{storyTitle} · 獨立隔離會話（不影響主線）",
+  "@textStudio_sceneForgeBannerSub": {
+    "placeholders": {
+      "storyTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_sceneForgeExit": "返回常規"
 }

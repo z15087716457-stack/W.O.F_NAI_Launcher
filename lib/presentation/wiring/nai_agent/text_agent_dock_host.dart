@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/nai_agent/panel_layout.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
+import '../../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../../screens/generation/widgets/resize_handle.dart';
 import '../../widgets/common/drag_preview_divider.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
@@ -276,13 +277,21 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
                                                     ),
                                                     child: RepaintBoundary(
                                                       child: TextAgentWiring(
-                                                        onClose: () => unawaited(
+                                                        onClose: () {
                                                           ref
                                                               .read(
-                                                                textAgentWindowControllerProvider,
+                                                                textSceneForgeTargetProvider
+                                                                    .notifier,
                                                               )
-                                                              .close(),
-                                                        ),
+                                                              .state = null;
+                                                          unawaited(
+                                                            ref
+                                                                .read(
+                                                                  textAgentWindowControllerProvider,
+                                                                )
+                                                                .close(),
+                                                          );
+                                                        },
                                                       ),
                                                     ),
                                                   ),

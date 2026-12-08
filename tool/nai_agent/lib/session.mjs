@@ -9,10 +9,10 @@ import { createImageContext } from './image-context.mjs';
 import { stripHistoricalThinking } from './thinking-context.mjs';
 import { studioTools } from './studio-tools.mjs';
 import { textTools } from './text-tools.mjs';
-import { storyGmTools } from './story-gm-tools.mjs';
+import { storyGmTools, sceneForgeTools } from './story-gm-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
 export { textTools } from './text-tools.mjs';
-export { storyGmTools } from './story-gm-tools.mjs';
+export { storyGmTools, sceneForgeTools } from './story-gm-tools.mjs';
 import { createNaiInteractionExtension } from './extensions/interaction.mjs';
 import { createSessionHistoryExtension } from './extensions/session-history.mjs';
 import { StudioCacheWarming } from './extensions/cache-warming.mjs';
@@ -58,6 +58,8 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const permissions = createNaiPermissions({ cwd: root, mode: config.permissionMode ?? 'auto', labels: config.permissionLabels, redact });
   const isTextProfile = config.agentProfile === 'text';
   const isStoryGmProfile = config.agentProfile === 'story_gm';
+  const isSceneForgeProfile = config.agentProfile === 'scene_forge';
+  const isDirectToolProfile = isStoryGmProfile || isSceneForgeProfile;
   let keepThinkingHistory = isStoryGmProfile ? config.keepThinkingHistory === true : true;
   const imageTransform = createImageContext();
   const transformContext = isStoryGmProfile
@@ -67,34 +69,43 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     acquireRequest, transformContext,
   });
   let prompt = systemPrompt;
-  const definitions = isStoryGmProfile
-    ? storyGmTools(executeTool)
-    : isTextProfile
-      ? textTools(executeTool, extraToolNames)
-      : studioTools(executeTool, extraToolNames);
+  const definitions = isSceneForgeProfile
+    ? sceneForgeTools(executeTool)
+    : isStoryGmProfile
+      ? storyGmTools(executeTool)
+      : isTextProfile
+        ? textTools(executeTool, extraToolNames)
+        : studioTools(executeTool, extraToolNames);
   const contextToolName = isTextProfile ? 'text_context' : 'studio_context';
   const mcpServerName = isTextProfile ? 'nai_text' : 'nai_studio';
-  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile)
+  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile || isSceneForgeProfile)
     ? builtinTextSkillsDirectory
     : builtinSkillsDirectory;
   const resolvedBuiltinSkillsDir = skills.builtinDirectory ?? defaultBuiltinSkillsDir;
-  const interactionTools = isStoryGmProfile
+  const interactionTools = isDirectToolProfile
     ? definitions
     : definitions.filter(tool => [contextToolName, 'ask_user'].includes(tool.name));
-  const businessTools = isStoryGmProfile
+  const businessTools = isDirectToolProfile
     ? []
     : definitions.filter(tool => !interactionTools.includes(tool));
-  const hasExternalMcp = Object.keys(mcp.mcpServers ?? {}).length > 0;
-  const names = isStoryGmProfile
-    ? ['read', 'write', 'edit', 'bash', ...interactionTools.map(tool => tool.name)]
-    : ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
+  const hasExternalMcp = !isSceneForgeProfile && Object.keys(mcp.mcpServers ?? {}).length > 0;
+  const names = isSceneForgeProfile
+    ? interactionTools.map(tool => tool.name)
+    : isStoryGmProfile
+      ? ['read', 'write', 'edit', 'bash', ...interactionTools.map(tool => tool.name)]
+      : ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
   // Detailed tool usage lives in the built-in skill; only the entry points stay here.
-  const toolMap = isStoryGmProfile
+  const toolMap = isSceneForgeProfile
     ? ['Tool map:',
-      '- Dynamic Story Board: story_board (list / set_card / remove_card) for live location, status, inventory, quests, clues or outlines.',
-      '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
-      '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
+      '- Inspect current scene card & story summary: forge_read_scene.',
+      '- Validate & publish HTML/CSS/SVG/Canvas/JS scene card: forge_commit_scene (auto-checks offline CSP & syntax; fixes errors if returned).',
     ].join('\n')
+    : isStoryGmProfile
+      ? ['Tool map:',
+        '- Dynamic Story Board: story_board (list / get / set_card for text/tags/kv/list/meters/svg / patch_state / build_scene / edit_scene / remove_card).',
+        '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
+        '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
+      ].join('\n')
     : isTextProfile
       ? ['Tool map:',
         '- Current Text Studio state: text_context (returns story_version, Adventure Notes, Memory, Author\'s Note, Lorebook hits and blocks).',
@@ -141,26 +152,31 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   }
   const templateSet = await resolveStudioPromptTemplates({ cwd: root, agentDir: data, ...prompts,
     packagePrompts: packageSet.prompts });
-  const extensionFactories = isStoryGmProfile
+  const extensionFactories = isSceneForgeProfile
     ? [
       cacheWarming.extension,
       createNaiInteractionExtension(interactionTools),
-      ...(hasExternalMcp ? [
-        { name: 'nai-tool-search', factory: createToolSearchExtension() },
-        { name: 'nai-mcp', factory: createStudioMcp({
-          mcp: { ...mcp, builtinEnabled: false },
-          definitions: [],
-          execute: executeTool,
-          agentDir: data,
-          redact,
-          restoredMcpTools,
-          serverName: 'nai_text',
-          serverDescription: '',
-          instructions: '',
-        }) },
-      ] : []),
-      permissions.extension,
     ]
+    : isStoryGmProfile
+      ? [
+        cacheWarming.extension,
+        createNaiInteractionExtension(interactionTools),
+        ...(hasExternalMcp ? [
+          { name: 'nai-tool-search', factory: createToolSearchExtension() },
+          { name: 'nai-mcp', factory: createStudioMcp({
+            mcp: { ...mcp, builtinEnabled: false },
+            definitions: [],
+            execute: executeTool,
+            agentDir: data,
+            redact,
+            restoredMcpTools,
+            serverName: 'nai_text',
+            serverDescription: '',
+            instructions: '',
+          }) },
+        ] : []),
+        permissions.extension,
+      ]
     : [
       cacheWarming.extension,
       createNaiInteractionExtension(interactionTools),
@@ -185,7 +201,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     additionalExtensionPaths: [...new Set([...extensionPaths, ...packageSet.extensions.map(p => p.path)])],
     promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
     // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
-    skillsOverride: () => ({ skills: isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active, diagnostics: [] }),
+    skillsOverride: () => ({ skills: isSceneForgeProfile ? [] : (isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active), diagnostics: [] }),
     extensionFactories,
     agentsFilesOverride: () => ({ agentsFiles: [] }),
     systemPromptOverride: () => prompt + '\n\n' + toolMap,
@@ -205,7 +221,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     // Use official Pi tools and session persistence, not a second agent loop.
     sessionManager: manager,
     resourceLoader, settingsManager,
-    customTools: [{...read, execute: async (id,args,...rest) =>
+    customTools: isSceneForgeProfile ? [] : [{...read, execute: async (id,args,...rest) =>
       read.execute(id,{...args,path:await resolveWorkspaceReadPath(root,args.path)},...rest)}],
   });
   cacheWarming.attach(session);

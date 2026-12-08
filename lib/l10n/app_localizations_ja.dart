@@ -21273,4 +21273,47 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_agTextStoryEnginePrompt => '物語エンジン内蔵プロンプト（Pi GM）';
+
+  @override
+  String get textStudio_sceneForgeModelLabel => 'シーン職人モデル';
+
+  @override
+  String get textStudio_sceneForgeBtn => '職人';
+
+  @override
+  String get textStudio_sceneForgeTooltip => '右側テキスト Agent サイドバーでこのシーンを個別調整';
+
+  @override
+  String get textStudio_sceneRollbackTooltip => '直前のシーンバージョンに戻す';
+
+  @override
+  String get textStudio_scenePopout => '独立ウィンドウで開く';
+
+  @override
+  String get textStudio_sceneDockBack => 'パネルへ戻す';
+
+  @override
+  String get textStudio_scenePause => '描画アニメーションを一時停止';
+
+  @override
+  String get textStudio_sceneResume => '描画アニメーションを再開';
+
+  @override
+  String get textStudio_sceneRunningInPopout => 'ミニシーンは独立ウィンドウで実行中です';
+
+  @override
+  String get textStudio_scenePopoutTitle => '動的ミニシーン · 独立ウィンドウ';
+
+  @override
+  String textStudio_sceneForgeBannerTitle(String cardTitle) {
+    return 'シーン職人 · $cardTitle';
+  }
+
+  @override
+  String textStudio_sceneForgeBannerSub(String storyTitle) {
+    return '$storyTitle · 分離セッション（本編へ影響なし）';
+  }
+
+  @override
+  String get textStudio_sceneForgeExit => '通常へ戻る';
 }

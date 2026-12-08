@@ -38231,6 +38231,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Story Engine Built-in Prompt (Pi GM)'**
   String get set_agTextStoryEnginePrompt;
+
+  /// No description provided for @textStudio_sceneForgeModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene Forge Model'**
+  String get textStudio_sceneForgeModelLabel;
+
+  /// No description provided for @textStudio_sceneForgeBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge'**
+  String get textStudio_sceneForgeBtn;
+
+  /// No description provided for @textStudio_sceneForgeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Text Agent sidebar to fine-tune this scene 1-on-1'**
+  String get textStudio_sceneForgeTooltip;
+
+  /// No description provided for @textStudio_sceneRollbackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll back to previous scene snapshot'**
+  String get textStudio_sceneRollbackTooltip;
+
+  /// No description provided for @textStudio_scenePopout.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop out floating window'**
+  String get textStudio_scenePopout;
+
+  /// No description provided for @textStudio_sceneDockBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Dock back'**
+  String get textStudio_sceneDockBack;
+
+  /// No description provided for @textStudio_scenePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause scene animation'**
+  String get textStudio_scenePause;
+
+  /// No description provided for @textStudio_sceneResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume scene animation'**
+  String get textStudio_sceneResume;
+
+  /// No description provided for @textStudio_sceneRunningInPopout.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene is running in the floating window'**
+  String get textStudio_sceneRunningInPopout;
+
+  /// No description provided for @textStudio_scenePopoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive Scene · Floating View'**
+  String get textStudio_scenePopoutTitle;
+
+  /// No description provided for @textStudio_sceneForgeBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene Forge · {cardTitle}'**
+  String textStudio_sceneForgeBannerTitle(String cardTitle);
+
+  /// No description provided for @textStudio_sceneForgeBannerSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{storyTitle} · Isolated craft session'**
+  String textStudio_sceneForgeBannerSub(String storyTitle);
+
+  /// No description provided for @textStudio_sceneForgeExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Agent'**
+  String get textStudio_sceneForgeExit;
 }
 
 class _AppLocalizationsDelegate

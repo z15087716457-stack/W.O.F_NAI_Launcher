@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
@@ -13,6 +15,7 @@ import '../kit/ui_popover.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
+import 'scene_forge_icon.dart';
 import 'text_studio_codex_page.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
@@ -24,10 +27,12 @@ class TextStudioView extends StatefulWidget {
     super.key,
     required this.data,
     required this.actions,
+    this.sceneViewportBuilder,
   });
 
   final TextStudioViewData data;
   final TextStudioActions actions;
+  final TextSceneViewportBuilder? sceneViewportBuilder;
 
   @override
   State<TextStudioView> createState() => _TextStudioViewState();
@@ -46,7 +51,15 @@ class _TextStudioViewState extends State<TextStudioView> {
   TextStoryEngine? _scenarioLaunchEngine;
   final _titleController = TextEditingController();
   final _scrollController = ScrollController();
+  final _composerFillNotifier =
+      ValueNotifier<({String text, TextComposerMode mode})?>(null);
   String? _syncedTitleStoryId;
+  String? _activeSceneId;
+  var _scenePoppedOut = false;
+  var _scenePaused = false;
+  var _popoutOffset = const Offset(28, 56);
+  var _popoutSize = const Size(740, 460);
+  var _modalDepth = 0;
 
   @override
   void initState() {
@@ -57,8 +70,21 @@ class _TextStudioViewState extends State<TextStudioView> {
   @override
   void didUpdateWidget(covariant TextStudioView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.data.activeStory?.id != _syncedTitleStoryId) {
+    final nextStory = widget.data.activeStory;
+    if (nextStory?.id != _syncedTitleStoryId) {
       _syncTitle();
+      _activeSceneId = null;
+      _scenePoppedOut = false;
+      _scenePaused = false;
+    } else if (nextStory != null) {
+      final sceneCards = nextStory.boardCards.where((c) => c.isScene).toList();
+      if (sceneCards.isEmpty) {
+        _activeSceneId = null;
+        _scenePoppedOut = false;
+      } else if (_activeSceneId != null &&
+          !sceneCards.any((c) => c.id == _activeSceneId)) {
+        _activeSceneId = sceneCards.first.id;
+      }
     }
     if (widget.data.generating && _scrollController.hasClients) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -83,10 +109,31 @@ class _TextStudioViewState extends State<TextStudioView> {
     _titleController.text = s?.title ?? '';
   }
 
+  void _setModalOpen(bool open) {
+    if (!mounted) return;
+    setState(() {
+      _modalDepth = math.max(0, _modalDepth + (open ? 1 : -1));
+    });
+  }
+
+  Future<T> _runWithModalGuard<T>(Future<T> Function() fn) async {
+    _setModalOpen(true);
+    try {
+      return await fn();
+    } finally {
+      _setModalOpen(false);
+    }
+  }
+
+  void _fillComposerFromScene(String text, TextComposerMode mode) {
+    _composerFillNotifier.value = (text: text, mode: mode);
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
     _scrollController.dispose();
+    _composerFillNotifier.dispose();
     super.dispose();
   }
 
@@ -158,7 +205,8 @@ class _TextStudioViewState extends State<TextStudioView> {
     final titleCtrl = TextEditingController();
     final openingCtrl = TextEditingController();
 
-    final created = await showDialog<bool>(
+    final created = await _runWithModalGuard(
+      () => showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Dialog(
@@ -362,6 +410,7 @@ class _TextStudioViewState extends State<TextStudioView> {
           ),
         ),
       ),
+      ),
     );
 
     if (created == true) {
@@ -378,9 +427,25 @@ class _TextStudioViewState extends State<TextStudioView> {
 
   Future<void> _openContextDialog() async {
     final assembly = widget.data.contextAssembly;
-    if (assembly == null) return;
+    final story = widget.data.activeStory;
+    if (assembly == null && story == null) return;
     final c = context.ui;
     final l = context.l10n;
+    final isThirdParty = story?.isThirdPartyEngine == true;
+    final activeModel = widget.data.activeModel;
+
+    if (isThirdParty && story != null) {
+      await _openThirdPartyContextDialog(
+        c: c,
+        l: l,
+        story: story,
+        activeModel: activeModel,
+        assembly: assembly,
+      );
+      return;
+    }
+    if (assembly == null) return;
+
     final total =
         (assembly.memoryTokens +
                 assembly.lorebookTokens +
@@ -388,10 +453,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                 assembly.authorsNoteTokens)
             .clamp(1, assembly.contextBudget);
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
+    await _runWithModalGuard(
+      () => showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: c.raised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: c.border),
@@ -444,7 +510,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 12,
                     children: [
-                      // 4 段式上下文占比条（与原型一致）
+                      // 4 段式上下文占比条（NovelAI 官方滑窗）
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
                         child: Container(
@@ -553,8 +619,295 @@ class _TextStudioViewState extends State<TextStudioView> {
                   ),
                 ),
               ),
-              if (widget.data.activeStory?.isThirdPartyEngine == true &&
-                  widget.actions.onCompactNow != null)
+            ],
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+
+  /// 第三方 Pi `story_gm` 专属上下文与 Token 预算弹窗（与 NovelAI 官方滑窗彻底分治）：
+  /// 按真实模型窗口（如 1M）、静态缓存前缀、每轮 `<turn_context>` 动态挂载与会话配置展示。
+  Future<void> _openThirdPartyContextDialog({
+    required UiColors c,
+    required AppLocalizations l,
+    required TextStory story,
+    required TextModelOption activeModel,
+    required TextContextAssembly? assembly,
+  }) async {
+    final windowTokens =
+        (widget.data.piContextWindow != null &&
+                widget.data.piContextWindow! > 0)
+            ? widget.data.piContextWindow!
+            : activeModel.contextLimit;
+    final maxOut =
+        activeModel.configuredMaxOutputTokens ??
+        activeModel.catalogMaxOutputTokens ??
+        activeModel.maxOutputTokensLimit;
+
+    final staticParts = <String>[
+      if (story.params.systemPromptPrefix.trim().isNotEmpty)
+        '[Prefix]\n${story.params.systemPromptPrefix.trim()}',
+      if (story.params.systemPrompt.trim().isNotEmpty)
+        '[Story System]\n${story.params.systemPrompt.trim()}',
+      'Story Title: ${story.title}\nMode: ${story.mode == TextStoryMode.adventure ? l.textStudio_modeAdventure : l.textStudio_modeStory}',
+      if (story.memory.trim().isNotEmpty)
+        '[${l.textStudio_memoryTitle}]\n${story.memory.trim()}',
+    ];
+    final staticPreview = staticParts.join('\n\n');
+    final staticTok = estimateTextTokens(staticPreview);
+
+    final pinnedSnippets = story.boardCards
+        .where((card) => card.pinToContext)
+        .map((card) => card.toContextSnippet())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final triggeredLore = assembly?.triggeredLorebooks ?? const [];
+    final dynamicParts = <String>[
+      if (pinnedSnippets.isNotEmpty) pinnedSnippets.join('\n\n'),
+      if (triggeredLore.isNotEmpty)
+        triggeredLore.map((e) => '• ${e.name}: ${e.content.trim()}').join('\n'),
+      if (story.authorsNote.trim().isNotEmpty)
+        "[${l.textStudio_authorsNoteTitle}]\n${story.authorsNote.trim()}",
+    ];
+    final dynamicPreview = dynamicParts.join('\n\n');
+    final dynamicTok = estimateTextTokens(dynamicPreview);
+
+    final storyTextTok = estimateTextTokens(
+      story.blocks.map((b) => b.activeText).join('\n\n'),
+    );
+    final totalTok =
+        widget.data.piContextTokens ?? (staticTok + dynamicTok + storyTextTok);
+    final usagePct = windowTokens > 0
+        ? ((totalTok / windowTokens) * 100).clamp(0.0, 100.0)
+        : 0.0;
+    final barUsed = (staticTok + dynamicTok + storyTextTok).clamp(1, windowTokens);
+    final fillPct = (totalTok / windowTokens).clamp(0.04, 1.0);
+    final staticFlex =
+        ((staticTok / barUsed) * fillPct * 100).round().clamp(
+          staticTok > 0 ? 3 : 0,
+          45,
+        );
+    final dynamicFlex =
+        ((dynamicTok / barUsed) * fillPct * 100).round().clamp(
+          dynamicTok > 0 ? 3 : 0,
+          35,
+        );
+    final storyFlex =
+        ((storyTextTok / barUsed) * fillPct * 100).round().clamp(
+          storyTextTok > 0 ? 4 : 0,
+          60,
+        );
+    final freeFlex = (100 - staticFlex - dynamicFlex - storyFlex).clamp(5, 95);
+
+    final customStops = story.params.sendThirdPartySampling &&
+            story.params.sendStopSequences
+        ? story.params.stopSequences
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList()
+        : const <String>[];
+    final endpointSummary = [
+      activeModel.displayName,
+      if (activeModel.protocol.isNotEmpty) activeModel.protocol,
+      'ctx ${formatTextStudioTokens(windowTokens)}',
+      if (maxOut != null && maxOut > 0) 'out ${formatTextStudioTokens(maxOut)}',
+    ].join(' · ');
+
+    await _runWithModalGuard(
+      () => showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          key: const Key('text-studio-third-party-context-dialog'),
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            l.textStudio_contextInspectorTitle,
+                            style: UiText.sans(
+                              14,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                          Text(
+                            endpointSummary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.mono(11, color: c.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _ToolbarIconBtn(
+                      icon: Icons.close,
+                      tooltip: l.common_close,
+                      onTap: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            l.textStudio_engineThirdParty,
+                            style: UiText.sans(
+                              11.5,
+                              weight: FontWeight.w600,
+                              color: c.muted,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${formatTextStudioTokens(totalTok)} / ${formatTextStudioTokens(windowTokens)} (${usagePct.toStringAsFixed(usagePct < 1 ? 2 : 1)}%)',
+                            style: UiText.mono(
+                              11,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          height: 10,
+                          color: c.control,
+                          child: Row(
+                            children: [
+                              if (staticFlex > 0)
+                                Flexible(
+                                  flex: staticFlex,
+                                  child: ColoredBox(color: c.warn),
+                                ),
+                              if (dynamicFlex > 0)
+                                Flexible(
+                                  flex: dynamicFlex,
+                                  child: ColoredBox(color: c.ok),
+                                ),
+                              if (storyFlex > 0)
+                                Flexible(
+                                  flex: storyFlex,
+                                  child: ColoredBox(color: c.accent),
+                                ),
+                              Flexible(
+                                flex: freeFlex,
+                                child: const SizedBox.expand(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_tabMemory} · ${formatTextStudioTokens(staticTok)}',
+                              color: c.warn,
+                            ),
+                          ),
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_tabBoard} · ${formatTextStudioTokens(dynamicTok)}',
+                              color: c.ok,
+                            ),
+                          ),
+                          Expanded(
+                            child: _BudgetChip(
+                              label:
+                                  '${l.textStudio_badgeStory} · ${formatTextStudioTokens(storyTextTok)}',
+                              color: c.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      _PreviewSection(
+                        title: '${l.textStudio_systemPrompt} / ${l.textStudio_memoryTitle}',
+                        titleColor: c.warn,
+                        body: staticPreview.isEmpty ? '—' : staticPreview,
+                      ),
+                      if (pinnedSnippets.isNotEmpty)
+                        _PreviewSection(
+                          title:
+                              '${l.textStudio_tabBoard} (${pinnedSnippets.length})',
+                          titleColor: c.ok,
+                          body: pinnedSnippets.join('\n\n'),
+                        ),
+                      if (triggeredLore.isNotEmpty)
+                        _PreviewSection(
+                          title:
+                              '${l.textStudio_loreTriggered} (${triggeredLore.length})',
+                          titleColor: c.ok,
+                          body: triggeredLore
+                              .map((e) => '• ${e.name}: ${e.content.trim()}')
+                              .join('\n'),
+                        ),
+                      if (story.authorsNote.trim().isNotEmpty)
+                        _PreviewSection(
+                          title: l.textStudio_authorsNoteTitle,
+                          titleColor: c.evo,
+                          body: story.authorsNote.trim(),
+                        ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _BudgetChip(
+                            label:
+                                '${l.textStudio_keepThinkingToggle}: ${story.params.keepThinkingHistory ? l.common_enabled : l.common_disabled}',
+                            color: story.params.keepThinkingHistory
+                                ? c.accent
+                                : c.faint,
+                          ),
+                          _BudgetChip(
+                            label:
+                                '${l.textStudio_autoCompactToggle}: ${story.params.autoCompact ? "${(story.params.autoCompactThreshold * 100).round()}%" : l.common_disabled}',
+                            color: story.params.autoCompact ? c.ok : c.faint,
+                          ),
+                        ],
+                      ),
+                      if (customStops.isNotEmpty)
+                        _PreviewSection(
+                          title: l.textStudio_stopSequences,
+                          titleColor: c.accent,
+                          body: customStops.join(' , '),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (widget.actions.onCompactNow != null)
                 Container(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                   decoration: BoxDecoration(
@@ -574,7 +927,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                         onPressed:
                             widget.data.generating ||
                                 widget.data.compacting ||
-                                (widget.data.activeStory?.blocks.length ?? 0) < 2
+                                story.blocks.length < 2
                             ? null
                             : () {
                                 Navigator.pop(ctx);
@@ -596,15 +949,18 @@ class _TextStudioViewState extends State<TextStudioView> {
           ),
         ),
       ),
+      ),
     );
   }
 
   Future<void> _openCompactionSummaryDialog(
     TextStoryCompactionCheckpoint checkpoint,
   ) async {
-    final edited = await showDialog<String>(
-      context: context,
-      builder: (_) => _CompactionSummaryDialog(checkpoint: checkpoint),
+    final edited = await _runWithModalGuard(
+      () => showDialog<String>(
+        context: context,
+        builder: (_) => _CompactionSummaryDialog(checkpoint: checkpoint),
+      ),
     );
     if (edited != null && edited.isNotEmpty && edited != checkpoint.summary) {
       widget.actions.onUpdateCompactionSummary?.call(checkpoint.id, edited);
@@ -790,13 +1146,26 @@ class _TextStudioViewState extends State<TextStudioView> {
     final chromeReserve = WindowChromeScope.activeOf(context)
         ? WindowChromeScope.reservedWidthOf(context)
         : 0.0;
+    final sceneCards =
+        story?.boardCards.where((card) => card.isScene).toList() ??
+        const <TextStoryBoardCard>[];
+    final activeScene = sceneCards.isEmpty
+        ? null
+        : sceneCards
+              .where((card) => card.id == _activeSceneId)
+              .firstOrNull ??
+          sceneCards.first;
+    final hiddenForModal = _modalDepth > 0 || _openPopover != null;
 
-    return ColoredBox(
-      key: const Key('text-studio-workbench'),
-      color: c.bg,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) => ColoredBox(
+        key: const Key('text-studio-workbench'),
+        color: c.bg,
+        child: Stack(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           if (_leftOpen)
             TextStudioStorySidebar(
               data: widget.data,
@@ -1136,6 +1505,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 data: widget.data,
                                 actions: widget.actions,
                                 onOpenContextModal: _openContextDialog,
+                                externalFillNotifier: _composerFillNotifier,
                               ),
                             ),
                           ],
@@ -1152,8 +1522,58 @@ class _TextStudioViewState extends State<TextStudioView> {
               topChromeHeight: chromeReserve > 0
                   ? WindowChromeScope.heightOf(context)
                   : 0,
+              sceneViewportBuilder: widget.sceneViewportBuilder,
+              activeSceneId: activeScene?.id,
+              scenePoppedOut: _scenePoppedOut,
+              scenePaused: _scenePaused,
+              hiddenForModal: hiddenForModal,
+              onSelectScene: (id) => setState(() => _activeSceneId = id),
+              onToggleScenePopout: (popped) =>
+                  setState(() => _scenePoppedOut = popped),
+              onToggleScenePaused: () =>
+                  setState(() => _scenePaused = !_scenePaused),
+              onFillComposer: _fillComposerFromScene,
+              onModalOverlayChanged: _setModalOpen,
             ),
-        ],
+            ],
+          ),
+            if (_scenePoppedOut && activeScene != null)
+              _StoryScenePopoutWindow(
+                bounds: constraints.biggest,
+                offset: _popoutOffset,
+                size: _popoutSize,
+                sceneCards: sceneCards,
+                activeCard: activeScene,
+                generating: widget.data.generating,
+                paused: _scenePaused,
+                hiddenForModal: hiddenForModal,
+                viewportBuilder: widget.sceneViewportBuilder,
+                onMove: (nextOffset) =>
+                    setState(() => _popoutOffset = nextOffset),
+                onResize: (nextSize) => setState(() => _popoutSize = nextSize),
+                onSelectScene: (id) => setState(() => _activeSceneId = id),
+                onDockBack: () => setState(() => _scenePoppedOut = false),
+                onTogglePaused: () =>
+                    setState(() => _scenePaused = !_scenePaused),
+                onOpenForge: widget.actions.onOpenSceneForge == null
+                    ? null
+                    : () => widget.actions.onOpenSceneForge!(activeScene),
+                onRollback:
+                    activeScene.canRollbackScene &&
+                        widget.actions.onRollbackBoardScene != null
+                    ? () => widget.actions.onRollbackBoardScene!(activeScene.id)
+                    : null,
+                onSetState: (patch) =>
+                    widget.actions.onPatchBoardCardState?.call(
+                      activeScene.id,
+                      patch,
+                    ),
+                onSendAction: (text, mode) =>
+                    widget.actions.onSendSceneAction?.call(text, mode),
+                onFillInput: _fillComposerFromScene,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -3973,6 +4393,352 @@ class _CompactionSummaryDialogState extends State<_CompactionSummaryDialog> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 方案 B：动态微场景应用内独立可拖拽、可缩放悬浮大窗（单活 WebView2 实例从侧栏平滑迁出，
+/// 不遮挡最右侧文本 Agent 工匠侧栏，便于一边调教组件一边看大窗实时生效）。
+class _StoryScenePopoutWindow extends StatelessWidget {
+  const _StoryScenePopoutWindow({
+    required this.bounds,
+    required this.offset,
+    required this.size,
+    required this.sceneCards,
+    required this.activeCard,
+    required this.generating,
+    required this.paused,
+    required this.hiddenForModal,
+    required this.viewportBuilder,
+    required this.onMove,
+    required this.onResize,
+    required this.onSelectScene,
+    required this.onDockBack,
+    required this.onTogglePaused,
+    this.onOpenForge,
+    this.onRollback,
+    required this.onSetState,
+    required this.onSendAction,
+    required this.onFillInput,
+  });
+
+  final Size bounds;
+  final Offset offset;
+  final Size size;
+  final List<TextStoryBoardCard> sceneCards;
+  final TextStoryBoardCard activeCard;
+  final bool generating;
+  final bool paused;
+  final bool hiddenForModal;
+  final TextSceneViewportBuilder? viewportBuilder;
+  final ValueChanged<Offset> onMove;
+  final ValueChanged<Size> onResize;
+  final ValueChanged<String> onSelectScene;
+  final VoidCallback onDockBack;
+  final VoidCallback onTogglePaused;
+  final VoidCallback? onOpenForge;
+  final VoidCallback? onRollback;
+  final void Function(Map<String, dynamic> patch) onSetState;
+  final void Function(String text, TextComposerMode mode) onSendAction;
+  final void Function(String text, TextComposerMode mode) onFillInput;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final maxW = math.max(360.0, math.min(1080.0, bounds.width - 24));
+    final maxH = math.max(260.0, math.min(760.0, bounds.height - 24));
+    final minW = math.min(440.0, maxW);
+    final minH = math.min(300.0, maxH);
+    final w = size.width.clamp(minW, maxW);
+    final h = size.height.clamp(minH, maxH);
+    final maxLeft = math.max(8.0, bounds.width - w - 8);
+    final maxTop = math.max(8.0, bounds.height - h - 8);
+    final left = offset.dx.clamp(8.0, maxLeft);
+    final top = offset.dy.clamp(8.0, maxTop);
+
+    return Positioned(
+      left: left,
+      top: top,
+      width: w,
+      height: h,
+      child: Material(
+        key: const Key('text-studio-scene-popout'),
+        color: Colors.transparent,
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.raised,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.strong),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: c.dark ? .48 : .18),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 可拖拽标题栏
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanUpdate: (details) {
+                      onMove(
+                        Offset(
+                          (left + details.delta.dx).clamp(8.0, maxLeft),
+                          (top + details.delta.dy).clamp(8.0, maxTop),
+                        ),
+                      );
+                    },
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: c.panel,
+                          border: Border(bottom: BorderSide(color: c.border)),
+                        ),
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            SceneForgeIcon(size: 15, color: c.accent),
+                            Expanded(
+                              child: sceneCards.length <= 1
+                                  ? Text(
+                                      activeCard.title.isEmpty
+                                          ? l.textStudio_scenePopoutTitle
+                                          : activeCard.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(
+                                        12,
+                                        weight: FontWeight.w600,
+                                        color: c.ink,
+                                      ),
+                                    )
+                                  : SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        spacing: 4,
+                                        children: [
+                                          for (final sc in sceneCards)
+                                            InkWell(
+                                              onTap: () => onSelectScene(sc.id),
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: sc.id == activeCard.id
+                                                      ? c.raised
+                                                      : Colors.transparent,
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                  border: Border.all(
+                                                    color: sc.id == activeCard.id
+                                                        ? c.strong
+                                                        : Colors.transparent,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  sc.title,
+                                                  style: UiText.sans(
+                                                    11,
+                                                    weight:
+                                                        sc.id == activeCard.id
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w500,
+                                                    color: sc.id == activeCard.id
+                                                        ? c.ink
+                                                        : c.muted,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                            ),
+                            if (onOpenForge != null)
+                              Tooltip(
+                                message: l.textStudio_sceneForgeTooltip,
+                                child: InkWell(
+                                  key: const Key(
+                                    'text-studio-scene-popout-forge',
+                                  ),
+                                  onTap: onOpenForge,
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    height: 24,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.accent.withValues(alpha: .12),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: c.accent.withValues(alpha: .4),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 5,
+                                      children: [
+                                        SceneForgeIcon(
+                                          size: 13,
+                                          color: c.accent,
+                                        ),
+                                        Text(
+                                          l.textStudio_sceneForgeBtn,
+                                          style: UiText.sans(
+                                            11,
+                                            weight: FontWeight.w600,
+                                            color: c.accent,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (onRollback != null)
+                              KeyedSubtree(
+                                key: const Key(
+                                  'text-studio-scene-popout-rollback',
+                                ),
+                                child: _ToolbarIconBtn(
+                                  icon: Icons.undo_rounded,
+                                  tooltip: l.textStudio_sceneRollbackTooltip,
+                                  onTap: onRollback!,
+                                ),
+                              ),
+                            _ToolbarIconBtn(
+                              icon: paused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              tooltip: paused
+                                  ? l.textStudio_sceneResume
+                                  : l.textStudio_scenePause,
+                              onTap: onTogglePaused,
+                            ),
+                            Tooltip(
+                              message: l.textStudio_sceneDockBack,
+                              child: InkWell(
+                                key: const Key('text-studio-scene-popout-dock'),
+                                onTap: onDockBack,
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  height: 24,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.control,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: c.border),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 4,
+                                    children: [
+                                      Icon(
+                                        Icons.close_fullscreen_rounded,
+                                        size: 12.5,
+                                        color: c.ink,
+                                      ),
+                                      Text(
+                                        l.textStudio_sceneDockBack,
+                                        style: UiText.sans(
+                                          11,
+                                          weight: FontWeight.w500,
+                                          color: c.ink,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 单活沙盒画布区
+                  Expanded(
+                    child: ColoredBox(
+                      color: c.bg,
+                      child: viewportBuilder != null
+                          ? viewportBuilder!(
+                              context,
+                              card: activeCard,
+                              generating: generating,
+                              paused: paused,
+                              hiddenForModal: hiddenForModal,
+                              onSetState: onSetState,
+                              onSendAction: onSendAction,
+                              onFillInput: onFillInput,
+                            )
+                          : Center(
+                              child: Text(
+                                activeCard.summary.isNotEmpty
+                                    ? activeCard.summary
+                                    : activeCard.title,
+                                style: UiText.sans(12, color: c.muted),
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+              // 右下角缩放手柄
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeUpLeftDownRight,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanUpdate: (details) {
+                      onResize(
+                        Size(
+                          (w + details.delta.dx).clamp(minW, maxW),
+                          (h + details.delta.dy).clamp(minH, maxH),
+                        ),
+                      );
+                    },
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Icon(
+                            Icons.drag_handle_rounded,
+                            size: 11,
+                            color: c.faint,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

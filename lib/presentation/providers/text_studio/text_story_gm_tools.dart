@@ -1,9 +1,18 @@
 import '../../../core/nai_agent/agent_tool.dart';
+import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import 'text_scene_forge_service.dart';
 
-/// 第三方 Pi `story_gm` 引擎直连工具执行器（`story_board` + 严格单故事隔离的 `lorebook_manage`）。
+typedef SceneForgeExecutor =
+    Future<Map<String, dynamic>> Function(
+      SceneForgeRequest request,
+      NaiAgentCancellation cancellation,
+    );
+
+/// 第三方 Pi `story_gm` 引擎直连工具执行器（`story_board` 2.0 + 严格单故事隔离的 `lorebook_manage`）。
 ///
-/// 通过回调解耦状态读写，既可直接对接 `TextStudioController`，也便于单测独立验证。
+/// 通过回调解耦状态读写，既可直接对接 `TextStudioController` 与 `TextSceneForgeService`，
+/// 也可复用于独立文本 Agent 的 `story_board` 协同操作及单测独立验证。
 class TextStoryGmTools {
   TextStoryGmTools({
     required this.storyId,
@@ -22,6 +31,7 @@ class TextStoryGmTools {
     addLorebook,
     required void Function(TextLorebookEntry updated) updateLorebook,
     required void Function(String id) deleteLorebook,
+    SceneForgeExecutor? forgeScene,
     bool Function()? isAlive,
   }) : _readStory = readStory,
        _readLorebooks = readLorebooks,
@@ -30,6 +40,7 @@ class TextStoryGmTools {
        _addLorebook = addLorebook,
        _updateLorebook = updateLorebook,
        _deleteLorebook = deleteLorebook,
+       _forgeScene = forgeScene,
        _isAlive = isAlive ?? _alwaysAlive;
 
   static bool _alwaysAlive() => true;
@@ -49,7 +60,8 @@ class TextStoryGmTools {
   _addLorebook;
   final void Function(TextLorebookEntry updated) _updateLorebook;
   final void Function(String id) _deleteLorebook;
-  final bool Function() _isAlive;
+  final SceneForgeExecutor? _forgeScene;
+  final bool Function()? _isAlive;
 
   Future<Map<String, dynamic>> execute(
     String name,
@@ -57,7 +69,7 @@ class TextStoryGmTools {
     NaiAgentCancellation cancellation,
   ) async {
     cancellation.check();
-    if (!_isAlive()) {
+    if (_isAlive != null && !_isAlive()) {
       throw const NaiAgentToolError('closed', 'Story GM host is closed');
     }
     final story = _readStory(storyId);
@@ -68,8 +80,8 @@ class TextStoryGmTools {
       );
     }
     return switch (name) {
-      'story_board' => _handleStoryBoard(story, params),
-      'lorebook_manage' => _handleLorebookManage(story, params),
+      'story_board' => _handleStoryBoard(story, params, cancellation),
+      'lorebook_manage' => Future.value(_handleLorebookManage(story, params)),
       _ => throw NaiAgentToolError(
         'unknown_tool',
         'Unknown story_gm tool: $name',
@@ -77,7 +89,11 @@ class TextStoryGmTools {
     };
   }
 
-  Map<String, dynamic> _serializeCard(TextStoryBoardCard card) => {
+  /// 紧凑序列化卡片：列表与常规写入回执绝不回吐原始 HTML/SVG 源码，防止污染主线上下文。
+  Map<String, dynamic> _serializeCard(
+    TextStoryBoardCard card, {
+    bool includeVisualSource = false,
+  }) => {
     'id': card.id,
     'title': card.title,
     'kind': card.kind.name,
@@ -95,14 +111,28 @@ class TextStoryGmTools {
             'done': i < card.checked.length && card.checked[i],
           },
       ],
+    if (card.kind == TextStoryBoardCardKind.meters)
+      'meters': [for (final m in card.meters) m.toJson()],
+    if (card.kind == TextStoryBoardCardKind.svg) ...{
+      'summary': card.summary,
+      if (includeVisualSource) 'svg': card.svg,
+    },
+    if (card.kind == TextStoryBoardCardKind.scene) ...{
+      'summary': card.summary,
+      'state': card.sceneState,
+      if (card.stateSchema.isNotEmpty) 'state_schema': card.stateSchema,
+      if (card.actionsEmitted.isNotEmpty) 'actions_emitted': card.actionsEmitted,
+      if (includeVisualSource) 'html': card.html,
+    },
     'pinned': card.pinToContext,
     'updated_at': card.updatedAt.toIso8601String(),
   };
 
-  Map<String, dynamic> _handleStoryBoard(
+  Future<Map<String, dynamic>> _handleStoryBoard(
     TextStory story,
     Map<String, dynamic> params,
-  ) {
+    NaiAgentCancellation cancellation,
+  ) async {
     final action = (params['action'] as String? ?? '').trim();
     switch (action) {
       case 'list':
@@ -113,33 +143,161 @@ class TextStoryGmTools {
           'cards': story.boardCards.map(_serializeCard).toList(),
         });
 
+      case 'get':
+        final id = (params['id'] as String? ?? '').trim();
+        if (id.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'story_board get requires id.',
+          );
+        }
+        final found = story.boardCards.where((c) => c.id == id).firstOrNull;
+        if (found == null) {
+          throw NaiAgentToolError(
+            'not_found',
+            'Board card "$id" not found.',
+          );
+        }
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'get',
+          'card': _serializeCard(found, includeVisualSource: true),
+        });
+
+      case 'patch_state':
+        final id = (params['id'] as String? ?? '').trim();
+        if (id.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'story_board patch_state requires id.',
+          );
+        }
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        if (existing == null) {
+          throw NaiAgentToolError(
+            'not_found',
+            'Board card "$id" not found.',
+          );
+        }
+        if (!existing.isScene) {
+          throw NaiAgentToolError(
+            'invalid_args',
+            'Board card "$id" is kind="${existing.kind.name}", not "scene". Use set_card instead.',
+          );
+        }
+        final rawPatch = params['state'];
+        if (rawPatch is! Map || rawPatch.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'story_board patch_state requires a non-empty state object.',
+          );
+        }
+        final merged = Map<String, dynamic>.from(existing.sceneState)
+          ..addAll(Map<String, dynamic>.from(rawPatch));
+        final nextSummary = (params['summary'] as String?)?.trim();
+        final updated = existing.copyWith(
+          sceneState: Map.unmodifiable(merged),
+          summary: (nextSummary != null && nextSummary.isNotEmpty)
+              ? nextSummary
+              : existing.summary,
+          updatedAt: DateTime.now(),
+        );
+        _upsertBoardCard(story.id, updated);
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'patch_state',
+          'id': updated.id,
+          'state': updated.sceneState,
+        });
+
+      case 'build_scene':
+      case 'edit_scene':
+        final isEdit = action == 'edit_scene';
+        final forge = _forgeScene;
+        if (forge == null) {
+          throw const NaiAgentToolError(
+            'unavailable',
+            'Scene Forge subagent is not configured in this runtime.',
+          );
+        }
+        final rawId = (params['id'] as String? ?? '').trim();
+        final rawTitle = (params['title'] as String? ?? '').trim();
+        final id = rawId.isNotEmpty ? rawId : _slugifyCardId(rawTitle);
+        if (id.isEmpty) {
+          throw NaiAgentToolError(
+            'invalid_args',
+            'story_board $action requires id or title.',
+          );
+        }
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        final title = rawTitle.isNotEmpty ? rawTitle : (existing?.title ?? id);
+        final briefOrInstr =
+            ((isEdit ? params['instruction'] : params['brief']) ??
+                    params['brief'] ??
+                    params['instruction'] ??
+                    params['content'] ??
+                    '')
+                .toString()
+                .trim();
+        if (briefOrInstr.isEmpty) {
+          throw NaiAgentToolError(
+            'invalid_args',
+            'story_board $action requires ${isEdit ? "instruction" : "brief"}.',
+          );
+        }
+        final rawInit = params['initial_state'] ?? params['state'];
+        final initialState = rawInit is Map
+            ? Map<String, dynamic>.from(rawInit)
+            : const <String, dynamic>{};
+        final pinned = params.containsKey('pinned')
+            ? params['pinned'] != false
+            : (existing?.pinToContext ?? true);
+
+        final contract = await forge(
+          SceneForgeRequest(
+            storyId: story.id,
+            cardId: id,
+            title: title,
+            isEdit: isEdit,
+            briefOrInstruction: briefOrInstr,
+            initialState: initialState,
+            pinned: pinned,
+          ),
+          cancellation,
+        );
+        return naiAgentTextResult(contract);
+
       case 'set_card':
         final rawId = (params['id'] as String? ?? '').trim();
         final rawTitle = (params['title'] as String? ?? '').trim();
-        final id = rawId.isNotEmpty
-            ? rawId
-            : _slugifyCardId(rawTitle);
+        final id = rawId.isNotEmpty ? rawId : _slugifyCardId(rawTitle);
         if (id.isEmpty) {
           throw const NaiAgentToolError(
             'invalid_args',
             'story_board set_card requires id or title.',
           );
         }
-        final existing = story.boardCards
-            .where((c) => c.id == id)
-            .firstOrNull;
-        final title = rawTitle.isNotEmpty
-            ? rawTitle
-            : (existing?.title ?? id);
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        final title = rawTitle.isNotEmpty ? rawTitle : (existing?.title ?? id);
         final rawKind = (params['kind'] as String? ?? '').trim();
         final kind = rawKind.isNotEmpty
             ? TextStoryBoardCardKind.fromName(rawKind)
             : _inferCardKind(params, existing?.kind);
 
+        if (kind == TextStoryBoardCardKind.scene) {
+          throw const NaiAgentToolError(
+            'use_build_scene',
+            'Do not pass raw scene HTML via set_card. Delegate interactive scenes to story_board(action="build_scene" or "edit_scene") to keep main story context clean.',
+          );
+        }
+
         var text = existing?.text ?? '';
         var items = existing?.items ?? const <String>[];
         var entries = existing?.entries ?? const <String, String>{};
         var checked = existing?.checked ?? const <bool>[];
+        var meters = existing?.meters ?? const <TextStoryBoardMeter>[];
+        var svg = existing?.svg ?? '';
+        var summary = existing?.summary ?? '';
 
         switch (kind) {
           case TextStoryBoardCardKind.text:
@@ -148,12 +306,17 @@ class TextStoryGmTools {
             items = const [];
             entries = const {};
             checked = const [];
+            meters = const [];
+            svg = '';
           case TextStoryBoardCardKind.tags:
             final rawTags = params['tags'] ?? params['items'];
             if (rawTags is List) {
               items = List.unmodifiable(
                 rawTags
-                    .map((e) => e is Map ? (e['text'] ?? '').toString() : e.toString())
+                    .map(
+                      (e) =>
+                          e is Map ? (e['text'] ?? '').toString() : e.toString(),
+                    )
                     .map((e) => e.trim())
                     .where((e) => e.isNotEmpty),
               );
@@ -161,6 +324,8 @@ class TextStoryGmTools {
             text = '';
             entries = const {};
             checked = const [];
+            meters = const [];
+            svg = '';
           case TextStoryBoardCardKind.kv:
             final rawEntries = params['entries'];
             if (rawEntries is List) {
@@ -184,6 +349,8 @@ class TextStoryGmTools {
             text = '';
             items = const [];
             checked = const [];
+            meters = const [];
+            svg = '';
           case TextStoryBoardCardKind.list:
             final rawItems = params['items'];
             if (rawItems is List) {
@@ -204,7 +371,9 @@ class TextStoryGmTools {
                   if (label.isEmpty) continue;
                   nextItems.add(label);
                   nextChecked.add(
-                    rawChecked != null && i < rawChecked.length && rawChecked[i] == true,
+                    rawChecked != null &&
+                        i < rawChecked.length &&
+                        rawChecked[i] == true,
                   );
                 }
               }
@@ -213,13 +382,57 @@ class TextStoryGmTools {
             }
             text = '';
             entries = const {};
+            meters = const [];
+            svg = '';
+          case TextStoryBoardCardKind.meters:
+            final rawMeters = params['meters'];
+            if (rawMeters is List) {
+              final nextMeters = <TextStoryBoardMeter>[];
+              for (final item in rawMeters.whereType<Map>()) {
+                final m = TextStoryBoardMeter.fromJson(
+                  Map<String, dynamic>.from(item),
+                );
+                if (m.label.isNotEmpty && m.max > 0) {
+                  nextMeters.add(m);
+                }
+              }
+              meters = List.unmodifiable(nextMeters);
+            }
+            text = '';
+            items = const [];
+            entries = const {};
+            checked = const [];
+            svg = '';
+          case TextStoryBoardCardKind.svg:
+            final rawSvg = (params['svg'] ?? params['content'])?.toString();
+            if (rawSvg != null) {
+              final sanitized = SceneHtmlSanitizer.sanitizeBoardSvg(rawSvg);
+              if (sanitized == null) {
+                throw const NaiAgentToolError(
+                  'invalid_svg',
+                  'Invalid or oversized SVG markup (must contain <svg>...</svg> and be <= 32KB).',
+                );
+              }
+              svg = sanitized;
+            }
+            final nextSummary = (params['summary'] as String?)?.trim();
+            if (nextSummary != null && nextSummary.isNotEmpty) {
+              summary = nextSummary;
+            }
+            text = '';
+            items = const [];
+            entries = const {};
+            checked = const [];
+            meters = const [];
+          case TextStoryBoardCardKind.scene:
+            break;
         }
 
         final pinned = params.containsKey('pinned')
             ? params['pinned'] != false
             : (params.containsKey('pin_to_context')
-                ? params['pin_to_context'] != false
-                : (existing?.pinToContext ?? true));
+                  ? params['pin_to_context'] != false
+                  : (existing?.pinToContext ?? true));
 
         final card = TextStoryBoardCard(
           id: id,
@@ -229,6 +442,9 @@ class TextStoryGmTools {
           items: items,
           entries: entries,
           checked: checked,
+          meters: meters,
+          svg: svg,
+          summary: summary,
           collapsed: existing?.collapsed ?? false,
           pinToContext: pinned,
           updatedAt: DateTime.now(),
@@ -410,6 +626,8 @@ class TextStoryGmTools {
     Map<String, dynamic> params,
     TextStoryBoardCardKind? fallback,
   ) {
+    if (params.containsKey('meters')) return TextStoryBoardCardKind.meters;
+    if (params.containsKey('svg')) return TextStoryBoardCardKind.svg;
     if (params.containsKey('entries')) return TextStoryBoardCardKind.kv;
     if (params.containsKey('tags')) return TextStoryBoardCardKind.tags;
     if (params.containsKey('items')) return TextStoryBoardCardKind.list;

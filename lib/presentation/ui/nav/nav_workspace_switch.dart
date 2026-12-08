@@ -191,11 +191,12 @@ class _NavWorkspaceFlipSwitchState extends State<NavWorkspaceFlipSwitch>
     );
 
     // 挂在 N3 磁悬浮光槽内时，将点击与光标热区铺满整槽（含底部发光像素槽），
-    // 同时只对居中的 38×34 图标层施加 3D 翻牌旋转，确保轴心精确落在图标正中。
+    // 同时只对居中的 38×34 图标层施加 3D 翻牌旋转；D1 重心下沉 4px（bottom: 3），
+    // 使 20px 满尾流自然穿过图标下缘约 1/3 背面。
     if (!widget.expanded && dockHover != null) {
       animatedFace = SizedBox.expand(
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 11),
+          padding: const EdgeInsets.only(bottom: 3),
           child: Center(child: animatedFace),
         ),
       );
@@ -500,15 +501,15 @@ class _WorkspaceGlyphPainter extends CustomPainter {
     final s = size.width / 24.0;
     if (dropShadow) {
       final shadowStroke = Paint()
-        ..color = Colors.black.withValues(alpha: 0.72)
+        ..color = Colors.black.withValues(alpha: 0.80)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.95 * s
+        ..strokeWidth = 2.0 * s
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
       final shadowFill = Paint()
-        ..color = Colors.black.withValues(alpha: 0.72)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
+        ..color = Colors.black.withValues(alpha: 0.80)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
       canvas.save();
       canvas.translate(0, 1.0 * s);
       _paintGlyph(canvas, s, shadowStroke, shadowFill);
@@ -790,10 +791,10 @@ class _AntigravityPedestalPainter extends CustomPainter {
     final cx = w * 0.5;
     final paint = Paint()..style = PaintingStyle.fill;
 
-    // 1) 收束磁悬浮短尾流：从底部发射槽向上轻托图标下缘，不侵入前景笔画
+    // 1) 收束磁悬浮短尾流：保持 20px 满高度，轻柔穿过下沉后的图标下缘背面
     final plumeHeight = 20.0 + hover * 6.0 + pulse * 8.0;
     final topY = baseY - plumeHeight;
-    final startPy = math.max(12.0, (topY / step).floor() * step);
+    final startPy = math.max(8.0, (topY / step).floor() * step);
 
     var row = 0;
     for (var py = startPy; py < baseY; py += step, row++) {
