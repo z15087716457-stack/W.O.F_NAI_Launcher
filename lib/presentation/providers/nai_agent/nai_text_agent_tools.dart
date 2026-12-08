@@ -99,9 +99,16 @@ class NaiTextAgentTools {
       readStory: (id) =>
           _readState().stories.where((s) => s.id == id).firstOrNull,
       readLorebooks: () => _readState().lorebooks,
-      upsertBoardCard: (id, card) => ctrl.upsertBoardCard(card, storyId: id),
+      upsertBoardCard: (id, card, {position, afterId}) => ctrl.upsertBoardCard(
+        card,
+        storyId: id,
+        position: position,
+        afterId: afterId,
+      ),
       removeBoardCard: (id, cardId) =>
           ctrl.removeBoardCard(cardId, storyId: id),
+      reorderBoardCards: (id, orderedIds) =>
+          ctrl.reorderBoardCards(orderedIds, storyId: id),
       addLorebook: ({
         required name,
         required keys,

@@ -12017,5 +12017,15 @@
       }
     }
   },
-  "textStudio_sceneForgeExit": "Back to Agent"
+  "textStudio_sceneForgeExit": "Back to Agent",
+  "textStudio_placeholderOocChat": "Discuss pacing, plot twists, or board widgets with the GM out-of-character…",
+  "textStudio_actionOocSend": "Send",
+  "textStudio_oocUserBadge": "OOC · You",
+  "textStudio_oocAiBadge": "OOC · GM",
+  "textStudio_showOocBlocks": "Show OOC discussions",
+  "textStudio_thirdPartyNotesTitle": "Background & Director Notes",
+  "textStudio_boardNotesBackground": "Story background notes",
+  "textStudio_boardNotesDirector": "Persistent director guidance",
+  "textStudio_dragReorderTooltip": "Drag to reorder card",
+  "textStudio_boardAgentTooltip": "Open this story's dedicated Board & Scene Craft agent"
 }

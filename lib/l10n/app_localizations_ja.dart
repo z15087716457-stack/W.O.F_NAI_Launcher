@@ -21316,4 +21316,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_sceneForgeExit => '通常へ戻る';
+
+  @override
+  String get textStudio_placeholderOocChat => '物語の外で GM と展開・設定・ボード構成を相談…';
+
+  @override
+  String get textStudio_actionOocSend => '送信';
+
+  @override
+  String get textStudio_oocUserBadge => '舞台裏 · あなた';
+
+  @override
+  String get textStudio_oocAiBadge => '舞台裏 · GM';
+
+  @override
+  String get textStudio_showOocBlocks => '舞台裏の会話を表示';
+
+  @override
+  String get textStudio_thirdPartyNotesTitle => '背景・ディレクターメモ';
+
+  @override
+  String get textStudio_boardNotesBackground => '物語の背景メモ';
+
+  @override
+  String get textStudio_boardNotesDirector => '常駐ディレクター指示';
+
+  @override
+  String get textStudio_dragReorderTooltip => 'ドラッグして並び替え';
+
+  @override
+  String get textStudio_boardAgentTooltip => 'この物語専用のボード職人を開き、全カードやシーンを直接調整';
 }

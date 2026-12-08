@@ -30,6 +30,7 @@ class TextStudioViewData {
     required this.availableModels,
     required this.activeModel,
     required this.contextAssembly,
+    this.thirdPartyContextStats,
     required this.readingPrefs,
     required this.composerMode,
     required this.scenarios,
@@ -59,6 +60,7 @@ class TextStudioViewData {
   final List<TextModelOption> availableModels;
   final TextModelOption activeModel;
   final TextContextAssembly? contextAssembly;
+  final ThirdPartyContextStats? thirdPartyContextStats;
   final TextReadingPrefs readingPrefs;
   final TextComposerMode composerMode;
   final List<TextScenarioTemplate> scenarios;
@@ -139,6 +141,7 @@ class TextStudioActions {
     this.onToggleAgent,
     this.onUpsertBoardCard,
     this.onRemoveBoardCard,
+    this.onReorderBoardCards,
     this.onToggleBoardCardCollapsed,
     this.onToggleBoardCardPinned,
     this.onToggleBoardListItemChecked,
@@ -146,6 +149,7 @@ class TextStudioActions {
     this.onRollbackBoardScene,
     this.onSendSceneAction,
     this.onOpenSceneForge,
+    this.onOpenBoardAgent,
     this.onCompactNow,
     this.onUpdateCompactionSummary,
     this.onUndoCompaction,
@@ -251,6 +255,7 @@ class TextStudioActions {
   final VoidCallback? onToggleAgent;
   final ValueChanged<TextStoryBoardCard>? onUpsertBoardCard;
   final ValueChanged<String>? onRemoveBoardCard;
+  final ValueChanged<List<String>>? onReorderBoardCards;
   final ValueChanged<String>? onToggleBoardCardCollapsed;
   final ValueChanged<String>? onToggleBoardCardPinned;
   final void Function(String cardId, int itemIndex)?
@@ -260,6 +265,7 @@ class TextStudioActions {
   final ValueChanged<String>? onRollbackBoardScene;
   final void Function(String text, TextComposerMode mode)? onSendSceneAction;
   final ValueChanged<TextStoryBoardCard>? onOpenSceneForge;
+  final void Function({TextStoryBoardCard? focusCard})? onOpenBoardAgent;
   final VoidCallback? onCompactNow;
   final void Function(String checkpointId, String newSummary)?
   onUpdateCompactionSummary;

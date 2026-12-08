@@ -9,10 +9,10 @@ import { createImageContext } from './image-context.mjs';
 import { stripHistoricalThinking } from './thinking-context.mjs';
 import { studioTools } from './studio-tools.mjs';
 import { textTools } from './text-tools.mjs';
-import { storyGmTools, sceneForgeTools } from './story-gm-tools.mjs';
+import { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
 export { textTools } from './text-tools.mjs';
-export { storyGmTools, sceneForgeTools } from './story-gm-tools.mjs';
+export { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
 import { createNaiInteractionExtension } from './extensions/interaction.mjs';
 import { createSessionHistoryExtension } from './extensions/session-history.mjs';
 import { StudioCacheWarming } from './extensions/cache-warming.mjs';
@@ -58,8 +58,9 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const permissions = createNaiPermissions({ cwd: root, mode: config.permissionMode ?? 'auto', labels: config.permissionLabels, redact });
   const isTextProfile = config.agentProfile === 'text';
   const isStoryGmProfile = config.agentProfile === 'story_gm';
-  const isSceneForgeProfile = config.agentProfile === 'scene_forge';
-  const isDirectToolProfile = isStoryGmProfile || isSceneForgeProfile;
+  const isBoardAgentProfile =
+    config.agentProfile === 'board_agent' || config.agentProfile === 'scene_forge';
+  const isDirectToolProfile = isStoryGmProfile || isBoardAgentProfile;
   let keepThinkingHistory = isStoryGmProfile ? config.keepThinkingHistory === true : true;
   const imageTransform = createImageContext();
   const transformContext = isStoryGmProfile
@@ -69,8 +70,8 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     acquireRequest, transformContext,
   });
   let prompt = systemPrompt;
-  const definitions = isSceneForgeProfile
-    ? sceneForgeTools(executeTool)
+  const definitions = isBoardAgentProfile
+    ? boardAgentTools(executeTool)
     : isStoryGmProfile
       ? storyGmTools(executeTool)
       : isTextProfile
@@ -78,7 +79,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
         : studioTools(executeTool, extraToolNames);
   const contextToolName = isTextProfile ? 'text_context' : 'studio_context';
   const mcpServerName = isTextProfile ? 'nai_text' : 'nai_studio';
-  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile || isSceneForgeProfile)
+  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile || isBoardAgentProfile)
     ? builtinTextSkillsDirectory
     : builtinSkillsDirectory;
   const resolvedBuiltinSkillsDir = skills.builtinDirectory ?? defaultBuiltinSkillsDir;
@@ -88,21 +89,22 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const businessTools = isDirectToolProfile
     ? []
     : definitions.filter(tool => !interactionTools.includes(tool));
-  const hasExternalMcp = !isSceneForgeProfile && Object.keys(mcp.mcpServers ?? {}).length > 0;
-  const names = isSceneForgeProfile
+  const hasExternalMcp = !isBoardAgentProfile && Object.keys(mcp.mcpServers ?? {}).length > 0;
+  const names = isBoardAgentProfile
     ? interactionTools.map(tool => tool.name)
     : isStoryGmProfile
       ? ['read', 'write', 'edit', 'bash', ...interactionTools.map(tool => tool.name)]
       : ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
   // Detailed tool usage lives in the built-in skill; only the entry points stay here.
-  const toolMap = isSceneForgeProfile
+  const toolMap = isBoardAgentProfile
     ? ['Tool map:',
-      '- Inspect current scene card & story summary: forge_read_scene.',
-      '- Validate & publish HTML/CSS/SVG/Canvas/JS scene card: forge_commit_scene (auto-checks offline CSP & syntax; fixes errors if returned).',
+      '- Inspect board & story excerpt: board_list, board_get_card.',
+      '- Manage native cards (text/tags/kv/list/meters/svg): board_set_card, board_reorder, board_remove_card.',
+      '- Interactive offline scenes: board_commit_scene (auto-checks CSP/syntax & saves rollback snapshot), board_patch_state (instant live state update).',
     ].join('\n')
     : isStoryGmProfile
       ? ['Tool map:',
-        '- Dynamic Story Board: story_board (list / get / set_card for text/tags/kv/list/meters/svg / patch_state / build_scene / edit_scene / remove_card).',
+        '- Dynamic Story Board & Visual Craft subagent: board_agent(message) — send plot/state changes, sorting requests, or SVG/interactive scene ideas in plain language; the subagent owns all panel cards and replies with a concise summary.',
         '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
         '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
       ].join('\n')
@@ -130,7 +132,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     retry: { enabled: (config.retryAttempts ?? 0) > 0, maxRetries: config.retryAttempts ?? 0 },
     images: { autoResize: false },
     cacheWarming: config.cacheWarming ?? 'streaming',
-    ...(isStoryGmProfile ? {
+    ...((isStoryGmProfile || isBoardAgentProfile) ? {
       compaction: {
         enabled: config.autoCompactionEnabled === true,
         keepRecentTokens: Number.isInteger(config.compactionKeepRecentTokens) && config.compactionKeepRecentTokens > 0
@@ -152,7 +154,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   }
   const templateSet = await resolveStudioPromptTemplates({ cwd: root, agentDir: data, ...prompts,
     packagePrompts: packageSet.prompts });
-  const extensionFactories = isSceneForgeProfile
+  const extensionFactories = isBoardAgentProfile
     ? [
       cacheWarming.extension,
       createNaiInteractionExtension(interactionTools),
@@ -201,7 +203,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     additionalExtensionPaths: [...new Set([...extensionPaths, ...packageSet.extensions.map(p => p.path)])],
     promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
     // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
-    skillsOverride: () => ({ skills: isSceneForgeProfile ? [] : (isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active), diagnostics: [] }),
+    skillsOverride: () => ({ skills: isBoardAgentProfile ? [] : (isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active), diagnostics: [] }),
     extensionFactories,
     agentsFilesOverride: () => ({ agentsFiles: [] }),
     systemPromptOverride: () => prompt + '\n\n' + toolMap,
@@ -221,7 +223,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     // Use official Pi tools and session persistence, not a second agent loop.
     sessionManager: manager,
     resourceLoader, settingsManager,
-    customTools: isSceneForgeProfile ? [] : [{...read, execute: async (id,args,...rest) =>
+    customTools: isBoardAgentProfile ? [] : [{...read, execute: async (id,args,...rest) =>
       read.execute(id,{...args,path:await resolveWorkspaceReadPath(root,args.path)},...rest)}],
   });
   cacheWarming.attach(session);

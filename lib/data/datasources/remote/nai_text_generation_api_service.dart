@@ -852,6 +852,7 @@ class NaiTextGenerationApiService {
   }) {
     const maxOutputTokens = 768;
     final recentBlocks = story.blocks
+        .where((b) => !b.source.isOoc)
         .map((b) => b.activeText.trim())
         .where((t) => t.isNotEmpty)
         .toList();
@@ -865,7 +866,14 @@ class NaiTextGenerationApiService {
     final langProbe = '$excerpt ${story.title} ${story.memory}';
     final isZh = RegExp(r'[\u4E00-\u9FFF]').hasMatch(langProbe);
 
-    final notesLine = story.adventureNotes.toContextLine();
+    // 第三方故事彻底忽略旧 NAI adventureNotes，改为读取置顶动态面板摘要
+    final notesLine = story.isThirdPartyEngine
+        ? story.boardCards
+              .where((c) => c.pinToContext)
+              .map((c) => c.toContextSnippet())
+              .where((s) => s.isNotEmpty)
+              .join('\n')
+        : story.adventureNotes.toContextLine();
     final avoidTexts = avoidSuggestions
         .map((s) => s.displayLabel.trim())
         .where((t) => t.isNotEmpty)

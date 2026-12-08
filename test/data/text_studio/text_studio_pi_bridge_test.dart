@@ -17,6 +17,9 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
     String userInputText,
     bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits,
     bool branchBeforeRun,
     String? branchParentEntryId,
   })>
@@ -41,6 +44,9 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
     required void Function(TextStoryPiTurnEvent event) onEvent,
@@ -50,6 +56,9 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
       userInputText: userInputText,
       isOpeningSeed: isOpeningSeed,
       steeringInstruction: steeringInstruction,
+      isOocChat: isOocChat,
+      inputMode: inputMode,
+      pendingEdits: pendingEdits,
       branchBeforeRun: branchBeforeRun,
       branchParentEntryId: branchParentEntryId,
     ));
@@ -196,10 +205,17 @@ void main() {
         readStory: (id) =>
             controller.state.stories.where((s) => s.id == id).firstOrNull,
         readLorebooks: () => controller.state.lorebooks,
-        upsertBoardCard: (id, card) =>
-            controller.upsertBoardCard(card, storyId: id),
+        upsertBoardCard: (id, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: id,
+              position: position,
+              afterId: afterId,
+            ),
         removeBoardCard: (id, cardId) =>
             controller.removeBoardCard(cardId, storyId: id),
+        reorderBoardCards: (id, ids) =>
+            controller.reorderBoardCards(ids, storyId: id),
         addLorebook: ({
           required name,
           required keys,
@@ -311,10 +327,17 @@ void main() {
         readStory: (id) =>
             controller.state.stories.where((s) => s.id == id).firstOrNull,
         readLorebooks: () => controller.state.lorebooks,
-        upsertBoardCard: (id, card) =>
-            controller.upsertBoardCard(card, storyId: id),
+        upsertBoardCard: (id, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: id,
+              position: position,
+              afterId: afterId,
+            ),
         removeBoardCard: (id, cardId) =>
             controller.removeBoardCard(cardId, storyId: id),
+        reorderBoardCards: (id, ids) =>
+            controller.reorderBoardCards(ids, storyId: id),
         addLorebook: ({
           required name,
           required keys,
@@ -403,14 +426,14 @@ void main() {
       final idxGm = sys.indexOf('CUSTOM_STORY_GM_PROMPT');
       final idxGlobalExtra = sys.indexOf('GLOBAL_EXTRA_INSTRUCTIONS');
       final idxStorySys = sys.indexOf('STORY_EXTRA_STYLE');
-      final idxMem = sys.indexOf('主角丢失了一半记忆。');
 
       expect(sys, isNot(contains('GLOBAL_PREFIX')));
+      // B3·7.5: story.memory stays out of static SystemPrompt to preserve KV prefix cache
+      expect(sys, isNot(contains('主角丢失了一半记忆。')));
       expect(idxPrefix, greaterThanOrEqualTo(0));
       expect(idxGm, greaterThan(idxPrefix));
       expect(idxGlobalExtra, greaterThan(idxGm));
       expect(idxStorySys, greaterThan(idxGlobalExtra));
-      expect(idxMem, greaterThan(idxStorySys));
 
       // Empty story prefix inherits global prefix
       final inherited = TextStoryPiBridge.buildSystemPrompt(
@@ -422,12 +445,13 @@ void main() {
       expect(inherited.startsWith('GLOBAL_PREFIX'), isTrue);
     });
 
-    test('dynamic turn payload attaches pinned cards, triggered isolated lore, and opening seed at user edge', () {
+    test('dynamic turn payload attaches memory, pinned cards, triggered isolated lore, author edits, semantic labels, and OOC wrapper', () {
       final story = TextStory(
         id: 's_dyn',
         mode: TextStoryMode.adventure,
         title: '钟楼夜行',
         engine: TextStoryEngine.thirdParty,
+        memory: '主角丢失了一半记忆。',
         authorsNote: '保持冷峻压抑的克苏鲁氛围。',
         blocks: [
           TextStoryBlock(
@@ -478,11 +502,16 @@ void main() {
       final turn1 = TextStoryPiBridge.buildTurnUserPayload(
         story: story,
         availableLorebooks: lore,
-        userInputText: '> 推开钟楼铁门',
+        userInputText: '我推开钟楼铁门',
+        inputMode: TextComposerMode.doAction,
         isOpeningSeed: true,
         steeringInstruction: '安排守夜人突然出现',
+        pendingEdits: const [
+          'Block b0 revised: 熄灭的煤油灯',
+        ],
       );
       expect(turn1, contains('[Story So Far]'));
+      expect(turn1, contains('主角丢失了一半记忆。'));
       expect(turn1, contains('午夜钟声在潮汐钟楼上空回荡'));
       expect(turn1, contains('[Dynamic Story Board]'));
       expect(turn1, contains('铁钥匙'));
@@ -490,16 +519,31 @@ void main() {
       expect(turn1, contains('每逢大潮钟摆会倒转'));
       expect(turn1, isNot(contains('绝对不能串台')));
       expect(turn1, contains('保持冷峻压抑的克苏鲁氛围'));
+      expect(turn1, contains('[Author Revisions Since Last Turn'));
+      expect(turn1, contains('熄灭的煤油灯'));
       expect(turn1, contains('安排守夜人突然出现'));
-      expect(turn1, endsWith('> 推开钟楼铁门'));
+      expect(turn1, endsWith('[Player Action]\n我推开钟楼铁门'));
 
       final turn2 = TextStoryPiBridge.buildTurnUserPayload(
         story: story,
         availableLorebooks: lore,
-        userInputText: '> 点燃提灯',
+        userInputText: '谁在楼上？',
+        inputMode: TextComposerMode.sayAction,
         isOpeningSeed: false,
       );
       expect(turn2, isNot(contains('[Story So Far]')));
+      expect(turn2, endsWith('[Player Dialogue]\n谁在楼上？'));
+
+      final oocTurn = TextStoryPiBridge.buildTurnUserPayload(
+        story: story,
+        availableLorebooks: lore,
+        userInputText: '下一幕节奏放慢一点，先别让怪物现身',
+        isOpeningSeed: false,
+        isOocChat: true,
+      );
+      expect(oocTurn, contains('<ooc_chat>'));
+      expect(oocTurn, contains('下一幕节奏放慢一点，先别让怪物现身'));
+      expect(oocTurn, contains('</ooc_chat>'));
     });
   });
 
@@ -610,6 +654,146 @@ void main() {
       controller.rewindToBlock(controller.state.activeStory!.blocks.first.id);
       expect(controller.state.activeStory!.blocks.length, 1);
       expect(controller.state.activeStory!.compactions, isEmpty);
+    });
+
+    test('B3 third-party de-NAI: 3-mode composer, verbatim player input, bilateral OOC, edit flush, and independent context/suggestions', () async {
+      // 1. Composer modes: third-party adventure has 3 modes (no Story), official has 4
+      expect(
+        TextComposerMode.forStoryMode(
+          TextStoryMode.adventure,
+          isThirdParty: true,
+        ),
+        [
+          TextComposerMode.doAction,
+          TextComposerMode.sayAction,
+          TextComposerMode.ooc,
+        ],
+      );
+      expect(
+        TextComposerMode.forStoryMode(
+          TextStoryMode.adventure,
+          isThirdParty: false,
+        ),
+        [
+          TextComposerMode.doAction,
+          TextComposerMode.sayAction,
+          TextComposerMode.story,
+          TextComposerMode.ooc,
+        ],
+      );
+      expect(
+        TextComposerMode.forStoryMode(TextStoryMode.story, isThirdParty: true),
+        [TextComposerMode.story, TextComposerMode.ooc],
+      );
+
+      // 2. Verbatim player input (no "你我..." mutation on third-party!)
+      expect(
+        formatAdventurePlayerInput(
+          TextComposerMode.doAction,
+          '我推开售票亭铁门',
+          isThirdParty: true,
+        ),
+        '我推开售票亭铁门',
+      );
+      expect(
+        formatAdventurePlayerInput(
+          TextComposerMode.doAction,
+          '推开铁门',
+          isThirdParty: false,
+        ),
+        '你推开铁门',
+      );
+
+      // 3. Creating third-party story from scenario folds adventureNotes into memory
+      controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '雾港调查',
+        engine: TextStoryEngine.thirdParty,
+        opening: '潮湿的海风吹过码头的锈铁灯柱。',
+        adventureNotes: const TextAdventureNotes(
+          location: '废弃雾港码头',
+          statuses: ['微冷'],
+          items: ['铜怀表'],
+        ),
+      );
+      var story = controller.state.activeStory!;
+      expect(story.adventureNotes.isEmpty, isTrue);
+      expect(story.memory, contains('废弃雾港码头'));
+      expect(story.memory, contains('铜怀表'));
+
+      // 4. Bilateral OOC chat creates visible oocUser + oocAi blocks and sets isOocChat: true
+      controller.setComposerMode(TextComposerMode.ooc);
+      // Empty OOC is ignored without calling Pi
+      await controller.submitAndGenerate(rawInput: '   ');
+      expect(fakeBridge.turnCalls, isEmpty);
+
+      await controller.submitAndGenerate(rawInput: '接下来我想多一点解谜氛围');
+      story = controller.state.activeStory!;
+      expect(fakeBridge.turnCalls.length, 1);
+      expect(fakeBridge.turnCalls.last.isOocChat, isTrue);
+      expect(story.blocks.length, 3); // opening + oocUser + oocAi
+      expect(story.blocks[1].source, TextBlockSource.oocUser);
+      expect(story.blocks[1].activeText, '接下来我想多一点解谜氛围');
+      expect(story.blocks[2].source, TextBlockSource.oocAi);
+      expect(story.blocks[2].activeText, 'Generated prose #1.');
+      // Pure prose stats exclude OOC blocks (opening prompt counts as 1; OOC must NOT increment turnCount)
+      expect(story.turnCount, 1);
+      expect(story.excerpt, isNot(contains('解谜氛围')));
+
+      // 5. Editing opening block records author revision and flushes it on next Pi turn
+      controller.editBlock(story.blocks.first.id, '暴雨中的海风拍打着码头的锈铁灯柱。');
+      controller.setComposerMode(TextComposerMode.doAction);
+      await controller.submitAndGenerate(rawInput: '我蹲下检查灯柱底座');
+      story = controller.state.activeStory!;
+      expect(fakeBridge.turnCalls.last.isOocChat, isFalse);
+      expect(fakeBridge.turnCalls.last.inputMode, TextComposerMode.doAction);
+      expect(fakeBridge.turnCalls.last.userInputText, '我蹲下检查灯柱底座');
+      expect(fakeBridge.turnCalls.last.pendingEdits.length, 1);
+      expect(
+        fakeBridge.turnCalls.last.pendingEdits.first,
+        contains('暴雨中的海风拍打着码头的锈铁灯柱。'),
+      );
+      // Player block preserves verbatim text without "你我..."
+      expect(story.blocks[3].source, TextBlockSource.doAction);
+      expect(story.blocks[3].activeText, '我蹲下检查灯柱底座');
+
+      // 6. ThirdPartyContextStats ignores adventureNotes and scans board cards + prose
+      controller.upsertBoardCard(
+        TextStoryBoardCard(
+          id: 'status',
+          title: '状态',
+          kind: TextStoryBoardCardKind.kv,
+          entries: const {'地点': '雾港灯塔'},
+          updatedAt: DateTime(2026),
+        ),
+      );
+      final stats = ThirdPartyContextStats.compute(
+        story: controller.state.activeStory!,
+        availableLorebooks: [
+          TextLorebookEntry(
+            id: 'lore_lh',
+            name: '雾港灯塔',
+            keys: const ['灯塔'],
+            content: '每到涨潮就会熄灭。',
+            storyId: story.id,
+          ),
+        ],
+        contextWindow: 128000,
+      );
+      expect(stats.contextWindow, 128000);
+      expect(stats.triggeredLorebooks.map((e) => e.id), ['lore_lh']);
+      expect(stats.pinnedBoardSnippets.single, contains('雾港灯塔'));
+
+      // 7. Suggestions API body for third-party reads boardCards and excludes OOC blocks
+      final sugBody = NaiTextGenerationApiService.buildSuggestionsRequestBody(
+        story: controller.state.activeStory!,
+        model: thirdPartyModel,
+        reasoningEffort: 'min',
+      );
+      final userMsg =
+          ((sugBody['messages'] as List).last as Map)['content'] as String;
+      expect(userMsg, contains('雾港灯塔'));
+      expect(userMsg, isNot(contains('接下来我想多一点解谜氛围')));
     });
   });
 }

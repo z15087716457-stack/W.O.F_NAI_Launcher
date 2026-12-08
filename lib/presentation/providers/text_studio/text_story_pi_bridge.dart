@@ -92,6 +92,9 @@ abstract class TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
     required void Function(TextStoryPiTurnEvent event) onEvent,
@@ -224,36 +227,35 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       ..write(
         'Mode: ${story.mode == TextStoryMode.adventure ? "Interactive Text Adventure (GM)" : "Immersive Novel Continuation"}',
       );
-    if (story.memory.trim().isNotEmpty) {
-      meta
-        ..writeln()
-        ..writeln()
-        ..writeln('[Long-Term Memory]')
-        ..write(story.memory.trim());
-    }
     parts.add(meta.toString());
     return parts.join('\n\n');
   }
 
-  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有每轮动态内容（置顶面板卡片、本轮命中世界书、
-  /// Author's Note、OOC/方向引导）严格附挂在最新一轮 `user` 边缘，绝不改动顶部 System Prompt。
+  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有可能变化的动态内容（置顶面板卡片、
+  /// 本轮命中世界书、背景与导演备忘、作者修订差量）严格附挂在最新一轮 `user` 边缘，
+  /// 绝不改动顶部静态 System Prompt，确保 KV 缓存 100% 吃满；
+  /// 幕后沟通（`isOocChat == true`）使用 `<ooc_chat>` 隔离通道，要求模型仅以戏外口吻回复。
   static String buildTurnUserPayload({
     required TextStory story,
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits = const [],
   }) {
     final sections = <String>[];
 
-    // 首次接入 Pi 且故事已有开场白/历史段落时，将既有正文一次带入作为首轮上下文起点
+    // 首次接入 Pi 且故事已有开场白/历史段落时，将既有戏内正文一次带入作为首轮起点
     if (isOpeningSeed) {
       final priorBlocks = story.blocks
-          .where((b) => b.activeText.trim().isNotEmpty)
+          .where((b) => !b.source.isOoc && b.activeText.trim().isNotEmpty)
           .map((b) => b.activeText.trim())
           .toList();
       final trimmedInput = userInputText.trim();
-      if (priorBlocks.isNotEmpty &&
+      if (!isOocChat &&
+          priorBlocks.isNotEmpty &&
           trimmedInput.isNotEmpty &&
           priorBlocks.last == trimmedInput) {
         priorBlocks.removeLast();
@@ -264,20 +266,41 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     }
 
     final dynamicNotes = <String>[];
-    final pinnedCards = story.boardCards
-        .where((c) => c.pinToContext)
-        .map((c) => c.toContextSnippet())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final pinnedCards = <String>[];
+    for (var i = 0; i < story.boardCards.length; i++) {
+      final card = story.boardCards[i];
+      if (!card.pinToContext) continue;
+      final snippet = card.toContextSnippet();
+      if (snippet.isNotEmpty) {
+        pinnedCards.add('#${i + 1} [${card.id}] $snippet');
+      }
+    }
     if (pinnedCards.isNotEmpty) {
       dynamicNotes.add('[Dynamic Story Board]\n${pinnedCards.join('\n\n')}');
     }
 
-    // 本轮世界书触发检测（严格遵守单故事 + 挂载共享组隔离）
-    final recentStart = (story.blocks.length - 6).clamp(0, story.blocks.length);
+    // 长期背景与导演备忘放在动态上下文，修改时不击穿顶层 System Prompt 前缀缓存
+    if (story.memory.trim().isNotEmpty) {
+      dynamicNotes.add('[Story Background Notes]\n${story.memory.trim()}');
+    }
+    if (story.authorsNote.trim().isNotEmpty) {
+      dynamicNotes.add('[Director Notes]\n${story.authorsNote.trim()}');
+    }
+    if (pendingEdits.isNotEmpty) {
+      dynamicNotes.add(
+        '[Author Revisions Since Last Turn — honor these updated prose passages]\n'
+        '${pendingEdits.join('\n')}',
+      );
+    }
+
+    // 本轮世界书触发检测（严格单故事 + 挂载共享组隔离，跳过 OOC 块）
+    final proseTail = story.blocks
+        .where((b) => !b.source.isOoc)
+        .toList(growable: false);
+    final recentStart = (proseTail.length - 6).clamp(0, proseTail.length);
     final scanText = [
-      for (var i = recentStart; i < story.blocks.length; i++)
-        story.blocks[i].activeText,
+      for (var i = recentStart; i < proseTail.length; i++)
+        proseTail[i].activeText,
       userInputText,
       if (steeringInstruction != null) steeringInstruction,
     ].join('\n');
@@ -291,13 +314,11 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       dynamicNotes.add('[Triggered Lorebook Entries]\n$loreLines');
     }
 
-    if (story.authorsNote.trim().isNotEmpty) {
-      dynamicNotes.add("[Author's Note]\n${story.authorsNote.trim()}");
-    }
-
-    if (steeringInstruction != null && steeringInstruction.trim().isNotEmpty) {
+    if (!isOocChat &&
+        steeringInstruction != null &&
+        steeringInstruction.trim().isNotEmpty) {
       dynamicNotes.add(
-        '[Director / OOC Steering — do not print verbatim]\n'
+        '[Director Steering — do not print verbatim]\n'
         '${steeringInstruction.trim()}',
       );
     }
@@ -309,8 +330,23 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     }
 
     final trimmedInput = userInputText.trim();
-    if (trimmedInput.isNotEmpty) {
-      sections.add(trimmedInput);
+    if (isOocChat) {
+      sections.add(
+        '<ooc_chat>\n'
+        'The player is speaking to you OUT OF CHARACTER (behind the scenes). '
+        'Reply strictly out of character in a helpful, concise GM/co-author voice. '
+        'You may call board_agent or lorebook_manage if asked, and report the outcome. '
+        'Do NOT write story prose in this reply.\n\n'
+        '$trimmedInput\n'
+        '</ooc_chat>',
+      );
+    } else if (trimmedInput.isNotEmpty) {
+      final labeled = switch (inputMode) {
+        TextComposerMode.doAction => '[Player Action]\n$trimmedInput',
+        TextComposerMode.sayAction => '[Player Dialogue]\n$trimmedInput',
+        _ => trimmedInput,
+      };
+      sections.add(labeled);
     } else {
       sections.add('Continue the story directly from where it left off.');
     }
@@ -529,6 +565,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
     required void Function(TextStoryPiTurnEvent event) onEvent,
@@ -544,6 +583,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       userInputText: userInputText,
       isOpeningSeed: isOpeningSeed,
       steeringInstruction: steeringInstruction,
+      isOocChat: isOocChat,
+      inputMode: inputMode,
+      pendingEdits: pendingEdits,
     );
 
     final textBuffer = StringBuffer();
@@ -829,6 +871,12 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
   static String _summarizeToolArgs(String toolName, Object? args) {
     if (args is! Map) return '';
     switch (toolName) {
+      case 'board_agent':
+        final msg = (args['message'] ?? '').toString().trim().replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
+        return msg.length > 52 ? '${msg.substring(0, 52)}…' : msg;
       case 'story_board':
         final action = (args['action'] ?? '').toString();
         final title = (args['title'] ?? args['id'] ?? '').toString();
@@ -885,12 +933,20 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
           .where((s) => s.id == id)
           .firstOrNull,
       readLorebooks: () => ref.read(textStudioControllerProvider).lorebooks,
-      upsertBoardCard: (id, card) => ref
+      upsertBoardCard: (id, card, {position, afterId}) => ref
           .read(textStudioControllerProvider.notifier)
-          .upsertBoardCard(card, storyId: id),
+          .upsertBoardCard(
+            card,
+            storyId: id,
+            position: position,
+            afterId: afterId,
+          ),
       removeBoardCard: (id, cardId) => ref
           .read(textStudioControllerProvider.notifier)
           .removeBoardCard(cardId, storyId: id),
+      reorderBoardCards: (id, orderedIds) => ref
+          .read(textStudioControllerProvider.notifier)
+          .reorderBoardCards(orderedIds, storyId: id),
       addLorebook: ({
         required name,
         required keys,
@@ -921,6 +977,14 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
       deleteLorebook: (id) => ref
           .read(textStudioControllerProvider.notifier)
           .deleteLorebook(id),
+      delegateBoard: ({required storyId, required message, required cancellation}) =>
+          ref
+              .read(textSceneForgeServiceProvider)
+              .delegateBoardMessage(
+                storyId: storyId,
+                message: message,
+                cancellation: cancellation,
+              ),
       forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
       isAlive: () => alive,
     ),

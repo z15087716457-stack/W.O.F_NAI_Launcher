@@ -200,12 +200,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   bool _activeHasWrittenContent = false;
   String? _activePiStoryId;
   bool _activePiCancelled = false;
+  final Map<String, List<String>> _pendingBlockEdits = {};
   ({
     String storyId,
     String? steeringInstruction,
     bool hadPartialContent,
     String userInputText,
     String? playerBlockId,
+    bool isOocChat,
+    TextComposerMode? inputMode,
   })?
   _lastFailedRequest;
 
@@ -342,7 +345,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _cancelSuggestionsRefresh();
     final target = state.stories.where((s) => s.id == storyId).firstOrNull;
     if (target == null) return;
-    final allowed = TextComposerMode.forStoryMode(target.mode);
+    final allowed = TextComposerMode.forStoryMode(
+      target.mode,
+      isThirdParty: target.isThirdPartyEngine,
+    );
     final nextMode = allowed.contains(state.composerMode)
         ? state.composerMode
         : allowed.first;
@@ -367,7 +373,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   void cycleComposerMode() {
     final story = state.activeStory;
     if (story == null) return;
-    final modes = TextComposerMode.forStoryMode(story.mode);
+    final modes = TextComposerMode.forStoryMode(
+      story.mode,
+      isThirdParty: story.isThirdPartyEngine,
+    );
     final idx = modes.indexOf(state.composerMode);
     final next = modes[(idx + 1) % modes.length];
     state = state.copyWith(composerMode: next);
@@ -419,6 +428,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           createdAt: now,
         ),
     ];
+    // 第三方故事不残留旧 NAI 隐藏 adventureNotes；若有剧本初始便签则折叠入可见背景备忘
+    var effectiveMemory = memory;
+    var effectiveNotes = adventureNotes;
+    if (targetEngine == TextStoryEngine.thirdParty && !adventureNotes.isEmpty) {
+      final line = adventureNotes.toContextLine().trim();
+      if (line.isNotEmpty) {
+        effectiveMemory = effectiveMemory.trim().isEmpty
+            ? line
+            : '${effectiveMemory.trim()}\n$line';
+      }
+      effectiveNotes = const TextAdventureNotes();
+    }
     final story = TextStory(
       id: id,
       mode: mode,
@@ -429,9 +450,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       providerId: initialProviderId,
       genre: genre,
       tags: tags,
-      memory: memory,
+      memory: effectiveMemory,
       authorsNote: authorsNote,
-      adventureNotes: adventureNotes,
+      adventureNotes: effectiveNotes,
       blocks: List.unmodifiable(blocks),
       suggestions: List.unmodifiable(suggestions),
       createdAt: now,
@@ -540,7 +561,6 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void updateMemory(String memory) {
     _updateActiveStory((s) => s.copyWith(memory: memory));
-    _syncPiOptionsForActiveStory();
   }
 
   void updateAuthorsNote(String note) =>
@@ -566,14 +586,77 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   // ==================== DYNAMIC STORY BOARD (THIRD-PARTY) ====================
-  void upsertBoardCard(TextStoryBoardCard card, {String? storyId}) {
+  void setBoardAgentSessionFile(String storyId, String sessionFile) {
+    final cleaned = sessionFile.trim();
+    if (cleaned.isEmpty) return;
+    updateStoryById(
+      storyId,
+      (s) => s.copyWith(boardAgentSessionFile: cleaned),
+      touchUpdatedAt: false,
+    );
+  }
+
+  void upsertBoardCard(
+    TextStoryBoardCard card, {
+    String? storyId,
+    String? position,
+    String? afterId,
+  }) {
     final targetId = storyId ?? state.activeStory?.id;
     if (targetId == null) return;
     updateStoryById(targetId, (s) {
-      final exists = s.boardCards.any((c) => c.id == card.id);
-      final next = exists
-          ? [for (final c in s.boardCards) c.id == card.id ? card : c]
-          : [...s.boardCards, card];
+      final list = List<TextStoryBoardCard>.of(s.boardCards);
+      final existingIdx = list.indexWhere((c) => c.id == card.id);
+      final pos = position?.trim().toLowerCase();
+      final anchor = afterId?.trim() ?? '';
+      final hasExplicitPlacement =
+          pos == 'top' || pos == 'bottom' || anchor.isNotEmpty;
+
+      if (existingIdx >= 0 && !hasExplicitPlacement) {
+        // 默认原地更新，严格尊重用户手动排好的顺序
+        list[existingIdx] = card;
+      } else {
+        if (existingIdx >= 0) {
+          list.removeAt(existingIdx);
+        }
+        if (anchor.isNotEmpty) {
+          final anchorIdx = list.indexWhere((c) => c.id == anchor);
+          if (anchorIdx >= 0) {
+            list.insert(anchorIdx + 1, card);
+          } else {
+            list.add(card);
+          }
+        } else if (pos == 'top') {
+          list.insert(0, card);
+        } else {
+          list.add(card);
+        }
+      }
+      return s.copyWith(boardCards: List.unmodifiable(list));
+    });
+  }
+
+  /// 按指定 ID 顺序重排动态面板卡片（未列出的卡片保持原有相对顺序顺延其后）。
+  void reorderBoardCards(List<String> orderedIds, {String? storyId}) {
+    if (orderedIds.isEmpty) return;
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    updateStoryById(targetId, (s) {
+      if (s.boardCards.length <= 1) return s;
+      final byId = {for (final c in s.boardCards) c.id: c};
+      final next = <TextStoryBoardCard>[];
+      final seen = <String>{};
+      for (final id in orderedIds) {
+        final card = byId[id];
+        if (card != null && seen.add(id)) {
+          next.add(card);
+        }
+      }
+      for (final card in s.boardCards) {
+        if (seen.add(card.id)) {
+          next.add(card);
+        }
+      }
       return s.copyWith(boardCards: List.unmodifiable(next));
     });
   }
@@ -712,16 +795,44 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (story == null) return;
 
     final trimmed = rawInput.trim();
+    final mode = state.composerMode;
+    final isThirdPartyOoc =
+        story.isThirdPartyEngine && mode == TextComposerMode.ooc;
+
+    // 第三方「幕后」为纯戏外双边沟通频道：空输入不发请求
+    if (isThirdPartyOoc && trimmed.isEmpty) return;
+
     String? steering;
     String userInputText = '';
     String? playerBlockId;
+    TextComposerMode? inputMode;
 
     if (trimmed.isNotEmpty) {
-      final mode = state.composerMode;
-      if (mode == TextComposerMode.ooc || mode == TextComposerMode.instruct) {
+      if (isThirdPartyOoc) {
+        userInputText = trimmed;
+        inputMode = TextComposerMode.ooc;
+        final oocUserBlock = TextStoryBlock(
+          id: 'blk_${_uuid.v4()}',
+          source: TextBlockSource.oocUser,
+          branches: [trimmed],
+          createdAt: DateTime.now(),
+        );
+        playerBlockId = oocUserBlock.id;
+        _updateActiveStory(
+          (s) => s.copyWith(
+            blocks: List.unmodifiable([...s.blocks, oocUserBlock]),
+          ),
+        );
+      } else if (mode == TextComposerMode.ooc ||
+          mode == TextComposerMode.instruct) {
         steering = trimmed;
       } else {
-        final formatted = formatAdventurePlayerInput(mode, trimmed);
+        inputMode = mode;
+        final formatted = formatAdventurePlayerInput(
+          mode,
+          trimmed,
+          isThirdParty: story.isThirdPartyEngine,
+        );
         userInputText = formatted;
         final source = switch (mode) {
           TextComposerMode.doAction => TextBlockSource.doAction,
@@ -742,11 +853,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
 
     _lastFailedRequest = null;
+    final targetSource = isThirdPartyOoc
+        ? TextBlockSource.oocAi
+        : TextBlockSource.ai;
     // 防卫性清理末尾残留的空白 AI 占位块，避免叠加多个空蓝框
     final latestBeforeAi = state.activeStory;
     if (latestBeforeAi != null &&
         latestBeforeAi.blocks.isNotEmpty &&
-        latestBeforeAi.blocks.last.source == TextBlockSource.ai &&
+        latestBeforeAi.blocks.last.source == targetSource &&
         latestBeforeAi.blocks.last.activeText.trim().isEmpty) {
       final reusable = latestBeforeAi.blocks.last;
       await _runStreamingIntoBlock(
@@ -755,13 +869,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         steeringInstruction: steering,
         userInputText: userInputText,
         playerBlockId: playerBlockId,
+        isOocChat: isThirdPartyOoc,
+        inputMode: inputMode,
       );
       return;
     }
 
     final aiBlock = TextStoryBlock(
       id: 'blk_${_uuid.v4()}',
-      source: TextBlockSource.ai,
+      source: targetSource,
       branches: const [''],
       createdAt: DateTime.now(),
     );
@@ -775,6 +891,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       steeringInstruction: steering,
       userInputText: userInputText,
       playerBlockId: playerBlockId,
+      isOocChat: isThirdPartyOoc,
+      inputMode: inputMode,
     );
   }
 
@@ -793,11 +911,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           steeringInstruction: failed.steeringInstruction,
           userInputText: failed.userInputText,
           playerBlockId: failed.playerBlockId,
+          isOocChat: failed.isOocChat,
+          inputMode: failed.inputMode,
         );
         return;
       }
       if (story.blocks.isNotEmpty &&
-          story.blocks.last.source == TextBlockSource.ai) {
+          (story.blocks.last.source == TextBlockSource.ai ||
+              story.blocks.last.source == TextBlockSource.oocAi)) {
         final last = story.blocks.last;
         final nextBranchIdx = last.branches.length;
         final updatedLast = last.copyWith(
@@ -819,17 +940,22 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           isRetry: true,
           userInputText: failed.userInputText,
           playerBlockId: failed.playerBlockId,
+          isOocChat: failed.isOocChat,
+          inputMode: failed.inputMode,
         );
         return;
       }
     }
 
     state = state.copyWith(clearGenerationError: true);
-    if (story.blocks.isEmpty || story.blocks.last.source != TextBlockSource.ai) {
+    if (story.blocks.isEmpty ||
+        (story.blocks.last.source != TextBlockSource.ai &&
+            story.blocks.last.source != TextBlockSource.oocAi)) {
       await _startFreshAiContinuation();
       return;
     }
     final last = story.blocks.last;
+    final retryIsOoc = last.source == TextBlockSource.oocAi;
     // 若最后一块本身为空占位块，直接复用而不追加第二条空分支
     if (last.activeText.trim().isEmpty) {
       await _runStreamingIntoBlock(
@@ -837,6 +963,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         branchIndex: last.branchIndex,
         excludeBlockId: last.id,
         isRetry: true,
+        isOocChat: retryIsOoc,
       );
       return;
     }
@@ -855,6 +982,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       branchIndex: nextBranchIdx,
       excludeBlockId: updatedLast.id,
       isRetry: true,
+      isOocChat: retryIsOoc,
     );
   }
 
@@ -862,11 +990,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? steeringInstruction,
     String userInputText = '',
     String? playerBlockId,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
   }) async {
     final story = state.activeStory;
     if (story == null) return;
+    final targetSource = isOocChat
+        ? TextBlockSource.oocAi
+        : TextBlockSource.ai;
     if (story.blocks.isNotEmpty &&
-        story.blocks.last.source == TextBlockSource.ai &&
+        story.blocks.last.source == targetSource &&
         story.blocks.last.activeText.trim().isEmpty) {
       final reusable = story.blocks.last;
       await _runStreamingIntoBlock(
@@ -875,12 +1008,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         steeringInstruction: steeringInstruction,
         userInputText: userInputText,
         playerBlockId: playerBlockId,
+        isOocChat: isOocChat,
+        inputMode: inputMode,
       );
       return;
     }
     final aiBlock = TextStoryBlock(
       id: 'blk_${_uuid.v4()}',
-      source: TextBlockSource.ai,
+      source: targetSource,
       branches: const [''],
       createdAt: DateTime.now(),
     );
@@ -893,6 +1028,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       steeringInstruction: steeringInstruction,
       userInputText: userInputText,
       playerBlockId: playerBlockId,
+      isOocChat: isOocChat,
+      inputMode: inputMode,
     );
   }
 
@@ -904,6 +1041,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     bool isRetry = false,
     String userInputText = '',
     String? playerBlockId,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
   }) async {
     final story = state.activeStory;
     if (story == null) return;
@@ -917,6 +1056,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         isRetry: isRetry,
         userInputText: userInputText,
         playerBlockId: playerBlockId,
+        isOocChat: isOocChat,
+        inputMode: inputMode,
       );
       return;
     }
@@ -1020,6 +1161,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           hadPartialContent: generatedText.isNotEmpty,
           userInputText: userInputText,
           playerBlockId: playerBlockId,
+          isOocChat: false,
+          inputMode: inputMode,
         );
       } else {
         _lastFailedRequest = null;
@@ -1116,12 +1259,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required bool isRetry,
     required String userInputText,
     String? playerBlockId,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
   }) async {
     final bridge = _piBridge!;
 
     // 可选高水位自动压缩（仅第三方引擎，开启 autoCompact 后发新回合前自动沿用当前前缀压缩）
     if (story.params.autoCompact &&
         !isRetry &&
+        !isOocChat &&
         !state.compacting &&
         state.piContextTokens != null &&
         state.piContextWindow != null &&
@@ -1143,6 +1289,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     // 解析重试分支的父节点与实际用户输入
     var effectiveInput = userInputText;
     var effectivePlayerBlockId = playerBlockId;
+    var effectiveInputMode = inputMode;
     var branchBeforeRun = false;
     String? branchParentEntryId;
 
@@ -1155,10 +1302,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         final prev = latestStory.blocks[searchEnd];
         if (prev.source == TextBlockSource.doAction ||
             prev.source == TextBlockSource.sayAction ||
-            prev.source == TextBlockSource.user) {
+            prev.source == TextBlockSource.user ||
+            prev.source == TextBlockSource.oocUser) {
           if (effectiveInput.trim().isEmpty) {
             effectiveInput = prev.activeText;
           }
+          effectiveInputMode ??= switch (prev.source) {
+            TextBlockSource.doAction => TextComposerMode.doAction,
+            TextBlockSource.sayAction => TextComposerMode.sayAction,
+            TextBlockSource.oocUser => TextComposerMode.ooc,
+            _ => null,
+          };
           effectivePlayerBlockId ??= prev.id;
           // Pi 单轮由 [user -> assistant] 组成；重试时退到该 user 之前的父节点以派生干净兄弟分支
           if (prev.piUserEntryId != null && prev.piUserEntryId!.isNotEmpty) {
@@ -1183,6 +1337,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final isOpeningSeed =
         latestStory.piSessionFile == null ||
         latestStory.piSessionFile!.trim().isEmpty;
+
+    final pendingEdits = List<String>.unmodifiable(
+      _pendingBlockEdits[latestStory.id] ?? const <String>[],
+    );
 
     final contextStory = latestStory.copyWith(
       blocks: List.unmodifiable(
@@ -1219,6 +1377,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         userInputText: effectiveInput,
         isOpeningSeed: isOpeningSeed,
         steeringInstruction: steeringInstruction,
+        isOocChat: isOocChat,
+        inputMode: effectiveInputMode,
+        pendingEdits: pendingEdits,
         branchBeforeRun: branchBeforeRun,
         branchParentEntryId: branchParentEntryId,
         onEvent: (ev) {
@@ -1287,6 +1448,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             hadPartialContent: false,
             userInputText: effectiveInput,
             playerBlockId: effectivePlayerBlockId,
+            isOocChat: isOocChat,
+            inputMode: effectiveInputMode,
           );
         }
         if (mounted) {
@@ -1318,6 +1481,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         sessionFile: result.sessionFile,
       );
       _lastFailedRequest = null;
+      if (pendingEdits.isNotEmpty) {
+        _pendingBlockEdits.remove(latestStory.id);
+      }
 
       if (mounted) {
         state = state.copyWith(
@@ -1332,6 +1498,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         );
         final active = state.activeStory;
         if (!wasCancelled &&
+            !isOocChat &&
             active != null &&
             active.mode == TextStoryMode.adventure &&
             state.readingPrefs.showSuggestions) {
@@ -1365,6 +1532,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           hadPartialContent: partial.isNotEmpty,
           userInputText: effectiveInput,
           playerBlockId: effectivePlayerBlockId,
+          isOocChat: isOocChat,
+          inputMode: effectiveInputMode,
         );
       }
       if (mounted) {
@@ -1956,6 +2125,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   void editBlock(String blockId, String newText) {
     final trimmed = newText.trim();
     if (trimmed.isEmpty) return;
+    final active = state.activeStory;
+    String? previousText;
+    if (active != null && active.isThirdPartyEngine) {
+      final existing = active.blocks.where((b) => b.id == blockId).firstOrNull;
+      if (existing != null &&
+          !existing.source.isOoc &&
+          existing.activeText.trim() != trimmed) {
+        previousText = existing.activeText.trim();
+      }
+    }
     _updateActiveStory((s) {
       final next = [
         for (final b in s.blocks)
@@ -1974,6 +2153,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(blocks: List.unmodifiable(next));
     });
+    if (active != null && previousText != null) {
+      String clip(String s) => s.length > 220 ? '${s.substring(0, 220)}…' : s;
+      final list = _pendingBlockEdits.putIfAbsent(active.id, () => []);
+      list.add('- Replaced: "${clip(previousText)}" -> "${clip(trimmed)}"');
+      if (list.length > 8) list.removeAt(0);
+    }
   }
 
   void attachIllustration(String blockId, TextSceneIllustration illustration) {

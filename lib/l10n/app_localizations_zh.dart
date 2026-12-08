@@ -21079,6 +21079,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_sceneForgeExit => '返回常规';
+
+  @override
+  String get textStudio_placeholderOocChat => '在戏外与 GM 沟通剧情走向、设定细节或面板组件需求…';
+
+  @override
+  String get textStudio_actionOocSend => '发送';
+
+  @override
+  String get textStudio_oocUserBadge => '幕后 · 你';
+
+  @override
+  String get textStudio_oocAiBadge => '幕后 · GM';
+
+  @override
+  String get textStudio_showOocBlocks => '显示幕后对话';
+
+  @override
+  String get textStudio_thirdPartyNotesTitle => '背景与导演备忘';
+
+  @override
+  String get textStudio_boardNotesBackground => '故事背景备忘';
+
+  @override
+  String get textStudio_boardNotesDirector => '常驻导演提示';
+
+  @override
+  String get textStudio_dragReorderTooltip => '拖拽调整卡片顺序';
+
+  @override
+  String get textStudio_boardAgentTooltip => '打开本故事专属面板工匠，直接对话定制或重排全部组件';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -42156,4 +42186,34 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_sceneForgeExit => '返回常規';
+
+  @override
+  String get textStudio_placeholderOocChat => '在戲外與 GM 溝通劇情走向、設定細節或面板元件需求…';
+
+  @override
+  String get textStudio_actionOocSend => '傳送';
+
+  @override
+  String get textStudio_oocUserBadge => '幕後 · 你';
+
+  @override
+  String get textStudio_oocAiBadge => '幕後 · GM';
+
+  @override
+  String get textStudio_showOocBlocks => '顯示幕後對話';
+
+  @override
+  String get textStudio_thirdPartyNotesTitle => '背景與導演備忘';
+
+  @override
+  String get textStudio_boardNotesBackground => '故事背景備忘';
+
+  @override
+  String get textStudio_boardNotesDirector => '常駐導演提示';
+
+  @override
+  String get textStudio_dragReorderTooltip => '拖曳調整卡片順序';
+
+  @override
+  String get textStudio_boardAgentTooltip => '開啟本故事專屬面板工匠，直接對話定製或重排全部元件';
 }

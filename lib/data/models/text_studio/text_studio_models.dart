@@ -57,7 +57,12 @@ enum TextBlockSource {
   user,
   edited,
   doAction,
-  sayAction;
+  sayAction,
+  oocUser,
+  oocAi;
+
+  bool get isOoc =>
+      this == TextBlockSource.oocUser || this == TextBlockSource.oocAi;
 
   static TextBlockSource fromName(String? value) => switch (value) {
     'prompt' => TextBlockSource.prompt,
@@ -66,11 +71,13 @@ enum TextBlockSource {
     'edited' => TextBlockSource.edited,
     'doAction' || 'do' => TextBlockSource.doAction,
     'sayAction' || 'say' => TextBlockSource.sayAction,
+    'oocUser' || 'ooc_user' => TextBlockSource.oocUser,
+    'oocAi' || 'ooc_ai' => TextBlockSource.oocAi,
     _ => TextBlockSource.user,
   };
 }
 
-/// 底栏输入用途模式。
+/// 底栏输入用途模式（按引擎与故事模式分治：第三方冒险精简为「行动 / 对话 / 幕后」3 态）。
 enum TextComposerMode {
   doAction,
   sayAction,
@@ -78,15 +85,28 @@ enum TextComposerMode {
   ooc,
   instruct;
 
-  static List<TextComposerMode> forStoryMode(TextStoryMode mode) =>
-      mode == TextStoryMode.adventure
-      ? const [
-          TextComposerMode.doAction,
-          TextComposerMode.sayAction,
-          TextComposerMode.story,
-          TextComposerMode.ooc,
-        ]
-      : const [TextComposerMode.story, TextComposerMode.instruct];
+  static List<TextComposerMode> forStoryMode(
+    TextStoryMode mode, {
+    bool isThirdParty = false,
+  }) {
+    if (mode == TextStoryMode.adventure) {
+      return isThirdParty
+          ? const [
+              TextComposerMode.doAction,
+              TextComposerMode.sayAction,
+              TextComposerMode.ooc,
+            ]
+          : const [
+              TextComposerMode.doAction,
+              TextComposerMode.sayAction,
+              TextComposerMode.story,
+              TextComposerMode.ooc,
+            ];
+    }
+    return isThirdParty
+        ? const [TextComposerMode.story, TextComposerMode.ooc]
+        : const [TextComposerMode.story, TextComposerMode.instruct];
+  }
 }
 
 /// 挂接在剧情段落下的场景插图。
@@ -1154,6 +1174,7 @@ class TextStory {
     this.boardCards = const [],
     this.compactions = const [],
     this.piSessionFile,
+    this.boardAgentSessionFile,
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
@@ -1177,6 +1198,7 @@ class TextStory {
   final List<TextStoryBoardCard> boardCards;
   final List<TextStoryCompactionCheckpoint> compactions;
   final String? piSessionFile;
+  final String? boardAgentSessionFile;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1186,8 +1208,9 @@ class TextStory {
   TextStoryCompactionCheckpoint? get latestCompaction =>
       compactions.isEmpty ? null : compactions.last;
 
-  int get totalCharacters =>
-      blocks.fold<int>(0, (sum, b) => sum + b.activeText.length);
+  int get totalCharacters => blocks
+      .where((b) => !b.source.isOoc)
+      .fold<int>(0, (sum, b) => sum + b.activeText.length);
 
   int get turnCount => mode == TextStoryMode.adventure
       ? blocks
@@ -1199,10 +1222,11 @@ class TextStory {
             )
             .length
             .clamp(1, 999999)
-      : blocks.length;
+      : blocks.where((b) => !b.source.isOoc).length;
 
   String get excerpt {
     for (final b in blocks.reversed) {
+      if (b.source.isOoc) continue;
       final t = b.activeText.trim();
       if (t.isNotEmpty) return t;
     }
@@ -1230,6 +1254,8 @@ class TextStory {
     List<TextStoryCompactionCheckpoint>? compactions,
     String? piSessionFile,
     bool clearPiSessionFile = false,
+    String? boardAgentSessionFile,
+    bool clearBoardAgentSessionFile = false,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1254,6 +1280,9 @@ class TextStory {
     piSessionFile: clearPiSessionFile
         ? null
         : (piSessionFile ?? this.piSessionFile),
+    boardAgentSessionFile: clearBoardAgentSessionFile
+        ? null
+        : (boardAgentSessionFile ?? this.boardAgentSessionFile),
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1283,6 +1312,8 @@ class TextStory {
       'compactions': compactions.map((c) => c.toJson()).toList(),
     if (piSessionFile != null && piSessionFile!.isNotEmpty)
       'piSessionFile': piSessionFile,
+    if (boardAgentSessionFile != null && boardAgentSessionFile!.isNotEmpty)
+      'boardAgentSessionFile': boardAgentSessionFile,
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
@@ -1341,6 +1372,7 @@ class TextStory {
             .where((c) => c.upToBlockId.isNotEmpty),
       ),
       piSessionFile: json['piSessionFile'] as String?,
+      boardAgentSessionFile: json['boardAgentSessionFile'] as String?,
       params: json['params'] is Map<String, dynamic>
           ? TextGenerationParams.fromJson(
               json['params'] as Map<String, dynamic>,
@@ -1366,6 +1398,7 @@ class TextReadingPrefs {
     this.showProvenance = true,
     this.showIllustrations = true,
     this.showSuggestions = true,
+    this.showOocBlocks = true,
     this.suggestionsModelKey = '',
     this.suggestionsReasoningEffort = 'min',
     this.sceneForgeModelKey = '',
@@ -1377,6 +1410,7 @@ class TextReadingPrefs {
   final bool showProvenance;
   final bool showIllustrations;
   final bool showSuggestions;
+  final bool showOocBlocks;
 
   /// 全局行动建议模型 selectionKey（空字符串表示跟随当前故事模型）。
   final String suggestionsModelKey;
@@ -1384,7 +1418,7 @@ class TextReadingPrefs {
   /// 全局行动建议思考强度（`'min'` 表示自动取模型与服务商已配置好的最低可用档位）。
   final String suggestionsReasoningEffort;
 
-  /// 全局组件工匠（Scene Forge 子代理）模型 selectionKey（空字符串表示跟随当前故事模型）。
+  /// 全局组件工匠（Scene Forge / Board Subagent）模型 selectionKey（空字符串表示跟随当前故事模型）。
   final String sceneForgeModelKey;
 
   TextReadingPrefs copyWith({
@@ -1394,6 +1428,7 @@ class TextReadingPrefs {
     bool? showProvenance,
     bool? showIllustrations,
     bool? showSuggestions,
+    bool? showOocBlocks,
     String? suggestionsModelKey,
     String? suggestionsReasoningEffort,
     String? sceneForgeModelKey,
@@ -1404,6 +1439,7 @@ class TextReadingPrefs {
     showProvenance: showProvenance ?? this.showProvenance,
     showIllustrations: showIllustrations ?? this.showIllustrations,
     showSuggestions: showSuggestions ?? this.showSuggestions,
+    showOocBlocks: showOocBlocks ?? this.showOocBlocks,
     suggestionsModelKey: suggestionsModelKey ?? this.suggestionsModelKey,
     suggestionsReasoningEffort:
         suggestionsReasoningEffort ?? this.suggestionsReasoningEffort,
@@ -1417,6 +1453,7 @@ class TextReadingPrefs {
     'showProvenance': showProvenance,
     'showIllustrations': showIllustrations,
     'showSuggestions': showSuggestions,
+    if (!showOocBlocks) 'showOocBlocks': false,
     if (suggestionsModelKey.isNotEmpty)
       'suggestionsModelKey': suggestionsModelKey,
     if (suggestionsReasoningEffort != 'min')
@@ -1433,6 +1470,7 @@ class TextReadingPrefs {
         showProvenance: json['showProvenance'] != false,
         showIllustrations: json['showIllustrations'] != false,
         showSuggestions: json['showSuggestions'] != false,
+        showOocBlocks: json['showOocBlocks'] != false,
         suggestionsModelKey: (json['suggestionsModelKey'] as String?) ?? '',
         suggestionsReasoningEffort:
             (json['suggestionsReasoningEffort'] as String?) ?? 'min',
@@ -1947,10 +1985,113 @@ class TextContextAssembly {
   }
 }
 
-/// 格式化玩家行动或对话文本。
-String formatAdventurePlayerInput(TextComposerMode mode, String rawInput) {
+/// 第三方 Pi 故事引擎专属轻量上下文统计（彻底独立于 NAI 官方滑窗 `TextContextAssembly`：
+/// 不含 ATTG、旧 `adventureNotes`、倒数第 3 段插入、滑窗截断或强制 `\n>` 停词）。
+@immutable
+class ThirdPartyContextStats {
+  const ThirdPartyContextStats({
+    required this.contextWindow,
+    required this.staticTokens,
+    required this.boardTokens,
+    required this.loreTokens,
+    required this.notesTokens,
+    required this.storyTokens,
+    required this.triggeredLorebooks,
+    required this.pinnedBoardSnippets,
+    required this.staticPreview,
+  });
+
+  final int contextWindow;
+  final int staticTokens;
+  final int boardTokens;
+  final int loreTokens;
+  final int notesTokens;
+  final int storyTokens;
+  final List<TextLorebookEntry> triggeredLorebooks;
+  final List<String> pinnedBoardSnippets;
+  final String staticPreview;
+
+  int get dynamicTokens => boardTokens + loreTokens + notesTokens;
+  int get estimatedTotalTokens => staticTokens + dynamicTokens + storyTokens;
+
+  static ThirdPartyContextStats compute({
+    required TextStory story,
+    required List<TextLorebookEntry> availableLorebooks,
+    required int contextWindow,
+  }) {
+    final staticParts = <String>[
+      if (story.params.systemPromptPrefix.trim().isNotEmpty)
+        '[Prefix]\n${story.params.systemPromptPrefix.trim()}',
+      if (story.params.systemPrompt.trim().isNotEmpty)
+        '[Story System]\n${story.params.systemPrompt.trim()}',
+      'Story Title: ${story.title}\nMode: ${story.mode.name}',
+    ];
+    final staticPreview = staticParts.join('\n\n');
+    final staticTok = estimateTextTokens(staticPreview);
+
+    final pinnedSnippets = story.boardCards
+        .where((c) => c.pinToContext)
+        .map((c) => c.toContextSnippet())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+    final boardText = pinnedSnippets.join('\n\n');
+    final boardTok = estimateTextTokens(boardText);
+
+    // 只按近期故事块 + 置顶面板 + 备注扫描世界书，彻底忽略旧 NAI adventureNotes
+    final recentBlocks = story.blocks
+        .where((b) => !b.source.isOoc)
+        .toList(growable: false);
+    final recentTail = recentBlocks.length > 16
+        ? recentBlocks.sublist(recentBlocks.length - 16)
+        : recentBlocks;
+    final scanPool = [
+      for (final b in recentTail) b.activeText,
+      boardText,
+      story.memory,
+      story.authorsNote,
+    ].join('\n');
+    final triggered = availableLorebooks
+        .where((e) => e.appliesToStory(story) && e.matchesText(scanPool))
+        .toList(growable: false);
+    final loreTok = triggered.fold<int>(0, (sum, e) => sum + e.estimatedTokens);
+
+    final notesText = [
+      if (story.memory.trim().isNotEmpty) story.memory.trim(),
+      if (story.authorsNote.trim().isNotEmpty) story.authorsNote.trim(),
+    ].join('\n\n');
+    final notesTok = estimateTextTokens(notesText);
+
+    final storyText = story.blocks
+        .map((b) => b.activeText)
+        .where((t) => t.trim().isNotEmpty)
+        .join('\n\n');
+    final storyTok = estimateTextTokens(storyText);
+
+    return ThirdPartyContextStats(
+      contextWindow: contextWindow,
+      staticTokens: staticTok,
+      boardTokens: boardTok,
+      loreTokens: loreTok,
+      notesTokens: notesTok,
+      storyTokens: storyTok,
+      triggeredLorebooks: List.unmodifiable(triggered),
+      pinnedBoardSnippets: List.unmodifiable(pinnedSnippets),
+      staticPreview: staticPreview,
+    );
+  }
+}
+
+/// 格式化玩家行动或对话文本：
+/// - 第三方引擎：原样保留玩家自然输入（不再强拼「你」「你说道：」避免破坏第一人称输入）；
+/// - NovelAI 官方补全引擎：保持经典「你… / 你说道：“…”」补全格式。
+String formatAdventurePlayerInput(
+  TextComposerMode mode,
+  String rawInput, {
+  bool isThirdParty = false,
+}) {
   final trimmed = rawInput.trim();
   if (trimmed.isEmpty) return '';
+  if (isThirdParty) return trimmed;
   if (mode == TextComposerMode.sayAction) {
     final stripped = trimmed.replaceAll(RegExp(r'^[“"「]|[”"」]$'), '');
     final hasCjk = RegExp(r'[\u4E00-\u9FFF]').hasMatch(stripped);

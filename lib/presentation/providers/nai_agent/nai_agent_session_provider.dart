@@ -122,8 +122,7 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     }
     final extraNames = extraToolNames ?? const <String>[];
     if (!alive) throw StateError('NAI Agent owner closed');
-    final isNonImageProfile =
-        agentProfile == 'text' || agentProfile == 'story_gm';
+    final isNonImageProfile = agentProfile != 'image';
     final studio = isNonImageProfile
         ? null
         : ref.read(naiAgentStudioFactoryProvider)(

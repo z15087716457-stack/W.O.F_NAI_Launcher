@@ -233,11 +233,19 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
     final activeModel = activeStory != null
         ? controller.resolveModelOption(activeStory)
         : models.first;
-    final contextAssembly = activeStory != null
+    final contextAssembly = activeStory != null && !activeStory.isThirdPartyEngine
         ? TextContextAssembly.assemble(
             story: activeStory,
             availableLorebooks: state.lorebooks,
             contextBudget: activeModel.contextLimit,
+          )
+        : null;
+    final thirdPartyContextStats =
+        activeStory != null && activeStory.isThirdPartyEngine
+        ? ThirdPartyContextStats.compute(
+            story: activeStory,
+            availableLorebooks: state.lorebooks,
+            contextWindow: state.piContextWindow ?? activeModel.contextLimit,
           )
         : null;
 
@@ -293,6 +301,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           availableModels: models,
           activeModel: activeModel,
           contextAssembly: contextAssembly,
+          thirdPartyContextStats: thirdPartyContextStats,
           readingPrefs: state.readingPrefs,
           composerMode: state.composerMode,
           scenarios: List.unmodifiable([
@@ -466,6 +475,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onDeleteCustomScenario: controller.deleteCustomScenario,
         onUpsertBoardCard: (card) => controller.upsertBoardCard(card),
         onRemoveBoardCard: (id) => controller.removeBoardCard(id),
+        onReorderBoardCards: (ids) => controller.reorderBoardCards(ids),
         onToggleBoardCardCollapsed: controller.toggleBoardCardCollapsed,
         onToggleBoardCardPinned: controller.toggleBoardCardPinned,
         onToggleBoardListItemChecked: controller.toggleBoardListItemChecked,
@@ -484,6 +494,18 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
                 storyTitle: currentStory.title,
                 cardId: card.id,
                 cardTitle: card.title,
+              );
+          unawaited(ref.read(textAgentWindowControllerProvider).open());
+        },
+        onOpenBoardAgent: ({focusCard}) {
+          final currentStory = ref.read(textStudioControllerProvider).activeStory;
+          if (currentStory == null) return;
+          ref.read(textSceneForgeTargetProvider.notifier).state =
+              TextSceneForgeTarget(
+                storyId: currentStory.id,
+                storyTitle: currentStory.title,
+                cardId: focusCard?.id,
+                cardTitle: focusCard?.title,
               );
           unawaited(ref.read(textAgentWindowControllerProvider).open());
         },

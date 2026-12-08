@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  boardAgentTools,
   storyBoardToolDefinition,
   storyGmTools,
   sceneForgeTools,
@@ -8,10 +9,10 @@ import {
 import { stripHistoricalThinking } from '../lib/thinking-context.mjs';
 import { hostFixture, finishReply } from './fixture-host.mjs';
 
-test('storyGmTools exposes only story_board and lorebook_manage, with 2.0 schema', () => {
+test('storyGmTools exposes clean two-agent bridge (board_agent + lorebook_manage) while story_board keeps reorder schema', () => {
   const defs = storyGmTools(async () => ({ content: [] }));
   const names = defs.map(d => d.name);
-  assert.deepEqual(names, ['story_board', 'lorebook_manage']);
+  assert.deepEqual(names, ['board_agent', 'lorebook_manage']);
   const actions = storyBoardToolDefinition.parameters.properties.action.enum;
   assert.deepEqual(actions, [
     'list',
@@ -20,15 +21,28 @@ test('storyGmTools exposes only story_board and lorebook_manage, with 2.0 schema
     'patch_state',
     'build_scene',
     'edit_scene',
+    'reorder',
     'remove_card',
   ]);
   const kinds = storyBoardToolDefinition.parameters.properties.kind.enum;
   assert.deepEqual(kinds, ['text', 'tags', 'kv', 'list', 'meters', 'svg', 'scene']);
+  assert.ok(storyBoardToolDefinition.parameters.properties.card_ids);
+  assert.ok(storyBoardToolDefinition.parameters.properties.position);
+  assert.ok(storyBoardToolDefinition.parameters.properties.after_id);
 });
 
-test('sceneForgeTools exposes strictly forge_read_scene and forge_commit_scene', () => {
-  const defs = sceneForgeTools(async () => ({ content: [] }));
-  assert.deepEqual(defs.map(d => d.name), ['forge_read_scene', 'forge_commit_scene']);
+test('boardAgentTools (and sceneForgeTools alias) exposes strictly the 7 board & scene craft tools', () => {
+  const expected = [
+    'board_list',
+    'board_get_card',
+    'board_set_card',
+    'board_patch_state',
+    'board_commit_scene',
+    'board_reorder',
+    'board_remove_card',
+  ];
+  assert.deepEqual(boardAgentTools(async () => ({ content: [] })).map(d => d.name), expected);
+  assert.deepEqual(sceneForgeTools(async () => ({ content: [] })).map(d => d.name), expected);
 });
 
 test('stripHistoricalThinking strips only completed prior turns when false and preserves active turn & immutability', () => {
@@ -93,7 +107,8 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
     assert.equal(fixture.requests.length, 1);
 
     const declaredTools = (fixture.requests[0].tools ?? []).map(t => t.function?.name ?? t.name).sort();
-    assert.deepEqual(declaredTools, ['bash', 'edit', 'lorebook_manage', 'read', 'story_board', 'write']);
+    assert.deepEqual(declaredTools, ['bash', 'board_agent', 'edit', 'lorebook_manage', 'read', 'write']);
+    assert.equal(declaredTools.includes('story_board'), false);
     assert.equal(declaredTools.includes('codemode'), false);
     assert.equal(declaredTools.includes('agent_manage'), false);
     assert.equal(declaredTools.includes('studio_context'), false);
@@ -151,37 +166,49 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
   }
 });
 
-test('scene_forge profile isolates strictly to forge_read_scene and forge_commit_scene with zero shell/fs/codemode tools', async () => {
-  const fixture = await hostFixture({
-    config: {
-      agentProfile: 'scene_forge',
-      cacheWarming: 'off',
-    },
-    respond(res) {
-      finishReply(res, 'Scene committed cleanly.');
-    },
-  });
+test('board_agent (and legacy scene_forge alias) isolates strictly to 7 board tools with zero shell/fs/codemode tools', async () => {
+  const expectedTools = [
+    'board_commit_scene',
+    'board_get_card',
+    'board_list',
+    'board_patch_state',
+    'board_remove_card',
+    'board_reorder',
+    'board_set_card',
+  ];
+  for (const profile of ['board_agent', 'scene_forge']) {
+    const fixture = await hostFixture({
+      config: {
+        agentProfile: profile,
+        cacheWarming: 'off',
+      },
+      respond(res) {
+        finishReply(res, 'Board updated cleanly.');
+      },
+    });
 
-  try {
-    await fixture.request('prompt', { text: 'Build a compact radar scene.' });
-    assert.equal(fixture.requests.length, 1);
-    const declaredTools = (fixture.requests[0].tools ?? [])
-      .map(t => t.function?.name ?? t.name)
-      .sort();
-    assert.deepEqual(declaredTools, ['forge_commit_scene', 'forge_read_scene']);
-    for (const forbidden of [
-      'bash',
-      'read',
-      'write',
-      'edit',
-      'codemode',
-      'story_board',
-      'lorebook_manage',
-      'studio_context',
-    ]) {
-      assert.equal(declaredTools.includes(forbidden), false, `unexpected tool ${forbidden}`);
+    try {
+      await fixture.request('prompt', { text: 'Update status card and reorder top.' });
+      assert.equal(fixture.requests.length, 1);
+      const declaredTools = (fixture.requests[0].tools ?? [])
+        .map(t => t.function?.name ?? t.name)
+        .sort();
+      assert.deepEqual(declaredTools, expectedTools);
+      for (const forbidden of [
+        'bash',
+        'read',
+        'write',
+        'edit',
+        'codemode',
+        'story_board',
+        'board_agent',
+        'lorebook_manage',
+        'studio_context',
+      ]) {
+        assert.equal(declaredTools.includes(forbidden), false, `unexpected tool ${forbidden} in ${profile}`);
+      }
+    } finally {
+      await fixture.close();
     }
-  } finally {
-    await fixture.close();
   }
 });

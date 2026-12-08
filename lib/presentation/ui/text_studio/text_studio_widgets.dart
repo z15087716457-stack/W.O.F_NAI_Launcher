@@ -557,14 +557,14 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     setState(() => _editing = false);
   }
 
-  TextStyle _proseStyle(UiColors c, {FontWeight? weight}) {
+  TextStyle _proseStyle(UiColors c, {FontWeight? weight, bool forceSans = false}) {
     final base = UiText.sans(
-      widget.prefs.fontSize,
+      forceSans ? (widget.prefs.fontSize - 1.0).clamp(12.5, 16.0) : widget.prefs.fontSize,
       weight: weight ?? FontWeight.w400,
       color: c.ink,
-      height: 1.88,
+      height: forceSans ? 1.68 : 1.88,
     );
-    if (!widget.prefs.serifFont) return base;
+    if (forceSans || !widget.prefs.serifFont) return base;
     return base.copyWith(
       fontFamily: 'Georgia',
       fontFamilyFallback: const [
@@ -576,10 +576,15 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     );
   }
 
-  Widget _buildRichProse(UiColors c, String rawText) {
+  Widget _buildRichProse(
+    UiColors c,
+    String rawText, {
+    bool isOoc = false,
+  }) {
     final text = rawText.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final style = _proseStyle(
       c,
+      forceSans: isOoc,
       weight:
           widget.block.source == TextBlockSource.doAction ||
               widget.block.source == TextBlockSource.sayAction
@@ -587,11 +592,13 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           : FontWeight.w400,
     );
     final keywordMap = <String, TextLorebookEntry>{};
-    for (final entry in widget.activeLorebooks) {
-      if (!entry.enabled) continue;
-      for (final k in entry.keys) {
-        final trimmed = k.trim();
-        if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
+    if (!isOoc) {
+      for (final entry in widget.activeLorebooks) {
+        if (!entry.enabled) continue;
+        for (final k in entry.keys) {
+          final trimmed = k.trim();
+          if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
+        }
       }
     }
     if (keywordMap.isEmpty) {
@@ -695,10 +702,22 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final blk = widget.block;
     final isDo = blk.source == TextBlockSource.doAction;
     final isSay = blk.source == TextBlockSource.sayAction;
+    final isOocUser = blk.source == TextBlockSource.oocUser;
+    final isOocAi = blk.source == TextBlockSource.oocAi;
+    final isOoc = blk.source.isOoc;
 
     Color barColor = Colors.transparent;
     Color bgColor = Colors.transparent;
-    if (isDo) {
+    Color? borderColor;
+    if (isOocUser) {
+      barColor = c.evo.withValues(alpha: .78);
+      bgColor = c.evo.withValues(alpha: c.dark ? .10 : .065);
+      borderColor = c.evo.withValues(alpha: c.dark ? .30 : .26);
+    } else if (isOocAi) {
+      barColor = c.evo.withValues(alpha: .46);
+      bgColor = c.raised.withValues(alpha: c.dark ? .76 : .88);
+      borderColor = c.evo.withValues(alpha: c.dark ? .26 : .22);
+    } else if (isDo) {
       barColor = c.ink.withValues(alpha: c.dark ? .18 : .16);
       bgColor = c.ink.withValues(alpha: c.dark ? .042 : .036);
     } else if (isSay) {
@@ -719,6 +738,8 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           barColor = c.ink.withValues(alpha: .22);
         case TextBlockSource.doAction:
         case TextBlockSource.sayAction:
+        case TextBlockSource.oocUser:
+        case TextBlockSource.oocAi:
           break;
       }
     }
@@ -802,15 +823,17 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
             label: l.textStudio_rewindHere,
             onTap: widget.onRewindHere,
           ),
-        _TinyAction(
-          label: l.textStudio_attachLocalImage,
-          onTap: widget.onAttachImage,
-        ),
-        _TinyAction(
-          label: l.textStudio_sendToImage,
-          accent: true,
-          onTap: widget.onSendToImage,
-        ),
+        if (!isOoc) ...[
+          _TinyAction(
+            label: l.textStudio_attachLocalImage,
+            onTap: widget.onAttachImage,
+          ),
+          _TinyAction(
+            label: l.textStudio_sendToImage,
+            accent: true,
+            onTap: widget.onSendToImage,
+          ),
+        ],
       ],
     );
 
@@ -835,12 +858,13 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final effectiveToolSteps = widget.isStreamingThis
         ? widget.liveToolSteps
         : blk.activeToolSteps;
+    final isAiReply =
+        blk.source == TextBlockSource.ai || blk.source == TextBlockSource.oocAi;
     final showHarnessThinking =
         widget.showInlineThinking &&
-        blk.source == TextBlockSource.ai &&
+        isAiReply &&
         effectiveThinking.trim().isNotEmpty;
-    final showHarnessTools =
-        blk.source == TextBlockSource.ai && effectiveToolSteps.isNotEmpty;
+    final showHarnessTools = isAiReply && effectiveToolSteps.isNotEmpty;
 
     final proseCard = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -849,10 +873,11 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         onDoubleTap: _startEdit,
         child: Padding(
           padding: EdgeInsets.only(
-            top: (isDo || isSay) ? 10 : 4,
-            bottom: 4,
+            top: (isDo || isSay || isOocUser) ? 10 : 4,
+            bottom: isOocAi ? 8 : 4,
           ),
           child: ClipRRect(
+            key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
             borderRadius: radius,
             child: Stack(
               children: [
@@ -860,13 +885,67 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                   width: double.infinity,
                   padding: inlineRightActions
                       ? const EdgeInsets.fromLTRB(16, 9, 10, 9)
+                      : isOoc
+                      ? const EdgeInsets.fromLTRB(16, 10, 12, 6)
                       : const EdgeInsets.fromLTRB(16, 12, 12, 6),
-                  color: _hover && bgColor == Colors.transparent
-                      ? c.ink.withValues(alpha: c.dark ? .026 : .024)
-                      : bgColor,
+                  decoration: BoxDecoration(
+                    color: _hover && bgColor == Colors.transparent
+                        ? c.ink.withValues(alpha: c.dark ? .026 : .024)
+                        : bgColor,
+                    border: borderColor == null
+                        ? null
+                        : Border.all(color: borderColor),
+                    borderRadius: radius,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (isOoc) ...[
+                        Row(
+                          spacing: 6,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.evo.withValues(
+                                  alpha: isOocUser ? .18 : .12,
+                                ),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: c.evo.withValues(alpha: .32),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
+                                children: [
+                                  Icon(
+                                    isOocUser
+                                        ? Icons.forum_outlined
+                                        : Icons.tune_rounded,
+                                    size: 11.5,
+                                    color: c.evo,
+                                  ),
+                                  Text(
+                                    isOocUser
+                                        ? l.textStudio_oocUserBadge
+                                        : l.textStudio_oocAiBadge,
+                                    style: UiText.sans(
+                                      10.5,
+                                      weight: FontWeight.w600,
+                                      color: c.evo,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         crossAxisAlignment: inlineRightActions
                             ? CrossAxisAlignment.center
@@ -903,7 +982,11 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                               ),
                             ),
                           Expanded(
-                            child: _buildRichProse(c, blk.activeText),
+                            child: _buildRichProse(
+                              c,
+                              blk.activeText,
+                              isOoc: isOoc,
+                            ),
                           ),
                           if (inlineRightActions) ...[
                             const SizedBox(width: 8),
@@ -1287,7 +1370,23 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
       widget.actions.onStopGeneration();
       return;
     }
+    final story = widget.data.activeStory;
+    final isThirdParty = story?.isThirdPartyEngine == true;
+    final modes = story == null
+        ? const <TextComposerMode>[]
+        : TextComposerMode.forStoryMode(
+            story.mode,
+            isThirdParty: isThirdParty,
+          );
+    final activeMode = modes.contains(widget.data.composerMode)
+        ? widget.data.composerMode
+        : (modes.isNotEmpty ? modes.first : widget.data.composerMode);
     final text = _controller.text;
+    if (isThirdParty &&
+        activeMode == TextComposerMode.ooc &&
+        text.trim().isEmpty) {
+      return;
+    }
     _controller.clear();
     widget.actions.onSubmitGenerate(text);
   }
@@ -1308,6 +1407,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   String _placeholder(BuildContext context, TextComposerMode mode) {
     final l = context.l10n;
+    final isThirdParty = widget.data.activeStory?.isThirdPartyEngine == true;
+    if (isThirdParty && mode == TextComposerMode.ooc) {
+      return l.textStudio_placeholderOocChat;
+    }
     return switch (mode) {
       TextComposerMode.doAction => l.textStudio_placeholderDo,
       TextComposerMode.sayAction => l.textStudio_placeholderSay,
@@ -1319,7 +1422,11 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   String _actionButtonLabel(BuildContext context, TextComposerMode mode) {
     final l = context.l10n;
+    final isThirdParty = widget.data.activeStory?.isThirdPartyEngine == true;
     if (widget.data.generating) return l.textStudio_actionStop;
+    if (isThirdParty && mode == TextComposerMode.ooc) {
+      return l.textStudio_actionOocSend;
+    }
     return switch (mode) {
       TextComposerMode.doAction => l.textStudio_actionAct,
       TextComposerMode.sayAction => l.textStudio_actionSay,
@@ -1329,7 +1436,11 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   String? _actionShortcutHint(bool isAdv, TextComposerMode mode) {
     if (widget.data.generating) return null;
-    if (isAdv && mode != TextComposerMode.story) return '↵';
+    final isThirdParty = widget.data.activeStory?.isThirdPartyEngine == true;
+    if ((isAdv && mode != TextComposerMode.story) ||
+        (isThirdParty && mode == TextComposerMode.ooc)) {
+      return '↵';
+    }
     return 'Ctrl↵';
   }
 
@@ -1400,21 +1511,27 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     final story = widget.data.activeStory;
     if (story == null) return const SizedBox.shrink();
     final isAdv = story.mode == TextStoryMode.adventure;
-    final modes = TextComposerMode.forStoryMode(story.mode);
+    final modes = TextComposerMode.forStoryMode(
+      story.mode,
+      isThirdParty: story.isThirdPartyEngine,
+    );
     final activeMode = modes.contains(widget.data.composerMode)
         ? widget.data.composerMode
         : modes.first;
     final ctx = widget.data.contextAssembly;
-    final totalTok =
-        (story.isThirdPartyEngine && widget.data.piContextTokens != null)
-        ? widget.data.piContextTokens!
+    final tpStats = widget.data.thirdPartyContextStats;
+    final totalTok = story.isThirdPartyEngine
+        ? (widget.data.piContextTokens ?? tpStats?.estimatedTotalTokens ?? 0)
         : (ctx?.totalTokens ?? 0);
-    final budgetTok =
-        (story.isThirdPartyEngine && widget.data.piContextWindow != null)
-        ? widget.data.piContextWindow!
+    final budgetTok = story.isThirdPartyEngine
+        ? (widget.data.piContextWindow ??
+              tpStats?.contextWindow ??
+              widget.data.activeModel.contextLimit)
         : (ctx?.contextBudget ?? 28672);
     final useInlineThinking =
         story.isThirdPartyEngine && story.params.keepThinkingHistory;
+    final isThirdPartyOoc =
+        story.isThirdPartyEngine && activeMode == TextComposerMode.ooc;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
@@ -1452,7 +1569,8 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                 ),
               if (isAdv &&
                   widget.data.readingPrefs.showSuggestions &&
-                  !widget.data.generating)
+                  !widget.data.generating &&
+                  !isThirdPartyOoc)
                 _buildQuickSuggestions(story, activeMode),
               ListenableBuilder(
                 listenable: _focusNode,
@@ -1460,6 +1578,8 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                   Color cardBorder = _focusNode.hasFocus ? c.strong : c.border;
                   if (activeMode == TextComposerMode.sayAction) {
                     cardBorder = c.warn.withValues(alpha: .42);
+                  } else if (isThirdPartyOoc) {
+                    cardBorder = c.evo.withValues(alpha: .72);
                   } else if (activeMode == TextComposerMode.ooc ||
                       activeMode == TextComposerMode.instruct) {
                     cardBorder = c.accent;
@@ -1514,8 +1634,8 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                             HardwareKeyboard.instance.isMetaPressed;
                         final shift = HardwareKeyboard.instance.isShiftPressed;
                         if (ctrl ||
-                            (isAdv &&
-                                activeMode != TextComposerMode.story &&
+                            (((isAdv && activeMode != TextComposerMode.story) ||
+                                    isThirdPartyOoc) &&
                                 !shift)) {
                           _submit();
                           return KeyEventResult.handled;
@@ -1595,6 +1715,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                   const SizedBox(width: 4),
                                   _ContextBudgetButton(
                                     assembly: ctx,
+                                    thirdPartyStats: tpStats,
                                     totalTok: totalTok,
                                     budgetTok: budgetTok,
                                     onTap: widget.onOpenContextModal,
@@ -1625,7 +1746,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                             key: const Key('text-studio-generate-btn'),
                             icon: widget.data.generating
                                 ? Icons.stop_rounded
-                                : Icons.play_arrow_outlined,
+                                : (isThirdPartyOoc
+                                      ? Icons.send_rounded
+                                      : Icons.play_arrow_outlined),
                             label: _actionButtonLabel(context, activeMode),
                             shortcutHint: _actionShortcutHint(
                               isAdv,
@@ -1969,12 +2092,14 @@ class _SuggestionChipState extends State<_SuggestionChip> {
 class _ContextBudgetButton extends StatefulWidget {
   const _ContextBudgetButton({
     required this.assembly,
+    this.thirdPartyStats,
     required this.totalTok,
     required this.budgetTok,
     required this.onTap,
   });
 
   final TextContextAssembly? assembly;
+  final ThirdPartyContextStats? thirdPartyStats;
   final int totalTok;
   final int budgetTok;
   final VoidCallback onTap;
@@ -1990,10 +2115,11 @@ class _ContextBudgetButtonState extends State<_ContextBudgetButton> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final a = widget.assembly;
+    final tp = widget.thirdPartyStats;
     final budget = widget.budgetTok <= 0 ? 28672 : widget.budgetTok;
-    final mem = a?.memoryTokens ?? 0;
-    final lore = a?.lorebookTokens ?? 0;
-    final story = a?.storyTokens ?? 0;
+    final mem = tp != null ? tp.staticTokens : (a?.memoryTokens ?? 0);
+    final lore = tp != null ? tp.dynamicTokens : (a?.lorebookTokens ?? 0);
+    final story = tp != null ? tp.storyTokens : (a?.storyTokens ?? 0);
     final total = (mem + lore + story).clamp(1, budget);
     final fillRatio = (widget.totalTok / budget).clamp(0.18, 1.0);
     final memW = mem > 0 ? ((mem / total) * fillRatio).clamp(0.08, 0.35) : 0.0;
@@ -2336,9 +2462,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final storyLorebooks = widget.data.lorebooks
         .where((e) => e.appliesToStory(story))
         .toList();
-    final triggeredList =
-        widget.data.contextAssembly?.triggeredLorebooks ??
-        const <TextLorebookEntry>[];
+    final triggeredList = story.isThirdPartyEngine
+        ? (widget.data.thirdPartyContextStats?.triggeredLorebooks ??
+              const <TextLorebookEntry>[])
+        : (widget.data.contextAssembly?.triggeredLorebooks ??
+              const <TextLorebookEntry>[]);
     final triggeredIds = {for (final e in triggeredList) e.id};
 
     return Container(
@@ -2540,6 +2668,41 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ),
             ),
             const Spacer(),
+            if (widget.actions.onOpenBoardAgent != null) ...[
+              Tooltip(
+                message: l.textStudio_boardAgentTooltip,
+                child: InkWell(
+                  key: const Key('text-studio-board-forge-btn'),
+                  onTap: () => widget.actions.onOpenBoardAgent!(),
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    decoration: BoxDecoration(
+                      color: c.evo.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: c.evo.withValues(alpha: .32)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        SceneForgeIcon(size: 12.5, color: c.evo),
+                        Text(
+                          l.textStudio_sceneForgeBtn,
+                          style: UiText.sans(
+                            11,
+                            weight: FontWeight.w600,
+                            color: c.evo,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
             _OutlinedMiniButton(
               key: const Key('text-studio-board-add-card'),
               icon: Icons.add,
@@ -2559,15 +2722,26 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             hiddenForModal: widget.hiddenForModal,
             viewportBuilder: widget.sceneViewportBuilder,
             onSelectScene: (id) => widget.onSelectScene?.call(id),
+            onReorderScenes:
+                sceneCards.length > 1 &&
+                    widget.actions.onReorderBoardCards != null
+                ? (orderedSceneIds) => widget.actions.onReorderBoardCards!([
+                    ...orderedSceneIds,
+                    ...regularCards.map((r) => r.id),
+                  ])
+                : null,
             onTogglePopout: (open) => widget.onToggleScenePopout?.call(open),
             onTogglePause: () => widget.onToggleScenePaused?.call(),
             onToggleCollapse: () =>
                 widget.actions.onToggleBoardCardCollapsed?.call(activeScene.id),
             onTogglePin: () =>
                 widget.actions.onToggleBoardCardPinned?.call(activeScene.id),
-            onOpenForge: widget.actions.onOpenSceneForge == null
-                ? null
-                : () => widget.actions.onOpenSceneForge!.call(activeScene),
+            onOpenForge: widget.actions.onOpenBoardAgent != null
+                ? () => widget.actions.onOpenBoardAgent!(focusCard: activeScene)
+                : (widget.actions.onOpenSceneForge == null
+                      ? null
+                      : () =>
+                            widget.actions.onOpenSceneForge!.call(activeScene)),
             onRollback:
                 activeScene.canRollbackScene &&
                     widget.actions.onRollbackBoardScene != null
@@ -2612,26 +2786,69 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ],
             ),
           )
-        else
-          for (final card in regularCards)
-            _StoryBoardCardTile(
-              key: Key('text-studio-board-card-${card.id}'),
-              card: card,
-              onToggleCollapse: () =>
-                  widget.actions.onToggleBoardCardCollapsed?.call(card.id),
-              onTogglePin: () =>
-                  widget.actions.onToggleBoardCardPinned?.call(card.id),
-              onEdit: () => _openBoardCardDialog(editing: card),
-              onDelete: () => widget.actions.onRemoveBoardCard?.call(card.id),
-              onToggleListItem: (idx) => widget
-                  .actions
-                  .onToggleBoardListItemChecked
-                  ?.call(card.id, idx),
-              onZoomSvg: card.kind == TextStoryBoardCardKind.svg
-                  ? () => _openSvgZoomDialog(card)
-                  : null,
+        else if (regularCards.isNotEmpty)
+          ReorderableListView.builder(
+            key: const Key('text-studio-board-reorder-list'),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            proxyDecorator: (child, index, animation) => Material(
+              color: Colors.transparent,
+              elevation: 6,
+              shadowColor: Colors.black.withValues(alpha: c.dark ? .45 : .14),
+              borderRadius: BorderRadius.circular(8),
+              child: child,
             ),
-        // 折叠式长期记忆 & 作者注抽屉（默认收起，保持空白面板的零冗余感）
+            itemCount: regularCards.length,
+            onReorderItem: (oldIndex, newIndex) {
+              if (oldIndex == newIndex) return;
+              final reordered = [...regularCards];
+              final moved = reordered.removeAt(oldIndex);
+              reordered.insert(newIndex, moved);
+              widget.actions.onReorderBoardCards?.call([
+                ...sceneCards.map((s) => s.id),
+                ...reordered.map((r) => r.id),
+              ]);
+            },
+            itemBuilder: (context, index) {
+              final card = regularCards[index];
+              final canDrag =
+                  regularCards.length > 1 &&
+                  widget.actions.onReorderBoardCards != null;
+              return Padding(
+                key: ValueKey('board-card-item-${card.id}'),
+                padding: EdgeInsets.only(
+                  bottom: index == regularCards.length - 1 ? 0 : 10,
+                ),
+                child: _StoryBoardCardTile(
+                  key: Key('text-studio-board-card-${card.id}'),
+                  card: card,
+                  dragIndex: canDrag ? index : null,
+                  onToggleCollapse: () =>
+                      widget.actions.onToggleBoardCardCollapsed?.call(card.id),
+                  onTogglePin: () =>
+                      widget.actions.onToggleBoardCardPinned?.call(card.id),
+                  onEdit: () => _openBoardCardDialog(editing: card),
+                  onDelete: () =>
+                      widget.actions.onRemoveBoardCard?.call(card.id),
+                  onToggleListItem: (idx) => widget
+                      .actions
+                      .onToggleBoardListItemChecked
+                      ?.call(card.id, idx),
+                  onZoomSvg: card.kind == TextStoryBoardCardKind.svg
+                      ? () => _openSvgZoomDialog(card)
+                      : null,
+                  onOpenForge:
+                      card.kind == TextStoryBoardCardKind.svg &&
+                          widget.actions.onOpenBoardAgent != null
+                      ? () =>
+                            widget.actions.onOpenBoardAgent!(focusCard: card)
+                      : null,
+                ),
+              );
+            },
+          ),
+        // 折叠式故事背景与常驻导演提示抽屉（去 NAI 术语，默认收起）
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -2661,7 +2878,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          '${l.textStudio_tabMemory} / ${l.textStudio_authorsNoteTitle}',
+                          l.textStudio_thirdPartyNotesTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: UiText.sans(
@@ -2678,7 +2895,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               if (notesOpen) ...[
                 const SizedBox(height: 10),
                 Text(
-                  l.textStudio_memoryTitle,
+                  l.textStudio_boardNotesBackground,
                   style: UiText.sans(11, color: c.faint),
                 ),
                 const SizedBox(height: 4),
@@ -2690,7 +2907,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l.textStudio_authorsNoteTitle,
+                  l.textStudio_boardNotesDirector,
                   style: UiText.sans(11, color: c.faint),
                 ),
                 const SizedBox(height: 4),
@@ -5316,6 +5533,7 @@ class _StorySceneDockedStage extends StatelessWidget {
     required this.hiddenForModal,
     required this.viewportBuilder,
     required this.onSelectScene,
+    this.onReorderScenes,
     required this.onTogglePopout,
     required this.onTogglePause,
     required this.onToggleCollapse,
@@ -5336,6 +5554,7 @@ class _StorySceneDockedStage extends StatelessWidget {
   final bool hiddenForModal;
   final TextSceneViewportBuilder? viewportBuilder;
   final ValueChanged<String> onSelectScene;
+  final ValueChanged<List<String>>? onReorderScenes;
   final ValueChanged<bool> onTogglePopout;
   final VoidCallback onTogglePause;
   final VoidCallback onToggleCollapse;
@@ -5377,38 +5596,100 @@ class _StorySceneDockedStage extends StatelessWidget {
                       spacing: 4,
                       children: [
                         for (final sc in scenes)
-                          MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
-                              onTap: () => onSelectScene(sc.id),
-                              child: Container(
-                                key: Key('text-studio-scene-tab-${sc.id}'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: sc.id == activeScene.id
-                                      ? c.accent.withValues(alpha: .16)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  sc.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(
-                                    11,
-                                    weight: sc.id == activeScene.id
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: sc.id == activeScene.id
-                                        ? c.accent
-                                        : c.muted,
+                          Builder(
+                            builder: (_) {
+                              final tabChip = MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: () => onSelectScene(sc.id),
+                                  child: Container(
+                                    key: Key('text-studio-scene-tab-${sc.id}'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: sc.id == activeScene.id
+                                          ? c.accent.withValues(alpha: .16)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      sc.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(
+                                        11,
+                                        weight: sc.id == activeScene.id
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: sc.id == activeScene.id
+                                            ? c.accent
+                                            : c.muted,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
+                              );
+                              if (onReorderScenes == null) return tabChip;
+                              return DragTarget<String>(
+                                onWillAcceptWithDetails: (details) =>
+                                    details.data != sc.id,
+                                onAcceptWithDetails: (details) {
+                                  final ids = scenes.map((s) => s.id).toList();
+                                  final from = ids.indexOf(details.data);
+                                  final to = ids.indexOf(sc.id);
+                                  if (from < 0 || to < 0 || from == to) return;
+                                  final moved = ids.removeAt(from);
+                                  ids.insert(to, moved);
+                                  onReorderScenes!(ids);
+                                },
+                                builder: (context, candidate, _) =>
+                                    Draggable<String>(
+                                      data: sc.id,
+                                      feedback: Material(
+                                        color: Colors.transparent,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: c.raised,
+                                            borderRadius: BorderRadius.circular(
+                                              5,
+                                            ),
+                                            border: Border.all(color: c.accent),
+                                          ),
+                                          child: Text(
+                                            sc.title,
+                                            style: UiText.sans(
+                                              11,
+                                              weight: FontWeight.w600,
+                                              color: c.ink,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      childWhenDragging: Opacity(
+                                        opacity: 0.4,
+                                        child: tabChip,
+                                      ),
+                                      child: Container(
+                                        decoration: candidate.isNotEmpty
+                                            ? BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                                border: Border.all(
+                                                  color: c.accent,
+                                                ),
+                                              )
+                                            : null,
+                                        child: tabChip,
+                                      ),
+                                    ),
+                              );
+                            },
                           ),
                       ],
                     ),
@@ -5646,21 +5927,25 @@ class _StoryBoardCardTile extends StatelessWidget {
   const _StoryBoardCardTile({
     super.key,
     required this.card,
+    this.dragIndex,
     required this.onToggleCollapse,
     required this.onTogglePin,
     required this.onEdit,
     required this.onDelete,
     required this.onToggleListItem,
     this.onZoomSvg,
+    this.onOpenForge,
   });
 
   final TextStoryBoardCard card;
+  final int? dragIndex;
   final VoidCallback onToggleCollapse;
   final VoidCallback onTogglePin;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<int> onToggleListItem;
   final VoidCallback? onZoomSvg;
+  final VoidCallback? onOpenForge;
 
   @override
   Widget build(BuildContext context) {
@@ -5681,6 +5966,25 @@ class _StoryBoardCardTile extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (dragIndex != null)
+                Tooltip(
+                  message: l.textStudio_dragReorderTooltip,
+                  child: ReorderableDragStartListener(
+                    index: dragIndex!,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Padding(
+                        key: Key('text-studio-board-drag-${card.id}'),
+                        padding: const EdgeInsets.only(right: 3),
+                        child: Icon(
+                          Icons.drag_indicator_rounded,
+                          size: 13.5,
+                          color: c.faint,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
@@ -5714,6 +6018,19 @@ class _StoryBoardCardTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onOpenForge != null)
+                Tooltip(
+                  message: l.textStudio_sceneForgeTooltip,
+                  child: InkWell(
+                    key: Key('text-studio-board-forge-${card.id}'),
+                    onTap: onOpenForge,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: SceneForgeIcon(size: 13, color: c.evo),
+                    ),
+                  ),
+                ),
               Tooltip(
                 message: l.textStudio_boardPinContext,
                 child: InkWell(
@@ -6000,7 +6317,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
   String? _expandedId;
 
   IconData _toolIcon(String name) => switch (name) {
-    'story_board' => Icons.dashboard_customize_outlined,
+    'board_agent' || 'story_board' => Icons.dashboard_customize_outlined,
     'lorebook_manage' => Icons.menu_book_outlined,
     'bash' => Icons.terminal_rounded,
     'read' || 'write' || 'edit' => Icons.description_outlined,

@@ -14,7 +14,7 @@ import '../nai_agent/nai_agent_workspace_provider.dart';
 import '../nai_agent/nai_text_agent_provider.dart';
 import 'text_studio_provider.dart';
 
-/// 委托给组件工匠子代理（Scene Forge Subagent）的同步请求参数。
+/// 委托给组件工匠子代理（Scene Forge / Board Subagent）的单卡锻造请求（供右侧常规文本 Agent 复用）。
 class SceneForgeRequest {
   const SceneForgeRequest({
     required this.storyId,
@@ -35,10 +35,13 @@ class SceneForgeRequest {
   final bool pinned;
 }
 
-/// 专属组件工匠子代理服务：
-/// - 负责主线 `story_gm` / 文本 Agent 调 `story_board(build_scene / edit_scene)` 时的同步隔离锻造；
-/// - 复用同一套 `forge_read_scene` / `forge_commit_scene` 工具与提示词契约供右侧文本 Agent 侧栏「工匠模式」一对一精修；
-/// - 为每张 `scene` 卡片在故事 `sessions/` 目录持久化独立隔离的 `.jsonl` 会话，彻底隔离于主线叙事历史与常规 Agent 历史。
+/// 故事专属「面板与组件子代理（Board & Scene Craft Subagent）」服务：
+/// - 每部第三方故事持久化 1 个独立隔离的 Pi `board_agent` 会话（`<story>/sessions/board_agent*.jsonl`，开启自动压缩），
+///   彻底独立于主线叙事历史与常规文本 Agent 历史；
+/// - 主代理（`story_gm`）只通过极简 `board_agent(message)` 沟通，本服务全权执行卡片增删改、排序、SVG 消毒与离线沙盒微场景锻造，
+///   仅向主代理返回精炼回执（零原始 HTML/SVG/繁琐字段污染主线）；
+/// - 右侧文本 Agent 侧栏点手绘定制「工匠」图标时，直接挂载**同一个故事专属会话**进行 1 对 1 人工精修，
+///   用户调完的画风、组件与顺序天然保留到后续主代理沟通中。
 class TextSceneForgeService {
   TextSceneForgeService({
     required TextStudioStorageService storage,
@@ -47,8 +50,18 @@ class TextSceneForgeService {
     required NaiAgentSessionStarter sessionStarter,
     required TextStory? Function(String storyId) readStory,
     required TextModelOption Function(TextStory story) resolveForgeModel,
-    required void Function(String storyId, TextStoryBoardCard card)
+    required void Function(
+      String storyId,
+      TextStoryBoardCard card, {
+      String? position,
+      String? afterId,
+    })
     upsertBoardCard,
+    required bool Function(String storyId, String cardId) removeBoardCard,
+    required void Function(String storyId, List<String> orderedIds)
+    reorderBoardCards,
+    required void Function(String storyId, String sessionFile)
+    setBoardAgentSessionFile,
     bool Function()? isAlive,
   }) : _storage = storage,
        _textAgentStore = textAgentStore,
@@ -57,6 +70,9 @@ class TextSceneForgeService {
        _readStory = readStory,
        _resolveForgeModel = resolveForgeModel,
        _upsertBoardCard = upsertBoardCard,
+       _removeBoardCard = removeBoardCard,
+       _reorderBoardCards = reorderBoardCards,
+       _setBoardAgentSessionFile = setBoardAgentSessionFile,
        _isAlive = isAlive ?? _alwaysAlive;
 
   static bool _alwaysAlive() => true;
@@ -67,51 +83,514 @@ class TextSceneForgeService {
   final NaiAgentSessionStarter _sessionStarter;
   final TextStory? Function(String storyId) _readStory;
   final TextModelOption Function(TextStory story) _resolveForgeModel;
-  final void Function(String storyId, TextStoryBoardCard card) _upsertBoardCard;
+  final void Function(
+    String storyId,
+    TextStoryBoardCard card, {
+    String? position,
+    String? afterId,
+  })
+  _upsertBoardCard;
+  final bool Function(String storyId, String cardId) _removeBoardCard;
+  final void Function(String storyId, List<String> orderedIds)
+  _reorderBoardCards;
+  final void Function(String storyId, String sessionFile)
+  _setBoardAgentSessionFile;
   final bool Function() _isAlive;
 
-  /// 构建组件工匠子代理的系统提示词（详细约定 `window.storyHost`、Geist 主题变量与离线 CSP 规范）。
-  static String buildSystemPrompt({
+  /// 构建故事专属组件子代理（`board_agent`）的系统提示词。
+  static String buildBoardAgentSystemPrompt({
     required TextStory story,
-    required String cardId,
-    required String cardTitle,
+    String? focusedCardId,
+    String? focusedCardTitle,
   }) {
     final memorySnippet = story.memory.trim().length > 800
         ? '${story.memory.trim().substring(0, 800)}…'
         : story.memory.trim();
     return '''
-You are the dedicated Scene Forge UI Craft Subagent for W.O.F NAI Studio's Dynamic Story Board.
-Your sole job is crafting and refining a single self-contained, offline interactive micro-scene HTML/CSS/SVG/Canvas/JS card (`id="$cardId"`, title "$cardTitle") for the story "${story.title}".
+You are the dedicated Board & Scene Craft Subagent for the story "${story.title}" in W.O.F NAI Studio.
+You own the entire Dynamic Story Board on the right side of the workspace—keeping it clean, cohesive, well-ordered, and visually crafted—while the main Story GM focuses purely on narrative prose.
 
 Story Context:
 - Mode: ${story.mode == TextStoryMode.adventure ? 'Interactive Text Adventure' : 'Fiction Story'}
-${memorySnippet.isNotEmpty ? '- Memory Summary:\n$memorySnippet\n' : ''}
-Strict Sandbox & Visual Engineering Rules:
-1. Completely offline CSP sandbox: NO external CDNs, NO `<script src=...>`, NO external `<link>`, NO `fetch()`, NO `XMLHttpRequest`, NO `WebSocket`, NO `<iframe>`, NO `localStorage`/`sessionStorage`, NO `window.open()`.
-2. Responsive dual-layout: the scene runs seamlessly in BOTH a compact 310×215 docked side panel AND a spacious 760×440 floating window. Always fill `100%` width/height (`overflow: hidden`) and resize `<canvas>` cleanly via `ResizeObserver` / `window.resize` with `devicePixelRatio`.
-3. Native Geist Studio styling: automatically adapt to both dark & light themes using injected CSS variables:
-   `--bg`, `--panel`, `--raised`, `--control`, `--hover`, `--border`, `--strong`, `--ink`, `--muted`, `--faint`, `--accent`, `--ok`, `--warn`, `--err`, `--evo`, `--dark` (1 or 0).
-   Listen to `storyHost.onTheme(({ dark, vars }) => ...)` when drawing on `<canvas>`.
-4. Complete `window.storyHost` SDK (pre-injected):
-   - `storyHost.getState()` / `storyHost.onState(state => ...)`: read & react smoothly to ~20-token live `patch_state` updates from the main story GM without page reload!
-   - `storyHost.setState(patch)`: persist pure local UI interactions (switching floors, tabs, zoom, toggles) immediately at zero token cost.
-   - `storyHost.sendAction(text, mode?)`: when the player clicks a diegetic action button (e.g. travel to a location on a map, submit a keypad code), directly fire the story turn (`mode`: `'do'` or `'say'`). Respect `storyHost.isGenerating` & `storyHost.onGenerating(flag => ...)` to disable buttons while generating.
-   - `storyHost.fillInput(text, mode?)`: optional helper to pre-fill the composer without sending.
-   - `storyHost.isPaused` / `storyHost.onPause(flag => ...)`: freeze `requestAnimationFrame` work when paused or hidden.
-5. Workflow:
-   - When refining an existing card, call `forge_read_scene` first if you need to inspect its latest HTML/state.
-   - Call `forge_commit_scene` to validate and publish your complete scene with:
-     - `summary`: concise 1-sentence description for the main story GM (~30 tokens)
-     - `html`: self-contained HTML/CSS/SVG/Canvas/JS fragment or document (<= 96KB)
-     - `state`: clean JSON initial/current state object
-     - `state_schema`: concise map of every patchable state field -> allowed type/values (e.g. `{"location": "ticket_booth|carousel|ferris_wheel", "floor": "1|2", "time": "HH:MM"}`)
-     - `actions_emitted`: short examples of player actions emitted via `storyHost.sendAction(...)`
-   - If `forge_commit_scene` returns validation errors, immediately fix them and call `forge_commit_scene` again.
-   - After committing successfully, reply with a concise 1–2 sentence confirmation in the user's language.
+${memorySnippet.isNotEmpty ? '- Background Notes:\n$memorySnippet\n' : ''}${focusedCardId != null ? '- Current UI Focus Card: id="$focusedCardId"${focusedCardTitle != null ? ' ("$focusedCardTitle")' : ''}\n' : ''}
+Board Craft & Organization Rules:
+1. Zero fixed templates: build only cards that genuinely elevate this story. Always give cards clear, readable titles in the story's language (never raw snake_case IDs as titles!).
+2. Choose the right primitive:
+   - `kv` / `meters` / `list` / `tags` / `text`: crisp native cards via `board_set_card` for statuses, vitals/countdowns, clues, inventory, objectives, or notes.
+   - `svg`: compact, bespoke inline vector props/emblems/sketches via `board_set_card` (always include a concise `summary`; use `var(--bg)`, `var(--panel)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--ok)`, `var(--warn)`, `var(--err)`, `var(--border)` so it adapts automatically to both dark and light themes).
+   - `scene`: rich offline interactive HTML/CSS/SVG/Canvas/JS micro-scenes (maps, radar, ambient pixel scenes, locks, custom interactive game UIs) via `board_commit_scene`. Drive existing scenes on later turns using fast `board_patch_state` unless visual redesign is requested!
+3. Clean visual ordering:
+   - Keep high-priority glanceable cards (vitals/meters, core status) near the top, active clues/inventory in the middle, and secondary reference items below.
+   - Respect existing user-arranged card order: update existing cards in place without jumping positions; use `position` (`"top"`/`"bottom"`), `after_id`, or `board_reorder` only when placing new cards thoughtfully or tidying a cluttered board.
+4. Strict Offline CSP Sandbox for `board_commit_scene`:
+   - NO external CDNs, NO `<script src=...>`, NO external `<link>`, NO `fetch()`, NO `XMLHttpRequest`, NO `WebSocket`, NO `<iframe>`, NO `localStorage`/`sessionStorage`, NO `window.open()`.
+   - Dual responsive layout: fills `100%` width/height (`overflow: hidden`) smoothly in BOTH a compact 310×215 docked side stage AND a spacious 740×460 floating window (resize `<canvas>` via `ResizeObserver` + `devicePixelRatio`).
+   - Native Geist theme CSS variables: `--bg`, `--panel`, `--raised`, `--control`, `--hover`, `--border`, `--strong`, `--ink`, `--muted`, `--faint`, `--accent`, `--ok`, `--warn`, `--err`, `--evo`, `--dark`.
+   - Pre-injected `window.storyHost` SDK:
+     - `storyHost.getState()` / `storyHost.onState(state => ...)`: react smoothly to `board_patch_state` without reloading.
+     - `storyHost.setState(patch)`: persist local UI toggles/floors/tabs at zero cost.
+     - `storyHost.sendAction(text, mode?)`: trigger a live story turn (`'do'` or `'say'`). Respect `storyHost.isGenerating` & `storyHost.onGenerating(flag => ...)`.
+     - `storyHost.fillInput(text, mode?)`, `storyHost.onTheme(({ dark, vars }) => ...)`, `storyHost.isPaused` / `storyHost.onPause(flag => ...)`.
+   - If `board_commit_scene` returns validation errors, immediately fix them and re-commit.
+5. Concise reporting:
+   - When talking to the main Story GM, call `board_list` first if unsure what cards exist, perform the needed updates cleanly, and reply in 1–3 concise sentences summarizing what changed and any `scene` actions/state keys the GM should know about.
+   - When talking directly with the user in 1-on-1 Craft Mode, collaborate naturally in the user's language and preserve any custom artistic styling they ask for on future turns.
 ''';
   }
 
-  /// 执行 `forge_read_scene` / `forge_commit_scene` 工具（同步子代理与侧栏一对一工匠模式共用）。
+  /// 兼容旧接口名称。
+  static String buildSystemPrompt({
+    required TextStory story,
+    required String cardId,
+    required String cardTitle,
+  }) => buildBoardAgentSystemPrompt(
+    story: story,
+    focusedCardId: cardId,
+    focusedCardTitle: cardTitle,
+  );
+
+  static Map<String, dynamic> _serializeCardCompact(
+    TextStoryBoardCard card, {
+    bool includeSource = false,
+  }) => {
+    'id': card.id,
+    'title': card.title,
+    'kind': card.kind.name,
+    if (card.kind == TextStoryBoardCardKind.text) 'content': card.text,
+    if (card.kind == TextStoryBoardCardKind.tags) 'tags': card.items,
+    if (card.kind == TextStoryBoardCardKind.kv)
+      'entries': [
+        for (final e in card.entries.entries) {'key': e.key, 'value': e.value},
+      ],
+    if (card.kind == TextStoryBoardCardKind.list)
+      'items': [
+        for (var i = 0; i < card.items.length; i++)
+          {
+            'text': card.items[i],
+            'done': i < card.checked.length && card.checked[i],
+          },
+      ],
+    if (card.kind == TextStoryBoardCardKind.meters)
+      'meters': [for (final m in card.meters) m.toJson()],
+    if (card.kind == TextStoryBoardCardKind.svg) ...{
+      'summary': card.summary,
+      if (includeSource) 'svg': card.svg,
+    },
+    if (card.kind == TextStoryBoardCardKind.scene) ...{
+      'summary': card.summary,
+      'state': card.sceneState,
+      if (card.stateSchema.isNotEmpty) 'state_schema': card.stateSchema,
+      if (card.actionsEmitted.isNotEmpty) 'actions_emitted': card.actionsEmitted,
+      'rollback_available': card.canRollbackScene,
+      if (includeSource) 'html': card.html,
+    },
+    'pinned': card.pinToContext,
+  };
+
+  /// 执行 `board_agent` 的全部 7 项直连工具（同步委托与右侧侧栏一对一工匠模式完全共用）。
+  static Map<String, dynamic> executeBoardAgentTool({
+    required String toolName,
+    required Map<String, dynamic> params,
+    required String storyId,
+    required TextStory? Function(String storyId) readStory,
+    required void Function(
+      String storyId,
+      TextStoryBoardCard card, {
+      String? position,
+      String? afterId,
+    })
+    upsertBoardCard,
+    required bool Function(String storyId, String cardId) removeBoardCard,
+    required void Function(String storyId, List<String> orderedIds)
+    reorderBoardCards,
+    String? boardSessionFile,
+    void Function(TextStoryBoardCard committed)? onSceneCommitted,
+  }) {
+    final story = readStory(storyId);
+    if (story == null) {
+      throw const NaiAgentToolError(
+        'story_not_found',
+        'Target story no longer exists.',
+      );
+    }
+
+    switch (toolName) {
+      case 'board_list':
+        final proseBlocks = story.blocks
+            .where((b) => !b.source.isOoc && b.activeText.trim().isNotEmpty)
+            .toList();
+        final recent = proseBlocks.length > 4
+            ? proseBlocks.sublist(proseBlocks.length - 4)
+            : proseBlocks;
+        return naiAgentTextResult({
+          'ok': true,
+          'story_id': story.id,
+          'story_title': story.title,
+          'count': story.boardCards.length,
+          'cards': [
+            for (var i = 0; i < story.boardCards.length; i++)
+              {
+                'index': i,
+                ..._serializeCardCompact(story.boardCards[i]),
+              },
+          ],
+          'recent_story_excerpt': recent
+              .map((b) => b.activeText.trim())
+              .join('\n\n'),
+        });
+
+      case 'board_get_card':
+        final id = (params['id'] as String? ?? '').trim();
+        if (id.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_get_card requires id.',
+          );
+        }
+        final found = story.boardCards.where((c) => c.id == id).firstOrNull;
+        if (found == null) {
+          throw NaiAgentToolError('not_found', 'Board card "$id" not found.');
+        }
+        return naiAgentTextResult({
+          'ok': true,
+          'card': _serializeCardCompact(found, includeSource: true),
+        });
+
+      case 'board_set_card':
+        final id = (params['id'] as String? ?? '').trim();
+        final title = (params['title'] as String? ?? '').trim();
+        if (id.isEmpty || title.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_set_card requires non-empty id and title.',
+          );
+        }
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        final kind = TextStoryBoardCardKind.fromName(
+          (params['kind'] as String? ?? '').trim(),
+        );
+        if (kind == TextStoryBoardCardKind.scene) {
+          throw const NaiAgentToolError(
+            'use_commit_scene',
+            'Use board_commit_scene to create or update interactive scene cards.',
+          );
+        }
+
+        var text = existing?.text ?? '';
+        var items = existing?.items ?? const <String>[];
+        var entries = existing?.entries ?? const <String, String>{};
+        var checked = existing?.checked ?? const <bool>[];
+        var meters = existing?.meters ?? const <TextStoryBoardMeter>[];
+        var svg = existing?.svg ?? '';
+        var summary = existing?.summary ?? '';
+
+        switch (kind) {
+          case TextStoryBoardCardKind.text:
+            final nextText = (params['content'] ?? params['text'])?.toString();
+            if (nextText != null) text = nextText.trim();
+            items = const [];
+            entries = const {};
+            checked = const [];
+            meters = const [];
+            svg = '';
+          case TextStoryBoardCardKind.tags:
+            final rawTags = params['tags'];
+            if (rawTags is List) {
+              items = rawTags
+                  .map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+            }
+            text = '';
+            entries = const {};
+            checked = const [];
+            meters = const [];
+            svg = '';
+          case TextStoryBoardCardKind.kv:
+            final rawEntries = params['entries'];
+            if (rawEntries is List) {
+              final nextMap = <String, String>{};
+              for (final row in rawEntries) {
+                if (row is Map) {
+                  final k = (row['key'] ?? '').toString().trim();
+                  final v = (row['value'] ?? '').toString().trim();
+                  if (k.isNotEmpty) nextMap[k] = v;
+                }
+              }
+              entries = nextMap;
+            }
+            text = '';
+            items = const [];
+            checked = const [];
+            meters = const [];
+            svg = '';
+          case TextStoryBoardCardKind.list:
+            final rawItems = params['items'];
+            if (rawItems is List) {
+              final nextItems = <String>[];
+              final nextChecked = <bool>[];
+              for (final row in rawItems) {
+                if (row is Map) {
+                  final t = (row['text'] ?? '').toString().trim();
+                  if (t.isEmpty) continue;
+                  nextItems.add(t);
+                  nextChecked.add(row['done'] == true);
+                } else if (row != null) {
+                  final t = row.toString().trim();
+                  if (t.isEmpty) continue;
+                  nextItems.add(t);
+                  nextChecked.add(false);
+                }
+              }
+              items = nextItems;
+              checked = nextChecked;
+            }
+            text = '';
+            entries = const {};
+            meters = const [];
+            svg = '';
+          case TextStoryBoardCardKind.meters:
+            final rawMeters = params['meters'];
+            if (rawMeters is List) {
+              final nextMeters = <TextStoryBoardMeter>[];
+              for (final row in rawMeters) {
+                if (row is Map) {
+                  final m = TextStoryBoardMeter.fromJson(
+                    Map<String, dynamic>.from(row),
+                  );
+                  if (m.label.isNotEmpty) nextMeters.add(m);
+                }
+              }
+              meters = nextMeters;
+            }
+            text = '';
+            items = const [];
+            entries = const {};
+            checked = const [];
+            svg = '';
+          case TextStoryBoardCardKind.svg:
+            final rawSvg = (params['svg'] as String? ?? '').trim();
+            if (rawSvg.isNotEmpty) {
+              final sanitized = SceneHtmlSanitizer.sanitizeBoardSvg(rawSvg);
+              if (sanitized == null) {
+                throw const NaiAgentToolError(
+                  'invalid_svg',
+                  'SVG markup failed sanitization (must be valid <= 32KB <svg> without script/foreignObject).',
+                );
+              }
+              svg = sanitized;
+            } else if (svg.isEmpty) {
+              throw const NaiAgentToolError(
+                'invalid_args',
+                'board_set_card(kind="svg") requires non-empty svg.',
+              );
+            }
+            final rawSummary = (params['summary'] as String?)?.trim();
+            if (rawSummary != null && rawSummary.isNotEmpty) {
+              summary = rawSummary;
+            } else if (summary.isEmpty) {
+              summary = title;
+            }
+            text = '';
+            items = const [];
+            entries = const {};
+            checked = const [];
+            meters = const [];
+          case TextStoryBoardCardKind.scene:
+            break;
+        }
+
+        final pinned = params.containsKey('pinned')
+            ? params['pinned'] != false
+            : (existing?.pinToContext ?? true);
+        final card = TextStoryBoardCard(
+          id: id,
+          title: title,
+          kind: kind,
+          text: text,
+          items: List.unmodifiable(items),
+          entries: Map.unmodifiable(entries),
+          checked: List.unmodifiable(checked),
+          meters: List.unmodifiable(meters),
+          svg: svg,
+          summary: summary,
+          collapsed: existing?.collapsed ?? false,
+          pinToContext: pinned,
+          updatedAt: DateTime.now(),
+        );
+        upsertBoardCard(
+          story.id,
+          card,
+          position: (params['position'] as String?)?.trim(),
+          afterId: (params['after_id'] as String?)?.trim(),
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'card': _serializeCardCompact(card),
+        });
+
+      case 'board_patch_state':
+        final id = (params['id'] as String? ?? '').trim();
+        final rawPatch = params['state'];
+        if (id.isEmpty || rawPatch is! Map || rawPatch.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_patch_state requires id and non-empty state object.',
+          );
+        }
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        if (existing == null || !existing.isScene) {
+          throw NaiAgentToolError(
+            'not_found',
+            'Interactive scene card "$id" not found.',
+          );
+        }
+        final merged = Map<String, dynamic>.from(existing.sceneState)
+          ..addAll(Map<String, dynamic>.from(rawPatch));
+        final nextSummary = (params['summary'] as String?)?.trim();
+        final updated = existing.copyWith(
+          sceneState: Map.unmodifiable(merged),
+          summary: (nextSummary != null && nextSummary.isNotEmpty)
+              ? nextSummary
+              : existing.summary,
+          updatedAt: DateTime.now(),
+        );
+        upsertBoardCard(story.id, updated);
+        return naiAgentTextResult({
+          'ok': true,
+          'id': updated.id,
+          'state': updated.sceneState,
+        });
+
+      case 'board_commit_scene':
+        final id = (params['id'] as String? ?? '').trim();
+        final rawTitle = (params['title'] as String? ?? '').trim();
+        final rawHtml = (params['html'] as String? ?? '').trim();
+        final rawSummary = (params['summary'] as String? ?? '').trim();
+        if (id.isEmpty || rawTitle.isEmpty || rawSummary.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_commit_scene requires non-empty id, title, and summary.',
+          );
+        }
+        final validation = SceneHtmlSanitizer.validateSceneHtml(rawHtml);
+        if (!validation.ok) {
+          throw NaiAgentToolError(
+            'scene_validation_failed',
+            'Scene HTML failed static security/syntax validation. Fix all issues and call board_commit_scene again:\n- ${validation.errors.join('\n- ')}',
+            {'errors': validation.errors},
+          );
+        }
+        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
+        final rawState = params['state'];
+        final nextState = rawState is Map
+            ? Map<String, dynamic>.from(rawState)
+            : (existing?.sceneState ?? const <String, dynamic>{});
+        final rawSchema = params['state_schema'];
+        final nextSchema = <String, String>{};
+        if (rawSchema is Map) {
+          rawSchema.forEach((k, v) {
+            final key = k.toString().trim();
+            final val = (v ?? '').toString().trim();
+            if (key.isNotEmpty && val.isNotEmpty) nextSchema[key] = val;
+          });
+        } else if (existing != null) {
+          nextSchema.addAll(existing.stateSchema);
+        }
+        final rawActions = params['actions_emitted'];
+        final nextActions = rawActions is List
+            ? rawActions
+                  .map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList()
+            : (existing?.actionsEmitted ?? const <String>[]);
+        final prevHtml =
+            (existing != null &&
+                existing.html.trim().isNotEmpty &&
+                existing.html.trim() != validation.sanitizedHtml)
+            ? existing.html
+            : (existing?.previousHtml ?? '');
+        final pinned = params.containsKey('pinned')
+            ? params['pinned'] != false
+            : (existing?.pinToContext ?? true);
+        final committed = TextStoryBoardCard(
+          id: id,
+          title: rawTitle,
+          kind: TextStoryBoardCardKind.scene,
+          html: validation.sanitizedHtml,
+          previousHtml: prevHtml,
+          summary: rawSummary,
+          sceneState: Map.unmodifiable(nextState),
+          stateSchema: Map.unmodifiable(nextSchema),
+          actionsEmitted: List.unmodifiable(nextActions),
+          forgeSessionFile:
+              (boardSessionFile != null && boardSessionFile.trim().isNotEmpty)
+              ? boardSessionFile.trim()
+              : existing?.forgeSessionFile,
+          collapsed: existing?.collapsed ?? false,
+          pinToContext: pinned,
+          updatedAt: DateTime.now(),
+        );
+        upsertBoardCard(
+          story.id,
+          committed,
+          position: (params['position'] as String?)?.trim(),
+        );
+        onSceneCommitted?.call(committed);
+        return naiAgentTextResult({
+          'ok': true,
+          'id': committed.id,
+          'title': committed.title,
+          'summary': committed.summary,
+          'state': committed.sceneState,
+          'state_schema': committed.stateSchema,
+          'actions_emitted': committed.actionsEmitted,
+          'card': _serializeCardCompact(committed),
+          'html_bytes': utf8.encode(committed.html).length,
+        });
+
+      case 'board_reorder':
+        final rawIds = params['card_ids'];
+        if (rawIds is! List || rawIds.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_reorder requires a non-empty card_ids list.',
+          );
+        }
+        final orderedIds = rawIds
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        reorderBoardCards(story.id, orderedIds);
+        final updatedStory = readStory(storyId);
+        return naiAgentTextResult({
+          'ok': true,
+          'order': [
+            for (final c in updatedStory?.boardCards ?? const <TextStoryBoardCard>[])
+              c.id,
+          ],
+        });
+
+      case 'board_remove_card':
+        final id = (params['id'] as String? ?? '').trim();
+        if (id.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'board_remove_card requires id.',
+          );
+        }
+        final removed = removeBoardCard(story.id, id);
+        return naiAgentTextResult({'ok': true, 'id': id, 'removed': removed});
+
+      default:
+        throw NaiAgentToolError(
+          'unknown_tool',
+          'Unknown board_agent tool: $toolName',
+        );
+    }
+  }
+
+  /// 兼容旧单测/旧调用名 `executeForgeTool`（路由到 `board_get_card` / `board_commit_scene`）。
   static Map<String, dynamic> executeForgeTool({
     required String toolName,
     required Map<String, dynamic> params,
@@ -125,170 +604,59 @@ Strict Sandbox & Visual Engineering Rules:
     String? forgeSessionFile,
     void Function(TextStoryBoardCard committed)? onCommitted,
   }) {
-    final story = readStory(storyId);
-    if (story == null) {
-      throw const NaiAgentToolError(
-        'story_not_found',
-        'Target story no longer exists.',
-      );
-    }
-    final existing = story.boardCards
-        .where((c) => c.id == cardId)
-        .firstOrNull;
-
-    switch (toolName) {
-      case 'forge_read_scene':
-        return naiAgentTextResult({
-          'ok': true,
-          'story_id': story.id,
-          'story_title': story.title,
-          'card_id': cardId,
-          'exists': existing != null,
-          'title': existing?.title ?? defaultTitle,
-          'summary': existing?.summary ?? '',
-          'html': existing?.html ?? '',
-          'has_previous_snapshot': existing?.canRollbackScene ?? false,
-          'state': existing?.sceneState ?? const <String, dynamic>{},
-          'state_schema': existing?.stateSchema ?? const <String, String>{},
-          'actions_emitted': existing?.actionsEmitted ?? const <String>[],
-          'recent_story_excerpt': story.blocks
-              .skip(story.blocks.length > 4 ? story.blocks.length - 4 : 0)
-              .map((b) => b.activeText.trim())
-              .where((t) => t.isNotEmpty)
-              .join('\n\n'),
-        });
-
-      case 'forge_commit_scene':
-        final rawHtml = (params['html'] as String? ?? '').trim();
-        final validation = SceneHtmlSanitizer.validateSceneHtml(rawHtml);
-        if (!validation.ok) {
-          throw NaiAgentToolError(
-            'scene_validation_failed',
-            'Scene HTML failed static security/syntax validation. Fix all issues and call forge_commit_scene again:\n- ${validation.errors.join('\n- ')}',
-            {'errors': validation.errors},
-          );
-        }
-
-        final rawSummary = (params['summary'] as String? ?? '').trim();
-        if (rawSummary.isEmpty) {
-          throw const NaiAgentToolError(
-            'invalid_args',
-            'forge_commit_scene requires a concise non-empty summary.',
-          );
-        }
-        final rawTitle = (params['title'] as String? ?? '').trim();
-        final nextTitle = rawTitle.isNotEmpty
-            ? rawTitle
-            : (existing?.title ?? defaultTitle);
-
-        final rawState = params['state'];
-        final nextState = rawState is Map
-            ? Map<String, dynamic>.from(rawState)
-            : (existing?.sceneState ?? const <String, dynamic>{});
-
-        final rawSchema = params['state_schema'];
-        final nextSchema = <String, String>{};
-        if (rawSchema is Map) {
-          rawSchema.forEach((k, v) {
-            final key = k.toString().trim();
-            final val = (v ?? '').toString().trim();
-            if (key.isNotEmpty && val.isNotEmpty) nextSchema[key] = val;
-          });
-        } else if (existing != null) {
-          nextSchema.addAll(existing.stateSchema);
-        }
-
-        final rawActions = params['actions_emitted'];
-        final nextActions = rawActions is List
-            ? rawActions
-                  .map((e) => e.toString().trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList()
-            : (existing?.actionsEmitted ?? const <String>[]);
-
-        // 保留上一版源码快照，支持工匠模式一键撤销回退
-        final prevHtml =
-            (existing != null &&
-                existing.html.trim().isNotEmpty &&
-                existing.html.trim() != validation.sanitizedHtml)
-            ? existing.html
-            : (existing?.previousHtml ?? '');
-
-        final committed = TextStoryBoardCard(
-          id: cardId,
-          title: nextTitle,
-          kind: TextStoryBoardCardKind.scene,
-          html: validation.sanitizedHtml,
-          previousHtml: prevHtml,
-          summary: rawSummary,
-          sceneState: Map.unmodifiable(nextState),
-          stateSchema: Map.unmodifiable(nextSchema),
-          actionsEmitted: List.unmodifiable(nextActions),
-          forgeSessionFile:
-              (forgeSessionFile != null && forgeSessionFile.trim().isNotEmpty)
-                  ? forgeSessionFile.trim()
-                  : existing?.forgeSessionFile,
-          collapsed: existing?.collapsed ?? false,
-          pinToContext: existing?.pinToContext ?? defaultPinned,
-          updatedAt: DateTime.now(),
-        );
-        upsertBoardCard(story.id, committed);
-        onCommitted?.call(committed);
-
-        return naiAgentTextResult({
-          'ok': true,
-          'id': committed.id,
-          'title': committed.title,
-          'summary': committed.summary,
-          'state': committed.sceneState,
-          'state_schema': committed.stateSchema,
-          'actions_emitted': committed.actionsEmitted,
-          'html_bytes': utf8.encode(committed.html).length,
-          'rollback_available': committed.canRollbackScene,
-        });
-
-      default:
-        throw NaiAgentToolError(
-          'unknown_tool',
-          'Unknown scene_forge tool: $toolName',
-        );
-    }
+    final mappedTool = switch (toolName) {
+      'forge_read_scene' => 'board_get_card',
+      'forge_commit_scene' => 'board_commit_scene',
+      _ => toolName,
+    };
+    final nextParams = <String, dynamic>{
+      ...params,
+      if (!params.containsKey('id')) 'id': cardId,
+      if (!params.containsKey('title')) 'title': defaultTitle,
+      if (!params.containsKey('pinned')) 'pinned': defaultPinned,
+    };
+    return executeBoardAgentTool(
+      toolName: mappedTool,
+      params: nextParams,
+      storyId: storyId,
+      readStory: readStory,
+      upsertBoardCard: (sid, card, {position, afterId}) =>
+          upsertBoardCard(sid, card),
+      removeBoardCard: (_, _) => false,
+      reorderBoardCards: (_, _) {},
+      boardSessionFile: forgeSessionFile,
+      onSceneCommitted: onCommitted,
+    );
   }
 
-  /// 主线 `story_gm` / 文本 Agent 同步委托锻造或改建 `scene` 卡片：
-  /// 在独立隔离的 Pi `scene_forge` 会话中完成编写与预检，落盘后即关闭子进程，
-  /// 仅返回 ~80 token 结构化契约回执，确保主线对话历史零 HTML 代码残留。
-  Future<Map<String, dynamic>> forgeScene(
-    SceneForgeRequest req,
-    NaiAgentCancellation cancellation,
-  ) async {
+  /// 主代理 `story_gm` 通过 `board_agent(message)` 与本故事专属组件子代理双向沟通：
+  /// 续传/新建 `<story>/sessions/` 下的独立持久化 `board_agent` 会话，执行全部面板与组件操作，
+  /// 仅向主代理返回精炼回复与最新面板摘要（零 HTML/SVG 源码污染主线）。
+  Future<Map<String, dynamic>> delegateBoardMessage({
+    required String storyId,
+    required String message,
+    required NaiAgentCancellation cancellation,
+    String? focusedCardId,
+    String? focusedCardTitle,
+    void Function(TextStoryBoardCard committed)? onSceneCommitted,
+  }) async {
     cancellation.check();
     if (!_isAlive()) {
-      throw const NaiAgentToolError('closed', 'Scene Forge service is closed.');
+      throw const NaiAgentToolError('closed', 'Board Agent service is closed.');
     }
-    final story = _readStory(req.storyId);
+    final story = _readStory(storyId);
     if (story == null) {
       throw const NaiAgentToolError(
         'story_not_found',
         'Target story no longer exists.',
       );
     }
-    final existing = story.boardCards
-        .where((c) => c.id == req.cardId)
-        .firstOrNull;
-    if (req.isEdit && (existing == null || !existing.isScene)) {
-      throw NaiAgentToolError(
-        'not_found',
-        'Scene card "${req.cardId}" does not exist. Use build_scene to create it first.',
-      );
-    }
-
     final model = _resolveForgeModel(story);
     final providerId = model.providerId;
     if (model.isOfficialNai || providerId == null || providerId.isEmpty) {
       throw const NaiAgentToolError(
         'missing_model',
-        'Scene Forge requires a configured third-party model.',
+        'Board & Scene Craft subagent requires a configured third-party model.',
       );
     }
 
@@ -296,54 +664,53 @@ Strict Sandbox & Visual Engineering Rules:
     final workspaceDir = await _storage.resolveStoryWorkspaceDir(story.id);
     final sessionsDir = await _storage.resolveStorySessionsDir(story.id);
     File? resumeFile;
-    final prevSessionPath = existing?.forgeSessionFile;
-    if (prevSessionPath != null && prevSessionPath.trim().isNotEmpty) {
-      final candidate = File(prevSessionPath);
+    final prevPath = story.boardAgentSessionFile?.trim() ?? '';
+    if (prevPath.isNotEmpty) {
+      final candidate = File(prevPath);
       if (await candidate.exists()) {
         resumeFile = candidate;
       }
     }
 
     final textSettings = await _textAgentStore.readSettings();
-    final systemPrompt = buildSystemPrompt(
+    final systemPrompt = buildBoardAgentSystemPrompt(
       story: story,
-      cardId: req.cardId,
-      cardTitle: req.title,
+      focusedCardId: focusedCardId,
+      focusedCardTitle: focusedCardTitle,
     );
 
-    TextStoryBoardCard? committedCard;
     String? resolvedSessionFile = resumeFile?.path;
-    final workspaceId = 'scene_forge_${story.id}_${req.cardId}';
+    final workspaceId = 'board_agent_${story.id}';
 
     final client = await _sessionStarter(
       providerId: providerId,
       modelId: model.modelId,
       workspaceId: workspaceId,
-      chatId: 'forge_${req.cardId}',
+      chatId: 'board_${story.id}',
       workspace: workspaceDir,
       data: _textAgentStore.root,
       sessionDirectory: sessionsDir,
       sessionFile: resumeFile,
-      sessionName: 'Forge: ${req.title}',
-      maxRequestsPerRun: 6,
+      sessionName: 'Board: ${story.title}',
+      maxRequestsPerRun: 8,
       reasoningEffort: model.supportsReasoningEffort ? 'medium' : null,
       permissionMode: textSettings.permissionMode,
       cacheWarming: textSettings.cacheWarming,
       nextSuggestion: false,
-      agentProfile: 'scene_forge',
+      autoCompactionEnabled: true,
+      agentProfile: 'board_agent',
       executeDomainTool: (name, params, toolCancel) async {
         cancellation.check();
-        return executeForgeTool(
+        return executeBoardAgentTool(
           toolName: name,
           params: params,
           storyId: story.id,
-          cardId: req.cardId,
-          defaultTitle: req.title,
-          defaultPinned: req.pinned,
           readStory: _readStory,
           upsertBoardCard: _upsertBoardCard,
-          forgeSessionFile: resolvedSessionFile,
-          onCommitted: (card) => committedCard = card,
+          removeBoardCard: _removeBoardCard,
+          reorderBoardCards: _reorderBoardCards,
+          boardSessionFile: resolvedSessionFile,
+          onSceneCommitted: onSceneCommitted,
         );
       },
       domainToolNames: const [],
@@ -362,6 +729,9 @@ Strict Sandbox & Visual Engineering Rules:
     final initSession = (client.initialState['sessionFile'] as String?)?.trim();
     if (initSession != null && initSession.isNotEmpty) {
       resolvedSessionFile = initSession;
+      if (story.boardAgentSessionFile != initSession) {
+        _setBoardAgentSessionFile(story.id, initSession);
+      }
     }
 
     final cancelSub = Stream.periodic(const Duration(milliseconds: 250))
@@ -372,74 +742,156 @@ Strict Sandbox & Visual Engineering Rules:
         });
 
     try {
-      final promptBuf = StringBuffer();
-      if (req.isEdit && existing != null) {
-        promptBuf
-          ..writeln(
-            'Refine the existing interactive scene card "${existing.title}" (id="${existing.id}").',
-          )
-          ..writeln('Requested changes:\n${req.briefOrInstruction}')
-          ..writeln()
-          ..writeln('Current state JSON: ${jsonEncode(existing.sceneState)}')
-          ..writeln(
-            'First call forge_read_scene if needed, then publish the updated scene via forge_commit_scene.',
-          );
-      } else {
-        promptBuf
-          ..writeln(
-            'Build a new interactive offline HTML/Canvas/SVG scene card titled "${req.title}" (id="${req.cardId}").',
-          )
-          ..writeln('Creative brief:\n${req.briefOrInstruction}')
-          ..writeln();
-        if (req.initialState.isNotEmpty) {
-          promptBuf.writeln(
-            'Initial state JSON to support and render: ${jsonEncode(req.initialState)}',
-          );
-        }
-        promptBuf.writeln(
-          'Implement clean visual craftsmanship, wire window.storyHost (onState, setState, sendAction, onTheme, onGenerating, onPause), and publish via forge_commit_scene.',
-        );
-      }
-
-      final response = await client.prompt(promptBuf.toString());
+      final response = await client.prompt(message);
       final finalSession =
           (response['sessionFile'] as String?)?.trim() ?? resolvedSessionFile;
       if (finalSession != null &&
           finalSession.isNotEmpty &&
-          committedCard != null &&
-          committedCard!.forgeSessionFile != finalSession) {
-        committedCard = committedCard!.copyWith(forgeSessionFile: finalSession);
-        _upsertBoardCard(story.id, committedCard!);
+          _readStory(story.id)?.boardAgentSessionFile != finalSession) {
+        _setBoardAgentSessionFile(story.id, finalSession);
       }
 
-      final result = committedCard;
-      if (result == null) {
-        throw const NaiAgentToolError(
-          'forge_not_committed',
-          'Scene Forge subagent finished without calling forge_commit_scene.',
-        );
+      final assistantErr = response['lastAssistantError'];
+      if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+        final errMsg = (assistantErr['errorMessage'] as String).trim();
+        if (errMsg.isNotEmpty) {
+          throw NaiAgentToolError('board_agent_error', errMsg);
+        }
       }
+
+      final reply = _extractLastAssistantText(response);
+      final updatedStory = _readStory(story.id);
+      final compactCards = [
+        for (final c in updatedStory?.boardCards ?? const <TextStoryBoardCard>[])
+          {
+            'id': c.id,
+            'title': c.title,
+            'kind': c.kind.name,
+            if (c.summary.isNotEmpty) 'summary': c.summary,
+            if (c.isScene && c.sceneState.isNotEmpty) 'state': c.sceneState,
+            if (c.isScene && c.actionsEmitted.isNotEmpty)
+              'actions_emitted': c.actionsEmitted,
+          },
+      ];
 
       return {
         'ok': true,
-        'action': req.isEdit ? 'edit_scene' : 'build_scene',
-        'id': result.id,
-        'title': result.title,
-        'summary': result.summary,
-        'state': result.sceneState,
-        'state_schema': result.stateSchema,
-        'actions_emitted': result.actionsEmitted,
-        'hint':
-            'Use story_board(action="patch_state", id="${result.id}", state={...}) on future turns to update live state in ~20 tokens.',
+        'reply': reply.isEmpty ? 'Board updated.' : reply,
+        'board_count': compactCards.length,
+        'cards': compactCards,
       };
     } finally {
       await cancelSub.cancel();
       await client.close();
     }
   }
+
+  static String _extractLastAssistantText(Map<String, dynamic> response) {
+    final candidates = <dynamic>[
+      ...(response['messages'] as List? ?? const []),
+      ...(response['historyMessages'] as List? ?? const []),
+    ];
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      final msg = candidates[i];
+      if (msg is! Map || msg['role'] != 'assistant') continue;
+      final content = msg['content'];
+      if (content is String && content.trim().isNotEmpty) {
+        return content.trim();
+      }
+      if (content is List) {
+        final buf = StringBuffer();
+        for (final part in content) {
+          if (part is Map &&
+              part['type'] == 'text' &&
+              part['text'] is String) {
+            buf.write(part['text']);
+          }
+        }
+        final text = buf.toString().trim();
+        if (text.isNotEmpty) return text;
+      }
+    }
+    return '';
+  }
+
+  /// 供右侧常规文本 Agent 的 `story_board(build_scene / edit_scene)` 复用的封装，
+  /// 共享同一个故事专属 `board_agent` 会话，彻底统一持久化记忆。
+  Future<Map<String, dynamic>> forgeScene(
+    SceneForgeRequest req,
+    NaiAgentCancellation cancellation,
+  ) async {
+    final story = _readStory(req.storyId);
+    final existing = story?.boardCards
+        .where((c) => c.id == req.cardId)
+        .firstOrNull;
+    if (req.isEdit && (existing == null || !existing.isScene)) {
+      throw NaiAgentToolError(
+        'not_found',
+        'Scene card "${req.cardId}" does not exist. Use build_scene first.',
+      );
+    }
+    final promptBuf = StringBuffer();
+    if (req.isEdit && existing != null) {
+      promptBuf
+        ..writeln(
+          'Refine the existing interactive scene card "${existing.title}" (id="${existing.id}").',
+        )
+        ..writeln('Requested changes:\n${req.briefOrInstruction}')
+        ..writeln('Current state JSON: ${jsonEncode(existing.sceneState)}')
+        ..writeln(
+          'Inspect it with board_get_card if needed, then publish the updated scene via board_commit_scene.',
+        );
+    } else {
+      promptBuf
+        ..writeln(
+          'Build a new interactive offline HTML/Canvas/SVG scene card titled "${req.title}" (id="${req.cardId}").',
+        )
+        ..writeln('Creative brief:\n${req.briefOrInstruction}');
+      if (req.initialState.isNotEmpty) {
+        promptBuf.writeln(
+          'Initial state JSON: ${jsonEncode(req.initialState)}',
+        );
+      }
+      promptBuf.writeln(
+        'Wire window.storyHost and publish via board_commit_scene.',
+      );
+    }
+
+    TextStoryBoardCard? committedCard;
+    await delegateBoardMessage(
+      storyId: req.storyId,
+      message: promptBuf.toString(),
+      cancellation: cancellation,
+      focusedCardId: req.cardId,
+      focusedCardTitle: req.title,
+      onSceneCommitted: (card) => committedCard = card,
+    );
+
+    final result =
+        committedCard ??
+        _readStory(req.storyId)?.boardCards
+            .where((c) => c.id == req.cardId && c.isScene)
+            .firstOrNull;
+    if (result == null) {
+      throw const NaiAgentToolError(
+        'forge_not_committed',
+        'Board & Scene Craft subagent finished without calling board_commit_scene.',
+      );
+    }
+    return {
+      'ok': true,
+      'action': req.isEdit ? 'edit_scene' : 'build_scene',
+      'id': result.id,
+      'title': result.title,
+      'summary': result.summary,
+      'state': result.sceneState,
+      'state_schema': result.stateSchema,
+      'actions_emitted': result.actionsEmitted,
+    };
+  }
 }
 
-/// 全局组件工匠子代理服务 Provider。
+/// 全局故事专属面板与组件子代理服务 Provider。
 final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
   var alive = true;
   ref.onDispose(() => alive = false);
@@ -456,9 +908,23 @@ final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
     resolveForgeModel: (story) => ref
         .read(textStudioControllerProvider.notifier)
         .resolveSceneForgeModelOption(story),
-    upsertBoardCard: (storyId, card) => ref
+    upsertBoardCard: (storyId, card, {position, afterId}) => ref
         .read(textStudioControllerProvider.notifier)
-        .upsertBoardCard(card, storyId: storyId),
+        .upsertBoardCard(
+          card,
+          storyId: storyId,
+          position: position,
+          afterId: afterId,
+        ),
+    removeBoardCard: (storyId, cardId) => ref
+        .read(textStudioControllerProvider.notifier)
+        .removeBoardCard(cardId, storyId: storyId),
+    reorderBoardCards: (storyId, orderedIds) => ref
+        .read(textStudioControllerProvider.notifier)
+        .reorderBoardCards(orderedIds, storyId: storyId),
+    setBoardAgentSessionFile: (storyId, sessionFile) => ref
+        .read(textStudioControllerProvider.notifier)
+        .setBoardAgentSessionFile(storyId, sessionFile),
     isAlive: () => alive,
   );
 });

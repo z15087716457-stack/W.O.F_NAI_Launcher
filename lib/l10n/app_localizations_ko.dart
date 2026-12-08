@@ -21394,4 +21394,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_sceneForgeExit => '기본으로 복귀';
+
+  @override
+  String get textStudio_placeholderOocChat =>
+      '스토리 밖에서 GM과 전개 방향·설정·보드 위젯을 논의하세요…';
+
+  @override
+  String get textStudio_actionOocSend => '전송';
+
+  @override
+  String get textStudio_oocUserBadge => '막후 · 나';
+
+  @override
+  String get textStudio_oocAiBadge => '막후 · GM';
+
+  @override
+  String get textStudio_showOocBlocks => '막후 대화 표시';
+
+  @override
+  String get textStudio_thirdPartyNotesTitle => '배경 및 디렉터 메모';
+
+  @override
+  String get textStudio_boardNotesBackground => '스토리 배경 메모';
+
+  @override
+  String get textStudio_boardNotesDirector => '상시 디렉터 지침';
+
+  @override
+  String get textStudio_dragReorderTooltip => '드래그하여 카드 순서 변경';
+
+  @override
+  String get textStudio_boardAgentTooltip =>
+      '이 스토리 전용 보드 공방 에이전트를 열어 카드와 장면을 직접 조정';
 }

@@ -30,6 +30,8 @@ void main() {
     VoidCallback? onRefreshSuggestions,
     void Function(String text, TextComposerMode mode)? onSendSceneAction,
     ValueChanged<TextStoryBoardCard>? onOpenSceneForge,
+    void Function({TextStoryBoardCard? focusCard})? onOpenBoardAgent,
+    ValueChanged<List<String>>? onReorderBoardCards,
     ValueChanged<String>? onRollbackBoardScene,
   }) => TextStudioActions(
     onSelectStory: (_) {},
@@ -81,6 +83,8 @@ void main() {
     onRefreshSuggestions: onRefreshSuggestions,
     onSendSceneAction: onSendSceneAction,
     onOpenSceneForge: onOpenSceneForge,
+    onOpenBoardAgent: onOpenBoardAgent,
+    onReorderBoardCards: onReorderBoardCards,
     onRollbackBoardScene: onRollbackBoardScene,
   );
 
@@ -1601,6 +1605,166 @@ void main() {
       );
       expect(find.textContaining('ctx 1M'), findsOneWidget);
       expect(find.textContaining('text.novelai.net'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'B3: third-party 3-mode composer, bilateral OOC styling & toggle, board header Forge + drag handles, and hidden NAI presets',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 8, 19, 0);
+      const thirdPartyModel = TextModelOption(
+        modelId: 'deepseek-v4.1-flash',
+        displayName: 'DeepSeek V4.1 Flash',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        providerId: 'prov_ds',
+        isOfficialNai: false,
+        protocol: 'openaiCompatible',
+        contextLimit: 1000000,
+      );
+      final story = TextStory(
+        id: 'st_b3',
+        title: '环月游园地',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        modelId: thirdPartyModel.modelId,
+        providerId: thirdPartyModel.providerId,
+        blocks: [
+          TextStoryBlock(
+            id: 'b_prose',
+            source: TextBlockSource.ai,
+            branches: const ['雨声停了，雨还在下。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_u',
+            source: TextBlockSource.oocUser,
+            branches: const ['下一段先不要直接跳脸，把悬疑拉满'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_a',
+            source: TextBlockSource.oocAi,
+            branches: const ['好的，接下来我用环境细节和旧票根慢慢铺垫。'],
+            createdAt: now,
+          ),
+        ],
+        boardCards: [
+          TextStoryBoardCard(
+            id: 'status',
+            title: '角色状态',
+            kind: TextStoryBoardCardKind.kv,
+            entries: const {'位置': '售票亭'},
+            updatedAt: now,
+          ),
+          TextStoryBoardCard(
+            id: 'ticket_svg',
+            title: '半张门票',
+            kind: TextStoryBoardCardKind.svg,
+            svg: '<svg viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" fill="var(--accent)"/></svg>',
+            summary: '编号 013 的半张入园券',
+            updatedAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final tpStats = ThirdPartyContextStats.compute(
+        story: story,
+        availableLorebooks: const [],
+        contextWindow: 1000000,
+      );
+
+      TextStoryBoardCard? boardAgentFocus;
+      var boardAgentOpened = false;
+
+      Widget wrap({
+        NavTextPage subPage = NavTextPage.stories,
+        TextComposerMode composerMode = TextComposerMode.doAction,
+        bool showOocBlocks = true,
+      }) => MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: subPage,
+              stories: [story],
+              activeStory: story,
+              lorebooks: const [],
+              availableModels: const [thirdPartyModel],
+              activeModel: thirdPartyModel,
+              contextAssembly: null,
+              thirdPartyContextStats: tpStats,
+              readingPrefs: TextReadingPrefs(showOocBlocks: showOocBlocks),
+              composerMode: composerMode,
+              scenarios: TextStudioStorageService.builtInScenarios,
+            ),
+            actions: noopActions(
+              onReorderBoardCards: (_) {},
+              onOpenBoardAgent: ({focusCard}) {
+                boardAgentOpened = true;
+                boardAgentFocus = focusCard;
+              },
+            ),
+          ),
+        ),
+      );
+
+      // 1. Third-party Adventure has strictly 3 composer modes (行动/对话/幕后, NO 剧情)
+      await tester.pumpWidget(wrap());
+      await tester.pumpAndSettle();
+      expect(find.text('行动'), findsWidgets);
+      expect(find.text('对话'), findsOneWidget);
+      expect(find.text('幕后'), findsWidgets);
+      expect(find.text('剧情'), findsNothing);
+
+      // Bilateral OOC blocks render with distinct badges
+      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsOneWidget);
+      expect(find.text('幕后 · 你'), findsOneWidget);
+      expect(find.text('幕后 · GM'), findsOneWidget);
+
+      // Board header Forge button + SVG card Forge button + drag handles + de-NAI notes title
+      expect(find.byKey(const Key('text-studio-board-forge-btn')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-board-forge-ticket_svg')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-board-drag-status')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-board-drag-ticket_svg')), findsOneWidget);
+      expect(find.text('背景与导演备忘'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('text-studio-board-forge-btn')));
+      await tester.pump();
+      expect(boardAgentOpened, isTrue);
+      expect(boardAgentFocus, isNull);
+
+      await tester.tap(find.byKey(const Key('text-studio-board-forge-ticket_svg')));
+      await tester.pump();
+      expect(boardAgentFocus?.id, 'ticket_svg');
+
+      // 2. OOC composer mode uses OOC send label & hides OOC blocks when showOocBlocks == false
+      await tester.pumpWidget(
+        wrap(composerMode: TextComposerMode.ooc, showOocBlocks: false),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('发送'), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsNothing);
+      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsNothing);
+      expect(find.text('雨声停了，雨还在下。'), findsWidgets);
+
+      // 3. Presets & Scenarios page hides NAI Sampling Presets when active story is third-party
+      await tester.pumpWidget(wrap(subPage: NavTextPage.presets));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('text-studio-presets-sampling-section')),
+        findsNothing,
+      );
     },
   );
 }

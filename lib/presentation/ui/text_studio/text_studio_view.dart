@@ -440,7 +440,7 @@ class _TextStudioViewState extends State<TextStudioView> {
         l: l,
         story: story,
         activeModel: activeModel,
-        assembly: assembly,
+        stats: widget.data.thirdPartyContextStats,
       );
       return;
     }
@@ -634,51 +634,33 @@ class _TextStudioViewState extends State<TextStudioView> {
     required AppLocalizations l,
     required TextStory story,
     required TextModelOption activeModel,
-    required TextContextAssembly? assembly,
+    required ThirdPartyContextStats? stats,
   }) async {
     final windowTokens =
         (widget.data.piContextWindow != null &&
                 widget.data.piContextWindow! > 0)
             ? widget.data.piContextWindow!
-            : activeModel.contextLimit;
+            : (stats?.contextWindow ?? activeModel.contextLimit);
+    final effectiveStats =
+        stats ??
+        ThirdPartyContextStats.compute(
+          story: story,
+          availableLorebooks: widget.data.lorebooks,
+          contextWindow: windowTokens,
+        );
     final maxOut =
         activeModel.configuredMaxOutputTokens ??
         activeModel.catalogMaxOutputTokens ??
         activeModel.maxOutputTokensLimit;
 
-    final staticParts = <String>[
-      if (story.params.systemPromptPrefix.trim().isNotEmpty)
-        '[Prefix]\n${story.params.systemPromptPrefix.trim()}',
-      if (story.params.systemPrompt.trim().isNotEmpty)
-        '[Story System]\n${story.params.systemPrompt.trim()}',
-      'Story Title: ${story.title}\nMode: ${story.mode == TextStoryMode.adventure ? l.textStudio_modeAdventure : l.textStudio_modeStory}',
-      if (story.memory.trim().isNotEmpty)
-        '[${l.textStudio_memoryTitle}]\n${story.memory.trim()}',
-    ];
-    final staticPreview = staticParts.join('\n\n');
-    final staticTok = estimateTextTokens(staticPreview);
-
-    final pinnedSnippets = story.boardCards
-        .where((card) => card.pinToContext)
-        .map((card) => card.toContextSnippet())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    final triggeredLore = assembly?.triggeredLorebooks ?? const [];
-    final dynamicParts = <String>[
-      if (pinnedSnippets.isNotEmpty) pinnedSnippets.join('\n\n'),
-      if (triggeredLore.isNotEmpty)
-        triggeredLore.map((e) => '• ${e.name}: ${e.content.trim()}').join('\n'),
-      if (story.authorsNote.trim().isNotEmpty)
-        "[${l.textStudio_authorsNoteTitle}]\n${story.authorsNote.trim()}",
-    ];
-    final dynamicPreview = dynamicParts.join('\n\n');
-    final dynamicTok = estimateTextTokens(dynamicPreview);
-
-    final storyTextTok = estimateTextTokens(
-      story.blocks.map((b) => b.activeText).join('\n\n'),
-    );
+    final staticPreview = effectiveStats.staticPreview;
+    final staticTok = effectiveStats.staticTokens;
+    final pinnedSnippets = effectiveStats.pinnedBoardSnippets;
+    final triggeredLore = effectiveStats.triggeredLorebooks;
+    final dynamicTok = effectiveStats.dynamicTokens;
+    final storyTextTok = effectiveStats.storyTokens;
     final totalTok =
-        widget.data.piContextTokens ?? (staticTok + dynamicTok + storyTextTok);
+        widget.data.piContextTokens ?? effectiveStats.estimatedTotalTokens;
     final usagePct = windowTokens > 0
         ? ((totalTok / windowTokens) * 100).clamp(0.0, 100.0)
         : 0.0;
@@ -853,7 +835,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                         ],
                       ),
                       _PreviewSection(
-                        title: '${l.textStudio_systemPrompt} / ${l.textStudio_memoryTitle}',
+                        title: l.textStudio_systemPrompt,
                         titleColor: c.warn,
                         body: staticPreview.isEmpty ? '—' : staticPreview,
                       ),
@@ -873,9 +855,15 @@ class _TextStudioViewState extends State<TextStudioView> {
                               .map((e) => '• ${e.name}: ${e.content.trim()}')
                               .join('\n'),
                         ),
+                      if (story.memory.trim().isNotEmpty)
+                        _PreviewSection(
+                          title: l.textStudio_boardNotesBackground,
+                          titleColor: c.warn,
+                          body: story.memory.trim(),
+                        ),
                       if (story.authorsNote.trim().isNotEmpty)
                         _PreviewSection(
-                          title: l.textStudio_authorsNoteTitle,
+                          title: l.textStudio_boardNotesDirector,
                           titleColor: c.evo,
                           body: story.authorsNote.trim(),
                         ),
@@ -1106,6 +1094,14 @@ class _TextStudioViewState extends State<TextStudioView> {
                     prefs.copyWith(showSuggestions: v),
                   ),
                 ),
+                if (widget.data.activeStory?.isThirdPartyEngine == true)
+                  _SwitchRow(
+                    label: l.textStudio_showOocBlocks,
+                    value: prefs.showOocBlocks,
+                    onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                      prefs.copyWith(showOocBlocks: v),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1392,79 +1388,90 @@ class _TextStudioViewState extends State<TextStudioView> {
                                         for (var i = 0;
                                             i < story.blocks.length;
                                             i++) ...[
-                                          TextStudioStoryBlockCard(
-                                            key: ValueKey(story.blocks[i].id),
-                                            block: story.blocks[i],
-                                            isAdventure:
-                                                story.mode ==
-                                                TextStoryMode.adventure,
-                                            isLast:
-                                                i == story.blocks.length - 1,
-                                            isStreamingThis:
-                                                widget.data.generating &&
-                                                i == story.blocks.length - 1,
-                                            prefs: widget.data.readingPrefs,
-                                            showInlineThinking:
-                                                story.isThirdPartyEngine &&
-                                                story.params.keepThinkingHistory,
-                                            liveThinkingText:
-                                                widget.data.generating &&
-                                                    i == story.blocks.length - 1
-                                                ? widget.data.thinkingText
-                                                : '',
-                                            liveThinkingCompleted:
-                                                widget.data.thinkingCompleted,
-                                            liveToolSteps:
-                                                widget.data.generating &&
-                                                    i == story.blocks.length - 1
-                                                ? widget.data.activeToolSteps
-                                                : const [],
-                                            activeLorebooks: widget
-                                                .data
-                                                .lorebooks
-                                                .where(
-                                                  (e) =>
-                                                      e.appliesToStory(story),
-                                                )
-                                                .toList(),
-                                            onCycleBranch: (d) =>
-                                                widget.actions.onCycleBranch(
-                                                  story.blocks[i].id,
-                                                  d,
-                                                ),
-                                            onEditBlock: (text) =>
-                                                widget.actions.onEditBlock(
-                                                  story.blocks[i].id,
-                                                  text,
-                                                ),
-                                            onRewindHere: () => widget.actions
-                                                .onRewindToBlock(
-                                                  story.blocks[i].id,
-                                                ),
-                                            onAttachImage: () => widget.actions
-                                                .onAttachImageToBlock(
-                                                  story.blocks[i].id,
-                                                ),
-                                            onToggleIllusCollapsed: () => widget
-                                                .actions
-                                                .onToggleIllusCollapsed(
-                                                  story.blocks[i].id,
-                                                ),
-                                            onRemoveIllus: () => widget.actions
-                                                .onRemoveIllus(
-                                                  story.blocks[i].id,
-                                                ),
-                                            onSendToImage: () => widget.actions
-                                                .onSendBlockToImageStudio(
-                                                  story.blocks[i].id,
-                                                ),
-                                            onTapLoreKeyword: (entry) {
-                                              setState(() {
-                                                _rightOpen = true;
-                                                _highlightedLoreId = entry.id;
-                                              });
-                                            },
-                                          ),
+                                          if (!story.blocks[i].source.isOoc ||
+                                              widget.data.readingPrefs
+                                                  .showOocBlocks)
+                                            TextStudioStoryBlockCard(
+                                              key: ValueKey(story.blocks[i].id),
+                                              block: story.blocks[i],
+                                              isAdventure:
+                                                  story.mode ==
+                                                  TextStoryMode.adventure,
+                                              isLast:
+                                                  i == story.blocks.length - 1,
+                                              isStreamingThis:
+                                                  widget.data.generating &&
+                                                  i == story.blocks.length - 1,
+                                              prefs: widget.data.readingPrefs,
+                                              showInlineThinking:
+                                                  story.isThirdPartyEngine &&
+                                                  story.params
+                                                      .keepThinkingHistory,
+                                              liveThinkingText:
+                                                  widget.data.generating &&
+                                                      i ==
+                                                          story.blocks.length -
+                                                              1
+                                                  ? widget.data.thinkingText
+                                                  : '',
+                                              liveThinkingCompleted:
+                                                  widget.data.thinkingCompleted,
+                                              liveToolSteps:
+                                                  widget.data.generating &&
+                                                      i ==
+                                                          story.blocks.length -
+                                                              1
+                                                  ? widget.data.activeToolSteps
+                                                  : const [],
+                                              activeLorebooks: widget
+                                                  .data
+                                                  .lorebooks
+                                                  .where(
+                                                    (e) =>
+                                                        e.appliesToStory(story),
+                                                  )
+                                                  .toList(),
+                                              onCycleBranch: (d) =>
+                                                  widget.actions.onCycleBranch(
+                                                    story.blocks[i].id,
+                                                    d,
+                                                  ),
+                                              onEditBlock: (text) =>
+                                                  widget.actions.onEditBlock(
+                                                    story.blocks[i].id,
+                                                    text,
+                                                  ),
+                                              onRewindHere: () => widget.actions
+                                                  .onRewindToBlock(
+                                                    story.blocks[i].id,
+                                                  ),
+                                              onAttachImage: () => widget
+                                                  .actions
+                                                  .onAttachImageToBlock(
+                                                    story.blocks[i].id,
+                                                  ),
+                                              onToggleIllusCollapsed: () =>
+                                                  widget.actions
+                                                      .onToggleIllusCollapsed(
+                                                        story.blocks[i].id,
+                                                      ),
+                                              onRemoveIllus: () => widget
+                                                  .actions
+                                                  .onRemoveIllus(
+                                                    story.blocks[i].id,
+                                                  ),
+                                              onSendToImage: () => widget
+                                                  .actions
+                                                  .onSendBlockToImageStudio(
+                                                    story.blocks[i].id,
+                                                  ),
+                                              onTapLoreKeyword: (entry) {
+                                                setState(() {
+                                                  _rightOpen = true;
+                                                  _highlightedLoreId = entry.id;
+                                                });
+                                              },
+                                            ),
                                           for (final cp in story.compactions)
                                             if (cp.upToBlockId ==
                                                 story.blocks[i].id)
@@ -1555,9 +1562,13 @@ class _TextStudioViewState extends State<TextStudioView> {
                 onDockBack: () => setState(() => _scenePoppedOut = false),
                 onTogglePaused: () =>
                     setState(() => _scenePaused = !_scenePaused),
-                onOpenForge: widget.actions.onOpenSceneForge == null
-                    ? null
-                    : () => widget.actions.onOpenSceneForge!(activeScene),
+                onOpenForge: widget.actions.onOpenBoardAgent != null
+                    ? () => widget.actions.onOpenBoardAgent!(
+                        focusCard: activeScene,
+                      )
+                    : (widget.actions.onOpenSceneForge == null
+                          ? null
+                          : () => widget.actions.onOpenSceneForge!(activeScene)),
                 onRollback:
                     activeScene.canRollbackScene &&
                         widget.actions.onRollbackBoardScene != null
@@ -1581,8 +1592,10 @@ class _TextStudioViewState extends State<TextStudioView> {
   Widget _buildStoryCanvasHeader(BuildContext context, TextStory story) {
     final c = context.ui;
     final l = context.l10n;
-    final triggeredCount =
-        widget.data.contextAssembly?.triggeredLorebooks.length ?? 0;
+    final triggeredCount = story.isThirdPartyEngine
+        ? (widget.data.thirdPartyContextStats?.triggeredLorebooks.length ?? 0)
+        : (widget.data.contextAssembly?.triggeredLorebooks.length ?? 0);
+    final proseBlockCount = story.blocks.where((b) => !b.source.isOoc).length;
     final isAdv = story.mode == TextStoryMode.adventure;
     return Container(
       padding: const EdgeInsets.only(bottom: 18),
@@ -1650,7 +1663,7 @@ class _TextStudioViewState extends State<TextStudioView> {
               const Spacer(),
               Text(
                 l.textStudio_blocksChars(
-                  story.blocks.length,
+                  proseBlockCount,
                   story.totalCharacters,
                 ),
                 style: UiText.mono(11, color: c.faint),
@@ -1689,6 +1702,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                         label: l.textStudio_loreKeywordLegend,
                         thick: true,
                       ),
+                      if (story.isThirdPartyEngine)
+                        _LegendItem(
+                          color: c.evo.withValues(alpha: .72),
+                          label: l.textStudio_composerOoc,
+                        ),
                     ]
                   : [
                       _LegendItem(
@@ -1707,6 +1725,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                         color: c.warn,
                         label: l.textStudio_provenanceEdited,
                       ),
+                      if (story.isThirdPartyEngine)
+                        _LegendItem(
+                          color: c.evo.withValues(alpha: .72),
+                          label: l.textStudio_composerOoc,
+                        ),
                     ],
             ),
         ],
@@ -2479,71 +2502,75 @@ class _TextStudioViewState extends State<TextStudioView> {
                             ),
                           ),
 
-                          // 采样预设（内置 3 卡 + 自定义预设，严格 3 列等宽）
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 10,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    l.textStudio_samplingPresets,
-                                    style: UiText.sans(
-                                      12,
-                                      weight: FontWeight.w600,
-                                      color: c.muted,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (widget.actions.onSaveCustomPreset != null)
-                                    UiChipButton(
-                                      key: const Key(
-                                        'text-studio-new-preset-btn',
-                                      ),
-                                      height: 26,
-                                      onPressed: () => _openPresetDialog(),
-                                      children: [
-                                        Text('+ ${l.textStudio_newPresetBtn}'),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                              if (wide)
-                                Column(
-                                  spacing: 12,
+                          // 采样预设（NovelAI 官方引擎专属；第三方 Pi 故事隐藏，避免误覆盖系统前缀与压缩参数）
+                          if (widget.data.activeStory?.isThirdPartyEngine !=
+                              true)
+                            Column(
+                              key: const Key('text-studio-presets-sampling-section'),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 10,
+                              children: [
+                                Row(
                                   children: [
-                                    for (
-                                      var i = 0;
-                                      i < presetCards.length;
-                                      i += 3
-                                    )
-                                      IntrinsicHeight(
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          spacing: 12,
-                                          children: [
-                                            for (var j = 0; j < 3; j++)
-                                              if (i + j < presetCards.length)
-                                                Expanded(
-                                                  child: presetCards[i + j],
-                                                )
-                                              else
-                                                const Expanded(
-                                                  child: SizedBox.shrink(),
-                                                ),
-                                          ],
+                                    Text(
+                                      l.textStudio_samplingPresets,
+                                      style: UiText.sans(
+                                        12,
+                                        weight: FontWeight.w600,
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (widget.actions.onSaveCustomPreset !=
+                                        null)
+                                      UiChipButton(
+                                        key: const Key(
+                                          'text-studio-new-preset-btn',
                                         ),
+                                        height: 26,
+                                        onPressed: () => _openPresetDialog(),
+                                        children: [
+                                          Text('+ ${l.textStudio_newPresetBtn}'),
+                                        ],
                                       ),
                                   ],
-                                )
-                              else
-                                Column(
-                                  spacing: 12,
-                                  children: presetCards,
                                 ),
-                            ],
-                          ),
+                                if (wide)
+                                  Column(
+                                    spacing: 12,
+                                    children: [
+                                      for (
+                                        var i = 0;
+                                        i < presetCards.length;
+                                        i += 3
+                                      )
+                                        IntrinsicHeight(
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            spacing: 12,
+                                            children: [
+                                              for (var j = 0; j < 3; j++)
+                                                if (i + j < presetCards.length)
+                                                  Expanded(
+                                                    child: presetCards[i + j],
+                                                  )
+                                                else
+                                                  const Expanded(
+                                                    child: SizedBox.shrink(),
+                                                  ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                else
+                                  Column(
+                                    spacing: 12,
+                                    children: presetCards,
+                                  ),
+                              ],
+                            ),
 
                           // 快速开局剧本 2 列等宽网格（支持新建/编辑/删除自定义剧本）
                           Column(

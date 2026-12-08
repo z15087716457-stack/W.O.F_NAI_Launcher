@@ -26,6 +26,9 @@ class _SlowFakePiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
     required void Function(TextStoryPiTurnEvent event) onEvent,
@@ -307,10 +310,17 @@ void main() {
             .where((s) => s.id == id)
             .firstOrNull,
         readLorebooks: () => controller.state.lorebooks,
-        upsertBoardCard: (sid, card) =>
-            controller.upsertBoardCard(card, storyId: sid),
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
         removeBoardCard: (sid, cid) =>
             controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
         addLorebook: ({
           required name,
           required keys,
@@ -347,8 +357,13 @@ void main() {
             readStory: (id) => controller.state.stories
                 .where((s) => s.id == id)
                 .firstOrNull,
-            upsertBoardCard: (sid, card) =>
-                controller.upsertBoardCard(card, storyId: sid),
+            upsertBoardCard: (sid, card, {position, afterId}) =>
+                controller.upsertBoardCard(
+                  card,
+                  storyId: sid,
+                  position: position,
+                  afterId: afterId,
+                ),
             forgeSessionFile: '/fake/sessions/forge_${req.cardId}.jsonl',
           );
           final details = res['details'] as Map<String, dynamic>;
@@ -481,11 +496,146 @@ void main() {
           readStory: (id) => controller.state.stories
               .where((s) => s.id == id)
               .firstOrNull,
-          upsertBoardCard: (sid, card) =>
-              controller.upsertBoardCard(card, storyId: sid),
+          upsertBoardCard: (sid, card, {position, afterId}) =>
+              controller.upsertBoardCard(
+                card,
+                storyId: sid,
+                position: position,
+                afterId: afterId,
+              ),
         ),
         throwsA(isA<NaiAgentToolError>()),
       );
+    });
+
+    test('B3 board_agent 7-tool suite: position top/after_id, board_reorder, in-place order preservation, and board_agent bridge', () async {
+      final storyId = controller.state.activeStory!.id;
+      final delegated = <String>[];
+
+      final gmTools = TextStoryGmTools(
+        storyId: storyId,
+        readStory: (id) =>
+            controller.state.stories.where((s) => s.id == id).firstOrNull,
+        readLorebooks: () => controller.state.lorebooks,
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (sid, cid) =>
+            controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
+        addLorebook: ({
+          required name,
+          required keys,
+          required content,
+          storyId,
+          enabled = true,
+        }) => controller.addLorebook(
+          name: name,
+          keys: keys,
+          content: content,
+          storyId: storyId,
+        ),
+        updateLorebook: controller.updateLorebook,
+        deleteLorebook: controller.deleteLorebook,
+        delegateBoard: ({
+          required storyId,
+          required message,
+          required cancellation,
+        }) async {
+          delegated.add(message);
+          return {'ok': true, 'reply': '已更新卡片顺序并补齐理智条'};
+        },
+      );
+
+      // Main GM calls minimal board_agent(message) bridge
+      final bridgeRes = await gmTools.execute(
+        'board_agent',
+        {'message': '更新理智到 65，并把状态卡置顶'},
+        NaiAgentCancellation(),
+      );
+      expect(delegated, ['更新理智到 65，并把状态卡置顶']);
+      expect(jsonEncode(bridgeRes), contains('已更新卡片顺序'));
+
+      // Subagent executes board_set_card with bottom/top/after_id + board_reorder
+      Map<String, dynamic> execBoard(String name, Map<String, dynamic> params) =>
+          TextSceneForgeService.executeBoardAgentTool(
+            toolName: name,
+            params: params,
+            storyId: storyId,
+            readStory: (id) => controller.state.stories
+                .where((s) => s.id == id)
+                .firstOrNull,
+            upsertBoardCard: (sid, card, {position, afterId}) =>
+                controller.upsertBoardCard(
+                  card,
+                  storyId: sid,
+                  position: position,
+                  afterId: afterId,
+                ),
+            removeBoardCard: (sid, cid) =>
+                controller.removeBoardCard(cid, storyId: sid),
+            reorderBoardCards: (sid, ids) =>
+                controller.reorderBoardCards(ids, storyId: sid),
+          );
+
+      execBoard('board_set_card', {
+        'id': 'clues',
+        'title': '线索',
+        'kind': 'list',
+        'items': ['铁门编号 013'],
+      });
+      execBoard('board_set_card', {
+        'id': 'status',
+        'title': '状态',
+        'kind': 'kv',
+        'entries': {'位置': '售票亭'},
+        'position': 'top',
+      });
+      execBoard('board_set_card', {
+        'id': 'bag',
+        'title': '物品',
+        'kind': 'tags',
+        'tags': ['半张门票'],
+        'after_id': 'status',
+      });
+      expect(
+        controller.state.activeStory!.boardCards.map((c) => c.id).toList(),
+        ['status', 'bag', 'clues'],
+      );
+
+      // Updating existing card without position preserves current order
+      execBoard('board_set_card', {
+        'id': 'bag',
+        'title': '随身物品',
+        'kind': 'tags',
+        'tags': ['半张门票', '红章'],
+      });
+      expect(
+        controller.state.activeStory!.boardCards.map((c) => c.id).toList(),
+        ['status', 'bag', 'clues'],
+      );
+
+      // board_reorder moves clues to top, appends omitted cards in relative order
+      execBoard('board_reorder', {
+        'card_ids': ['clues', 'status'],
+      });
+      expect(
+        controller.state.activeStory!.boardCards.map((c) => c.id).toList(),
+        ['clues', 'status', 'bag'],
+      );
+
+      // Story persists boardAgentSessionFile cleanly
+      controller.setBoardAgentSessionFile(
+        storyId,
+        '/fake/sessions/board_agent.jsonl',
+      );
+      final round = TextStory.fromJson(controller.state.activeStory!.toJson());
+      expect(round.boardAgentSessionFile, '/fake/sessions/board_agent.jsonl');
     });
 
     test('submitActionFromScene does not abort an in-flight generation turn', () async {

@@ -236,12 +236,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
 
     if (forgeTarget != null) {
       final activeStory = studioState.activeStory;
-      final forgeCard = activeStory?.id == forgeTarget.storyId
-          ? activeStory?.boardCards
-                .where((card) => card.id == forgeTarget.cardId && card.isScene)
-                .firstOrNull
-          : null;
-      if (activeStory == null || forgeCard == null) {
+      if (activeStory == null || activeStory.id != forgeTarget.storyId) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted &&
               ref.read(textSceneForgeTargetProvider) == forgeTarget) {
@@ -249,11 +244,16 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           }
         });
       } else {
+        final focusedCard = forgeTarget.cardId == null
+            ? null
+            : activeStory.boardCards
+                  .where((card) => card.id == forgeTarget.cardId)
+                  .firstOrNull;
         return _buildSceneForgePanel(
           context: context,
           target: forgeTarget,
           story: activeStory,
-          card: forgeCard,
+          card: focusedCard,
           session: forgeSession,
           config: config,
           chatGpt: chatGpt,
@@ -848,12 +848,13 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     );
   }
 
-  /// 临时组件工匠态：直接复用同一个 [AgentPanel]，不重复造对话抽屉，也不污染常规 Text Agent 历史。
+  /// 故事专属组件工匠态：直接复用同一个 [AgentPanel]，连接该故事持久化的
+  /// `board_agent` 会话（`story.boardAgentSessionFile`），不污染常规 Text Agent 历史。
   Widget _buildSceneForgePanel({
     required BuildContext context,
     required TextSceneForgeTarget target,
     required TextStory story,
-    required TextStoryBoardCard card,
+    required TextStoryBoardCard? card,
     required TextSceneForgeSessionController session,
     required PromptAssistantConfigState config,
     required NaiAgentChatGpt chatGpt,
@@ -894,11 +895,17 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         ? AgentSendBlock.starting
         : null;
 
+    final focusTitle = (card != null && card.title.isNotEmpty)
+        ? card.title
+        : (target.cardTitle != null && target.cardTitle!.isNotEmpty)
+        ? target.cardTitle!
+        : l.textStudio_tabBoard;
+    final lastAt = (card?.updatedAt ?? story.updatedAt).toLocal();
     final forgeChat = AgentChatInfo(
-      id: rt?.chat.id ?? 'forge_${story.id}_${card.id}',
-      title: card.title.isEmpty ? target.cardTitle : card.title,
-      createdAt: card.updatedAt.toLocal(),
-      lastActivityAt: card.updatedAt.toLocal(),
+      id: rt?.chat.id ?? 'board_${story.id}',
+      title: focusTitle,
+      createdAt: lastAt,
+      lastActivityAt: lastAt,
       state: rt != null && (rt.running || rt.starting)
           ? AgentChatState.running
           : AgentChatState.idle,
@@ -910,58 +917,58 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             AgentQuickItem(
               id: 'forge-pixel',
               glyph: 'wand',
-              title: '升级 3D 像素与光影氛围',
-              hint: '重绘为更具层次的 3D 像素/体素或细腻光影动效，兼容深浅主题',
+              title: '升级 3D 像素微场景 / SVG',
+              hint: '为当前场景或卡片重绘细腻的像素光影、矢量图或交互地图，兼容深浅主题',
               prompt:
-                  '请保留当前组件的全部状态字段与点击交互，将视觉表现升级为更具景深层次的 3D 像素风与柔和光影氛围，并确保侧栏小窗与独立大窗都能清晰自适应。',
+                  '请检查当前故事的面板与聚焦卡片，保留既有状态与动作接口，将视觉表现升级为更具景深层次的 3D 像素风或精致 SVG 图形，并确保深浅主题与大小窗都清晰可读。',
             ),
             AgentQuickItem(
-              id: 'forge-controls',
+              id: 'forge-order',
               glyph: 'pen',
-              title: '丰富交互按钮与细节反馈',
-              hint: '增加局部切换控件、悬停高亮与更清晰的点击反馈',
+              title: '整理面板卡片与显示顺序',
+              hint: '重排卡片优先级、补充状态数值条或任务清单，让右侧面板一目了然',
               prompt:
-                  '请为这个动态组件补充更细腻的悬停提示、局部切换控件（用 storyHost.setState 零成本保存）与清晰的动作反馈，在故事生成中时自动禁用触发按钮。',
+                  '请读取当前故事面板的全部卡片，帮我把最重要、最高频查看的状态卡排到顶部，整理多余或凌乱的字段，并用 board_reorder 排出最清爽的阅读顺序。',
             ),
             AgentQuickItem(
               id: 'forge-layout',
               glyph: 'search',
-              title: '优化小窗 / 大窗双形态排版',
-              hint: '在 310px 侧栏与 740px 独立大窗下都保持清爽不拥挤',
+              title: '优化小窗 / 大窗互动与排版',
+              hint: '增加局部切换控件并适配 310px 侧栏与独立大窗，杜绝裁切重叠',
               prompt:
-                  '请检查并优化本组件的响应式布局：在侧栏紧凑形态下只展示核心信息与主互动区，弹出大窗后自动展开更多细节与图例，消除文字裁切或重叠。',
+                  '请检查并优化当前动态组件或面板卡片的响应式排版：在 310px 侧栏紧凑形态下突出核心状态与互动按钮，独立大窗展开完整图例与细节，并消除文字裁切或重叠。',
             ),
           ]
         : const [
             AgentQuickItem(
               id: 'forge-pixel',
               glyph: 'wand',
-              title: 'Upgrade to 3D Pixel / Atmospheric Art',
-              hint: 'Enhance canvas depth, pixel lighting, and theme adaptation',
+              title: 'Upgrade 3D Pixel Scene / SVG',
+              hint: 'Enhance canvas depth, vector art, and theme adaptation',
               prompt:
-                  'Keep all existing state keys and storyHost actions, and upgrade the visuals with rich 3D pixel/isometric depth and subtle lighting that adapts cleanly to both dark and light themes.',
+                  'Inspect the story board and focused card, keep all existing state keys and storyHost actions, and upgrade visuals with rich 3D pixel depth or refined SVG art that adapts cleanly to dark and light themes.',
             ),
             AgentQuickItem(
-              id: 'forge-controls',
+              id: 'forge-order',
               glyph: 'pen',
-              title: 'Polish Interactions & Local Controls',
-              hint: 'Add local tabs/toggles via storyHost.setState & hover polish',
+              title: 'Organize Cards & Reorder Board',
+              hint: 'Prioritize key status/meters cards and tidy layout with board_reorder',
               prompt:
-                  'Enhance hover polish, add crisp local UI controls persisted via storyHost.setState, and ensure action buttons cleanly disable while storyHost.isGenerating is true.',
+                  'List all board cards for this story, tidy redundant fields, and use board_reorder to put the most important live status and clue cards at the top in a clean reading order.',
             ),
             AgentQuickItem(
               id: 'forge-layout',
               glyph: 'search',
-              title: 'Tune Compact + Popout Responsive Layout',
+              title: 'Tune Compact + Popout Layout',
               hint: 'Keep both 310px docked and 740px floating views crisp',
               prompt:
-                  'Optimize responsive layout so the 310px docked stage stays uncluttered while the popped-out floating window reveals full legends and spatial detail with zero clipping.',
+                  'Optimize responsive layout and local storyHost.setState controls so the 310px docked stage stays uncluttered while the popped-out floating window reveals full legends and spatial detail with zero clipping.',
             ),
           ];
 
     final data = AgentViewData(
       now: DateTime.now(),
-      welcomeTitle: l.textStudio_sceneForgeBannerTitle(card.title),
+      welcomeTitle: l.textStudio_sceneForgeBannerTitle(focusTitle),
       welcomeSubtitle: l.textStudio_sceneForgeBannerSub(story.title),
       workspace: AgentWorkspaceInfo(
         id: 'scene_forge_${story.id}',
@@ -1141,7 +1148,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       metaData: GlobalDropHandler.excludedRegion,
       behavior: HitTestBehavior.opaque,
       child: AgentPanel(
-        key: ValueKey('text-agent-forge-${story.id}-${card.id}'),
+        key: ValueKey('text-agent-forge-${story.id}'),
         data: data,
         actions: actions,
         slots: AgentSlots(
@@ -1159,11 +1166,15 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           ),
           scopedBanner: _SceneForgeScopedBanner(
             storyTitle: story.title,
-            cardTitle: card.title,
-            canRollback: card.canRollbackScene,
-            onRollback: () => ref
-                .read(textStudioControllerProvider.notifier)
-                .rollbackBoardSceneHtml(card.id),
+            cardTitle: focusTitle,
+            canRollback: card?.canRollbackScene ?? false,
+            onRollback: () {
+              if (card != null) {
+                ref
+                    .read(textStudioControllerProvider.notifier)
+                    .rollbackBoardSceneHtml(card.id);
+              }
+            },
             onExit: exitForgeMode,
           ),
         ),

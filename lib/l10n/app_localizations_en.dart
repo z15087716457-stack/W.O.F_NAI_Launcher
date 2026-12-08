@@ -22088,4 +22088,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_sceneForgeExit => 'Back to Agent';
+
+  @override
+  String get textStudio_placeholderOocChat =>
+      'Discuss pacing, plot twists, or board widgets with the GM out-of-character…';
+
+  @override
+  String get textStudio_actionOocSend => 'Send';
+
+  @override
+  String get textStudio_oocUserBadge => 'OOC · You';
+
+  @override
+  String get textStudio_oocAiBadge => 'OOC · GM';
+
+  @override
+  String get textStudio_showOocBlocks => 'Show OOC discussions';
+
+  @override
+  String get textStudio_thirdPartyNotesTitle => 'Background & Director Notes';
+
+  @override
+  String get textStudio_boardNotesBackground => 'Story background notes';
+
+  @override
+  String get textStudio_boardNotesDirector => 'Persistent director guidance';
+
+  @override
+  String get textStudio_dragReorderTooltip => 'Drag to reorder card';
+
+  @override
+  String get textStudio_boardAgentTooltip =>
+      'Open this story\'s dedicated Board & Scene Craft agent';
 }

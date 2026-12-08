@@ -38309,6 +38309,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to Agent'**
   String get textStudio_sceneForgeExit;
+
+  /// No description provided for @textStudio_placeholderOocChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Discuss pacing, plot twists, or board widgets with the GM out-of-character…'**
+  String get textStudio_placeholderOocChat;
+
+  /// No description provided for @textStudio_actionOocSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get textStudio_actionOocSend;
+
+  /// No description provided for @textStudio_oocUserBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'OOC · You'**
+  String get textStudio_oocUserBadge;
+
+  /// No description provided for @textStudio_oocAiBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'OOC · GM'**
+  String get textStudio_oocAiBadge;
+
+  /// No description provided for @textStudio_showOocBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show OOC discussions'**
+  String get textStudio_showOocBlocks;
+
+  /// No description provided for @textStudio_thirdPartyNotesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background & Director Notes'**
+  String get textStudio_thirdPartyNotesTitle;
+
+  /// No description provided for @textStudio_boardNotesBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Story background notes'**
+  String get textStudio_boardNotesBackground;
+
+  /// No description provided for @textStudio_boardNotesDirector.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent director guidance'**
+  String get textStudio_boardNotesDirector;
+
+  /// No description provided for @textStudio_dragReorderTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder card'**
+  String get textStudio_dragReorderTooltip;
+
+  /// No description provided for @textStudio_boardAgentTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this story\'s dedicated Board & Scene Craft agent'**
+  String get textStudio_boardAgentTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -12013,5 +12013,15 @@
       }
     }
   },
-  "textStudio_sceneForgeExit": "返回常規"
+  "textStudio_sceneForgeExit": "返回常規",
+  "textStudio_placeholderOocChat": "在戲外與 GM 溝通劇情走向、設定細節或面板元件需求…",
+  "textStudio_actionOocSend": "傳送",
+  "textStudio_oocUserBadge": "幕後 · 你",
+  "textStudio_oocAiBadge": "幕後 · GM",
+  "textStudio_showOocBlocks": "顯示幕後對話",
+  "textStudio_thirdPartyNotesTitle": "背景與導演備忘",
+  "textStudio_boardNotesBackground": "故事背景備忘",
+  "textStudio_boardNotesDirector": "常駐導演提示",
+  "textStudio_dragReorderTooltip": "拖曳調整卡片順序",
+  "textStudio_boardAgentTooltip": "開啟本故事專屬面板工匠，直接對話定製或重排全部元件"
 }

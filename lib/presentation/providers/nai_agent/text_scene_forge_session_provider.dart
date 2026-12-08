@@ -16,21 +16,22 @@ import 'nai_agent_workspace_controller.dart';
 import 'nai_agent_workspace_provider.dart';
 import 'nai_text_agent_provider.dart';
 
-/// 右侧文本 Agent 侧栏「临时组件工匠态」当前绑定的目标卡片。
-/// 仅在用户点击 `scene` 卡片上的工匠按钮时置为非空；退出、关闭侧栏或切换故事立即清空并恢复常规文本 Agent。
+/// 右侧文本 Agent 侧栏「临时组件工匠态」当前绑定的目标故事（及可选聚焦卡片）。
+/// 仅在用户点击面板顶栏或 `svg`/`scene` 卡片上的手绘工匠按钮时置为非空；
+/// 退出、关闭侧栏或切换故事立即清空并恢复常规文本 Agent。
 @immutable
 class TextSceneForgeTarget {
   const TextSceneForgeTarget({
     required this.storyId,
     required this.storyTitle,
-    required this.cardId,
-    required this.cardTitle,
+    this.cardId,
+    this.cardTitle,
   });
 
   final String storyId;
   final String storyTitle;
-  final String cardId;
-  final String cardTitle;
+  final String? cardId;
+  final String? cardTitle;
 
   @override
   bool operator ==(Object other) =>
@@ -44,15 +45,16 @@ class TextSceneForgeTarget {
   int get hashCode => Object.hash(storyId, storyTitle, cardId, cardTitle);
 }
 
-/// 当前是否处于「组件工匠临时对话」态（null = 常规文本 Agent）。
+/// 当前是否处于「故事专属组件子代理临时对话」态（null = 常规文本 Agent）。
 final textSceneForgeTargetProvider = StateProvider<TextSceneForgeTarget?>(
   (ref) => null,
 );
 
-/// 复用右侧文本 Agent `AgentPanel` 的隔离组件工匠会话控制器：
-/// - 独立运行 `agentProfile: 'scene_forge'` Pi 进程，严格只暴露 `forge_read_scene` / `forge_commit_scene`；
-/// - 断点续传并持久化每张卡片独立的 `<story>/sessions/*.jsonl` 会话文件，绝不污染常规文本 Agent 历史与故事主线；
-/// - 将 Pi 流式事件直接投影进 [AgentChatRuntime]，从而无缝复用 `AgentThreadMapper`、`AgentThread` 与 `AgentComposer`。
+/// 复用右侧文本 Agent `AgentPanel` 的故事专属组件子代理会话控制器：
+/// - 独立运行 `agentProfile: 'board_agent'` Pi 进程，严格只暴露 7 个面板组件与排序工具；
+/// - 与主代理 `board_agent(message)` 共享同一份 `<story>/sessions/` 持久化会话（`story.boardAgentSessionFile`），
+///   用户人工 1 对 1 调教出的画风、组件与顺序在后续主线沟通中天然延续；
+/// - 彻底隔离于常规文本 Agent 历史与故事主线叙事上下文。
 class TextSceneForgeSessionController extends ChangeNotifier {
   TextSceneForgeSessionController({
     required TextStudioStorageService storage,
@@ -61,8 +63,18 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     required NaiAgentSessionStarter sessionStarter,
     required TextStory? Function(String storyId) readStory,
     required TextModelOption Function(TextStory story) resolveForgeModel,
-    required void Function(String storyId, TextStoryBoardCard card)
+    required void Function(
+      String storyId,
+      TextStoryBoardCard card, {
+      String? position,
+      String? afterId,
+    })
     upsertBoardCard,
+    required bool Function(String storyId, String cardId) removeBoardCard,
+    required void Function(String storyId, List<String> orderedIds)
+    reorderBoardCards,
+    required void Function(String storyId, String sessionFile)
+    setBoardAgentSessionFile,
     required (String providerId, String modelId) Function() readFallbackModel,
   }) : _storage = storage,
        _textAgentStore = textAgentStore,
@@ -71,6 +83,9 @@ class TextSceneForgeSessionController extends ChangeNotifier {
        _readStory = readStory,
        _resolveForgeModel = resolveForgeModel,
        _upsertBoardCard = upsertBoardCard,
+       _removeBoardCard = removeBoardCard,
+       _reorderBoardCards = reorderBoardCards,
+       _setBoardAgentSessionFile = setBoardAgentSessionFile,
        _readFallbackModel = readFallbackModel;
 
   final TextStudioStorageService _storage;
@@ -79,7 +94,18 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   final NaiAgentSessionStarter _sessionStarter;
   final TextStory? Function(String storyId) _readStory;
   final TextModelOption Function(TextStory story) _resolveForgeModel;
-  final void Function(String storyId, TextStoryBoardCard card) _upsertBoardCard;
+  final void Function(
+    String storyId,
+    TextStoryBoardCard card, {
+    String? position,
+    String? afterId,
+  })
+  _upsertBoardCard;
+  final bool Function(String storyId, String cardId) _removeBoardCard;
+  final void Function(String storyId, List<String> orderedIds)
+  _reorderBoardCards;
+  final void Function(String storyId, String sessionFile)
+  _setBoardAgentSessionFile;
   final (String providerId, String modelId) Function() _readFallbackModel;
 
   TextSceneForgeTarget? _target;
@@ -109,14 +135,11 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     _streamNotifyTimer ??= Timer(const Duration(milliseconds: 90), _notifyNow);
   }
 
-  /// 打开指定 `scene` 卡片的隔离工匠会话；若已有历史 `.jsonl` 会话文件则自动拉起续传并展示历史轮次。
+  /// 打开指定故事的专属组件子代理会话；若已有历史 `.jsonl` 会话文件则自动拉起续传并展示历史轮次。
   Future<void> openTarget(TextSceneForgeTarget nextTarget) async {
     if (_disposed) return;
-    final sameCard =
-        _target?.storyId == nextTarget.storyId &&
-        _target?.cardId == nextTarget.cardId &&
-        _runtime != null;
-    if (sameCard) {
+    final sameStory = _target?.storyId == nextTarget.storyId && _runtime != null;
+    if (sameStory) {
       _target = nextTarget;
       _notifyNow();
       return;
@@ -128,9 +151,6 @@ class TextSceneForgeSessionController extends ChangeNotifier {
 
     _target = nextTarget;
     final story = _readStory(nextTarget.storyId);
-    final card = story?.boardCards
-        .where((c) => c.id == nextTarget.cardId)
-        .firstOrNull;
 
     if (story != null) {
       final preferred = _resolveForgeModel(story);
@@ -156,30 +176,33 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     );
     if (_disposed || gen != _openingGeneration) return;
 
+    final existingSession = _resolveExistingSessionPath(story, nextTarget);
     final workspace = AgentWorkspace(
-      id: 'scene_forge_${nextTarget.storyId}',
+      id: 'board_agent_${nextTarget.storyId}',
       name: nextTarget.storyTitle,
       directory: workspaceDir,
       createdAt: story?.createdAt ?? DateTime.now(),
     );
     final chat = AgentChat(
-      id: 'forge_${nextTarget.storyId}_${nextTarget.cardId}',
+      id: 'board_${nextTarget.storyId}',
       workspaceId: workspace.id,
-      title: card?.title ?? nextTarget.cardTitle,
-      createdAt: card?.updatedAt ?? DateTime.now(),
-      lastActivityAt: card?.updatedAt,
-      sessionFile: card?.forgeSessionFile,
+      title: nextTarget.cardTitle?.trim().isNotEmpty == true
+          ? nextTarget.cardTitle!.trim()
+          : nextTarget.storyTitle,
+      createdAt: story?.createdAt ?? DateTime.now(),
+      lastActivityAt: story?.updatedAt,
+      sessionFile: existingSession,
     );
     final rt = AgentChatRuntime(workspace, chat, const AgentComposerState());
     _runtime = rt;
     _notifyNow();
 
-    // 若卡片已由 story_gm 子代理或上次工匠会话落盘过独立 .jsonl，自动加载历史记录方便接力微调
-    final sessionPath = card?.forgeSessionFile?.trim() ?? '';
-    if (sessionPath.isNotEmpty &&
+    // 若本故事组件子代理已由主代理或上次工匠会话落盘过独立 .jsonl，自动加载历史记录方便接力微调
+    if (existingSession != null &&
+        existingSession.isNotEmpty &&
         _providerId.isNotEmpty &&
         _modelId.isNotEmpty &&
-        await File(sessionPath).exists()) {
+        await File(existingSession).exists()) {
       if (_disposed || gen != _openingGeneration) return;
       try {
         await _ensureClient(rt);
@@ -191,6 +214,23 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         }
       }
     }
+  }
+
+  String? _resolveExistingSessionPath(
+    TextStory? story,
+    TextSceneForgeTarget tgt,
+  ) {
+    final storySession = story?.boardAgentSessionFile?.trim() ?? '';
+    if (storySession.isNotEmpty) return storySession;
+    if (tgt.cardId != null) {
+      final cardSession = story?.boardCards
+          .where((c) => c.id == tgt.cardId)
+          .firstOrNull
+          ?.forgeSessionFile
+          ?.trim();
+      if (cardSession != null && cardSession.isNotEmpty) return cardSession;
+    }
+    return null;
   }
 
   /// 退出临时工匠模式并释放 Pi 子进程，彻底回归常规文本 Agent。
@@ -261,10 +301,10 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     final rt = _runtime;
     final tgt = _target;
     if (rt == null || tgt == null) return false;
-    final text = (overrideText ?? rt.composer.text).trim();
-    if (text.isEmpty) return false;
+    final rawText = (overrideText ?? rt.composer.text).trim();
+    if (rawText.isEmpty) return false;
     if (_providerId.isEmpty || _modelId.isEmpty) {
-      rt.error = 'Missing third-party model for Scene Forge.';
+      rt.error = 'Missing third-party model for Board & Scene Craft subagent.';
       _notifyNow();
       return false;
     }
@@ -281,7 +321,10 @@ class TextSceneForgeSessionController extends ChangeNotifier {
       final client = await _ensureClient(rt);
       if (_disposed || !identical(_runtime, rt)) return false;
 
-      final response = await client.prompt(text, steer: steer);
+      final payload = (tgt.cardId != null && tgt.cardId!.isNotEmpty)
+          ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$rawText'
+          : rawText;
+      final response = await client.prompt(payload, steer: steer);
       if (_disposed || !identical(_runtime, rt)) return false;
 
       _applyState(rt, response);
@@ -333,7 +376,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   Future<PiHostClient> _ensureClient(AgentChatRuntime rt) async {
     final tgt = _target!;
     final configKey =
-        '${tgt.storyId}:${tgt.cardId}:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
+        '${tgt.storyId}:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
     if (rt.client != null &&
         !rt.client!.isClosed &&
         _clientConfigKey == configKey) {
@@ -345,9 +388,6 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     if (story == null) {
       throw StateError('Story no longer exists.');
     }
-    final card = story.boardCards
-        .where((c) => c.id == tgt.cardId)
-        .firstOrNull;
 
     rt.starting = true;
     rt.uiRevision++;
@@ -360,47 +400,48 @@ class TextSceneForgeSessionController extends ChangeNotifier {
       final textSettings = await _textAgentStore.readSettings();
 
       File? resumeFile;
-      final prevPath = card?.forgeSessionFile ?? rt.chat.sessionFile;
+      final prevPath =
+          _resolveExistingSessionPath(story, tgt) ?? rt.chat.sessionFile;
       if (prevPath != null && prevPath.trim().isNotEmpty) {
         final f = File(prevPath.trim());
         if (await f.exists()) resumeFile = f;
       }
 
       String? resolvedSessionFile = resumeFile?.path;
-      final systemPrompt = TextSceneForgeService.buildSystemPrompt(
+      final systemPrompt = TextSceneForgeService.buildBoardAgentSystemPrompt(
         story: story,
-        cardId: tgt.cardId,
-        cardTitle: card?.title ?? tgt.cardTitle,
+        focusedCardId: tgt.cardId,
+        focusedCardTitle: tgt.cardTitle,
       );
 
       final client = await _sessionStarter(
         providerId: _providerId,
         modelId: _modelId,
-        workspaceId: 'scene_forge_${story.id}_${tgt.cardId}',
+        workspaceId: 'board_agent_${story.id}',
         chatId: rt.chat.id,
         workspace: workspaceDir,
         data: _textAgentStore.root,
         sessionDirectory: sessionsDir,
         sessionFile: resumeFile,
-        sessionName: 'Forge: ${card?.title ?? tgt.cardTitle}',
+        sessionName: 'Board: ${story.title}',
         maxRequestsPerRun: 12,
         reasoningEffort: _reasoningEffort,
         permissionMode: textSettings.permissionMode,
         cacheWarming: textSettings.cacheWarming,
         nextSuggestion: false,
-        agentProfile: 'scene_forge',
+        autoCompactionEnabled: true,
+        agentProfile: 'board_agent',
         executeDomainTool: (name, params, toolCancel) async {
           toolCancel.check();
-          return TextSceneForgeService.executeForgeTool(
+          return TextSceneForgeService.executeBoardAgentTool(
             toolName: name,
             params: params,
             storyId: story.id,
-            cardId: tgt.cardId,
-            defaultTitle: card?.title ?? tgt.cardTitle,
-            defaultPinned: card?.pinToContext ?? true,
             readStory: _readStory,
             upsertBoardCard: _upsertBoardCard,
-            forgeSessionFile: resolvedSessionFile,
+            removeBoardCard: _removeBoardCard,
+            reorderBoardCards: _reorderBoardCards,
+            boardSessionFile: resolvedSessionFile,
           );
         },
         domainToolNames: const [],
@@ -418,7 +459,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
 
       if (_disposed || !identical(_runtime, rt)) {
         await client.close();
-        throw StateError('Forge session closed while starting.');
+        throw StateError('Board Agent session closed while starting.');
       }
 
       rt.client = client;
@@ -451,13 +492,10 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     final cleaned = sessionFile?.trim() ?? '';
     if (cleaned.isEmpty) return;
     final story = _readStory(tgt.storyId);
-    final card = story?.boardCards
-        .where((c) => c.id == tgt.cardId)
-        .firstOrNull;
-    if (story == null || card == null || card.forgeSessionFile == cleaned) {
+    if (story == null || story.boardAgentSessionFile == cleaned) {
       return;
     }
-    _upsertBoardCard(story.id, card.copyWith(forgeSessionFile: cleaned));
+    _setBoardAgentSessionFile(story.id, cleaned);
   }
 
   void _applyState(AgentChatRuntime rt, Map<String, dynamic> state) {
@@ -583,7 +621,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   }
 }
 
-/// 隔离组件工匠侧栏会话控制器 Provider：自动响应 [textSceneForgeTargetProvider] 的进入/切换/退出。
+/// 隔离故事级组件子代理侧栏会话控制器 Provider：自动响应 [textSceneForgeTargetProvider] 的进入/切换/退出。
 final textSceneForgeSessionProvider =
     ChangeNotifierProvider<TextSceneForgeSessionController>((ref) {
       final ctrl = TextSceneForgeSessionController(
@@ -599,9 +637,23 @@ final textSceneForgeSessionProvider =
         resolveForgeModel: (story) => ref
             .read(textStudioControllerProvider.notifier)
             .resolveSceneForgeModelOption(story),
-        upsertBoardCard: (storyId, card) => ref
+        upsertBoardCard: (storyId, card, {position, afterId}) => ref
             .read(textStudioControllerProvider.notifier)
-            .upsertBoardCard(card, storyId: storyId),
+            .upsertBoardCard(
+              card,
+              storyId: storyId,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (storyId, cardId) => ref
+            .read(textStudioControllerProvider.notifier)
+            .removeBoardCard(cardId, storyId: storyId),
+        reorderBoardCards: (storyId, orderedIds) => ref
+            .read(textStudioControllerProvider.notifier)
+            .reorderBoardCards(orderedIds, storyId: storyId),
+        setBoardAgentSessionFile: (storyId, sessionFile) => ref
+            .read(textStudioControllerProvider.notifier)
+            .setBoardAgentSessionFile(storyId, sessionFile),
         readFallbackModel: () {
           final textSettings = ref.read(textAgentUiPreferencesProvider).settings;
           if (textSettings.providerId.isNotEmpty &&

@@ -9,18 +9,29 @@ typedef SceneForgeExecutor =
       NaiAgentCancellation cancellation,
     );
 
-/// 第三方 Pi `story_gm` 引擎直连工具执行器（`story_board` 2.0 + 严格单故事隔离的 `lorebook_manage`）。
-///
-/// 通过回调解耦状态读写，既可直接对接 `TextStudioController` 与 `TextSceneForgeService`，
-/// 也可复用于独立文本 Agent 的 `story_board` 协同操作及单测独立验证。
+typedef BoardAgentExecutor =
+    Future<Map<String, dynamic>> Function({
+      required String storyId,
+      required String message,
+      required NaiAgentCancellation cancellation,
+    });
+
+/// 第三方 Pi `story_gm` 引擎直连工具执行器（`board_agent` 极简双代理沟通 + 严格单故事隔离的 `lorebook_manage`），
+/// 同时兼容右侧常规文本 Agent 协同的 `story_board` 完整操作（含 `reorder` / `position` / `after_id`）。
 class TextStoryGmTools {
   TextStoryGmTools({
     required this.storyId,
     required TextStory? Function(String storyId) readStory,
     required List<TextLorebookEntry> Function() readLorebooks,
-    required void Function(String storyId, TextStoryBoardCard card)
+    required void Function(
+      String storyId,
+      TextStoryBoardCard card, {
+      String? position,
+      String? afterId,
+    })
     upsertBoardCard,
     required bool Function(String storyId, String cardId) removeBoardCard,
+    void Function(String storyId, List<String> orderedIds)? reorderBoardCards,
     required TextLorebookEntry Function({
       required String name,
       required List<String> keys,
@@ -31,15 +42,18 @@ class TextStoryGmTools {
     addLorebook,
     required void Function(TextLorebookEntry updated) updateLorebook,
     required void Function(String id) deleteLorebook,
+    BoardAgentExecutor? delegateBoard,
     SceneForgeExecutor? forgeScene,
     bool Function()? isAlive,
   }) : _readStory = readStory,
        _readLorebooks = readLorebooks,
        _upsertBoardCard = upsertBoardCard,
        _removeBoardCard = removeBoardCard,
+       _reorderBoardCards = reorderBoardCards,
        _addLorebook = addLorebook,
        _updateLorebook = updateLorebook,
        _deleteLorebook = deleteLorebook,
+       _delegateBoard = delegateBoard,
        _forgeScene = forgeScene,
        _isAlive = isAlive ?? _alwaysAlive;
 
@@ -48,8 +62,16 @@ class TextStoryGmTools {
   final String storyId;
   final TextStory? Function(String storyId) _readStory;
   final List<TextLorebookEntry> Function() _readLorebooks;
-  final void Function(String storyId, TextStoryBoardCard card) _upsertBoardCard;
+  final void Function(
+    String storyId,
+    TextStoryBoardCard card, {
+    String? position,
+    String? afterId,
+  })
+  _upsertBoardCard;
   final bool Function(String storyId, String cardId) _removeBoardCard;
+  final void Function(String storyId, List<String> orderedIds)?
+  _reorderBoardCards;
   final TextLorebookEntry Function({
     required String name,
     required List<String> keys,
@@ -60,6 +82,7 @@ class TextStoryGmTools {
   _addLorebook;
   final void Function(TextLorebookEntry updated) _updateLorebook;
   final void Function(String id) _deleteLorebook;
+  final BoardAgentExecutor? _delegateBoard;
   final SceneForgeExecutor? _forgeScene;
   final bool Function()? _isAlive;
 
@@ -80,6 +103,7 @@ class TextStoryGmTools {
       );
     }
     return switch (name) {
+      'board_agent' => _handleBoardAgent(story, params, cancellation),
       'story_board' => _handleStoryBoard(story, params, cancellation),
       'lorebook_manage' => Future.value(_handleLorebookManage(story, params)),
       _ => throw NaiAgentToolError(
@@ -87,6 +111,33 @@ class TextStoryGmTools {
         'Unknown story_gm tool: $name',
       ),
     };
+  }
+
+  Future<Map<String, dynamic>> _handleBoardAgent(
+    TextStory story,
+    Map<String, dynamic> params,
+    NaiAgentCancellation cancellation,
+  ) async {
+    final delegate = _delegateBoard;
+    if (delegate == null) {
+      throw const NaiAgentToolError(
+        'unavailable',
+        'Board & Scene Craft subagent is not configured in this runtime.',
+      );
+    }
+    final msg = (params['message'] as String? ?? '').trim();
+    if (msg.isEmpty) {
+      throw const NaiAgentToolError(
+        'invalid_args',
+        'board_agent requires a non-empty message.',
+      );
+    }
+    final result = await delegate(
+      storyId: story.id,
+      message: msg,
+      cancellation: cancellation,
+    );
+    return naiAgentTextResult(result);
   }
 
   /// 紧凑序列化卡片：列表与常规写入回执绝不回吐原始 HTML/SVG 源码，防止污染主线上下文。
@@ -449,11 +500,39 @@ class TextStoryGmTools {
           pinToContext: pinned,
           updatedAt: DateTime.now(),
         );
-        _upsertBoardCard(story.id, card);
+        _upsertBoardCard(
+          story.id,
+          card,
+          position: (params['position'] as String?)?.trim(),
+          afterId: (params['after_id'] as String?)?.trim(),
+        );
         return naiAgentTextResult({
           'ok': true,
           'action': 'set_card',
           'card': _serializeCard(card),
+        });
+
+      case 'reorder':
+        final rawIds = params['card_ids'];
+        if (rawIds is! List || rawIds.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'story_board reorder requires non-empty card_ids.',
+          );
+        }
+        final ordered = rawIds
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        _reorderBoardCards?.call(story.id, ordered);
+        final refreshed = _readStory(story.id);
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'reorder',
+          'order': [
+            for (final c in refreshed?.boardCards ?? const <TextStoryBoardCard>[])
+              c.id,
+          ],
         });
 
       case 'remove_card':
