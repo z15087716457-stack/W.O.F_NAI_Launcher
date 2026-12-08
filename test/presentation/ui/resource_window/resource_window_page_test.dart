@@ -514,4 +514,58 @@ void main() {
     }
     expect(find.text('Vibe 库'), findsNothing);
   });
+
+  testWidgets('English top bar fits full tabs without 50/50 clipping and compacts cleanly when tight', (
+    t,
+  ) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+
+    final data = ResourceWindowViewData(
+      kind: FloatingResourceKind.gallery,
+      sections: _view(FloatingResourceKind.gallery).sections,
+      items: _view(FloatingResourceKind.gallery).items,
+      counts: const {
+        FloatingResourceKind.gallery: 25,
+        FloatingResourceKind.blocks: 18,
+        FloatingResourceKind.vibe: 4,
+        FloatingResourceKind.precise: 146,
+      },
+    );
+
+    // 正常宽窗：英文 4 个完整 Tab 全部展示，且 Precise Reference Library 与计数 146 不被裁断
+    t.view.physicalSize = const Size(920, 680);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: GeistTheme.dark,
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: ResourceWindowPage(
+            data: data,
+            actions: ResourceWindowActions.logging((_) {}),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.text('Vibe Library'), findsOneWidget);
+    expect(find.text('Precise Reference Library'), findsOneWidget);
+    expect(find.text('146'), findsOneWidget);
+    final preciseRect = t.getRect(find.byKey(const Key('rw-tab-precise')));
+    final dragRect = t.getRect(find.byKey(const Key('rw-drag')));
+    expect(preciseRect.right, lessThanOrEqualTo(dragRect.left + 1));
+    expect(dragRect.width, greaterThanOrEqualTo(36));
+
+    // 中窄英文窗（660px）：完整英文超宽时自动转紧凑态（非活跃仅图标），不出现半截数字裁切
+    t.view.physicalSize = const Size(660, 680);
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.text('Precise Reference Library'), findsNothing);
+    expect(t.getRect(find.byKey(const Key('rw-drag'))).width, greaterThanOrEqualTo(36));
+  });
 }

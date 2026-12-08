@@ -29,7 +29,9 @@ import '../../providers/image_save_settings_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/local_gallery_provider.dart';
 import '../../providers/locale_provider.dart';
+import '../../providers/nai_agent/nai_agent_management.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../providers/notification_settings_provider.dart';
 import '../../providers/online_gallery_blacklist_provider.dart';
 import '../../providers/proxy_settings_provider.dart';
@@ -72,7 +74,11 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
   final rag = ref.watch(ragSettingsProvider);
   final proxy = ref.watch(proxySettingsNotifierProvider);
   final shortcuts = ref.watch(shortcutConfigNotifierProvider).valueOrNull;
-  final agent = ref.watch(naiAgentUiPreferencesProvider).settings;
+  final agentScope = ref.watch(settingsAgentScopeProvider);
+  final imageAgent = ref.watch(naiAgentUiPreferencesProvider).settings;
+  final agent = agentScope == SettingsAgentScope.text
+      ? ref.watch(textAgentUiPreferencesProvider).settings
+      : imageAgent;
   final upscale = ref.watch(imageWorkflowControllerProvider).upscale;
   final seedId = settingsSeedModel(upscale);
   final seed = upscale.localSeedvr2Options[seedId] ?? const Seedvr2Options();
@@ -160,7 +166,7 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
     SettingKey.seedInputNoise: seed.inputNoise,
     SettingKey.seedLatentNoise: seed.latentNoise,
     SettingKey.kritaBridge: ref.watch(kritaBridgeNotifierProvider).enabled,
-    SettingKey.agentExternalGuidance: agent.externalGuidance,
+    SettingKey.agentExternalGuidance: imageAgent.externalGuidance,
     SettingKey.comfyEnabled: comfy.enabled,
     SettingKey.comfyUrl: comfy.serverUrl,
     SettingKey.proxyEnabled: proxy.enabled,
@@ -459,7 +465,7 @@ class SettingsValueStore {
       case SettingKey.kritaBridge:
         await ref.read(kritaBridgeNotifierProvider.notifier).setEnabled(b);
       case SettingKey.agentExternalGuidance:
-        await ref.read(settingsAgentBackendProvider).update({
+        await ref.read(naiAgentManagementProvider).update({
           'externalGuidance': b,
         });
       case SettingKey.comfyEnabled:

@@ -12,6 +12,7 @@ class TextStudioViewData {
     required this.stories,
     required this.activeStory,
     required this.lorebooks,
+    this.lorebookGroups = const [],
     required this.availableModels,
     required this.activeModel,
     required this.contextAssembly,
@@ -21,9 +22,15 @@ class TextStudioViewData {
     this.customPresets = const [],
     this.loading = false,
     this.generating = false,
+    this.compacting = false,
     this.refreshingSuggestions = false,
     this.tokensPerSecond = 0,
     this.thinkingText = '',
+    this.thinkingCompleted = false,
+    this.activeToolSteps = const [],
+    this.piContextTokens,
+    this.piContextWindow,
+    this.generationError,
     this.errorMessage,
     this.isNaiAuthenticated = false,
     this.agentOpen = false,
@@ -34,6 +41,7 @@ class TextStudioViewData {
   final List<TextStory> stories;
   final TextStory? activeStory;
   final List<TextLorebookEntry> lorebooks;
+  final List<TextLorebookGroup> lorebookGroups;
   final List<TextModelOption> availableModels;
   final TextModelOption activeModel;
   final TextContextAssembly? contextAssembly;
@@ -43,9 +51,15 @@ class TextStudioViewData {
   final List<TextSamplingPreset> customPresets;
   final bool loading;
   final bool generating;
+  final bool compacting;
   final bool refreshingSuggestions;
   final double tokensPerSecond;
   final String thinkingText;
+  final bool thinkingCompleted;
+  final List<TextStoryToolStep> activeToolSteps;
+  final int? piContextTokens;
+  final int? piContextWindow;
+  final String? generationError;
   final String? errorMessage;
   final bool isNaiAuthenticated;
   final bool agentOpen;
@@ -90,13 +104,33 @@ class TextStudioActions {
     required this.onExportStory,
     required this.onImportLorebook,
     required this.onExportLorebook,
+    this.onCreateLorebookGroup,
+    this.onUpdateLorebookGroup,
+    this.onDeleteLorebookGroup,
+    this.onToggleStoryLoreGroup,
+    this.onMoveLorebook,
+    this.onBatchMoveLorebooks,
+    this.onImportLorebookScoped,
+    this.onExportLorebookScoped,
+    this.onOpenWorkbenchForStory,
+    this.onUpdateStoryMemoryById,
+    this.onUpdateStoryAuthorsNoteById,
     required this.onDismissError,
+    this.onDismissGenerationError,
     this.onRefreshSuggestions,
     this.onSaveCustomPreset,
     this.onDeleteCustomPreset,
     this.onSaveCustomScenario,
     this.onDeleteCustomScenario,
     this.onToggleAgent,
+    this.onUpsertBoardCard,
+    this.onRemoveBoardCard,
+    this.onToggleBoardCardCollapsed,
+    this.onToggleBoardCardPinned,
+    this.onToggleBoardListItemChecked,
+    this.onCompactNow,
+    this.onUpdateCompactionSummary,
+    this.onUndoCompaction,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -104,9 +138,11 @@ class TextStudioActions {
     required TextStoryMode mode,
     required String title,
     required String opening,
+    TextStoryEngine? engine,
   })
   onCreateStory;
-  final ValueChanged<TextScenarioTemplate> onCreateFromScenario;
+  final void Function(TextScenarioTemplate template, {TextStoryEngine? engine})
+  onCreateFromScenario;
   final ValueChanged<String> onDeleteStory;
   final ValueChanged<String> onRenameStory;
   final VoidCallback onToggleStoryMode;
@@ -134,6 +170,8 @@ class TextStudioActions {
     required String name,
     required List<String> keys,
     required String content,
+    String? storyId,
+    String? groupId,
   })
   onAddLorebook;
   final ValueChanged<TextLorebookEntry> onUpdateLorebook;
@@ -143,7 +181,32 @@ class TextStudioActions {
   final VoidCallback onExportStory;
   final VoidCallback onImportLorebook;
   final VoidCallback onExportLorebook;
+  final void Function({required String name, String description})?
+  onCreateLorebookGroup;
+  final ValueChanged<TextLorebookGroup>? onUpdateLorebookGroup;
+  final ValueChanged<String>? onDeleteLorebookGroup;
+  final void Function(String storyId, String groupId)? onToggleStoryLoreGroup;
+  final void Function(String entryId, {String? storyId, String? groupId})?
+  onMoveLorebook;
+  final void Function(
+    Iterable<String> entryIds, {
+    String? storyId,
+    String? groupId,
+  })?
+  onBatchMoveLorebooks;
+  final void Function({String? storyId, String? groupId})?
+  onImportLorebookScoped;
+  final void Function({
+    required String filePrefix,
+    required List<TextLorebookEntry> entries,
+  })?
+  onExportLorebookScoped;
+  final ValueChanged<String>? onOpenWorkbenchForStory;
+  final void Function(String storyId, String memory)? onUpdateStoryMemoryById;
+  final void Function(String storyId, String authorsNote)?
+  onUpdateStoryAuthorsNoteById;
   final VoidCallback onDismissError;
+  final VoidCallback? onDismissGenerationError;
   final VoidCallback? onRefreshSuggestions;
   final void Function({
     String? id,
@@ -168,4 +231,14 @@ class TextStudioActions {
   onSaveCustomScenario;
   final ValueChanged<String>? onDeleteCustomScenario;
   final VoidCallback? onToggleAgent;
+  final ValueChanged<TextStoryBoardCard>? onUpsertBoardCard;
+  final ValueChanged<String>? onRemoveBoardCard;
+  final ValueChanged<String>? onToggleBoardCardCollapsed;
+  final ValueChanged<String>? onToggleBoardCardPinned;
+  final void Function(String cardId, int itemIndex)?
+  onToggleBoardListItemChecked;
+  final VoidCallback? onCompactNow;
+  final void Function(String checkpointId, String newSummary)?
+  onUpdateCompactionSummary;
+  final ValueChanged<String>? onUndoCompaction;
 }

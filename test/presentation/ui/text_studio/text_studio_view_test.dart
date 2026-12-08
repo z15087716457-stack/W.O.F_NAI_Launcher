@@ -10,6 +10,7 @@ import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
+import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import '../../../helpers/uiux_frontend_capture.dart';
@@ -26,8 +27,13 @@ void main() {
     VoidCallback? onRefreshSuggestions,
   }) => TextStudioActions(
     onSelectStory: (_) {},
-    onCreateStory: ({required mode, required title, required opening}) {},
-    onCreateFromScenario: (_) {},
+    onCreateStory: ({
+      required mode,
+      required title,
+      required opening,
+      engine,
+    }) {},
+    onCreateFromScenario: (_, {engine}) {},
     onDeleteStory: (_) {},
     onRenameStory: (_) {},
     onToggleStoryMode: onToggleMode ?? () {},
@@ -51,7 +57,13 @@ void main() {
     onToggleIllusCollapsed: (_) {},
     onRemoveIllus: (_) {},
     onSendBlockToImageStudio: (_) {},
-    onAddLorebook: ({required name, required keys, required content}) {},
+    onAddLorebook: ({
+      required name,
+      required keys,
+      required content,
+      storyId,
+      groupId,
+    }) {},
     onUpdateLorebook: (_) {},
     onToggleLorebook: (_) {},
     onDeleteLorebook: (_) {},
@@ -175,13 +187,20 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    final stories = [
+      TextStudioStorageService.buildDefaultStarterStories().first.copyWith(
+        engine: TextStoryEngine.thirdParty,
+        modelId: 'test-reasoner',
+        providerId: 'test-provider',
+      ),
+    ];
     const model = TextModelOption(
       modelId: 'test-reasoner',
       displayName: 'Test reasoner',
       badge: 'Test',
       subtitle: 'https://example.test/v1',
       isOfficialNai: false,
+      providerId: 'test-provider',
       availableReasoningEfforts: [
         'off',
         'on',
@@ -340,20 +359,34 @@ void main() {
     expect(find.text('内置提示词前置指令'), findsNothing);
   });
 
-  testWidgets('third-party model hides Max Tokens slider in params inspector', (
+  testWidgets('third-party story hides ATTG, NAI presets, Max Tokens and shows third-party params & locked engine popover', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    final stories = [
+      TextStudioStorageService.buildDefaultStarterStories().first.copyWith(
+        engine: TextStoryEngine.thirdParty,
+        modelId: 'claude-opus-4-7',
+        providerId: 'anthropic',
+      ),
+    ];
+    const naiModel = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+      isOfficialNai: true,
+    );
     const externalModel = TextModelOption(
       modelId: 'claude-opus-4-7',
       displayName: 'Claude Opus 4.7',
       badge: 'Anthropic',
       subtitle: 'https://api.anthropic.com',
       isOfficialNai: false,
+      providerId: 'anthropic',
       protocol: 'anthropicMessages',
       configuredMaxOutputTokens: 64000,
     );
@@ -371,7 +404,7 @@ void main() {
               stories: stories,
               activeStory: stories.first,
               lorebooks: const [],
-              availableModels: const [externalModel],
+              availableModels: const [naiModel, externalModel],
               activeModel: externalModel,
               contextAssembly: null,
               readingPrefs: const TextReadingPrefs(),
@@ -385,10 +418,51 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // 侧栏显示 T3 Code 风格引擎角标
+    expect(
+      find.byKey(Key('story-engine-badge-${stories.first.id}')),
+      findsOneWidget,
+    );
+    // 第三方故事记忆页签不显示 ATTG 题材头
+    expect(find.byKey(const Key('text-studio-attg-card')), findsNothing);
+
+    // 模型切换浮层锁定同引擎：仅显示第三方模型，不显示官方模型，并带锁提示
+    await tester.tap(find.byKey(const Key('text-studio-model-capsule')));
+    await tester.pumpAndSettle();
+    final popover = find.byKey(const Key('text-studio-model-popover'));
+    expect(
+      find.descendant(of: popover, matching: find.text('Claude Opus 4.7')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: popover, matching: find.text('Xialong v1')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('text-studio-engine-locked-hint')),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // 参数页签无 NAI 预设、无 Max Tokens，显示本故事前置提示词、思维链与全局行动建议配置
     await tester.tap(find.text('参数'));
     await tester.pumpAndSettle();
     expect(find.text('单次输出上限'), findsNothing);
     expect(find.text('重复惩罚'), findsNothing);
+    expect(find.byKey(const Key('text-studio-nai-presets-card')), findsNothing);
+    expect(
+      find.byKey(const Key('text-studio-story-prefix-input')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('text-studio-keep-thinking-toggle')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('text-studio-suggestions-config-card')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('quick suggestions scroll independently and reset on refresh', (
@@ -461,7 +535,7 @@ void main() {
 
     final strip = find.byKey(const Key('text-studio-suggestions-scroll'));
     final refresh = find.byKey(const Key('text-studio-refresh-suggestions'));
-    final header = find.text('快捷建议');
+    final header = find.byKey(const Key('text-studio-suggestions-header'));
     ScrollPosition position() => tester
         .state<ScrollableState>(
           find.descendant(of: strip, matching: find.byType(Scrollable)),
@@ -593,5 +667,648 @@ void main() {
     await tester.tap(find.byKey(const Key('main-nav-text-lorebook')));
     await tester.pump();
     expect(openedTextPage, NavTextPage.lorebook);
+    expect(find.byKey(const Key('main-nav-workspace-fluid')), findsOneWidget);
+  });
+
+  testWidgets('thinking strip scrolls ticker horizontally, expands with scroll body, and preserves expanded state on completion', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final longThinking = List.generate(
+      24,
+      (i) => 'Step ${i + 1}: Analyzing the abandoned carousel clues and clock countdown at 23:47.',
+    ).join('\n');
+
+    Widget wrap(String text, bool completed) => MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 680,
+            child: TextStudioThinkingStrip(
+              key: const Key('text-studio-thinking-strip'),
+              thinkingText: text,
+              completed: completed,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(wrap(longThinking, false));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('正在思考…'), findsOneWidget);
+    final tickerScroll = tester.widget<SingleChildScrollView>(
+      find.byKey(const Key('text-studio-thinking-ticker-scroll')),
+    );
+    expect(tickerScroll.controller!.offset, greaterThan(0));
+    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsNothing);
+
+    // 点击展开并验证内部滚动体与最大高度限制（加载圈持续旋转，用固定 pump）
+    await tester.tap(find.byKey(const Key('text-studio-thinking-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsOneWidget);
+    final bodyRect = tester.getRect(
+      find.byKey(const Key('text-studio-thinking-expanded-body')),
+    );
+    expect(bodyRect.height, lessThanOrEqualTo(241.0));
+
+    // 正文开始输出（completed = true）时切为「思考完成」且不强行关闭已展开面板
+    await tester.pumpWidget(wrap(longThinking, true));
+    await tester.pump();
+    expect(find.text('思考完成'), findsOneWidget);
+    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsOneWidget);
+  });
+
+  testWidgets('TextStudioView shows inline generation error card with retry/dismiss and compact Actions label', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    const model = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+    );
+    var retried = false;
+    var dismissed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: stories,
+              activeStory: stories.first,
+              lorebooks: const [],
+              availableModels: const [model],
+              activeModel: model,
+              contextAssembly: TextContextAssembly.assemble(
+                story: stories.first,
+                availableLorebooks: const [],
+              ),
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: TextStudioStorageService.builtInScenarios,
+              generationError: 'HTTP 502: Upstream gateway timeout',
+            ),
+            actions: TextStudioActions(
+              onSelectStory: (_) {},
+              onCreateStory: ({
+                required mode,
+                required title,
+                required opening,
+                engine,
+              }) {},
+              onCreateFromScenario: (_, {engine}) {},
+              onDeleteStory: (_) {},
+              onRenameStory: (_) {},
+              onToggleStoryMode: () {},
+              onSelectModel: (_) {},
+              onUpdateMemory: (_) {},
+              onUpdateAuthorsNote: (_) {},
+              onUpdateGenreTags: ({genre, tags}) {},
+              onUpdateAdventureNotes: (_) {},
+              onUpdateParams: (_) {},
+              onUpdateReadingPrefs: (_) {},
+              onSetComposerMode: (_) {},
+              onCycleComposerMode: () {},
+              onSubmitGenerate: (_) {},
+              onStopGeneration: () {},
+              onRetryLast: () => retried = true,
+              onUndoLast: () {},
+              onRewindToBlock: (_) {},
+              onCycleBranch: (_, _) {},
+              onEditBlock: (_, _) {},
+              onAttachImageToBlock: (_) {},
+              onToggleIllusCollapsed: (_) {},
+              onRemoveIllus: (_) {},
+              onSendBlockToImageStudio: (_) {},
+              onAddLorebook: ({
+      required name,
+      required keys,
+      required content,
+      storyId,
+      groupId,
+    }) {},
+              onUpdateLorebook: (_) {},
+              onToggleLorebook: (_) {},
+              onDeleteLorebook: (_) {},
+              onImportStory: () {},
+              onExportStory: () {},
+              onImportLorebook: () {},
+              onExportLorebook: () {},
+              onDismissError: () {},
+              onDismissGenerationError: () => dismissed = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 快捷建议已改名更紧凑的「行动」
+    expect(find.text('行动'), findsWidgets);
+    expect(find.text('快捷建议'), findsNothing);
+
+    // 就地错误卡片与重试/关闭按钮可见可点
+    expect(find.byKey(const Key('text-studio-generation-error-card')), findsOneWidget);
+    expect(find.text('HTTP 502: Upstream gateway timeout'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('text-studio-generation-error-retry')));
+    await tester.pump();
+    expect(retried, isTrue);
+    await tester.tap(find.byKey(const Key('text-studio-generation-error-dismiss')));
+    await tester.pump();
+    expect(dismissed, isTrue);
+  });
+
+  testWidgets('top header drag areas across left/center/right panes remain unblocked and non-zero width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    const model = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: WindowChromeScope(
+          enabled: true,
+          draggable: true,
+          captionHeight: 36,
+          child: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: stories,
+                activeStory: stories.first,
+                lorebooks: const [],
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: TextContextAssembly.assemble(
+                  story: stories.first,
+                  availableLorebooks: const [],
+                ),
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: TextStudioStorageService.builtInScenarios,
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dragAreas = find.byKey(const Key('window-header-background-drag'));
+    // 左栏 + 中栏 + 右栏顶部均有有效拖拽面
+    expect(dragAreas, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final rect = tester.getRect(dragAreas.at(i));
+      expect(rect.width, greaterThan(120), reason: 'drag area #$i width');
+      expect(rect.height, greaterThanOrEqualTo(36), reason: 'drag area #$i height');
+    }
+    // 中栏顶栏空白处直接命中测试可达 WindowDragArea（不被带背景色 Container 拦死）
+    final centerDrag = tester.getRect(dragAreas.at(1));
+    final hit = tester.hitTestOnBinding(
+      Offset(centerDrag.center.dx, centerDrag.center.dy),
+    );
+    final hitTypes = hit.path.map((e) => e.target.runtimeType.toString()).join(',');
+    expect(hitTypes, contains('RenderPointerListener'));
+  });
+
+  testWidgets('Story Codex groups entries by story, shared worldbook groups, and unassigned bucket', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final stories = TextStudioStorageService.buildDefaultStarterStories();
+    final storyA = stories.first;
+    final sharedGroup = TextLorebookGroup(
+      id: 'grp_ocean',
+      name: '深海编年史',
+      description: '跨剧本共享设定',
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final entries = [
+      TextLorebookEntry(
+        id: 'lore_a',
+        name: '潮汐钟楼',
+        keys: const ['钟楼'],
+        content: '故事 A 专属词条',
+        storyId: storyA.id,
+      ),
+      const TextLorebookEntry(
+        id: 'lore_shared',
+        name: '深海公约',
+        keys: ['公约'],
+        content: '共享组词条',
+        groupId: 'grp_ocean',
+      ),
+      const TextLorebookEntry(
+        id: 'lore_orphan',
+        name: '旧遗留词条',
+        keys: ['遗留'],
+        content: '尚未归属到任何故事',
+      ),
+    ];
+    const model = TextModelOption(
+      modelId: TextModels.xialongV1,
+      displayName: 'Xialong v1',
+      badge: 'Opus',
+      subtitle: '355B MoE',
+    );
+    String? openedStoryId;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.lorebook,
+              stories: stories,
+              activeStory: storyA,
+              lorebooks: entries,
+              lorebookGroups: [sharedGroup],
+              availableModels: const [model],
+              activeModel: model,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+            ),
+            actions: TextStudioActions(
+              onSelectStory: (_) {},
+              onCreateStory: ({
+                required mode,
+                required title,
+                required opening,
+                engine,
+              }) {},
+              onCreateFromScenario: (_, {engine}) {},
+              onDeleteStory: (_) {},
+              onRenameStory: (_) {},
+              onToggleStoryMode: () {},
+              onSelectModel: (_) {},
+              onUpdateMemory: (_) {},
+              onUpdateAuthorsNote: (_) {},
+              onUpdateGenreTags: ({genre, tags}) {},
+              onUpdateAdventureNotes: (_) {},
+              onUpdateParams: (_) {},
+              onUpdateReadingPrefs: (_) {},
+              onSetComposerMode: (_) {},
+              onCycleComposerMode: () {},
+              onSubmitGenerate: (_) {},
+              onStopGeneration: () {},
+              onRetryLast: () {},
+              onUndoLast: () {},
+              onRewindToBlock: (_) {},
+              onCycleBranch: (_, _) {},
+              onEditBlock: (_, _) {},
+              onAttachImageToBlock: (_) {},
+              onToggleIllusCollapsed: (_) {},
+              onRemoveIllus: (_) {},
+              onSendBlockToImageStudio: (_) {},
+              onAddLorebook: ({
+                required name,
+                required keys,
+                required content,
+                storyId,
+                groupId,
+              }) {},
+              onUpdateLorebook: (_) {},
+              onToggleLorebook: (_) {},
+              onDeleteLorebook: (_) {},
+              onImportStory: () {},
+              onExportStory: () {},
+              onImportLorebook: () {},
+              onExportLorebook: () {},
+              onOpenWorkbenchForStory: (id) => openedStoryId = id,
+              onDismissError: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 默认选中当前活跃故事，仅展示该故事专属词条与设定档案
+    expect(find.byKey(const Key('text-studio-lorebook-page')), findsOneWidget);
+    expect(find.byKey(const Key('text-studio-codex-sidebar')), findsOneWidget);
+    expect(find.text('潮汐钟楼'), findsOneWidget);
+    expect(find.text('深海公约'), findsNothing);
+    expect(find.text('旧遗留词条'), findsNothing);
+
+    // 点击「前往故事工坊」触发回调
+    await tester.tap(find.text('前往故事工坊'));
+    await tester.pump();
+    expect(openedStoryId, storyA.id);
+
+    // 切换到共享世界观组
+    await tester.tap(find.byKey(const Key('codex-group-shared-grp_ocean')));
+    await tester.pumpAndSettle();
+    expect(find.text('深海公约'), findsOneWidget);
+    expect(find.text('潮汐钟楼'), findsNothing);
+
+    // 切换到未归类桶
+    await tester.tap(find.byKey(const Key('codex-group-unassigned')));
+    await tester.pumpAndSettle();
+    expect(find.text('旧遗留词条'), findsOneWidget);
+  });
+
+  testWidgets('third-party story renders Dynamic Story Board, inline Harness thinking/tools, and lossless compaction divider', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const thirdPartyModel = TextModelOption(
+      modelId: 'claude-sonnet-4-6',
+      displayName: 'Claude Sonnet 4.6',
+      badge: 'Anthropic',
+      subtitle: 'https://api.anthropic.com',
+      providerId: 'prov_anthropic',
+      isOfficialNai: false,
+      protocol: 'anthropicMessages',
+      availableReasoningEfforts: ['off', 'low', 'medium', 'high'],
+      contextLimit: 128000,
+    );
+
+    final emptyBoardStory = TextStory(
+      id: 'story_pi_1',
+      mode: TextStoryMode.adventure,
+      title: '克苏鲁雨夜',
+      engine: TextStoryEngine.thirdParty,
+      modelId: thirdPartyModel.modelId,
+      providerId: thirdPartyModel.providerId,
+      params: const TextGenerationParams(keepThinkingHistory: true),
+      blocks: [
+        TextStoryBlock(
+          id: 'blk_open',
+          source: TextBlockSource.prompt,
+          branches: const ['雨滴敲打着废弃钟楼的彩绘玻璃。'],
+          createdAt: DateTime(2026),
+        ),
+        TextStoryBlock(
+          id: 'blk_ai_1',
+          source: TextBlockSource.ai,
+          branches: const ['钟摆停在午夜十二点，角落里的铜铃微微晃动。'],
+          branchThinkings: const ['Check scene tension and update clues card.'],
+          branchToolSteps: const [
+            [
+              TextStoryToolStep(
+                id: 'tc_board',
+                name: 'story_board',
+                summary: 'set_card · 线索',
+                status: 'done',
+                resultSummary: '{"ok":true}',
+              ),
+            ],
+          ],
+          createdAt: DateTime(2026),
+        ),
+      ],
+      compactions: [
+        TextStoryCompactionCheckpoint(
+          id: 'cmp_1',
+          upToBlockId: 'blk_ai_1',
+          summary: '主角抵达雨夜钟楼并发现铜铃异动。',
+          compactedBlockCount: 2,
+          tokensBefore: 1850,
+          piEntryId: 'pi_cmp_1',
+          createdAt: DateTime(2026),
+        ),
+      ],
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    String? editedSummary;
+    String? undoneCheckpointId;
+    var compactedNow = false;
+    (String, int)? toggledListItem;
+
+    TextStudioActions buildActions() => TextStudioActions(
+      onSelectStory: (_) {},
+      onCreateStory: ({
+        required mode,
+        required title,
+        required opening,
+        engine,
+      }) {},
+      onCreateFromScenario: (_, {engine}) {},
+      onDeleteStory: (_) {},
+      onRenameStory: (_) {},
+      onToggleStoryMode: () {},
+      onSelectModel: (_) {},
+      onUpdateMemory: (_) {},
+      onUpdateAuthorsNote: (_) {},
+      onUpdateGenreTags: ({genre, tags}) {},
+      onUpdateAdventureNotes: (_) {},
+      onUpdateParams: (_) {},
+      onUpdateReadingPrefs: (_) {},
+      onSetComposerMode: (_) {},
+      onCycleComposerMode: () {},
+      onSubmitGenerate: (_) {},
+      onStopGeneration: () {},
+      onRetryLast: () {},
+      onUndoLast: () {},
+      onRewindToBlock: (_) {},
+      onCycleBranch: (_, _) {},
+      onEditBlock: (_, _) {},
+      onAttachImageToBlock: (_) {},
+      onToggleIllusCollapsed: (_) {},
+      onRemoveIllus: (_) {},
+      onSendBlockToImageStudio: (_) {},
+      onAddLorebook: ({
+        required name,
+        required keys,
+        required content,
+        storyId,
+        groupId,
+      }) {},
+      onUpdateLorebook: (_) {},
+      onToggleLorebook: (_) {},
+      onDeleteLorebook: (_) {},
+      onImportStory: () {},
+      onExportStory: () {},
+      onImportLorebook: () {},
+      onExportLorebook: () {},
+      onDismissError: () {},
+      onCompactNow: () => compactedNow = true,
+      onUpdateCompactionSummary: (_, summary) => editedSummary = summary,
+      onUndoCompaction: (id) => undoneCheckpointId = id,
+      onToggleBoardListItemChecked: (cardId, idx) =>
+          toggledListItem = (cardId, idx),
+    );
+
+    Widget wrap(
+      TextStory story, {
+      bool generating = false,
+      String thinkingText = '',
+    }) => MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+      home: Scaffold(
+        body: TextStudioView(
+          data: TextStudioViewData(
+            subPage: NavTextPage.stories,
+            stories: [story],
+            activeStory: story,
+            lorebooks: const [],
+            availableModels: const [thirdPartyModel],
+            activeModel: thirdPartyModel,
+            contextAssembly: TextContextAssembly.assemble(
+              story: story,
+              availableLorebooks: const [],
+            ),
+            readingPrefs: const TextReadingPrefs(),
+            composerMode: TextComposerMode.doAction,
+            scenarios: const [],
+            generating: generating,
+            thinkingText: thinkingText,
+          ),
+          actions: buildActions(),
+        ),
+      ),
+    );
+
+    // 1. Empty board state + persisted inline Harness strip + lossless compaction divider
+    await tester.pumpWidget(wrap(emptyBoardStory));
+    await tester.pumpAndSettle();
+
+    expect(find.text('面板'), findsWidgets);
+    expect(find.byKey(const Key('text-studio-board-empty')), findsOneWidget);
+    expect(
+      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('text-studio-tool-steps-blk_ai_1')),
+      findsOneWidget,
+    );
+    expect(find.text('story_board'), findsOneWidget);
+    expect(
+      find.byKey(const Key('text-studio-compaction-divider-cmp_1')),
+      findsOneWidget,
+    );
+    expect(find.text('已压缩以上 2 段剧情'), findsOneWidget);
+    // Original prose above checkpoint remains fully intact
+    expect(find.text('雨滴敲打着废弃钟楼的彩绘玻璃。'), findsOneWidget);
+
+    // Edit compaction summary via modal dialog
+    await tester.tap(find.byKey(const Key('text-studio-compaction-edit-cmp_1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('text-studio-compaction-summary-input')),
+      '修订后的无损压缩摘要',
+    );
+    await tester.tap(find.byKey(const Key('text-studio-compaction-save-btn')));
+    await tester.pumpAndSettle();
+    expect(editedSummary, '修订后的无损压缩摘要');
+
+    // Undo compaction
+    await tester.tap(find.byKey(const Key('text-studio-compaction-undo-cmp_1')));
+    await tester.pump();
+    expect(undoneCheckpointId, 'cmp_1');
+
+    // Switch inspector to Params tab -> Compact Now button works
+    await tester.tap(find.text('参数'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('text-studio-compact-now-btn')),
+    );
+    await tester.tap(find.byKey(const Key('text-studio-compact-now-btn')));
+    await tester.pump();
+    expect(compactedNow, isTrue);
+
+    // 2. While streaming with keepThinkingHistory == true, NO duplicate bottom thinking strip
+    await tester.pumpWidget(
+      wrap(
+        emptyBoardStory,
+        generating: true,
+        thinkingText: 'Live chain of thought...',
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
+
+    // 3. When keepThinkingHistory == false, bottom floating strip shows during generation
+    //    and inline thinking header hides (while board cards render interactively)
+    final populatedStory = emptyBoardStory.copyWith(
+      params: const TextGenerationParams(keepThinkingHistory: false),
+      boardCards: [
+        TextStoryBoardCard(
+          id: 'quests',
+          title: '待办线索',
+          kind: TextStoryBoardCardKind.list,
+          items: const ['检查铜铃'],
+          checked: const [false],
+          updatedAt: DateTime(2026),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      wrap(populatedStory, generating: true, thinkingText: 'Transient thought'),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('text-studio-thinking-strip')), findsOneWidget);
+    expect(
+      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+      findsNothing,
+    );
+
+    // Switch back to Board tab and toggle checklist item
+    await tester.tap(find.text('面板').first);
+    await tester.pump();
+    expect(
+      find.byKey(const Key('text-studio-board-card-quests')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('检查铜铃'));
+    await tester.pump();
+    expect(toggledListItem, ('quests', 0));
   });
 }

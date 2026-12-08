@@ -29,6 +29,10 @@ typedef NaiAgentSessionStarter =
       String? permissionMode,
       String? cacheWarming,
       bool? nextSuggestion,
+      bool? keepThinkingHistory,
+      bool? autoCompactionEnabled,
+      int? compactionKeepRecentTokens,
+      Map<String, dynamic>? extraBodyOverrides,
       String agentProfile,
       NaiAgentToolExecutor? executeDomainTool,
       List<String>? domainToolNames,
@@ -69,6 +73,10 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     permissionMode = 'auto',
     cacheWarming = 'streaming',
     nextSuggestion = true,
+    keepThinkingHistory,
+    autoCompactionEnabled,
+    compactionKeepRecentTokens,
+    extraBodyOverrides,
     agentProfile = 'image',
     executeDomainTool,
     domainToolNames,
@@ -114,8 +122,9 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     }
     final extraNames = extraToolNames ?? const <String>[];
     if (!alive) throw StateError('NAI Agent owner closed');
-    final isTextProfile = agentProfile == 'text';
-    final studio = isTextProfile
+    final isNonImageProfile =
+        agentProfile == 'text' || agentProfile == 'story_gm';
+    final studio = isNonImageProfile
         ? null
         : ref.read(naiAgentStudioFactoryProvider)(
             workspace,
@@ -129,6 +138,13 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
           );
     final effectiveDomainNames =
         domainToolNames ?? studio?.domainToolNames ?? const <String>[];
+    final privateModel = model.toPrivateJson();
+    if (extraBodyOverrides != null && extraBodyOverrides.isNotEmpty) {
+      final existingBody = privateModel['body'] is Map
+          ? Map<String, dynamic>.from(privateModel['body'] as Map)
+          : <String, dynamic>{};
+      privateModel['body'] = {...existingBody, ...extraBodyOverrides};
+    }
     final client = await PiHostClient.start(
       nodeExecutable: nodeExecutable,
       hostScript: hostScript,
@@ -141,11 +157,17 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
       proxyAddress:
           ref.read(proxySettingsNotifierProvider).effectiveProxyAddress ?? '',
       privateModelConfig: {
-        ...model.toPrivateJson(),
-        if (isTextProfile) 'agentProfile': 'text',
+        ...privateModel,
+        if (isNonImageProfile) 'agentProfile': agentProfile,
         'permissionMode': permissionMode ?? 'auto',
         'cacheWarming': cacheWarming ?? 'streaming',
         'nextSuggestion': nextSuggestion ?? true,
+        if (keepThinkingHistory != null)
+          'keepThinkingHistory': keepThinkingHistory,
+        if (autoCompactionEnabled != null)
+          'autoCompactionEnabled': autoCompactionEnabled,
+        if (compactionKeepRecentTokens != null)
+          'compactionKeepRecentTokens': compactionKeepRecentTokens,
         'permissionLabels': {
           'title': currentL10n.naiAgent_permissionTitle,
           'once': currentL10n.naiAgent_permissionOnce,

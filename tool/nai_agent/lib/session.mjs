@@ -6,10 +6,13 @@ import { createAgentSession, createReadTool, DefaultResourceLoader, SessionManag
 import { getCurrentSystemMessage } from '@earendil-works/pi-ai';
 import { createStudioModelRuntime } from './model.mjs';
 import { createImageContext } from './image-context.mjs';
+import { stripHistoricalThinking } from './thinking-context.mjs';
 import { studioTools } from './studio-tools.mjs';
 import { textTools } from './text-tools.mjs';
+import { storyGmTools } from './story-gm-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
 export { textTools } from './text-tools.mjs';
+export { storyGmTools } from './story-gm-tools.mjs';
 import { createNaiInteractionExtension } from './extensions/interaction.mjs';
 import { createSessionHistoryExtension } from './extensions/session-history.mjs';
 import { StudioCacheWarming } from './extensions/cache-warming.mjs';
@@ -53,35 +56,58 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   validateStudioMcp(mcp);
   const redact = mcpRedactor(config, mcp);
   const permissions = createNaiPermissions({ cwd: root, mode: config.permissionMode ?? 'auto', labels: config.permissionLabels, redact });
+  const isTextProfile = config.agentProfile === 'text';
+  const isStoryGmProfile = config.agentProfile === 'story_gm';
+  let keepThinkingHistory = isStoryGmProfile ? config.keepThinkingHistory === true : true;
+  const imageTransform = createImageContext();
+  const transformContext = isStoryGmProfile
+    ? async context => stripHistoricalThinking(await imageTransform(context), keepThinkingHistory)
+    : imageTransform;
   const { runtime, model } = await createStudioModelRuntime(config, {
-    acquireRequest, transformContext: createImageContext(),
+    acquireRequest, transformContext,
   });
   let prompt = systemPrompt;
-  const isTextProfile = config.agentProfile === 'text';
-  const definitions = isTextProfile
-    ? textTools(executeTool, extraToolNames)
-    : studioTools(executeTool, extraToolNames);
+  const definitions = isStoryGmProfile
+    ? storyGmTools(executeTool)
+    : isTextProfile
+      ? textTools(executeTool, extraToolNames)
+      : studioTools(executeTool, extraToolNames);
   const contextToolName = isTextProfile ? 'text_context' : 'studio_context';
   const mcpServerName = isTextProfile ? 'nai_text' : 'nai_studio';
-  const defaultBuiltinSkillsDir = isTextProfile ? builtinTextSkillsDirectory : builtinSkillsDirectory;
+  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile)
+    ? builtinTextSkillsDirectory
+    : builtinSkillsDirectory;
   const resolvedBuiltinSkillsDir = skills.builtinDirectory ?? defaultBuiltinSkillsDir;
-  const interactionTools = definitions.filter(tool => [contextToolName, 'ask_user'].includes(tool.name));
-  const businessTools = definitions.filter(tool => !interactionTools.includes(tool));
-  const names = ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
+  const interactionTools = isStoryGmProfile
+    ? definitions
+    : definitions.filter(tool => [contextToolName, 'ask_user'].includes(tool.name));
+  const businessTools = isStoryGmProfile
+    ? []
+    : definitions.filter(tool => !interactionTools.includes(tool));
+  const hasExternalMcp = Object.keys(mcp.mcpServers ?? {}).length > 0;
+  const names = isStoryGmProfile
+    ? ['read', 'write', 'edit', 'bash', ...interactionTools.map(tool => tool.name)]
+    : ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
   // Detailed tool usage lives in the built-in skill; only the entry points stay here.
-  const toolMap = isTextProfile
+  const toolMap = isStoryGmProfile
     ? ['Tool map:',
-      '- Current Text Studio state: text_context (returns story_version, Adventure Notes, Memory, Author\'s Note, Lorebook hits and blocks).',
-      '- Text Studio operations: codemode with namespace mcp__nai_text. Read the nai-text-studio skill first.',
-      '- Workspace files: read, write, edit, bash.',
-      ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
+      '- Dynamic Story Board: story_board (list / set_card / remove_card) for live location, status, inventory, quests, clues or outlines.',
+      '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
+      '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
     ].join('\n')
-    : ['Tool map:',
-      '- Current Studio state: studio_context (scope=draft returns raw fields and field_versions).',
-      '- Studio operations: codemode with namespace mcp__nai_studio. Read the nai-studio skill first.',
-      '- Workspace files: read, write, edit, bash.',
-      ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
-    ].join('\n');
+    : isTextProfile
+      ? ['Tool map:',
+        '- Current Text Studio state: text_context (returns story_version, Adventure Notes, Memory, Author\'s Note, Lorebook hits and blocks).',
+        '- Text Studio operations: codemode with namespace mcp__nai_text. Read the nai-text-studio skill first.',
+        '- Workspace files: read, write, edit, bash.',
+        ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
+      ].join('\n')
+      : ['Tool map:',
+        '- Current Studio state: studio_context (scope=draft returns raw fields and field_versions).',
+        '- Studio operations: codemode with namespace mcp__nai_studio. Read the nai-studio skill first.',
+        '- Workspace files: read, write, edit, bash.',
+        ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
+      ].join('\n');
   const packageSet = await resolveStudioPackages({ ...packages, cwd: root, agentDir: data });
   const skillSet = resolveStudioSkills({ builtinDirectory: resolvedBuiltinSkillsDir,
     globalDirectory: skills.globalDirectory, workspaceDirectory: skills.workspaceDirectory,
@@ -93,6 +119,13 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     retry: { enabled: (config.retryAttempts ?? 0) > 0, maxRetries: config.retryAttempts ?? 0 },
     images: { autoResize: false },
     cacheWarming: config.cacheWarming ?? 'streaming',
+    ...(isStoryGmProfile ? {
+      compaction: {
+        enabled: config.autoCompactionEnabled === true,
+        keepRecentTokens: Number.isInteger(config.compactionKeepRecentTokens) && config.compactionKeepRecentTokens > 0
+          ? config.compactionKeepRecentTokens : 4096,
+      },
+    } : {}),
   });
   const cacheWarming = new StudioCacheWarming({ model, settingsManager, onChange: onCacheWarmingChange });
   const reserved = new Set([...definitions.map(tool => tool.name), '_nai_extension_ui', 'codemode', 'tool_search', 'session_history', 'agent_manage',
@@ -108,14 +141,31 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   }
   const templateSet = await resolveStudioPromptTemplates({ cwd: root, agentDir: data, ...prompts,
     packagePrompts: packageSet.prompts });
-  const resourceLoader = new StudioResourceLoader({
-    cwd: root, agentDir: data, settingsManager,
-    noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-    additionalExtensionPaths: [...new Set([...extensionPaths, ...packageSet.extensions.map(p => p.path)])],
-    promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
-    // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
-    skillsOverride: () => ({ skills: skillSet.active, diagnostics: [] }),
-    extensionFactories: [cacheWarming.extension, createNaiInteractionExtension(interactionTools), createSessionHistoryExtension(redact), createAgentManagementExtension(executeTool, resolvedBuiltinSkillsDir),
+  const extensionFactories = isStoryGmProfile
+    ? [
+      cacheWarming.extension,
+      createNaiInteractionExtension(interactionTools),
+      ...(hasExternalMcp ? [
+        { name: 'nai-tool-search', factory: createToolSearchExtension() },
+        { name: 'nai-mcp', factory: createStudioMcp({
+          mcp: { ...mcp, builtinEnabled: false },
+          definitions: [],
+          execute: executeTool,
+          agentDir: data,
+          redact,
+          restoredMcpTools,
+          serverName: 'nai_text',
+          serverDescription: '',
+          instructions: '',
+        }) },
+      ] : []),
+      permissions.extension,
+    ]
+    : [
+      cacheWarming.extension,
+      createNaiInteractionExtension(interactionTools),
+      createSessionHistoryExtension(redact),
+      createAgentManagementExtension(executeTool, resolvedBuiltinSkillsDir),
       { name: 'nai-codemode', factory: createCodemodeExtension({ mode: 'on', models: false }) },
       { name: 'nai-tool-search', factory: createToolSearchExtension() },
       { name: 'nai-mcp', factory: createStudioMcp({ mcp, definitions: businessTools,
@@ -128,7 +178,15 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
           ? 'NAI Text Studio operations. Discover schemas on demand; read text_context and pass expected_version before writes. Usage guide: the nai-text-studio skill.'
           : 'NAI Studio operations. Discover schemas on demand; observe real user confirmation and current versions. Usage guide: the nai-studio skill.' }) },
       permissions.extension,
-    ],
+    ];
+  const resourceLoader = new StudioResourceLoader({
+    cwd: root, agentDir: data, settingsManager,
+    noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
+    additionalExtensionPaths: [...new Set([...extensionPaths, ...packageSet.extensions.map(p => p.path)])],
+    promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
+    // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
+    skillsOverride: () => ({ skills: isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active, diagnostics: [] }),
+    extensionFactories,
     agentsFilesOverride: () => ({ agentsFiles: [] }),
     systemPromptOverride: () => prompt + '\n\n' + toolMap,
     appendSystemPromptOverride: () => [],
@@ -174,6 +232,8 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   return { session, manager, redact, model, cacheWarming, sessionDirectory: sessions,
     close, bind, cancelExtensionUi: () => ui.cancel(),
     setPermissionMode: permissions.setMode, getPermissionMode: permissions.getMode,
+    setKeepThinkingHistory(value) { keepThinkingHistory = value === true; },
+    getKeepThinkingHistory: () => keepThinkingHistory,
     contextWindowKnown: Number.isFinite(config.contextWindow) && config.contextWindow > 0,
     extensions: extensions.extensions.map(extension => ({ path: extension.path })),
     skills: skillSet.report,

@@ -14,6 +14,7 @@ import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../prompt_assistant/services/opencode_routing.dart';
 import '../nai_agent/nai_agent_model_provider.dart';
+import 'text_story_pi_bridge.dart';
 
 /// 顶层双工作区模式：图像工作区 vs 文本工作区。
 enum StudioWorkspaceMode { image, text }
@@ -39,15 +40,22 @@ class TextStudioState {
     this.loading = false,
     this.stories = const [],
     this.lorebooks = const [],
+    this.lorebookGroups = const [],
     this.customPresets = const [],
     this.customScenarios = const [],
     this.activeStoryId,
     this.readingPrefs = const TextReadingPrefs(),
     this.composerMode = TextComposerMode.doAction,
     this.generating = false,
+    this.compacting = false,
     this.refreshingSuggestions = false,
     this.tokensPerSecond = 0,
     this.thinkingText = '',
+    this.thinkingCompleted = false,
+    this.activeToolSteps = const [],
+    this.piContextTokens,
+    this.piContextWindow,
+    this.generationError,
     this.errorMessage,
     this.noticeMessage,
   });
@@ -56,15 +64,22 @@ class TextStudioState {
   final bool loading;
   final List<TextStory> stories;
   final List<TextLorebookEntry> lorebooks;
+  final List<TextLorebookGroup> lorebookGroups;
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
   final String? activeStoryId;
   final TextReadingPrefs readingPrefs;
   final TextComposerMode composerMode;
   final bool generating;
+  final bool compacting;
   final bool refreshingSuggestions;
   final double tokensPerSecond;
   final String thinkingText;
+  final bool thinkingCompleted;
+  final List<TextStoryToolStep> activeToolSteps;
+  final int? piContextTokens;
+  final int? piContextWindow;
+  final String? generationError;
   final String? errorMessage;
   final String? noticeMessage;
 
@@ -83,6 +98,7 @@ class TextStudioState {
     bool? loading,
     List<TextStory>? stories,
     List<TextLorebookEntry>? lorebooks,
+    List<TextLorebookGroup>? lorebookGroups,
     List<TextSamplingPreset>? customPresets,
     List<TextScenarioTemplate>? customScenarios,
     String? activeStoryId,
@@ -90,9 +106,17 @@ class TextStudioState {
     TextReadingPrefs? readingPrefs,
     TextComposerMode? composerMode,
     bool? generating,
+    bool? compacting,
     bool? refreshingSuggestions,
     double? tokensPerSecond,
     String? thinkingText,
+    bool? thinkingCompleted,
+    List<TextStoryToolStep>? activeToolSteps,
+    int? piContextTokens,
+    int? piContextWindow,
+    bool clearPiContextUsage = false,
+    String? generationError,
+    bool clearGenerationError = false,
     String? errorMessage,
     bool clearError = false,
     String? noticeMessage,
@@ -102,6 +126,7 @@ class TextStudioState {
     loading: loading ?? this.loading,
     stories: stories ?? this.stories,
     lorebooks: lorebooks ?? this.lorebooks,
+    lorebookGroups: lorebookGroups ?? this.lorebookGroups,
     customPresets: customPresets ?? this.customPresets,
     customScenarios: customScenarios ?? this.customScenarios,
     activeStoryId: clearActiveStoryId
@@ -110,10 +135,22 @@ class TextStudioState {
     readingPrefs: readingPrefs ?? this.readingPrefs,
     composerMode: composerMode ?? this.composerMode,
     generating: generating ?? this.generating,
+    compacting: compacting ?? this.compacting,
     refreshingSuggestions:
         refreshingSuggestions ?? this.refreshingSuggestions,
     tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
     thinkingText: thinkingText ?? this.thinkingText,
+    thinkingCompleted: thinkingCompleted ?? this.thinkingCompleted,
+    activeToolSteps: activeToolSteps ?? this.activeToolSteps,
+    piContextTokens: clearPiContextUsage
+        ? null
+        : (piContextTokens ?? this.piContextTokens),
+    piContextWindow: clearPiContextUsage
+        ? null
+        : (piContextWindow ?? this.piContextWindow),
+    generationError: clearGenerationError
+        ? null
+        : (generationError ?? this.generationError),
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     noticeMessage: clearNotice ? null : (noticeMessage ?? this.noticeMessage),
   );
@@ -133,12 +170,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       String modelId,
     )?
     readModelRequestOverrides,
+    TextStoryPiEngineBridge? piBridge,
   }) : _storage = storage,
        _api = api,
        _readExternalApiKey = readExternalApiKey,
        _readAvailableModels = readAvailableModels,
        _readExternalHeaders = readExternalHeaders,
        _readModelRequestOverrides = readModelRequestOverrides,
+       _piBridge = piBridge,
        super(const TextStudioState());
 
   final TextStudioStorageService _storage;
@@ -150,11 +189,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   final Future<({Map<String, String> headers, Map<String, dynamic> body})>
   Function(String providerId, String modelId)?
   _readModelRequestOverrides;
+  final TextStoryPiEngineBridge? _piBridge;
   final _uuid = const Uuid();
 
   CancelToken? _activeCancelToken;
   StreamSubscription<TextStreamChunk>? _activeSubscription;
   CancelToken? _suggestionsCancelToken;
+  String? _activeTargetBlockId;
+  int? _activeTargetBranchIndex;
+  bool _activeHasWrittenContent = false;
+  String? _activePiStoryId;
+  bool _activePiCancelled = false;
+  ({
+    String storyId,
+    String? steeringInstruction,
+    bool hadPartialContent,
+    String userInputText,
+    String? playerBlockId,
+  })?
+  _lastFailedRequest;
 
   Future<void> ensureLoaded() async {
     if (state.loaded || state.loading) return;
@@ -173,6 +226,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         loading: false,
         stories: snap.stories,
         lorebooks: snap.lorebooks,
+        lorebookGroups: snap.lorebookGroups,
         customPresets: snap.customPresets,
         customScenarios: snap.customScenarios,
         activeStoryId: activeId,
@@ -194,19 +248,41 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextModelOption resolveModelOption(TextStory story) {
     final models = _readAvailableModels();
     for (final m in models) {
-      if (story.providerId == null &&
-          m.isOfficialNai &&
-          m.modelId == story.modelId) {
+      if (story.isOfficialEngine && m.isOfficialNai && m.modelId == story.modelId) {
         return m;
       }
-      if (story.providerId != null &&
+      if (story.isThirdPartyEngine &&
           !m.isOfficialNai &&
           m.providerId == story.providerId &&
           m.modelId == story.modelId) {
         return m;
       }
     }
+    // 同引擎兜底：官方故事只回退官方模型，第三方故事只回退第三方模型
+    final sameEngine = models.where((m) => m.engine == story.engine).firstOrNull;
+    if (sameEngine != null) return sameEngine;
+    if (story.isThirdPartyEngine) {
+      return TextModelOption(
+        modelId: story.modelId,
+        displayName: story.modelId,
+        badge: 'Third-Party',
+        subtitle: '',
+        providerId: story.providerId,
+        isOfficialNai: false,
+      );
+    }
     return models.first;
+  }
+
+  /// 解析全局行动建议应使用的模型（空或已移除时安全回退当前故事模型）。
+  TextModelOption resolveSuggestionsModelOption(TextStory story) {
+    final key = state.readingPrefs.suggestionsModelKey.trim();
+    if (key.isNotEmpty) {
+      final models = _readAvailableModels();
+      final matched = models.where((m) => m.selectionKey == key).firstOrNull;
+      if (matched != null) return matched;
+    }
+    return resolveModelOption(story);
   }
 
   TextContextAssembly? buildActiveContext({String? steeringInstruction}) {
@@ -222,6 +298,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void clearError() => state = state.copyWith(clearError: true);
+  void clearGenerationError() {
+    _lastFailedRequest = null;
+    state = state.copyWith(clearGenerationError: true);
+  }
   void clearNotice() => state = state.copyWith(clearNotice: true);
 
   void _updateActiveStory(
@@ -251,10 +331,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final nextMode = allowed.contains(state.composerMode)
         ? state.composerMode
         : allowed.first;
+    _lastFailedRequest = null;
     state = state.copyWith(
       activeStoryId: target.id,
       composerMode: nextMode,
+      activeToolSteps: const [],
+      clearPiContextUsage: true,
       clearError: true,
+      clearGenerationError: true,
     );
     unawaited(
       _storage.saveStories(state.stories, lastActiveStoryId: target.id),
@@ -277,6 +361,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextStory createStory({
     required TextStoryMode mode,
     required String title,
+    TextStoryEngine? engine,
     String opening = '',
     String folder = '',
     String genre = '',
@@ -290,6 +375,26 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _cancelSuggestionsRefresh();
     final now = DateTime.now();
     final id = 'story_${_uuid.v4()}';
+    final targetEngine =
+        engine ?? state.activeStory?.engine ?? TextStoryEngine.officialNai;
+    final available = _readAvailableModels();
+    final sameEngineModels = available
+        .where((m) => m.engine == targetEngine)
+        .toList();
+    String initialModelId;
+    String? initialProviderId;
+    if (state.activeStory != null && state.activeStory!.engine == targetEngine) {
+      initialModelId = state.activeStory!.modelId;
+      initialProviderId = state.activeStory!.providerId;
+    } else if (sameEngineModels.isNotEmpty) {
+      initialModelId = sameEngineModels.first.modelId;
+      initialProviderId = sameEngineModels.first.isOfficialNai
+          ? null
+          : sameEngineModels.first.providerId;
+    } else {
+      initialModelId = TextModels.xialongV1;
+      initialProviderId = null;
+    }
     final blocks = <TextStoryBlock>[
       if (opening.trim().isNotEmpty)
         TextStoryBlock(
@@ -303,9 +408,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       id: id,
       mode: mode,
       title: title.trim().isEmpty ? 'Untitled' : title.trim(),
+      engine: targetEngine,
       folder: folder,
-      modelId: state.activeStory?.modelId ?? TextModels.xialongV1,
-      providerId: state.activeStory?.providerId,
+      modelId: initialModelId,
+      providerId: initialProviderId,
       genre: genre,
       tags: tags,
       memory: memory,
@@ -317,6 +423,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       updatedAt: now,
     );
     final next = [story, ...state.stories];
+    _lastFailedRequest = null;
     state = state.copyWith(
       stories: List.unmodifiable(next),
       activeStoryId: id,
@@ -324,14 +431,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ? TextComposerMode.doAction
           : TextComposerMode.story,
       clearError: true,
+      clearGenerationError: true,
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: id));
     return story;
   }
 
-  TextStory createFromScenario(TextScenarioTemplate template) => createStory(
+  TextStory createFromScenario(
+    TextScenarioTemplate template, {
+    TextStoryEngine? engine,
+  }) => createStory(
     mode: template.mode,
     title: template.title,
+    engine: engine,
     opening: template.opening,
     folder: template.folder,
     genre: template.genre,
@@ -348,17 +460,31 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
     if (state.activeStoryId == storyId) {
       _cancelSuggestionsRefresh();
+      _lastFailedRequest = null;
     }
     final next = state.stories.where((s) => s.id != storyId).toList();
     final nextActive = state.activeStoryId == storyId
         ? (next.isNotEmpty ? next.first.id : null)
         : state.activeStoryId;
+    // 删除故事同步清理该故事专属词条，避免遗留孤儿设定
+    final nextLore = state.lorebooks
+        .where((e) => e.storyId != storyId)
+        .toList();
+    final loreChanged = nextLore.length != state.lorebooks.length;
     state = state.copyWith(
       stories: List.unmodifiable(next),
+      lorebooks: loreChanged ? List.unmodifiable(nextLore) : state.lorebooks,
       activeStoryId: nextActive,
       clearActiveStoryId: nextActive == null,
+      clearGenerationError: state.activeStoryId == storyId,
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: nextActive));
+    if (loreChanged) {
+      unawaited(_storage.saveLorebooks(nextLore));
+    }
+    if (_piBridge != null) {
+      unawaited(_piBridge.closeStorySession(storyId));
+    }
   }
 
   void renameActiveStory(String title) {
@@ -383,6 +509,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void selectModelForActiveStory(TextModelOption option) {
     _updateActiveStory((s) {
+      // 双引擎彻底分治：故事出生即锁死引擎，禁止中途跨引擎切换
+      if (option.engine != s.engine) return s;
       final nextParams = option.acceptsReasoningEffort(s.params.reasoningEffort)
           ? s.params
           : s.params.copyWith(reasoningEffort: 'auto');
@@ -395,8 +523,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     });
   }
 
-  void updateMemory(String memory) =>
-      _updateActiveStory((s) => s.copyWith(memory: memory));
+  void updateMemory(String memory) {
+    _updateActiveStory((s) => s.copyWith(memory: memory));
+    _syncPiOptionsForActiveStory();
+  }
 
   void updateAuthorsNote(String note) =>
       _updateActiveStory((s) => s.copyWith(authorsNote: note));
@@ -408,8 +538,88 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   void updateAdventureNotes(TextAdventureNotes notes) =>
       _updateActiveStory((s) => s.copyWith(adventureNotes: notes));
 
-  void updateParams(TextGenerationParams params) =>
-      _updateActiveStory((s) => s.copyWith(params: params));
+  void updateParams(TextGenerationParams params) {
+    _updateActiveStory((s) => s.copyWith(params: params));
+    _syncPiOptionsForActiveStory();
+  }
+
+  void _syncPiOptionsForActiveStory() {
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine || _piBridge == null) return;
+    final model = resolveModelOption(story);
+    unawaited(_piBridge.syncOptions(story: story, model: model));
+  }
+
+  // ==================== DYNAMIC STORY BOARD (THIRD-PARTY) ====================
+  void upsertBoardCard(TextStoryBoardCard card, {String? storyId}) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    updateStoryById(targetId, (s) {
+      final exists = s.boardCards.any((c) => c.id == card.id);
+      final next = exists
+          ? [for (final c in s.boardCards) c.id == card.id ? card : c]
+          : [...s.boardCards, card];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    });
+  }
+
+  bool removeBoardCard(String cardId, {String? storyId}) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return false;
+    final story = state.stories.where((s) => s.id == targetId).firstOrNull;
+    if (story == null) return false;
+    final existed = story.boardCards.any((c) => c.id == cardId);
+    if (!existed) return false;
+    updateStoryById(targetId, (s) {
+      final next = s.boardCards.where((c) => c.id != cardId).toList();
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    });
+    return true;
+  }
+
+  void toggleBoardCardCollapsed(String cardId) {
+    _updateActiveStory((s) {
+      final next = [
+        for (final c in s.boardCards)
+          c.id == cardId ? c.copyWith(collapsed: !c.collapsed) : c,
+      ];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    }, touchUpdatedAt: false);
+  }
+
+  void toggleBoardCardPinned(String cardId) {
+    _updateActiveStory((s) {
+      final next = [
+        for (final c in s.boardCards)
+          c.id == cardId ? c.copyWith(pinToContext: !c.pinToContext) : c,
+      ];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    }, touchUpdatedAt: false);
+  }
+
+  void toggleBoardListItemChecked(String cardId, int itemIndex) {
+    _updateActiveStory((s) {
+      final next = [
+        for (final c in s.boardCards)
+          if (c.id == cardId &&
+              c.kind == TextStoryBoardCardKind.list &&
+              itemIndex >= 0 &&
+              itemIndex < c.items.length)
+            c.copyWith(
+              checked: List.unmodifiable([
+                for (var i = 0; i < c.items.length; i++)
+                  i == itemIndex
+                      ? !(i < c.checked.length && c.checked[i])
+                      : (i < c.checked.length && c.checked[i]),
+              ]),
+              updatedAt: DateTime.now(),
+            )
+          else
+            c,
+      ];
+      return s.copyWith(boardCards: List.unmodifiable(next));
+    });
+  }
 
   void updateReadingPrefs(TextReadingPrefs prefs) {
     state = state.copyWith(readingPrefs: prefs);
@@ -427,6 +637,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     final trimmed = rawInput.trim();
     String? steering;
+    String userInputText = '';
+    String? playerBlockId;
 
     if (trimmed.isNotEmpty) {
       final mode = state.composerMode;
@@ -434,6 +646,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         steering = trimmed;
       } else {
         final formatted = formatAdventurePlayerInput(mode, trimmed);
+        userInputText = formatted;
         final source = switch (mode) {
           TextComposerMode.doAction => TextBlockSource.doAction,
           TextComposerMode.sayAction => TextBlockSource.sayAction,
@@ -445,10 +658,29 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           branches: [formatted],
           createdAt: DateTime.now(),
         );
+        playerBlockId = playerBlock.id;
         _updateActiveStory(
           (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, playerBlock])),
         );
       }
+    }
+
+    _lastFailedRequest = null;
+    // 防卫性清理末尾残留的空白 AI 占位块，避免叠加多个空蓝框
+    final latestBeforeAi = state.activeStory;
+    if (latestBeforeAi != null &&
+        latestBeforeAi.blocks.isNotEmpty &&
+        latestBeforeAi.blocks.last.source == TextBlockSource.ai &&
+        latestBeforeAi.blocks.last.activeText.trim().isEmpty) {
+      final reusable = latestBeforeAi.blocks.last;
+      await _runStreamingIntoBlock(
+        targetBlockId: reusable.id,
+        branchIndex: reusable.branchIndex,
+        steeringInstruction: steering,
+        userInputText: userInputText,
+        playerBlockId: playerBlockId,
+      );
+      return;
     }
 
     final aiBlock = TextStoryBlock(
@@ -465,19 +697,73 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       targetBlockId: aiBlock.id,
       branchIndex: 0,
       steeringInstruction: steering,
+      userInputText: userInputText,
+      playerBlockId: playerBlockId,
     );
   }
 
-  /// 对最后一段 AI 续写发起重试，保留旧分支以便随时切换。
+  /// 对最后一段 AI 续写或最近一次失败请求发起重试，保留旧分支且不重复插入玩家消息。
   Future<void> retryLastBlock() async {
     if (state.generating) return;
     final story = state.activeStory;
     if (story == null) return;
+
+    final failed = _lastFailedRequest;
+    if (failed != null && failed.storyId == story.id) {
+      _lastFailedRequest = null;
+      state = state.copyWith(clearGenerationError: true);
+      if (!failed.hadPartialContent) {
+        await _startFreshAiContinuation(
+          steeringInstruction: failed.steeringInstruction,
+          userInputText: failed.userInputText,
+          playerBlockId: failed.playerBlockId,
+        );
+        return;
+      }
+      if (story.blocks.isNotEmpty &&
+          story.blocks.last.source == TextBlockSource.ai) {
+        final last = story.blocks.last;
+        final nextBranchIdx = last.branches.length;
+        final updatedLast = last.copyWith(
+          branches: List.unmodifiable([...last.branches, '']),
+          branchIndex: nextBranchIdx,
+        );
+        final nextBlocks = [
+          ...story.blocks.sublist(0, story.blocks.length - 1),
+          updatedLast,
+        ];
+        _updateActiveStory(
+          (s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)),
+        );
+        await _runStreamingIntoBlock(
+          targetBlockId: updatedLast.id,
+          branchIndex: nextBranchIdx,
+          steeringInstruction: failed.steeringInstruction,
+          excludeBlockId: updatedLast.id,
+          isRetry: true,
+          userInputText: failed.userInputText,
+          playerBlockId: failed.playerBlockId,
+        );
+        return;
+      }
+    }
+
+    state = state.copyWith(clearGenerationError: true);
     if (story.blocks.isEmpty || story.blocks.last.source != TextBlockSource.ai) {
-      await submitAndGenerate();
+      await _startFreshAiContinuation();
       return;
     }
     final last = story.blocks.last;
+    // 若最后一块本身为空占位块，直接复用而不追加第二条空分支
+    if (last.activeText.trim().isEmpty) {
+      await _runStreamingIntoBlock(
+        targetBlockId: last.id,
+        branchIndex: last.branchIndex,
+        excludeBlockId: last.id,
+        isRetry: true,
+      );
+      return;
+    }
     final nextBranchIdx = last.branches.length;
     final updatedLast = last.copyWith(
       branches: List.unmodifiable([...last.branches, '']),
@@ -492,6 +778,45 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       targetBlockId: updatedLast.id,
       branchIndex: nextBranchIdx,
       excludeBlockId: updatedLast.id,
+      isRetry: true,
+    );
+  }
+
+  Future<void> _startFreshAiContinuation({
+    String? steeringInstruction,
+    String userInputText = '',
+    String? playerBlockId,
+  }) async {
+    final story = state.activeStory;
+    if (story == null) return;
+    if (story.blocks.isNotEmpty &&
+        story.blocks.last.source == TextBlockSource.ai &&
+        story.blocks.last.activeText.trim().isEmpty) {
+      final reusable = story.blocks.last;
+      await _runStreamingIntoBlock(
+        targetBlockId: reusable.id,
+        branchIndex: reusable.branchIndex,
+        steeringInstruction: steeringInstruction,
+        userInputText: userInputText,
+        playerBlockId: playerBlockId,
+      );
+      return;
+    }
+    final aiBlock = TextStoryBlock(
+      id: 'blk_${_uuid.v4()}',
+      source: TextBlockSource.ai,
+      branches: const [''],
+      createdAt: DateTime.now(),
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, aiBlock])),
+    );
+    await _runStreamingIntoBlock(
+      targetBlockId: aiBlock.id,
+      branchIndex: 0,
+      steeringInstruction: steeringInstruction,
+      userInputText: userInputText,
+      playerBlockId: playerBlockId,
     );
   }
 
@@ -500,9 +825,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required int branchIndex,
     String? steeringInstruction,
     String? excludeBlockId,
+    bool isRetry = false,
+    String userInputText = '',
+    String? playerBlockId,
   }) async {
     final story = state.activeStory;
     if (story == null) return;
+
+    if (story.isThirdPartyEngine && _piBridge != null) {
+      await _runPiTurnIntoBlock(
+        story: story,
+        targetBlockId: targetBlockId,
+        branchIndex: branchIndex,
+        steeringInstruction: steeringInstruction,
+        isRetry: isRetry,
+        userInputText: userInputText,
+        playerBlockId: playerBlockId,
+      );
+      return;
+    }
 
     final model = resolveModelOption(story);
     final contextStory = story.copyWith(
@@ -560,11 +901,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     final cancelToken = CancelToken();
     _activeCancelToken = cancelToken;
+    _activeTargetBlockId = targetBlockId;
+    _activeTargetBranchIndex = branchIndex;
+    _activeHasWrittenContent = false;
     _cancelSuggestionsRefresh();
     state = state.copyWith(
       generating: true,
       tokensPerSecond: 0,
       thinkingText: '',
+      thinkingCompleted: false,
+      clearGenerationError: true,
       clearError: true,
     );
 
@@ -576,6 +922,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       if (!completer.isCompleted) completer.complete();
       _activeSubscription = null;
       _activeCancelToken = null;
+      _activeTargetBlockId = null;
+      _activeTargetBranchIndex = null;
+      _activeHasWrittenContent = false;
       final generatedText = buffer.toString().trim();
       // 如果未生成任何内容就报错或取消，清理空白占位分支
       if (generatedText.isEmpty) {
@@ -588,13 +937,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           persist: true,
         );
       }
+      if (error != null) {
+        _lastFailedRequest = (
+          storyId: story.id,
+          steeringInstruction: steeringInstruction,
+          hadPartialContent: generatedText.isNotEmpty,
+          userInputText: userInputText,
+          playerBlockId: playerBlockId,
+        );
+      } else {
+        _lastFailedRequest = null;
+      }
       if (mounted) {
         state = state.copyWith(
           generating: false,
           tokensPerSecond: 0,
           thinkingText: '',
-          errorMessage: error,
-          clearError: error == null,
+          thinkingCompleted: false,
+          generationError: error,
+          clearGenerationError: error == null,
         );
         final latest = state.activeStory;
         if (error == null &&
@@ -631,6 +992,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
               RegExp(r'^[\r\n]+'),
               '',
             );
+            if (display.trim().isNotEmpty) {
+              _activeHasWrittenContent = true;
+            }
             _writeBlockBranchText(
               targetBlockId,
               branchIndex,
@@ -644,6 +1008,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
               thinkingText: chunk.reasoningDelta.isNotEmpty
                   ? thinkingBuffer.toString()
                   : state.thinkingText,
+              thinkingCompleted:
+                  state.thinkingCompleted || _activeHasWrittenContent,
             );
           }
         },
@@ -664,6 +1030,343 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
 
     return completer.future;
+  }
+
+  Future<void> _runPiTurnIntoBlock({
+    required TextStory story,
+    required String targetBlockId,
+    required int branchIndex,
+    String? steeringInstruction,
+    required bool isRetry,
+    required String userInputText,
+    String? playerBlockId,
+  }) async {
+    final bridge = _piBridge!;
+
+    // 可选高水位自动压缩（仅第三方引擎，开启 autoCompact 后发新回合前自动沿用当前前缀压缩）
+    if (story.params.autoCompact &&
+        !isRetry &&
+        !state.compacting &&
+        state.piContextTokens != null &&
+        state.piContextWindow != null &&
+        state.piContextWindow! > 0 &&
+        (state.piContextTokens! / state.piContextWindow!) >=
+            story.params.autoCompactThreshold &&
+        story.blocks.length >= 4) {
+      try {
+        await compactActiveStory(silentIfSmall: true);
+      } catch (e) {
+        AppLogger.w('Auto-compact skipped: $e', 'TEXT_STORY_PI');
+      }
+    }
+
+    final latestStory = state.activeStory;
+    if (latestStory == null || latestStory.id != story.id) return;
+    final model = resolveModelOption(latestStory);
+
+    // 解析重试分支的父节点与实际用户输入
+    var effectiveInput = userInputText;
+    var effectivePlayerBlockId = playerBlockId;
+    var branchBeforeRun = false;
+    String? branchParentEntryId;
+
+    final targetIdx = latestStory.blocks.indexWhere(
+      (b) => b.id == targetBlockId,
+    );
+    if (isRetry && targetIdx >= 0) {
+      var searchEnd = targetIdx - 1;
+      if (searchEnd >= 0) {
+        final prev = latestStory.blocks[searchEnd];
+        if (prev.source == TextBlockSource.doAction ||
+            prev.source == TextBlockSource.sayAction ||
+            prev.source == TextBlockSource.user) {
+          if (effectiveInput.trim().isEmpty) {
+            effectiveInput = prev.activeText;
+          }
+          effectivePlayerBlockId ??= prev.id;
+          // Pi 单轮由 [user -> assistant] 组成；重试时退到该 user 之前的父节点以派生干净兄弟分支
+          if (prev.piUserEntryId != null && prev.piUserEntryId!.isNotEmpty) {
+            searchEnd -= 1;
+          }
+        }
+      }
+      for (var i = searchEnd; i >= 0; i--) {
+        final b = latestStory.blocks[i];
+        final candidate = b.activePiEntryId ?? b.piUserEntryId;
+        if (candidate != null && candidate.isNotEmpty) {
+          branchParentEntryId = candidate;
+          break;
+        }
+      }
+      if (latestStory.piSessionFile != null &&
+          latestStory.piSessionFile!.isNotEmpty) {
+        branchBeforeRun = true;
+      }
+    }
+
+    final isOpeningSeed =
+        latestStory.piSessionFile == null ||
+        latestStory.piSessionFile!.trim().isEmpty;
+
+    final contextStory = latestStory.copyWith(
+      blocks: List.unmodifiable(
+        latestStory.blocks.where((b) => b.id != targetBlockId),
+      ),
+    );
+
+    _activeTargetBlockId = targetBlockId;
+    _activeTargetBranchIndex = branchIndex;
+    _activeHasWrittenContent = false;
+    _activePiStoryId = latestStory.id;
+    _activePiCancelled = false;
+    _cancelSuggestionsRefresh();
+
+    state = state.copyWith(
+      generating: true,
+      tokensPerSecond: 0,
+      thinkingText: '',
+      thinkingCompleted: false,
+      activeToolSteps: const [],
+      clearGenerationError: true,
+      clearError: true,
+    );
+
+    final textBuffer = StringBuffer();
+    final thinkingBuffer = StringBuffer();
+    var latestToolSteps = const <TextStoryToolStep>[];
+
+    try {
+      final result = await bridge.runTurn(
+        story: contextStory,
+        model: model,
+        availableLorebooks: state.lorebooks,
+        userInputText: effectiveInput,
+        isOpeningSeed: isOpeningSeed,
+        steeringInstruction: steeringInstruction,
+        branchBeforeRun: branchBeforeRun,
+        branchParentEntryId: branchParentEntryId,
+        onEvent: (ev) {
+          if (_activePiCancelled || !mounted) return;
+          if (ev.thinkingDelta.isNotEmpty) {
+            thinkingBuffer.write(ev.thinkingDelta);
+          }
+          if (ev.textDelta.isNotEmpty) {
+            textBuffer.write(ev.textDelta);
+            final display = textBuffer.toString().replaceFirst(
+              RegExp(r'^[\r\n]+'),
+              '',
+            );
+            if (display.trim().isNotEmpty) {
+              _activeHasWrittenContent = true;
+            }
+            _writeBlockBranchText(
+              targetBlockId,
+              branchIndex,
+              display,
+              persist: false,
+            );
+          }
+          if (ev.toolSteps != null) {
+            latestToolSteps = ev.toolSteps!;
+          }
+          if (mounted) {
+            state = state.copyWith(
+              tokensPerSecond: ev.tokensPerSecond ?? state.tokensPerSecond,
+              thinkingText: ev.thinkingDelta.isNotEmpty
+                  ? thinkingBuffer.toString()
+                  : state.thinkingText,
+              thinkingCompleted:
+                  state.thinkingCompleted || _activeHasWrittenContent,
+              activeToolSteps: ev.toolSteps ?? state.activeToolSteps,
+              piContextTokens: ev.contextTokens ?? state.piContextTokens,
+              piContextWindow: ev.contextWindow ?? state.piContextWindow,
+            );
+          }
+        },
+      );
+
+      final wasCancelled = _activePiCancelled;
+      _activeTargetBlockId = null;
+      _activeTargetBranchIndex = null;
+      _activeHasWrittenContent = false;
+      _activePiStoryId = null;
+      _activePiCancelled = false;
+
+      final finalText = result.text.trim().isNotEmpty
+          ? result.text.trim()
+          : textBuffer.toString().trim();
+      final finalThinking = result.thinking.trim().isNotEmpty
+          ? result.thinking.trim()
+          : thinkingBuffer.toString().trim();
+      final finalTools = result.toolSteps.isNotEmpty
+          ? result.toolSteps
+          : latestToolSteps;
+
+      if (finalText.isEmpty) {
+        _cleanupEmptyBranch(targetBlockId, branchIndex);
+        if (!wasCancelled) {
+          _lastFailedRequest = (
+            storyId: latestStory.id,
+            steeringInstruction: steeringInstruction,
+            hadPartialContent: false,
+            userInputText: effectiveInput,
+            playerBlockId: effectivePlayerBlockId,
+          );
+        }
+        if (mounted) {
+          state = state.copyWith(
+            generating: false,
+            tokensPerSecond: 0,
+            thinkingText: '',
+            thinkingCompleted: false,
+            activeToolSteps: const [],
+            generationError: wasCancelled
+                ? null
+                : 'Model returned an empty response.',
+            clearGenerationError: wasCancelled,
+          );
+        }
+        return;
+      }
+
+      _writeBlockBranchOutcome(
+        storyId: latestStory.id,
+        blockId: targetBlockId,
+        branchIndex: branchIndex,
+        text: finalText,
+        thinking: finalThinking,
+        toolSteps: finalTools,
+        assistantPiEntryId: result.assistantEntryId,
+        playerBlockId: effectivePlayerBlockId,
+        userPiEntryId: result.userEntryId,
+        sessionFile: result.sessionFile,
+      );
+      _lastFailedRequest = null;
+
+      if (mounted) {
+        state = state.copyWith(
+          generating: false,
+          tokensPerSecond: 0,
+          thinkingText: '',
+          thinkingCompleted: false,
+          activeToolSteps: const [],
+          piContextTokens: result.contextTokens ?? state.piContextTokens,
+          piContextWindow: result.contextWindow ?? state.piContextWindow,
+          clearGenerationError: true,
+        );
+        final active = state.activeStory;
+        if (!wasCancelled &&
+            active != null &&
+            active.mode == TextStoryMode.adventure &&
+            state.readingPrefs.showSuggestions) {
+          unawaited(refreshSuggestions());
+        }
+      }
+    } catch (e, s) {
+      final wasCancelled = _activePiCancelled;
+      _activeTargetBlockId = null;
+      _activeTargetBranchIndex = null;
+      _activeHasWrittenContent = false;
+      _activePiStoryId = null;
+      _activePiCancelled = false;
+
+      final partial = textBuffer.toString().trim();
+      if (partial.isEmpty) {
+        _cleanupEmptyBranch(targetBlockId, branchIndex);
+      } else {
+        _writeBlockBranchText(
+          targetBlockId,
+          branchIndex,
+          partial,
+          persist: true,
+        );
+      }
+      if (!wasCancelled) {
+        AppLogger.e('TextStudio Pi turn failed', e, s);
+        _lastFailedRequest = (
+          storyId: latestStory.id,
+          steeringInstruction: steeringInstruction,
+          hadPartialContent: partial.isNotEmpty,
+          userInputText: effectiveInput,
+          playerBlockId: effectivePlayerBlockId,
+        );
+      }
+      if (mounted) {
+        state = state.copyWith(
+          generating: false,
+          tokensPerSecond: 0,
+          thinkingText: '',
+          thinkingCompleted: false,
+          activeToolSteps: const [],
+          generationError: wasCancelled ? null : _formatError(e),
+          clearGenerationError: wasCancelled,
+        );
+      }
+    }
+  }
+
+  void _writeBlockBranchOutcome({
+    required String storyId,
+    required String blockId,
+    required int branchIndex,
+    required String text,
+    required String thinking,
+    required List<TextStoryToolStep> toolSteps,
+    String? assistantPiEntryId,
+    String? playerBlockId,
+    String? userPiEntryId,
+    String? sessionFile,
+  }) {
+    updateStoryById(storyId, (current) {
+      final nextBlocks = [
+        for (final b in current.blocks)
+          if (b.id == blockId && branchIndex < b.branches.length)
+            b.copyWith(
+              branches: List.unmodifiable([
+                for (var i = 0; i < b.branches.length; i++)
+                  i == branchIndex ? text : b.branches[i],
+              ]),
+              branchIndex: branchIndex,
+              branchThinkings: List.unmodifiable([
+                for (var i = 0; i < b.branches.length; i++)
+                  i == branchIndex
+                      ? thinking
+                      : (i < b.branchThinkings.length
+                            ? b.branchThinkings[i]
+                            : ''),
+              ]),
+              branchToolSteps: List.unmodifiable([
+                for (var i = 0; i < b.branches.length; i++)
+                  i == branchIndex
+                      ? List<TextStoryToolStep>.unmodifiable(toolSteps)
+                      : (i < b.branchToolSteps.length
+                            ? b.branchToolSteps[i]
+                            : const <TextStoryToolStep>[]),
+              ]),
+              branchPiEntryIds: List.unmodifiable([
+                for (var i = 0; i < b.branches.length; i++)
+                  i == branchIndex
+                      ? assistantPiEntryId
+                      : (i < b.branchPiEntryIds.length
+                            ? b.branchPiEntryIds[i]
+                            : null),
+              ]),
+            )
+          else if (playerBlockId != null &&
+              b.id == playerBlockId &&
+              userPiEntryId != null &&
+              userPiEntryId.isNotEmpty)
+            b.copyWith(piUserEntryId: userPiEntryId)
+          else
+            b,
+      ];
+      return current.copyWith(
+        blocks: List.unmodifiable(nextBlocks),
+        piSessionFile: (sessionFile != null && sessionFile.isNotEmpty)
+            ? sessionFile
+            : current.piSessionFile,
+      );
+    });
   }
 
   void _writeBlockBranchText(
@@ -721,9 +1424,24 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         for (var i = 0; i < b.branches.length; i++)
           if (i != branchIndex) b.branches[i],
       ];
+      final keptThinkings = [
+        for (var i = 0; i < b.branchThinkings.length; i++)
+          if (i != branchIndex) b.branchThinkings[i],
+      ];
+      final keptToolSteps = [
+        for (var i = 0; i < b.branchToolSteps.length; i++)
+          if (i != branchIndex) b.branchToolSteps[i],
+      ];
+      final keptPiIds = [
+        for (var i = 0; i < b.branchPiEntryIds.length; i++)
+          if (i != branchIndex) b.branchPiEntryIds[i],
+      ];
       nextBlocks.add(
         b.copyWith(
           branches: List.unmodifiable(kept),
+          branchThinkings: List.unmodifiable(keptThinkings),
+          branchToolSteps: List.unmodifiable(keptToolSteps),
+          branchPiEntryIds: List.unmodifiable(keptPiIds),
           branchIndex: (kept.length - 1).clamp(0, kept.length - 1),
         ),
       );
@@ -763,7 +1481,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final token = CancelToken();
     _suggestionsCancelToken = token;
     final targetStoryId = story.id;
-    final model = resolveModelOption(story);
+    final model = resolveSuggestionsModelOption(story);
+    final effortSetting = state.readingPrefs.suggestionsReasoningEffort;
 
     if (mounted) {
       state = state.copyWith(refreshingSuggestions: true);
@@ -801,6 +1520,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         externalHeaders: mergedHeaders,
         externalBodyOverrides: bodyOverrides,
         avoidSuggestions: avoidCurrent ? story.suggestions : const [],
+        reasoningEffort: effortSetting,
         cancelToken: token,
       );
       if (!mounted || token.isCancelled) return;
@@ -851,15 +1571,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void stopGeneration() {
+    final targetBlockId = _activeTargetBlockId;
+    final targetBranchIndex = _activeTargetBranchIndex;
+    final hasContent = _activeHasWrittenContent;
+    final piStoryId = _activePiStoryId;
+    _activeTargetBlockId = null;
+    _activeTargetBranchIndex = null;
+    _activeHasWrittenContent = false;
+    _activePiStoryId = null;
+    if (piStoryId != null) {
+      _activePiCancelled = true;
+      if (_piBridge != null) {
+        unawaited(_piBridge.abort(piStoryId));
+      }
+    }
     _activeCancelToken?.cancel('user_stopped');
     _activeSubscription?.cancel();
     _activeCancelToken = null;
     _activeSubscription = null;
+    if (!hasContent && targetBlockId != null && targetBranchIndex != null) {
+      _cleanupEmptyBranch(targetBlockId, targetBranchIndex);
+    }
     if (mounted && state.generating) {
       state = state.copyWith(
         generating: false,
         tokensPerSecond: 0,
         thinkingText: '',
+        thinkingCompleted: false,
+        activeToolSteps: const [],
       );
     }
   }
@@ -867,24 +1606,82 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   void undoLastBlock() {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
+    _lastFailedRequest = null;
+    state = state.copyWith(clearGenerationError: true);
     final story = state.activeStory;
     if (story == null || story.blocks.length <= 1) return;
+    final remaining = story.blocks.sublist(0, story.blocks.length - 1);
+    final remainingIds = {for (final b in remaining) b.id};
+    final keptCompactions = story.compactions
+        .where((c) => remainingIds.contains(c.upToBlockId))
+        .toList();
     _updateActiveStory(
       (s) => s.copyWith(
-        blocks: List.unmodifiable(s.blocks.sublist(0, s.blocks.length - 1)),
+        blocks: List.unmodifiable(remaining),
+        compactions: List.unmodifiable(keptCompactions),
       ),
     );
+    _syncPiLeafAfterRewind();
   }
 
   void rewindToBlock(String blockId) {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
+    _lastFailedRequest = null;
+    state = state.copyWith(clearGenerationError: true);
     final story = state.activeStory;
     if (story == null) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0 || idx >= story.blocks.length - 1) return;
+    final remaining = story.blocks.sublist(0, idx + 1);
+    final remainingIds = {for (final b in remaining) b.id};
+    final keptCompactions = story.compactions
+        .where((c) => remainingIds.contains(c.upToBlockId))
+        .toList();
     _updateActiveStory(
-      (s) => s.copyWith(blocks: List.unmodifiable(s.blocks.sublist(0, idx + 1))),
+      (s) => s.copyWith(
+        blocks: List.unmodifiable(remaining),
+        compactions: List.unmodifiable(keptCompactions),
+      ),
+    );
+    _syncPiLeafAfterRewind();
+  }
+
+  void _syncPiLeafAfterRewind() {
+    final story = state.activeStory;
+    if (story == null ||
+        !story.isThirdPartyEngine ||
+        _piBridge == null ||
+        story.piSessionFile == null ||
+        story.piSessionFile!.isEmpty) {
+      return;
+    }
+    String? targetEntryId;
+    if (story.blocks.isNotEmpty) {
+      final lastBlock = story.blocks.last;
+      final trailingCmp = story.compactions
+          .where((c) => c.upToBlockId == lastBlock.id && c.piEntryId != null)
+          .lastOrNull;
+      if (trailingCmp != null) {
+        targetEntryId = trailingCmp.piEntryId;
+      } else {
+        for (var i = story.blocks.length - 1; i >= 0; i--) {
+          final b = story.blocks[i];
+          final candidate = b.activePiEntryId ?? b.piUserEntryId;
+          if (candidate != null && candidate.isNotEmpty) {
+            targetEntryId = candidate;
+            break;
+          }
+        }
+      }
+    }
+    final model = resolveModelOption(story);
+    unawaited(
+      _piBridge
+          .branchTo(story: story, model: model, entryId: targetEntryId)
+          .catchError((Object e) {
+            AppLogger.w('Story Pi rewind sync skipped: $e', 'TEXT_STORY_PI');
+          }),
     );
   }
 
@@ -901,6 +1698,183 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(blocks: List.unmodifiable(next));
     }, touchUpdatedAt: false);
+
+    final updated = state.activeStory;
+    if (updated == null ||
+        !updated.isThirdPartyEngine ||
+        _piBridge == null ||
+        updated.piSessionFile == null ||
+        updated.piSessionFile!.isEmpty) {
+      return;
+    }
+    final target = updated.blocks.where((b) => b.id == blockId).firstOrNull;
+    final entryId = target?.activePiEntryId;
+    if (entryId != null && entryId.isNotEmpty) {
+      final model = resolveModelOption(updated);
+      unawaited(
+        _piBridge
+            .branchTo(story: updated, model: model, entryId: entryId)
+            .catchError((Object e) {
+              AppLogger.w('Story Pi branch sync skipped: $e', 'TEXT_STORY_PI');
+            }),
+      );
+    }
+  }
+
+  // ==================== LOSSLESS COMPACTION (THIRD-PARTY) ====================
+  Future<void> compactActiveStory({
+    String? instructions,
+    bool silentIfSmall = false,
+  }) async {
+    if (state.generating || state.compacting) return;
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine || _piBridge == null) return;
+    final anchorIdx = story.blocks.lastIndexWhere(
+      (b) => b.activeText.trim().isNotEmpty,
+    );
+    if (anchorIdx < 0) return;
+    final anchorBlock = story.blocks[anchorIdx];
+
+    state = state.copyWith(compacting: true, clearError: true);
+    try {
+      final model = resolveModelOption(story);
+      final result = await _piBridge.compact(
+        story: story,
+        model: model,
+        instructions: instructions,
+      );
+      if (!mounted) return;
+      final prevAnchorId = story.latestCompaction?.upToBlockId;
+      final prevIdx = prevAnchorId == null
+          ? -1
+          : story.blocks.indexWhere((b) => b.id == prevAnchorId);
+      final compactedCount = (anchorIdx - prevIdx).clamp(1, story.blocks.length);
+
+      final checkpoint = TextStoryCompactionCheckpoint(
+        id: 'cmp_${_uuid.v4()}',
+        upToBlockId: anchorBlock.id,
+        summary: result.summary.trim(),
+        compactedBlockCount: compactedCount,
+        tokensBefore: result.tokensBefore,
+        piEntryId: result.entryId.isNotEmpty ? result.entryId : null,
+        piParentEntryId: result.parentEntryId,
+        createdAt: DateTime.now(),
+      );
+      updateStoryById(story.id, (s) {
+        final filtered = s.compactions
+            .where((c) => c.upToBlockId != anchorBlock.id)
+            .toList();
+        return s.copyWith(
+          compactions: List.unmodifiable([...filtered, checkpoint]),
+          piSessionFile:
+              (result.sessionFile != null && result.sessionFile!.isNotEmpty)
+              ? result.sessionFile
+              : s.piSessionFile,
+        );
+      });
+      state = state.copyWith(compacting: false, clearPiContextUsage: true);
+    } catch (e, s) {
+      if (!mounted) return;
+      final msg = _formatError(e);
+      if (!silentIfSmall) {
+        AppLogger.e('TextStudio compaction failed', e, s);
+      }
+      state = state.copyWith(
+        compacting: false,
+        errorMessage: silentIfSmall ? state.errorMessage : msg,
+      );
+    }
+  }
+
+  Future<void> updateCompactionSummary(
+    String checkpointId,
+    String newSummary,
+  ) async {
+    final trimmed = newSummary.trim();
+    if (trimmed.isEmpty || state.generating || state.compacting) return;
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine) return;
+    final cp = story.compactions
+        .where((c) => c.id == checkpointId)
+        .firstOrNull;
+    if (cp == null) return;
+
+    try {
+      String? nextPiEntryId = cp.piEntryId;
+      String? nextParentEntryId = cp.piParentEntryId;
+      if (_piBridge != null &&
+          cp.piEntryId != null &&
+          cp.piEntryId!.isNotEmpty) {
+        final model = resolveModelOption(story);
+        final updated = await _piBridge.updateCompaction(
+          story: story,
+          model: model,
+          compactionEntryId: cp.piEntryId!,
+          summary: trimmed,
+        );
+        nextPiEntryId = updated.entryId;
+        nextParentEntryId = updated.parentEntryId ?? nextParentEntryId;
+      }
+      updateStoryById(story.id, (s) {
+        final next = [
+          for (final item in s.compactions)
+            item.id == checkpointId
+                ? item.copyWith(
+                    summary: trimmed,
+                    piEntryId: nextPiEntryId,
+                    piParentEntryId: nextParentEntryId,
+                  )
+                : item,
+        ];
+        return s.copyWith(compactions: List.unmodifiable(next));
+      });
+    } catch (e, s) {
+      AppLogger.e('TextStudio updateCompactionSummary failed', e, s);
+      if (mounted) {
+        state = state.copyWith(errorMessage: _formatError(e));
+      }
+    }
+  }
+
+  Future<void> undoCompaction(String checkpointId) async {
+    if (state.generating || state.compacting) return;
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine) return;
+    final idx = story.compactions.indexWhere((c) => c.id == checkpointId);
+    if (idx < 0) return;
+    final cp = story.compactions[idx];
+
+    try {
+      if (_piBridge != null &&
+          story.piSessionFile != null &&
+          story.piSessionFile!.isNotEmpty) {
+        String? restoreEntryId = cp.piParentEntryId;
+        if (restoreEntryId == null || restoreEntryId.isEmpty) {
+          final anchor = story.blocks
+              .where((b) => b.id == cp.upToBlockId)
+              .firstOrNull;
+          restoreEntryId = anchor?.activePiEntryId ?? anchor?.piUserEntryId;
+        }
+        final model = resolveModelOption(story);
+        await _piBridge.branchTo(
+          story: story,
+          model: model,
+          entryId: restoreEntryId,
+        );
+      }
+      updateStoryById(story.id, (s) {
+        final kept = s.compactions.sublist(0, idx);
+        return s.copyWith(compactions: List.unmodifiable(kept));
+      });
+      if (mounted) {
+        state = state.copyWith(clearPiContextUsage: true);
+      }
+    } catch (e, s) {
+      AppLogger.e('TextStudio undoCompaction failed', e, s);
+      if (mounted) {
+        state = state.copyWith(errorMessage: _formatError(e));
+      }
+    }
   }
 
   void editBlock(String blockId, String newText) {
@@ -963,13 +1937,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     });
   }
 
-  // ==================== LOREBOOK ====================
+  // ==================== LOREBOOK & SHARED GROUPS ====================
   TextLorebookEntry addLorebook({
     required String name,
     required List<String> keys,
     required String content,
     String? storyId,
+    String? groupId,
   }) {
+    final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
+    final normalizedStory = normalizedGroup == null && storyId?.trim().isNotEmpty == true
+        ? storyId
+        : null;
     final entry = TextLorebookEntry(
       id: 'lore_${_uuid.v4()}',
       name: name.trim().isEmpty ? 'Untitled' : name.trim(),
@@ -977,12 +1956,112 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         keys.map((k) => k.trim()).where((k) => k.isNotEmpty),
       ),
       content: content.trim(),
-      storyId: storyId,
+      storyId: normalizedStory,
+      groupId: normalizedGroup,
     );
     final next = [entry, ...state.lorebooks];
     state = state.copyWith(lorebooks: List.unmodifiable(next));
     unawaited(_storage.saveLorebooks(next));
     return entry;
+  }
+
+  void moveLorebook(
+    String entryId, {
+    String? storyId,
+    String? groupId,
+  }) => batchMoveLorebooks([entryId], storyId: storyId, groupId: groupId);
+
+  void batchMoveLorebooks(
+    Iterable<String> entryIds, {
+    String? storyId,
+    String? groupId,
+  }) {
+    final targets = entryIds.toSet();
+    if (targets.isEmpty) return;
+    final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
+    final normalizedStory =
+        normalizedGroup == null && storyId?.trim().isNotEmpty == true
+        ? storyId
+        : null;
+    final next = [
+      for (final e in state.lorebooks)
+        if (targets.contains(e.id))
+          e.copyWith(
+            storyId: normalizedStory,
+            clearStoryId: normalizedStory == null,
+            groupId: normalizedGroup,
+            clearGroupId: normalizedGroup == null,
+          )
+        else
+          e,
+    ];
+    state = state.copyWith(lorebooks: List.unmodifiable(next));
+    unawaited(_storage.saveLorebooks(next));
+  }
+
+  TextLorebookGroup addLorebookGroup({
+    required String name,
+    String description = '',
+  }) {
+    final group = TextLorebookGroup(
+      id: 'lgrp_${_uuid.v4()}',
+      name: name.trim().isEmpty ? 'Untitled Group' : name.trim(),
+      description: description.trim(),
+      createdAt: DateTime.now(),
+    );
+    final next = [...state.lorebookGroups, group];
+    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
+    unawaited(_storage.saveLorebookGroups(next));
+    return group;
+  }
+
+  void updateLorebookGroup(TextLorebookGroup updated) {
+    final next = [
+      for (final g in state.lorebookGroups) g.id == updated.id ? updated : g,
+    ];
+    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
+    unawaited(_storage.saveLorebookGroups(next));
+  }
+
+  void deleteLorebookGroup(String groupId) {
+    final nextGroups = state.lorebookGroups
+        .where((g) => g.id != groupId)
+        .toList();
+    // 解除故事挂载并将该组词条退回未归类池，防止误删词条内容
+    final nextStories = [
+      for (final s in state.stories)
+        s.attachedLoreGroupIds.contains(groupId)
+            ? s.copyWith(
+                attachedLoreGroupIds: List.unmodifiable(
+                  s.attachedLoreGroupIds.where((id) => id != groupId),
+                ),
+              )
+            : s,
+    ];
+    final nextLore = [
+      for (final e in state.lorebooks)
+        e.groupId == groupId ? e.copyWith(clearGroupId: true) : e,
+    ];
+    state = state.copyWith(
+      lorebookGroups: List.unmodifiable(nextGroups),
+      stories: List.unmodifiable(nextStories),
+      lorebooks: List.unmodifiable(nextLore),
+    );
+    unawaited(_storage.saveLorebookGroups(nextGroups));
+    unawaited(
+      _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
+    );
+    unawaited(_storage.saveLorebooks(nextLore));
+  }
+
+  void toggleStoryAttachedLoreGroup(String storyId, String groupId) {
+    updateStoryById(storyId, (s) {
+      final attached = s.attachedLoreGroupIds.contains(groupId);
+      final next = attached
+          ? s.attachedLoreGroupIds.where((id) => id != groupId).toList()
+          : [...s.attachedLoreGroupIds, groupId];
+      return s.copyWith(attachedLoreGroupIds: List.unmodifiable(next));
+    });
   }
 
   void updateLorebook(TextLorebookEntry updated) {
@@ -1180,19 +2259,38 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return _storage.exportStoryJson(story);
   }
 
-  int importLorebookJson(String rawJson) {
+  int importLorebookJson(
+    String rawJson, {
+    String? storyId,
+    String? groupId,
+  }) {
     final entries = parseImportedLorebookJson(
       rawJson,
       idGenerator: () => 'lore_${_uuid.v4()}',
     );
     if (entries.isEmpty) return 0;
-    final next = [...entries, ...state.lorebooks];
+    final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
+    final normalizedStory =
+        normalizedGroup == null && storyId?.trim().isNotEmpty == true
+        ? storyId
+        : null;
+    final scoped = [
+      for (final e in entries)
+        e.copyWith(
+          storyId: normalizedStory,
+          clearStoryId: normalizedStory == null,
+          groupId: normalizedGroup,
+          clearGroupId: normalizedGroup == null,
+        ),
+    ];
+    final next = [...scoped, ...state.lorebooks];
     state = state.copyWith(lorebooks: List.unmodifiable(next));
     unawaited(_storage.saveLorebooks(next));
-    return entries.length;
+    return scoped.length;
   }
 
-  String exportLorebookJson() => _storage.exportLorebookJson(state.lorebooks);
+  String exportLorebookJson({List<TextLorebookEntry>? entries}) =>
+      _storage.exportLorebookJson(entries ?? state.lorebooks);
 
   @override
   void dispose() {
@@ -1214,6 +2312,7 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
       subtitle: '355B MoE · 28k+8k',
       isOfficialNai: true,
       availableReasoningEfforts: ['off', 'on'],
+      logoAsset: 'novelai',
       contextLimit: 28672,
       rolloverLimit: 8192,
       maxOutputTokensLimit: 6144,
@@ -1225,6 +2324,7 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
       subtitle: '355B MoE · 12k–28k',
       isOfficialNai: true,
       availableReasoningEfforts: const ['off', 'on'],
+      logoAsset: 'novelai',
       contextLimit: 28672,
       rolloverLimit: 8192,
       maxOutputTokensLimit: 4096,
@@ -1395,7 +2495,8 @@ String? _resolveModelLogoAsset(ProviderConfig provider, String modelName) {
   };
 }
 
-final textStudioControllerProvider =
+final StateNotifierProvider<TextStudioController, TextStudioState>
+textStudioControllerProvider =
     StateNotifierProvider<TextStudioController, TextStudioState>((ref) {
       final storage = ref.read(textStudioStorageServiceProvider);
       final api = ref.watch(naiTextGenerationApiServiceProvider);
@@ -1424,5 +2525,6 @@ final textStudioControllerProvider =
           );
         },
         readAvailableModels: () => ref.read(textStudioAvailableModelsProvider),
+        piBridge: ref.read(textStoryPiBridgeProvider),
       );
     });

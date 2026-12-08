@@ -348,10 +348,12 @@ async function handle(message) {
     session = created.session;
     initializing = false;
     redact = created.redact;
-    if (message.sessionKind !== 'translation') suggestions = new NextSuggestion({ session, send,
-      enabled: message.config.nextSuggestion !== false,
-      onUsage: () => { if (!closing) send({ type: 'usage', ...usage() }); },
-    });
+    if (message.sessionKind !== 'translation' && message.config?.agentProfile !== 'story_gm') {
+      suggestions = new NextSuggestion({ session, send,
+        enabled: message.config.nextSuggestion !== false,
+        onUsage: () => { if (!closing) send({ type: 'usage', ...usage() }); },
+      });
+    }
     session.subscribe(event => {
       publishSessionEvent(event);
       if (event.type === 'agent_settled' && !event.aborted) {
@@ -409,7 +411,19 @@ async function handle(message) {
         if (!['off', 'streaming', 'idle'].includes(message.cacheWarming)) throw new Error('Invalid cache warming mode');
         session.setCacheWarmingMode(message.cacheWarming);
       }
-      send({ type: 'response', id, ...usage() });
+      if (message.keepThinkingHistory !== undefined) {
+        if (typeof message.keepThinkingHistory !== 'boolean') throw new Error('Invalid keepThinkingHistory setting');
+        created.setKeepThinkingHistory?.(message.keepThinkingHistory);
+      }
+      if (message.thinkingLevel !== undefined) {
+        if (typeof message.thinkingLevel !== 'string') throw new Error('Invalid thinkingLevel');
+        session.setThinkingLevel(message.thinkingLevel);
+      }
+      if (message.autoCompactionEnabled !== undefined) {
+        if (typeof message.autoCompactionEnabled !== 'boolean') throw new Error('Invalid autoCompactionEnabled setting');
+        session.setAutoCompactionEnabled(message.autoCompactionEnabled);
+      }
+      send({ type: 'response', id, keepThinkingHistory: created.getKeepThinkingHistory?.(), thinkingLevel: session.thinkingLevel, ...usage() });
       break;
     case 'permission_mode':
       if (!['auto', 'ask', 'readonly', 'bypass'].includes(message.mode)) throw new Error('Invalid permission mode');
@@ -526,11 +540,67 @@ async function handle(message) {
       if (!navigation.cancelled) lastSnapshotTurn = undefined;
       send({ type: 'response', id, ...navigation, editorImages, ...state(true) });
       break; }
-    case 'compact':
+    case 'branch_to': {
+      suggestions?.invalidate();
+      await extensionsReady;
+      requireIdle();
+      const targetId = message.entryId ?? null;
+      if (targetId === null) {
+        created.manager.resetLeaf();
+      } else {
+        if (typeof targetId !== 'string' || !created.manager.getEntry(targetId)) {
+          throw new Error('Target session entry not found');
+        }
+        created.manager.branch(targetId);
+      }
+      session.refreshContext();
+      lastSnapshotTurn = undefined;
+      send({ type: 'response', id, leafId: created.manager.getLeafId(), ...state(true) });
+      break;
+    }
+    case 'update_compaction': {
+      suggestions?.invalidate();
+      await extensionsReady;
+      requireIdle();
+      const targetId = message.entryId;
+      const summary = typeof message.summary === 'string' ? message.summary.trim() : '';
+      if (!targetId || !summary) throw new Error('Compaction entryId and non-empty summary are required');
+      const existing = created.manager.getEntry(targetId);
+      if (existing?.type !== 'compaction') throw new Error('Target entry is not a compaction checkpoint');
+      if (existing.parentId === null) created.manager.resetLeaf();
+      else created.manager.branch(existing.parentId);
+      const nextEntryId = created.manager.appendCompaction(
+        summary,
+        existing.firstKeptEntryId ?? null,
+        existing.tokensBefore ?? 0,
+        existing.details,
+        false,
+      );
+      session.refreshContext();
+      lastSnapshotTurn = undefined;
+      send({ type: 'response', id, compactionEntryId: nextEntryId, parentEntryId: existing.parentId ?? null, ...state(true) });
+      break;
+    }
+    case 'compact': {
       suggestions?.invalidate();
       requireIdle(); requestCount = 0;
-      await session.compact(message.instructions);
-      send({ type: 'response', id, ...state() }); break;
+      const parentBeforeCompact = created.manager.getLeafId();
+      const result = await session.compact(message.instructions);
+      const leafAfterCompact = created.manager.getLeafId();
+      send({
+        type: 'response',
+        id,
+        compaction: {
+          entryId: leafAfterCompact,
+          parentEntryId: parentBeforeCompact,
+          summary: result?.summary ?? '',
+          firstKeptEntryId: result?.firstKeptEntryId ?? null,
+          tokensBefore: result?.tokensBefore ?? 0,
+        },
+        ...state(),
+      });
+      break;
+    }
     case 'abort':
       suggestions?.invalidate();
       stopEpoch++;

@@ -36837,7 +36837,7 @@ abstract class AppLocalizations {
   /// No description provided for @navShell_text_lorebook.
   ///
   /// In en, this message translates to:
-  /// **'Lorebook'**
+  /// **'Story Codex'**
   String get navShell_text_lorebook;
 
   /// No description provided for @navShell_text_presets.
@@ -37371,7 +37371,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_showSuggestions.
   ///
   /// In en, this message translates to:
-  /// **'Quick suggestions'**
+  /// **'Action suggestions'**
   String get textStudio_showSuggestions;
 
   /// No description provided for @textStudio_scenariosTitle.
@@ -37425,7 +37425,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_quickSuggestions.
   ///
   /// In en, this message translates to:
-  /// **'Quick ideas'**
+  /// **'Actions'**
   String get textStudio_quickSuggestions;
 
   /// No description provided for @textStudio_zenMode.
@@ -37623,13 +37623,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_loreLibraryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Global Lorebook'**
+  /// **'Story Codex'**
   String get textStudio_loreLibraryTitle;
 
   /// No description provided for @textStudio_loreLibrarySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Reusable character, location, and item archives across stories; import/export .lorebook files'**
+  /// **'Organize story dossiers and lorebook entries by story or shared worldbook; import/export .lorebook per group'**
   String get textStudio_loreLibrarySubtitle;
 
   /// No description provided for @textStudio_loreHitCurrentStory.
@@ -37953,8 +37953,284 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_suggestionsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Could not generate new quick suggestions. Please try again.'**
+  /// **'Could not generate new action suggestions. Please try again.'**
   String get textStudio_suggestionsEmpty;
+
+  /// No description provided for @textStudio_thinkingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Thought complete'**
+  String get textStudio_thinkingDone;
+
+  /// No description provided for @textStudio_generationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation failed'**
+  String get textStudio_generationFailedTitle;
+
+  /// No description provided for @textStudio_engineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get textStudio_engineLabel;
+
+  /// No description provided for @textStudio_engineOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'NovelAI Official'**
+  String get textStudio_engineOfficial;
+
+  /// No description provided for @textStudio_engineOfficialDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic sliding-window prose, ATTG header, sampling presets & Max Tokens'**
+  String get textStudio_engineOfficialDesc;
+
+  /// No description provided for @textStudio_engineThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-Party (Pi)'**
+  String get textStudio_engineThirdParty;
+
+  /// No description provided for @textStudio_engineThirdPartyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache-first long context, native multi-turn reasoning, compaction, dynamic board & Pi tools'**
+  String get textStudio_engineThirdPartyDesc;
+
+  /// No description provided for @textStudio_engineLockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine is locked after creation; only models of the same engine can be switched inside this story'**
+  String get textStudio_engineLockedHint;
+
+  /// No description provided for @textStudio_noThirdPartyModelsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No third-party models configured yet. Add one in Settings → Models & Providers'**
+  String get textStudio_noThirdPartyModelsHint;
+
+  /// No description provided for @textStudio_suggestionsConfigTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Action Suggestions (Global)'**
+  String get textStudio_suggestionsConfigTitle;
+
+  /// No description provided for @textStudio_suggestionsModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get textStudio_suggestionsModelLabel;
+
+  /// No description provided for @textStudio_suggestionsFollowCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow active model'**
+  String get textStudio_suggestionsFollowCurrent;
+
+  /// No description provided for @textStudio_suggestionsEffortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get textStudio_suggestionsEffortLabel;
+
+  /// No description provided for @textStudio_suggestionsEffortLowest.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest available'**
+  String get textStudio_suggestionsEffortLowest;
+
+  /// No description provided for @textStudio_codexStoriesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Stories'**
+  String get textStudio_codexStoriesSection;
+
+  /// No description provided for @textStudio_codexSharedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Worldbooks'**
+  String get textStudio_codexSharedSection;
+
+  /// No description provided for @textStudio_codexUnassignedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Unassigned / Legacy'**
+  String get textStudio_codexUnassignedGroup;
+
+  /// No description provided for @textStudio_codexNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New Shared Group'**
+  String get textStudio_codexNewGroup;
+
+  /// No description provided for @textStudio_codexGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get textStudio_codexGroupName;
+
+  /// No description provided for @textStudio_codexGroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get textStudio_codexGroupDesc;
+
+  /// No description provided for @textStudio_codexOpenWorkbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Workbench'**
+  String get textStudio_codexOpenWorkbench;
+
+  /// No description provided for @textStudio_codexMoveToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to group'**
+  String get textStudio_codexMoveToGroup;
+
+  /// No description provided for @textStudio_codexBatchMoveUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign all to story'**
+  String get textStudio_codexBatchMoveUnassigned;
+
+  /// No description provided for @textStudio_codexMountSharedGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Mounted Worldbooks'**
+  String get textStudio_codexMountSharedGroups;
+
+  /// No description provided for @textStudio_codexEmptyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'No lorebook entries in this group yet. Click \"+ Add Entry\" to create one.'**
+  String get textStudio_codexEmptyGroup;
+
+  /// No description provided for @textStudio_codexStoryDossier.
+  ///
+  /// In en, this message translates to:
+  /// **'Story Dossier'**
+  String get textStudio_codexStoryDossier;
+
+  /// No description provided for @textStudio_keepThinkingToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep reasoning history'**
+  String get textStudio_keepThinkingToggle;
+
+  /// No description provided for @textStudio_keepThinkingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default to save context; when enabled, keeps an inline process strip above replies and sends native thinking back to the model.'**
+  String get textStudio_keepThinkingHint;
+
+  /// No description provided for @textStudio_compactionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Compaction'**
+  String get textStudio_compactionTitle;
+
+  /// No description provided for @textStudio_compactNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact now'**
+  String get textStudio_compactNow;
+
+  /// No description provided for @textStudio_compacting.
+  ///
+  /// In en, this message translates to:
+  /// **'Compacting…'**
+  String get textStudio_compacting;
+
+  /// No description provided for @textStudio_autoCompactToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-compact at threshold'**
+  String get textStudio_autoCompactToggle;
+
+  /// No description provided for @textStudio_autoCompactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically summarizes earlier turns using the current prefix cache when context hits the threshold.'**
+  String get textStudio_autoCompactHint;
+
+  /// No description provided for @textStudio_compactionDividerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Compacted {count} earlier blocks'**
+  String textStudio_compactionDividerLabel(int count);
+
+  /// No description provided for @textStudio_compactionViewEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'View / Edit Summary'**
+  String get textStudio_compactionViewEdit;
+
+  /// No description provided for @textStudio_compactionUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo compaction'**
+  String get textStudio_compactionUndo;
+
+  /// No description provided for @textStudio_tabBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Board'**
+  String get textStudio_tabBoard;
+
+  /// No description provided for @textStudio_boardEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic board is empty'**
+  String get textStudio_boardEmptyTitle;
+
+  /// No description provided for @textStudio_boardEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'During play, the model creates and updates cards here on demand (clues, stats, inventory, notes). You can also add or edit cards manually anytime.'**
+  String get textStudio_boardEmptyHint;
+
+  /// No description provided for @textStudio_boardAddCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Add card'**
+  String get textStudio_boardAddCard;
+
+  /// No description provided for @textStudio_boardPinContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach to latest turn'**
+  String get textStudio_boardPinContext;
+
+  /// No description provided for @textStudio_storyPrefixTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before Built-in Prompt (Story)'**
+  String get textStudio_storyPrefixTitle;
+
+  /// No description provided for @textStudio_storyPrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepended before all built-in instructions for this story; leave empty to inherit the global Text Agent prefix.'**
+  String get textStudio_storyPrefixHint;
+
+  /// No description provided for @set_agScopeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get set_agScopeImage;
+
+  /// No description provided for @set_agScopeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get set_agScopeText;
+
+  /// No description provided for @set_agTextStoryEnginePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Story Engine Built-in Prompt (Pi GM)'**
+  String get set_agTextStoryEnginePrompt;
 }
 
 class _AppLocalizationsDelegate

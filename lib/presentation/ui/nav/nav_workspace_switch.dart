@@ -488,3 +488,254 @@ class _WorkspaceGlyphPainter extends CustomPainter {
   bool shouldRepaint(covariant _WorkspaceGlyphPainter old) =>
       old.mode != mode || old.color != color;
 }
+
+/// P3 · Bayer 4×4 有序抖动反重力像素流体基座（48px 导航栏工作区切换专用）。
+///
+/// 垫于 [NavWorkspaceFlipSwitch] 底层，从底部分隔像素基线向上翻涌并完整穿透图标背面，
+/// 在顶缘无痕淡出；随图像/文字模式切换平滑过渡棱镜流彩并触发上涌脉冲波。
+/// 在 `reducedMotion` 或系统关闭动画时优雅定格为静态点阵边界，不启动循环 Ticker。
+class NavWorkspaceFluidDock extends StatefulWidget {
+  const NavWorkspaceFluidDock({
+    super.key,
+    required this.mode,
+    required this.child,
+    this.reducedMotion = false,
+  });
+
+  final NavWorkspaceMode mode;
+  final Widget child;
+  final bool reducedMotion;
+
+  @override
+  State<NavWorkspaceFluidDock> createState() => _NavWorkspaceFluidDockState();
+}
+
+class _NavWorkspaceFluidDockState extends State<NavWorkspaceFluidDock>
+    with TickerProviderStateMixin {
+  AnimationController? _clock;
+  late final AnimationController _modeCtrl;
+  late final AnimationController _pulseCtrl;
+  bool _still = false;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _modeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 480),
+      value: widget.mode == NavWorkspaceMode.text ? 1.0 : 0.0,
+    );
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      value: 1.0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still =
+        widget.reducedMotion || MediaQuery.disableAnimationsOf(context);
+    if (!_initialized || still != _still) {
+      _initialized = true;
+      _still = still;
+      _syncClock();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant NavWorkspaceFluidDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final still =
+        widget.reducedMotion || MediaQuery.disableAnimationsOf(context);
+    if (still != _still) {
+      _still = still;
+      _syncClock();
+    }
+    if (oldWidget.mode != widget.mode) {
+      final target = widget.mode == NavWorkspaceMode.text ? 1.0 : 0.0;
+      if (_still) {
+        _modeCtrl.value = target;
+        _pulseCtrl.value = 1.0;
+      } else {
+        _modeCtrl.animateTo(target, curve: Curves.easeOutCubic);
+        _pulseCtrl.forward(from: 0);
+      }
+    }
+  }
+
+  void _syncClock() {
+    if (_still) {
+      _clock?.stop();
+    } else {
+      _clock ??= AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 60),
+      );
+      if (!_clock!.isAnimating) {
+        _clock!.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock?.dispose();
+    _modeCtrl.dispose();
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final listenables = <Listenable>[
+      _modeCtrl,
+      _pulseCtrl,
+      if (_clock != null) _clock!,
+    ];
+    return SizedBox(
+      width: double.infinity,
+      height: 58,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: Listenable.merge(listenables),
+                builder: (context, _) {
+                  final t = _still ? 1.35 : (_clock?.value ?? 0.0) * 60.0;
+                  final pt = _pulseCtrl.value;
+                  final pulse = !_still && pt < 1.0
+                      ? math.sin(pt * math.pi) * math.exp(-pt * 1.4)
+                      : 0.0;
+                  return CustomPaint(
+                    painter: _BayerFluidDividerPainter(
+                      time: t,
+                      modeLerp: _modeCtrl.value,
+                      pulse: pulse,
+                      dark: c.dark,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BayerFluidDividerPainter extends CustomPainter {
+  const _BayerFluidDividerPainter({
+    required this.time,
+    required this.modeLerp,
+    required this.pulse,
+    required this.dark,
+  });
+
+  final double time;
+  final double modeLerp;
+  final double pulse;
+  final bool dark;
+
+  static const List<List<double>> _bayer4 = [
+    [0.5 / 16, 8.5 / 16, 2.5 / 16, 10.5 / 16],
+    [12.5 / 16, 4.5 / 16, 14.5 / 16, 6.5 / 16],
+    [3.5 / 16, 11.5 / 16, 1.5 / 16, 9.5 / 16],
+    [15.5 / 16, 7.5 / 16, 13.5 / 16, 5.5 / 16],
+  ];
+
+  static Color _lerpColor(Color a, Color b, double t) =>
+      Color.lerp(a, b, t.clamp(0.0, 1.0))!;
+
+  Color _samplePrismColor(double u, double xNorm) {
+    final img1 = dark ? const Color(0xFF2E88FF) : const Color(0xFF1862E6);
+    final img2 = dark ? const Color(0xFF38E8DC) : const Color(0xFF0EA5A4);
+    final img3 = dark ? const Color(0xFFA88AFF) : const Color(0xFF7C3AED);
+    final txt1 = dark ? const Color(0xFFF8A634) : const Color(0xFFCA7210);
+    final txt2 = dark ? const Color(0xFFFF727C) : const Color(0xFFDC4456);
+    final txt3 = dark ? const Color(0xFFFFE29A) : const Color(0xFFBA8018);
+
+    final c1 = _lerpColor(img1, txt1, modeLerp);
+    final c2 = _lerpColor(img2, txt2, modeLerp);
+    final c3 = _lerpColor(img3, txt3, modeLerp);
+    final shift = (xNorm * 0.5 + 0.5) * 0.55 + u * 0.45;
+    return shift < 0.5
+        ? _lerpColor(c1, c2, shift * 2.0)
+        : _lerpColor(c2, c3, (shift - 0.5) * 2.0);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 6 || h <= 8) return;
+
+    const step = 2.0;
+    const dotSize = 1.6;
+    final baseY = h - 4.0;
+    final cx = w * 0.5;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    var row = 0;
+    for (var py = 2.0; py < baseY; py += step, row++) {
+      final u = (baseY - py) / (baseY - 2.0);
+      final topFade = u > 0.80 ? (1.0 - u) / 0.20 : 1.0;
+      var col = 0;
+      for (var px = 2.0; px < w - 2.0; px += step, col++) {
+        final xNorm = (px - cx) / (w * 0.48);
+        final radial = (1.0 - xNorm * xNorm * 0.82).clamp(0.0, 1.0);
+        if (radial <= 0.02) continue;
+
+        final w1 = math.sin(
+          px * 0.24 - time * 2.1 + math.cos(py * 0.14 + time * 2.8) * 1.4,
+        );
+        final w2 = math.cos(px * 0.16 + py * 0.22 + time * 3.2);
+        final plume = (w1 * 0.5 + w2 * 0.5) * 0.5 + 0.5;
+
+        var density =
+            radial * math.pow(1.0 - u, 1.05).toDouble() * (0.46 + plume * 0.86) +
+            pulse * radial * (1.0 - u * 0.6) * 0.45;
+        if (py >= baseY - 4.0) {
+          density += 0.46 * radial;
+        }
+        density *= topFade;
+
+        final threshold = _bayer4[row & 3][col & 3];
+        if (density > threshold) {
+          final alpha = (0.32 + (density - threshold) * 1.28)
+              .clamp(0.0, dark ? 0.90 : 0.78);
+          paint.color = _samplePrismColor(u, xNorm).withValues(alpha: alpha);
+          canvas.drawRect(Rect.fromLTWH(px, py, dotSize, dotSize), paint);
+        }
+      }
+    }
+
+    // 底部清晰亮像素边界（视觉锚点，区别于普通组间细灰短线）
+    for (var px = 3.0; px < w - 3.0; px += step) {
+      final xNorm = (px - cx) / (w * 0.46);
+      final env = (1.0 - xNorm.abs() * 0.72).clamp(0.0, 1.0);
+      paint.color = _samplePrismColor(
+        0.12,
+        xNorm,
+      ).withValues(alpha: (dark ? 0.80 : 0.72) * env);
+      canvas.drawRect(Rect.fromLTWH(px, baseY, dotSize, dotSize), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BayerFluidDividerPainter old) =>
+      old.time != time ||
+      old.modeLerp != modeLerp ||
+      old.pulse != pulse ||
+      old.dark != dark;
+}

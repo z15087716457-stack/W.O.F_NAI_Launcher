@@ -461,85 +461,143 @@ class _TopBarState extends State<_TopBar> {
     final d = widget.data;
     final a = widget.actions;
     WidgetsBinding.instance.addPostFrameCallback((_) => _report());
-    return Container(
-      key: const Key('rw-topbar'),
-      height: ResourceWindowPage.topBarHeight,
-      padding: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        color: c.panel,
-        border: Border(bottom: BorderSide(color: c.border)),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            fit: FlexFit.tight,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Container(
-                key: _tabs,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  key: const Key('rw-tabs'),
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 2,
-                  children: [
-                    for (final k in FloatingResourceKind.values)
-                      _Tab(
-                        kind: k,
-                        on: k == d.kind,
-                        iconOnly: widget.tight && k != d.kind,
-                        count: widget.tight ? null : d.counts[k],
-                        onTap: () => a.onKind(k),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 预留右侧按钮组（pin 28 + gap 4 + new 28 + gap 6 + close 46 = 112；无 close 为 66）
+        // 与至少 36px 拖拽空白区，其余空间优先全量交给左侧 Tab 栏，避免与拖拽区 50/50 强平分导致英文裁断。
+        final buttonsWidth = a.onClose != null ? 112.0 : 66.0;
+        const minDragWidth = 36.0;
+        final maxTabsWidth = math.max(
+          80.0,
+          constraints.maxWidth - 8.0 - buttonsWidth - minDragWidth,
+        );
+        final fullTabsWidth = _measureFullTabsWidth(context, d);
+        final compact = widget.tight || fullTabsWidth > maxTabsWidth;
+        return Container(
+          key: const Key('rw-topbar'),
+          height: ResourceWindowPage.topBarHeight,
+          padding: const EdgeInsets.only(left: 8),
+          decoration: BoxDecoration(
+            color: c.panel,
+            border: Border(bottom: BorderSide(color: c.border)),
           ),
-          // 拖动区：撑满中间空白。原生命中区（HTCAPTION）不可用时的退路：按下拖动、
-          // 双击最大化。只包空白处，不包按钮（否则按钮要等双击判定）。
-          Expanded(
-            child: GestureDetector(
-              key: const Key('rw-drag'),
-              behavior: HitTestBehavior.opaque,
-              onPanStart: a.onStartDrag == null
-                  ? null
-                  : (_) => a.onStartDrag!(),
-              onDoubleTap: a.onToggleMaximize,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Row(
-            key: _buttons,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              UiIconBox(
-                key: const Key('rw-pin'),
-                glyph: UiGlyphs.pin,
-                size: 28,
-                tone: d.alwaysOnTop ? UiIconBoxTone.on : UiIconBoxTone.plain,
-                tooltip: l.resourceWindow_pin,
-                onTap: () => a.onAlwaysOnTop(!d.alwaysOnTop),
+              ConstrainedBox(
+                key: _tabs,
+                constraints: BoxConstraints(maxWidth: maxTabsWidth),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      key: const Key('rw-tabs'),
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        for (final k in FloatingResourceKind.values)
+                          _Tab(
+                            kind: k,
+                            on: k == d.kind,
+                            iconOnly: compact && k != d.kind,
+                            count: compact ? null : d.counts[k],
+                            onTap: () => a.onKind(k),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 4),
-              UiIconBox(
-                key: const Key('rw-new'),
-                glyph: UiGlyphs.external,
-                size: 28,
-                tooltip: l.resourceWindow_newWindow,
-                onTap: a.onNewWindow,
+              // 拖动区：撑满中间剩余空白。原生命中区（HTCAPTION）不可用时的退路：按下拖动、
+              // 双击最大化。只包空白处，不包按钮（否则按钮要等双击判定）。
+              Expanded(
+                child: GestureDetector(
+                  key: const Key('rw-drag'),
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: a.onStartDrag == null
+                      ? null
+                      : (_) => a.onStartDrag!(),
+                  onDoubleTap: a.onToggleMaximize,
+                  child: const SizedBox.expand(),
+                ),
               ),
-              const SizedBox(width: 6),
-              if (a.onClose != null) _CloseButton(onTap: a.onClose!),
+              Row(
+                key: _buttons,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  UiIconBox(
+                    key: const Key('rw-pin'),
+                    glyph: UiGlyphs.pin,
+                    size: 28,
+                    tone: d.alwaysOnTop ? UiIconBoxTone.on : UiIconBoxTone.plain,
+                    tooltip: l.resourceWindow_pin,
+                    onTap: () => a.onAlwaysOnTop(!d.alwaysOnTop),
+                  ),
+                  const SizedBox(width: 4),
+                  UiIconBox(
+                    key: const Key('rw-new'),
+                    glyph: UiGlyphs.external,
+                    size: 28,
+                    tooltip: l.resourceWindow_newWindow,
+                    onTap: a.onNewWindow,
+                  ),
+                  const SizedBox(width: 6),
+                  if (a.onClose != null) _CloseButton(onTap: a.onClose!),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
+  }
+
+  /// 按当前语言、字号与计数估算 4 个完整 Tab 的实际宽度，防止英文/长文案被强行裁切。
+  double _measureFullTabsWidth(
+    BuildContext context,
+    ResourceWindowViewData d,
+  ) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    // 外容器 padding(3*2=6) + 3 个间隔(2*3=6)
+    var total = 12.0;
+    for (final k in FloatingResourceKind.values) {
+      final label = _kindLabel(context, k);
+      final labelPainter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: UiText.sans(
+            12.5,
+            weight: k == d.kind ? FontWeight.w500 : FontWeight.w400,
+            height: 1,
+          ),
+        ),
+        maxLines: 1,
+        textDirection: dir,
+        textScaler: textScaler,
+      )..layout();
+      // 左右 padding(10*2=20) + 图标(13) + 图标与文案间距(6) + 文案宽
+      var w = 20.0 + 13.0 + 6.0 + labelPainter.width;
+      final cnt = d.counts[k];
+      if (cnt != null) {
+        final cntPainter = TextPainter(
+          text: TextSpan(
+            text: resourceCount(cnt),
+            style: UiText.mono(11, height: 1),
+          ),
+          maxLines: 1,
+          textDirection: dir,
+          textScaler: textScaler,
+        )..layout();
+        w += 6.0 + cntPainter.width;
+      }
+      total += w;
+    }
+    return total + 4.0;
   }
 }
 

@@ -20615,7 +20615,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navShell_text_stories => '스토리 스튜디오';
 
   @override
-  String get navShell_text_lorebook => '로어북';
+  String get navShell_text_lorebook => '스토리 설정고';
 
   @override
   String get navShell_text_presets => '프리셋·시나리오';
@@ -20882,7 +20882,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_showIllustrations => '장면 삽화 표시';
 
   @override
-  String get textStudio_showSuggestions => '모험 빠른 제안';
+  String get textStudio_showSuggestions => '모험 행동 제안';
 
   @override
   String get textStudio_scenariosTitle => '빠른 시작 시나리오';
@@ -20911,7 +20911,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_provenanceEdited => '수정됨';
 
   @override
-  String get textStudio_quickSuggestions => '빠른 제안';
+  String get textStudio_quickSuggestions => '행동';
 
   @override
   String get textStudio_zenMode => '집중 모드';
@@ -21021,11 +21021,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_redrawInImage => '다시 그리기';
 
   @override
-  String get textStudio_loreLibraryTitle => '로어북 보관함';
+  String get textStudio_loreLibraryTitle => '스토리 설정고';
 
   @override
   String get textStudio_loreLibrarySubtitle =>
-      '모험과 소설 전반에서 재사용하는 인물·장소·아이템 설정 (.lorebook 가져오기/내보내기 지원)';
+      '스토리 및 공유 세계관 그룹별로 설정 자료와 로어북을 정리합니다 (.lorebook 그룹 입출력 지원)';
 
   @override
   String get textStudio_loreHitCurrentStory => '현재 이야기 발동';
@@ -21200,5 +21200,154 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_presetDefaultStats => '기본 설정';
 
   @override
-  String get textStudio_suggestionsEmpty => '새 빠른 제안을 생성하지 못했습니다. 다시 시도해 주세요.';
+  String get textStudio_suggestionsEmpty => '새 행동 제안을 생성하지 못했습니다. 다시 시도해 주세요.';
+
+  @override
+  String get textStudio_thinkingDone => '생각 완료';
+
+  @override
+  String get textStudio_generationFailedTitle => '생성에 실패했습니다';
+
+  @override
+  String get textStudio_engineLabel => '엔진';
+
+  @override
+  String get textStudio_engineOfficial => 'NovelAI 공식';
+
+  @override
+  String get textStudio_engineOfficialDesc =>
+      '클래식 슬라이딩 윈도우, ATTG 헤더, 샘플링 프리셋 및 Max Tokens';
+
+  @override
+  String get textStudio_engineThirdParty => '서드파티 (Pi)';
+
+  @override
+  String get textStudio_engineThirdPartyDesc =>
+      '캐시 우선 긴 문맥, 네이티브 추론, 세션 압축, 동적 보드 및 Pi 도구';
+
+  @override
+  String get textStudio_engineLockedHint =>
+      '생성 후 엔진이 고정되며 같은 엔진의 모델로만 전환할 수 있습니다';
+
+  @override
+  String get textStudio_noThirdPartyModelsHint =>
+      '설정된 서드파티 모델이 없습니다. 설정 → 모델 및 공급자에서 추가하세요';
+
+  @override
+  String get textStudio_suggestionsConfigTitle => '행동 제안 (전역)';
+
+  @override
+  String get textStudio_suggestionsModelLabel => '모델';
+
+  @override
+  String get textStudio_suggestionsFollowCurrent => '현재 모델 따르기';
+
+  @override
+  String get textStudio_suggestionsEffortLabel => '추론 강도';
+
+  @override
+  String get textStudio_suggestionsEffortLowest => '사용 가능한 최저 단계';
+
+  @override
+  String get textStudio_codexStoriesSection => '스토리별';
+
+  @override
+  String get textStudio_codexSharedSection => '공유 세계관 그룹';
+
+  @override
+  String get textStudio_codexUnassignedGroup => '미분류 / 공용';
+
+  @override
+  String get textStudio_codexNewGroup => '공유 그룹 추가';
+
+  @override
+  String get textStudio_codexGroupName => '그룹 이름';
+
+  @override
+  String get textStudio_codexGroupDesc => '설명 (선택)';
+
+  @override
+  String get textStudio_codexOpenWorkbench => '스토리 공방에서 열기';
+
+  @override
+  String get textStudio_codexMoveToGroup => '그룹 이동';
+
+  @override
+  String get textStudio_codexBatchMoveUnassigned => '모두 스토리로 이동';
+
+  @override
+  String get textStudio_codexMountSharedGroups => '연결된 공유 그룹';
+
+  @override
+  String get textStudio_codexEmptyGroup =>
+      '이 그룹에는 아직 로어북 항목이 없습니다. 오른쪽 상단의 \'+ 항목 추가\'를 눌러 추가하세요.';
+
+  @override
+  String get textStudio_codexStoryDossier => '스토리 설정 파일';
+
+  @override
+  String get textStudio_keepThinkingToggle => '추론 기록 유지';
+
+  @override
+  String get textStudio_keepThinkingHint =>
+      '기본값은 꺼짐(컨텍스트 절약). 켜면 본문 위에 인라인 추론 바를 남기고 이전 추론을 모델에 함께 전달합니다.';
+
+  @override
+  String get textStudio_compactionTitle => '세션 압축';
+
+  @override
+  String get textStudio_compactNow => '지금 압축';
+
+  @override
+  String get textStudio_compacting => '압축 중…';
+
+  @override
+  String get textStudio_autoCompactToggle => '임계치 도달 시 자동 압축';
+
+  @override
+  String get textStudio_autoCompactHint =>
+      '컨텍스트가 임계치에 도달하면 현재 프리픽스 캐시를 유지한 채 초반 내용을 자동 압축합니다.';
+
+  @override
+  String textStudio_compactionDividerLabel(int count) {
+    return '이전 $count개 블록 압축됨';
+  }
+
+  @override
+  String get textStudio_compactionViewEdit => '요약 보기 / 편집';
+
+  @override
+  String get textStudio_compactionUndo => '압축 취소';
+
+  @override
+  String get textStudio_tabBoard => '보드';
+
+  @override
+  String get textStudio_boardEmptyTitle => '동적 보드가 비어 있습니다';
+
+  @override
+  String get textStudio_boardEmptyHint =>
+      '플레이 중 모델이 장르에 맞게 상태·소지품·단서 등의 카드를 자동으로 배치하며, 직접 추가하거나 편집할 수도 있습니다.';
+
+  @override
+  String get textStudio_boardAddCard => '카드 추가';
+
+  @override
+  String get textStudio_boardPinContext => '최신 턴에 첨부';
+
+  @override
+  String get textStudio_storyPrefixTitle => '기본 프롬프트 앞 (현재 스토리)';
+
+  @override
+  String get textStudio_storyPrefixHint =>
+      '기본 시스템 프롬프트 최상단에 추가됩니다. 비워 두면 텍스트 Agent 설정의 전역 앞부분을 상속합니다.';
+
+  @override
+  String get set_agScopeImage => '이미지';
+
+  @override
+  String get set_agScopeText => '텍스트';
+
+  @override
+  String get set_agTextStoryEnginePrompt => '스토리 엔진 기본 프롬프트 (Pi GM)';
 }

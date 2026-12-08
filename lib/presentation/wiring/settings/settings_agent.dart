@@ -1,18 +1,24 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
-import '../../../core/nai_agent/tool_catalog.dart';
 import '../../../core/nai_agent/mcp_config.dart';
+import '../../../core/nai_agent/text_tool_catalog.dart';
+import '../../../core/nai_agent/tool_catalog.dart';
+import '../../../core/storage/secure_storage_service.dart';
 import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
-import '../../providers/nai_agent/nai_agent_skills_provider.dart';
 import '../../providers/nai_agent/nai_agent_management.dart';
+import '../../providers/nai_agent/nai_agent_skills_provider.dart';
+import '../../providers/nai_agent/nai_agent_workspace_controller.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../screens/settings/sections/nai_agent_mcp_settings.dart';
 import 'settings_agent_quick.dart';
 import 'settings_dialogs.dart';
@@ -22,6 +28,11 @@ import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/settings/settings_kit.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../ui/settings/settings_contract.dart';
+
+/// 设置 → NAI Agent 当前配置作用域（打开时跟随主工作区模式，也可在页头「生图 | 文字」切换）。
+final settingsAgentScopeProvider = StateProvider<SettingsAgentScope>(
+  (ref) => SettingsAgentScope.image,
+);
 
 final settingsAgentBackendProvider = Provider(SettingsAgentBackend.new);
 
@@ -38,11 +49,13 @@ class SettingsAgentInventory {
 }
 
 final settingsAgentInventoryProvider = FutureProvider.autoDispose((ref) async {
-  final store = ref.watch(naiAgentWorkspaceStoreProvider);
+  final isText = ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
+  final store = ref.watch(
+    isText ? textAgentWorkspaceStoreProvider : naiAgentWorkspaceStoreProvider,
+  );
   final selected = ref.watch(
-    naiAgentUiPreferencesProvider.select(
-      (value) => value.settings.selectedWorkspaceId,
-    ),
+    (isText ? textAgentUiPreferencesProvider : naiAgentUiPreferencesProvider)
+        .select((value) => value.settings.selectedWorkspaceId),
   );
   final workspaces = await store.listWorkspaces();
   var sessions = 0;
@@ -59,8 +72,14 @@ final settingsAgentInventoryProvider = FutureProvider.autoDispose((ref) async {
 
 final settingsAgentProjectRulesProvider = FutureProvider.autoDispose
     .family<String?, String>((ref, id) async {
+      final isText =
+          ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
       final workspace = await ref
-          .watch(naiAgentWorkspaceStoreProvider)
+          .watch(
+            isText
+                ? textAgentWorkspaceStoreProvider
+                : naiAgentWorkspaceStoreProvider,
+          )
           .getWorkspace(id);
       final file = File(p.join(workspace.directory.path, 'AGENTS.md'));
       return await file.exists() ? await file.readAsString() : null;
@@ -68,24 +87,37 @@ final settingsAgentProjectRulesProvider = FutureProvider.autoDispose
 
 /// Archived chats, workspaces and skills (the Agent "trash").
 final settingsAgentTrashProvider =
-    FutureProvider.autoDispose<List<AgentTrashItem>>(
-      (ref) => ref.watch(naiAgentWorkspaceStoreProvider).listTrash(),
-    );
+    FutureProvider.autoDispose<List<AgentTrashItem>>((ref) {
+      final isText =
+          ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
+      return ref
+          .watch(
+            isText
+                ? textAgentWorkspaceStoreProvider
+                : naiAgentWorkspaceStoreProvider,
+          )
+          .listTrash();
+    });
 
 /// Opening MCP settings initializes the existing session when servers are enabled.
 final settingsMcpStatusProvider = FutureProvider.autoDispose<String>((
   ref,
 ) async {
+  final isText = ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
+  final prefsProvider = isText
+      ? textAgentUiPreferencesProvider
+      : naiAgentUiPreferencesProvider;
+  final controllerProvider = isText
+      ? textAgentControllerProvider
+      : naiAgentControllerProvider;
   // Becoming ready replaces preferences even when Settings opened first.
-  final settings = ref.watch(
-    naiAgentUiPreferencesProvider.select((value) => value.settings),
-  );
-  if (!ref.exists(naiAgentControllerProvider) &&
+  final settings = ref.watch(prefsProvider.select((value) => value.settings));
+  if (!ref.exists(controllerProvider) &&
       !settings.mcpServers.any((server) => server.enabled)) {
     return '';
   }
   final runtime = ref.watch(
-    naiAgentControllerProvider.select(
+    controllerProvider.select(
       (value) => (
         value.selected?.client,
         value.selected?.running,
@@ -101,7 +133,7 @@ final settingsMcpStatusProvider = FutureProvider.autoDispose<String>((
       runtime.$2 == true ||
       runtime.$3 == true) {
     // Read the cached fallback without subscribing to our query's output.
-    return ref.read(naiAgentControllerProvider).selected?.mcpStatus ?? '';
+    return ref.read(controllerProvider).selected?.mcpStatus ?? '';
   }
   try {
     final response = await client.mcpCommand('status');
@@ -161,19 +193,45 @@ SettingsMcpServer settingsMcpServer(
   );
 }
 
-/// Shares persistence and the current Pi host with the Agent.
+/// Shares persistence and the current Pi host with the active Agent scope (`image` or `text`).
 class SettingsAgentBackend {
   SettingsAgentBackend(this.ref);
   final Ref ref;
-  AgentWorkspaceStore get store => ref.read(naiAgentWorkspaceStoreProvider);
-  AgentSettings get settings =>
-      ref.read(naiAgentUiPreferencesProvider).settings;
+
+  SettingsAgentScope get scope => ref.read(settingsAgentScopeProvider);
+  bool get isText => scope == SettingsAgentScope.text;
+
+  AgentWorkspaceStore get store => ref.read(
+    isText ? textAgentWorkspaceStoreProvider : naiAgentWorkspaceStoreProvider,
+  );
+  ChangeNotifierProvider<NaiAgentUiPreferences> get _prefsProvider =>
+      isText ? textAgentUiPreferencesProvider : naiAgentUiPreferencesProvider;
+  ChangeNotifierProvider<NaiAgentWorkspaceController> get _controllerProvider =>
+      isText ? textAgentControllerProvider : naiAgentControllerProvider;
+  AgentSettings get settings => ref.read(_prefsProvider).settings;
 
   Future<void> update(
     Map<String, dynamic> changes, {
     Map<String, dynamic>? expected,
-  }) =>
-      ref.read(naiAgentManagementProvider).update(changes, expected: expected);
+  }) async {
+    if (!isText) {
+      await ref
+          .read(naiAgentManagementProvider)
+          .update(changes, expected: expected);
+      return;
+    }
+    if (ref.exists(textAgentControllerProvider)) {
+      final c = ref.read(textAgentControllerProvider);
+      await c.ready;
+      await c.updateSettings(changes, expected: expected);
+    } else {
+      final value = await store.patchSettingsChecked(
+        changes,
+        expected: expected,
+      );
+      ref.read(textAgentUiPreferencesProvider).replace(value);
+    }
+  }
 
   Future<void> saveInstructions({
     required String global,
@@ -187,6 +245,27 @@ class SettingsAgentBackend {
       'systemPromptPrefix': expectedPrefix,
     },
   );
+
+  Future<void> saveStoryGmPrompt({
+    required String? text,
+    required String? expectedText,
+  }) async {
+    final textStore = ref.read(textAgentWorkspaceStoreProvider);
+    if (ref.exists(textAgentControllerProvider)) {
+      final c = ref.read(textAgentControllerProvider);
+      await c.ready;
+      await c.updateSettings(
+        {'customStoryGmPrompt': text},
+        expected: {'customStoryGmPrompt': expectedText},
+      );
+    } else {
+      final value = await textStore.patchSettingsChecked(
+        {'customStoryGmPrompt': text},
+        expected: {'customStoryGmPrompt': expectedText},
+      );
+      ref.read(textAgentUiPreferencesProvider).replace(value);
+    }
+  }
 
   Future<void> saveSystemPrompt({
     bool prefix = false,
@@ -206,8 +285,8 @@ class SettingsAgentBackend {
       return;
     }
     if (workspaceId.isEmpty) throw StateError('No selected workspace');
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       await controller.setWorkspacePrompt(
         text,
@@ -238,8 +317,8 @@ class SettingsAgentBackend {
     bool? enabled,
     bool remove = false,
   }) async {
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       await controller.configureExtension(
         path,
@@ -252,8 +331,70 @@ class SettingsAgentBackend {
         enabled: enabled,
         remove: remove,
       );
-      ref.read(naiAgentUiPreferencesProvider).replace(result);
+      ref.read(_prefsProvider).replace(result);
     }
+  }
+
+  Future<void> saveMcp(
+    String name,
+    Map<String, dynamic> config, {
+    String? replacing,
+    String? displayName,
+  }) async {
+    if (!isText) {
+      await ref
+          .read(naiAgentManagementProvider)
+          .saveMcp(
+            name,
+            config,
+            replacing: replacing,
+            displayName: displayName,
+          );
+      return;
+    }
+    final current = await store.readSettings();
+    final previous = current.mcpServers
+        .where((s) => s.configId == replacing)
+        .firstOrNull;
+    if (replacing != null && previous == null) {
+      throw StateError('MCP configuration changed while editing');
+    }
+    if (current.mcpServers.any(
+      (s) =>
+          s.configId != replacing &&
+          s.name.replaceAll('-', '_') == name.replaceAll('-', '_'),
+    )) {
+      throw const FormatException('Duplicate MCP server name');
+    }
+    final secure = ref.read(secureStorageServiceProvider);
+    final id = const Uuid().v4();
+    await secure.saveAgentMcpConfig(id, jsonEncode(config));
+    final server = AgentMcpServer(
+      name: name,
+      configId: id,
+      transport: config.containsKey('url') ? 'http' : 'stdio',
+      enabled: config['enabled'] != false,
+      exposure: config['exposure'] as String? ?? 'codemode',
+      displayName: displayName ?? previous?.displayName ?? '',
+    );
+    try {
+      await update(
+        {
+          'mcpServers': [
+            for (final item in current.mcpServers)
+              if (item.configId != replacing) item.toJson(),
+            server.toJson(),
+          ],
+        },
+        expected: {
+          'mcpServers': current.mcpServers.map((s) => s.toJson()).toList(),
+        },
+      );
+    } catch (_) {
+      await secure.deleteAgentMcpConfig(id);
+      rethrow;
+    }
+    if (replacing != null) await secure.deleteAgentMcpConfig(replacing);
   }
 
   Future<void> mcp(
@@ -261,13 +402,60 @@ class SettingsAgentBackend {
     bool? enabled,
     SettingsMcpMode? mode,
     bool remove = false,
-  }) => ref
-      .read(naiAgentManagementProvider)
-      .configureMcp(id, enabled: enabled, exposure: mode?.name, remove: remove);
+  }) async {
+    if (!isText) {
+      await ref
+          .read(naiAgentManagementProvider)
+          .configureMcp(
+            id,
+            enabled: enabled,
+            exposure: mode?.name,
+            remove: remove,
+          );
+      return;
+    }
+    if (id == 'nai_text' || id == 'nai_studio') {
+      if (remove) {
+        throw const FormatException(
+          'Built-in tools can be disabled, not removed',
+        );
+      }
+      await update({
+        if (enabled != null) 'studioMcpEnabled': enabled,
+        if (mode != null) 'studioMcpExposure': mode.name,
+      });
+      return;
+    }
+    final current = await store.readSettings();
+    final server = current.mcpServers.firstWhere((s) => s.configId == id);
+    await update(
+      {
+        'mcpServers': [
+          for (final item in current.mcpServers)
+            if (item.configId != id)
+              item.toJson()
+            else if (!remove)
+              {
+                ...item.toJson(),
+                if (enabled != null) 'enabled': enabled,
+                if (mode != null) 'exposure': mode.name,
+              },
+        ],
+      },
+      expected: {
+        'mcpServers': current.mcpServers.map((s) => s.toJson()).toList(),
+      },
+    );
+    if (remove) {
+      await ref
+          .read(secureStorageServiceProvider)
+          .deleteAgentMcpConfig(server.configId);
+    }
+  }
 
   Future<void> checkMcp(String id) async {
     final current = settings.mcpServers.firstWhere((s) => s.configId == id);
-    final c = ref.read(naiAgentControllerProvider);
+    final c = ref.read(_controllerProvider);
     await c.ready;
     await c.mcpCommand('reconnect', name: current.name);
     ref.invalidate(settingsMcpStatusProvider);
@@ -275,14 +463,14 @@ class SettingsAgentBackend {
 
   Future<void> mcpLogin(String id) async {
     final current = settings.mcpServers.firstWhere((s) => s.configId == id);
-    final controller = ref.read(naiAgentControllerProvider);
+    final controller = ref.read(_controllerProvider);
     await controller.ready;
     await controller.mcpCommand('login', name: current.name);
   }
 
   Future<String> finalPrompt() async {
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       final client = controller.selected?.client;
       if (client != null && !client.isClosed) {
@@ -315,10 +503,13 @@ class SettingsAgentBackend {
         ),
       );
     }
+    final basePrompt =
+        value.customSystemPrompt ??
+        (isText ? textAgentDefaultSystemPrompt : naiAgentDefaultSystemPrompt);
     return _pending(
       [
         value.systemPromptPrefix,
-        value.systemPrompt,
+        basePrompt,
         if (value.globalInstructions.isNotEmpty) value.globalInstructions,
       ].where((s) => s.isNotEmpty).join('\n\n'),
     );
@@ -330,8 +521,8 @@ class SettingsAgentBackend {
 
   Future<void> skill(String id, {bool? enabled, bool? manual}) async {
     final mode = manual == null ? null : (manual ? 'manual' : 'auto');
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       await controller.configureSkill(id, enabled: enabled, mode: mode);
     } else {
@@ -340,13 +531,13 @@ class SettingsAgentBackend {
         enabled: enabled,
         mode: mode,
       );
-      ref.read(naiAgentUiPreferencesProvider).replace(result);
+      ref.read(_prefsProvider).replace(result);
     }
   }
 
   String? get _workspaceId {
-    if (ref.exists(naiAgentControllerProvider)) {
-      final id = ref.read(naiAgentControllerProvider).selectedWorkspace?.id;
+    if (ref.exists(_controllerProvider)) {
+      final id = ref.read(_controllerProvider).selectedWorkspace?.id;
       if (id != null) return id;
     }
     return ref.read(settingsAgentInventoryProvider).valueOrNull?.selected?.id;
@@ -354,14 +545,14 @@ class SettingsAgentBackend {
 
   Future<void> removeSkill(String id) async {
     final workspaceId = _workspaceId;
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       await controller.removeSkill(id, workspaceId: workspaceId);
       controller.skillFilesChanged();
     } else {
       final result = await store.removeSkill(id, workspaceId: workspaceId);
-      ref.read(naiAgentUiPreferencesProvider).replace(result);
+      ref.read(_prefsProvider).replace(result);
     }
     skillFilesChanged();
   }
@@ -393,15 +584,19 @@ class SettingsAgentBackend {
 
   /// Files changed on disk: refresh the list and restart idle hosts on next send.
   void skillFilesChanged() {
-    ref.read(naiAgentSkillRevisionProvider.notifier).state++;
-    if (ref.exists(naiAgentControllerProvider)) {
-      ref.read(naiAgentControllerProvider).skillFilesChanged();
+    if (isText) {
+      ref.read(textAgentSkillRevisionProvider.notifier).state++;
+    } else {
+      ref.read(naiAgentSkillRevisionProvider.notifier).state++;
+    }
+    if (ref.exists(_controllerProvider)) {
+      ref.read(_controllerProvider).skillFilesChanged();
     }
   }
 
   String? get _workspaceName {
-    if (ref.exists(naiAgentControllerProvider)) {
-      final name = ref.read(naiAgentControllerProvider).selectedWorkspace?.name;
+    if (ref.exists(_controllerProvider)) {
+      final name = ref.read(_controllerProvider).selectedWorkspace?.name;
       if (name != null) return name;
     }
     return ref.read(settingsAgentInventoryProvider).valueOrNull?.selected?.name;
@@ -413,8 +608,8 @@ class SettingsAgentBackend {
   }
 
   Future<bool> selectWorkspace(String id) async {
-    if (ref.exists(naiAgentControllerProvider)) {
-      final controller = ref.read(naiAgentControllerProvider);
+    if (ref.exists(_controllerProvider)) {
+      final controller = ref.read(_controllerProvider);
       await controller.ready;
       if (controller.selectedWorkspace?.id != id) {
         await controller.selectWorkspace(id);
@@ -422,7 +617,7 @@ class SettingsAgentBackend {
     } else {
       await store.getWorkspace(id);
       ref
-          .read(naiAgentUiPreferencesProvider)
+          .read(_prefsProvider)
           .replace(await store.patchSettings({'selectedWorkspaceId': id}));
     }
     ref.invalidate(settingsAgentInventoryProvider);
@@ -442,8 +637,8 @@ class SettingsAgentBackend {
       if (item.kind == AgentTrashKind.chat && item.workspace == null) {
         throw StateError('workspace_trashed');
       }
-      if (ref.exists(naiAgentControllerProvider)) {
-        final controller = ref.read(naiAgentControllerProvider);
+      if (ref.exists(_controllerProvider)) {
+        final controller = ref.read(_controllerProvider);
         await controller.ready;
         await controller.restoreTrashed(item.kind, item.id);
       } else if (item.kind == AgentTrashKind.chat) {
@@ -468,7 +663,11 @@ class SettingsAgentBackend {
 
   String skillFolder(String id) =>
       ref
-          .read(naiAgentSkillsProvider(_workspaceId))
+          .read(
+            (isText ? textAgentSkillsProvider : naiAgentSkillsProvider)(
+              _workspaceId,
+            ),
+          )
           .valueOrNull
           ?.skills
           .where((s) => s.key == id)
@@ -578,7 +777,11 @@ class SettingsAgentActions {
     final l = context.l10n;
     final builtin = id.startsWith('builtin/');
     final listed = ref
-        .read(naiAgentSkillsProvider(backend._workspaceId))
+        .read(
+          (backend.isText ? textAgentSkillsProvider : naiAgentSkillsProvider)(
+            backend._workspaceId,
+          ),
+        )
         .valueOrNull
         ?.skills
         .where((s) => s.key == id)
@@ -715,26 +918,37 @@ class SettingsAgentActions {
     final current = id == null
         ? null
         : backend.settings.mcpServers.firstWhere((s) => s.configId == id);
-    await const NaiAgentMcpSettings().edit(context, ref, current);
+    await const NaiAgentMcpSettings().edit(
+      context,
+      ref,
+      current,
+      backend.saveMcp,
+    );
   }
 
-  Future<void> viewPrompt({bool builtin = false}) async {
+  Future<void> viewPrompt({bool builtin = false, bool storyGm = false}) async {
     final l = context.l10n;
-    final raw = builtin
-        ? naiAgentDefaultSystemPrompt
+    final raw = storyGm
+        ? storyGmDefaultSystemPrompt
+        : builtin
+        ? (backend.isText
+              ? textAgentDefaultSystemPrompt
+              : naiAgentDefaultSystemPrompt)
         : await backend.finalPrompt();
     if (!context.mounted) return;
     // finalPrompt() prefixes "[pending notice]" when no live host exists;
     // show that as a hint above the text instead of inside it.
     final marker = '[${l.set_agFinalPending}]\n\n';
-    final pending = !builtin && raw.startsWith(marker);
+    final pending = !builtin && !storyGm && raw.startsWith(marker);
     final text = pending ? raw.substring(marker.length) : raw;
     await showSettingsDialog<void>(
       context,
       (_) => SettingsTextViewer(
-        glyph: builtin ? SettingsGlyphs.lock : UiGlyphs.file,
-        title: builtin ? l.set_agBuiltin : l.set_agFinal,
-        subtitle: builtin
+        glyph: builtin || storyGm ? SettingsGlyphs.lock : UiGlyphs.file,
+        title: storyGm
+            ? l.set_agTextStoryEnginePrompt
+            : (builtin ? l.set_agBuiltin : l.set_agFinal),
+        subtitle: builtin || storyGm
             ? l.set_agBuiltinSub
             : (pending ? null : l.set_agFinalLive),
         notice: pending ? l.set_agFinalPending : null,
@@ -749,20 +963,49 @@ SettingsAgentData settingsAgentData(
   BuildContext context, {
   bool inspect = false,
 }) {
+  final scope = ref.watch(settingsAgentScopeProvider);
+  final isText = scope == SettingsAgentScope.text;
   final quick = settingsQuickData(ref, context);
-  final settings = ref.watch(naiAgentUiPreferencesProvider).settings;
+  final store = ref.watch(
+    isText ? textAgentWorkspaceStoreProvider : naiAgentWorkspaceStoreProvider,
+  );
+  final settings = ref
+      .watch(
+        isText
+            ? textAgentUiPreferencesProvider
+            : naiAgentUiPreferencesProvider,
+      )
+      .settings;
   final inventory = ref.watch(settingsAgentInventoryProvider).valueOrNull;
   final trash = ref.watch(settingsAgentTrashProvider).valueOrNull;
-  final controller = ref.exists(naiAgentControllerProvider)
-      ? ref.watch(naiAgentControllerProvider)
+  final controllerProvider = isText
+      ? textAgentControllerProvider
+      : naiAgentControllerProvider;
+  final controller = ref.exists(controllerProvider)
+      ? ref.watch(controllerProvider)
       : null;
   final workspace = controller?.selectedWorkspace ?? inventory?.selected;
-  final skills = ref.watch(naiAgentSkillsProvider(workspace?.id)).valueOrNull;
+  final skills = ref
+      .watch(
+        (isText ? textAgentSkillsProvider : naiAgentSkillsProvider)(
+          workspace?.id,
+        ),
+      )
+      .valueOrNull;
   final mcpStatus = inspect ? ref.watch(settingsMcpStatusProvider) : null;
   final rules = inspect && workspace != null
       ? ref.watch(settingsAgentProjectRulesProvider(workspace.id))
       : null;
+  final builtinPrompt = isText
+      ? textAgentDefaultSystemPrompt
+      : naiAgentDefaultSystemPrompt;
+  final defaultTools = isText
+      ? naiTextAgentDefaultToolNames
+      : naiAgentDefaultToolNames;
+  final effectivePrompt = settings.customSystemPrompt ?? builtinPrompt;
+
   return SettingsAgentData(
+    scope: scope,
     globalInstructions: settings.globalInstructions,
     workspaceChoices: [
       for (final entry
@@ -780,12 +1023,18 @@ SettingsAgentData settingsAgentData(
     systemPrefix: settings.systemPromptPrefix,
     workspacePrefix: workspace?.customSystemPromptPrefix,
     systemPrompt: SettingsSystemPrompt(
-      builtin: naiAgentDefaultSystemPrompt,
+      builtin: builtinPrompt,
       global: settings.customSystemPrompt,
       workspaceId: workspace?.id ?? '',
       workspaceName: workspace?.name ?? '',
       workspace: workspace?.customSystemPrompt,
     ),
+    storyGmPrompt: isText
+        ? SettingsSystemPrompt(
+            builtin: storyGmDefaultSystemPrompt,
+            global: settings.customStoryGmPrompt,
+          )
+        : null,
     skills: [
       for (final skill in skills?.skills ?? const <NaiAgentSkill>[])
         SettingsSkill(
@@ -804,28 +1053,25 @@ SettingsAgentData settingsAgentData(
         ),
     ],
     skillFolders: [
-      (
-        SettingsSkillSource.global,
-        ref.watch(naiAgentWorkspaceStoreProvider).globalSkillsDirectory.path,
-      ),
+      (SettingsSkillSource.global, store.globalSkillsDirectory.path),
       if (workspace != null)
         (SettingsSkillSource.workspace, workspace.skills.path),
     ],
     context: skills == null
         ? null
         : SettingsAgentContext(
-            promptTokens: _tokens(settings.systemPrompt),
+            promptTokens: _tokens(effectivePrompt),
             skillTokens: _tokens(skills.catalogChars),
             skillCount: skills.skills
                 .where((s) => s.state == 'active' && s.mode == 'auto')
                 .length,
             toolTokens: _defaultToolTokens,
-            toolCount: naiAgentDefaultToolNames.length,
+            toolCount: defaultTools.length,
           ),
     extensions: [
-      const SettingsExtension(
+      SettingsExtension(
         id: 'builtin',
-        name: 'studio_context · ask_user',
+        name: isText ? 'text_context · ask_user' : 'studio_context · ask_user',
         builtin: true,
       ),
       for (final extension in settings.extensions)
@@ -838,8 +1084,8 @@ SettingsAgentData settingsAgentData(
     ],
     mcp: [
       SettingsMcpServer(
-        id: 'nai_studio',
-        name: 'NAI Studio',
+        id: isText ? 'nai_text' : 'nai_studio',
+        name: isText ? 'NAI Text Studio' : 'NAI Studio',
         transport: 'stdio',
         state: settings.studioMcpEnabled
             ? SettingsMcpState.unchecked
@@ -847,7 +1093,7 @@ SettingsAgentData settingsAgentData(
         mode: SettingsMcpMode.values.byName(settings.studioMcpExposure),
         enabled: settings.studioMcpEnabled,
         builtin: true,
-        tools: naiAgentToolNames.length,
+        tools: isText ? naiTextAgentToolNames.length : naiAgentToolNames.length,
       ),
       for (final server in settings.mcpServers)
         settingsMcpServer(
@@ -865,8 +1111,8 @@ SettingsAgentData settingsAgentData(
               controller?.selected?.starting != true,
         ),
     ],
-    tools: naiAgentDefaultToolNames,
-    dataPath: ref.watch(naiAgentWorkspaceStoreProvider).root.path,
+    tools: defaultTools,
+    dataPath: store.root.path,
     workspaces: inventory?.workspaces ?? 0,
     sessions: inventory?.sessions ?? 0,
     trashCount: trash?.length ?? 0,

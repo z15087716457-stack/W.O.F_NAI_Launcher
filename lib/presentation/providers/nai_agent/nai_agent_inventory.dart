@@ -13,9 +13,11 @@ AgentSettings watchNaiAgentInventorySettings(
   Ref ref,
   String? workspaceId, {
   bool includeSkills = false,
+  ChangeNotifierProvider<NaiAgentUiPreferences>? preferencesProvider,
 }) {
+  final provider = preferencesProvider ?? naiAgentUiPreferencesProvider;
   ref.watch(
-    naiAgentUiPreferencesProvider.select((preferences) {
+    provider.select((preferences) {
       final settings = preferences.settings;
       return jsonEncode([
         for (final item in settings.packages)
@@ -25,7 +27,7 @@ AgentSettings watchNaiAgentInventorySettings(
       ]);
     }),
   );
-  return ref.read(naiAgentUiPreferencesProvider).settings;
+  return ref.read(provider).settings;
 }
 
 /// Lives for one refresh revision. Auto-disposed views can reuse the latest

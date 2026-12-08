@@ -139,6 +139,7 @@ class NaiTextAgentTools {
     'content': e.content,
     'enabled': e.enabled,
     'story_id': e.storyId,
+    'group_id': e.groupId,
     'estimated_tokens': e.estimatedTokens,
     if (triggered != null) 'triggered': triggered,
   };
@@ -373,11 +374,19 @@ class NaiTextAgentTools {
             'name and content are required for lorebook create.',
           );
         }
+        final groupId = (params['group_id'] as String?)?.trim();
+        final hasExplicitStory = params.containsKey('story_id');
+        final targetStoryId = groupId != null && groupId.isNotEmpty
+            ? null
+            : (hasExplicitStory
+                  ? params['story_id'] as String?
+                  : state.activeStory?.id);
         final created = ctrl.addLorebook(
           name: name,
           keys: keys,
           content: content,
-          storyId: params['story_id'] as String?,
+          storyId: targetStoryId,
+          groupId: groupId != null && groupId.isNotEmpty ? groupId : null,
         );
         if (params['enabled'] == false) {
           ctrl.toggleLorebook(created.id);
@@ -422,7 +431,9 @@ class NaiTextAgentTools {
             keys: keys,
             content: content,
             enabled: map['enabled'] != false,
-            storyId: map['story_id'] as String?,
+            storyId: map.containsKey('story_id')
+                ? map['story_id'] as String?
+                : state.activeStory?.id,
           ));
         }
         final created = ctrl.batchAddLorebooks(batch);
@@ -458,6 +469,11 @@ class NaiTextAgentTools {
               : null,
           clearStoryId:
               params.containsKey('story_id') && params['story_id'] == null,
+          groupId: params.containsKey('group_id')
+              ? params['group_id'] as String?
+              : null,
+          clearGroupId:
+              params.containsKey('group_id') && params['group_id'] == null,
         );
         ctrl.updateLorebook(updated);
         return naiAgentTextResult({

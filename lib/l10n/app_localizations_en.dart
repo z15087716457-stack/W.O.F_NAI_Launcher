@@ -21282,7 +21282,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navShell_text_stories => 'Story Studio';
 
   @override
-  String get navShell_text_lorebook => 'Lorebook';
+  String get navShell_text_lorebook => 'Story Codex';
 
   @override
   String get navShell_text_presets => 'Presets & Scenarios';
@@ -21558,7 +21558,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_showIllustrations => 'Scene images';
 
   @override
-  String get textStudio_showSuggestions => 'Quick suggestions';
+  String get textStudio_showSuggestions => 'Action suggestions';
 
   @override
   String get textStudio_scenariosTitle => 'Starter Scenarios';
@@ -21587,7 +21587,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_provenanceEdited => 'Edited';
 
   @override
-  String get textStudio_quickSuggestions => 'Quick ideas';
+  String get textStudio_quickSuggestions => 'Actions';
 
   @override
   String get textStudio_zenMode => 'Focus mode';
@@ -21697,11 +21697,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_redrawInImage => 'Redraw';
 
   @override
-  String get textStudio_loreLibraryTitle => 'Global Lorebook';
+  String get textStudio_loreLibraryTitle => 'Story Codex';
 
   @override
   String get textStudio_loreLibrarySubtitle =>
-      'Reusable character, location, and item archives across stories; import/export .lorebook files';
+      'Organize story dossiers and lorebook entries by story or shared worldbook; import/export .lorebook per group';
 
   @override
   String get textStudio_loreHitCurrentStory => 'Active in story';
@@ -21891,5 +21891,155 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_suggestionsEmpty =>
-      'Could not generate new quick suggestions. Please try again.';
+      'Could not generate new action suggestions. Please try again.';
+
+  @override
+  String get textStudio_thinkingDone => 'Thought complete';
+
+  @override
+  String get textStudio_generationFailedTitle => 'Generation failed';
+
+  @override
+  String get textStudio_engineLabel => 'Engine';
+
+  @override
+  String get textStudio_engineOfficial => 'NovelAI Official';
+
+  @override
+  String get textStudio_engineOfficialDesc =>
+      'Classic sliding-window prose, ATTG header, sampling presets & Max Tokens';
+
+  @override
+  String get textStudio_engineThirdParty => 'Third-Party (Pi)';
+
+  @override
+  String get textStudio_engineThirdPartyDesc =>
+      'Cache-first long context, native multi-turn reasoning, compaction, dynamic board & Pi tools';
+
+  @override
+  String get textStudio_engineLockedHint =>
+      'Engine is locked after creation; only models of the same engine can be switched inside this story';
+
+  @override
+  String get textStudio_noThirdPartyModelsHint =>
+      'No third-party models configured yet. Add one in Settings → Models & Providers';
+
+  @override
+  String get textStudio_suggestionsConfigTitle => 'Action Suggestions (Global)';
+
+  @override
+  String get textStudio_suggestionsModelLabel => 'Model';
+
+  @override
+  String get textStudio_suggestionsFollowCurrent => 'Follow active model';
+
+  @override
+  String get textStudio_suggestionsEffortLabel => 'Reasoning';
+
+  @override
+  String get textStudio_suggestionsEffortLowest => 'Lowest available';
+
+  @override
+  String get textStudio_codexStoriesSection => 'Stories';
+
+  @override
+  String get textStudio_codexSharedSection => 'Shared Worldbooks';
+
+  @override
+  String get textStudio_codexUnassignedGroup => 'Unassigned / Legacy';
+
+  @override
+  String get textStudio_codexNewGroup => 'New Shared Group';
+
+  @override
+  String get textStudio_codexGroupName => 'Group name';
+
+  @override
+  String get textStudio_codexGroupDesc => 'Description (optional)';
+
+  @override
+  String get textStudio_codexOpenWorkbench => 'Open in Workbench';
+
+  @override
+  String get textStudio_codexMoveToGroup => 'Move to group';
+
+  @override
+  String get textStudio_codexBatchMoveUnassigned => 'Assign all to story';
+
+  @override
+  String get textStudio_codexMountSharedGroups => 'Mounted Worldbooks';
+
+  @override
+  String get textStudio_codexEmptyGroup =>
+      'No lorebook entries in this group yet. Click \"+ Add Entry\" to create one.';
+
+  @override
+  String get textStudio_codexStoryDossier => 'Story Dossier';
+
+  @override
+  String get textStudio_keepThinkingToggle => 'Keep reasoning history';
+
+  @override
+  String get textStudio_keepThinkingHint =>
+      'Off by default to save context; when enabled, keeps an inline process strip above replies and sends native thinking back to the model.';
+
+  @override
+  String get textStudio_compactionTitle => 'Session Compaction';
+
+  @override
+  String get textStudio_compactNow => 'Compact now';
+
+  @override
+  String get textStudio_compacting => 'Compacting…';
+
+  @override
+  String get textStudio_autoCompactToggle => 'Auto-compact at threshold';
+
+  @override
+  String get textStudio_autoCompactHint =>
+      'Automatically summarizes earlier turns using the current prefix cache when context hits the threshold.';
+
+  @override
+  String textStudio_compactionDividerLabel(int count) {
+    return 'Compacted $count earlier blocks';
+  }
+
+  @override
+  String get textStudio_compactionViewEdit => 'View / Edit Summary';
+
+  @override
+  String get textStudio_compactionUndo => 'Undo compaction';
+
+  @override
+  String get textStudio_tabBoard => 'Board';
+
+  @override
+  String get textStudio_boardEmptyTitle => 'Dynamic board is empty';
+
+  @override
+  String get textStudio_boardEmptyHint =>
+      'During play, the model creates and updates cards here on demand (clues, stats, inventory, notes). You can also add or edit cards manually anytime.';
+
+  @override
+  String get textStudio_boardAddCard => 'Add card';
+
+  @override
+  String get textStudio_boardPinContext => 'Attach to latest turn';
+
+  @override
+  String get textStudio_storyPrefixTitle => 'Before Built-in Prompt (Story)';
+
+  @override
+  String get textStudio_storyPrefixHint =>
+      'Prepended before all built-in instructions for this story; leave empty to inherit the global Text Agent prefix.';
+
+  @override
+  String get set_agScopeImage => 'Image';
+
+  @override
+  String get set_agScopeText => 'Text';
+
+  @override
+  String get set_agTextStoryEnginePrompt =>
+      'Story Engine Built-in Prompt (Pi GM)';
 }

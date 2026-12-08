@@ -14,6 +14,7 @@ class TextStudioSnapshot {
     required this.stories,
     required this.lorebooks,
     required this.readingPrefs,
+    this.lorebookGroups = const [],
     this.customPresets = const [],
     this.customScenarios = const [],
     this.lastActiveStoryId,
@@ -21,6 +22,7 @@ class TextStudioSnapshot {
 
   final List<TextStory> stories;
   final List<TextLorebookEntry> lorebooks;
+  final List<TextLorebookGroup> lorebookGroups;
   final TextReadingPrefs readingPrefs;
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
@@ -81,9 +83,30 @@ class TextStudioStorageService {
     await tmp.rename(target.path);
   }
 
+  Future<Directory> resolveStoryWorkspaceDir(String storyId) async {
+    final base = await _resolveDir();
+    final safeId = storyId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+    final dir = Directory(p.join(base.path, 'stories', safeId, 'workspace'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<Directory> resolveStorySessionsDir(String storyId) async {
+    final base = await _resolveDir();
+    final safeId = storyId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+    final dir = Directory(p.join(base.path, 'stories', safeId, 'sessions'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
   Future<TextStudioSnapshot> loadAll() async {
     final storiesFile = await _file('stories.json');
     final loreFile = await _file('lorebooks.json');
+    final loreGroupsFile = await _file('lorebook_groups.json');
     final prefsFile = await _file('prefs.json');
     final presetsFile = await _file('presets.json');
     final scenariosFile = await _file('scenarios.json');
@@ -120,6 +143,22 @@ class TextStudioStorageService {
         }
       } catch (e, s) {
         AppLogger.e('Failed to parse text_studio/lorebooks.json', e, s);
+      }
+    }
+
+    List<TextLorebookGroup> lorebookGroups = [];
+    if (await loreGroupsFile.exists()) {
+      try {
+        final raw = jsonDecode(await loreGroupsFile.readAsString());
+        if (raw is List) {
+          lorebookGroups = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextLorebookGroup.fromJson)
+              .where((g) => g.id.isNotEmpty && g.name.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/lorebook_groups.json', e, s);
       }
     }
 
@@ -193,6 +232,7 @@ class TextStudioStorageService {
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),
       lorebooks: List.unmodifiable(lorebooks),
+      lorebookGroups: List.unmodifiable(lorebookGroups),
       readingPrefs: readingPrefs,
       customPresets: List.unmodifiable(customPresets),
       customScenarios: List.unmodifiable(customScenarios),
@@ -205,7 +245,7 @@ class TextStudioStorageService {
     String? lastActiveStoryId,
   }) => _enqueueWrite(
     () => _writeJsonAtomic('stories.json', {
-      'version': 1,
+      'version': 2,
       'lastActiveStoryId': lastActiveStoryId,
       'stories': stories.map((s) => s.toJson()).toList(),
     }),
@@ -217,6 +257,14 @@ class TextStudioStorageService {
       entries.map((e) => e.toJson()).toList(),
     ),
   );
+
+  Future<void> saveLorebookGroups(List<TextLorebookGroup> groups) =>
+      _enqueueWrite(
+        () => _writeJsonAtomic(
+          'lorebook_groups.json',
+          groups.map((e) => e.toJson()).toList(),
+        ),
+      );
 
   Future<void> saveReadingPrefs(TextReadingPrefs prefs) =>
       _enqueueWrite(() => _writeJsonAtomic('prefs.json', prefs.toJson()));
@@ -335,6 +383,7 @@ class TextStudioStorageService {
       keys: ['潮汐钟楼', '钟楼', '铜摆', '配重井'],
       content:
           '矗立在白礁港防波堤尽头的百年石塔，内部装有巨大的海潮共鸣铜摆。每逢大潮，守夜人必须校准齿轮以抵消海底遗迹传来的次声波共振。',
+      storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
       id: 'lore_linwu',
@@ -342,6 +391,7 @@ class TextStudioStorageService {
       keys: ['林雾', '守夜人'],
       content:
           '二十六岁，黑发微乱，常穿深灰防水帆布大衣。性格冷静寡言，对机械声响极其敏感，右耳后有一道早年修钟时留下的细疤。',
+      storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
       id: 'lore_silver_key',
@@ -349,6 +399,7 @@ class TextStudioStorageService {
       keys: ['银钥', '徽章'],
       content:
           '旧港务协会颁给守夜人的信物，背面刻有潮汐刻度与微型音叉结构，靠近海底异常共振源时会微微发烫并轻鸣。',
+      storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
       id: 'lore_port_guild',
@@ -356,6 +407,7 @@ class TextStudioStorageService {
       keys: ['港务协会', '匿名补给箱'],
       content:
           '十年前在一次风暴后名存实亡的官方机构，如今只剩下定期寄送给钟楼的匿名补给箱与手抄潮汐历书。',
+      storyId: 'starter_adv_clocktower',
     ),
   ];
 

@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises';
 import { dirname, resolve, relative, isAbsolute } from 'node:path';
 
 const modes = new Set(['auto', 'ask', 'readonly', 'bypass']);
-const reads = new Set(['read', 'grep', 'find', 'ls', 'studio_context', 'studio_search', 'session_history', 'ask_user', 'image_read', 'wiki_query', 'tag_query', 'tag_related', 'block_query', 'settings_read', 'generation_prepare', 'gallery_query', 'generation_cancel', 'tool_search', 'codemode']);
+const reads = new Set(['read', 'grep', 'find', 'ls', 'studio_context', 'text_context', 'studio_search', 'session_history', 'ask_user', 'image_read', 'wiki_query', 'tag_query', 'tag_related', 'block_query', 'settings_read', 'generation_prepare', 'gallery_query', 'generation_cancel', 'tool_search', 'codemode']);
 const readActions = {
   agent_manage: new Set(['read', 'list', 'status']),
   prompt_set: new Set(['read']),
@@ -15,8 +15,13 @@ const readActions = {
   image_tool: new Set(['list', 'status', 'cancel', 'prepare']),
   image_generate: new Set(['prepare', 'status', 'cancel']),
   explore_manage: new Set(['list', 'read', 'status', 'prepare', 'pause', 'cancel']),
+  story_board: new Set(['list']),
+  lorebook_manage: new Set(['list', 'get', 'read', 'analyze']),
+  scenario_manage: new Set(['list', 'read']),
+  story_blocks_manage: new Set(['read_blocks']),
+  preset_manage: new Set(['list']),
 };
-const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage']);
+const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'story_board', 'lorebook_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 
 export async function canonical(path) {
@@ -38,7 +43,12 @@ export function createNaiPermissions({ cwd, mode = 'auto', labels = {}, redact =
   const root = canonical(resolve(cwd));
   async function classify(event) {
     const studio = event.toolName.startsWith('mcp__nai_studio__');
-    const name = studio ? event.toolName.slice('mcp__nai_studio__'.length) : event.toolName;
+    const textMcp = event.toolName.startsWith('mcp__nai_text__');
+    const name = studio
+      ? event.toolName.slice('mcp__nai_studio__'.length)
+      : textMcp
+        ? event.toolName.slice('mcp__nai_text__'.length)
+        : event.toolName;
     const action = event.input?.action ?? (name === 'agent_manage' ? 'read' : undefined);
     if (name.startsWith('mcp__')) return 'unknown';
     if (['read', 'write', 'edit', 'grep', 'find', 'ls'].includes(name)) {
@@ -49,6 +59,8 @@ export function createNaiPermissions({ cwd, mode = 'auto', labels = {}, redact =
       if (outside.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) || outside === '..' || isAbsolute(outside)) return name === 'read' ? 'external-read' : 'unknown';
     }
     if (reads.has(name) || readActions[name]?.has(action)) return 'read';
+    // Dynamic Story Board card removal is a routine narrative state update, not destructive filesystem deletion.
+    if (name === 'story_board') return 'edit';
     if (name === 'generation_run' || (['image_generate', 'image_tool', 'explore_manage'].includes(name) && action === 'run')) return 'native-confirmation';
     if (name === 'bash' || name === 'powershell' || destructive.test(action ?? '') ||
         (name === 'agent_manage' && ['install','uninstall','update'].includes(action) && event.input.resource === 'packages')) return 'danger';

@@ -20312,7 +20312,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navShell_text_stories => '故事工坊';
 
   @override
-  String get navShell_text_lorebook => '世界书库';
+  String get navShell_text_lorebook => '故事设定库';
 
   @override
   String get navShell_text_presets => '预设剧本';
@@ -20579,7 +20579,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_showIllustrations => '显示场景插图';
 
   @override
-  String get textStudio_showSuggestions => '冒险快捷建议';
+  String get textStudio_showSuggestions => '冒险行动建议';
 
   @override
   String get textStudio_scenariosTitle => '快速开局剧本';
@@ -20606,7 +20606,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_provenanceEdited => '已修订';
 
   @override
-  String get textStudio_quickSuggestions => '快捷建议';
+  String get textStudio_quickSuggestions => '行动';
 
   @override
   String get textStudio_zenMode => '专注模式';
@@ -20716,11 +20716,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_redrawInImage => '重绘';
 
   @override
-  String get textStudio_loreLibraryTitle => '世界书总库';
+  String get textStudio_loreLibraryTitle => '故事设定库';
 
   @override
   String get textStudio_loreLibrarySubtitle =>
-      '跨冒险与小说复用的角色、地点与道具档案；支持导入/导出官网 .lorebook';
+      '按故事与共享世界观分组管理设定档案与世界书词条；支持按组导入/导出 .lorebook';
 
   @override
   String get textStudio_loreHitCurrentStory => '当前故事命中';
@@ -20889,7 +20889,153 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_presetDefaultStats => '跟随默认';
 
   @override
-  String get textStudio_suggestionsEmpty => '未能生成新的快捷建议，请稍后重试。';
+  String get textStudio_suggestionsEmpty => '未能生成新的行动建议，请稍后重试。';
+
+  @override
+  String get textStudio_thinkingDone => '思考完成';
+
+  @override
+  String get textStudio_generationFailedTitle => '生成未能完成';
+
+  @override
+  String get textStudio_engineLabel => '驱动引擎';
+
+  @override
+  String get textStudio_engineOfficial => 'NovelAI 官方';
+
+  @override
+  String get textStudio_engineOfficialDesc =>
+      '经典小窗口滑窗续写、ATTG 题材头、采样预设与 Max Tokens';
+
+  @override
+  String get textStudio_engineThirdParty => '第三方模型 (Pi)';
+
+  @override
+  String get textStudio_engineThirdPartyDesc =>
+      '长上下文缓存优先、原生多轮思维链、会话压缩、动态面板与 Pi 工具';
+
+  @override
+  String get textStudio_engineLockedHint => '引擎在创建后锁定，故事内仅可切换同引擎模型';
+
+  @override
+  String get textStudio_noThirdPartyModelsHint => '尚未配置第三方模型，请先在设置 → 模型与服务商中添加';
+
+  @override
+  String get textStudio_suggestionsConfigTitle => '行动建议（全局）';
+
+  @override
+  String get textStudio_suggestionsModelLabel => '建议模型';
+
+  @override
+  String get textStudio_suggestionsFollowCurrent => '跟随当前模型';
+
+  @override
+  String get textStudio_suggestionsEffortLabel => '思考强度';
+
+  @override
+  String get textStudio_suggestionsEffortLowest => '最低可用档位';
+
+  @override
+  String get textStudio_codexStoriesSection => '故事专属';
+
+  @override
+  String get textStudio_codexSharedSection => '共享世界观组';
+
+  @override
+  String get textStudio_codexUnassignedGroup => '未归类 / 通用';
+
+  @override
+  String get textStudio_codexNewGroup => '新建共享组';
+
+  @override
+  String get textStudio_codexGroupName => '共享组名称';
+
+  @override
+  String get textStudio_codexGroupDesc => '简介（可选）';
+
+  @override
+  String get textStudio_codexOpenWorkbench => '前往故事工坊';
+
+  @override
+  String get textStudio_codexMoveToGroup => '移动归属';
+
+  @override
+  String get textStudio_codexBatchMoveUnassigned => '全部归入故事';
+
+  @override
+  String get textStudio_codexMountSharedGroups => '挂载共享组';
+
+  @override
+  String get textStudio_codexEmptyGroup => '该分组暂无世界书词条，点击右上角「新建词条」开始记录。';
+
+  @override
+  String get textStudio_codexStoryDossier => '故事设定档案';
+
+  @override
+  String get textStudio_keepThinkingToggle => '保留历史思维链';
+
+  @override
+  String get textStudio_keepThinkingHint =>
+      '关闭时仅生成中底部显示且不回传旧思维链，节省上下文；开启后以过程条留在正文上方并原样回传防降智。';
+
+  @override
+  String get textStudio_compactionTitle => '会话压缩';
+
+  @override
+  String get textStudio_compactNow => '立即压缩会话';
+
+  @override
+  String get textStudio_compacting => '正在压缩会话…';
+
+  @override
+  String get textStudio_autoCompactToggle => '高水位自动压缩';
+
+  @override
+  String get textStudio_autoCompactHint =>
+      '第三方引擎上下文达到阈值时自动沿用当前前缀压缩早期剧情，吃满缓存不滑窗。';
+
+  @override
+  String textStudio_compactionDividerLabel(int count) {
+    return '已压缩以上 $count 段剧情';
+  }
+
+  @override
+  String get textStudio_compactionViewEdit => '查看 / 编辑摘要';
+
+  @override
+  String get textStudio_compactionUndo => '撤销压缩';
+
+  @override
+  String get textStudio_tabBoard => '面板';
+
+  @override
+  String get textStudio_boardEmptyTitle => '动态面板暂无内容';
+
+  @override
+  String get textStudio_boardEmptyHint =>
+      '创作或跑团过程中，模型会按题材需要自动往这里投放状态、物品、线索或大纲卡片；你也可以随时手动添加或编辑。';
+
+  @override
+  String get textStudio_boardAddCard => '添加卡片';
+
+  @override
+  String get textStudio_boardPinContext => '附挂最新一轮上下文';
+
+  @override
+  String get textStudio_storyPrefixTitle => '内置提示词前（本故事）';
+
+  @override
+  String get textStudio_storyPrefixHint =>
+      '置顶拼在内置提示词最最前面；留空则自动沿用「设置 → NAI Agent（文字）」中的全局前置内容。';
+
+  @override
+  String get set_agScopeImage => '生图';
+
+  @override
+  String get set_agScopeText => '文字';
+
+  @override
+  String get set_agTextStoryEnginePrompt => '故事主引擎内置提示词（Pi GM）';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -41200,7 +41346,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get navShell_text_stories => '故事工坊';
 
   @override
-  String get navShell_text_lorebook => '世界書庫';
+  String get navShell_text_lorebook => '故事設定庫';
 
   @override
   String get navShell_text_presets => '預設劇本';
@@ -41467,7 +41613,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_showIllustrations => '顯示場景插圖';
 
   @override
-  String get textStudio_showSuggestions => '冒險快捷建議';
+  String get textStudio_showSuggestions => '冒險行動建議';
 
   @override
   String get textStudio_scenariosTitle => '快速開局劇本';
@@ -41494,7 +41640,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_provenanceEdited => '已修訂';
 
   @override
-  String get textStudio_quickSuggestions => '快捷建議';
+  String get textStudio_quickSuggestions => '行動';
 
   @override
   String get textStudio_zenMode => '專注模式';
@@ -41604,11 +41750,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_redrawInImage => '重繪';
 
   @override
-  String get textStudio_loreLibraryTitle => '世界書總庫';
+  String get textStudio_loreLibraryTitle => '故事設定庫';
 
   @override
   String get textStudio_loreLibrarySubtitle =>
-      '跨冒險與小說複用的角色、地點與道具檔案；支援匯入/匯出官網 .lorebook';
+      '按故事與共享世界觀分組管理設定檔案與世界書詞條；支援按組匯入/匯出 .lorebook';
 
   @override
   String get textStudio_loreHitCurrentStory => '當前故事命中';
@@ -41777,5 +41923,151 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_presetDefaultStats => '跟隨預設';
 
   @override
-  String get textStudio_suggestionsEmpty => '未能生成新的快捷建議，請稍後重試。';
+  String get textStudio_suggestionsEmpty => '未能生成新的行動建議，請稍後重試。';
+
+  @override
+  String get textStudio_thinkingDone => '思考完成';
+
+  @override
+  String get textStudio_generationFailedTitle => '生成未能完成';
+
+  @override
+  String get textStudio_engineLabel => '驅動引擎';
+
+  @override
+  String get textStudio_engineOfficial => 'NovelAI 官方';
+
+  @override
+  String get textStudio_engineOfficialDesc =>
+      '經典小視窗滑窗續寫、ATTG 題材頭、取樣預設與 Max Tokens';
+
+  @override
+  String get textStudio_engineThirdParty => '第三方模型 (Pi)';
+
+  @override
+  String get textStudio_engineThirdPartyDesc =>
+      '長上下文快取優先、原生多輪思維鏈、會話壓縮、動態面板與 Pi 工具';
+
+  @override
+  String get textStudio_engineLockedHint => '引擎在建立後鎖定，故事內僅可切換同引擎模型';
+
+  @override
+  String get textStudio_noThirdPartyModelsHint => '尚未配置第三方模型，請先在設定 → 模型與服務商中新增';
+
+  @override
+  String get textStudio_suggestionsConfigTitle => '行動建議（全域）';
+
+  @override
+  String get textStudio_suggestionsModelLabel => '建議模型';
+
+  @override
+  String get textStudio_suggestionsFollowCurrent => '跟隨當前模型';
+
+  @override
+  String get textStudio_suggestionsEffortLabel => '思考強度';
+
+  @override
+  String get textStudio_suggestionsEffortLowest => '最低可用檔位';
+
+  @override
+  String get textStudio_codexStoriesSection => '故事專屬';
+
+  @override
+  String get textStudio_codexSharedSection => '共享世界觀組';
+
+  @override
+  String get textStudio_codexUnassignedGroup => '未歸類 / 通用';
+
+  @override
+  String get textStudio_codexNewGroup => '新增共享組';
+
+  @override
+  String get textStudio_codexGroupName => '共享組名稱';
+
+  @override
+  String get textStudio_codexGroupDesc => '簡介（可選）';
+
+  @override
+  String get textStudio_codexOpenWorkbench => '前往故事工坊';
+
+  @override
+  String get textStudio_codexMoveToGroup => '移動歸屬';
+
+  @override
+  String get textStudio_codexBatchMoveUnassigned => '全部歸入故事';
+
+  @override
+  String get textStudio_codexMountSharedGroups => '掛載共享組';
+
+  @override
+  String get textStudio_codexEmptyGroup => '該分組暫無世界書詞條，點選右上角「新增詞條」開始記錄。';
+
+  @override
+  String get textStudio_codexStoryDossier => '故事設定檔案';
+
+  @override
+  String get textStudio_keepThinkingToggle => '保留歷史思維鏈';
+
+  @override
+  String get textStudio_keepThinkingHint =>
+      '關閉時僅生成中底部顯示且不回傳舊思維鏈，節省上下文；開啟後以過程條留在正文上方並原樣回傳防降智。';
+
+  @override
+  String get textStudio_compactionTitle => '會話壓縮';
+
+  @override
+  String get textStudio_compactNow => '立即壓縮會話';
+
+  @override
+  String get textStudio_compacting => '正在壓縮會話…';
+
+  @override
+  String get textStudio_autoCompactToggle => '高水位自動壓縮';
+
+  @override
+  String get textStudio_autoCompactHint =>
+      '第三方引擎上下文達到閾值時自動沿用當前字首壓縮早期劇情，吃滿快取不滑窗。';
+
+  @override
+  String textStudio_compactionDividerLabel(int count) {
+    return '已壓縮以上 $count 段劇情';
+  }
+
+  @override
+  String get textStudio_compactionViewEdit => '檢視 / 編輯摘要';
+
+  @override
+  String get textStudio_compactionUndo => '復原壓縮';
+
+  @override
+  String get textStudio_tabBoard => '面板';
+
+  @override
+  String get textStudio_boardEmptyTitle => '動態面板暫無內容';
+
+  @override
+  String get textStudio_boardEmptyHint =>
+      '創作或跑團過程中，模型會按題材需要自動往這裡投放狀態、物品、線索或大綱卡片；你也可以隨時手動新增或編輯。';
+
+  @override
+  String get textStudio_boardAddCard => '新增卡片';
+
+  @override
+  String get textStudio_boardPinContext => '附掛最新一輪上下文';
+
+  @override
+  String get textStudio_storyPrefixTitle => '內建提示詞前（本故事）';
+
+  @override
+  String get textStudio_storyPrefixHint =>
+      '置頂拼在內建提示詞最最前面；留空則自動沿用「設定 → NAI Agent（文字）」中的全域前置內容。';
+
+  @override
+  String get set_agScopeImage => '生圖';
+
+  @override
+  String get set_agScopeText => '文字';
+
+  @override
+  String get set_agTextStoryEnginePrompt => '故事主引擎內建提示詞（Pi GM）';
 }

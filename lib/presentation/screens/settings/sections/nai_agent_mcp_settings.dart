@@ -23,6 +23,13 @@ class NaiAgentMcpSettings extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, [
     AgentMcpServer? server,
+    Future<void> Function(
+      String name,
+      Map<String, dynamic> config, {
+      String? replacing,
+      String? displayName,
+    })?
+    saveMcp,
   ]) async {
     final secure = ref.read(secureStorageServiceProvider);
     final existing = server == null
@@ -40,14 +47,12 @@ class NaiAgentMcpSettings extends ConsumerWidget {
     if (value == null || !context.mounted) return;
     await agentUiAction(
       context,
-      () => ref
-          .read(naiAgentManagementProvider)
-          .saveMcp(
-            value.$1,
-            value.$2,
-            replacing: server?.configId,
-            displayName: value.$3,
-          ),
+      () => (saveMcp ?? ref.read(naiAgentManagementProvider).saveMcp)(
+        value.$1,
+        value.$2,
+        replacing: server?.configId,
+        displayName: value.$3,
+      ),
     );
   }
 

@@ -233,6 +233,12 @@ class SettingsHostState extends State<SettingsHost> {
                   ) ??
                   true;
             },
+        onSwitchAgentScope: (scope) => call('switchAgentScope:${scope.name}'),
+        onSaveStoryGmPrompt: ({required text, required expectedText}) async {
+          call('saveStoryGmPrompt:${text ?? 'null'}');
+          return true;
+        },
+        onViewStoryGmBuiltinPrompt: () => call('viewStoryGmBuiltin'),
         onDeleteAccount: (id) => call('deleteAccount:$id'),
         onSkillEnabled: (id, v) => call('skillEnabled:$id:$v'),
         onSkillManual: (id, v) => call('skillManual:$id:$v'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -57,6 +58,8 @@ class _FakeTextApi extends NaiTextGenerationApiService {
   final List<List<String>> _responses;
   final List<TextGenerationRequest> captured = [];
   final List<List<TextAdventureSuggestion>> capturedAvoid = [];
+  final List<({TextModelOption model, String reasoningEffort})>
+  capturedSuggestionsCalls = [];
   var _callCount = 0;
   var _suggestionCallCount = 0;
 
@@ -68,9 +71,14 @@ class _FakeTextApi extends NaiTextGenerationApiService {
     String? sessionId,
     Map<String, String> externalHeaders = const {},
     Map<String, dynamic> externalBodyOverrides = const {},
+    String reasoningEffort = 'min',
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     CancelToken? cancelToken,
   }) async {
+    capturedSuggestionsCalls.add((
+      model: model,
+      reasoningEffort: reasoningEffort,
+    ));
     capturedAvoid.add(avoidSuggestions);
     _suggestionCallCount++;
     return [
@@ -514,7 +522,8 @@ void main() {
       });
       expect(migrated.presetId, 'default');
       expect(migrated.isDefaultPreset, isTrue);
-      expect(migrated.systemPrompt, '旧前置规则');
+      expect(migrated.systemPromptPrefix, '旧前置规则');
+      expect(migrated.systemPrompt, isEmpty);
       expect(migrated.stopSequences, isEmpty);
     });
 
@@ -1136,7 +1145,447 @@ void main() {
       expect(gemini.protocol, 'geminiGenerateContent');
       expect(gemini.baseUrl, 'https://opencode.ai/inference/go/google/v1beta');
     });
+
+    test('stopGeneration cleans up empty AI block and retryLastBlock resends failed steering without duplicating player input', () async {
+      final tmp = await Directory.systemTemp.createTemp('text_studio_retry_');
+      final storage = TextStudioStorageService(rootDirProvider: () async => tmp);
+      addTearDown(() async {
+        await storage.flush();
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      final controllableApi = _ControllableTextApi();
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+      );
+      final controller = TextStudioController(
+        storage: storage,
+        api: controllableApi,
+        readExternalApiKey: (_) async => null,
+        readAvailableModels: () => const [model],
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+
+      final initialBlocks = controller.state.activeStory!.blocks.length;
+
+      // 1) 仍在思考、尚未吐正文时点击停止：空 AI 占位块必须被清理，不留空蓝框
+      final run1 = controller.submitAndGenerate(rawInput: '绕到旋转木马后方');
+      await Future<void>.delayed(Duration.zero);
+      controllableApi.emit(
+        const TextStreamChunk(
+          delta: '',
+          reasoningDelta: 'Analyzing the carousel...',
+          tokensGenerated: 0,
+          tokensPerSecond: 0,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.state.thinkingText, 'Analyzing the carousel...');
+      expect(controller.state.thinkingCompleted, isFalse);
+
+      controller.stopGeneration();
+      await run1.timeout(
+        const Duration(milliseconds: 200),
+        onTimeout: () {},
+      );
+      // 只新增了 1 条玩家行动块，空 AI 块已清理
+      expect(controller.state.activeStory!.blocks.length, initialBlocks + 1);
+      expect(
+        controller.state.activeStory!.blocks.last.source,
+        TextBlockSource.doAction,
+      );
+
+      // 2) 幕后（OOC）请求报错：记录 generationError，点重试原样重发幕后指令且不重复插块
+      controller.setComposerMode(TextComposerMode.ooc);
+      controllableApi.failNextWith = const TextGenerationApiException(
+        statusCode: 502,
+        message: 'HTTP 502: Bad Gateway',
+      );
+      await controller.submitAndGenerate(rawInput: '让广播在此刻突然中断');
+      expect(controller.state.generationError, 'HTTP 502: Bad Gateway');
+      expect(controller.state.activeStory!.blocks.length, initialBlocks + 1);
+
+      controllableApi.failNextWith = null;
+      controllableApi.autoReply = '广播在半句处戛然而止，雨声陡然放大。';
+      await controller.retryLastBlock();
+      expect(controller.state.generationError, isNull);
+      expect(controller.state.activeStory!.blocks.length, initialBlocks + 2);
+      expect(
+        controller.state.activeStory!.blocks.last.activeText,
+        '广播在半句处戛然而止，雨声陡然放大。',
+      );
+      // 核验重试确实原样带上了刚才的幕后指令
+      expect(
+        controllableApi.capturedRequests.last.assembly.messages.last['content'],
+        contains('让广播在此刻突然中断'),
+      );
+    });
+
+    test('legacy TextStory.fromJson auto-infers dual engine and selectModelForActiveStory blocks cross-engine switch', () async {
+      final legacyOfficial = TextStory.fromJson(const {
+        'id': 'legacy_nai',
+        'mode': 'adventure',
+        'title': '旧官方故事',
+        'modelId': TextModels.xialongV1,
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'updatedAt': '2026-01-01T00:00:00.000Z',
+      });
+      expect(legacyOfficial.engine, TextStoryEngine.officialNai);
+
+      final legacyThirdParty = TextStory.fromJson(const {
+        'id': 'legacy_ext',
+        'mode': 'story',
+        'title': '旧第三方故事',
+        'modelId': 'claude-opus-4-7',
+        'providerId': 'anthropic_main',
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'updatedAt': '2026-01-01T00:00:00.000Z',
+      });
+      expect(legacyThirdParty.engine, TextStoryEngine.thirdParty);
+
+      final tmp = await Directory.systemTemp.createTemp('text_studio_engine_');
+      final storage = TextStudioStorageService(rootDirProvider: () async => tmp);
+      addTearDown(() async {
+        await storage.flush();
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      const naiA = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+      );
+      const naiB = TextModelOption(
+        modelId: TextModels.glm46,
+        displayName: 'GLM-4.6',
+        badge: 'NAI',
+        subtitle: '',
+      );
+      const extClaude = TextModelOption(
+        modelId: 'claude-opus-4-7',
+        displayName: 'Claude Opus 4.7',
+        badge: 'Anthropic',
+        subtitle: 'https://api.anthropic.com',
+        isOfficialNai: false,
+        providerId: 'anthropic_main',
+        protocol: 'anthropicMessages',
+        availableReasoningEfforts: ['low', 'medium', 'high'],
+      );
+      const extGpt = TextModelOption(
+        modelId: 'gpt-5.4',
+        displayName: 'GPT-5.4',
+        badge: 'OpenAI',
+        subtitle: 'https://api.openai.com/v1',
+        isOfficialNai: false,
+        providerId: 'openai_main',
+        protocol: 'openaiResponses',
+        availableReasoningEfforts: ['minimal', 'low', 'medium', 'high'],
+      );
+
+      final fakeApi = _FakeTextApi(const []);
+      final controller = TextStudioController(
+        storage: storage,
+        api: fakeApi,
+        readExternalApiKey: (_) async => 'sk-test',
+        readAvailableModels: () => const [naiA, naiB, extClaude, extGpt],
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+
+      // 官方故事允许切换官方模型，阻止跨引擎切第三方
+      expect(controller.state.activeStory!.engine, TextStoryEngine.officialNai);
+      controller.selectModelForActiveStory(extClaude);
+      expect(controller.state.activeStory!.modelId, TextModels.xialongV1);
+      expect(controller.state.activeStory!.providerId, isNull);
+
+      controller.selectModelForActiveStory(naiB);
+      expect(controller.state.activeStory!.modelId, TextModels.glm46);
+
+      // 创建第三方故事：锁定 thirdParty，阻止切官方，允许同类第三方模型切换
+      controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '雾都调查',
+        engine: TextStoryEngine.thirdParty,
+      );
+      expect(controller.state.activeStory!.engine, TextStoryEngine.thirdParty);
+      expect(controller.state.activeStory!.modelId, 'claude-opus-4-7');
+      controller.selectModelForActiveStory(naiA);
+      expect(controller.state.activeStory!.modelId, 'claude-opus-4-7');
+      controller.selectModelForActiveStory(extGpt);
+      expect(controller.state.activeStory!.modelId, 'gpt-5.4');
+      expect(controller.state.activeStory!.providerId, 'openai_main');
+    });
+
+    test('suggestions lowest reasoning effort resolves per model across protocols including max-only edge case', () {
+      const openaiModel = TextModelOption(
+        modelId: 'gpt-5.4',
+        displayName: 'GPT-5.4',
+        badge: 'OpenAI',
+        subtitle: '',
+        isOfficialNai: false,
+        protocol: 'openaiResponses',
+        availableReasoningEfforts: ['minimal', 'low', 'medium', 'high'],
+      );
+      const claudeModel = TextModelOption(
+        modelId: 'claude-opus-4-7',
+        displayName: 'Claude Opus 4.7',
+        badge: 'Anthropic',
+        subtitle: '',
+        isOfficialNai: false,
+        protocol: 'anthropicMessages',
+        availableReasoningEfforts: ['low', 'medium', 'high', 'max'],
+      );
+      const kimiMaxOnly = TextModelOption(
+        modelId: 'kimi-k3',
+        displayName: 'Kimi K3',
+        badge: 'Moonshot',
+        subtitle: '',
+        isOfficialNai: false,
+        protocol: 'openaiChatCompletions',
+        availableReasoningEfforts: ['max'],
+      );
+      const naiOfficial = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+        isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+      );
+
+      expect(
+        NaiTextGenerationApiService.resolveSuggestionsReasoningEffort(
+          openaiModel,
+          'min',
+        ),
+        'minimal',
+      );
+      expect(
+        NaiTextGenerationApiService.resolveSuggestionsReasoningEffort(
+          claudeModel,
+          'min',
+        ),
+        'low',
+      );
+      expect(
+        NaiTextGenerationApiService.resolveSuggestionsReasoningEffort(
+          kimiMaxOnly,
+          'min',
+        ),
+        'max',
+      );
+      expect(
+        NaiTextGenerationApiService.resolveSuggestionsReasoningEffort(
+          naiOfficial,
+          'min',
+        ),
+        'off',
+      );
+      expect(
+        NaiTextGenerationApiService.resolveSuggestionsReasoningEffort(
+          openaiModel,
+          'high',
+        ),
+        'high',
+      );
+
+      final story = TextStudioStorageService.buildDefaultStarterStories().first;
+      final oaBody = NaiTextGenerationApiService.buildSuggestionsRequestBody(
+        model: openaiModel,
+        story: story,
+        reasoningEffort: 'min',
+      );
+      expect((oaBody['reasoning'] as Map)['effort'], 'minimal');
+
+      final claudeBody =
+          NaiTextGenerationApiService.buildSuggestionsRequestBody(
+            model: claudeModel,
+            story: story,
+            reasoningEffort: 'min',
+          );
+      expect(
+        (claudeBody['output_config'] as Map)['effort'],
+        'low',
+      );
+
+      final naiBody = NaiTextGenerationApiService.buildSuggestionsRequestBody(
+        model: naiOfficial,
+        story: story,
+        reasoningEffort: 'min',
+      );
+      expect(naiBody['enable_thinking'], isFalse);
+    });
+
+    test('Story Codex enforces story isolation, shared groups, batch move, and cascade delete', () async {
+      final tmp = await Directory.systemTemp.createTemp('text_studio_codex_');
+      final storage = TextStudioStorageService(rootDirProvider: () async => tmp);
+      addTearDown(() async {
+        await storage.flush();
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '',
+      );
+      final controller = TextStudioController(
+        storage: storage,
+        api: _FakeTextApi(const []),
+        readExternalApiKey: (_) async => null,
+        readAvailableModels: () => const [model],
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+
+      final storyA = controller.state.activeStory!;
+      controller.createStory(
+        mode: TextStoryMode.story,
+        title: '第二故事 · 沙海',
+        opening: '风沙漫过石碑。',
+      );
+      final storyB = controller.state.activeStory!;
+
+      // 添加故事 B 专属词条、共享组词条与未归类词条
+      controller.addLorebook(
+        name: '沙海石碑',
+        keys: const ['石碑'],
+        content: '只有故事 B 可见的专属词条。',
+        storyId: storyB.id,
+      );
+      final group = controller.addLorebookGroup(
+        name: '公共魔法法则',
+        description: '跨故事复用',
+      );
+      controller.addLorebook(
+        name: '以太共鸣',
+        keys: const ['以太'],
+        content: '所有挂载此共享组的故事共享。',
+        groupId: group.id,
+      );
+      controller.addLorebook(
+        name: '遗留未归类词条',
+        keys: const ['遗留'],
+        content: '待归类到具体故事。',
+      );
+
+      // 故事 B 看不到故事 A 专属词条，也看不到未挂载的共享组词条；兼容未归类/通用词条
+      final storyAOnlyName = controller.state.lorebooks
+          .firstWhere((e) => e.storyId == storyA.id)
+          .name;
+      final storyBEntriesBefore = controller.state.lorebooks
+          .where((e) => e.appliesToStory(storyB))
+          .map((e) => e.name)
+          .toList();
+      expect(storyBEntriesBefore, contains('沙海石碑'));
+      expect(storyBEntriesBefore, isNot(contains(storyAOnlyName)));
+      expect(storyBEntriesBefore, isNot(contains('以太共鸣')));
+      expect(storyBEntriesBefore, contains('遗留未归类词条'));
+
+      // 挂载共享组后，故事 B 立即生效共享词条
+      controller.toggleStoryAttachedLoreGroup(storyB.id, group.id);
+      final updatedB = controller.state.stories.firstWhere(
+        (s) => s.id == storyB.id,
+      );
+      final storyBEntriesAfter = controller.state.lorebooks
+          .where((e) => e.appliesToStory(updatedB))
+          .map((e) => e.name)
+          .toList();
+      expect(storyBEntriesAfter, containsAll(['沙海石碑', '以太共鸣']));
+
+      // 批量归入未归类词条到故事 B：此后故事 A 不再看到它
+      final unassignedIds = controller.state.lorebooks
+          .where((e) => e.isUnassigned)
+          .map((e) => e.id)
+          .toList();
+      expect(unassignedIds, isNotEmpty);
+      controller.batchMoveLorebooks(unassignedIds, storyId: storyB.id);
+      expect(
+        controller.state.lorebooks.where((e) => e.isUnassigned),
+        isEmpty,
+      );
+      expect(
+        controller.state.lorebooks
+            .where((e) => e.appliesToStory(storyA))
+            .map((e) => e.name),
+        isNot(contains('遗留未归类词条')),
+      );
+
+      // 删除故事 B：级联删除故事 B 专属词条，保留共享组与故事 A 的词条
+      controller.deleteStory(storyB.id);
+      final remainingNames = controller.state.lorebooks
+          .map((e) => e.name)
+          .toList();
+      expect(remainingNames, isNot(contains('沙海石碑')));
+      expect(remainingNames, isNot(contains('遗留未归类词条')));
+      expect(remainingNames, contains('以太共鸣'));
+      expect(
+        controller.state.lorebooks.any((e) => e.storyId == storyA.id),
+        isTrue,
+      );
+    });
   });
+}
+
+class _ControllableTextApi extends NaiTextGenerationApiService {
+  _ControllableTextApi()
+    : super(dio: Dio(), readNaiAccessToken: () async => 'pst-test-token');
+
+  final List<TextGenerationRequest> capturedRequests = [];
+  StreamController<TextStreamChunk>? _activeStream;
+  Object? failNextWith;
+  String? autoReply;
+
+  void emit(TextStreamChunk chunk) => _activeStream?.add(chunk);
+
+  @override
+  Stream<TextStreamChunk> generateStream(
+    TextGenerationRequest request, {
+    CancelToken? cancelToken,
+  }) {
+    capturedRequests.add(request);
+    if (failNextWith != null) {
+      final err = failNextWith!;
+      return Stream<TextStreamChunk>.error(err);
+    }
+    if (autoReply != null) {
+      final text = autoReply!;
+      return Stream<TextStreamChunk>.fromIterable([
+        TextStreamChunk(
+          delta: text,
+          tokensGenerated: 10,
+          tokensPerSecond: 20,
+        ),
+        const TextStreamChunk(
+          delta: '',
+          tokensGenerated: 10,
+          tokensPerSecond: 20,
+          done: true,
+        ),
+      ]);
+    }
+    _activeStream = StreamController<TextStreamChunk>();
+    return _activeStream!.stream;
+  }
+
+  @override
+  Future<List<TextAdventureSuggestion>> generateSuggestions({
+    required TextModelOption model,
+    required TextStory story,
+    String? externalApiKey,
+    String? sessionId,
+    Map<String, String> externalHeaders = const {},
+    Map<String, dynamic> externalBodyOverrides = const {},
+    String reasoningEffort = 'min',
+    List<TextAdventureSuggestion> avoidSuggestions = const [],
+    CancelToken? cancelToken,
+  }) async => const [];
 }
 
 class _StaticPromptAssistantConfigNotifier

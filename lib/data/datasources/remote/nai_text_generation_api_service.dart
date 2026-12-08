@@ -826,12 +826,29 @@ class NaiTextGenerationApiService {
     );
   }
 
-  /// 构建轻量「下一步快捷建议」请求体（非流式，短输出，严格 JSON 数组）。
+  /// 解析行动建议请求应下发的最终思考档位（`'min'` 表示自动取模型与服务商已配置最低可用档位）。
+  static String? resolveSuggestionsReasoningEffort(
+    TextModelOption model,
+    String configured,
+  ) {
+    final normalized = configured.trim().toLowerCase();
+    if (normalized.isEmpty || normalized == 'min') {
+      return model.lowestReasoningEffort;
+    }
+    if (normalized == 'auto') return null;
+    if (model.acceptsReasoningEffort(normalized)) {
+      return normalized;
+    }
+    return model.lowestReasoningEffort;
+  }
+
+  /// 构建轻量「行动建议」请求体（短输出，严格 JSON 数组，自动下发目标思考强度防止高思考拖慢响应）。
   static Map<String, dynamic> buildSuggestionsRequestBody({
     required TextModelOption model,
     required TextStory story,
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     Map<String, dynamic> externalBodyOverrides = const {},
+    String reasoningEffort = 'min',
   }) {
     const maxOutputTokens = 768;
     final recentBlocks = story.blocks
@@ -890,6 +907,12 @@ class NaiTextGenerationApiService {
       isZh ? '请直接返回 JSON 数组：' : 'Return the JSON array now:',
     );
 
+    final resolvedEffort = resolveSuggestionsReasoningEffort(
+      model,
+      reasoningEffort,
+    );
+    final isEffortOff = resolvedEffort == 'off' || resolvedEffort == 'none';
+
     if (!model.isOfficialNai) {
       final configuredMax = model.configuredMaxOutputTokens;
       final cappedMax = configuredMax != null
@@ -897,7 +920,7 @@ class NaiTextGenerationApiService {
           : null;
       switch (model.protocol) {
         case 'openaiResponses':
-          return _mergeBodyOverrides({
+          final body = <String, dynamic>{
             'model': model.modelId,
             'instructions': systemPrompt,
             'input': [
@@ -905,21 +928,74 @@ class NaiTextGenerationApiService {
             ],
             'stream': false,
             if (cappedMax != null) 'max_output_tokens': cappedMax,
-          }, externalBodyOverrides);
+          };
+          if (resolvedEffort != null) {
+            body['reasoning'] = {
+              'effort': switch (resolvedEffort) {
+                'off' || 'none' => 'none',
+                'on' => 'medium',
+                _ => resolvedEffort,
+              },
+            };
+          }
+          return _mergeBodyOverrides(body, externalBodyOverrides);
         case 'anthropicMessages':
-          return _mergeBodyOverrides({
+          final anthropicMax = math.min(
+            configuredMax ?? model.catalogMaxOutputTokens ?? 4096,
+            _thirdPartySuggestionsMaxTokensCap,
+          );
+          final body = <String, dynamic>{
             'model': model.modelId,
             'system': systemPrompt,
             'messages': [
               {'role': 'user', 'content': userBuf.toString()},
             ],
             'stream': false,
-            'max_tokens': math.min(
-              configuredMax ?? model.catalogMaxOutputTokens ?? 4096,
-              _thirdPartySuggestionsMaxTokensCap,
-            ),
-          }, externalBodyOverrides);
+            'max_tokens': anthropicMax,
+          };
+          if (resolvedEffort != null) {
+            if (isEffortOff) {
+              body['thinking'] = {'type': 'disabled'};
+            } else if (model.reasoningFormat == 'anthropicBudget') {
+              body['thinking'] = {
+                'type': 'enabled',
+                'budget_tokens': _computeLegacyThinkingBudget(
+                  resolvedEffort,
+                  model,
+                  anthropicMax: anthropicMax,
+                ),
+              };
+            } else {
+              if (model.reasoningProtocol == 'adaptive') {
+                body['thinking'] = {'type': 'adaptive'};
+              }
+              body['output_config'] = {
+                'effort': resolvedEffort == 'on' ? 'medium' : resolvedEffort,
+              };
+            }
+          }
+          return _mergeBodyOverrides(body, externalBodyOverrides);
         case 'geminiGenerateContent':
+          final genConfig = <String, dynamic>{
+            if (cappedMax != null) 'maxOutputTokens': cappedMax,
+          };
+          if (resolvedEffort != null) {
+            if (isEffortOff) {
+              genConfig['thinkingConfig'] = {'thinkingBudget': 0};
+            } else if (model.reasoningFormat == 'geminiBudget') {
+              genConfig['thinkingConfig'] = {
+                'thinkingBudget': _computeLegacyThinkingBudget(
+                  resolvedEffort,
+                  model,
+                ),
+              };
+            } else {
+              final level =
+                  (resolvedEffort == 'on' ? 'medium' : resolvedEffort)
+                      .toUpperCase();
+              genConfig['thinkingConfig'] = {'thinkingLevel': level};
+            }
+          }
           return _mergeBodyOverrides({
             'systemInstruction': {
               'parts': [
@@ -934,14 +1010,13 @@ class NaiTextGenerationApiService {
                 ],
               },
             ],
-            if (cappedMax != null)
-              'generationConfig': {'maxOutputTokens': cappedMax},
+            if (genConfig.isNotEmpty) 'generationConfig': genConfig,
           }, externalBodyOverrides);
         default:
           final maxTokensField = model.providerPreset == 'openaiChat'
               ? 'max_completion_tokens'
               : 'max_tokens';
-          return _mergeBodyOverrides({
+          final body = <String, dynamic>{
             'model': model.modelId,
             'messages': [
               {'role': 'system', 'content': systemPrompt},
@@ -949,12 +1024,30 @@ class NaiTextGenerationApiService {
             ],
             'stream': false,
             if (cappedMax != null) maxTokensField: cappedMax,
-          }, externalBodyOverrides);
+          };
+          if (resolvedEffort != null) {
+            final mapped = switch (resolvedEffort) {
+              'off' => 'none',
+              'on' => 'medium',
+              _ => resolvedEffort,
+            };
+            if (model.vendor == 'deepseek') {
+              body['thinking'] = {'type': isEffortOff ? 'disabled' : 'enabled'};
+              if (!isEffortOff) body['reasoning_effort'] = mapped;
+            } else if (model.vendor == 'qwen' &&
+                model.reasoningFormat == 'qwenToggle') {
+              body['enable_thinking'] = !isEffortOff;
+            } else {
+              body['reasoning_effort'] = mapped;
+            }
+          }
+          return _mergeBodyOverrides(body, externalBodyOverrides);
       }
     }
 
     // 官方 NAI `/oa/v1/chat/completions` 在 stream: false 时仅返 token_ids 且 text 为空，
-    // 必须走 stream: true + enable_thinking: false 才能稳定、快速（~2s）拿到正文 JSON。
+    // 必须走 stream: true；默认 lowestReasoningEffort 为 off → enable_thinking: false（~2s 返回）。
+    final officialThinking = resolvedEffort != null && !isEffortOff;
     return {
       'model': model.modelId,
       'messages': [
@@ -962,10 +1055,10 @@ class NaiTextGenerationApiService {
         {'role': 'user', 'content': userBuf.toString()},
       ],
       'stream': true,
-      'enable_thinking': false,
+      'enable_thinking': officialThinking,
       'temperature': avoidTexts.isNotEmpty ? 0.92 : 0.78,
       'top_p': 0.9,
-      'max_tokens': maxOutputTokens,
+      'max_tokens': officialThinking ? 2048 : maxOutputTokens,
     };
   }
 
@@ -1139,6 +1232,7 @@ class NaiTextGenerationApiService {
     Map<String, String> externalHeaders = const {},
     Map<String, dynamic> externalBodyOverrides = const {},
     List<TextAdventureSuggestion> avoidSuggestions = const [],
+    String reasoningEffort = 'min',
     CancelToken? cancelToken,
   }) async {
     final token = model.isOfficialNai
@@ -1162,6 +1256,7 @@ class NaiTextGenerationApiService {
       story: story,
       avoidSuggestions: avoidSuggestions,
       externalBodyOverrides: externalBodyOverrides,
+      reasoningEffort: reasoningEffort,
     );
     final effectiveSessionId = (sessionId ?? '').trim().isNotEmpty
         ? sessionId!.trim()

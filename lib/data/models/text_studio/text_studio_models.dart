@@ -18,6 +18,27 @@ class TextModels {
   };
 }
 
+/// 故事驱动引擎：创建时锁定，不可中途互换。
+enum TextStoryEngine {
+  officialNai,
+  thirdParty;
+
+  static TextStoryEngine fromName(
+    String? raw, {
+    required String fallbackModelId,
+    String? fallbackProviderId,
+  }) {
+    if (raw == 'officialNai') return TextStoryEngine.officialNai;
+    if (raw == 'thirdParty') return TextStoryEngine.thirdParty;
+    if (fallbackProviderId != null && fallbackProviderId.trim().isNotEmpty) {
+      return TextStoryEngine.thirdParty;
+    }
+    return TextModels.officialModels.contains(fallbackModelId)
+        ? TextStoryEngine.officialNai
+        : TextStoryEngine.thirdParty;
+  }
+}
+
 /// 故事模式：文本冒险 vs 小说续写。
 enum TextStoryMode {
   adventure,
@@ -112,6 +133,311 @@ class TextSceneIllustration {
       );
 }
 
+/// 第三方故事右侧动态面板卡片的原生排版形态。
+enum TextStoryBoardCardKind {
+  text,
+  tags,
+  kv,
+  list;
+
+  static TextStoryBoardCardKind fromName(String? raw) => switch (raw) {
+    'tags' => TextStoryBoardCardKind.tags,
+    'kv' => TextStoryBoardCardKind.kv,
+    'list' => TextStoryBoardCardKind.list,
+    _ => TextStoryBoardCardKind.text,
+  };
+}
+
+/// 第三方 Pi 引擎动态自定义侧栏卡片（初始为空，由模型或用户按题材自由创建与维护）。
+@immutable
+class TextStoryBoardCard {
+  const TextStoryBoardCard({
+    required this.id,
+    required this.title,
+    this.kind = TextStoryBoardCardKind.text,
+    this.text = '',
+    this.items = const [],
+    this.entries = const {},
+    this.checked = const [],
+    this.collapsed = false,
+    this.pinToContext = true,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final TextStoryBoardCardKind kind;
+  final String text;
+  final List<String> items;
+  final Map<String, String> entries;
+  final List<bool> checked;
+  final bool collapsed;
+  final bool pinToContext;
+  final DateTime updatedAt;
+
+  String toContextSnippet() {
+    final buf = StringBuffer('[$title]\n');
+    switch (kind) {
+      case TextStoryBoardCardKind.text:
+        if (text.trim().isEmpty) return '';
+        buf.write(text.trim());
+      case TextStoryBoardCardKind.tags:
+        final clean = items.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+        if (clean.isEmpty) return '';
+        buf.write(clean.join(', '));
+      case TextStoryBoardCardKind.kv:
+        final lines = <String>[];
+        entries.forEach((k, v) {
+          if (k.trim().isNotEmpty || v.trim().isNotEmpty) {
+            lines.add('${k.trim()}: ${v.trim()}');
+          }
+        });
+        if (lines.isEmpty) return '';
+        buf.write(lines.join('\n'));
+      case TextStoryBoardCardKind.list:
+        final lines = <String>[];
+        for (var i = 0; i < items.length; i++) {
+          final item = items[i].trim();
+          if (item.isEmpty) continue;
+          final done = i < checked.length && checked[i];
+          lines.add('${done ? '[x]' : '[ ]'} $item');
+        }
+        if (lines.isEmpty) return '';
+        buf.write(lines.join('\n'));
+    }
+    return buf.toString();
+  }
+
+  TextStoryBoardCard copyWith({
+    String? id,
+    String? title,
+    TextStoryBoardCardKind? kind,
+    String? text,
+    List<String>? items,
+    Map<String, String>? entries,
+    List<bool>? checked,
+    bool? collapsed,
+    bool? pinToContext,
+    DateTime? updatedAt,
+  }) => TextStoryBoardCard(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    text: text ?? this.text,
+    items: items ?? this.items,
+    entries: entries ?? this.entries,
+    checked: checked ?? this.checked,
+    collapsed: collapsed ?? this.collapsed,
+    pinToContext: pinToContext ?? this.pinToContext,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'kind': kind.name,
+    if (text.isNotEmpty) 'text': text,
+    if (items.isNotEmpty) 'items': items,
+    if (entries.isNotEmpty) 'entries': entries,
+    if (checked.isNotEmpty) 'checked': checked,
+    if (collapsed) 'collapsed': true,
+    if (!pinToContext) 'pinToContext': false,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory TextStoryBoardCard.fromJson(Map<String, dynamic> json) {
+    final rawEntries = json['entries'];
+    final parsedEntries = <String, String>{};
+    if (rawEntries is Map) {
+      rawEntries.forEach((k, v) {
+        parsedEntries[k.toString()] = v?.toString() ?? '';
+      });
+    }
+    return TextStoryBoardCard(
+      id: (json['id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      kind: TextStoryBoardCardKind.fromName(json['kind'] as String?),
+      text: (json['text'] as String?) ?? '',
+      items: List.unmodifiable(
+        ((json['items'] as List?) ?? const []).map((e) => e.toString()),
+      ),
+      entries: Map.unmodifiable(parsedEntries),
+      checked: List.unmodifiable(
+        ((json['checked'] as List?) ?? const []).map((e) => e == true),
+      ),
+      collapsed: json['collapsed'] == true,
+      pinToContext: json['pinToContext'] != false,
+      updatedAt:
+          DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
+/// 第三方 Pi 引擎单次工具调用过程摘要（用于 Harness 过程条展示）。
+@immutable
+class TextStoryToolStep {
+  const TextStoryToolStep({
+    required this.id,
+    required this.name,
+    this.summary = '',
+    this.status = 'done',
+    this.resultSummary = '',
+  });
+
+  final String id;
+  final String name;
+  final String summary;
+  final String status; // 'running' | 'done' | 'failed'
+  final String resultSummary;
+
+  TextStoryToolStep copyWith({
+    String? id,
+    String? name,
+    String? summary,
+    String? status,
+    String? resultSummary,
+  }) => TextStoryToolStep(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    summary: summary ?? this.summary,
+    status: status ?? this.status,
+    resultSummary: resultSummary ?? this.resultSummary,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (summary.isNotEmpty) 'summary': summary,
+    'status': status,
+    if (resultSummary.isNotEmpty) 'resultSummary': resultSummary,
+  };
+
+  factory TextStoryToolStep.fromJson(Map<String, dynamic> json) =>
+      TextStoryToolStep(
+        id: (json['id'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        summary: (json['summary'] as String?) ?? '',
+        status: (json['status'] as String?) ?? 'done',
+        resultSummary: (json['resultSummary'] as String?) ?? '',
+      );
+}
+
+/// 第三方引擎无损会话压缩检查点（画布保留上方历史原文，摘要可查可改可撤销）。
+@immutable
+class TextStoryCompactionCheckpoint {
+  const TextStoryCompactionCheckpoint({
+    required this.id,
+    required this.upToBlockId,
+    required this.summary,
+    required this.compactedBlockCount,
+    this.tokensBefore = 0,
+    this.piEntryId,
+    this.piParentEntryId,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String upToBlockId;
+  final String summary;
+  final int compactedBlockCount;
+  final int tokensBefore;
+  final String? piEntryId;
+  final String? piParentEntryId;
+  final DateTime createdAt;
+
+  TextStoryCompactionCheckpoint copyWith({
+    String? id,
+    String? upToBlockId,
+    String? summary,
+    int? compactedBlockCount,
+    int? tokensBefore,
+    String? piEntryId,
+    String? piParentEntryId,
+    DateTime? createdAt,
+  }) => TextStoryCompactionCheckpoint(
+    id: id ?? this.id,
+    upToBlockId: upToBlockId ?? this.upToBlockId,
+    summary: summary ?? this.summary,
+    compactedBlockCount: compactedBlockCount ?? this.compactedBlockCount,
+    tokensBefore: tokensBefore ?? this.tokensBefore,
+    piEntryId: piEntryId ?? this.piEntryId,
+    piParentEntryId: piParentEntryId ?? this.piParentEntryId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'upToBlockId': upToBlockId,
+    'summary': summary,
+    'compactedBlockCount': compactedBlockCount,
+    if (tokensBefore > 0) 'tokensBefore': tokensBefore,
+    if (piEntryId != null) 'piEntryId': piEntryId,
+    if (piParentEntryId != null) 'piParentEntryId': piParentEntryId,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory TextStoryCompactionCheckpoint.fromJson(Map<String, dynamic> json) =>
+      TextStoryCompactionCheckpoint(
+        id: (json['id'] as String?) ?? '',
+        upToBlockId: (json['upToBlockId'] as String?) ?? '',
+        summary: (json['summary'] as String?) ?? '',
+        compactedBlockCount:
+            (json['compactedBlockCount'] as num?)?.toInt() ?? 0,
+        tokensBefore: (json['tokensBefore'] as num?)?.toInt() ?? 0,
+        piEntryId: json['piEntryId'] as String?,
+        piParentEntryId: json['piParentEntryId'] as String?,
+        createdAt:
+            DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
+/// 跨故事复用的共享世界观组（在「故事设定库」创建并按需挂载到目标故事）。
+@immutable
+class TextLorebookGroup {
+  const TextLorebookGroup({
+    required this.id,
+    required this.name,
+    this.description = '',
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final DateTime createdAt;
+
+  TextLorebookGroup copyWith({
+    String? id,
+    String? name,
+    String? description,
+    DateTime? createdAt,
+  }) => TextLorebookGroup(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory TextLorebookGroup.fromJson(Map<String, dynamic> json) =>
+      TextLorebookGroup(
+        id: (json['id'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        description: (json['description'] as String?) ?? '',
+        createdAt:
+            DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
 /// 故事中的一个段落节点，支持多分支（重试不丢旧世界线）。
 @immutable
 class TextStoryBlock {
@@ -120,6 +446,10 @@ class TextStoryBlock {
     required this.source,
     required this.branches,
     this.branchIndex = 0,
+    this.branchThinkings = const [],
+    this.branchToolSteps = const [],
+    this.branchPiEntryIds = const [],
+    this.piUserEntryId,
     this.illustration,
     required this.createdAt,
   });
@@ -128,6 +458,10 @@ class TextStoryBlock {
   final TextBlockSource source;
   final List<String> branches;
   final int branchIndex;
+  final List<String> branchThinkings;
+  final List<List<TextStoryToolStep>> branchToolSteps;
+  final List<String?> branchPiEntryIds;
+  final String? piUserEntryId;
   final TextSceneIllustration? illustration;
   final DateTime createdAt;
 
@@ -137,6 +471,24 @@ class TextStoryBlock {
     return branches[idx];
   }
 
+  String get activeThinking {
+    if (branchThinkings.isEmpty) return '';
+    final idx = branchIndex.clamp(0, branchThinkings.length - 1);
+    return idx < branchThinkings.length ? branchThinkings[idx] : '';
+  }
+
+  List<TextStoryToolStep> get activeToolSteps {
+    if (branchToolSteps.isEmpty) return const [];
+    final idx = branchIndex.clamp(0, branchToolSteps.length - 1);
+    return idx < branchToolSteps.length ? branchToolSteps[idx] : const [];
+  }
+
+  String? get activePiEntryId {
+    if (branchPiEntryIds.isEmpty) return null;
+    final idx = branchIndex.clamp(0, branchPiEntryIds.length - 1);
+    return idx < branchPiEntryIds.length ? branchPiEntryIds[idx] : null;
+  }
+
   bool get hasMultipleBranches => branches.length > 1;
 
   TextStoryBlock copyWith({
@@ -144,6 +496,10 @@ class TextStoryBlock {
     TextBlockSource? source,
     List<String>? branches,
     int? branchIndex,
+    List<String>? branchThinkings,
+    List<List<TextStoryToolStep>>? branchToolSteps,
+    List<String?>? branchPiEntryIds,
+    String? piUserEntryId,
     TextSceneIllustration? illustration,
     bool clearIllustration = false,
     DateTime? createdAt,
@@ -152,6 +508,10 @@ class TextStoryBlock {
     source: source ?? this.source,
     branches: branches ?? this.branches,
     branchIndex: branchIndex ?? this.branchIndex,
+    branchThinkings: branchThinkings ?? this.branchThinkings,
+    branchToolSteps: branchToolSteps ?? this.branchToolSteps,
+    branchPiEntryIds: branchPiEntryIds ?? this.branchPiEntryIds,
+    piUserEntryId: piUserEntryId ?? this.piUserEntryId,
     illustration: clearIllustration
         ? null
         : (illustration ?? this.illustration),
@@ -163,6 +523,16 @@ class TextStoryBlock {
     'source': source.name,
     'branches': branches,
     'branchIndex': branchIndex,
+    if (branchThinkings.any((t) => t.trim().isNotEmpty))
+      'branchThinkings': branchThinkings,
+    if (branchToolSteps.any((s) => s.isNotEmpty))
+      'branchToolSteps': branchToolSteps
+          .map((list) => list.map((s) => s.toJson()).toList())
+          .toList(),
+    if (branchPiEntryIds.any((e) => e != null && e.isNotEmpty))
+      'branchPiEntryIds': branchPiEntryIds,
+    if (piUserEntryId != null && piUserEntryId!.isNotEmpty)
+      'piUserEntryId': piUserEntryId,
     if (illustration != null) 'illustration': illustration!.toJson(),
     'createdAt': createdAt.toIso8601String(),
   };
@@ -171,11 +541,32 @@ class TextStoryBlock {
     final rawBranches = (json['branches'] as List?)?.cast<String>() ?? const [];
     final safeBranches = rawBranches.isEmpty ? const [''] : rawBranches;
     final rawIdx = (json['branchIndex'] as num?)?.toInt() ?? 0;
+    final rawThinkings = ((json['branchThinkings'] as List?) ?? const [])
+        .map((e) => e?.toString() ?? '')
+        .toList();
+    final rawToolSteps = ((json['branchToolSteps'] as List?) ?? const [])
+        .map(
+          (entry) => entry is List
+              ? List<TextStoryToolStep>.unmodifiable(
+                  entry
+                      .whereType<Map<String, dynamic>>()
+                      .map(TextStoryToolStep.fromJson),
+                )
+              : const <TextStoryToolStep>[],
+        )
+        .toList();
+    final rawPiIds = ((json['branchPiEntryIds'] as List?) ?? const [])
+        .map((e) => e as String?)
+        .toList();
     return TextStoryBlock(
       id: (json['id'] as String?) ?? '',
       source: TextBlockSource.fromName(json['source'] as String?),
       branches: List.unmodifiable(safeBranches),
       branchIndex: rawIdx.clamp(0, safeBranches.length - 1),
+      branchThinkings: List.unmodifiable(rawThinkings),
+      branchToolSteps: List.unmodifiable(rawToolSteps),
+      branchPiEntryIds: List.unmodifiable(rawPiIds),
+      piUserEntryId: json['piUserEntryId'] as String?,
       illustration: json['illustration'] is Map<String, dynamic>
           ? TextSceneIllustration.fromJson(
               json['illustration'] as Map<String, dynamic>,
@@ -291,8 +682,12 @@ class TextGenerationParams {
     this.topP = 0.92,
     this.maxTokens = 350,
     this.stopSequences = const [],
+    this.systemPromptPrefix = '',
     this.systemPrompt = '',
     this.reasoningEffort = 'auto',
+    this.keepThinkingHistory = false,
+    this.autoCompact = false,
+    this.autoCompactThreshold = 0.80,
     this.sendThirdPartySampling = false,
     this.sendTemperature = true,
     this.sendTopP = true,
@@ -304,10 +699,20 @@ class TextGenerationParams {
   final double topP;
   final int maxTokens;
   final List<String> stopSequences;
+
+  /// 第三方故事单篇「内置提示词前」（置顶拼在内置提示词之前；留空沿用文字 Agent 全局前置）。
+  final String systemPromptPrefix;
   final String systemPrompt;
 
   /// 模型思考开关或推理强度：`'auto' | 'off' | 'on' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'`。
   final String reasoningEffort;
+
+  /// 第三方引擎是否保留历史思维链（开启后走 Harness 内联思考流并原样回传原生思维链防降智）。
+  final bool keepThinkingHistory;
+
+  /// 第三方引擎达到高水位阈值时自动触发无损会话压缩（默认关闭）。
+  final bool autoCompact;
+  final double autoCompactThreshold;
 
   /// 第三方模型默认关闭采样参数下发，防止 GPT-5 / o3 / Claude Thinking 等前沿模型报 HTTP 400。
   final bool sendThirdPartySampling;
@@ -350,8 +755,12 @@ class TextGenerationParams {
     double? topP,
     int? maxTokens,
     List<String>? stopSequences,
+    String? systemPromptPrefix,
     String? systemPrompt,
     String? reasoningEffort,
+    bool? keepThinkingHistory,
+    bool? autoCompact,
+    double? autoCompactThreshold,
     bool? sendThirdPartySampling,
     bool? sendTemperature,
     bool? sendTopP,
@@ -362,8 +771,12 @@ class TextGenerationParams {
     topP: topP ?? this.topP,
     maxTokens: maxTokens ?? this.maxTokens,
     stopSequences: stopSequences ?? this.stopSequences,
+    systemPromptPrefix: systemPromptPrefix ?? this.systemPromptPrefix,
     systemPrompt: systemPrompt ?? this.systemPrompt,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
+    keepThinkingHistory: keepThinkingHistory ?? this.keepThinkingHistory,
+    autoCompact: autoCompact ?? this.autoCompact,
+    autoCompactThreshold: autoCompactThreshold ?? this.autoCompactThreshold,
     sendThirdPartySampling:
         sendThirdPartySampling ?? this.sendThirdPartySampling,
     sendTemperature: sendTemperature ?? this.sendTemperature,
@@ -377,8 +790,13 @@ class TextGenerationParams {
     'topP': topP,
     'maxTokens': maxTokens,
     if (stopSequences.isNotEmpty) 'stopSequences': stopSequences,
+    if (systemPromptPrefix.isNotEmpty) 'systemPromptPrefix': systemPromptPrefix,
     if (systemPrompt.isNotEmpty) 'systemPrompt': systemPrompt,
     if (reasoningEffort != 'auto') 'reasoningEffort': reasoningEffort,
+    if (keepThinkingHistory) 'keepThinkingHistory': true,
+    if (autoCompact) 'autoCompact': true,
+    if ((autoCompactThreshold - 0.80).abs() > 0.001)
+      'autoCompactThreshold': autoCompactThreshold,
     if (sendThirdPartySampling) 'sendThirdPartySampling': true,
     if (!sendTemperature) 'sendTemperature': false,
     if (!sendTopP) 'sendTopP': false,
@@ -390,12 +808,7 @@ class TextGenerationParams {
     final normalizedPresetId =
         rawPresetId == 'balanced' ? 'default' : rawPresetId;
     final rawSystem = ((json['systemPrompt'] as String?) ?? '').trim();
-    final legacyPrefix = ((json['systemPromptPrefix'] as String?) ?? '').trim();
-    final mergedSystem = rawSystem.isNotEmpty
-        ? (legacyPrefix.isNotEmpty && !rawSystem.contains(legacyPrefix)
-              ? '$legacyPrefix\n\n$rawSystem'
-              : rawSystem)
-        : legacyPrefix;
+    final rawPrefix = ((json['systemPromptPrefix'] as String?) ?? '').trim();
     final rawStops = json['stopSequences'];
     final parsedStops = rawStops is List
         ? List<String>.unmodifiable(
@@ -404,14 +817,21 @@ class TextGenerationParams {
                 .where((e) => e.isNotEmpty),
           )
         : const <String>[];
+    final threshold =
+        ((json['autoCompactThreshold'] as num?)?.toDouble() ?? 0.80)
+            .clamp(0.60, 0.95);
     return TextGenerationParams(
       presetId: normalizedPresetId,
       temperature: (json['temperature'] as num?)?.toDouble() ?? 0.85,
       topP: (json['topP'] as num?)?.toDouble() ?? 0.92,
       maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 350,
       stopSequences: parsedStops,
-      systemPrompt: mergedSystem,
+      systemPromptPrefix: rawPrefix,
+      systemPrompt: rawSystem,
       reasoningEffort: (json['reasoningEffort'] as String?) ?? 'auto',
+      keepThinkingHistory: json['keepThinkingHistory'] == true,
+      autoCompact: json['autoCompact'] == true,
+      autoCompactThreshold: threshold,
       sendThirdPartySampling: json['sendThirdPartySampling'] == true,
       sendTemperature: json['sendTemperature'] != false,
       sendTopP: json['sendTopP'] != false,
@@ -420,7 +840,7 @@ class TextGenerationParams {
   }
 }
 
-/// 世界书词条（支持按关键词自动触发注入上下文；`storyId == null` 表示全局跨故事复用）。
+/// 世界书词条（支持按故事专属 `storyId`、共享世界观组 `groupId` 或历史未归类池隔离管理）。
 @immutable
 class TextLorebookEntry {
   const TextLorebookEntry({
@@ -430,6 +850,7 @@ class TextLorebookEntry {
     required this.content,
     this.enabled = true,
     this.storyId,
+    this.groupId,
   });
 
   final String id;
@@ -438,6 +859,22 @@ class TextLorebookEntry {
   final String content;
   final bool enabled;
   final String? storyId;
+  final String? groupId;
+
+  bool get isUnassigned =>
+      (storyId == null || storyId!.isEmpty) &&
+      (groupId == null || groupId!.isEmpty);
+
+  /// 判断该词条是否对指定故事可见/可触发（故事专属 + 挂载共享组 + 兼容旧版未归类词条）。
+  bool appliesToStory(TextStory story) {
+    if (storyId != null && storyId!.isNotEmpty) {
+      return storyId == story.id;
+    }
+    if (groupId != null && groupId!.isNotEmpty) {
+      return story.attachedLoreGroupIds.contains(groupId);
+    }
+    return true;
+  }
 
   int get estimatedTokens => estimateTextTokens(content);
 
@@ -460,6 +897,8 @@ class TextLorebookEntry {
     bool? enabled,
     String? storyId,
     bool clearStoryId = false,
+    String? groupId,
+    bool clearGroupId = false,
   }) => TextLorebookEntry(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -467,6 +906,7 @@ class TextLorebookEntry {
     content: content ?? this.content,
     enabled: enabled ?? this.enabled,
     storyId: clearStoryId ? null : (storyId ?? this.storyId),
+    groupId: clearGroupId ? null : (groupId ?? this.groupId),
   );
 
   Map<String, dynamic> toJson() => {
@@ -475,7 +915,8 @@ class TextLorebookEntry {
     'keys': keys,
     'content': content,
     'enabled': enabled,
-    if (storyId != null) 'storyId': storyId,
+    if (storyId != null && storyId!.isNotEmpty) 'storyId': storyId,
+    if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
   };
 
   factory TextLorebookEntry.fromJson(Map<String, dynamic> json) =>
@@ -494,16 +935,18 @@ class TextLorebookEntry {
             (json['content'] as String?) ?? (json['text'] as String?) ?? '',
         enabled: json['enabled'] != false,
         storyId: json['storyId'] as String?,
+        groupId: json['groupId'] as String?,
       );
 }
 
-/// 一篇完整的本地故事（文本冒险或小说续写）。
+/// 一篇完整的本地故事（文本冒险或小说续写；创建即锁定驱动引擎）。
 @immutable
 class TextStory {
   const TextStory({
     required this.id,
     required this.mode,
     required this.title,
+    this.engine = TextStoryEngine.officialNai,
     this.folder = '',
     this.modelId = TextModels.xialongV1,
     this.providerId,
@@ -514,6 +957,10 @@ class TextStory {
     this.adventureNotes = const TextAdventureNotes(),
     this.blocks = const [],
     this.suggestions = const [],
+    this.attachedLoreGroupIds = const [],
+    this.boardCards = const [],
+    this.compactions = const [],
+    this.piSessionFile,
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
@@ -522,6 +969,7 @@ class TextStory {
   final String id;
   final TextStoryMode mode;
   final String title;
+  final TextStoryEngine engine;
   final String folder;
   final String modelId;
   final String? providerId;
@@ -532,9 +980,18 @@ class TextStory {
   final TextAdventureNotes adventureNotes;
   final List<TextStoryBlock> blocks;
   final List<TextAdventureSuggestion> suggestions;
+  final List<String> attachedLoreGroupIds;
+  final List<TextStoryBoardCard> boardCards;
+  final List<TextStoryCompactionCheckpoint> compactions;
+  final String? piSessionFile;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isOfficialEngine => engine == TextStoryEngine.officialNai;
+  bool get isThirdPartyEngine => engine == TextStoryEngine.thirdParty;
+  TextStoryCompactionCheckpoint? get latestCompaction =>
+      compactions.isEmpty ? null : compactions.last;
 
   int get totalCharacters =>
       blocks.fold<int>(0, (sum, b) => sum + b.activeText.length);
@@ -563,6 +1020,7 @@ class TextStory {
     String? id,
     TextStoryMode? mode,
     String? title,
+    TextStoryEngine? engine,
     String? folder,
     String? modelId,
     String? providerId,
@@ -574,6 +1032,11 @@ class TextStory {
     TextAdventureNotes? adventureNotes,
     List<TextStoryBlock>? blocks,
     List<TextAdventureSuggestion>? suggestions,
+    List<String>? attachedLoreGroupIds,
+    List<TextStoryBoardCard>? boardCards,
+    List<TextStoryCompactionCheckpoint>? compactions,
+    String? piSessionFile,
+    bool clearPiSessionFile = false,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -581,6 +1044,7 @@ class TextStory {
     id: id ?? this.id,
     mode: mode ?? this.mode,
     title: title ?? this.title,
+    engine: engine ?? this.engine,
     folder: folder ?? this.folder,
     modelId: modelId ?? this.modelId,
     providerId: clearProviderId ? null : (providerId ?? this.providerId),
@@ -591,6 +1055,12 @@ class TextStory {
     adventureNotes: adventureNotes ?? this.adventureNotes,
     blocks: blocks ?? this.blocks,
     suggestions: suggestions ?? this.suggestions,
+    attachedLoreGroupIds: attachedLoreGroupIds ?? this.attachedLoreGroupIds,
+    boardCards: boardCards ?? this.boardCards,
+    compactions: compactions ?? this.compactions,
+    piSessionFile: clearPiSessionFile
+        ? null
+        : (piSessionFile ?? this.piSessionFile),
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -600,6 +1070,7 @@ class TextStory {
     'id': id,
     'mode': mode.name,
     'title': title,
+    'engine': engine.name,
     'folder': folder,
     'modelId': modelId,
     if (providerId != null) 'providerId': providerId,
@@ -611,51 +1082,88 @@ class TextStory {
     'blocks': blocks.map((b) => b.toJson()).toList(),
     if (suggestions.isNotEmpty)
       'suggestions': suggestions.map((s) => s.toJson()).toList(),
+    if (attachedLoreGroupIds.isNotEmpty)
+      'attachedLoreGroupIds': attachedLoreGroupIds,
+    if (boardCards.isNotEmpty)
+      'boardCards': boardCards.map((c) => c.toJson()).toList(),
+    if (compactions.isNotEmpty)
+      'compactions': compactions.map((c) => c.toJson()).toList(),
+    if (piSessionFile != null && piSessionFile!.isNotEmpty)
+      'piSessionFile': piSessionFile,
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
   };
 
-  factory TextStory.fromJson(Map<String, dynamic> json) => TextStory(
-    id: (json['id'] as String?) ?? '',
-    mode: TextStoryMode.fromName(json['mode'] as String?),
-    title: (json['title'] as String?) ?? '',
-    folder: (json['folder'] as String?) ?? '',
-    modelId: (json['modelId'] as String?) ?? TextModels.xialongV1,
-    providerId: json['providerId'] as String?,
-    memory: (json['memory'] as String?) ?? '',
-    authorsNote: (json['authorsNote'] as String?) ?? '',
-    genre: (json['genre'] as String?) ?? '',
-    tags: (json['tags'] as String?) ?? '',
-    adventureNotes: json['adventureNotes'] is Map<String, dynamic>
-        ? TextAdventureNotes.fromJson(
-            json['adventureNotes'] as Map<String, dynamic>,
-          )
-        : const TextAdventureNotes(),
-    blocks: List.unmodifiable(
-      ((json['blocks'] as List?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(TextStoryBlock.fromJson),
-    ),
-    suggestions: List.unmodifiable(
-      ((json['suggestions'] as List?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(TextAdventureSuggestion.fromJson)
-          .where((s) => s.text.isNotEmpty),
-    ),
-    params: json['params'] is Map<String, dynamic>
-        ? TextGenerationParams.fromJson(json['params'] as Map<String, dynamic>)
-        : TextGenerationParams.defaultPreset,
-    createdAt:
-        DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
-        DateTime.now(),
-    updatedAt:
-        DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
-        DateTime.now(),
-  );
+  factory TextStory.fromJson(Map<String, dynamic> json) {
+    final modelId = (json['modelId'] as String?) ?? TextModels.xialongV1;
+    final providerId = json['providerId'] as String?;
+    return TextStory(
+      id: (json['id'] as String?) ?? '',
+      mode: TextStoryMode.fromName(json['mode'] as String?),
+      title: (json['title'] as String?) ?? '',
+      engine: TextStoryEngine.fromName(
+        json['engine'] as String?,
+        fallbackModelId: modelId,
+        fallbackProviderId: providerId,
+      ),
+      folder: (json['folder'] as String?) ?? '',
+      modelId: modelId,
+      providerId: providerId,
+      memory: (json['memory'] as String?) ?? '',
+      authorsNote: (json['authorsNote'] as String?) ?? '',
+      genre: (json['genre'] as String?) ?? '',
+      tags: (json['tags'] as String?) ?? '',
+      adventureNotes: json['adventureNotes'] is Map<String, dynamic>
+          ? TextAdventureNotes.fromJson(
+              json['adventureNotes'] as Map<String, dynamic>,
+            )
+          : const TextAdventureNotes(),
+      blocks: List.unmodifiable(
+        ((json['blocks'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStoryBlock.fromJson),
+      ),
+      suggestions: List.unmodifiable(
+        ((json['suggestions'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextAdventureSuggestion.fromJson)
+            .where((s) => s.text.isNotEmpty),
+      ),
+      attachedLoreGroupIds: List.unmodifiable(
+        ((json['attachedLoreGroupIds'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty),
+      ),
+      boardCards: List.unmodifiable(
+        ((json['boardCards'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStoryBoardCard.fromJson)
+            .where((c) => c.id.isNotEmpty),
+      ),
+      compactions: List.unmodifiable(
+        ((json['compactions'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStoryCompactionCheckpoint.fromJson)
+            .where((c) => c.upToBlockId.isNotEmpty),
+      ),
+      piSessionFile: json['piSessionFile'] as String?,
+      params: json['params'] is Map<String, dynamic>
+          ? TextGenerationParams.fromJson(
+              json['params'] as Map<String, dynamic>,
+            )
+          : TextGenerationParams.defaultPreset,
+      createdAt:
+          DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+          DateTime.now(),
+      updatedAt:
+          DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
 
-/// 阅读与显示偏好。
+/// 阅读与全局文本工坊偏好。
 @immutable
 class TextReadingPrefs {
   const TextReadingPrefs({
@@ -665,6 +1173,8 @@ class TextReadingPrefs {
     this.showProvenance = true,
     this.showIllustrations = true,
     this.showSuggestions = true,
+    this.suggestionsModelKey = '',
+    this.suggestionsReasoningEffort = 'min',
   });
 
   final bool serifFont;
@@ -674,6 +1184,12 @@ class TextReadingPrefs {
   final bool showIllustrations;
   final bool showSuggestions;
 
+  /// 全局行动建议模型 selectionKey（空字符串表示跟随当前故事模型）。
+  final String suggestionsModelKey;
+
+  /// 全局行动建议思考强度（`'min'` 表示自动取模型与服务商已配置好的最低可用档位）。
+  final String suggestionsReasoningEffort;
+
   TextReadingPrefs copyWith({
     bool? serifFont,
     double? fontSize,
@@ -681,6 +1197,8 @@ class TextReadingPrefs {
     bool? showProvenance,
     bool? showIllustrations,
     bool? showSuggestions,
+    String? suggestionsModelKey,
+    String? suggestionsReasoningEffort,
   }) => TextReadingPrefs(
     serifFont: serifFont ?? this.serifFont,
     fontSize: fontSize ?? this.fontSize,
@@ -688,6 +1206,9 @@ class TextReadingPrefs {
     showProvenance: showProvenance ?? this.showProvenance,
     showIllustrations: showIllustrations ?? this.showIllustrations,
     showSuggestions: showSuggestions ?? this.showSuggestions,
+    suggestionsModelKey: suggestionsModelKey ?? this.suggestionsModelKey,
+    suggestionsReasoningEffort:
+        suggestionsReasoningEffort ?? this.suggestionsReasoningEffort,
   );
 
   Map<String, dynamic> toJson() => {
@@ -697,6 +1218,10 @@ class TextReadingPrefs {
     'showProvenance': showProvenance,
     'showIllustrations': showIllustrations,
     'showSuggestions': showSuggestions,
+    if (suggestionsModelKey.isNotEmpty)
+      'suggestionsModelKey': suggestionsModelKey,
+    if (suggestionsReasoningEffort != 'min')
+      'suggestionsReasoningEffort': suggestionsReasoningEffort,
   };
 
   factory TextReadingPrefs.fromJson(Map<String, dynamic> json) =>
@@ -707,6 +1232,9 @@ class TextReadingPrefs {
         showProvenance: json['showProvenance'] != false,
         showIllustrations: json['showIllustrations'] != false,
         showSuggestions: json['showSuggestions'] != false,
+        suggestionsModelKey: (json['suggestionsModelKey'] as String?) ?? '',
+        suggestionsReasoningEffort:
+            (json['suggestionsReasoningEffort'] as String?) ?? 'min',
       );
 }
 
@@ -785,6 +1313,9 @@ class TextModelOption {
   final int? budgetMin;
   final int? budgetMax;
 
+  TextStoryEngine get engine =>
+      isOfficialNai ? TextStoryEngine.officialNai : TextStoryEngine.thirdParty;
+
   String get selectionKey =>
       isOfficialNai ? 'nai::$modelId' : 'ext::${providerId ?? ''}::$modelId';
 
@@ -795,6 +1326,18 @@ class TextModelOption {
     r'(^|[/:\-_])(o1|o3|o4|gpt-5|claude-3[\.\-]7|claude-(?:sonnet|opus|haiku)?[\.\-]?[45]|gemini-2[\.\-]5|gemini-[34]|deepseek-r|reasoner|qwq|thinking|r1)',
     caseSensitive: false,
   );
+
+  static const List<String> _reasoningEffortAscOrder = [
+    'off',
+    'none',
+    'minimal',
+    'low',
+    'medium',
+    'on',
+    'high',
+    'xhigh',
+    'max',
+  ];
 
   /// 模型是否支持思考开关或思考强度子菜单。
   bool get supportsReasoningEffort {
@@ -808,6 +1351,16 @@ class TextModelOption {
     if (!supportsReasoningEffort) return const [];
     if (availableReasoningEfforts.isNotEmpty) return availableReasoningEfforts;
     return const ['off', 'low', 'medium', 'high'];
+  }
+
+  /// 从模型与服务商已配置好的思考档位中选取最低可用档位（不支持思考调节则返回 null）。
+  String? get lowestReasoningEffort {
+    final efforts = effectiveReasoningEfforts;
+    if (efforts.isEmpty) return null;
+    for (final candidate in _reasoningEffortAscOrder) {
+      if (efforts.contains(candidate)) return candidate;
+    }
+    return efforts.first;
   }
 
   /// 校验指定思考档位是否适用于当前模型（含 `auto`）。
@@ -1028,17 +1581,23 @@ class TextContextAssembly {
     int contextBudget = 28672,
     String? steeringInstruction,
   }) {
-    // 1. 扫描最近文本触发世界书关键词
+    // 1. 扫描最近文本触发当前故事可见的世界书关键词（故事专属 + 挂载共享组）
     final recentText = story.blocks
         .skip(story.blocks.length > 24 ? story.blocks.length - 24 : 0)
         .map((b) => b.activeText)
         .join('\n');
-    final scanPool = '$recentText\n${story.memory}\n${story.adventureNotes.toContextLine()}';
+    final boardPool = story.isThirdPartyEngine
+        ? story.boardCards
+              .where((c) => c.pinToContext)
+              .map((c) => c.toContextSnippet())
+              .where((s) => s.isNotEmpty)
+              .join('\n')
+        : '';
+    final scanPool =
+        '$recentText\n${story.memory}\n${story.adventureNotes.toContextLine()}\n$boardPool';
     final triggered = availableLorebooks
         .where(
-          (entry) =>
-              (entry.storyId == null || entry.storyId == story.id) &&
-              entry.matchesText(scanPool),
+          (entry) => entry.appliesToStory(story) && entry.matchesText(scanPool),
         )
         .toList(growable: false);
 
@@ -1125,13 +1684,20 @@ class TextContextAssembly {
 
     final storyBody = keptParagraphs.join('\n\n');
 
-    // 5. 组装 System 与 User 消息（仅保留用户显式填写的 System 提示、记忆与命中的世界书，不注入自编指令）
+    // 5. 组装 System 与 User 消息（前置指令稳居最顶端）
     final systemSections = <String>[];
+    final customPrefix = story.params.systemPromptPrefix.trim();
+    if (customPrefix.isNotEmpty) {
+      systemSections.add(customPrefix);
+    }
     final customSystem = story.params.systemPrompt.trim();
     if (customSystem.isNotEmpty) {
       systemSections.add(customSystem);
     }
-    final systemDirectivePreview = customSystem;
+    final systemDirectivePreview = [
+      if (customPrefix.isNotEmpty) customPrefix,
+      if (customSystem.isNotEmpty) customSystem,
+    ].join('\n\n');
     if (memoryBlock.isNotEmpty) systemSections.add(memoryBlock);
     if (loreBlock.isNotEmpty) systemSections.add(loreBlock);
 

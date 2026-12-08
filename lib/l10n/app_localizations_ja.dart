@@ -20541,7 +20541,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navShell_text_stories => 'ストーリー工房';
 
   @override
-  String get navShell_text_lorebook => 'ロアブック';
+  String get navShell_text_lorebook => '物語設定庫';
 
   @override
   String get navShell_text_presets => 'プリセット';
@@ -20837,7 +20837,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_provenanceEdited => '編集済';
 
   @override
-  String get textStudio_quickSuggestions => 'クイック提案';
+  String get textStudio_quickSuggestions => '行動';
 
   @override
   String get textStudio_zenMode => '集中モード';
@@ -20947,11 +20947,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_redrawInImage => '再描画';
 
   @override
-  String get textStudio_loreLibraryTitle => 'ロアブック総庫';
+  String get textStudio_loreLibraryTitle => '物語設定庫';
 
   @override
   String get textStudio_loreLibrarySubtitle =>
-      '冒険や小説をまたいで再利用できる人物・場所・アイテム設定（.lorebook 入出力対応）';
+      '物語や共有ワールドブックごとに設定資料とロアブックを整理（グループ単位の .lorebook 入出力対応）';
 
   @override
   String get textStudio_loreHitCurrentStory => '現在の物語で発動';
@@ -21124,5 +21124,153 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_presetDefaultStats => '既定設定';
 
   @override
-  String get textStudio_suggestionsEmpty => '新しいクイック提案を生成できませんでした。もう一度お試しください。';
+  String get textStudio_suggestionsEmpty => '新しい行動候補を生成できませんでした。もう一度お試しください。';
+
+  @override
+  String get textStudio_thinkingDone => '思考完了';
+
+  @override
+  String get textStudio_generationFailedTitle => '生成に失敗しました';
+
+  @override
+  String get textStudio_engineLabel => 'エンジン';
+
+  @override
+  String get textStudio_engineOfficial => 'NovelAI 公式';
+
+  @override
+  String get textStudio_engineOfficialDesc =>
+      '従来のスライディングウィンドウ続筆・ATTG・サンプリングプリセット';
+
+  @override
+  String get textStudio_engineThirdParty => 'サードパーティ (Pi)';
+
+  @override
+  String get textStudio_engineThirdPartyDesc =>
+      'キャッシュ優先の長文脈・ネイティブ思考・会話圧縮・動的ボード＆Piツール';
+
+  @override
+  String get textStudio_engineLockedHint => '作成後にエンジンは固定され、同一エンジン内のモデルのみ切替可能です';
+
+  @override
+  String get textStudio_noThirdPartyModelsHint =>
+      'サードパーティモデルが未設定です。設定 → モデルとプロバイダーから追加してください';
+
+  @override
+  String get textStudio_suggestionsConfigTitle => '行動候補（グローバル）';
+
+  @override
+  String get textStudio_suggestionsModelLabel => 'モデル';
+
+  @override
+  String get textStudio_suggestionsFollowCurrent => '現在のモデルに従う';
+
+  @override
+  String get textStudio_suggestionsEffortLabel => '推論強度';
+
+  @override
+  String get textStudio_suggestionsEffortLowest => '利用可能な最小レベル';
+
+  @override
+  String get textStudio_codexStoriesSection => '物語別';
+
+  @override
+  String get textStudio_codexSharedSection => '共有ワールドブック';
+
+  @override
+  String get textStudio_codexUnassignedGroup => '未分類・汎用';
+
+  @override
+  String get textStudio_codexNewGroup => '共有グループ作成';
+
+  @override
+  String get textStudio_codexGroupName => 'グループ名';
+
+  @override
+  String get textStudio_codexGroupDesc => '説明（任意）';
+
+  @override
+  String get textStudio_codexOpenWorkbench => '物語工房で開く';
+
+  @override
+  String get textStudio_codexMoveToGroup => '所属を移動';
+
+  @override
+  String get textStudio_codexBatchMoveUnassigned => 'すべて物語へ移動';
+
+  @override
+  String get textStudio_codexMountSharedGroups => 'マウント中の共有組';
+
+  @override
+  String get textStudio_codexEmptyGroup =>
+      'このグループにはまだロアブックがありません。右上の「+ 項目追加」から作成してください。';
+
+  @override
+  String get textStudio_codexStoryDossier => '物語設定ファイル';
+
+  @override
+  String get textStudio_keepThinkingToggle => '思考履歴を保持';
+
+  @override
+  String get textStudio_keepThinkingHint =>
+      '既定ではオフ（コンテキスト節約）。オンにすると本文上に思考バーを残し、履歴の思考もモデルへ返送します。';
+
+  @override
+  String get textStudio_compactionTitle => 'セッション圧縮';
+
+  @override
+  String get textStudio_compactNow => '今すぐ圧縮';
+
+  @override
+  String get textStudio_compacting => '圧縮中…';
+
+  @override
+  String get textStudio_autoCompactToggle => '高使用率で自動圧縮';
+
+  @override
+  String get textStudio_autoCompactHint =>
+      'コンテキストがしきい値に達すると現在のプレフィックスキャッシュを活かして序盤を圧縮します。';
+
+  @override
+  String textStudio_compactionDividerLabel(int count) {
+    return '上記 $count ブロックを圧縮済み';
+  }
+
+  @override
+  String get textStudio_compactionViewEdit => '要約を表示・編集';
+
+  @override
+  String get textStudio_compactionUndo => '圧縮を取り消す';
+
+  @override
+  String get textStudio_tabBoard => 'ボード';
+
+  @override
+  String get textStudio_boardEmptyTitle => '動的ボードは空です';
+
+  @override
+  String get textStudio_boardEmptyHint =>
+      'プレイ中、モデルがジャンルに応じて状態・所持品・手がかり等のカードを自動配置します。手動での追加・編集も可能です。';
+
+  @override
+  String get textStudio_boardAddCard => 'カード追加';
+
+  @override
+  String get textStudio_boardPinContext => '最新ターンへ添付';
+
+  @override
+  String get textStudio_storyPrefixTitle => '内蔵プロンプト前（この物語）';
+
+  @override
+  String get textStudio_storyPrefixHint =>
+      '内蔵システムプロンプトの最上部に配置されます。空欄時はテキスト Agent 設定のグローバル前置を継承します。';
+
+  @override
+  String get set_agScopeImage => '画像';
+
+  @override
+  String get set_agScopeText => 'テキスト';
+
+  @override
+  String get set_agTextStoryEnginePrompt => '物語エンジン内蔵プロンプト（Pi GM）';
 }

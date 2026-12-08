@@ -1,0 +1,936 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../core/nai_agent/pi_host_client.dart';
+import '../../../core/services/desktop_app_shutdown_service.dart';
+import '../../../core/storage/secure_storage_service.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/services/nai_agent/agent_workspace_store.dart';
+import '../../../data/services/text_studio_storage_service.dart';
+import '../nai_agent/nai_agent_questions.dart';
+import '../nai_agent/nai_agent_session_provider.dart';
+import '../nai_agent/nai_agent_workspace_provider.dart';
+import '../nai_agent/nai_text_agent_provider.dart';
+import 'text_story_gm_tools.dart';
+import 'text_studio_provider.dart';
+
+/// 单轮 Pi `story_gm` 生成期间上报给 UI 的增量事件。
+@immutable
+class TextStoryPiTurnEvent {
+  const TextStoryPiTurnEvent({
+    this.textDelta = '',
+    this.thinkingDelta = '',
+    this.toolSteps,
+    this.tokensPerSecond,
+    this.contextTokens,
+    this.contextWindow,
+  });
+
+  final String textDelta;
+  final String thinkingDelta;
+  final List<TextStoryToolStep>? toolSteps;
+  final double? tokensPerSecond;
+  final int? contextTokens;
+  final int? contextWindow;
+}
+
+/// 单轮 Pi `story_gm` 生成完成结果。
+@immutable
+class TextStoryPiTurnResult {
+  const TextStoryPiTurnResult({
+    required this.text,
+    this.thinking = '',
+    this.toolSteps = const [],
+    this.sessionFile,
+    this.userEntryId,
+    this.assistantEntryId,
+    this.contextTokens,
+    this.contextWindow,
+  });
+
+  final String text;
+  final String thinking;
+  final List<TextStoryToolStep> toolSteps;
+  final String? sessionFile;
+  final String? userEntryId;
+  final String? assistantEntryId;
+  final int? contextTokens;
+  final int? contextWindow;
+}
+
+/// Pi 无损会话压缩执行结果。
+@immutable
+class TextStoryPiCompactionResult {
+  const TextStoryPiCompactionResult({
+    required this.entryId,
+    this.parentEntryId,
+    required this.summary,
+    this.tokensBefore = 0,
+    this.sessionFile,
+  });
+
+  final String entryId;
+  final String? parentEntryId;
+  final String summary;
+  final int tokensBefore;
+  final String? sessionFile;
+}
+
+/// 第三方故事 Pi 引擎桥接抽象（便于单测注入假桥接，生产环境由 `TextStoryPiBridge` 实现）。
+abstract class TextStoryPiEngineBridge {
+  Future<TextStoryPiTurnResult> runTurn({
+    required TextStory story,
+    required TextModelOption model,
+    required List<TextLorebookEntry> availableLorebooks,
+    required String userInputText,
+    required bool isOpeningSeed,
+    String? steeringInstruction,
+    bool branchBeforeRun = false,
+    String? branchParentEntryId,
+    required void Function(TextStoryPiTurnEvent event) onEvent,
+  });
+
+  Future<void> abort(String storyId);
+
+  Future<void> branchTo({
+    required TextStory story,
+    required TextModelOption model,
+    required String? entryId,
+  });
+
+  Future<TextStoryPiCompactionResult> compact({
+    required TextStory story,
+    required TextModelOption model,
+    String? instructions,
+  });
+
+  Future<({String entryId, String? parentEntryId})> updateCompaction({
+    required TextStory story,
+    required TextModelOption model,
+    required String compactionEntryId,
+    required String summary,
+  });
+
+  Future<void> syncOptions({
+    required TextStory story,
+    required TextModelOption model,
+  });
+
+  Future<void> closeStorySession(String storyId);
+
+  Future<void> dispose();
+}
+
+/// 第三方故事主引擎权限确认队列（当 `story_gm` 请求 `bash` 或敏感工具权限时弹窗确认）。
+final textStoryApprovalQuestionsProvider =
+    ChangeNotifierProvider<NaiAgentQuestions>((ref) => NaiAgentQuestions());
+
+class _StoryPiRuntime {
+  _StoryPiRuntime({
+    required this.storyId,
+    required this.client,
+    required this.providerId,
+    required this.modelId,
+    required this.reasoningEffort,
+    required this.systemPrompt,
+    required this.keepThinkingHistory,
+    required this.autoCompact,
+    required this.configSignature,
+    this.sessionFile,
+  });
+
+  final String storyId;
+  final PiHostClient client;
+  final String providerId;
+  final String modelId;
+  final String reasoningEffort;
+  String systemPrompt;
+  bool keepThinkingHistory;
+  bool autoCompact;
+  final String configSignature;
+  String? sessionFile;
+}
+
+/// 第三方故事 Pi `story_gm` 引擎真实桥接实现。
+class TextStoryPiBridge implements TextStoryPiEngineBridge {
+  TextStoryPiBridge({
+    required TextStudioStorageService storage,
+    required AgentWorkspaceStore textAgentStore,
+    required NaiAgentRuntimePaths runtimePaths,
+    required NaiAgentSessionStarter sessionStarter,
+    required SecureStorageService secureStorage,
+    required NaiAgentQuestions approvalQuestions,
+    required TextStoryGmTools Function(String storyId) createGmTools,
+  }) : _storage = storage,
+       _textAgentStore = textAgentStore,
+       _runtimePaths = runtimePaths,
+       _sessionStarter = sessionStarter,
+       _secureStorage = secureStorage,
+       _approvalQuestions = approvalQuestions,
+       _createGmTools = createGmTools;
+
+  final TextStudioStorageService _storage;
+  final AgentWorkspaceStore _textAgentStore;
+  final NaiAgentRuntimePaths _runtimePaths;
+  final NaiAgentSessionStarter _sessionStarter;
+  final SecureStorageService _secureStorage;
+  final NaiAgentQuestions _approvalQuestions;
+  final TextStoryGmTools Function(String storyId) _createGmTools;
+
+  final Map<String, _StoryPiRuntime> _runtimes = {};
+  bool _disposed = false;
+
+  /// 按 `CONTRACTS.md §3.2` 严格顺序拼装缓存友好的静态 System Prompt：
+  /// `[1] 内置提示词前（本故事优先，留空继承文字 Agent 全局前置）`
+  /// `-> [2] story_gm 内置叙事系统提示词（或文字版 Agent 设置页自定义替换版）`
+  /// `-> [3] 文字版 Agent 全局附加指令 + 本故事补充 System Prompt`
+  /// `-> [4] 故事静态元信息（标题 / 模式 / 长期记忆）`
+  static String buildSystemPrompt({
+    required TextStory story,
+    required AgentSettings textAgentSettings,
+  }) {
+    final parts = <String>[];
+    final prefix = story.params.systemPromptPrefix.trim().isNotEmpty
+        ? story.params.systemPromptPrefix.trim()
+        : textAgentSettings.systemPromptPrefix.trim();
+    if (prefix.isNotEmpty) {
+      parts.add(prefix);
+    }
+
+    final gmPrompt = textAgentSettings.effectiveStoryGmPrompt().trim();
+    if (gmPrompt.isNotEmpty) {
+      parts.add(gmPrompt);
+    }
+
+    final globalExtra = textAgentSettings.globalInstructions.trim();
+    if (globalExtra.isNotEmpty) {
+      parts.add(globalExtra);
+    }
+
+    final storySys = story.params.systemPrompt.trim();
+    if (storySys.isNotEmpty) {
+      parts.add(storySys);
+    }
+
+    final meta = StringBuffer()
+      ..writeln('Story Title: ${story.title}')
+      ..write(
+        'Mode: ${story.mode == TextStoryMode.adventure ? "Interactive Text Adventure (GM)" : "Immersive Novel Continuation"}',
+      );
+    if (story.memory.trim().isNotEmpty) {
+      meta
+        ..writeln()
+        ..writeln()
+        ..writeln('[Long-Term Memory]')
+        ..write(story.memory.trim());
+    }
+    parts.add(meta.toString());
+    return parts.join('\n\n');
+  }
+
+  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有每轮动态内容（置顶面板卡片、本轮命中世界书、
+  /// Author's Note、OOC/方向引导）严格附挂在最新一轮 `user` 边缘，绝不改动顶部 System Prompt。
+  static String buildTurnUserPayload({
+    required TextStory story,
+    required List<TextLorebookEntry> availableLorebooks,
+    required String userInputText,
+    required bool isOpeningSeed,
+    String? steeringInstruction,
+  }) {
+    final sections = <String>[];
+
+    // 首次接入 Pi 且故事已有开场白/历史段落时，将既有正文一次带入作为首轮上下文起点
+    if (isOpeningSeed) {
+      final priorBlocks = story.blocks
+          .where((b) => b.activeText.trim().isNotEmpty)
+          .map((b) => b.activeText.trim())
+          .toList();
+      final trimmedInput = userInputText.trim();
+      if (priorBlocks.isNotEmpty &&
+          trimmedInput.isNotEmpty &&
+          priorBlocks.last == trimmedInput) {
+        priorBlocks.removeLast();
+      }
+      if (priorBlocks.isNotEmpty) {
+        sections.add('[Story So Far]\n${priorBlocks.join('\n\n')}');
+      }
+    }
+
+    final dynamicNotes = <String>[];
+    final pinnedCards = story.boardCards
+        .where((c) => c.pinToContext)
+        .map((c) => c.toContextSnippet())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (pinnedCards.isNotEmpty) {
+      dynamicNotes.add('[Dynamic Story Board]\n${pinnedCards.join('\n\n')}');
+    }
+
+    // 本轮世界书触发检测（严格遵守单故事 + 挂载共享组隔离）
+    final recentStart = (story.blocks.length - 6).clamp(0, story.blocks.length);
+    final scanText = [
+      for (var i = recentStart; i < story.blocks.length; i++)
+        story.blocks[i].activeText,
+      userInputText,
+      if (steeringInstruction != null) steeringInstruction,
+    ].join('\n');
+    final triggeredLore = availableLorebooks
+        .where((e) => e.appliesToStory(story) && e.matchesText(scanText))
+        .toList();
+    if (triggeredLore.isNotEmpty) {
+      final loreLines = triggeredLore
+          .map((e) => '- ${e.name}: ${e.content.trim()}')
+          .join('\n');
+      dynamicNotes.add('[Triggered Lorebook Entries]\n$loreLines');
+    }
+
+    if (story.authorsNote.trim().isNotEmpty) {
+      dynamicNotes.add("[Author's Note]\n${story.authorsNote.trim()}");
+    }
+
+    if (steeringInstruction != null && steeringInstruction.trim().isNotEmpty) {
+      dynamicNotes.add(
+        '[Director / OOC Steering — do not print verbatim]\n'
+        '${steeringInstruction.trim()}',
+      );
+    }
+
+    if (dynamicNotes.isNotEmpty) {
+      sections.add(
+        '<turn_context>\n${dynamicNotes.join('\n\n')}\n</turn_context>',
+      );
+    }
+
+    final trimmedInput = userInputText.trim();
+    if (trimmedInput.isNotEmpty) {
+      sections.add(trimmedInput);
+    } else {
+      sections.add('Continue the story directly from where it left off.');
+    }
+
+    return sections.join('\n\n');
+  }
+
+  static Map<String, dynamic>? _buildExtraBodyOverrides(TextStory story) {
+    final params = story.params;
+    if (!params.sendThirdPartySampling) return null;
+    final body = <String, dynamic>{};
+    if (params.sendTemperature) body['temperature'] = params.temperature;
+    if (params.sendTopP) body['top_p'] = params.topP;
+    if (params.sendStopSequences && params.stopSequences.isNotEmpty) {
+      body['stop'] = params.stopSequences;
+    }
+    return body.isEmpty ? null : body;
+  }
+
+  Future<Map<String, dynamic>> _loadExternalMcpServers(
+    AgentSettings settings,
+  ) async {
+    final servers = <String, dynamic>{};
+    for (final server in settings.mcpServers) {
+      if (!server.enabled) continue;
+      final raw = await _secureStorage.readAgentMcpConfig(server.configId);
+      if (raw == null) continue;
+      try {
+        servers[server.name] = {
+          ...Map<String, dynamic>.from(jsonDecode(raw) as Map),
+          'enabled': true,
+          'exposure': server.exposure,
+        };
+      } catch (e) {
+        AppLogger.w(
+          'Skipping malformed MCP config ${server.name}: $e',
+          'TEXT_STORY_PI',
+        );
+      }
+    }
+    return servers;
+  }
+
+  Future<_StoryPiRuntime> _ensureRuntime({
+    required TextStory story,
+    required TextModelOption model,
+  }) async {
+    if (_disposed) {
+      throw StateError('Story Pi bridge has been disposed');
+    }
+    final providerId = (story.providerId ?? model.providerId ?? '').trim();
+    if (providerId.isEmpty) {
+      throw StateError('Third-party provider is missing for this story.');
+    }
+    final textSettings = await _textAgentStore.readSettings();
+    final systemPrompt = buildSystemPrompt(
+      story: story,
+      textAgentSettings: textSettings,
+    );
+    final effort = story.params.reasoningEffort;
+    final extraBody = _buildExtraBodyOverrides(story);
+    final configSignature = jsonEncode({
+      'providerId': providerId,
+      'modelId': model.modelId,
+      'effort': effort,
+      'permissionMode': textSettings.permissionMode,
+      'extensions': textSettings.enabledExtensionPaths,
+      'mcp': [
+        for (final s in textSettings.mcpServers)
+          if (s.enabled) '${s.name}:${s.exposure}',
+      ],
+      'extraBody': extraBody,
+    });
+
+    final existing = _runtimes[story.id];
+    if (existing != null &&
+        !existing.client.isClosed &&
+        existing.configSignature == configSignature) {
+      if (existing.systemPrompt != systemPrompt) {
+        await existing.client.setSystemPrompt(systemPrompt);
+        existing.systemPrompt = systemPrompt;
+      }
+      if (existing.keepThinkingHistory != story.params.keepThinkingHistory ||
+          existing.autoCompact != story.params.autoCompact) {
+        await existing.client.updateSettings(
+          keepThinkingHistory: story.params.keepThinkingHistory,
+          autoCompactionEnabled: story.params.autoCompact,
+        );
+        existing.keepThinkingHistory = story.params.keepThinkingHistory;
+        existing.autoCompact = story.params.autoCompact;
+      }
+      return existing;
+    }
+
+    if (existing != null) {
+      _runtimes.remove(story.id);
+      await existing.client.close();
+    }
+
+    await _runtimePaths.check();
+    final workspaceDir = await _storage.resolveStoryWorkspaceDir(story.id);
+    final sessionsDir = await _storage.resolveStorySessionsDir(story.id);
+    File? resumeFile;
+    final candidatePath = story.piSessionFile ?? existing?.sessionFile;
+    if (candidatePath != null && candidatePath.trim().isNotEmpty) {
+      final f = File(candidatePath);
+      if (await f.exists()) {
+        resumeFile = f;
+      }
+    }
+
+    final servers = await _loadExternalMcpServers(textSettings);
+    final gmTools = _createGmTools(story.id);
+    final effectiveEffort = effort == 'auto' ? null : effort;
+    final workspaceId = 'text_story_${story.id}';
+
+    final client = await _sessionStarter(
+      providerId: providerId,
+      modelId: model.modelId,
+      workspaceId: workspaceId,
+      chatId: story.id,
+      workspace: workspaceDir,
+      data: _textAgentStore.root,
+      sessionDirectory: sessionsDir,
+      sessionFile: resumeFile,
+      sessionName: story.title,
+      maxRequestsPerRun: textSettings.maxRequestsPerRun,
+      reasoningEffort: effectiveEffort,
+      permissionMode: textSettings.permissionMode,
+      cacheWarming: textSettings.cacheWarming,
+      nextSuggestion: false,
+      keepThinkingHistory: story.params.keepThinkingHistory,
+      autoCompactionEnabled: story.params.autoCompact,
+      extraBodyOverrides: extraBody,
+      agentProfile: 'story_gm',
+      executeDomainTool: gmTools.execute,
+      domainToolNames: const [],
+      extraToolNames: const [],
+      executeExtraTool: (name, params, cancellation) {
+        if (name == '_nai_extension_ui') {
+          return _approvalQuestions.askExtensionUi(
+            workspaceId,
+            story.id,
+            params,
+            cancellation,
+          );
+        }
+        return _approvalQuestions.ask(
+          workspaceId,
+          story.id,
+          params,
+          cancellation,
+        );
+      },
+      nodeExecutable: _runtimePaths.node,
+      hostScript: _runtimePaths.host,
+      systemPrompt: systemPrompt,
+      extensionPaths: textSettings.enabledExtensionPaths,
+      packages: _textAgentStore.packageConfig(null, textSettings),
+      prompts: {
+        'globalDirectory': _textAgentStore.globalPromptsDirectory.absolute.path,
+        'workspaceDirectory': p.join(
+          workspaceDir.absolute.path,
+          '.W.O.F',
+          'prompts',
+        ),
+      },
+      skills: {
+        'builtinDirectory': _textAgentStore.builtinSkillsDirectory.absolute.path,
+        'globalDirectory': _textAgentStore.globalSkillsDirectory.absolute.path,
+        'workspaceDirectory': p.join(
+          workspaceDir.absolute.path,
+          '.W.O.F',
+          'skills',
+        ),
+        'disabled': {
+          ...textSettings.disabledSkills,
+          'nai-text-studio',
+        }.toList(),
+        'modes': textSettings.skillModes,
+      },
+      mcp: {'mcpServers': servers, 'builtinEnabled': false},
+    );
+
+    final initialSessionFile =
+        (client.initialState['sessionFile'] as String?) ??
+        resumeFile?.absolute.path;
+    final runtime = _StoryPiRuntime(
+      storyId: story.id,
+      client: client,
+      providerId: providerId,
+      modelId: model.modelId,
+      reasoningEffort: effort,
+      systemPrompt: systemPrompt,
+      keepThinkingHistory: story.params.keepThinkingHistory,
+      autoCompact: story.params.autoCompact,
+      configSignature: configSignature,
+      sessionFile: initialSessionFile,
+    );
+    _runtimes[story.id] = runtime;
+    unawaited(
+      client.whenClosed.then((_) {
+        if (identical(_runtimes[story.id], runtime)) {
+          _runtimes.remove(story.id);
+        }
+      }),
+    );
+    return runtime;
+  }
+
+  @override
+  Future<TextStoryPiTurnResult> runTurn({
+    required TextStory story,
+    required TextModelOption model,
+    required List<TextLorebookEntry> availableLorebooks,
+    required String userInputText,
+    required bool isOpeningSeed,
+    String? steeringInstruction,
+    bool branchBeforeRun = false,
+    String? branchParentEntryId,
+    required void Function(TextStoryPiTurnEvent event) onEvent,
+  }) async {
+    final runtime = await _ensureRuntime(story: story, model: model);
+    if (branchBeforeRun) {
+      await runtime.client.branchTo(branchParentEntryId);
+    }
+
+    final payload = buildTurnUserPayload(
+      story: story,
+      availableLorebooks: availableLorebooks,
+      userInputText: userInputText,
+      isOpeningSeed: isOpeningSeed,
+      steeringInstruction: steeringInstruction,
+    );
+
+    final textBuffer = StringBuffer();
+    final thinkingBuffer = StringBuffer();
+    final steps = <TextStoryToolStep>[];
+    final stepIndexById = <String, int>{};
+    DateTime? firstTextAt;
+    int? lastContextTokens;
+    int? lastContextWindow;
+
+    final subscription = runtime.client.events.listen((envelope) {
+      final type = envelope['type'];
+      if (type == 'usage') {
+        final ctx = envelope['context'];
+        if (ctx is Map) {
+          final tok = (ctx['tokens'] as num?)?.toInt();
+          final win = (ctx['contextWindow'] as num?)?.toInt();
+          if (tok != null) lastContextTokens = tok;
+          if (win != null) lastContextWindow = win;
+          onEvent(
+            TextStoryPiTurnEvent(
+              contextTokens: lastContextTokens,
+              contextWindow: lastContextWindow,
+            ),
+          );
+        }
+        return;
+      }
+      if (type != 'event') return;
+      final event = envelope['event'];
+      if (event is! Map) return;
+      switch (event['type']) {
+        case 'message_update':
+          final deltaObj = event['assistantMessageEvent'];
+          if (deltaObj is! Map) return;
+          final deltaType = deltaObj['type'];
+          final delta = (deltaObj['delta'] as String?) ?? '';
+          if (deltaType == 'thinking_delta' && delta.isNotEmpty) {
+            thinkingBuffer.write(delta);
+            onEvent(TextStoryPiTurnEvent(thinkingDelta: delta));
+          } else if (deltaType == 'text_delta' && delta.isNotEmpty) {
+            firstTextAt ??= DateTime.now();
+            textBuffer.write(delta);
+            final elapsedSec =
+                DateTime.now().difference(firstTextAt!).inMilliseconds / 1000.0;
+            final approxTokens = estimateTextTokens(textBuffer.toString());
+            final tps = elapsedSec > 0.15 ? approxTokens / elapsedSec : 0.0;
+            onEvent(
+              TextStoryPiTurnEvent(textDelta: delta, tokensPerSecond: tps),
+            );
+          }
+        case 'tool_execution_start':
+          final id = (event['toolCallId'] as String?) ?? 'tool_${steps.length}';
+          final toolName = (event['toolName'] as String?) ?? 'tool';
+          final args = event['args'];
+          final step = TextStoryToolStep(
+            id: id,
+            name: toolName,
+            summary: _summarizeToolArgs(toolName, args),
+            status: 'running',
+          );
+          stepIndexById[id] = steps.length;
+          steps.add(step);
+          onEvent(TextStoryPiTurnEvent(toolSteps: List.unmodifiable(steps)));
+        case 'tool_execution_end':
+          final id = (event['toolCallId'] as String?) ?? '';
+          final idx = stepIndexById[id];
+          if (idx != null && idx < steps.length) {
+            final isError = event['isError'] == true;
+            steps[idx] = steps[idx].copyWith(
+              status: isError ? 'failed' : 'done',
+              resultSummary: _summarizeToolResult(event['result']),
+            );
+            onEvent(TextStoryPiTurnEvent(toolSteps: List.unmodifiable(steps)));
+          }
+      }
+    });
+
+    try {
+      final response = await runtime.client.prompt(payload);
+      final assistantErr = response['lastAssistantError'];
+      if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+        final msg = (assistantErr['errorMessage'] as String).trim();
+        if (msg.isNotEmpty) {
+          throw StateError(msg);
+        }
+      }
+      final sessionFile =
+          (response['sessionFile'] as String?) ?? runtime.sessionFile;
+      runtime.sessionFile = sessionFile;
+
+      final ctx = response['context'];
+      if (ctx is Map) {
+        lastContextTokens = (ctx['tokens'] as num?)?.toInt() ?? lastContextTokens;
+        lastContextWindow =
+            (ctx['contextWindow'] as num?)?.toInt() ?? lastContextWindow;
+      }
+
+      String? userEntryId;
+      String? assistantEntryId;
+      final entries = response['entries'];
+      if (entries is List) {
+        for (var i = entries.length - 1; i >= 0; i--) {
+          final e = entries[i];
+          if (e is! Map) continue;
+          final role = e['role'];
+          final id = e['id'] as String?;
+          if (assistantEntryId == null && role == 'assistant' && id != null) {
+            assistantEntryId = id;
+          } else if (userEntryId == null && role == 'user' && id != null) {
+            userEntryId = id;
+          }
+          if (assistantEntryId != null && userEntryId != null) break;
+        }
+      }
+
+      var finalText = textBuffer.toString().trim();
+      var finalThinking = thinkingBuffer.toString().trim();
+      if (finalText.isEmpty) {
+        final fallback = _extractLastAssistantFromResponse(response);
+        if (fallback.text.isNotEmpty) finalText = fallback.text;
+        if (finalThinking.isEmpty && fallback.thinking.isNotEmpty) {
+          finalThinking = fallback.thinking;
+        }
+      }
+
+      return TextStoryPiTurnResult(
+        text: finalText,
+        thinking: finalThinking,
+        toolSteps: List.unmodifiable(steps),
+        sessionFile: sessionFile,
+        userEntryId: userEntryId,
+        assistantEntryId: assistantEntryId,
+        contextTokens: lastContextTokens,
+        contextWindow: lastContextWindow,
+      );
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  @override
+  Future<void> abort(String storyId) async {
+    final runtime = _runtimes[storyId];
+    if (runtime == null || runtime.client.isClosed) return;
+    try {
+      await runtime.client.abort();
+    } catch (e) {
+      AppLogger.w('Story Pi abort error: $e', 'TEXT_STORY_PI');
+    }
+  }
+
+  @override
+  Future<void> branchTo({
+    required TextStory story,
+    required TextModelOption model,
+    required String? entryId,
+  }) async {
+    final runtime = await _ensureRuntime(story: story, model: model);
+    await runtime.client.branchTo(entryId);
+  }
+
+  @override
+  Future<TextStoryPiCompactionResult> compact({
+    required TextStory story,
+    required TextModelOption model,
+    String? instructions,
+  }) async {
+    final runtime = await _ensureRuntime(story: story, model: model);
+    final res = await runtime.client.compact(instructions);
+    final cmp = res['compaction'] is Map
+        ? Map<String, dynamic>.from(res['compaction'] as Map)
+        : const <String, dynamic>{};
+    final sessionFile = (res['sessionFile'] as String?) ?? runtime.sessionFile;
+    runtime.sessionFile = sessionFile;
+    return TextStoryPiCompactionResult(
+      entryId: (cmp['entryId'] as String?) ?? '',
+      parentEntryId: cmp['parentEntryId'] as String?,
+      summary: (cmp['summary'] as String?) ?? '',
+      tokensBefore: (cmp['tokensBefore'] as num?)?.toInt() ?? 0,
+      sessionFile: sessionFile,
+    );
+  }
+
+  @override
+  Future<({String entryId, String? parentEntryId})> updateCompaction({
+    required TextStory story,
+    required TextModelOption model,
+    required String compactionEntryId,
+    required String summary,
+  }) async {
+    final runtime = await _ensureRuntime(story: story, model: model);
+    final res = await runtime.client.updateCompaction(
+      entryId: compactionEntryId,
+      summary: summary,
+    );
+    return (
+      entryId: (res['compactionEntryId'] as String?) ?? compactionEntryId,
+      parentEntryId: res['parentEntryId'] as String?,
+    );
+  }
+
+  @override
+  Future<void> syncOptions({
+    required TextStory story,
+    required TextModelOption model,
+  }) async {
+    final runtime = _runtimes[story.id];
+    if (runtime == null || runtime.client.isClosed) return;
+    try {
+      final textSettings = await _textAgentStore.readSettings();
+      final nextPrompt = buildSystemPrompt(
+        story: story,
+        textAgentSettings: textSettings,
+      );
+      if (runtime.systemPrompt != nextPrompt) {
+        await runtime.client.setSystemPrompt(nextPrompt);
+        runtime.systemPrompt = nextPrompt;
+      }
+      if (runtime.keepThinkingHistory != story.params.keepThinkingHistory ||
+          runtime.autoCompact != story.params.autoCompact) {
+        await runtime.client.updateSettings(
+          keepThinkingHistory: story.params.keepThinkingHistory,
+          autoCompactionEnabled: story.params.autoCompact,
+        );
+        runtime.keepThinkingHistory = story.params.keepThinkingHistory;
+        runtime.autoCompact = story.params.autoCompact;
+      }
+    } catch (e) {
+      AppLogger.w('Story Pi syncOptions error: $e', 'TEXT_STORY_PI');
+    }
+  }
+
+  @override
+  Future<void> closeStorySession(String storyId) async {
+    final runtime = _runtimes.remove(storyId);
+    if (runtime == null) return;
+    await runtime.client.close();
+  }
+
+  @override
+  Future<void> dispose() async {
+    _disposed = true;
+    final current = _runtimes.values.toList();
+    _runtimes.clear();
+    await Future.wait([for (final r in current) r.client.close()]);
+  }
+
+  static ({String text, String thinking}) _extractLastAssistantFromResponse(
+    Map<String, dynamic> response,
+  ) {
+    final candidates = <dynamic>[
+      ...(response['messages'] as List? ?? const []),
+      ...(response['historyMessages'] as List? ?? const []),
+    ];
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      final msg = candidates[i];
+      if (msg is! Map || msg['role'] != 'assistant') continue;
+      final content = msg['content'];
+      if (content is String) {
+        return (text: content.trim(), thinking: '');
+      }
+      if (content is List) {
+        final textParts = <String>[];
+        final thinkParts = <String>[];
+        for (final part in content) {
+          if (part is! Map) continue;
+          if (part['type'] == 'text' && part['text'] is String) {
+            textParts.add(part['text'] as String);
+          } else if (part['type'] == 'thinking' && part['thinking'] is String) {
+            thinkParts.add(part['thinking'] as String);
+          }
+        }
+        return (
+          text: textParts.join().trim(),
+          thinking: thinkParts.join('\n').trim(),
+        );
+      }
+    }
+    return (text: '', thinking: '');
+  }
+
+  static String _summarizeToolArgs(String toolName, Object? args) {
+    if (args is! Map) return '';
+    switch (toolName) {
+      case 'story_board':
+        final action = (args['action'] ?? '').toString();
+        final title = (args['title'] ?? args['id'] ?? '').toString();
+        return title.isNotEmpty ? '$action · $title' : action;
+      case 'lorebook_manage':
+        final action = (args['action'] ?? '').toString();
+        final name = (args['name'] ?? args['query'] ?? args['id'] ?? '')
+            .toString();
+        return name.isNotEmpty ? '$action · $name' : action;
+      case 'bash':
+        final cmd = (args['command'] ?? '').toString().trim();
+        return cmd.length > 60 ? '${cmd.substring(0, 60)}…' : cmd;
+      case 'read':
+      case 'write':
+      case 'edit':
+        final path = (args['path'] ?? '').toString().trim();
+        return path.isEmpty ? '' : p.basename(path);
+      default:
+        final encoded = jsonEncode(args);
+        return encoded.length > 60 ? '${encoded.substring(0, 60)}…' : encoded;
+    }
+  }
+
+  static String _summarizeToolResult(Object? result) {
+    if (result is! Map) return '';
+    final content = result['content'];
+    if (content is List && content.isNotEmpty) {
+      final first = content.first;
+      if (first is Map && first['text'] is String) {
+        final text = (first['text'] as String).trim();
+        return text.length > 140 ? '${text.substring(0, 140)}…' : text;
+      }
+    }
+    return '';
+  }
+}
+
+/// 生产环境第三方故事 Pi 桥接 Provider（统一注册应用退出清理，不主动拉起任何子进程）。
+final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
+    Provider<TextStoryPiEngineBridge>((ref) {
+  var alive = true;
+  final bridge = TextStoryPiBridge(
+    storage: ref.read(textStudioStorageServiceProvider),
+    textAgentStore: ref.read(textAgentWorkspaceStoreProvider),
+    runtimePaths: ref.read(naiAgentRuntimePathsProvider),
+    sessionStarter: ref.read(naiAgentSessionStarterProvider),
+    secureStorage: ref.read(secureStorageServiceProvider),
+    approvalQuestions: ref.read(textStoryApprovalQuestionsProvider),
+    createGmTools: (storyId) => TextStoryGmTools(
+      storyId: storyId,
+      readStory: (id) => ref
+          .read(textStudioControllerProvider)
+          .stories
+          .where((s) => s.id == id)
+          .firstOrNull,
+      readLorebooks: () => ref.read(textStudioControllerProvider).lorebooks,
+      upsertBoardCard: (id, card) => ref
+          .read(textStudioControllerProvider.notifier)
+          .upsertBoardCard(card, storyId: id),
+      removeBoardCard: (id, cardId) => ref
+          .read(textStudioControllerProvider.notifier)
+          .removeBoardCard(cardId, storyId: id),
+      addLorebook: ({
+        required name,
+        required keys,
+        required content,
+        storyId,
+        enabled = true,
+      }) {
+        final created = ref
+            .read(textStudioControllerProvider.notifier)
+            .addLorebook(
+              name: name,
+              keys: keys,
+              content: content,
+              storyId: storyId,
+            );
+        if (!enabled) {
+          final disabled = created.copyWith(enabled: false);
+          ref
+              .read(textStudioControllerProvider.notifier)
+              .updateLorebook(disabled);
+          return disabled;
+        }
+        return created;
+      },
+      updateLorebook: (updated) => ref
+          .read(textStudioControllerProvider.notifier)
+          .updateLorebook(updated),
+      deleteLorebook: (id) => ref
+          .read(textStudioControllerProvider.notifier)
+          .deleteLorebook(id),
+      isAlive: () => alive,
+    ),
+  );
+  final unregister = DesktopAppShutdownService.registerCleanup(
+    bridge.dispose,
+    name: 'Text Story Pi sessions',
+  );
+  ref.onDispose(() {
+    alive = false;
+    unregister();
+    unawaited(bridge.dispose());
+  });
+  return bridge;
+});

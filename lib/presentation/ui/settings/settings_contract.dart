@@ -1393,6 +1393,9 @@ class SettingsAgentContext {
 
 enum SettingsPromptScope { global, workspace }
 
+/// 设置 → NAI Agent 页面当前作用域：生图 Agent (`agent-data/`) vs 文本 Agent (`text-agent-data/`)。
+enum SettingsAgentScope { image, text }
+
 /// 基础提示词（旧设置“内置提示词”里可编辑的那层，拼在系统前缀之后、全局指令之前）。
 /// 全局和当前工作区分开存，互不混写；也不和 [SettingsAgentData.globalInstructions] /
 /// [SettingsAgentData.systemPrefix] 混写。
@@ -1430,6 +1433,7 @@ class SettingsSystemPrompt {
 @immutable
 class SettingsAgentData {
   const SettingsAgentData({
+    this.scope = SettingsAgentScope.image,
     this.globalInstructions = '',
     this.workspaceChoices = const [],
     this.projectRulesPath,
@@ -1439,6 +1443,7 @@ class SettingsAgentData {
     this.systemPrefix = '',
     this.workspacePrefix,
     this.systemPrompt,
+    this.storyGmPrompt,
     this.extensions = const [],
     this.skills = const [],
     this.skillFolders = const [],
@@ -1453,6 +1458,9 @@ class SettingsAgentData {
     this.trashCount = 0,
     this.trashBytes = 0,
   });
+
+  /// 当前 Agent 设置作用域（生图 / 文字）。
+  final SettingsAgentScope scope;
 
   /// 回收区（删除的对话、工作区、Skill）里的条目数和占用。
   final int trashCount;
@@ -1476,6 +1484,9 @@ class SettingsAgentData {
 
   /// 基础提示词编辑；null = 不显示这一行（Agent 未初始化时）。
   final SettingsSystemPrompt? systemPrompt;
+
+  /// 文本模式下第三方 Pi 故事主引擎（`story_gm`）的内置/自定义提示词；生图模式下为 null。
+  final SettingsSystemPrompt? storyGmPrompt;
   final List<SettingsExtension> extensions;
 
   /// 内置在前，再按全局、工作区排；同名的每个副本都单独一行。
@@ -1493,6 +1504,7 @@ class SettingsAgentData {
   final int sessions;
 
   SettingsAgentData copyWith({
+    SettingsAgentScope? scope,
     List<SettingsOption>? workspaceChoices,
     String? projectRulesPath,
     String? projectRulesText,
@@ -1502,7 +1514,9 @@ class SettingsAgentData {
     String? systemPrefix,
     String? Function()? workspacePrefix,
     SettingsSystemPrompt? systemPrompt,
+    SettingsSystemPrompt? storyGmPrompt,
   }) => SettingsAgentData(
+    scope: scope ?? this.scope,
     globalInstructions: globalInstructions ?? this.globalInstructions,
     systemPrefix: systemPrefix ?? this.systemPrefix,
     workspacePrefix: workspacePrefix != null
@@ -1514,6 +1528,7 @@ class SettingsAgentData {
     projectRulesLoading: projectRulesLoading ?? this.projectRulesLoading,
     projectRulesFailed: projectRulesFailed ?? this.projectRulesFailed,
     systemPrompt: systemPrompt ?? this.systemPrompt,
+    storyGmPrompt: storyGmPrompt ?? this.storyGmPrompt,
     extensions: extensions,
     skills: skills,
     skillFolders: skillFolders,
@@ -2157,6 +2172,9 @@ class SettingsActions {
     this.onEditMcp = _noIdOpt,
     this.onRemoveMcp = _noId,
     this.onOpenAgent = _none,
+    this.onSwitchAgentScope = _noAgentScope,
+    this.onSaveStoryGmPrompt = _noStoryGmPrompt,
+    this.onViewStoryGmBuiltinPrompt = _none,
     this.onOpenTrash = _none,
     this.onEditQuick = _noIdOpt,
     this.onRemoveQuick = _noId,
@@ -2371,6 +2389,13 @@ class SettingsActions {
   final void Function(String id, int delta) onMoveQuick;
   final VoidCallback onRestoreQuick;
   final VoidCallback onOpenAgent;
+  final ValueChanged<SettingsAgentScope> onSwitchAgentScope;
+  final Future<bool> Function({
+    required String? text,
+    required String? expectedText,
+  })
+  onSaveStoryGmPrompt;
+  final VoidCallback onViewStoryGmBuiltinPrompt;
 
   /// 打开回收区管理窗（恢复、彻底删除、清空）。
   final VoidCallback onOpenTrash;
@@ -2490,4 +2515,9 @@ class SettingsActions {
   static void _noRag(SettingsRagSourceKind _) {}
   static void _noRagInstall({required bool cuda}) {}
   static void _noScopes(Set<SettingsResetScope> _) {}
+  static void _noAgentScope(SettingsAgentScope _) {}
+  static Future<bool> _noStoryGmPrompt({
+    required String? text,
+    required String? expectedText,
+  }) async => true;
 }

@@ -19,6 +19,8 @@ import '../../providers/canvas_channel_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/nai_agent/nai_agent_window_controller.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../providers/nai_agent/nai_text_agent_provider.dart';
+import '../../providers/text_studio/text_studio_provider.dart';
 import '../../providers/notification_settings_provider.dart';
 import '../../providers/online_gallery_blacklist_provider.dart';
 import '../../providers/rag_model_download_provider.dart';
@@ -114,12 +116,32 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
   void initState() {
     super.initState();
     AppVisibility.instance.addListener(_syncCacheTimer);
+    if (_page == SettingsPageId.agent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncAgentScopeFromWorkspace();
+      });
+    }
+  }
+
+  void _syncAgentScopeFromWorkspace() {
+    final mode = ref.read(studioWorkspaceModeProvider);
+    ref.read(settingsAgentScopeProvider.notifier).state =
+        mode == StudioWorkspaceMode.text
+        ? SettingsAgentScope.text
+        : SettingsAgentScope.image;
   }
 
   @override
   void didUpdateWidget(covariant SettingsWiring oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialPage != widget.initialPage) _page = widget.initialPage;
+    if (oldWidget.initialPage != widget.initialPage) {
+      _page = widget.initialPage;
+      if (_page == SettingsPageId.agent) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _syncAgentScopeFromWorkspace();
+        });
+      }
+    }
   }
 
   @override
@@ -242,9 +264,14 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
     final backup = SettingsBackupActions(context);
     final system = SettingsSystemActions(context, ref);
     return SettingsActions(
-      onOpenPage: (page) => setState(() {
-        _page = page;
-      }),
+      onOpenPage: (page) {
+        if (page == SettingsPageId.agent && _page != SettingsPageId.agent) {
+          _syncAgentScopeFromWorkspace();
+        }
+        setState(() {
+          _page = page;
+        });
+      },
       onChanged: (key, value) => _run(
         () => edits.change(
           key,
@@ -306,7 +333,16 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       onImportTagIndex: () => _run(storage.importTags),
       onRescanGallery: () => _run(storage.rescan),
       onCleanThumbnails: () => _run(storage.cleanThumbnails),
-      onOpenFolder: (folder) => _run(() => storage.openFolder(folder)),
+      onOpenFolder: (folder) => _run(() {
+        if (folder == SettingsFolder.agent &&
+            _page == SettingsPageId.agent &&
+            ref.read(settingsAgentScopeProvider) == SettingsAgentScope.text) {
+          return agentBackend.openPath(
+            ref.read(textAgentWorkspaceStoreProvider).root.path,
+          );
+        }
+        return storage.openFolder(folder);
+      }),
       onClearCache: (kind) => _run(() => storage.clearCache(kind)),
       onResetCacheStats: storage.resetStatistics,
       onUpdateDictionary: (kind) => _run(
@@ -392,6 +428,21 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
           },
       onViewBuiltinPrompt: () => _run(() => agent.viewPrompt(builtin: true)),
       onViewFinalPrompt: () => _run(agent.viewPrompt),
+      onSwitchAgentScope: (scope) =>
+          ref.read(settingsAgentScopeProvider.notifier).state = scope,
+      onSaveStoryGmPrompt: ({required text, required expectedText}) async {
+        try {
+          await agentBackend.saveStoryGmPrompt(
+            text: text,
+            expectedText: expectedText,
+          );
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      onViewStoryGmBuiltinPrompt: () =>
+          _run(() => agent.viewPrompt(storyGm: true)),
       onExtensionEnabled: (id, value) =>
           _run(() => agentBackend.extension(id, enabled: value)),
       onRemoveExtension: (id) =>
@@ -422,6 +473,17 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       onRestoreQuick: () => _run(quick.restore),
       onOpenTrash: () => _run(agent.openTrash),
       onOpenAgent: () => _run(() async {
+        if (ref.read(settingsAgentScopeProvider) == SettingsAgentScope.text) {
+          ref.read(studioWorkspaceModeProvider.notifier).state =
+              StudioWorkspaceMode.text;
+          if (!ref.read(textAgentDockExpandedProvider)) {
+            await ref.read(textAgentWindowControllerProvider).toggle();
+          }
+          if (mounted) context.go('/generation');
+          return;
+        }
+        ref.read(studioWorkspaceModeProvider.notifier).state =
+            StudioWorkspaceMode.image;
         if (!ref.read(naiAgentUiPreferencesProvider).settings.panelExpanded) {
           await ref.read(naiAgentWindowControllerProvider).toggle();
         }

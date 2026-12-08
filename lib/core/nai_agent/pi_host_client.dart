@@ -180,10 +180,18 @@ class PiHostClient {
   Future<Map<String, dynamic>> updateSettings({
     String? cacheWarming,
     bool? nextSuggestion,
+    bool? keepThinkingHistory,
+    String? thinkingLevel,
+    bool? autoCompactionEnabled,
   }) => _request({
     'type': 'settings',
     if (cacheWarming != null) 'cacheWarming': cacheWarming,
     if (nextSuggestion != null) 'nextSuggestion': nextSuggestion,
+    if (keepThinkingHistory != null)
+      'keepThinkingHistory': keepThinkingHistory,
+    if (thinkingLevel != null) 'thinkingLevel': thinkingLevel,
+    if (autoCompactionEnabled != null)
+      'autoCompactionEnabled': autoCompactionEnabled,
   });
   Future<Map<String, dynamic>> sessions() => _request({'type': 'session_list'});
   Future<Map<String, dynamic>> setSystemPrompt(String text) =>
@@ -195,6 +203,16 @@ class PiHostClient {
   Future<Map<String, dynamic>> compact([String? instructions]) => _request({
     'type': 'compact',
     if (instructions != null) 'instructions': instructions,
+  });
+  Future<Map<String, dynamic>> branchTo(String? entryId) =>
+      _request({'type': 'branch_to', 'entryId': entryId});
+  Future<Map<String, dynamic>> updateCompaction({
+    required String entryId,
+    required String summary,
+  }) => _request({
+    'type': 'update_compaction',
+    'entryId': entryId,
+    'summary': summary,
   });
   Future<Map<String, dynamic>> navigate(String entryId) =>
       _request({'type': 'navigate', 'entryId': entryId});

@@ -115,15 +115,19 @@ class NavRail extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             if (data.workspace case final ws?) ...[
-              const SizedBox(height: 1),
-              NavWorkspaceFlipSwitch(
-                key: const Key('main-nav-workspace-switch'),
+              NavWorkspaceFluidDock(
+                key: const Key('main-nav-workspace-fluid'),
                 mode: ws.mode,
                 reducedMotion: data.reducedMotion,
-                tipsEnabled: tipsEnabled,
-                onToggle: onSwitchWorkspace,
+                child: NavWorkspaceFlipSwitch(
+                  key: const Key('main-nav-workspace-switch'),
+                  mode: ws.mode,
+                  reducedMotion: data.reducedMotion,
+                  tipsEnabled: tipsEnabled,
+                  onToggle: onSwitchWorkspace,
+                ),
               ),
-              const _GroupLine(key: Key('main-nav-workspace-line')),
+              const SizedBox(height: 4),
             ],
             Expanded(
               child: SingleChildScrollView(

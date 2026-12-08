@@ -62,13 +62,36 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
   var _viewWorkspace = false;
   var _scopeChanging = false;
   String? _jumped;
+  SettingsAgentScope? _observedAgentScope;
 
   void _select(_AgentTab t) {
     if (t == _tab) return;
     setState(() => _tab = _lastAgentTab = t);
   }
 
-  /// 分页条：标题下方一排文字标签，选中黑色下划线；有未保存修改的页带小圆点。
+  void _switchAgentScope(SettingsAgentScope to) {
+    final s = SettingsScope.of(context);
+    if (to == s.data.agent.scope || _busy(s.data.agent.systemPrompt)) return;
+    void go() {
+      s.reportDirty(false);
+      s.actions.onSwitchAgentScope(to);
+    }
+
+    if (!_protected) {
+      go();
+      return;
+    }
+    final l = context.l10n;
+    s.confirm(
+      title: l.set_leaveTitle,
+      body: l.set_leaveBody,
+      confirm: l.set_discard,
+      danger: true,
+      onConfirm: go,
+    );
+  }
+
+  /// 分页条：标题下方一排文字标签，选中黑色下划线；有未保存修改的页带小圆点；右侧附带「生图 | 文字」切换胶囊。
   Widget _tabs(BuildContext context, SettingsAgentData ag) {
     final l = context.l10n;
     final c = context.ui;
@@ -86,56 +109,84 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: c.rowLine)),
         ),
-        child: UiScrollableRow(
-          spacing: 4,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            for (final t in _AgentTab.values)
-              UiPressable(
-                key: Key('agent-tab-${t.name}'),
-                onTap: () => _select(t),
-                builder: (context, hover) {
-                  final on = t == _tab;
-                  final (label, count) = labels[t]!;
-                  final dirty = t == _AgentTab.instructions && _protected;
-                  return Container(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: on ? c.ink : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        Text(
-                          label,
-                          style: UiText.sans(
-                            13,
-                            weight: on ? FontWeight.w600 : FontWeight.w400,
-                            color: on || hover ? c.ink : c.muted,
-                          ),
-                        ),
-                        if (count != null)
-                          Text(count, style: UiText.mono(11, color: c.faint)),
-                        if (dirty)
-                          Container(
-                            key: const Key('agent-tab-dirty'),
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              shape: BoxShape.circle,
+            Expanded(
+              child: UiScrollableRow(
+                spacing: 4,
+                children: [
+                  for (final t in _AgentTab.values)
+                    UiPressable(
+                      key: Key('agent-tab-${t.name}'),
+                      onTap: () => _select(t),
+                      builder: (context, hover) {
+                        final on = t == _tab;
+                        final (label, count) = labels[t]!;
+                        final dirty =
+                            t == _AgentTab.instructions && _protected;
+                        return Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: on ? c.ink : Colors.transparent,
+                                width: 2,
+                              ),
                             ),
                           ),
-                      ],
+                          child: Row(
+                            spacing: 6,
+                            children: [
+                              Text(
+                                label,
+                                style: UiText.sans(
+                                  13,
+                                  weight: on
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: on || hover ? c.ink : c.muted,
+                                ),
+                              ),
+                              if (count != null)
+                                Text(
+                                  count,
+                                  style: UiText.mono(11, color: c.faint),
+                                ),
+                              if (dirty)
+                                Container(
+                                  key: const Key('agent-tab-dirty'),
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: c.accent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                ],
               ),
+            ),
+            const SizedBox(width: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: UiSegmented<SettingsAgentScope>(
+                key: const Key('agent-scope-switch'),
+                values: SettingsAgentScope.values,
+                selected: ag.scope,
+                height: 26,
+                itemPadding: 10,
+                labelOf: (v) => v == SettingsAgentScope.image
+                    ? l.set_agScopeImage
+                    : l.set_agScopeText,
+                onChanged: _switchAgentScope,
+              ),
+            ),
           ],
         ),
       ),
@@ -174,7 +225,18 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
   var _loading = false;
   (String, String?, String, String?)? _baseObserved;
 
-  bool get _dirty => _instrDirty || _baseDirty || _workspacePrefixDirty;
+  // 文本模式故事主引擎内置提示词（story_gm）草稿。
+  final _storyGm = TextEditingController();
+  var _storyGmOpen = false;
+  var _storyGmSaved = '';
+  String? _storyGmOrigin;
+  var _storyGmDirty = false;
+  var _storyGmFailed = false;
+  var _storyGmSaving = false;
+  (String, String?)? _storyGmObserved;
+
+  bool get _dirty =>
+      _instrDirty || _baseDirty || _workspacePrefixDirty || _storyGmDirty;
   bool get _protected => _dirty || _saveInFlight;
   bool get _instructionsChanged =>
       (_global!.text, _prefix!.text) != _instrSaved;
@@ -184,6 +246,7 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
     super.initState();
     _base.addListener(() => _changed(base: true));
     _workspacePrefix.addListener(() => _changed(prefix: true));
+    _storyGm.addListener(() => _changed(storyGm: true));
   }
 
   @override
@@ -199,6 +262,27 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
       }
     }
     final a = SettingsScope.of(context).data.agent;
+    final scopeSwitched =
+        _observedAgentScope != null && _observedAgentScope != a.scope;
+    _observedAgentScope = a.scope;
+    if (scopeSwitched) {
+      _viewWorkspace = false;
+      _scope = SettingsPromptScope.global;
+      _baseOpen = false;
+      _storyGmOpen = false;
+      _instrDirty = false;
+      _instrFailed = false;
+      _baseDirty = false;
+      _baseFailed = false;
+      _workspacePrefixDirty = false;
+      _workspacePrefixFailed = false;
+      _storyGmDirty = false;
+      _storyGmFailed = false;
+      _instrObserved = null;
+      _workspacePrefixObserved = null;
+      _baseObserved = null;
+      _storyGmObserved = null;
+    }
     if (projectJump && a.systemPrompt?.workspaceId.isNotEmpty == true) {
       _viewWorkspace = true;
       _scope = SettingsPromptScope.workspace;
@@ -210,29 +294,49 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
         ..addListener(() => _changed(instructions: true));
       _prefix = TextEditingController(text: a.systemPrefix)
         ..addListener(() => _changed(instructions: true));
-    } else if (!_instrDirty &&
-        !_saveInFlight &&
-        instructions != _instrObserved) {
+    } else if (scopeSwitched ||
+        (!_instrDirty && !_saveInFlight && instructions != _instrObserved)) {
       _loadInstructions(instructions);
     }
     _instrObserved = instructions;
     final sp = a.systemPrompt;
     if (sp != null) {
       final prefixSource = (sp.workspaceId, a.workspacePrefix);
-      if (!_workspacePrefixDirty &&
-          !_busy(sp) &&
-          prefixSource != _workspacePrefixObserved) {
+      if (scopeSwitched ||
+          (!_workspacePrefixDirty &&
+              !_busy(sp) &&
+              prefixSource != _workspacePrefixObserved)) {
         _loadWorkspacePrefix(a);
         _workspacePrefixObserved = prefixSource;
       }
       final source = (sp.builtin, sp.global, sp.workspaceId, sp.workspace);
-      if (!_baseDirty &&
-          !_busy(sp) &&
-          (source != _baseObserved || sp.workspaceId != _baseWs)) {
+      if (scopeSwitched ||
+          (!_baseDirty &&
+              !_busy(sp) &&
+              (source != _baseObserved || sp.workspaceId != _baseWs))) {
         _loadBase(sp);
       }
       _baseObserved = source;
     }
+    final gm = a.storyGmPrompt;
+    if (gm != null) {
+      final gmSource = (gm.builtin, gm.global);
+      if (scopeSwitched ||
+          (!_storyGmDirty && !_busy(gm) && gmSource != _storyGmObserved)) {
+        _loadStoryGm(gm);
+      }
+      _storyGmObserved = gmSource;
+    }
+  }
+
+  void _loadStoryGm(SettingsSystemPrompt gm) {
+    final text = gm.effectiveGlobal;
+    _storyGmOrigin = gm.global;
+    _storyGmSaved = text;
+    if (_storyGm.text == text) return;
+    _loading = true;
+    _storyGm.text = text;
+    _loading = false;
   }
 
   void _loadInstructions((String, String) saved) {
@@ -277,6 +381,7 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
     bool instructions = false,
     bool base = false,
     bool prefix = false,
+    bool storyGm = false,
   }) {
     if (_loading) return;
     final a = SettingsScope.of(context).data.agent;
@@ -286,19 +391,25 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
         a.systemPrompt != null &&
         (_base.text != _baseSaved.$1 || _useGlobal != _baseSaved.$2);
     final prefixDirty = _workspacePrefix.text != _workspacePrefixSaved;
+    final storyGmDirty =
+        a.storyGmPrompt != null && _storyGm.text != _storyGmSaved;
     if (instr != _instrDirty ||
         baseDirty != _baseDirty ||
         prefixDirty != _workspacePrefixDirty ||
+        storyGmDirty != _storyGmDirty ||
         (instructions && _instrFailed) ||
         (prefix && _workspacePrefixFailed) ||
-        (base && _baseFailed)) {
+        (base && _baseFailed) ||
+        (storyGm && _storyGmFailed)) {
       setState(() {
         _instrDirty = instr;
         _baseDirty = baseDirty;
         _workspacePrefixDirty = prefixDirty;
+        _storyGmDirty = storyGmDirty;
         if (instructions) _instrFailed = false;
         if (base) _baseFailed = false;
         if (prefix) _workspacePrefixFailed = false;
+        if (storyGm) _storyGmFailed = false;
       });
     }
     if (_protected != was) {
@@ -327,11 +438,14 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
         ? (_workspacePrefix.text, _workspacePrefixWs)
         : null;
     final expectedPrefix = _workspacePrefixOrigin;
+    final storyGm = _storyGmDirty ? _storyGm.text : null;
+    final expectedStoryGm = _storyGmOrigin;
     setState(() {
       _saveInFlight = true;
       _instrSaving = instructions != null;
       _baseSaving = base != null;
       _workspacePrefixSaving = prefix != null;
+      _storyGmSaving = storyGm != null;
     });
     s.reportDirty(true);
     try {
@@ -399,6 +513,24 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
               _base.text != _baseSaved.$1 || _useGlobal != _baseSaved.$2;
         });
       }
+      if (storyGm != null) {
+        final ok = await _acknowledged(
+          () => s.actions.onSaveStoryGmPrompt(
+            text: storyGm,
+            expectedText: expectedStoryGm,
+          ),
+        );
+        if (!mounted) return;
+        setState(() {
+          _storyGmSaving = false;
+          _storyGmFailed = !ok;
+          if (ok) {
+            _storyGmSaved = storyGm;
+            _storyGmOrigin = storyGm;
+          }
+          _storyGmDirty = _storyGm.text != _storyGmSaved;
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _saveInFlight = false);
@@ -420,6 +552,11 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
       if (a.systemPrompt != null) _loadWorkspacePrefix(a);
       _workspacePrefixDirty = false;
       _workspacePrefixFailed = false;
+      if (a.storyGmPrompt != null && _storyGmDirty) {
+        _loadStoryGm(a.storyGmPrompt!);
+      }
+      _storyGmDirty = false;
+      _storyGmFailed = false;
     });
     SettingsScope.of(context).reportDirty(_protected);
   }
@@ -550,12 +687,55 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
     );
   }
 
+  void _restoreStoryGmBuiltin() {
+    final s = SettingsScope.of(context);
+    final l = context.l10n;
+    s.confirm(
+      title: l.set_agBaseRestoreTitle,
+      body: l.set_agBaseRestoreBody,
+      confirm: l.set_agBaseRestore,
+      danger: true,
+      onConfirm: () async {
+        final latest = SettingsScope.of(context);
+        final gm = latest.data.agent.storyGmPrompt;
+        if (gm == null || _busy(gm)) return;
+        setState(() {
+          _saveInFlight = true;
+          _storyGmSaving = true;
+        });
+        latest.reportDirty(true);
+        final ok = await _acknowledged(
+          () => latest.actions.onSaveStoryGmPrompt(
+            text: null,
+            expectedText: gm.global,
+          ),
+        );
+        if (!mounted) return;
+        setState(() {
+          _storyGmSaving = false;
+          _saveInFlight = false;
+          _storyGmFailed = !ok;
+          if (ok) {
+            _storyGmSaved = gm.builtin;
+            _storyGmOrigin = null;
+            _loading = true;
+            _storyGm.text = gm.builtin;
+            _loading = false;
+            _storyGmDirty = false;
+          }
+        });
+        SettingsScope.of(context).reportDirty(_protected);
+      },
+    );
+  }
+
   @override
   void dispose() {
     _global?.dispose();
     _prefix?.dispose();
     _workspacePrefix.dispose();
     _base.dispose();
+    _storyGm.dispose();
     super.dispose();
   }
 
@@ -1079,6 +1259,8 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
           ),
         ),
         if (ag.systemPrompt != null) ..._basePrompt(context, ag.systemPrompt!),
+        if (ag.storyGmPrompt != null)
+          ..._storyGmPromptSection(context, ag.storyGmPrompt!),
       ],
     );
     final skillSection = SettingsSection(
@@ -1320,7 +1502,7 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
                 children: [
                   UiGlyph(UiGlyphs.infoCircle, size: 15, color: c.muted),
                   Text(
-                    _baseDirty || _workspacePrefixDirty
+                    _baseDirty || _workspacePrefixDirty || _storyGmDirty
                         ? l.set_unsavedAgent
                         : l.set_unsavedInstructions,
                     style: UiText.sans(12.5, color: c.ink),
@@ -1464,6 +1646,106 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
                   child: Text(
                     saving ? l.set_agBaseSaving : l.set_agBaseFailed,
                     key: const Key('agent-base-status'),
+                    style: UiText.sans(
+                      11.5,
+                      color: saving ? c.muted : c.warn,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  /// 文本模式下第三方 Pi 故事主引擎（`story_gm`）的内置提示词：可查看、自定义与一键恢复内置。
+  List<Widget> _storyGmPromptSection(
+    BuildContext context,
+    SettingsSystemPrompt gm,
+  ) {
+    final l = context.l10n;
+    final c = context.ui;
+    final a = SettingsScope.of(context).actions;
+    final busy = _busy(gm);
+    final saving = _storyGmSaving || gm.saving;
+    final summary = l.set_agBaseGlobalState(
+      gm.global == null ? l.set_agBaseBuiltin : l.set_agBaseCustom,
+    );
+    return [
+      SettingsRow(
+        key: const Key('agent-story-gm-base'),
+        title: l.set_agTextStoryEnginePrompt,
+        unsaved: _storyGmDirty,
+        subtitle: summary,
+        control: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            SettingsBtn(
+              key: const Key('agent-story-gm-view-builtin'),
+              label: l.set_agBuiltin,
+              small: true,
+              tone: SettingsBtnTone.ghost,
+              onTap: a.onViewStoryGmBuiltinPrompt,
+            ),
+            SettingsBtn(
+              key: const Key('agent-story-gm-toggle'),
+              label: _storyGmOpen ? l.set_agBaseCollapse : l.set_agBaseEdit,
+              small: true,
+              onTap: () => setState(() => _storyGmOpen = !_storyGmOpen),
+            ),
+          ],
+        ),
+      ),
+      if (_storyGmOpen)
+        SettingsBlock(
+          key: const Key('agent-story-gm-editor'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    l.set_agScopeGlobal,
+                    style: UiText.sans(
+                      13,
+                      weight: FontWeight.w500,
+                      color: c.ink,
+                    ),
+                  ),
+                  const Spacer(),
+                  SettingsBtn(
+                    key: const Key('agent-story-gm-restore'),
+                    label: l.set_agBaseRestore,
+                    small: true,
+                    tone: SettingsBtnTone.ghost,
+                    onTap: gm.global == null || busy
+                        ? null
+                        : _restoreStoryGmBuiltin,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _TextArea(
+                key: const Key('agent-story-gm-text'),
+                controller: _storyGm,
+                minHeight: 160,
+                maxLines: 16,
+                enabled: !busy,
+                onSave: _save,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l.set_agBaseHint,
+                style: UiText.sans(11.5, color: c.muted, height: 1.6),
+              ),
+              if (_storyGmFailed || saving)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    saving ? l.set_agBaseSaving : l.set_agBaseFailed,
+                    key: const Key('agent-story-gm-status'),
                     style: UiText.sans(
                       11.5,
                       color: saving ? c.muted : c.warn,
