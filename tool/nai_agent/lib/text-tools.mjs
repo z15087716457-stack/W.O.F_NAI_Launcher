@@ -37,7 +37,7 @@ const adventureNotesSchema = Type.Object({
   remove_items: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 60 }), { maxItems: 24 })),
 }, { additionalProperties: false });
 
-const lorebookCategorySchema = E(['general', 'character', 'location', 'item', 'faction', 'rule']);
+const lorebookCategorySchema = Type.String({ maxLength: 40 });
 const lorebookTriggerModeSchema = E(['keyword', 'constant', 'manual']);
 const lorebookSelectiveLogicSchema = E(['andAny', 'notAll', 'notAny', 'andAll']);
 
@@ -91,11 +91,12 @@ export const textDomainTools = [
   },
   {
     name: 'lorebook_manage',
-    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, or analyze Story Codex (Lorebook) entries. Supports category, trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
+    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, set_categories, or analyze Story Codex (Lorebook) entries. Category is a free-form story/group custom label (empty string = uncategorized; create genre-specific categories freely, e.g. "PTQ特殊异常"). Supports trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
     parameters: Type.Object({
-      action: E(['list', 'read', 'create', 'batch_create', 'update', 'toggle', 'delete', 'batch_move', 'analyze']),
+      action: E(['list', 'read', 'create', 'batch_create', 'update', 'toggle', 'delete', 'batch_move', 'set_categories', 'analyze']),
       id: Type.Optional(Type.String({ minLength: 1 })),
       ids: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { minItems: 1, maxItems: 64 })),
+      categories: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 40 }), { maxItems: 32 })),
       scope: Type.Optional(E(['active_story', 'all', 'unassigned'])),
       query: Type.Optional(Type.String({ maxLength: 200 })),
       name: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),

@@ -689,6 +689,19 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           delayUntilRecursion: entry.delayUntilRecursion,
           highlightInProse: entry.highlightInProse,
         ),
+        onUpdateLorebookCategories: ({
+          storyId,
+          groupId,
+          required categories,
+          renames = const {},
+          deleted = const {},
+        }) => controller.updateLorebookCategories(
+          storyId: storyId,
+          groupId: groupId,
+          categories: categories,
+          renames: renames,
+          deleted: deleted,
+        ),
         onUpdateStoryLoreSettings: ({
           tokenBudget,
           scanDepth,

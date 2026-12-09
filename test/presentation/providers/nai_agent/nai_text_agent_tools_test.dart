@@ -681,8 +681,41 @@ void main() {
         token,
       );
       final loreMap = (loreCreate['details'] as Map)['entry'] as Map<String, dynamic>;
-      expect(loreMap['category'], 'location');
+      expect(loreMap['category'], '地点');
       expect(loreMap['sticky'], 2);
+
+      // B9-2: custom genre-specific category & set_categories
+      final customLore = await tools.execute(
+        'lorebook_manage',
+        {
+          'action': 'create',
+          'name': 'PTQ-017 潮声异常',
+          'category': 'PTQ特殊异常',
+          'keys': ['潮声'],
+          'content': '收容等级 Euclid。',
+        },
+        token,
+      );
+      expect(
+        ((customLore['details'] as Map)['entry'] as Map)['category'],
+        'PTQ特殊异常',
+      );
+      expect(
+        controller.state.activeStory!.lorebookCategories,
+        contains('PTQ特殊异常'),
+      );
+      await tools.execute(
+        'lorebook_manage',
+        {
+          'action': 'set_categories',
+          'categories': ['PTQ特殊异常', '角色'],
+        },
+        token,
+      );
+      expect(
+        controller.state.activeStory!.lorebookCategories,
+        ['PTQ特殊异常', '角色'],
+      );
 
       // 4. text_context reports active_persona & lorebook_evaluation
       final ctxRes = await tools.execute(

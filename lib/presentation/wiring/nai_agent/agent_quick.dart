@@ -24,6 +24,26 @@ import '../../ui/agent/agent_contract.dart';
       hint: l.ag_taskVariantsHint,
       prompt: l.ag_taskVariantsPrompt,
     ),
+    'text_scenario' => (
+      title: l.textStudio_agentQuickScenarioTitle,
+      hint: l.textStudio_agentQuickScenarioHint,
+      prompt: l.textStudio_agentQuickScenarioPrompt,
+    ),
+    'text_lorebook' => (
+      title: l.textStudio_agentQuickLoreTitle,
+      hint: l.textStudio_agentQuickLoreHint,
+      prompt: l.textStudio_agentQuickLorePrompt,
+    ),
+    'text_notes' => (
+      title: l.textStudio_agentQuickNotesTitle,
+      hint: l.textStudio_agentQuickNotesHint,
+      prompt: l.textStudio_agentQuickNotesPrompt,
+    ),
+    'text_audit' => (
+      title: l.textStudio_agentQuickAuditTitle,
+      hint: l.textStudio_agentQuickAuditHint,
+      prompt: l.textStudio_agentQuickAuditPrompt,
+    ),
     _ => (
       title: l.ag_taskBlocks,
       hint: l.ag_taskBlocksHint,

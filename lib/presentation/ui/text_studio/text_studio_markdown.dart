@@ -68,7 +68,8 @@ class TextStudioMarkdown extends StatelessWidget {
       inlineSyntaxes: [_CjkStrongSyntax()],
       styleSheet: MarkdownStyleSheet(
         p: bodyStyle,
-        pPadding: const EdgeInsets.only(bottom: 8),
+        pPadding: EdgeInsets.zero,
+        blockSpacing: 8,
         h1: UiText.sans(
           fontSize + 4,
           weight: FontWeight.w700,

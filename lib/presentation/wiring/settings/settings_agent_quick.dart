@@ -12,14 +12,21 @@ import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/settings/settings_kit.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../nai_agent/agent_quick.dart';
+import 'settings_agent.dart';
 import 'settings_dialogs.dart';
 
-/// 设置页「快捷信息」一节的数据（文字按界面语言取好）。
+/// 设置页「快捷信息」一节的数据（按当前 Agent 作用域「生图 / 文字」分治，文字按界面语言取好）。
 (List<SettingsQuickMessage>, bool) settingsQuickData(
   WidgetRef ref,
-  BuildContext context,
-) {
-  final messages = ref.watch(naiAgentQuickMessagesProvider).items;
+  BuildContext context, {
+  bool isText = false,
+}) {
+  final messages = ref
+      .watch(
+        isText ? textAgentQuickMessagesProvider : naiAgentQuickMessagesProvider,
+      )
+      .items;
+  final defaults = isText ? textAgentQuickDefaults : naiAgentQuickDefaults;
   final l = context.l10n;
   return (
     [
@@ -34,10 +41,7 @@ import 'settings_dialogs.dart';
             send: m.send,
           ),
     ],
-    const ListEquality<NaiAgentQuickMessage>().equals(
-      messages,
-      naiAgentQuickDefaults,
-    ),
+    const ListEquality<NaiAgentQuickMessage>().equals(messages, defaults),
   );
 }
 
@@ -46,7 +50,12 @@ class SettingsQuickActions {
   final BuildContext context;
   final WidgetRef ref;
 
-  NaiAgentQuickMessages get _store => ref.read(naiAgentQuickMessagesProvider);
+  NaiAgentQuickMessages get _store {
+    final isText = ref.read(settingsAgentScopeProvider) == SettingsAgentScope.text;
+    return ref.read(
+      isText ? textAgentQuickMessagesProvider : naiAgentQuickMessagesProvider,
+    );
+  }
 
   Future<void> edit(String? id) async {
     final l = context.l10n;

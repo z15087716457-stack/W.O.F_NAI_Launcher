@@ -565,7 +565,7 @@ class TextStoryGmTools {
     'keys': e.keys,
     'content': e.content,
     'enabled': e.enabled,
-    'category': e.category.name,
+    'category': e.category,
     'trigger_mode': e.triggerMode.name,
     if (e.secondaryKeys.isNotEmpty) 'secondary_keys': e.secondaryKeys,
     if (e.secondaryKeys.isNotEmpty) 'selective_logic': e.selectiveLogic.name,
@@ -593,7 +593,7 @@ class TextStoryGmTools {
     Map<String, dynamic> params,
   ) => base.copyWith(
     category: params.containsKey('category')
-        ? LorebookCategory.fromName(params['category'] as String?)
+        ? LorebookCategories.normalize(params['category'] as String?)
         : null,
     triggerMode: params.containsKey('trigger_mode')
         ? LorebookTriggerMode.fromName(params['trigger_mode'] as String?)
@@ -646,6 +646,7 @@ class TextStoryGmTools {
         return naiAgentTextResult({
           'ok': true,
           'story_id': story.id,
+          'categories': story.lorebookCategories,
           'count': filtered.length,
           'entries': filtered.map(_serializeLorebook).toList(),
         });

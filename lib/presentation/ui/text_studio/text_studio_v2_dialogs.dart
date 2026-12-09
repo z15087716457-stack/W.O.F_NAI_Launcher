@@ -7,14 +7,10 @@ import '../kit/ui_controls.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_widgets.dart';
 
-String lorebookCategoryLabel(LorebookCategory cat) => switch (cat) {
-  LorebookCategory.general => '通用',
-  LorebookCategory.character => '角色',
-  LorebookCategory.location => '地点',
-  LorebookCategory.item => '道具',
-  LorebookCategory.faction => '势力',
-  LorebookCategory.rule => '规则',
-};
+String lorebookCategoryLabel(String cat) {
+  final norm = LorebookCategories.normalize(cat);
+  return norm.isEmpty ? '未分类' : norm;
+}
 
 String lorebookTriggerModeLabel(LorebookTriggerMode mode) => switch (mode) {
   LorebookTriggerMode.keyword => '关键词',
@@ -78,19 +74,23 @@ Color lorebookStatusDotColor(
   return c.strong;
 }
 
-/// 独立 StatefulWidget：进阶世界书词条编辑器（默认简洁，可折叠展开次级词/正则/递归/时效/高亮覆盖）。
+/// 独立 StatefulWidget：世界书词条编辑器（支持自由自定义分类；官方 NAI 故事自动收敛为原生字段）。
 class TextStudioLorebookEditorDialog extends StatefulWidget {
   const TextStudioLorebookEditorDialog({
     super.key,
     this.initialEntry,
     this.defaultStoryId,
     this.defaultGroupId,
+    this.availableCategories = LorebookCategories.defaultCategories,
+    this.isOfficialNai = false,
     this.onConvertToPersona,
   });
 
   final TextLorebookEntry? initialEntry;
   final String? defaultStoryId;
   final String? defaultGroupId;
+  final List<String> availableCategories;
+  final bool isOfficialNai;
   final VoidCallback? onConvertToPersona;
 
   @override
@@ -108,8 +108,11 @@ class _TextStudioLorebookEditorDialogState
   late final TextEditingController _stickyCtrl;
   late final TextEditingController _cooldownCtrl;
   late final TextEditingController _delayCtrl;
+  late final TextEditingController _newCategoryCtrl;
 
-  late LorebookCategory _category;
+  late String _category;
+  late List<String> _categories;
+  bool _addingCategory = false;
   late LorebookTriggerMode _triggerMode;
   late LorebookSelectiveLogic _selectiveLogic;
   late bool _enabled;
@@ -136,9 +139,20 @@ class _TextStudioLorebookEditorDialogState
     _stickyCtrl = TextEditingController(text: '${e?.sticky ?? 0}');
     _cooldownCtrl = TextEditingController(text: '${e?.cooldown ?? 0}');
     _delayCtrl = TextEditingController(text: '${e?.delay ?? 0}');
+    _newCategoryCtrl = TextEditingController();
 
-    _category = e?.category ?? LorebookCategory.general;
-    _triggerMode = e?.triggerMode ?? LorebookTriggerMode.keyword;
+    _category = LorebookCategories.normalize(e?.category);
+    _categories = [
+      ...LorebookCategories.normalizeList(widget.availableCategories),
+      if (_category.isNotEmpty &&
+          !widget.availableCategories.contains(_category))
+        _category,
+    ];
+    final initialMode = e?.triggerMode ?? LorebookTriggerMode.keyword;
+    _triggerMode =
+        widget.isOfficialNai && initialMode == LorebookTriggerMode.manual
+        ? LorebookTriggerMode.keyword
+        : initialMode;
     _selectiveLogic = e?.selectiveLogic ?? LorebookSelectiveLogic.andAny;
     _enabled = e?.enabled ?? true;
     _caseSensitive = e?.caseSensitive ?? false;
@@ -161,7 +175,27 @@ class _TextStudioLorebookEditorDialogState
     _stickyCtrl.dispose();
     _cooldownCtrl.dispose();
     _delayCtrl.dispose();
+    _newCategoryCtrl.dispose();
     super.dispose();
+  }
+
+  void _commitNewCategory() {
+    final norm = LorebookCategories.normalize(_newCategoryCtrl.text);
+    if (norm.isEmpty) {
+      setState(() {
+        _addingCategory = false;
+        _newCategoryCtrl.clear();
+      });
+      return;
+    }
+    setState(() {
+      if (!_categories.contains(norm)) {
+        _categories = [..._categories, norm];
+      }
+      _category = norm;
+      _addingCategory = false;
+      _newCategoryCtrl.clear();
+    });
   }
 
   List<String> _splitKeys(String raw) => raw
@@ -279,11 +313,16 @@ class _TextStudioLorebookEditorDialogState
                             label: '触发模式',
                             child: _InlineSegment<LorebookTriggerMode>(
                               value: _triggerMode,
-                              items: const [
-                                (LorebookTriggerMode.keyword, '关键词'),
-                                (LorebookTriggerMode.constant, '常驻'),
-                                (LorebookTriggerMode.manual, '手动'),
-                              ],
+                              items: widget.isOfficialNai
+                                  ? const [
+                                      (LorebookTriggerMode.keyword, '关键词'),
+                                      (LorebookTriggerMode.constant, '常驻'),
+                                    ]
+                                  : const [
+                                      (LorebookTriggerMode.keyword, '关键词'),
+                                      (LorebookTriggerMode.constant, '常驻'),
+                                      (LorebookTriggerMode.manual, '手动'),
+                                    ],
                               onChanged: (v) =>
                                   setState(() => _triggerMode = v),
                             ),
@@ -292,27 +331,71 @@ class _TextStudioLorebookEditorDialogState
                       ],
                     ),
 
-                    // 分类标签
+                    // 自由自定义分类标签
                     _DialogFieldBlock(
                       label: '设定分类',
-                      child: Wrap(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 6,
-                        runSpacing: 6,
                         children: [
-                          for (final cat in LorebookCategory.values)
-                            _SelectablePill(
-                              label: lorebookCategoryLabel(cat),
-                              selected: _category == cat,
-                              onTap: () => setState(() => _category = cat),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _SelectablePill(
+                                label: '未分类',
+                                selected: _category.isEmpty,
+                                onTap: () => setState(
+                                  () => _category =
+                                      LorebookCategories.uncategorized,
+                                ),
+                              ),
+                              for (final cat in _categories)
+                                _SelectablePill(
+                                  label: cat,
+                                  selected: _category == cat,
+                                  onTap: () => setState(() => _category = cat),
+                                ),
+                              _SelectablePill(
+                                label: '+ 新分类',
+                                selected: _addingCategory,
+                                onTap: () => setState(
+                                  () => _addingCategory = !_addingCategory,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_addingCategory)
+                            Row(
+                              spacing: 6,
+                              children: [
+                                Expanded(
+                                  child: TextStudioInputField(
+                                    key: const Key(
+                                      'lore-editor-new-category-input',
+                                    ),
+                                    controller: _newCategoryCtrl,
+                                    hint: '例如：PTQ特殊异常 / 宗门功法',
+                                    autofocus: true,
+                                    onSubmitted: (_) => _commitNewCategory(),
+                                  ),
+                                ),
+                                UiChipButton(
+                                  height: 30,
+                                  primary: true,
+                                  onPressed: _commitNewCategory,
+                                  children: const [Text('添加')],
+                                ),
+                              ],
                             ),
                         ],
                       ),
                     ),
 
-                    // 主触发关键词
+                    // 主触发关键词（修复重复「（逗号分隔）」后缀）
                     if (_triggerMode == LorebookTriggerMode.keyword)
                       _DialogFieldBlock(
-                        label: '${l.textStudio_loreKeys}（逗号分隔）',
+                        label: l.textStudio_loreKeys,
                         child: TextStudioInputField(
                           controller: _keysCtrl,
                           hint: _useRegex
@@ -323,7 +406,9 @@ class _TextStudioLorebookEditorDialogState
 
                     // 设定正文
                     _DialogFieldBlock(
-                      label: '${l.textStudio_loreContent}（支持 {{user}} / {{char}}）',
+                      label: widget.isOfficialNai
+                          ? l.textStudio_loreContent
+                          : '${l.textStudio_loreContent}（支持 {{user}} / {{char}}）',
                       child: TextStudioInputField(
                         controller: _contentCtrl,
                         minLines: 4,
@@ -332,7 +417,7 @@ class _TextStudioLorebookEditorDialogState
                       ),
                     ),
 
-                    // 高级触发选项（折叠抽屉）
+                    // 高级触发选项（折叠抽屉；官方 NAI 仅展示原生 Lorebook 字段）
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -359,7 +444,9 @@ class _TextStudioLorebookEditorDialogState
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    '高级触发选项（次级词 · 正则 · 递归 · 黏性/冷却/延迟）',
+                                    widget.isOfficialNai
+                                        ? '高级选项（正则 · 优先级 · 级联激活 · 正文高亮）'
+                                        : '高级触发选项（次级词 · 正则 · 递归 · 黏性/冷却/延迟）',
                                     style: UiText.sans(
                                       11.5,
                                       weight: FontWeight.w600,
@@ -377,33 +464,37 @@ class _TextStudioLorebookEditorDialogState
                           ),
                           if (_advancedExpanded) ...[
                             const SizedBox(height: 10),
-                            _DialogFieldBlock(
-                              label: '次级关键词（可选，与主词组合过滤）',
-                              child: TextStudioInputField(
-                                controller: _secondaryKeysCtrl,
-                                hint: '留空则仅按主关键词触发',
+                            if (!widget.isOfficialNai) ...[
+                              _DialogFieldBlock(
+                                label: '次级关键词（可选，与主词组合过滤）',
+                                child: TextStudioInputField(
+                                  controller: _secondaryKeysCtrl,
+                                  hint: '留空则仅按主关键词触发',
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            _DialogFieldBlock(
-                              label: '次级词逻辑',
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  for (final logic
-                                      in LorebookSelectiveLogic.values)
-                                    _SelectablePill(
-                                      label: lorebookSelectiveLogicLabel(logic),
-                                      selected: _selectiveLogic == logic,
-                                      onTap: () => setState(
-                                        () => _selectiveLogic = logic,
+                              const SizedBox(height: 8),
+                              _DialogFieldBlock(
+                                label: '次级词逻辑',
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final logic
+                                        in LorebookSelectiveLogic.values)
+                                      _SelectablePill(
+                                        label: lorebookSelectiveLogicLabel(
+                                          logic,
+                                        ),
+                                        selected: _selectiveLogic == logic,
+                                        onTap: () => setState(
+                                          () => _selectiveLogic = logic,
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
+                              const SizedBox(height: 8),
+                            ],
                             Wrap(
                               spacing: 6,
                               runSpacing: 6,
@@ -443,33 +534,35 @@ class _TextStudioLorebookEditorDialogState
                                     ),
                                   ),
                                 ),
-                                Expanded(
-                                  child: _DialogFieldBlock(
-                                    label: '黏性 (轮)',
-                                    child: TextStudioInputField(
-                                      controller: _stickyCtrl,
-                                      mono: true,
+                                if (!widget.isOfficialNai) ...[
+                                  Expanded(
+                                    child: _DialogFieldBlock(
+                                      label: '黏性 (轮)',
+                                      child: TextStudioInputField(
+                                        controller: _stickyCtrl,
+                                        mono: true,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: _DialogFieldBlock(
-                                    label: '冷却 (轮)',
-                                    child: TextStudioInputField(
-                                      controller: _cooldownCtrl,
-                                      mono: true,
+                                  Expanded(
+                                    child: _DialogFieldBlock(
+                                      label: '冷却 (轮)',
+                                      child: TextStudioInputField(
+                                        controller: _cooldownCtrl,
+                                        mono: true,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: _DialogFieldBlock(
-                                    label: '开局延迟 (段)',
-                                    child: TextStudioInputField(
-                                      controller: _delayCtrl,
-                                      mono: true,
+                                  Expanded(
+                                    child: _DialogFieldBlock(
+                                      label: '开局延迟 (段)',
+                                      child: TextStudioInputField(
+                                        controller: _delayCtrl,
+                                        mono: true,
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 10),
@@ -530,7 +623,9 @@ class _TextStudioLorebookEditorDialogState
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
               child: Row(
                 children: [
-                  if (isEdit && widget.onConvertToPersona != null)
+                  if (isEdit &&
+                      !widget.isOfficialNai &&
+                      widget.onConvertToPersona != null)
                     UiChipButton(
                       onPressed: () {
                         Navigator.pop(context);
@@ -1671,6 +1766,413 @@ class _InlineSegment<T> extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+typedef LoreCategoriesEditResult = ({
+  List<String> categories,
+  Map<String, String> renames,
+  Set<String> deleted,
+});
+
+/// 独立 StatefulWidget：管理故事或共享世界观组的自由自定义世界书分类（增删改名与排序）。
+class TextStudioLoreCategoriesDialog extends StatefulWidget {
+  const TextStudioLoreCategoriesDialog({
+    super.key,
+    required this.scopeTitle,
+    required this.initialCategories,
+    this.entryCounts = const {},
+  });
+
+  final String scopeTitle;
+  final List<String> initialCategories;
+  final Map<String, int> entryCounts;
+
+  @override
+  State<TextStudioLoreCategoriesDialog> createState() =>
+      _TextStudioLoreCategoriesDialogState();
+}
+
+class _TextStudioLoreCategoriesDialogState
+    extends State<TextStudioLoreCategoriesDialog> {
+  late List<String> _items;
+  // 记录每个当前分类名对应的原始名称（用于准确追踪链式重命名与删除）。
+  late Map<String, String> _originByCurrent;
+  final Set<String> _deletedOrigins = {};
+  late final TextEditingController _addCtrl;
+  late final TextEditingController _renameCtrl;
+  int? _editingIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = List<String>.from(
+      LorebookCategories.normalizeList(widget.initialCategories),
+    );
+    _originByCurrent = {for (final c in _items) c: c};
+    _addCtrl = TextEditingController();
+    _renameCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _addCtrl.dispose();
+    _renameCtrl.dispose();
+    super.dispose();
+  }
+
+  void _addCategory() {
+    final norm = LorebookCategories.normalize(_addCtrl.text);
+    if (norm.isEmpty) return;
+    if (_items.contains(norm)) {
+      _addCtrl.clear();
+      return;
+    }
+    setState(() {
+      _items.add(norm);
+      _deletedOrigins.remove(norm);
+      _addCtrl.clear();
+    });
+  }
+
+  void _startRename(int index) {
+    setState(() {
+      _editingIndex = index;
+      _renameCtrl.text = _items[index];
+    });
+  }
+
+  void _commitRename(int index) {
+    final oldName = _items[index];
+    final nextName = LorebookCategories.normalize(_renameCtrl.text);
+    setState(() {
+      _editingIndex = null;
+      if (nextName.isEmpty || nextName == oldName) return;
+      if (_items.contains(nextName)) return;
+      final origin = _originByCurrent.remove(oldName);
+      _items[index] = nextName;
+      if (origin != null) {
+        _originByCurrent[nextName] = origin;
+      }
+      _deletedOrigins.remove(nextName);
+    });
+  }
+
+  void _deleteAt(int index) {
+    final name = _items[index];
+    setState(() {
+      if (_editingIndex == index) {
+        _editingIndex = null;
+      } else if (_editingIndex != null && _editingIndex! > index) {
+        _editingIndex = _editingIndex! - 1;
+      }
+      _items.removeAt(index);
+      final origin = _originByCurrent.remove(name);
+      if (origin != null) {
+        _deletedOrigins.add(origin);
+      }
+    });
+  }
+
+  void _move(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _items.length) return;
+    setState(() {
+      final item = _items.removeAt(index);
+      _items.insert(target, item);
+      if (_editingIndex == index) {
+        _editingIndex = target;
+      } else if (_editingIndex == target) {
+        _editingIndex = index;
+      }
+    });
+  }
+
+  void _restoreDefaults() {
+    setState(() {
+      for (final d in LorebookCategories.defaultCategories) {
+        if (!_items.contains(d)) {
+          _items.add(d);
+          _deletedOrigins.remove(d);
+        }
+      }
+    });
+  }
+
+  void _save() {
+    if (_editingIndex != null) {
+      _commitRename(_editingIndex!);
+    }
+    final renames = <String, String>{};
+    for (final entry in _originByCurrent.entries) {
+      final currentName = entry.key;
+      final originName = entry.value;
+      if (currentName != originName) {
+        renames[originName] = currentName;
+      }
+    }
+    Navigator.pop<LoreCategoriesEditResult>(context, (
+      categories: List<String>.unmodifiable(_items),
+      renames: renames,
+      deleted: Set<String>.unmodifiable(_deletedOrigins),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    return Dialog(
+      key: const Key('text-studio-lore-categories-dialog'),
+      backgroundColor: c.raised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 560),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          '管理世界书分类',
+                          style: UiText.sans(
+                            14.5,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        Text(
+                          widget.scopeTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(11, color: c.faint),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, size: 16, color: c.muted),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: c.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              child: Row(
+                spacing: 6,
+                children: [
+                  Expanded(
+                    child: TextStudioInputField(
+                      key: const Key('lore-categories-add-input'),
+                      controller: _addCtrl,
+                      hint: '新建分类，如：PTQ特殊异常 / 收容协议',
+                      onSubmitted: (_) => _addCategory(),
+                    ),
+                  ),
+                  UiChipButton(
+                    height: 30,
+                    primary: true,
+                    onPressed: _addCategory,
+                    children: const [Icon(Icons.add, size: 13), Text('添加')],
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: _items.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 26,
+                      ),
+                      child: Text(
+                        '当前未设置任何分类，所有词条将归入「未分类」。',
+                        textAlign: TextAlign.center,
+                        style: UiText.sans(12, color: c.faint),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+                      itemCount: _items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 6),
+                      itemBuilder: (context, idx) {
+                        final name = _items[idx];
+                        final origin = _originByCurrent[name] ?? name;
+                        final count = widget.entryCounts[origin] ?? 0;
+                        final isEditing = _editingIndex == idx;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: isEditing ? c.strong : c.border,
+                            ),
+                          ),
+                          child: Row(
+                            spacing: 6,
+                            children: [
+                              if (isEditing)
+                                Expanded(
+                                  child: TextStudioInputField(
+                                    controller: _renameCtrl,
+                                    autofocus: true,
+                                    onSubmitted: (_) => _commitRename(idx),
+                                  ),
+                                )
+                              else
+                                Expanded(
+                                  child: Row(
+                                    spacing: 6,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: UiText.sans(
+                                            12.5,
+                                            weight: FontWeight.w500,
+                                            color: c.ink,
+                                          ),
+                                        ),
+                                      ),
+                                      if (count > 0)
+                                        Text(
+                                          '$count 条',
+                                          style: UiText.mono(
+                                            10.5,
+                                            color: c.faint,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              if (isEditing)
+                                InkWell(
+                                  onTap: () => _commitRename(idx),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.check_rounded,
+                                      size: 15,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                )
+                              else ...[
+                                InkWell(
+                                  onTap: idx > 0 ? () => _move(idx, -1) : null,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.keyboard_arrow_up_rounded,
+                                      size: 15,
+                                      color: idx > 0 ? c.muted : c.faint,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: idx < _items.length - 1
+                                      ? () => _move(idx, 1)
+                                      : null,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 15,
+                                      color: idx < _items.length - 1
+                                          ? c.muted
+                                          : c.faint,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _startRename(idx),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.edit_outlined,
+                                      size: 13.5,
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _deleteAt(idx),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.delete_outline,
+                                      size: 14,
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
+              child: Text(
+                '删除分类不会删除词条，原词条将自动归入「未分类」。',
+                style: UiText.sans(10.5, color: c.faint),
+              ),
+            ),
+            Divider(height: 1, color: c.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+              child: Row(
+                children: [
+                  UiChipButton(
+                    onPressed: _restoreDefaults,
+                    children: const [Text('补回默认分类')],
+                  ),
+                  const Spacer(),
+                  UiChipButton(
+                    onPressed: () => Navigator.pop(context),
+                    children: [Text(l.common_cancel)],
+                  ),
+                  const SizedBox(width: 8),
+                  UiChipButton(
+                    primary: true,
+                    onPressed: _save,
+                    children: [Text(l.common_confirm)],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

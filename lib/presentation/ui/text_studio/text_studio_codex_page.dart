@@ -37,7 +37,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   _CodexBucketKind _bucketKind = _CodexBucketKind.story;
   String? _selectedId;
   bool _dossierExpanded = true;
-  LorebookCategory? _categoryFilter;
+  String? _categoryFilter;
   LorebookTriggerMode? _triggerFilter;
   final _searchCtrl = TextEditingController();
   final _memoryCtrl = TextEditingController();
@@ -143,7 +143,78 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     }
   }
 
+  List<String> _effectiveCategoriesForCurrentBucket(
+    List<TextLorebookEntry> bucketEntries,
+  ) {
+    final defined = switch (_bucketKind) {
+      _CodexBucketKind.story =>
+        widget.data.stories
+            .where((s) => s.id == _selectedId)
+            .firstOrNull
+            ?.lorebookCategories ??
+            LorebookCategories.defaultCategories,
+      _CodexBucketKind.sharedGroup =>
+        widget.data.lorebookGroups
+            .where((g) => g.id == _selectedId)
+            .firstOrNull
+            ?.lorebookCategories ??
+            LorebookCategories.defaultCategories,
+      _ => LorebookCategories.defaultCategories,
+    };
+    return LorebookCategories.effectiveCategories(
+      defined: defined,
+      entries: bucketEntries,
+    );
+  }
+
+  Future<void> _openManageCategoriesDialog({
+    required String scopeTitle,
+    required List<String> categories,
+    required List<TextLorebookEntry> bucketEntries,
+    String? storyId,
+    String? groupId,
+  }) async {
+    final counts = <String, int>{};
+    for (final e in bucketEntries) {
+      if (e.category.isNotEmpty) {
+        counts[e.category] = (counts[e.category] ?? 0) + 1;
+      }
+    }
+    final result = await showDialog<LoreCategoriesEditResult>(
+      context: context,
+      builder: (_) => TextStudioLoreCategoriesDialog(
+        scopeTitle: scopeTitle,
+        initialCategories: categories,
+        entryCounts: counts,
+      ),
+    );
+    if (result == null) return;
+    widget.actions.onUpdateLorebookCategories?.call(
+      storyId: storyId,
+      groupId: groupId,
+      categories: result.categories,
+      renames: result.renames,
+      deleted: result.deleted,
+    );
+    if (_categoryFilter != null && _categoryFilter!.isNotEmpty) {
+      if (result.renames.containsKey(_categoryFilter)) {
+        setState(() => _categoryFilter = result.renames[_categoryFilter]);
+      } else if (result.deleted.contains(_categoryFilter) ||
+          !result.categories.contains(_categoryFilter)) {
+        setState(() => _categoryFilter = null);
+      }
+    }
+  }
+
   Future<void> _openEntryEditor({TextLorebookEntry? existing}) async {
+    final selectedStory = _bucketKind == _CodexBucketKind.story
+        ? widget.data.stories.where((s) => s.id == _selectedId).firstOrNull
+        : null;
+    final bucketEntries = _entriesForBucket(_bucketKind, _selectedId);
+    final availableCategories = _effectiveCategoriesForCurrentBucket(
+      bucketEntries,
+    );
+    final isOfficialNai = selectedStory?.isOfficialEngine == true;
     final result = await showDialog<TextLorebookEntry>(
       context: context,
       builder: (_) => TextStudioLorebookEditorDialog(
@@ -154,7 +225,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         defaultGroupId: _bucketKind == _CodexBucketKind.sharedGroup
             ? _selectedId
             : null,
-        onConvertToPersona: existing != null &&
+        availableCategories: availableCategories,
+        isOfficialNai: isOfficialNai,
+        onConvertToPersona:
+            !isOfficialNai &&
+                existing != null &&
                 widget.actions.onConvertLoreToPersona != null
             ? () => widget.actions.onConvertLoreToPersona!(existing.id)
             : null,
@@ -376,9 +451,20 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
               .firstOrNull
         : null;
     final bucketEntries = _entriesForBucket(_bucketKind, _selectedId);
+    final effectiveCategories = _effectiveCategoriesForCurrentBucket(
+      bucketEntries,
+    );
+    final hasUncategorized = bucketEntries.any((e) => e.category.isEmpty);
+    final isOfficialSelectedStory = selectedStory?.isOfficialEngine == true;
+    final activeCategoryFilter =
+        _categoryFilter == null ||
+            _categoryFilter!.isEmpty ||
+            effectiveCategories.contains(_categoryFilter)
+        ? _categoryFilter
+        : null;
     final q = _searchCtrl.text.trim().toLowerCase();
     final filtered = bucketEntries.where((e) {
-      if (_categoryFilter != null && e.category != _categoryFilter) {
+      if (activeCategoryFilter != null && e.category != activeCategoryFilter) {
         return false;
       }
       if (_triggerFilter != null && e.triggerMode != _triggerFilter) {
@@ -1012,21 +1098,65 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                     children: [
                                       _CodexFilterChip(
                                         label: '全部分类',
-                                        selected: _categoryFilter == null,
+                                        selected: activeCategoryFilter == null,
                                         onTap: () => setState(
                                           () => _categoryFilter = null,
                                         ),
                                       ),
-                                      for (final cat in LorebookCategory.values)
+                                      for (final cat in effectiveCategories)
                                         _CodexFilterChip(
-                                          label: lorebookCategoryLabel(cat),
-                                          selected: _categoryFilter == cat,
+                                          label: cat,
+                                          selected: activeCategoryFilter == cat,
                                           onTap: () => setState(
                                             () => _categoryFilter =
-                                                _categoryFilter == cat
+                                                activeCategoryFilter == cat
                                                 ? null
                                                 : cat,
                                           ),
+                                        ),
+                                      if (hasUncategorized ||
+                                          activeCategoryFilter == '')
+                                        _CodexFilterChip(
+                                          label: '未分类',
+                                          selected: activeCategoryFilter == '',
+                                          onTap: () => setState(
+                                            () => _categoryFilter =
+                                                activeCategoryFilter == ''
+                                                ? null
+                                                : '',
+                                          ),
+                                        ),
+                                      if ((_bucketKind ==
+                                                  _CodexBucketKind.story ||
+                                              _bucketKind ==
+                                                  _CodexBucketKind
+                                                      .sharedGroup) &&
+                                          widget.actions
+                                                  .onUpdateLorebookCategories !=
+                                              null)
+                                        _CodexFilterChip(
+                                          key: const Key(
+                                            'codex-manage-categories-btn',
+                                          ),
+                                          label: '+ 管理分类',
+                                          selected: false,
+                                          onTap: () =>
+                                              _openManageCategoriesDialog(
+                                                scopeTitle: activeTitle,
+                                                categories: effectiveCategories,
+                                                bucketEntries: bucketEntries,
+                                                storyId:
+                                                    _bucketKind ==
+                                                        _CodexBucketKind.story
+                                                    ? _selectedId
+                                                    : null,
+                                                groupId:
+                                                    _bucketKind ==
+                                                        _CodexBucketKind
+                                                            .sharedGroup
+                                                    ? _selectedId
+                                                    : null,
+                                              ),
                                         ),
                                       Container(
                                         width: 1,
@@ -1037,7 +1167,12 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         color: c.border,
                                       ),
                                       for (final mode
-                                          in LorebookTriggerMode.values)
+                                          in isOfficialSelectedStory
+                                              ? const [
+                                                  LorebookTriggerMode.keyword,
+                                                  LorebookTriggerMode.constant,
+                                                ]
+                                              : LorebookTriggerMode.values)
                                         _CodexFilterChip(
                                           label: lorebookTriggerModeLabel(mode),
                                           selected: _triggerFilter == mode,
@@ -1087,44 +1222,51 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                   CrossAxisAlignment.stretch,
                                               spacing: 12,
                                               children: [
-                                                Expanded(
-                                                  child: _buildEntryCard(
-                                                    context,
-                                                    filtered[i],
-                                                    triggeredIds.contains(
-                                                          filtered[i].id,
-                                                        ) &&
-                                                        filtered[i].enabled,
-                                                    hitItem: activeEval
-                                                        ?.activeFor(
-                                                          filtered[i].id,
-                                                        ),
-                                                    skippedItem: activeEval
-                                                        ?.skippedFor(
-                                                          filtered[i].id,
-                                                        ),
-                                                  ),
-                                                ),
-                                                if (i + 1 < filtered.length)
                                                   Expanded(
                                                     child: _buildEntryCard(
                                                       context,
-                                                      filtered[i + 1],
+                                                      filtered[i],
                                                       triggeredIds.contains(
-                                                            filtered[i + 1].id,
+                                                            filtered[i].id,
                                                           ) &&
-                                                          filtered[i + 1]
-                                                              .enabled,
+                                                          filtered[i].enabled,
                                                       hitItem: activeEval
                                                           ?.activeFor(
-                                                            filtered[i + 1].id,
+                                                            filtered[i].id,
                                                           ),
                                                       skippedItem: activeEval
                                                           ?.skippedFor(
-                                                            filtered[i + 1].id,
+                                                            filtered[i].id,
                                                           ),
+                                                      isOfficialNai:
+                                                          isOfficialSelectedStory,
                                                     ),
-                                                  )
+                                                  ),
+                                                  if (i + 1 < filtered.length)
+                                                    Expanded(
+                                                      child: _buildEntryCard(
+                                                        context,
+                                                        filtered[i + 1],
+                                                        triggeredIds.contains(
+                                                              filtered[i + 1]
+                                                                  .id,
+                                                            ) &&
+                                                            filtered[i + 1]
+                                                                .enabled,
+                                                        hitItem: activeEval
+                                                            ?.activeFor(
+                                                              filtered[i + 1]
+                                                                  .id,
+                                                            ),
+                                                        skippedItem: activeEval
+                                                            ?.skippedFor(
+                                                              filtered[i + 1]
+                                                                  .id,
+                                                            ),
+                                                        isOfficialNai:
+                                                            isOfficialSelectedStory,
+                                                      ),
+                                                    )
                                                 else
                                                   const Expanded(
                                                     child: SizedBox.shrink(),
@@ -1148,6 +1290,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                             skippedItem: activeEval?.skippedFor(
                                               e.id,
                                             ),
+                                            isOfficialNai:
+                                                isOfficialSelectedStory,
                                           ),
                                       ],
                                     ),
@@ -1624,6 +1768,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     bool triggered, {
     LorebookTriggeredItem? hitItem,
     LorebookSkippedItem? skippedItem,
+    bool isOfficialNai = false,
   }) {
     final c = context.ui;
     final l = context.l10n;
@@ -1692,7 +1837,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ),
                       ),
                     ),
-                    if (entry.category != LorebookCategory.general)
+                    if (entry.category.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
@@ -1740,9 +1885,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                 ),
               ),
               const SizedBox(width: 4),
-              if (widget.actions.onConvertLoreToPersona != null &&
-                  (entry.category == LorebookCategory.character ||
-                      entry.category == LorebookCategory.general))
+              if (!isOfficialNai &&
+                  widget.actions.onConvertLoreToPersona != null)
                 Tooltip(
                   message: '一键转为玩家人设',
                   child: InkWell(
@@ -1863,6 +2007,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
 
 class _CodexFilterChip extends StatelessWidget {
   const _CodexFilterChip({
+    super.key,
     required this.label,
     required this.selected,
     this.accent = false,

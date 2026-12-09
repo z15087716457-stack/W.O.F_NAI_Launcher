@@ -659,7 +659,8 @@ void main() {
     });
 
     test('B3 third-party de-NAI: 3-mode composer, verbatim player input, bilateral OOC, edit flush, and independent context/suggestions', () async {
-      // 1. Composer modes: third-party adventure has 3 modes (no Story), official has 4
+      // 1. Composer modes: third-party adventure has 3 modes (no Story);
+      // B9-4 official NAI adventure aligns strictly with official Do/Say/Story (no OOC/Steer).
       expect(
         TextComposerMode.forStoryMode(
           TextStoryMode.adventure,
@@ -680,12 +681,15 @@ void main() {
           TextComposerMode.doAction,
           TextComposerMode.sayAction,
           TextComposerMode.story,
-          TextComposerMode.ooc,
         ],
       );
       expect(
         TextComposerMode.forStoryMode(TextStoryMode.story, isThirdParty: true),
         [TextComposerMode.story, TextComposerMode.ooc],
+      );
+      expect(
+        TextComposerMode.forStoryMode(TextStoryMode.story, isThirdParty: false),
+        [TextComposerMode.story],
       );
 
       // 2. Verbatim player input (no "你我..." mutation on third-party!)

@@ -18,11 +18,11 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 
 | 能力 | NovelAI 官方引擎 (`officialNai`) | 第三方 Pi 故事引擎 (`thirdParty`) |
 |---|---|---|
-| 核心设定字段 | ATTG（`genre`/`tags`）、`memory`、`authors_note`、`adventure_notes` | `memory`（背景设定）、`authors_note`（导演提示）、玩家人设（`persona_manage`）、`system_prompt` / `system_prompt_prefix` / `prompt_modules` / `keep_thinking_history` / `auto_compaction_enabled` / `reasoning_effort` |
-| 状态与视觉呈现 | 右侧冒险便签（地点/状态/背包/目标）+ CRPG 双层快捷选项 | 右侧 **动态面板 2.0**（`text`/`tags`/`kv`/`list`/`meters`/`svg`/`scene`），优先由 **`board_agent(message)`** 委派本故事专属组件工匠维护 |
+| 核心设定字段 | 严格对齐官网：ATTG（`genre`/`tags`）、`memory`、`authors_note`（不含人设/宏/冒险便签/正则/组件工匠） | `memory`（背景设定）、`authors_note`（导演提示）、玩家人设（`persona_manage` + `{{user}}`/`{{char}}`）、`system_prompt` / `system_prompt_prefix` / `prompt_modules` / `keep_thinking_history` / `auto_compaction_enabled`（默认开） / `reasoning_effort` |
+| 状态与视觉呈现 | 纯净官网体验（无动态面板、无组件工匠、无 AI 快捷行动建议） | 右侧 **动态面板 2.0**（`text`/`tags`/`kv`/`list`/`meters`/`svg`/`scene`），优先由 **`board_agent(message)`** 委派本故事专属组件工匠维护；配行动建议胶囊 |
 | 引擎预设 (`preset_manage`) | 官方采样预设（`default` / `strict_gm` / `creative` + 自定义 `engine="officialNai"`，`max_tokens` 上限 `6144`） | 第三方 Pi 模块化静态预设（`pi_balanced` / `pi_deep_rp` + 自定义 `engine="thirdParty"`，支持 `prompt_modules` 开关排序且固定拼在顶部护前缀缓存；跨引擎 `apply` 会报 `unsupported_engine`） |
-| 故事设定库 (Story Codex) | 玩家人设库 + 故事专属词条 + 共享世界观组（支持分类、`constant`/`keyword`/`manual`、次级词、正则、2 层递归与黏性/冷却/延迟） | 同左（确定性触发引擎结算后与 `[Player Persona]` 一起注入 `<turn_context>`） |
-| 段落类型 | `opening` / `ai` / `user` / `do` / `say` | 同左 + 幕后沟通 `oocUser` / `oocAi`（不污染戏内正文） |
+| 故事设定库 (Story Codex) | 故事专属词条 + 共享世界观组（支持**自由自定义分类**如「角色」「地点」或题材专属分类，对齐官网原生关键词/常驻/正则/扫描深度/预算/级联激活/优先级） | 玩家人设库 + 故事专属词条 + 共享世界观组（支持**自由自定义分类**如「PTQ特殊异常」、`constant`/`keyword`/`manual`、次级词、正则、2 层递归与黏性/冷却/延迟，注入 `<turn_context>`） |
+| 段落与输入 | 冒险仅 `Do / Say / Story`（小说纯续写）；支持分支翻页与回档 | 冒险 `行动 / 对话 / 幕后`（小说 `正文 / 幕后`）；支持平行分叉 `fork_story` 与戏外 `oocUser` / `oocAi` |
 
 ## 二、职责边界、版本安全与红线
 
@@ -39,7 +39,7 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 |---|---|
 | `text_context` | 读取 `summary` / `active_story` / `full`。返回引擎类型、`active_persona`、`personas`、`available_models`、`board_cards`、`lorebook_groups`、`lorebook_evaluation`（命中原因与跳过详情）及 `story_version` |
 | `persona_manage` | 管理独立玩家人设库（`list`、`get`、`create`、`update`、`delete`、`set_default`、`bind_story`）；不要再把主角人设塞进通用世界书 |
-| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list`、`create` / `batch_create`、`update`、`delete`、`batch_move`、`analyze`；支持 `category`、`trigger_mode`（`keyword`/`constant`/`manual`）、`secondary_keys`/`selective_logic`、`use_regex`、`priority`、`sticky`/`cooldown`/`delay`、递归标志与 `highlight_in_prose` |
+| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list`、`create` / `batch_create`、`update`、`delete`、`batch_move`、`set_categories`、`analyze`；`category` 为自由字符串（可按题材自建专属分类如「PTQ特殊异常」，空串为未分类）；支持 `trigger_mode`、`secondary_keys`/`selective_logic`、`use_regex`、`priority`、`sticky`/`cooldown`/`delay`、递归标志与 `highlight_in_prose` |
 | `lorebook_group_manage` | 管理跨故事可复用的「共享世界观组」：`list`、`create`、`update`、`delete`、`attach_story`、`detach_story` |
 | `scenario_manage` | 管理双引擎开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持 `alternate_openings`、`character_name`、`linked_lore_group_id`、开局指定 `opening_index`/`persona_id`/`engine`/`model_id`/`provider_id`） |
 | `story_setup_update` | 更新标题/分组、同引擎切换模型、`persona_id`、世界书引擎预算/深度/递归（`lore_token_budget`/`lore_scan_depth`/`lore_recursive_scanning`）、`memory`/`authors_note` 及双引擎专属参数 |
@@ -51,10 +51,9 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 ## 四、双引擎调优准则
 
 ### A. NovelAI 官方引擎（`officialNai`）
-- **上下文结构**：`Memory` 置顶 → 命中 `Lorebook` → 正文 → `Author's Note` 自动插入**倒数第 3 段**。
+- **严格对齐官网**：`Memory` + ATTG 置顶 → 命中 `Lorebook` → 正文 → `Author's Note` 自动插入**倒数第 3 段**；不为官方引擎绑定人设、冒险便签或组件工匠。
 - **ATTG 题材头**：`genre` 放 2–4 个核心题材词，`tags` 放 3–5 个氛围/玩法标签，避免冲突。
 - **Author's Note**：控制在 40–100 tokens，用 `[ ... ]` 包裹，聚焦视角、文风节奏与文本冒险防抢答约束。
-- **CRPG 双层快捷建议**：`suggestions` / `initial_suggestions` 每条同时给 `label`（4–8 字短意图）与 `text`（16–44 字完整演出，2 `do` + 1 `say`；`say` 写纯台词不带引号和旁白，`do` 不以“你”开头）。
 
 ### B. 第三方 Pi 故事引擎（`thirdParty`）
 - **KV-Cache 友好前缀**：静态系统提示（`system_prompt_prefix` + `prompt_modules` / `system_prompt`）固定置顶；每回合动态变化的信息（`[Player Persona]`、动态面板置顶摘要、命中世界书、作者手动修订、`memory` 背景设定与 `authors_note` 导演提示）全部自动装配进 `<turn_context>`，切换人设或改背景均不击穿缓存。

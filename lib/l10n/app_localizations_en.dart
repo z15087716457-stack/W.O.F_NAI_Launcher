@@ -21458,13 +21458,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_tabParams => 'Params';
 
   @override
-  String get textStudio_adventureNotes => 'Adventure Notes (Auto Context)';
-
-  @override
   String get textStudio_location => 'Current location';
-
-  @override
-  String get textStudio_statuses => 'Statuses';
 
   @override
   String get textStudio_inventory => 'Inventory';
@@ -21603,9 +21597,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_recommended => 'Recommended';
-
-  @override
-  String get textStudio_loreClickHint => 'Click an entry to edit';
 
   @override
   String textStudio_loreHitRatio(int hit, int total, int tokens) {
@@ -21802,11 +21793,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_thirdPartySamplingToggle =>
-      'Override upstream sampling';
+      'Custom sampling parameters';
 
   @override
   String get textStudio_thirdPartySamplingHint =>
-      'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.';
+      'Uses the model defaults unless enabled for endpoints that support overrides.';
 
   @override
   String get textStudio_agentToggleTooltip =>
@@ -21824,44 +21815,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickScenarioHint =>
-      'Confirm engine, then build scenario, board/notes & lorebook';
+      'Confirm engine, then build scenario, setup & lorebook';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter Story Board or Adventure Notes, and matching Story Codex lorebook entries).';
+      'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter setup or Story Board, and custom-categorized Story Codex lorebook entries).';
 
   @override
   String get textStudio_agentQuickLoreTitle => 'Expand Story Codex Lore';
 
   @override
   String get textStudio_agentQuickLoreHint =>
-      'Extract characters, factions & locations into story or shared groups';
+      'Add concise entries with custom genre categories & accurate keys';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      'Read the current story, its Story Codex entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with accurate trigger keys for key characters, factions, and locations.';
+      'Read the current story, its Story Codex categories/entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with fitting categories and accurate trigger keys.';
 
   @override
-  String get textStudio_agentQuickNotesTitle => 'Sync Board, Memory & Notes';
+  String get textStudio_agentQuickNotesTitle => 'Sync Board & Story Setup';
 
   @override
   String get textStudio_agentQuickNotesHint =>
-      'Sync Story Board or Notes, Memory & Director Notes for this engine';
+      'Sync Story Board, Background/Memory & Director/Author\'s Notes';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      'Read the active story\'s engine and latest blocks, then update Memory, Author\'s/Director Notes, and either the Dynamic Story Board (preferring board_agent on third-party stories) or Adventure Notes (on official NAI stories).';
+      'Read the active story\'s engine and latest blocks, then update Background/Memory, Director/Author\'s Notes, and on third-party stories sync the Dynamic Story Board (preferring board_agent).';
 
   @override
   String get textStudio_agentQuickAuditTitle => 'Audit Lorebook & Setup';
 
   @override
   String get textStudio_agentQuickAuditHint =>
-      'Check token budget, orphan keys, noise keys & continuity';
+      'Check hit rate, noisy keys, token budget & continuity';
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Memory, Director/Author\'s Notes, Story Board or Adventure Notes, and recent prose, proposing concrete fixes.';
+      'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Background/Memory, Director/Author\'s Notes, Story Board, and recent prose, proposing concrete fixes.';
 
   @override
   String get textStudio_agentGreetMorning =>
@@ -21981,7 +21972,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_keepThinkingHint =>
-      'Off by default to save context; when enabled, keeps an inline process strip above replies and sends native thinking back to the model.';
+      'Off saves context; on keeps prior reasoning verbatim to prevent quality degradation on models that rely on historical thinking.';
 
   @override
   String get textStudio_compactionTitle => 'Session Compaction';
@@ -21993,11 +21984,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_compacting => 'Compacting…';
 
   @override
-  String get textStudio_autoCompactToggle => 'Auto-compact at threshold';
+  String get textStudio_autoCompactToggle => 'Auto-compact';
 
   @override
   String get textStudio_autoCompactHint =>
-      'Automatically summarizes earlier turns using the current prefix cache when context hits the threshold.';
+      'Automatically compacts earlier turns when context reaches the threshold while keeping recent prose.';
 
   @override
   String textStudio_compactionDividerLabel(int count) {
@@ -22031,7 +22022,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_storyPrefixHint =>
-      'Prepended before all built-in instructions for this story; leave empty to inherit the global Text Agent prefix.';
+      'Prepended before built-in instructions; leave empty to inherit the global Text Agent prefix.';
 
   @override
   String get set_agScopeImage => 'Image';

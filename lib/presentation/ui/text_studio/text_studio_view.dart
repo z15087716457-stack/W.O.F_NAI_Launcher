@@ -453,7 +453,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                           ),
                         ],
                       ),
-                      if (widget.data.personas.isNotEmpty)
+                      if (engine == TextStoryEngine.thirdParty &&
+                          widget.data.personas.isNotEmpty)
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 5,
@@ -554,7 +555,9 @@ class _TextStudioViewState extends State<TextStudioView> {
           title: titleCtrl.text.trim(),
           opening: openingCtrl.text.trim(),
           engine: engine,
-          personaId: selectedPersonaId ?? '',
+          personaId: engine == TextStoryEngine.thirdParty
+              ? (selectedPersonaId ?? '')
+              : '',
         );
       } else {
         widget.actions.onCreateStory(
@@ -1248,13 +1251,14 @@ class _TextStudioViewState extends State<TextStudioView> {
                     prefs.copyWith(showIllustrations: v),
                   ),
                 ),
-                _SwitchRow(
-                  label: l.textStudio_showSuggestions,
-                  value: prefs.showSuggestions,
-                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
-                    prefs.copyWith(showSuggestions: v),
+                if (widget.data.activeStory?.isThirdPartyEngine == true)
+                  _SwitchRow(
+                    label: l.textStudio_showSuggestions,
+                    value: prefs.showSuggestions,
+                    onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                      prefs.copyWith(showSuggestions: v),
+                    ),
                   ),
-                ),
                 if (widget.data.activeStory?.isThirdPartyEngine == true)
                   _SwitchRow(
                     label: l.textStudio_showOocBlocks,
@@ -1518,6 +1522,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                             ),
                           ),
                           if (story != null &&
+                              story.isThirdPartyEngine &&
                               (widget.actions.onBindStoryPersona != null ||
                                   widget.data.personas.isNotEmpty))
                             PopupMenuButton<String>(
@@ -1802,7 +1807,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                               block: story.blocks[i],
                                               storyId: story.id,
                                               regexRules:
-                                                  widget.data.regexRules,
+                                                  story.isThirdPartyEngine
+                                                  ? widget.data.regexRules
+                                                  : const [],
                                               isAdventure:
                                                   story.mode ==
                                                   TextStoryMode.adventure,
@@ -1855,9 +1862,10 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                     story.blocks[i].id,
                                                   ),
                                               onForkHere:
-                                                  widget.actions
-                                                          .onForkStoryFromBlock !=
-                                                      null
+                                                  story.isThirdPartyEngine &&
+                                                      widget.actions
+                                                              .onForkStoryFromBlock !=
+                                                          null
                                                   ? () =>
                                                         _openForkConfirmDialog(
                                                           story,
@@ -3323,12 +3331,14 @@ class _TextStudioViewState extends State<TextStudioView> {
                                     ],
                                   ),
                                 ),
-                              if (widget.data.personas.isNotEmpty)
+                              if (tpl.supportsThirdParty &&
+                                  hasThirdParty &&
+                                  widget.data.personas.isNotEmpty)
                                 Row(
                                   spacing: 10,
                                   children: [
                                     Text(
-                                      '开局绑定人设',
+                                      '开局绑定人设（Pi）',
                                       style: UiText.sans(
                                         11.5,
                                         weight: FontWeight.w500,
@@ -3598,7 +3608,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 onPressed: () => Navigator.pop(ctx, (
                                   engine: TextStoryEngine.officialNai,
                                   openingIndex: openingIdx,
-                                  personaId: selectedPersonaId,
+                                  personaId: null,
                                 )),
                                 children: [
                                   TextStoryEngineBadge(

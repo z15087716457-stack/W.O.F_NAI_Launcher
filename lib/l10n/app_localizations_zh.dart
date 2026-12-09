@@ -20480,13 +20480,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_tabParams => '参数';
 
   @override
-  String get textStudio_adventureNotes => '冒险便签（自动注入上下文）';
-
-  @override
   String get textStudio_location => '当前位置';
-
-  @override
-  String get textStudio_statuses => '当前状态';
 
   @override
   String get textStudio_inventory => '随身物品';
@@ -20622,9 +20616,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_recommended => '推荐';
-
-  @override
-  String get textStudio_loreClickHint => '点击词条展开编辑';
 
   @override
   String textStudio_loreHitRatio(int hit, int total, int tokens) {
@@ -20810,11 +20801,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_reasoningEffortHint => '「Auto」时不附带思考参数，交由上游模型默认决定。';
 
   @override
-  String get textStudio_thirdPartySamplingToggle => '手动覆盖上游采样参数';
+  String get textStudio_thirdPartySamplingToggle => '自定义采样参数';
 
   @override
-  String get textStudio_thirdPartySamplingHint =>
-      '前沿模型通常锁定温度、Top P 与停止词，默认关闭以避免报错；确认上游支持后再手动开启。';
+  String get textStudio_thirdPartySamplingHint => '默认沿用模型自身设置，仅在上游支持时开启。';
 
   @override
   String get textStudio_agentToggleTooltip => '文本 Agent（世界书与模组助手）';
@@ -20829,31 +20819,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_agentQuickScenarioTitle => '设计可玩跑团开局';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '先确认引擎，再成套产出剧本、动态面板/便签与世界书';
+  String get textStudio_agentQuickScenarioHint => '先确认引擎，再成套产出剧本、背景设定与世界书';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '帮我设计一套完整可玩的冒险模组开局（先向我确认使用 NovelAI 官方引擎还是第三方模型引擎，以及题材、基调和主角定位，再按引擎配套创建剧本、开局动态面板或冒险便签以及专属/共享世界书）。';
+      '帮我设计一套完整可玩的冒险模组开局（先向我确认使用 NovelAI 官方引擎还是第三方模型引擎，以及题材、基调和主角定位，再按引擎配套创建剧本、背景设定/动态面板与自定义分类世界书）。';
 
   @override
   String get textStudio_agentQuickLoreTitle => '补全故事设定库词条';
 
   @override
-  String get textStudio_agentQuickLoreHint => '提炼角色、势力、地点与高命中触发词（支持专属或共享组）';
+  String get textStudio_agentQuickLoreHint => '按题材自定义分类提炼关键设定与精准触发词';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先读取当前故事与「故事设定库」已有词条和共享世界观组，再为关键角色、势力与核心地点补充 5 条精炼且触发词精准的专属世界书词条。';
+      '先读取当前故事与「故事设定库」已有分类、词条和共享世界观组，再按题材风格补充 5 条精炼且触发词精准的专属世界书词条。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '同步面板、记忆与备忘';
+  String get textStudio_agentQuickNotesTitle => '同步面板与故事背景';
 
   @override
-  String get textStudio_agentQuickNotesHint => '按当前引擎更新动态面板或冒险便签、记忆与导演备忘';
+  String get textStudio_agentQuickNotesHint => '按当前引擎更新动态面板、背景设定/Memory 与导演提示';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '先读取当前故事的引擎类型与最新剧情，整理并同步更新 Memory、作者注/导演备忘，以及动态面板状态卡片（第三方引擎优先通过 board_agent 维护）或冒险便签（官方引擎）。';
+      '先读取当前故事的引擎类型与最新剧情，整理并同步更新故事背景/Memory、导演提示/作者注，第三方引擎优先通过 board_agent 同步动态面板状态卡片。';
 
   @override
   String get textStudio_agentQuickAuditTitle => '体检世界书与设定冲突';
@@ -20863,7 +20853,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '先读取当前故事的引擎类型与完整状态，体检当前生效世界书的命中率、过宽噪音词、Token 占比，以及 Memory、导演备忘/作者注与动态面板或冒险便签和最新剧情的一致性，并给出具体优化建议。';
+      '先读取当前故事的引擎类型与完整状态，体检当前生效世界书的命中率、过宽噪音词、Token 占比，以及背景设定/Memory、导演提示/作者注、动态面板与最新剧情的一致性，并给出具体优化建议。';
 
   @override
   String get textStudio_agentGreetMorning => '上午好，今天构筑什么世界？';
@@ -20975,7 +20965,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_keepThinkingHint =>
-      '关闭时仅生成中底部显示且不回传旧思维链，节省上下文；开启后以过程条留在正文上方并原样回传防降智。';
+      '关闭可节省上下文；开启后原样回传历史思考过程，防止依赖历史思维链的模型降智。';
 
   @override
   String get textStudio_compactionTitle => '会话压缩';
@@ -20987,11 +20977,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_compacting => '正在压缩会话…';
 
   @override
-  String get textStudio_autoCompactToggle => '高水位自动压缩';
+  String get textStudio_autoCompactToggle => '自动压缩';
 
   @override
-  String get textStudio_autoCompactHint =>
-      '第三方引擎上下文达到阈值时自动沿用当前前缀压缩早期剧情，吃满缓存不滑窗。';
+  String get textStudio_autoCompactHint => '上下文达到阈值时自动触发压缩，保留近期剧情。';
 
   @override
   String textStudio_compactionDividerLabel(int count) {
@@ -21024,8 +21013,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_storyPrefixTitle => '内置提示词前（本故事）';
 
   @override
-  String get textStudio_storyPrefixHint =>
-      '置顶拼在内置提示词最最前面；留空则自动沿用「设置 → NAI Agent（文字）」中的全局前置内容。';
+  String get textStudio_storyPrefixHint => '拼在内置提示词之前；留空沿用文字 Agent 全局前置。';
 
   @override
   String get set_agScopeImage => '生图';
@@ -41702,13 +41690,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_tabParams => '參數';
 
   @override
-  String get textStudio_adventureNotes => '冒險便籤（自動注入上下文）';
-
-  @override
   String get textStudio_location => '當前位置';
-
-  @override
-  String get textStudio_statuses => '當前狀態';
 
   @override
   String get textStudio_inventory => '隨身物品';
@@ -41844,9 +41826,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_recommended => '推薦';
-
-  @override
-  String get textStudio_loreClickHint => '點選詞條展開編輯';
 
   @override
   String textStudio_loreHitRatio(int hit, int total, int tokens) {
@@ -42032,11 +42011,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_reasoningEffortHint => '「Auto」時不附帶思考參數，交由上游模型預設決定。';
 
   @override
-  String get textStudio_thirdPartySamplingToggle => '手動覆蓋上游取樣參數';
+  String get textStudio_thirdPartySamplingToggle => '自訂取樣參數';
 
   @override
-  String get textStudio_thirdPartySamplingHint =>
-      '前沿模型通常鎖定溫度、Top P 與停止詞，預設關閉以避免報錯；確認上游支援後再手動開啟。';
+  String get textStudio_thirdPartySamplingHint => '預設沿用模型自身設定，僅在上游支援時開啟。';
 
   @override
   String get textStudio_agentToggleTooltip => '文本 Agent（世界書與模組助手）';
@@ -42051,31 +42029,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_agentQuickScenarioTitle => '設計可玩跑團開局';
 
   @override
-  String get textStudio_agentQuickScenarioHint => '先確認引擎，再成套產出劇本、動態面板/便籤與世界書';
+  String get textStudio_agentQuickScenarioHint => '先確認引擎，再成套產出劇本、背景設定與世界書';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '幫我設計一套完整可玩的冒險模組開局（先向我確認使用 NovelAI 官方引擎還是第三方模型引擎，以及題材、基調和主角定位，再按引擎配套建立劇本、開局動態面板或冒險便籤以及專屬/共享世界書）。';
+      '幫我設計一套完整可玩的冒險模組開局（先向我確認使用 NovelAI 官方引擎還是第三方模型引擎，以及題材、基調和主角定位，再按引擎配套建立劇本、背景設定/動態面板與自訂分類世界書）。';
 
   @override
   String get textStudio_agentQuickLoreTitle => '補全故事設定庫詞條';
 
   @override
-  String get textStudio_agentQuickLoreHint => '提煉角色、勢力、地點與高命中觸發詞（支援專屬或共享組）';
+  String get textStudio_agentQuickLoreHint => '按題材自訂分類提煉關鍵設定與精準觸發詞';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先讀取當前故事與「故事設定庫」已有詞條和共享世界觀組，再為關鍵角色、勢力與核心地點補充 5 條精煉且觸發詞精準的專屬世界書詞條。';
+      '先讀取當前故事與「故事設定庫」已有分類、詞條和共享世界觀組，再按題材風格補充 5 條精煉且觸發詞精準的專屬世界書詞條。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '同步面板、記憶與備忘';
+  String get textStudio_agentQuickNotesTitle => '同步面板與故事背景';
 
   @override
-  String get textStudio_agentQuickNotesHint => '按當前引擎更新動態面板或冒險便籤、記憶與導演備忘';
+  String get textStudio_agentQuickNotesHint => '按當前引擎更新動態面板、背景設定/Memory 與導演提示';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '先讀取當前故事的引擎類型與最新劇情，整理並同步更新 Memory、作者注/導演備忘，以及動態面板狀態卡片（第三方引擎優先通過 board_agent 維護）或冒險便籤（官方引擎）。';
+      '先讀取當前故事的引擎類型與最新劇情，整理並同步更新故事背景/Memory、導演提示/作者注，第三方引擎優先通過 board_agent 同步動態面板狀態卡片。';
 
   @override
   String get textStudio_agentQuickAuditTitle => '體檢世界書與設定衝突';
@@ -42085,7 +42063,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '先讀取當前故事的引擎類型與完整狀態，體檢當前生效世界書的命中率、過寬噪音詞、Token 佔比，以及 Memory、導演備忘/作者注與動態面板或冒險便籤和最新劇情的一致性，並給出具體最佳化建議。';
+      '先讀取當前故事的引擎類型與完整狀態，體檢當前生效世界書的命中率、過寬噪音詞、Token 佔比，以及背景設定/Memory、導演提示/作者注、動態面板與最新劇情的一致性，並給出具體最佳化建議。';
 
   @override
   String get textStudio_agentGreetMorning => '上午好，今天構築什麼世界？';
@@ -42197,7 +42175,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_keepThinkingHint =>
-      '關閉時僅生成中底部顯示且不回傳舊思維鏈，節省上下文；開啟後以過程條留在正文上方並原樣回傳防降智。';
+      '關閉可節省上下文；開啟後原樣回傳歷史思考過程，防止依賴歷史思維鏈的模型降智。';
 
   @override
   String get textStudio_compactionTitle => '會話壓縮';
@@ -42209,11 +42187,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_compacting => '正在壓縮會話…';
 
   @override
-  String get textStudio_autoCompactToggle => '高水位自動壓縮';
+  String get textStudio_autoCompactToggle => '自動壓縮';
 
   @override
-  String get textStudio_autoCompactHint =>
-      '第三方引擎上下文達到閾值時自動沿用當前字首壓縮早期劇情，吃滿快取不滑窗。';
+  String get textStudio_autoCompactHint => '上下文達到閾值時自動觸發壓縮，保留近期劇情。';
 
   @override
   String textStudio_compactionDividerLabel(int count) {
@@ -42246,8 +42223,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_storyPrefixTitle => '內建提示詞前（本故事）';
 
   @override
-  String get textStudio_storyPrefixHint =>
-      '置頂拼在內建提示詞最最前面；留空則自動沿用「設定 → NAI Agent（文字）」中的全域前置內容。';
+  String get textStudio_storyPrefixHint => '拼在內建提示詞之前；留空沿用文字 Agent 全域前置。';
 
   @override
   String get set_agScopeImage => '生圖';

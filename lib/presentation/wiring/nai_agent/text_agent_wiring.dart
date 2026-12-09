@@ -20,6 +20,7 @@ import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import '../../providers/nai_agent/nai_agent_model_provider.dart';
+import '../../providers/nai_agent/nai_agent_quick_messages.dart';
 import '../../providers/nai_agent/nai_agent_workspace_controller.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
@@ -33,6 +34,7 @@ import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/text_studio/scene_forge_icon.dart';
+import 'agent_quick.dart';
 import '../../utils/nai_agent_file_link.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/drop/global_drop_handler.dart';
@@ -183,40 +185,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         if (file != null) await launchUrl(file);
       }
     });
-  }
-
-  List<AgentQuickItem> _buildTextQuickItems(BuildContext context) {
-    final l = context.l10n;
-    return [
-      AgentQuickItem(
-        id: 'text-scenario',
-        glyph: 'wand',
-        title: l.textStudio_agentQuickScenarioTitle,
-        hint: l.textStudio_agentQuickScenarioHint,
-        prompt: l.textStudio_agentQuickScenarioPrompt,
-      ),
-      AgentQuickItem(
-        id: 'text-lorebook',
-        glyph: 'book',
-        title: l.textStudio_agentQuickLoreTitle,
-        hint: l.textStudio_agentQuickLoreHint,
-        prompt: l.textStudio_agentQuickLorePrompt,
-      ),
-      AgentQuickItem(
-        id: 'text-notes',
-        glyph: 'pen',
-        title: l.textStudio_agentQuickNotesTitle,
-        hint: l.textStudio_agentQuickNotesHint,
-        prompt: l.textStudio_agentQuickNotesPrompt,
-      ),
-      AgentQuickItem(
-        id: 'text-audit',
-        glyph: 'search',
-        title: l.textStudio_agentQuickAuditTitle,
-        hint: l.textStudio_agentQuickAuditHint,
-        prompt: l.textStudio_agentQuickAuditPrompt,
-      ),
-    ];
   }
 
   @override
@@ -593,7 +561,10 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       initError: c.initializationError,
       loading: r == null && !c.initialized,
       revision: _revision + (r?.uiRevision ?? 0),
-      quick: _buildTextQuickItems(context),
+      quick: agentQuickItems(
+        context.l10n,
+        ref.watch(textAgentQuickMessagesProvider).items,
+      ),
     );
 
     final actions = AgentActions(

@@ -918,17 +918,17 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         effectiveThinking.trim().isNotEmpty;
     final showHarnessTools = isAiReply && effectiveToolSteps.isNotEmpty;
 
-    // B8 12.1：左侧语义竖线只包裹正文/OOC徽标本体，按行高半行距精确齐平首行字顶与末行字底；
-    // TextStudioProseMarkdown 末段自带 8px pPadding，非玩家短动作块需一并扣除该 8px，确保竖线底端严格贴齐末行字底。
-    final isPlayerAction = isDo || isSay;
+    // B9-1：按行框半行距与 HarmonyOS Sans SC 字形上下偏移精确校准（顶部 0px、底端扣 1.8px 抵消基线偏下），
+    // TextStudioProseMarkdown 用 Column(spacing: 8)、TextStudioMarkdown 用 pPadding: zero + blockSpacing: 8，
+    // 末段下方均无多余 8px 留白，确保竖线上下端严丝合缝贴齐首行字顶与末行字底。
     final proseFs = widget.prefs.fontSize;
-    final proseHalfLead = (proseFs * (1.88 - 1.0) / 2.0 - 0.5).clamp(2.5, 10.0);
+    final proseVisualInset = (proseFs * (1.88 - 0.90) / 2.0).clamp(3.0, 12.0);
     final oocFs = (proseFs - 1.0).clamp(12.5, 16.0);
-    final oocHalfLead = (oocFs * (1.68 - 1.0) / 2.0 - 0.5).clamp(2.0, 8.0);
-    final barTopInset = isOoc ? 1.0 : proseHalfLead;
+    final oocVisualInset = (oocFs * (1.68 - 0.90) / 2.0).clamp(2.5, 9.0);
+    final barTopInset = isOoc ? 1.0 : proseVisualInset;
     final barBottomInset = isOoc
-        ? (8.0 + oocHalfLead)
-        : (isPlayerAction ? proseHalfLead : (8.0 + proseHalfLead));
+        ? (oocVisualInset - 1.6).clamp(1.0, 8.0)
+        : (proseVisualInset - 1.8).clamp(1.5, 11.0);
 
     final proseCard = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -1008,7 +1008,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                 Padding(
                                   padding: EdgeInsets.only(
                                     right: 8,
-                                    top: (proseHalfLead - 1.5).clamp(1.5, 6.0),
+                                    top: (proseVisualInset - 2.6).clamp(1.5, 7.0),
                                   ),
                                   child: Text(
                                     '>',
@@ -1023,7 +1023,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                 Padding(
                                   padding: EdgeInsets.only(
                                     right: 6,
-                                    top: (proseHalfLead - 3.5).clamp(0.5, 4.0),
+                                    top: (proseVisualInset - 4.6).clamp(0.5, 5.0),
                                   ),
                                   child: Text(
                                     '“',
@@ -1045,7 +1045,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                 const SizedBox(width: 8),
                                 Padding(
                                   padding: EdgeInsets.only(
-                                    top: (proseHalfLead - 2.0).clamp(1.0, 5.0),
+                                    top: (proseVisualInset - 3.0).clamp(1.0, 6.0),
                                   ),
                                   child: IgnorePointer(
                                     ignoring: !showActions,
@@ -1715,7 +1715,8 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                     completed: widget.data.thinkingCompleted,
                   ),
                 ),
-              if (isAdv &&
+              if (story.isThirdPartyEngine &&
+                  isAdv &&
                   widget.data.readingPrefs.showSuggestions &&
                   !widget.data.generating &&
                   !isThirdPartyOoc)
@@ -2386,7 +2387,10 @@ class TextStudioInspector extends StatefulWidget {
 class _TextStudioInspectorState extends State<TextStudioInspector> {
   late int _tab = widget.initialTab;
   String? _expandedLoreId;
-  LorebookCategory? _loreCategoryFilter;
+  String? _loreCategoryFilter;
+  var _loreOnlyTriggered = false;
+  var _loreGroupedView = true;
+  final Set<String> _collapsedLoreGroups = {};
   var _advancedExpanded = false;
   var _boardNotesExpanded = false;
   var _loreEngineExpanded = false;
@@ -2397,7 +2401,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   final _noteCtrl = TextEditingController();
   final _genreCtrl = TextEditingController();
   final _tagsCtrl = TextEditingController();
-  final _locCtrl = TextEditingController();
   final _stopCtrl = TextEditingController();
   final _sysCtrl = TextEditingController();
   final _prefixCtrl = TextEditingController();
@@ -2441,10 +2444,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       if (nextStory.tags != prevStory.tags) {
         _syncIfDifferent(_tagsCtrl, nextStory.tags);
       }
-      if (nextStory.adventureNotes.location !=
-          prevStory.adventureNotes.location) {
-        _syncIfDifferent(_locCtrl, nextStory.adventureNotes.location);
-      }
       if (nextStory.params.systemPrompt != prevStory.params.systemPrompt) {
         _syncIfDifferent(_sysCtrl, nextStory.params.systemPrompt);
       }
@@ -2467,7 +2466,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     _noteCtrl.text = s?.authorsNote ?? '';
     _genreCtrl.text = s?.genre ?? '';
     _tagsCtrl.text = s?.tags ?? '';
-    _locCtrl.text = s?.adventureNotes.location ?? '';
     _stopCtrl.text = s?.params.stopSequences.join(', ') ?? '';
     _sysCtrl.text = s?.params.systemPrompt ?? '';
     _prefixCtrl.text = s?.params.systemPromptPrefix ?? '';
@@ -2480,68 +2478,89 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     _noteCtrl.dispose();
     _genreCtrl.dispose();
     _tagsCtrl.dispose();
-    _locCtrl.dispose();
     _stopCtrl.dispose();
     _sysCtrl.dispose();
     _prefixCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _promptAddChip({required bool isStatus}) async {
-    final s = widget.data.activeStory;
-    if (s == null) return;
-    final l = context.l10n;
-    final c = context.ui;
-    final ctrl = TextEditingController();
-    final res = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        title: Text(
-          isStatus ? l.textStudio_statuses : l.textStudio_inventory,
-          style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 300,
-          child: TextStudioInputField(
-            controller: ctrl,
-            autofocus: true,
-            onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.common_cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: Text(l.textStudio_addTag),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (res == null || res.isEmpty) return;
-    final notes = s.adventureNotes;
-    widget.actions.onUpdateAdventureNotes(
-      isStatus
-          ? notes.copyWith(statuses: [...notes.statuses, res])
-          : notes.copyWith(items: [...notes.items, res]),
+  List<String> _effectiveCategoriesForStory(
+    TextStory story,
+    List<TextLorebookEntry> storyLorebooks,
+  ) {
+    final defined = <String>[
+      ...story.lorebookCategories,
+      for (final g in widget.data.lorebookGroups)
+        if (story.attachedLoreGroupIds.contains(g.id)) ...g.lorebookCategories,
+    ];
+    return LorebookCategories.effectiveCategories(
+      defined: defined,
+      entries: storyLorebooks,
     );
   }
 
+  Future<void> _openManageStoryLoreCategories(
+    TextStory story,
+    List<TextLorebookEntry> storyLorebooks,
+  ) async {
+    final counts = <String, int>{};
+    for (final e in storyLorebooks) {
+      if (e.storyId == story.id && e.category.isNotEmpty) {
+        counts[e.category] = (counts[e.category] ?? 0) + 1;
+      }
+    }
+    final initialCats = LorebookCategories.effectiveCategories(
+      defined: story.lorebookCategories,
+      entries: storyLorebooks.where((e) => e.storyId == story.id),
+    );
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<LoreCategoriesEditResult>(
+        context: context,
+        builder: (_) => TextStudioLoreCategoriesDialog(
+          scopeTitle: story.title,
+          initialCategories: initialCats,
+          entryCounts: counts,
+        ),
+      );
+      if (result == null) return;
+      widget.actions.onUpdateLorebookCategories?.call(
+        storyId: story.id,
+        categories: result.categories,
+        renames: result.renames,
+        deleted: result.deleted,
+      );
+      if (_loreCategoryFilter != null && _loreCategoryFilter!.isNotEmpty) {
+        if (result.renames.containsKey(_loreCategoryFilter)) {
+          setState(
+            () => _loreCategoryFilter = result.renames[_loreCategoryFilter],
+          );
+        } else if (result.deleted.contains(_loreCategoryFilter) ||
+            !result.categories.contains(_loreCategoryFilter)) {
+          setState(() => _loreCategoryFilter = null);
+        }
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
   Future<void> _openNewLoreDialog() async {
+    final story = widget.data.activeStory;
+    final storyLorebooks = story == null
+        ? const <TextLorebookEntry>[]
+        : widget.data.lorebooks.where((e) => e.appliesToStory(story)).toList();
+    final availableCats = story == null
+        ? LorebookCategories.defaultCategories
+        : _effectiveCategoriesForStory(story, storyLorebooks);
     widget.onModalOverlayChanged?.call(true);
     try {
       final result = await showDialog<TextLorebookEntry>(
         context: context,
         builder: (_) => TextStudioLorebookEditorDialog(
-          defaultStoryId: widget.data.activeStory?.id,
+          defaultStoryId: story?.id,
+          availableCategories: availableCats,
+          isOfficialNai: story?.isOfficialEngine == true,
         ),
       );
       if (result == null) return;
@@ -2562,13 +2581,24 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   }
 
   Future<void> _openEditLoreDialog(TextLorebookEntry entry) async {
+    final story = widget.data.activeStory;
+    final storyLorebooks = story == null
+        ? const <TextLorebookEntry>[]
+        : widget.data.lorebooks.where((e) => e.appliesToStory(story)).toList();
+    final availableCats = story == null
+        ? LorebookCategories.defaultCategories
+        : _effectiveCategoriesForStory(story, storyLorebooks);
+    final isOfficialNai = story?.isOfficialEngine == true;
     widget.onModalOverlayChanged?.call(true);
     try {
       final result = await showDialog<TextLorebookEntry>(
         context: context,
         builder: (_) => TextStudioLorebookEditorDialog(
           initialEntry: entry,
-          onConvertToPersona: widget.actions.onConvertLoreToPersona != null
+          availableCategories: availableCats,
+          isOfficialNai: isOfficialNai,
+          onConvertToPersona:
+              !isOfficialNai && widget.actions.onConvertLoreToPersona != null
               ? () => widget.actions.onConvertLoreToPersona!(entry.id)
               : null,
         ),
@@ -2664,7 +2694,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final l = context.l10n;
     final story = widget.data.activeStory;
     if (story == null) return const SizedBox.shrink();
-    final isAdv = story.mode == TextStoryMode.adventure;
     final storyLorebooks = widget.data.lorebooks
         .where((e) => e.appliesToStory(story))
         .toList();
@@ -2702,9 +2731,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               selected: _tab,
               memoryLabel: story.isThirdPartyEngine
                   ? l.textStudio_tabBoard
-                  : (isAdv
-                        ? l.textStudio_tabStatusMemory
-                        : l.textStudio_tabMemory),
+                  : l.textStudio_tabMemory,
               loreLabel: l.textStudio_tabLorebook,
               loreCount: triggeredIds.length,
               paramsLabel: l.textStudio_tabParams,
@@ -2717,7 +2744,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               child: switch (_tab) {
                 0 => story.isThirdPartyEngine
                     ? _buildBoardTab(c, l, story)
-                    : _buildMemoryTab(c, l, story, isAdv),
+                    : _buildMemoryTab(c, l, story),
                 1 => _buildLoreTab(
                   c,
                   l,
@@ -3324,117 +3351,12 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     UiColors c,
     AppLocalizations l,
     TextStory story,
-    bool isAdv,
   ) {
-    final notes = story.adventureNotes;
     final memTokens = estimateTextTokens(story.memory);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        if (isAdv)
-          _InspectorCard(
-            title: l.textStudio_adventureNotes,
-            trailing: Text(
-              '${estimateTextTokens(notes.toContextLine())} tok',
-              style: UiText.mono(10.5, color: c.faint),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 9,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      l.textStudio_location,
-                      style: UiText.sans(11, color: c.faint),
-                    ),
-                    TextStudioInputField(
-                      controller: _locCtrl,
-                      onChanged: (v) => widget.actions.onUpdateAdventureNotes(
-                        notes.copyWith(location: v),
-                      ),
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          l.textStudio_statuses,
-                          style: UiText.sans(11, color: c.faint),
-                        ),
-                        const Spacer(),
-                        _TinyAction(
-                          label: '+ ${l.textStudio_addTag}',
-                          accent: true,
-                          onTap: () => _promptAddChip(isStatus: true),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: [
-                        for (var i = 0; i < notes.statuses.length; i++)
-                          _RemovableTag(
-                            label: notes.statuses[i],
-                            onRemove: () {
-                              final next = [...notes.statuses]..removeAt(i);
-                              widget.actions.onUpdateAdventureNotes(
-                                notes.copyWith(statuses: next),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          l.textStudio_inventory,
-                          style: UiText.sans(11, color: c.faint),
-                        ),
-                        const Spacer(),
-                        _TinyAction(
-                          label: '+ ${l.textStudio_addTag}',
-                          accent: true,
-                          onTap: () => _promptAddChip(isStatus: false),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: [
-                        for (var i = 0; i < notes.items.length; i++)
-                          _RemovableTag(
-                            label: notes.items[i],
-                            accent: true,
-                            onRemove: () {
-                              final next = [...notes.items]..removeAt(i);
-                              widget.actions.onUpdateAdventureNotes(
-                                notes.copyWith(items: next),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         _InspectorCard(
           title: l.textStudio_memoryTitle,
           trailing: Text(
@@ -3537,27 +3459,127 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final loreEval = story.isThirdPartyEngine
         ? widget.data.thirdPartyContextStats?.loreEvaluation
         : widget.data.contextAssembly?.loreEvaluation;
+    final effectiveCats = _effectiveCategoriesForStory(story, storyLorebooks);
+    final catCounts = <String, int>{};
+    for (final e in storyLorebooks) {
+      catCounts[e.category] = (catCounts[e.category] ?? 0) + 1;
+    }
+    final activeCatFilter =
+        _loreCategoryFilter == null ||
+            _loreCategoryFilter!.isEmpty ||
+            effectiveCats.contains(_loreCategoryFilter)
+        ? _loreCategoryFilter
+        : null;
+
     final filtered = storyLorebooks.where((e) {
-      if (_loreCategoryFilter != null && e.category != _loreCategoryFilter) {
+      if (_loreOnlyTriggered && !(triggeredIds.contains(e.id) && e.enabled)) {
+        return false;
+      }
+      if (activeCatFilter != null && e.category != activeCatFilter) {
         return false;
       }
       if (q.isEmpty) return true;
       return e.name.toLowerCase().contains(q) ||
+          e.category.toLowerCase().contains(q) ||
           e.keys.any((k) => k.toLowerCase().contains(q)) ||
           e.secondaryKeys.any((k) => k.toLowerCase().contains(q));
     }).toList();
+
     final triggeredTokens = loreEval != null
         ? loreEval.totalTokens
         : triggeredList.fold<int>(0, (sum, e) => sum + e.estimatedTokens);
     final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
-    final presentCats = {for (final e in storyLorebooks) e.category};
+
+    List<TextLorebookEntry> sortEntries(List<TextLorebookEntry> items) {
+      final active = <TextLorebookEntry>[];
+      final rest = <TextLorebookEntry>[];
+      for (final e in items) {
+        if (triggeredIds.contains(e.id) && e.enabled) {
+          active.add(e);
+        } else {
+          rest.add(e);
+        }
+      }
+      return [...active, ...rest];
+    }
+
+    Widget buildLoreRow(TextLorebookEntry entry, {required bool showCategory}) {
+      return _LoreCard(
+        key: Key('text-studio-lore-card-${entry.id}'),
+        entry: entry,
+        sharedGroupName: entry.groupId != null
+            ? groupById[entry.groupId]?.name
+            : null,
+        availableCategories: effectiveCats,
+        showCategoryTag: showCategory,
+        isOfficialNai: story.isOfficialEngine,
+        triggered: triggeredIds.contains(entry.id),
+        hitItem: loreEval?.activeFor(entry.id),
+        skippedItem: loreEval?.skippedFor(entry.id),
+        expanded: _expandedLoreId == entry.id,
+        onToggleExpand: () => setState(
+          () => _expandedLoreId = _expandedLoreId == entry.id ? null : entry.id,
+        ),
+        onOpenAdvanced: () => _openEditLoreDialog(entry),
+        onConvertToPersona:
+            !story.isOfficialEngine &&
+                widget.actions.onConvertLoreToPersona != null
+            ? () => widget.actions.onConvertLoreToPersona!(entry.id)
+            : null,
+        onToggleEnabled: () => widget.actions.onToggleLorebook(entry.id),
+        onUpdate: widget.actions.onUpdateLorebook,
+        onDelete: () => widget.actions.onDeleteLorebook(entry.id),
+      );
+    }
+
+    final uncatCount = catCounts[LorebookCategories.uncategorized] ?? 0;
+    final visibleFilterCats = [
+      for (final cat in effectiveCats)
+        if ((catCounts[cat] ?? 0) > 0 ||
+            storyLorebooks.isEmpty ||
+            activeCatFilter == cat)
+          cat,
+    ];
+    final useGrouped = _loreGroupedView && activeCatFilter == null;
+
+    // 组织分组（按故事自定义分类顺序，未分类放末尾，仅展示非空组）
+    final sections = <({String key, String label, List<TextLorebookEntry> items})>[];
+    if (useGrouped) {
+      final byCat = <String, List<TextLorebookEntry>>{};
+      for (final e in filtered) {
+        (byCat[e.category] ??= []).add(e);
+      }
+      for (final cat in effectiveCats) {
+        final list = byCat.remove(cat);
+        if (list != null && list.isNotEmpty) {
+          sections.add((key: cat, label: cat, items: sortEntries(list)));
+        }
+      }
+      for (final entry in byCat.entries) {
+        if (entry.key.isNotEmpty && entry.value.isNotEmpty) {
+          sections.add((
+            key: entry.key,
+            label: entry.key,
+            items: sortEntries(entry.value),
+          ));
+        }
+      }
+      final uncat = byCat[LorebookCategories.uncategorized];
+      if (uncat != null && uncat.isNotEmpty) {
+        sections.add((
+          key: LorebookCategories.uncategorized,
+          label: '未分类',
+          items: sortEntries(uncat),
+        ));
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 9,
+      spacing: 8,
       children: [
         Row(
-          spacing: 6,
+          spacing: 5,
           children: [
             Expanded(
               child: TextStudioInputField(
@@ -3571,32 +3593,86 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               label: l.textStudio_addTag,
               onTap: _openNewLoreDialog,
             ),
+            if (widget.actions.onUpdateLorebookCategories != null)
+              Tooltip(
+                message: '管理世界书分类',
+                child: InkWell(
+                  key: const Key('text-studio-lore-manage-categories-btn'),
+                  onTap: () =>
+                      _openManageStoryLoreCategories(story, storyLorebooks),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Icon(
+                      Icons.sell_outlined,
+                      size: 13.5,
+                      color: c.muted,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
-        if (presentCats.length > 1 || _loreCategoryFilter != null)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 4,
-              children: [
-                _FilterChipPill(
-                  label: '全部',
-                  selected: _loreCategoryFilter == null,
-                  onTap: () => setState(() => _loreCategoryFilter = null),
+        // 常驻紧凑单色筛选条（全部 / 已命中 / 故事自定义分类）
+        SingleChildScrollView(
+          key: const Key('text-studio-lore-filter-bar'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 4,
+            children: [
+              _FilterChipPill(
+                label: '全部',
+                selected: activeCatFilter == null && !_loreOnlyTriggered,
+                onTap: () => setState(() {
+                  _loreCategoryFilter = null;
+                  _loreOnlyTriggered = false;
+                }),
+              ),
+              _FilterChipPill(
+                label: '已命中 ${triggeredIds.length}',
+                selected: _loreOnlyTriggered,
+                onTap: () =>
+                    setState(() => _loreOnlyTriggered = !_loreOnlyTriggered),
+              ),
+              if (visibleFilterCats.isNotEmpty || uncatCount > 0)
+                Container(
+                  width: 1,
+                  height: 12,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  color: c.border,
                 ),
-                for (final cat in LorebookCategory.values)
-                  if (presentCats.contains(cat) || _loreCategoryFilter == cat)
-                    _FilterChipPill(
-                      label: lorebookCategoryLabel(cat),
-                      selected: _loreCategoryFilter == cat,
-                      onTap: () => setState(
-                        () => _loreCategoryFilter =
-                            _loreCategoryFilter == cat ? null : cat,
-                      ),
-                    ),
-              ],
-            ),
+              for (final cat in visibleFilterCats)
+                _FilterChipPill(
+                  label: (catCounts[cat] ?? 0) > 0
+                      ? '$cat ${catCounts[cat]}'
+                      : cat,
+                  selected: activeCatFilter == cat,
+                  onTap: () => setState(
+                    () => _loreCategoryFilter = activeCatFilter == cat
+                        ? null
+                        : cat,
+                  ),
+                ),
+              if (uncatCount > 0 || activeCatFilter == '')
+                _FilterChipPill(
+                  label: uncatCount > 0 ? '未分类 $uncatCount' : '未分类',
+                  selected: activeCatFilter == '',
+                  onTap: () => setState(
+                    () => _loreCategoryFilter = activeCatFilter == ''
+                        ? null
+                        : '',
+                  ),
+                ),
+            ],
           ),
+        ),
         if (widget.data.lorebookGroups.isNotEmpty &&
             widget.actions.onToggleStoryLoreGroup != null)
           Container(
@@ -3612,7 +3688,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               children: [
                 Text(
                   l.textStudio_codexMountSharedGroups,
-                  style: UiText.sans(10.5, weight: FontWeight.w600, color: c.faint),
+                  style: UiText.sans(
+                    10.5,
+                    weight: FontWeight.w600,
+                    color: c.faint,
+                  ),
                 ),
                 Wrap(
                   spacing: 5,
@@ -3637,40 +3717,152 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           child: Row(
             children: [
               Text(
-                l.textStudio_loreClickHint,
-                style: UiText.sans(11, color: c.muted),
-              ),
-              const Spacer(),
-              Text(
                 l.textStudio_loreHitRatio(
                   triggeredIds.length,
                   storyLorebooks.length,
                   triggeredTokens,
                 ),
-                style: UiText.mono(11, color: c.ok),
+                style: UiText.mono(10.5, color: c.ok),
+              ),
+              const Spacer(),
+              InkWell(
+                key: const Key('text-studio-lore-group-toggle'),
+                onTap: () =>
+                    setState(() => _loreGroupedView = !_loreGroupedView),
+                borderRadius: BorderRadius.circular(4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      Icon(
+                        _loreGroupedView
+                            ? Icons.folder_open_outlined
+                            : Icons.format_list_bulleted_rounded,
+                        size: 12,
+                        color: c.muted,
+                      ),
+                      Text(
+                        _loreGroupedView ? '分组' : '列表',
+                        style: UiText.sans(10.5, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        for (final entry in filtered)
-          _LoreCard(
-            entry: entry,
-            sharedGroupName: entry.groupId != null
-                ? groupById[entry.groupId]?.name
-                : null,
-            triggered: triggeredIds.contains(entry.id),
-            hitItem: loreEval?.activeFor(entry.id),
-            skippedItem: loreEval?.skippedFor(entry.id),
-            expanded: _expandedLoreId == entry.id,
-            onToggleExpand: () => setState(
-              () => _expandedLoreId =
-                  _expandedLoreId == entry.id ? null : entry.id,
+        if (filtered.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: c.border),
             ),
-            onOpenAdvanced: () => _openEditLoreDialog(entry),
-            onToggleEnabled: () => widget.actions.onToggleLorebook(entry.id),
-            onUpdate: widget.actions.onUpdateLorebook,
-            onDelete: () => widget.actions.onDeleteLorebook(entry.id),
-          ),
+            child: Text(
+              storyLorebooks.isEmpty ? '暂无世界书词条' : '当前筛选下无匹配词条',
+              textAlign: TextAlign.center,
+              style: UiText.sans(11.5, color: c.faint),
+            ),
+          )
+        else if (useGrouped)
+          for (final sec in sections) ...[
+            Builder(
+              builder: (_) {
+                final collapsed = _collapsedLoreGroups.contains(sec.key);
+                final secHits = sec.items
+                    .where((e) => triggeredIds.contains(e.id) && e.enabled)
+                    .toList();
+                final secHitTok = secHits.fold<int>(
+                  0,
+                  (sum, e) => sum + e.estimatedTokens,
+                );
+                return Column(
+                  key: Key('text-studio-lore-group-${sec.key}'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: [
+                    InkWell(
+                      onTap: () => setState(() {
+                        if (collapsed) {
+                          _collapsedLoreGroups.remove(sec.key);
+                        } else {
+                          _collapsedLoreGroups.add(sec.key);
+                        }
+                      }),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 3,
+                        ),
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
+                                children: [
+                                  Icon(
+                                    collapsed
+                                        ? Icons.keyboard_arrow_right_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 14,
+                                    color: c.muted,
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      sec.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(
+                                        11,
+                                        weight: FontWeight.w600,
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    secHits.isNotEmpty
+                                        ? '${secHits.length}/${sec.items.length}'
+                                        : '${sec.items.length}',
+                                    style: UiText.mono(
+                                      10,
+                                      color: secHits.isNotEmpty
+                                          ? c.ok
+                                          : c.faint,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (secHitTok > 0)
+                              Text(
+                                '${secHitTok}t',
+                                style: UiText.mono(10, color: c.faint),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (!collapsed)
+                      for (final entry in sec.items)
+                        buildLoreRow(entry, showCategory: false),
+                  ],
+                );
+              },
+            ),
+          ]
+        else
+          for (final entry in sortEntries(filtered))
+            buildLoreRow(entry, showCategory: activeCatFilter == null),
       ],
     );
   }
@@ -4417,9 +4609,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ],
           ),
         ),
-        // 全局行动建议配置
-        _buildSuggestionsConfigCard(c, l),
-        // 高级选项与提示词编排折叠卡片
+        // 高级选项与提示词编排折叠卡片（NAI 官方引擎不展示组件工匠/行动建议/轻量正则等非官方加戏）
         Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
@@ -4503,9 +4693,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ],
           ),
         ),
-        // 接口与窗口信息卡
+        // 世界书引擎与接口窗口信息卡（对齐 NovelAI 官方 Lorebook 原生能力，不展示第三方正则清洗）
         _buildLoreEngineConfigCard(c, story),
-        _buildRegexRulesCard(c, story),
         _InspectorCard(
           title: l.textStudio_endpointWindow,
           trailing: Text(
@@ -5070,14 +5259,19 @@ class _FullWidthPresetBar extends StatelessWidget {
 
 class _LoreCard extends StatefulWidget {
   const _LoreCard({
+    super.key,
     required this.entry,
     this.sharedGroupName,
+    this.availableCategories = LorebookCategories.defaultCategories,
+    this.showCategoryTag = true,
+    this.isOfficialNai = false,
     required this.triggered,
     this.hitItem,
     this.skippedItem,
     required this.expanded,
     required this.onToggleExpand,
     this.onOpenAdvanced,
+    this.onConvertToPersona,
     required this.onToggleEnabled,
     required this.onUpdate,
     required this.onDelete,
@@ -5085,12 +5279,16 @@ class _LoreCard extends StatefulWidget {
 
   final TextLorebookEntry entry;
   final String? sharedGroupName;
+  final List<String> availableCategories;
+  final bool showCategoryTag;
+  final bool isOfficialNai;
   final bool triggered;
   final LorebookTriggeredItem? hitItem;
   final LorebookSkippedItem? skippedItem;
   final bool expanded;
   final VoidCallback onToggleExpand;
   final VoidCallback? onOpenAdvanced;
+  final VoidCallback? onConvertToPersona;
   final VoidCallback onToggleEnabled;
   final ValueChanged<TextLorebookEntry> onUpdate;
   final VoidCallback onDelete;
@@ -5102,19 +5300,56 @@ class _LoreCard extends StatefulWidget {
 class _LoreCardState extends State<_LoreCard> {
   late final TextEditingController _contentCtrl;
   late final TextEditingController _keysCtrl;
+  late final TextEditingController _newCatCtrl;
+  bool _addingCat = false;
 
   @override
   void initState() {
     super.initState();
     _contentCtrl = TextEditingController(text: widget.entry.content);
     _keysCtrl = TextEditingController(text: widget.entry.keys.join(', '));
+    _newCatCtrl = TextEditingController();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LoreCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.id != widget.entry.id ||
+        oldWidget.entry.content != widget.entry.content) {
+      if (_contentCtrl.text != widget.entry.content) {
+        _contentCtrl.text = widget.entry.content;
+      }
+    }
+    final nextKeys = widget.entry.keys.join(', ');
+    if (oldWidget.entry.id != widget.entry.id ||
+        oldWidget.entry.keys.join(', ') != nextKeys) {
+      if (_keysCtrl.text != nextKeys) {
+        _keysCtrl.text = nextKeys;
+      }
+    }
+    if (!widget.expanded && _addingCat) {
+      _addingCat = false;
+      _newCatCtrl.clear();
+    }
   }
 
   @override
   void dispose() {
     _contentCtrl.dispose();
     _keysCtrl.dispose();
+    _newCatCtrl.dispose();
     super.dispose();
+  }
+
+  void _commitInlineCategory() {
+    final norm = LorebookCategories.normalize(_newCatCtrl.text);
+    setState(() {
+      _addingCat = false;
+      _newCatCtrl.clear();
+    });
+    if (norm.isNotEmpty) {
+      widget.onUpdate(widget.entry.copyWith(category: norm));
+    }
   }
 
   @override
@@ -5135,39 +5370,57 @@ class _LoreCardState extends State<_LoreCard> {
               ? lorebookSkipReasonLabel(widget.skippedItem!)
               : (e.triggerMode == LorebookTriggerMode.constant
                     ? '常驻'
-                    : (e.triggerMode == LorebookTriggerMode.manual
+                    : (!widget.isOfficialNai &&
+                              e.triggerMode == LorebookTriggerMode.manual
                           ? '手动'
                           : null)));
     final statusBadgeColor = widget.hitItem != null
         ? dotColor
         : (widget.skippedItem != null ? c.warn : c.faint);
+    final catChoices = [
+      ...LorebookCategories.normalizeList(widget.availableCategories),
+      if (e.category.isNotEmpty && !widget.availableCategories.contains(e.category))
+        e.category,
+    ];
+    final triggerChoices = widget.isOfficialNai
+        ? const [LorebookTriggerMode.keyword, LorebookTriggerMode.constant]
+        : LorebookTriggerMode.values;
 
-    return Container(
-      padding: const EdgeInsets.all(10),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      padding: EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: widget.expanded ? 9 : 6.5,
+      ),
       decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: widget.expanded ? c.strong : c.border),
+        color: widget.expanded ? c.card : c.card.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: widget.expanded ? c.strong : c.border.withValues(alpha: .85),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
+        spacing: 7,
         children: [
+          // 极简 1 行收起态：状态点 + 标题 + 精简状态/分类标 + token + 克制单色开关
           InkWell(
             onTap: widget.onToggleExpand,
+            borderRadius: BorderRadius.circular(4),
             child: Row(
+              spacing: 6,
               children: [
                 Container(
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: dotColor,
+                    color: e.enabled ? dotColor : c.faint.withValues(alpha: .5),
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
                 Expanded(
                   child: Row(
+                    spacing: 5,
                     children: [
                       Flexible(
                         child: Text(
@@ -5176,129 +5429,181 @@ class _LoreCardState extends State<_LoreCard> {
                           overflow: TextOverflow.ellipsis,
                           style: UiText.sans(
                             12,
-                            weight: FontWeight.w600,
-                            color: c.ink,
+                            weight: e.enabled && widget.triggered
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: e.enabled ? c.ink : c.muted,
                           ),
                         ),
                       ),
-                      if (e.category != LorebookCategory.general) ...[
-                        const SizedBox(width: 5),
+                      if (widget.showCategoryTag && e.category.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 4.5,
-                            vertical: 1,
+                            vertical: 0.5,
                           ),
                           decoration: BoxDecoration(
                             color: c.control,
                             borderRadius: BorderRadius.circular(3.5),
                           ),
                           child: Text(
-                            lorebookCategoryLabel(e.category),
+                            e.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: UiText.sans(9.5, color: c.muted),
                           ),
                         ),
-                      ],
-                      if (widget.sharedGroupName != null) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.accent.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            widget.sharedGroupName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.sans(9.5, color: c.accent),
+                      if (statusBadgeText != null)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 92),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 0.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBadgeColor.withValues(alpha: .10),
+                              borderRadius: BorderRadius.circular(3.5),
+                              border: Border.all(
+                                color: statusBadgeColor.withValues(alpha: .26),
+                              ),
+                            ),
+                            child: Text(
+                              statusBadgeText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                9.5,
+                                weight: FontWeight.w500,
+                                color: statusBadgeColor,
+                              ),
+                            ),
                           ),
                         ),
-                      ],
+                      if (widget.sharedGroupName != null)
+                        Tooltip(
+                          message: '共享组：${widget.sharedGroupName}',
+                          child: Icon(
+                            Icons.folder_shared_outlined,
+                            size: 11.5,
+                            color: c.faint,
+                          ),
+                        ),
                     ],
                   ),
                 ),
                 Text(
                   '${e.estimatedTokens}t',
-                  style: UiText.mono(10.5, color: c.faint),
+                  style: UiText.mono(10, color: c.faint),
                 ),
-                const SizedBox(width: 6),
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: widget.onToggleEnabled,
-                  child: UiSwitch(value: e.enabled),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: _CompactMonoToggle(value: e.enabled),
+                  ),
                 ),
               ],
             ),
           ),
-          if (statusBadgeText != null || e.keys.isNotEmpty)
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
+          if (widget.expanded) ...[
+            // 就地快速改分类 + 新建自定义分类
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 5,
               children: [
-                if (statusBadgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5.5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusBadgeColor.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: statusBadgeColor.withValues(alpha: .28),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _InlineMiniTag(
+                      label: '未分类',
+                      selected: e.category.isEmpty,
+                      onTap: () => widget.onUpdate(
+                        e.copyWith(category: LorebookCategories.uncategorized),
                       ),
                     ),
-                    child: Text(
-                      statusBadgeText,
-                      style: UiText.sans(
-                        10,
-                        weight: FontWeight.w500,
-                        color: statusBadgeColor,
+                    for (final cat in catChoices)
+                      _InlineMiniTag(
+                        label: cat,
+                        selected: e.category == cat,
+                        onTap: () => widget.onUpdate(e.copyWith(category: cat)),
                       ),
+                    _InlineMiniTag(
+                      label: '+ 新分类',
+                      selected: _addingCat,
+                      onTap: () => setState(() => _addingCat = !_addingCat),
                     ),
-                  ),
-                for (final k in e.keys)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(k, style: UiText.mono(10.5, color: c.muted)),
+                  ],
+                ),
+                if (_addingCat)
+                  Row(
+                    spacing: 5,
+                    children: [
+                      Expanded(
+                        child: TextStudioInputField(
+                          controller: _newCatCtrl,
+                          hint: '输入新分类名，回车应用',
+                          autofocus: true,
+                          onSubmitted: (_) => _commitInlineCategory(),
+                        ),
+                      ),
+                      _TinyAction(
+                        label: '添加',
+                        accent: true,
+                        onTap: _commitInlineCategory,
+                      ),
+                    ],
                   ),
               ],
             ),
-          if (widget.expanded) ...[
-            TextStudioInputField(
-              controller: _keysCtrl,
-              onChanged: (v) => widget.onUpdate(
-                e.copyWith(
-                  keys: v
-                      .split(RegExp(r'[,，]'))
-                      .map((s) => s.trim())
-                      .where((s) => s.isNotEmpty)
-                      .toList(),
+            // 就地快速切触发模式
+            Row(
+              spacing: 4,
+              children: [
+                for (final mode in triggerChoices)
+                  _InlineMiniTag(
+                    label: lorebookTriggerModeLabel(mode),
+                    selected: e.triggerMode == mode,
+                    onTap: () =>
+                        widget.onUpdate(e.copyWith(triggerMode: mode)),
+                  ),
+              ],
+            ),
+            if (e.triggerMode == LorebookTriggerMode.keyword)
+              TextStudioInputField(
+                controller: _keysCtrl,
+                hint: '触发关键词（逗号分隔）',
+                onChanged: (v) => widget.onUpdate(
+                  e.copyWith(
+                    keys: v
+                        .split(RegExp(r'[,，]'))
+                        .map((s) => s.trim())
+                        .where((s) => s.isNotEmpty)
+                        .toList(),
+                  ),
                 ),
               ),
-            ),
             TextStudioInputField(
               controller: _contentCtrl,
               minLines: 3,
-              maxLines: 5,
+              maxLines: 6,
               onChanged: (v) => widget.onUpdate(e.copyWith(content: v)),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 6,
               children: [
+                if (widget.onConvertToPersona != null)
+                  _TinyAction(
+                    label: '转为人设',
+                    onTap: widget.onConvertToPersona!,
+                  ),
                 if (widget.onOpenAdvanced != null)
                   _TinyAction(
-                    label: '高级触发…',
+                    label: widget.isOfficialNai ? '高级选项…' : '高级触发…',
                     accent: true,
                     onTap: widget.onOpenAdvanced!,
                   ),
@@ -5308,17 +5613,84 @@ class _LoreCardState extends State<_LoreCard> {
                 ),
               ],
             ),
-          ] else
-            GestureDetector(
-              onTap: widget.onToggleExpand,
-              child: Text(
-                e.content,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(11.5, color: c.muted, height: 1.45),
-              ),
-            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// 侧栏列表专用的克制单色微型开关（26×14，避免 10+ 个高饱和亮蓝大开关抢占视觉焦点）。
+class _CompactMonoToggle extends StatelessWidget {
+  const _CompactMonoToggle({required this.value});
+  final bool value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: 26,
+      height: 14,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: value
+            ? c.ink.withValues(alpha: c.dark ? .72 : .78)
+            : c.control,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: value ? Colors.transparent : c.border,
+          width: 0.8,
+        ),
+      ),
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 140),
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: value ? c.bg : c.muted,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineMiniTag extends StatelessWidget {
+  const _InlineMiniTag({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: selected ? c.raised : c.control.withValues(alpha: .7),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: selected ? c.strong : c.border),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(
+            10,
+            weight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? c.ink : c.muted,
+          ),
+        ),
       ),
     );
   }
@@ -5601,54 +5973,6 @@ class _MinimalSliderPainter extends CustomPainter {
       old.track != track ||
       old.thumb != thumb ||
       old.thumbBorder != thumbBorder;
-}
-
-class _RemovableTag extends StatelessWidget {
-  const _RemovableTag({
-    required this.label,
-    required this.onRemove,
-    this.accent = false,
-  });
-
-  final String label;
-  final VoidCallback onRemove;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 3, 5, 3),
-      decoration: BoxDecoration(
-        color: c.control,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: accent ? c.strong.withValues(alpha: .42) : c.border,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Text(
-            label,
-            style: UiText.sans(11, color: c.ink),
-          ),
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: onRemove,
-              child: Icon(
-                Icons.close,
-                size: 11,
-                color: c.faint,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _FilterChipPill extends StatelessWidget {

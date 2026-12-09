@@ -352,7 +352,7 @@ class NaiTextAgentTools {
     'enabled': e.enabled,
     'story_id': e.storyId,
     'group_id': e.groupId,
-    'category': e.category.name,
+    'category': e.category,
     'trigger_mode': e.triggerMode.name,
     if (e.secondaryKeys.isNotEmpty) 'secondary_keys': e.secondaryKeys,
     if (e.secondaryKeys.isNotEmpty) 'selective_logic': e.selectiveLogic.name,
@@ -381,7 +381,7 @@ class NaiTextAgentTools {
     Map<String, dynamic> map,
   ) => base.copyWith(
     category: map.containsKey('category')
-        ? LorebookCategory.fromName(map['category'] as String?)
+        ? LorebookCategories.normalize(map['category'] as String?)
         : null,
     triggerMode: map.containsKey('trigger_mode')
         ? LorebookTriggerMode.fromName(map['trigger_mode'] as String?)
@@ -602,6 +602,7 @@ class NaiTextAgentTools {
           },
           'memory': story.memory,
           'authors_note': story.authorsNote,
+          'lorebook_categories': story.lorebookCategories,
           'board_cards': [
             for (var i = 0; i < story.boardCards.length; i++)
               _serializeBoardCardSummary(story.boardCards[i], i),
@@ -658,7 +659,6 @@ class NaiTextAgentTools {
           story: story,
           availableLorebooks: state.lorebooks,
           contextBudget: model.contextLimit,
-          persona: activePersona,
         );
         loreEvaluationJson = _serializeLoreEvaluation(assembly.loreEvaluation);
         activeStoryJson = {
@@ -668,6 +668,7 @@ class NaiTextAgentTools {
           'mode': story.mode.name,
           'title': story.title,
           'folder': story.folder,
+          'lorebook_categories': story.lorebookCategories,
           'model_id': story.modelId,
           'provider_id': story.providerId,
           'is_official_nai_model': true,
@@ -937,6 +938,15 @@ class NaiTextAgentTools {
         return naiAgentTextResult({
           'ok': true,
           'count': filtered.length,
+          if (scopedStory != null)
+            'categories': scopedStory.lorebookCategories
+          else if (filterGroupId != null && filterGroupId.isNotEmpty)
+            'categories':
+                state.lorebookGroups
+                    .where((g) => g.id == filterGroupId)
+                    .firstOrNull
+                    ?.lorebookCategories ??
+                LorebookCategories.defaultCategories,
           'entries': filtered.map((e) => _serializeLorebook(e)).toList(),
         });
 
@@ -979,7 +989,7 @@ class NaiTextAgentTools {
           storyId: targetStoryId,
           groupId: hasGroup ? groupId : null,
           enabled: params['enabled'] != false,
-          category: LorebookCategory.fromName(params['category'] as String?),
+          category: LorebookCategories.normalize(params['category'] as String?),
           triggerMode: LorebookTriggerMode.fromName(
             params['trigger_mode'] as String?,
           ),
@@ -1042,7 +1052,7 @@ class NaiTextAgentTools {
               enabled: map['enabled'] != false,
               storyId: itemStory,
               groupId: hasItemGroup ? itemGroup : null,
-              category: LorebookCategory.fromName(map['category'] as String?),
+              category: LorebookCategories.normalize(map['category'] as String?),
               triggerMode: LorebookTriggerMode.fromName(
                 map['trigger_mode'] as String?,
               ),
@@ -1173,6 +1183,48 @@ class NaiTextAgentTools {
         }
         ctrl.deleteLorebook(id);
         return naiAgentTextResult({'ok': true, 'deleted_id': id});
+
+      case 'set_categories':
+        final rawCats = params['categories'];
+        if (rawCats is! List) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'categories array is required for set_categories.',
+          );
+        }
+        final targetGroupId = (params['group_id'] as String?)?.trim();
+        final hasGroup = targetGroupId != null && targetGroupId.isNotEmpty;
+        final targetStoryId = hasGroup
+            ? null
+            : ((params['story_id'] as String?)?.trim().isNotEmpty == true
+                  ? (params['story_id'] as String).trim()
+                  : state.activeStory?.id);
+        final nextCats = LorebookCategories.normalizeList(
+          rawCats.map((e) => e.toString()),
+        );
+        final prevCats = hasGroup
+            ? (state.lorebookGroups
+                      .where((g) => g.id == targetGroupId)
+                      .firstOrNull
+                      ?.lorebookCategories ??
+                  const <String>[])
+            : (targetStoryId != null
+                  ? (_findStory(targetStoryId)?.lorebookCategories ??
+                        const <String>[])
+                  : const <String>[]);
+        final deleted = prevCats.where((c) => !nextCats.contains(c)).toSet();
+        ctrl.updateLorebookCategories(
+          storyId: targetStoryId,
+          groupId: hasGroup ? targetGroupId : null,
+          categories: nextCats,
+          deleted: deleted,
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          if (targetStoryId != null) 'story_id': targetStoryId,
+          if (hasGroup) 'group_id': targetGroupId,
+          'categories': nextCats,
+        });
 
       case 'analyze':
         final story = _findStory(params['story_id'] as String?);

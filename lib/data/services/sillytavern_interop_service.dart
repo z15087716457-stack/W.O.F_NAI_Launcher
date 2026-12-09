@@ -624,7 +624,7 @@ class SillyTavernInteropService {
         'excludeRecursion': e.excludeRecursion,
         'preventRecursion': e.preventRecursion,
         'delayUntilRecursion': e.delayUntilRecursion,
-        'category': e.category.name,
+        if (e.category.isNotEmpty) 'category': e.category,
         if (e.highlightInProse != null) 'highlightInProse': e.highlightInProse,
       };
     }

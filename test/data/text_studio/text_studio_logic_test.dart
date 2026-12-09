@@ -208,8 +208,16 @@ void main() {
       expect(assembly.triggeredLorebooks.map((e) => e.id), ['l1']);
       expect(assembly.stopSequences, contains('\n>'));
       expect(assembly.messages.first['role'], 'system');
-      expect(assembly.messages.first['content'], contains('Location: 钟楼三层'));
-      expect(assembly.messages.first['content'], contains('Inventory: 煤油灯, 银钥'));
+      // B9-4: NAI 官方引擎严格对齐官网，不注入非官方冒险便签或 Player Persona
+      expect(
+        assembly.messages.first['content'],
+        isNot(contains('Location: 钟楼三层')),
+      );
+      expect(
+        assembly.messages.first['content'],
+        isNot(contains('Inventory: 煤油灯, 银钥')),
+      );
+      expect(assembly.messages.first['content'], contains('林雾是守夜人。'));
       expect(assembly.messages.first['content'], contains('旧港务协会的信物。'));
       expect(assembly.messages.last['content'], contains('> 你摸向胸前的银钥。'));
       expect(assembly.messages.last['content'], contains('[ 保持悬疑节奏 ]'));
@@ -357,16 +365,11 @@ void main() {
       expect(story.blocks.last.source, TextBlockSource.ai);
       expect(story.blocks.last.activeText, '铁门后传来水声。');
 
-      // 1b. Auto-refreshed suggestions after AI turn + manual refresh avoids current
+      // 1b. B9-4: NAI 官方引擎严格对齐官网，不自动刷新或调用 AI 行动建议
       await Future<void>.delayed(Duration.zero);
-      story = controller.state.activeStory!;
-      expect(story.suggestions.first.text, '动态行动建议 #1');
-      expect(story.suggestions.length, 4);
+      expect(api.capturedSuggestionsCalls, isEmpty);
       await controller.refreshSuggestions(avoidCurrent: true);
-      story = controller.state.activeStory!;
-      expect(story.suggestions.first.text, '动态行动建议 #2');
-      expect(api.capturedAvoid.last.first.text, '动态行动建议 #1');
-      expect(api.capturedAvoid.last.length, 4);
+      expect(api.capturedSuggestionsCalls, isEmpty);
 
       // 2. Retry last AI block creates a 2nd branch
       await controller.retryLastBlock();
@@ -1199,7 +1202,14 @@ void main() {
         TextBlockSource.doAction,
       );
 
-      // 2) 幕后（OOC）请求报错：记录 generationError，点重试原样重发幕后指令且不重复插块
+      // 2) B9-4: 第三方非 Pi 兜底故事的幕后（OOC）请求报错：记录 generationError，点重试原样重发幕后指令且不重复插块
+      controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '第三方兜底测试',
+        opening: '钟楼雨夜。',
+        engine: TextStoryEngine.thirdParty,
+      );
+      final tpInitialBlocks = controller.state.activeStory!.blocks.length;
       controller.setComposerMode(TextComposerMode.ooc);
       controllableApi.failNextWith = const TextGenerationApiException(
         statusCode: 502,
@@ -1207,13 +1217,19 @@ void main() {
       );
       await controller.submitAndGenerate(rawInput: '让广播在此刻突然中断');
       expect(controller.state.generationError, 'HTTP 502: Bad Gateway');
-      expect(controller.state.activeStory!.blocks.length, initialBlocks + 1);
+      // 第三方双边幕后会记录 1 条玩家幕后块（oocUser），报错后空 AI 块已清理
+      expect(controller.state.activeStory!.blocks.length, tpInitialBlocks + 1);
+      expect(
+        controller.state.activeStory!.blocks.last.source,
+        TextBlockSource.oocUser,
+      );
 
       controllableApi.failNextWith = null;
       controllableApi.autoReply = '广播在半句处戛然而止，雨声陡然放大。';
       await controller.retryLastBlock();
       expect(controller.state.generationError, isNull);
-      expect(controller.state.activeStory!.blocks.length, initialBlocks + 2);
+      // 重试绝不重复插入玩家幕后块，仅补回 1 条 GM 幕后回复
+      expect(controller.state.activeStory!.blocks.length, tpInitialBlocks + 2);
       expect(
         controller.state.activeStory!.blocks.last.activeText,
         '广播在半句处戛然而止，雨声陡然放大。',

@@ -461,27 +461,32 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       initialProviderId = null;
     }
     String? resolvedPersonaId;
-    if (personaId != null) {
-      final trimmedPid = personaId.trim();
-      resolvedPersonaId =
-          trimmedPid.isNotEmpty && state.personas.any((p) => p.id == trimmedPid)
-          ? trimmedPid
-          : null;
-    } else if (bindDefaultPersona) {
-      resolvedPersonaId = state.defaultPersona?.id;
+    if (targetEngine == TextStoryEngine.thirdParty) {
+      if (personaId != null) {
+        final trimmedPid = personaId.trim();
+        resolvedPersonaId =
+            trimmedPid.isNotEmpty &&
+                state.personas.any((p) => p.id == trimmedPid)
+            ? trimmedPid
+            : null;
+      } else if (bindDefaultPersona) {
+        resolvedPersonaId = state.defaultPersona?.id;
+      }
     }
     final resolvedPersona = resolvedPersonaId == null
         ? null
         : state.personas.where((p) => p.id == resolvedPersonaId).firstOrNull;
     final resolvedTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
     final resolvedCharName = characterName.trim();
-    final expander = TextStudioMacroExpander(
-      userName: (resolvedPersona?.name.trim().isNotEmpty == true)
-          ? resolvedPersona!.name.trim()
-          : '你',
-      charName: resolvedCharName.isNotEmpty ? resolvedCharName : resolvedTitle,
-    );
-    final expandedOpening = expander.expand(opening.trim());
+    final expandedOpening = targetEngine == TextStoryEngine.thirdParty
+        ? TextStudioMacroExpander(
+            userName: (resolvedPersona?.name.trim().isNotEmpty == true)
+                ? resolvedPersona!.name.trim()
+                : '你',
+            charName:
+                resolvedCharName.isNotEmpty ? resolvedCharName : resolvedTitle,
+          ).expand(opening.trim())
+        : opening.trim();
     final blocks = <TextStoryBlock>[
       if (expandedOpening.isNotEmpty)
         TextStoryBlock(
@@ -1287,12 +1292,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _activeTargetBranchIndex = null;
       _activeHasWrittenContent = false;
       final rawGenerated = buffer.toString().trim();
-      final cleanedGenerated = TextRegexApplier.apply(
-        rawGenerated,
-        state.regexRules,
-        stage: TextRegexStage.onCommit,
-        storyId: story.id,
-      ).trim();
+      final cleanedGenerated = story.isThirdPartyEngine
+          ? TextRegexApplier.apply(
+              rawGenerated,
+              state.regexRules,
+              stage: TextRegexStage.onCommit,
+              storyId: story.id,
+            ).trim()
+          : rawGenerated;
       final generatedText =
           cleanedGenerated.isNotEmpty ? cleanedGenerated : rawGenerated;
       // 如果未生成任何内容就报错或取消，清理空白占位分支
@@ -1332,6 +1339,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         if (error == null &&
             generatedText.trim().isNotEmpty &&
             latest != null &&
+            latest.isThirdPartyEngine &&
             latest.mode == TextStoryMode.adventure &&
             state.readingPrefs.showSuggestions) {
           unawaited(refreshSuggestions());
@@ -1883,7 +1891,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   Future<void> refreshSuggestions({bool avoidCurrent = false}) async {
     if (state.generating) return;
     final story = state.activeStory;
-    if (story == null || story.mode != TextStoryMode.adventure) return;
+    if (story == null ||
+        !story.isThirdPartyEngine ||
+        story.mode != TextStoryMode.adventure) {
+      return;
+    }
 
     _cancelSuggestionsRefresh();
     final token = CancelToken();
@@ -2388,7 +2400,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? storyId,
     String? groupId,
     bool enabled = true,
-    LorebookCategory category = LorebookCategory.general,
+    String category = LorebookCategories.uncategorized,
     LorebookTriggerMode triggerMode = LorebookTriggerMode.keyword,
     List<String> secondaryKeys = const [],
     LorebookSelectiveLogic selectiveLogic = LorebookSelectiveLogic.andAny,
@@ -2419,7 +2431,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       enabled: enabled,
       storyId: normalizedStory,
       groupId: normalizedGroup,
-      category: category,
+      category: LorebookCategories.normalize(category),
       triggerMode: triggerMode,
       secondaryKeys: List.unmodifiable(
         secondaryKeys.map((k) => k.trim()).where((k) => k.isNotEmpty),
@@ -2440,7 +2452,107 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final next = [entry, ...state.lorebooks];
     state = state.copyWith(lorebooks: List.unmodifiable(next));
     unawaited(_storage.saveLorebooks(next));
+    _ensureCategoryRegistered(
+      storyId: normalizedStory,
+      groupId: normalizedGroup,
+      category: entry.category,
+    );
     return entry;
+  }
+
+  void _ensureCategoryRegistered({
+    String? storyId,
+    String? groupId,
+    required String category,
+  }) {
+    final norm = LorebookCategories.normalize(category);
+    if (norm.isEmpty) return;
+    if (groupId != null && groupId.isNotEmpty) {
+      final group = state.lorebookGroups
+          .where((g) => g.id == groupId)
+          .firstOrNull;
+      if (group != null && !group.lorebookCategories.contains(norm)) {
+        updateLorebookGroup(
+          group.copyWith(
+            lorebookCategories: List.unmodifiable([
+              ...group.lorebookCategories,
+              norm,
+            ]),
+          ),
+        );
+      }
+      return;
+    }
+    if (storyId != null && storyId.isNotEmpty) {
+      final story = state.stories.where((s) => s.id == storyId).firstOrNull;
+      if (story != null && !story.lorebookCategories.contains(norm)) {
+        updateStoryById(
+          storyId,
+          (s) => s.copyWith(
+            lorebookCategories: List.unmodifiable([
+              ...s.lorebookCategories,
+              norm,
+            ]),
+          ),
+          touchUpdatedAt: false,
+        );
+      }
+    }
+  }
+
+  /// 更新指定故事或共享世界观组的自由分类清单，并同步应用重命名（更新词条分类）与删除（词条平滑回落未分类）。
+  void updateLorebookCategories({
+    String? storyId,
+    String? groupId,
+    required List<String> categories,
+    Map<String, String> renames = const {},
+    Set<String> deleted = const {},
+  }) {
+    final normalizedCats = LorebookCategories.normalizeList(categories);
+    final hasGroup = groupId != null && groupId.trim().isNotEmpty;
+    final hasStory = !hasGroup && storyId != null && storyId.trim().isNotEmpty;
+
+    if (hasGroup) {
+      final group = state.lorebookGroups
+          .where((g) => g.id == groupId)
+          .firstOrNull;
+      if (group != null) {
+        updateLorebookGroup(group.copyWith(lorebookCategories: normalizedCats));
+      }
+    } else if (hasStory) {
+      updateStoryById(
+        storyId,
+        (s) => s.copyWith(lorebookCategories: normalizedCats),
+        touchUpdatedAt: false,
+      );
+    }
+
+    if (renames.isEmpty && deleted.isEmpty) return;
+    var changed = false;
+    final nextLore = [
+      for (final e in state.lorebooks)
+        () {
+          final inScope = hasGroup
+              ? e.groupId == groupId
+              : (hasStory ? e.storyId == storyId : e.isUnassigned);
+          if (!inScope || e.category.isEmpty) return e;
+          if (renames.containsKey(e.category)) {
+            final target = LorebookCategories.normalize(renames[e.category]);
+            if (target != e.category) {
+              changed = true;
+              return e.copyWith(category: target);
+            }
+          } else if (deleted.contains(e.category)) {
+            changed = true;
+            return e.copyWith(category: LorebookCategories.uncategorized);
+          }
+          return e;
+        }(),
+    ];
+    if (changed) {
+      state = state.copyWith(lorebooks: List.unmodifiable(nextLore));
+      unawaited(_storage.saveLorebooks(nextLore));
+    }
   }
 
   void moveLorebook(
@@ -2543,11 +2655,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void updateLorebook(TextLorebookEntry updated) {
+    final normalized = updated.copyWith(
+      category: LorebookCategories.normalize(updated.category),
+    );
     final next = [
-      for (final e in state.lorebooks) e.id == updated.id ? updated : e,
+      for (final e in state.lorebooks) e.id == normalized.id ? normalized : e,
     ];
     state = state.copyWith(lorebooks: List.unmodifiable(next));
     unawaited(_storage.saveLorebooks(next));
+    _ensureCategoryRegistered(
+      storyId: normalized.storyId,
+      groupId: normalized.groupId,
+      category: normalized.category,
+    );
   }
 
   void toggleLorebook(String id) {
@@ -2862,6 +2982,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void bindStoryPersona(String storyId, String? personaId) {
+    final target = state.stories.where((s) => s.id == storyId).firstOrNull;
+    if (target == null || target.isOfficialEngine) return;
     final trimmed = personaId?.trim();
     final valid =
         trimmed != null &&
@@ -2974,6 +3096,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       authorsNote: source.authorsNote,
       adventureNotes: source.adventureNotes,
       attachedLoreGroupIds: List.unmodifiable(source.attachedLoreGroupIds),
+      lorebookCategories: List.unmodifiable(source.lorebookCategories),
       personaId: source.personaId,
       characterName: source.characterName,
       loreTokenBudget: source.loreTokenBudget,

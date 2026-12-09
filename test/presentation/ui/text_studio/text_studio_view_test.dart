@@ -64,6 +64,17 @@ void main() {
     VoidCallback? onToggleAgent,
     VoidCallback? onImportSillyTavernCard,
     VoidCallback? onImportSillyTavernPreset,
+    void Function(String storyId, String? personaId)? onBindStoryPersona,
+    void Function(String blockId, {String? title})? onForkStoryFromBlock,
+    ValueChanged<TextRegexRule>? onUpsertRegexRule,
+    void Function({
+      String? storyId,
+      String? groupId,
+      required List<String> categories,
+      Map<String, String> renames,
+      Set<String> deleted,
+    })?
+    onUpdateLorebookCategories,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -123,6 +134,10 @@ void main() {
     onToggleAgent: onToggleAgent,
     onImportSillyTavernCard: onImportSillyTavernCard,
     onImportSillyTavernPreset: onImportSillyTavernPreset,
+    onBindStoryPersona: onBindStoryPersona,
+    onForkStoryFromBlock: onForkStoryFromBlock,
+    onUpsertRegexRule: onUpsertRegexRule,
+    onUpdateLorebookCategories: onUpdateLorebookCategories,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -133,16 +148,19 @@ void main() {
     addTearDown(tester.view.reset);
 
     final stories = TextStudioStorageService.buildDefaultStarterStories();
+    final tpStory = stories.first.copyWith(
+      engine: TextStoryEngine.thirdParty,
+      providerId: 'deepseek',
+      modelId: 'deepseek-chat',
+    );
     final lore = TextStudioStorageService.buildDefaultStarterLorebooks();
     const model = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-    );
-    final assembly = TextContextAssembly.assemble(
-      story: stories.first,
-      availableLorebooks: lore,
+      modelId: 'deepseek-chat',
+      displayName: 'DeepSeek',
+      badge: 'DeepSeek',
+      subtitle: 'Third Party',
+      isOfficialNai: false,
+      providerId: 'deepseek',
     );
 
     String? submitted;
@@ -160,12 +178,12 @@ void main() {
           body: TextStudioView(
             data: TextStudioViewData(
               subPage: NavTextPage.stories,
-              stories: stories,
-              activeStory: stories.first,
+              stories: [tpStory, ...stories.skip(1)],
+              activeStory: tpStory,
               lorebooks: lore,
               availableModels: const [model],
               activeModel: model,
-              contextAssembly: assembly,
+              contextAssembly: null,
               readingPrefs: const TextReadingPrefs(),
               composerMode: TextComposerMode.doAction,
               scenarios: TextStudioStorageService.builtInScenarios,
@@ -530,13 +548,20 @@ void main() {
     ];
 
     var story = TextStudioStorageService.buildDefaultStarterStories().first
-        .copyWith(suggestions: choices('谨慎探索', 10));
+        .copyWith(
+          engine: TextStoryEngine.thirdParty,
+          providerId: 'deepseek',
+          modelId: 'deepseek-chat',
+          suggestions: choices('谨慎探索', 10),
+        );
     TextComposerMode? selectedMode;
     const model = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
+      modelId: 'deepseek-chat',
+      displayName: 'DeepSeek',
+      badge: 'DeepSeek',
       subtitle: '',
+      isOfficialNai: false,
+      providerId: 'deepseek',
     );
     const boundaryKey = Key('suggestions-capture');
 
@@ -2471,7 +2496,7 @@ void main() {
         id: 'l_const',
         storyId: 'st_v2',
         name: '叙事禁令',
-        category: LorebookCategory.rule,
+        category: '规则',
         triggerMode: LorebookTriggerMode.constant,
         keys: ['少年'],
         content: '严禁替玩家决定行动。',
@@ -2480,7 +2505,7 @@ void main() {
         id: 'l_kw',
         storyId: 'st_v2',
         name: '小野寺旬',
-        category: LorebookCategory.character,
+        category: '角色',
         triggerMode: LorebookTriggerMode.keyword,
         keys: ['少年'],
         content: '高二少年，在鱼市帮忙。',
@@ -2624,6 +2649,327 @@ void main() {
       await tester.tap(find.byIcon(Icons.chevron_right_rounded));
       await tester.pumpAndSettle();
       expect(find.textContaining('苍羽澪躲进屋檐下'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'B9: custom lore categories grouped sidebar, official NAI strict alignment, autoCompact default true & concise copy',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 920);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      // B9-5: TextGenerationParams.autoCompact defaults to true and persists explicit false
+      expect(const TextGenerationParams().autoCompact, isTrue);
+      expect(
+        TextGenerationParams.fromJson(const {'presetId': 'default'}).autoCompact,
+        isTrue,
+      );
+      expect(
+        TextGenerationParams.fromJson(
+          const TextGenerationParams(autoCompact: false).toJson(),
+        ).autoCompact,
+        isFalse,
+      );
+
+      // 1. Official NAI story: strictly aligned with NovelAI official (no Persona, no Forge, no Regex, no Suggestions, no Adventure Notes, no Fork)
+      const officialModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: 'Official',
+        isOfficialNai: true,
+      );
+      const thirdPartyModel = TextModelOption(
+        modelId: 'deepseek-chat',
+        displayName: 'DeepSeek',
+        badge: 'DeepSeek',
+        subtitle: 'Third Party',
+        isOfficialNai: false,
+        providerId: 'deepseek',
+      );
+      final persona = TextPersona(
+        id: 'p_official_test',
+        name: '苍羽澪',
+        description: '不应出现在官方 NAI',
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      );
+      final officialStory = TextStory(
+        id: 'st_official_b9',
+        title: '官方纯正测试',
+        engine: TextStoryEngine.officialNai,
+        mode: TextStoryMode.adventure,
+        modelId: TextModels.xialongV1,
+        memory: '林雾是守夜人。',
+        authorsNote: '[ 保持悬疑 ]',
+        adventureNotes: const TextAdventureNotes(
+          location: '钟楼三层',
+          statuses: ['警觉'],
+          items: ['煤油灯'],
+        ),
+        suggestions: const [
+          TextAdventureSuggestion(
+            mode: TextComposerMode.doAction,
+            label: '不应显示',
+            text: '不应显示建议',
+          ),
+        ],
+        blocks: [
+          TextStoryBlock(
+            id: 'b_off_1',
+            source: TextBlockSource.ai,
+            branches: const ['<status>原样保留</status>海雾漫过防波堤。'],
+            createdAt: DateTime(2026, 12, 9),
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      );
+      const rxRule = TextRegexRule(
+        id: 'rx_b9',
+        name: '隐藏标签',
+        pattern: r'<status>.*?</status>',
+        replacement: '',
+        stage: TextRegexStage.displayOnly,
+        enabled: true,
+      );
+      final officialAssembly = TextContextAssembly.assemble(
+        story: officialStory,
+        availableLorebooks: const [],
+        persona: persona,
+      );
+
+      const officialBoundaryKey = Key('b9-official-boundary');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: officialBoundaryKey,
+              child: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [officialStory],
+                  activeStory: officialStory,
+                  lorebooks: const [],
+                  personas: [persona],
+                  activePersona: null,
+                  regexRules: const [rxRule],
+                  availableModels: const [officialModel, thirdPartyModel],
+                  activeModel: officialModel,
+                  contextAssembly: officialAssembly,
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: const [],
+                ),
+                actions: noopActions(
+                  onBindStoryPersona: (_, __) {},
+                  onForkStoryFromBlock: (_, {title}) {},
+                  onUpsertRegexRule: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Official NAI hides topbar Persona, quick suggestions, adventure notes, and does NOT strip regex
+      expect(find.byKey(const Key('text-studio-topbar-persona-btn')), findsNothing);
+      expect(find.byKey(const Key('text-studio-suggestions-scroll')), findsNothing);
+      expect(find.text('不应显示'), findsNothing);
+      expect(find.text('钟楼三层'), findsNothing);
+      expect(find.textContaining('<status>原样保留</status>'), findsOneWidget);
+
+      // Official NAI Params tab hides Forge model, global suggestions config, and regex rules
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-scene-forge-model-dropdown')), findsNothing);
+      expect(find.byKey(const Key('text-studio-suggestions-config-card')), findsNothing);
+      expect(find.byKey(const Key('text-studio-regex-rules-card')), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(officialBoundaryKey),
+        'b9-official-nai-params',
+        const Rect.fromLTWH(1100, 0, 340, 860),
+      );
+
+      // 2. Third-party story: B9-1 bar alignment, B9-2 custom lorebook categories ('PTQ特殊异常'), grouped sidebar & concise B9-5 copy
+      final tpStory = TextStory(
+        id: 'st_tp_b9',
+        title: 'PTQ 异常档案',
+        engine: TextStoryEngine.thirdParty,
+        mode: TextStoryMode.adventure,
+        providerId: 'deepseek',
+        modelId: 'deepseek-chat',
+        lorebookCategories: const ['PTQ特殊异常', '角色'],
+        blocks: [
+          TextStoryBlock(
+            id: 'b_tp_1',
+            source: TextBlockSource.prompt,
+            branches: const [
+              '潮声是先从耳朵里退出去的。\n\n不是变小，是“退”——像有人把整片海往外拉了一截。\n\n更外面的那块水泥墩上，坐着一只三花猫，耳朵后贴，它也不动。',
+            ],
+            createdAt: DateTime(2026, 12, 9, 10, 0),
+          ),
+          TextStoryBlock(
+            id: 'b_tp_2',
+            source: TextBlockSource.doAction,
+            branches: const ['缓步走近水泥墩，观察那只三花猫的反应。'],
+            createdAt: DateTime(2026, 12, 9, 10, 1),
+          ),
+          TextStoryBlock(
+            id: 'b_tp_3',
+            source: TextBlockSource.oocAi,
+            branches: const ['已为你收容「PTQ-017 潮声」档案，并挂载自定义分类。'],
+            createdAt: DateTime(2026, 12, 9, 10, 2),
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      );
+      const customLore = [
+        TextLorebookEntry(
+          id: 'l_ptq',
+          storyId: 'st_tp_b9',
+          name: 'PTQ-017 潮声',
+          category: 'PTQ特殊异常',
+          keys: ['潮声'],
+          content: '不可逆时空回响异常。',
+        ),
+        TextLorebookEntry(
+          id: 'l_ptq2',
+          storyId: 'st_tp_b9',
+          name: '停摆的钟与退潮',
+          category: 'PTQ特殊异常',
+          keys: ['钟楼'],
+          content: '退潮时滩上会露出不属于这里的东西。',
+        ),
+        TextLorebookEntry(
+          id: 'l_char',
+          storyId: 'st_tp_b9',
+          name: '三花猫「盐」',
+          category: '角色',
+          keys: ['三花猫'],
+          content: '爱坐在防波堤最外面的水泥墩上。',
+        ),
+        TextLorebookEntry(
+          id: 'l_uncat',
+          storyId: 'st_tp_b9',
+          name: '防波堤随记',
+          category: '',
+          keys: ['水泥墩'],
+          content: '未分类的旧笔记。',
+        ),
+      ];
+      final tpStats = ThirdPartyContextStats.compute(
+        story: tpStory,
+        availableLorebooks: customLore,
+        contextWindow: 128000,
+      );
+
+      const tpBoundaryKey = Key('b9-tp-boundary');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: tpBoundaryKey,
+              child: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [tpStory],
+                  activeStory: tpStory,
+                  lorebooks: customLore,
+                  availableModels: const [officialModel, thirdPartyModel],
+                  activeModel: thirdPartyModel,
+                  contextAssembly: null,
+                  thirdPartyContextStats: tpStats,
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: const [],
+                ),
+                actions: noopActions(
+                  onUpdateLorebookCategories: ({
+                    storyId,
+                    groupId,
+                    required categories,
+                    renames = const {},
+                    deleted = const {},
+                  }) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Lorebook tab: always-visible filter bar & collapsible custom category sections
+      await tester.tap(find.text('世界书'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-lore-filter-bar')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-lore-group-PTQ特殊异常')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-lore-group-角色')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-lore-group-')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-lore-manage-categories-btn')), findsOneWidget);
+
+      // Capture real-font prose bar alignment + grouped lorebook sidebar
+      await captureUiuxRegion(
+        tester,
+        find.byKey(tpBoundaryKey),
+        'b9-prose-bar-alignment',
+        const Rect.fromLTWH(280, 50, 760, 420),
+      );
+      await captureUiuxRegion(
+        tester,
+        find.byKey(tpBoundaryKey),
+        'b9-lorebook-sidebar',
+        const Rect.fromLTWH(1100, 0, 340, 760),
+      );
+
+      // Expand one lore card -> verify inline custom category switcher renders
+      await tester.tap(find.text('PTQ-017 潮声'));
+      await tester.pumpAndSettle();
+      expect(find.text('+ 新分类'), findsOneWidget);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(tpBoundaryKey),
+        'b9-lorebook-sidebar-expanded',
+        const Rect.fromLTWH(1100, 0, 340, 760),
+      );
+
+      // Open New Entry dialog -> verify no duplicated "（逗号分隔）（逗号分隔）"
+      await tester.tap(find.text('添加'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('（逗号分隔）（逗号分隔）'), findsNothing);
+      expect(find.text('PTQ特殊异常'), findsWidgets);
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Switch to Params tab -> verify B9-5 concise labels & default-on autoCompact
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      expect(find.text('自动压缩'), findsOneWidget);
+      expect(find.text('高水位自动压缩'), findsNothing);
+      expect(find.textContaining('防止依赖历史思维链的模型降智'), findsOneWidget);
+      expect(find.textContaining('最最前面'), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(tpBoundaryKey),
+        'b9-third-party-params',
+        const Rect.fromLTWH(1100, 0, 340, 860),
+      );
     },
   );
 }

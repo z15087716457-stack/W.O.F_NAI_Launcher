@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import 'nai_agent_workspace_provider.dart';
+import 'nai_text_agent_provider.dart';
 
 /// 欢迎页快捷信息：一张卡片 = 图标 + 标题 + 说明 + 发给 Agent 的内容。
 /// 内置的几条没被改过时（[builtin] 非 null 且标题/内容为空）按界面语言显示；
@@ -106,7 +107,16 @@ const naiAgentQuickIcons = [
   'folder',
 ];
 
-const naiAgentQuickBuiltins = ['review', 'analyze', 'variants', 'blocks'];
+const naiAgentQuickBuiltins = [
+  'review',
+  'analyze',
+  'variants',
+  'blocks',
+  'text_scenario',
+  'text_lorebook',
+  'text_notes',
+  'text_audit',
+];
 
 /// 欢迎页最多显示几张。
 const naiAgentQuickMax = 6;
@@ -126,11 +136,38 @@ const naiAgentQuickDefaults = [
   NaiAgentQuickMessage(id: 'builtin-blocks', icon: 'layers', builtin: 'blocks'),
 ];
 
-/// 全局快捷信息（`agent-data/quick-messages.json`），不分工作区。
+const textAgentQuickDefaults = [
+  NaiAgentQuickMessage(
+    id: 'builtin-text-scenario',
+    icon: 'wand',
+    builtin: 'text_scenario',
+  ),
+  NaiAgentQuickMessage(
+    id: 'builtin-text-lorebook',
+    icon: 'book',
+    builtin: 'text_lorebook',
+  ),
+  NaiAgentQuickMessage(
+    id: 'builtin-text-notes',
+    icon: 'pen',
+    builtin: 'text_notes',
+  ),
+  NaiAgentQuickMessage(
+    id: 'builtin-text-audit',
+    icon: 'search',
+    builtin: 'text_audit',
+  ),
+];
+
+/// 全局快捷信息（生图：`agent-data/quick-messages.json`；文字：`text-agent-data/quick-messages.json`），不分工作区。
 class NaiAgentQuickMessages extends ChangeNotifier {
-  NaiAgentQuickMessages(this.file);
+  NaiAgentQuickMessages(
+    this.file, {
+    this.defaults = naiAgentQuickDefaults,
+  }) : items = defaults;
   final File file;
-  List<NaiAgentQuickMessage> items = naiAgentQuickDefaults;
+  final List<NaiAgentQuickMessage> defaults;
+  List<NaiAgentQuickMessage> items;
   bool _loaded = false;
   Future<void>? _pending;
   bool _disposed = false;
@@ -205,7 +242,7 @@ class NaiAgentQuickMessages extends ChangeNotifier {
     return save(list);
   }
 
-  Future<void> restoreDefaults() => save(naiAgentQuickDefaults);
+  Future<void> restoreDefaults() => save(defaults);
 
   static String newId() => const Uuid().v4();
 }
@@ -215,6 +252,17 @@ final naiAgentQuickMessagesProvider =
       final store = ref.read(naiAgentWorkspaceStoreProvider);
       final messages = NaiAgentQuickMessages(
         File(p.join(store.root.path, 'quick-messages.json')),
+      );
+      messages.load();
+      return messages;
+    });
+
+final textAgentQuickMessagesProvider =
+    ChangeNotifierProvider<NaiAgentQuickMessages>((ref) {
+      final store = ref.read(textAgentWorkspaceStoreProvider);
+      final messages = NaiAgentQuickMessages(
+        File(p.join(store.root.path, 'quick-messages.json')),
+        defaults: textAgentQuickDefaults,
       );
       messages.load();
       return messages;

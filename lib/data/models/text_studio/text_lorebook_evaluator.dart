@@ -2,20 +2,71 @@ import 'package:flutter/foundation.dart';
 
 import 'text_studio_models.dart';
 
-/// 世界书词条分类标签（打破“万物皆世界书”的扁平堆叠）。
-enum LorebookCategory {
-  general,
-  character,
-  location,
-  item,
-  faction,
-  rule;
+/// 自由自定义世界书词条分类辅助工具（无写死模板，故事与共享世界观组可自由增删改分类）。
+abstract final class LorebookCategories {
+  /// 空串表示「未分类」。
+  static const String uncategorized = '';
 
-  static LorebookCategory fromName(String? raw) {
-    for (final v in LorebookCategory.values) {
-      if (v.name == raw) return v;
+  /// 新建故事或共享世界观组时的默认预置分类（本质为普通字符串标签，可任意改名、排序或删除）。
+  static const List<String> defaultCategories = [
+    '角色',
+    '地点',
+    '道具',
+    '势力',
+    '规则',
+  ];
+
+  /// 兼容历史 6 项固定枚举值，其他自定义分类原样保留（去首尾空白）。
+  static String normalize(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return uncategorized;
+    return switch (trimmed.toLowerCase()) {
+      'general' || '未分类' => uncategorized,
+      'character' => '角色',
+      'location' => '地点',
+      'item' => '道具',
+      'faction' => '势力',
+      'rule' => '规则',
+      _ => trimmed,
+    };
+  }
+
+  /// 规范化分类列表：逐项归一化、剔除空串并按原序去重。
+  static List<String> normalizeList(Iterable<String> raw) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final item in raw) {
+      final norm = normalize(item);
+      if (norm.isEmpty || !seen.add(norm)) continue;
+      out.add(norm);
     }
-    return LorebookCategory.general;
+    return List.unmodifiable(out);
+  }
+
+  /// 是否属于默认不在正文画绿线的规则类词条（仅在词条未显式设置 `highlightInProse` 时生效）。
+  static bool isRuleLike(String category) {
+    final lower = category.trim().toLowerCase();
+    return lower == '规则' || lower == 'rule' || lower == 'rules';
+  }
+
+  /// 合并某作用域下已定义的分类清单与词条实际用到的分类，保证导入或 AI 自建的新分类总能可见。
+  static List<String> effectiveCategories({
+    required Iterable<String> defined,
+    required Iterable<TextLorebookEntry> entries,
+  }) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final c in defined) {
+      final norm = normalize(c);
+      if (norm.isEmpty || !seen.add(norm)) continue;
+      out.add(norm);
+    }
+    for (final e in entries) {
+      final norm = normalize(e.category);
+      if (norm.isEmpty || !seen.add(norm)) continue;
+      out.add(norm);
+    }
+    return List.unmodifiable(out);
   }
 }
 

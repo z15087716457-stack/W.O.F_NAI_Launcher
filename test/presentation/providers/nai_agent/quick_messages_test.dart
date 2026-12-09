@@ -69,4 +69,46 @@ void main() {
       expect(broken.items, naiAgentQuickDefaults);
     },
   );
+
+  test(
+    'text agent quick messages use independent defaults, localize and restore cleanly',
+    () async {
+      final zh = agentQuickItems(AppLocalizationsZh(), textAgentQuickDefaults);
+      final en = agentQuickItems(AppLocalizationsEn(), textAgentQuickDefaults);
+      expect(zh, hasLength(4));
+      expect(zh.first.title, '设计可玩跑团开局');
+      expect(en.first.title, 'Design Playable Scenario');
+
+      final file = File('${dir.path}/text-quick-messages.json');
+      final store = NaiAgentQuickMessages(
+        file,
+        defaults: textAgentQuickDefaults,
+      );
+      await store.load();
+      expect(store.items, textAgentQuickDefaults);
+      const custom = NaiAgentQuickMessage(
+        id: 'text-custom',
+        icon: 'book',
+        title: '整理异常档案',
+        prompt: '把当前故事里的异常归类到 PTQ特殊异常',
+        send: true,
+      );
+      await store.upsert(custom);
+      await store.remove('builtin-text-audit');
+
+      final reloaded = NaiAgentQuickMessages(
+        file,
+        defaults: textAgentQuickDefaults,
+      );
+      await reloaded.load();
+      expect(reloaded.items.map((m) => m.id), [
+        'builtin-text-scenario',
+        'builtin-text-lorebook',
+        'builtin-text-notes',
+        'text-custom',
+      ]);
+      await reloaded.restoreDefaults();
+      expect(reloaded.items, textAgentQuickDefaults);
+    },
+  );
 }

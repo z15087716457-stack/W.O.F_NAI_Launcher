@@ -20709,13 +20709,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_tabParams => 'パラメータ';
 
   @override
-  String get textStudio_adventureNotes => '冒険メモ（自動コンテキスト）';
-
-  @override
   String get textStudio_location => '現在地';
-
-  @override
-  String get textStudio_statuses => '状態';
 
   @override
   String get textStudio_inventory => '所持品';
@@ -20853,9 +20847,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_recommended => '推奨';
-
-  @override
-  String get textStudio_loreClickHint => 'クリックして編集';
 
   @override
   String textStudio_loreHitRatio(int hit, int total, int tokens) {
@@ -21046,11 +21037,11 @@ class AppLocalizationsJa extends AppLocalizations {
       '「Auto」では推論パラメータを送らず、モデルの既定設定に任せます。';
 
   @override
-  String get textStudio_thirdPartySamplingToggle => '上流のサンプリング設定を上書き';
+  String get textStudio_thirdPartySamplingToggle => 'サンプリング設定をカスタム';
 
   @override
   String get textStudio_thirdPartySamplingHint =>
-      '最新モデルの多くは Temperature / Top P / Stop を固定しています。上流が対応している場合のみ有効にしてください。';
+      '既定ではモデル側の設定を使用します。上流が対応している場合のみオンにしてください。';
 
   @override
   String get textStudio_agentToggleTooltip => 'テキスト Agent（世界観・シナリオ設計）';
@@ -21067,43 +21058,42 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickScenarioHint =>
-      'エンジンを確認し、シナリオ・動的ボード/ノート・ロアブックを一式作成';
+      'エンジンを確認し、シナリオ・背景設定・ロアブックを一式作成';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      'プレイ可能なアドベンチャーシナリオを一式設計してください（まず NovelAI 公式エンジンかサードパーティ Pi エンジンか、およびテーマ・雰囲気・主人公を確認し、エンジンに合わせてシナリオ・初期動的ボードまたは冒険ノート・関連ロアブックを作成してください）。';
+      'プレイ可能なアドベンチャーシナリオを一式設計してください（まず NovelAI 公式エンジンかサードパーティ Pi エンジンか、およびテーマ・雰囲気・主人公を確認し、エンジンに合わせてシナリオ・背景設定/動的ボード・カスタム分類ロアブックを作成してください）。';
 
   @override
   String get textStudio_agentQuickLoreTitle => '設定庫ロアブックを拡充';
 
   @override
-  String get textStudio_agentQuickLoreHint =>
-      '人物・勢力・場所と的確なトリガー語を物語専用/共有グループに整理';
+  String get textStudio_agentQuickLoreHint => '作品に合うカスタム分類と的確なトリガー語で設定を整理';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '現在の物語と設定庫の既存ロアブック・共有グループを読み取り、主要な人物・勢力・場所について的確なトリガー語付きの物語専用ロアブックを5件追加してください。';
+      '現在の物語と設定庫の既存分類・ロアブック・共有グループを読み取り、作品に合う分類と的確なトリガー語付きの物語専用ロアブックを5件追加してください。';
 
   @override
-  String get textStudio_agentQuickNotesTitle => 'ボード・記憶・メモを同期';
+  String get textStudio_agentQuickNotesTitle => 'ボードと背景設定を同期';
 
   @override
   String get textStudio_agentQuickNotesHint =>
-      'エンジンに合わせて動的ボードまたは冒険ノート・記憶・演出メモを更新';
+      'エンジンに合わせて動的ボード・背景設定/Memory・演出指示を更新';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '現在の物語のエンジン種別と最新ブロックを読み取り、Memory・著者注/演出メモに加え、動的ボード（サードパーティ時は board_agent 優先）または冒険ノート（公式エンジン時）を最新状況に合わせて同期してください。';
+      '現在の物語のエンジン種別と最新ブロックを読み取り、背景設定/Memory・演出指示/著者注を更新し、サードパーティ時は board_agent を優先して動的ボードを同期してください。';
 
   @override
   String get textStudio_agentQuickAuditTitle => 'ロアブックと設定を診断';
 
   @override
-  String get textStudio_agentQuickAuditHint => 'トークン消費・未発動キー・ノイズ語・矛盾を点検';
+  String get textStudio_agentQuickAuditHint => '命中率・ノイズ語・トークン比重・整合性を点検';
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '現在の物語のエンジン種別と状態を読み取り、有効なロアブックの命中率、広すぎるトリガー語、トークン消費、Memory・演出メモ/著者注・動的ボードまたは冒険ノートと本文間の整合性を診断して改善案を提案してください。';
+      '現在の物語のエンジン種別と状態を読み取り、有効なロアブックの命中率、広すぎるトリガー語、トークン消費、背景設定/Memory・演出指示/著者注・動的ボードと本文間の整合性を診断して改善案を提案してください。';
 
   @override
   String get textStudio_agentGreetMorning => 'おはようございます。今日はどんな世界を作りましょうか？';
@@ -21217,7 +21207,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_keepThinkingHint =>
-      '既定ではオフ（コンテキスト節約）。オンにすると本文上に思考バーを残し、履歴の思考もモデルへ返送します。';
+      'オフでコンテキストを節約。オンにすると履歴の思考をそのまま返送し、過去思考に依存するモデルの品質低下を防ぎます。';
 
   @override
   String get textStudio_compactionTitle => 'セッション圧縮';
@@ -21229,11 +21219,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_compacting => '圧縮中…';
 
   @override
-  String get textStudio_autoCompactToggle => '高使用率で自動圧縮';
+  String get textStudio_autoCompactToggle => '自動圧縮';
 
   @override
   String get textStudio_autoCompactHint =>
-      'コンテキストがしきい値に達すると現在のプレフィックスキャッシュを活かして序盤を圧縮します。';
+      'コンテキストがしきい値に達すると自動で圧縮し、直近の展開を保持します。';
 
   @override
   String textStudio_compactionDividerLabel(int count) {
@@ -21267,7 +21257,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_storyPrefixHint =>
-      '内蔵システムプロンプトの最上部に配置されます。空欄時はテキスト Agent 設定のグローバル前置を継承します。';
+      '内蔵プロンプトの前に配置されます。空欄時はテキスト Agent のグローバル前置を継承します。';
 
   @override
   String get set_agScopeImage => '画像';

@@ -965,7 +965,7 @@ SettingsAgentData settingsAgentData(
 }) {
   final scope = ref.watch(settingsAgentScopeProvider);
   final isText = scope == SettingsAgentScope.text;
-  final quick = settingsQuickData(ref, context);
+  final quick = settingsQuickData(ref, context, isText: isText);
   final store = ref.watch(
     isText ? textAgentWorkspaceStoreProvider : naiAgentWorkspaceStoreProvider,
   );

@@ -37170,23 +37170,11 @@ abstract class AppLocalizations {
   /// **'Params'**
   String get textStudio_tabParams;
 
-  /// No description provided for @textStudio_adventureNotes.
-  ///
-  /// In en, this message translates to:
-  /// **'Adventure Notes (Auto Context)'**
-  String get textStudio_adventureNotes;
-
   /// No description provided for @textStudio_location.
   ///
   /// In en, this message translates to:
   /// **'Current location'**
   String get textStudio_location;
-
-  /// No description provided for @textStudio_statuses.
-  ///
-  /// In en, this message translates to:
-  /// **'Statuses'**
-  String get textStudio_statuses;
 
   /// No description provided for @textStudio_inventory.
   ///
@@ -37457,12 +37445,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recommended'**
   String get textStudio_recommended;
-
-  /// No description provided for @textStudio_loreClickHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Click an entry to edit'**
-  String get textStudio_loreClickHint;
 
   /// No description provided for @textStudio_loreHitRatio.
   ///
@@ -37809,13 +37791,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_thirdPartySamplingToggle.
   ///
   /// In en, this message translates to:
-  /// **'Override upstream sampling'**
+  /// **'Custom sampling parameters'**
   String get textStudio_thirdPartySamplingToggle;
 
   /// No description provided for @textStudio_thirdPartySamplingHint.
   ///
   /// In en, this message translates to:
-  /// **'Off by default for frontier models that lock Temperature / Top P / Stop. Turn on only if your endpoint accepts them.'**
+  /// **'Uses the model defaults unless enabled for endpoints that support overrides.'**
   String get textStudio_thirdPartySamplingHint;
 
   /// No description provided for @textStudio_agentToggleTooltip.
@@ -37845,13 +37827,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickScenarioHint.
   ///
   /// In en, this message translates to:
-  /// **'Confirm engine, then build scenario, board/notes & lorebook'**
+  /// **'Confirm engine, then build scenario, setup & lorebook'**
   String get textStudio_agentQuickScenarioHint;
 
   /// No description provided for @textStudio_agentQuickScenarioPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter Story Board or Adventure Notes, and matching Story Codex lorebook entries).'**
+  /// **'Help me design a complete playable adventure scenario (first ask whether to use the Official NovelAI Engine or Third-Party Pi Engine along with theme, tone, and protagonist, then create the scenario, starter setup or Story Board, and custom-categorized Story Codex lorebook entries).'**
   String get textStudio_agentQuickScenarioPrompt;
 
   /// No description provided for @textStudio_agentQuickLoreTitle.
@@ -37863,31 +37845,31 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickLoreHint.
   ///
   /// In en, this message translates to:
-  /// **'Extract characters, factions & locations into story or shared groups'**
+  /// **'Add concise entries with custom genre categories & accurate keys'**
   String get textStudio_agentQuickLoreHint;
 
   /// No description provided for @textStudio_agentQuickLorePrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the current story, its Story Codex entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with accurate trigger keys for key characters, factions, and locations.'**
+  /// **'Read the current story, its Story Codex categories/entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with fitting categories and accurate trigger keys.'**
   String get textStudio_agentQuickLorePrompt;
 
   /// No description provided for @textStudio_agentQuickNotesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync Board, Memory & Notes'**
+  /// **'Sync Board & Story Setup'**
   String get textStudio_agentQuickNotesTitle;
 
   /// No description provided for @textStudio_agentQuickNotesHint.
   ///
   /// In en, this message translates to:
-  /// **'Sync Story Board or Notes, Memory & Director Notes for this engine'**
+  /// **'Sync Story Board, Background/Memory & Director/Author\'s Notes'**
   String get textStudio_agentQuickNotesHint;
 
   /// No description provided for @textStudio_agentQuickNotesPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the active story\'s engine and latest blocks, then update Memory, Author\'s/Director Notes, and either the Dynamic Story Board (preferring board_agent on third-party stories) or Adventure Notes (on official NAI stories).'**
+  /// **'Read the active story\'s engine and latest blocks, then update Background/Memory, Director/Author\'s Notes, and on third-party stories sync the Dynamic Story Board (preferring board_agent).'**
   String get textStudio_agentQuickNotesPrompt;
 
   /// No description provided for @textStudio_agentQuickAuditTitle.
@@ -37899,13 +37881,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickAuditHint.
   ///
   /// In en, this message translates to:
-  /// **'Check token budget, orphan keys, noise keys & continuity'**
+  /// **'Check hit rate, noisy keys, token budget & continuity'**
   String get textStudio_agentQuickAuditHint;
 
   /// No description provided for @textStudio_agentQuickAuditPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Memory, Director/Author\'s Notes, Story Board or Adventure Notes, and recent prose, proposing concrete fixes.'**
+  /// **'Read the active story\'s engine and full state, then audit active Lorebook hit rate, overly broad keys, token overhead, and continuity across Background/Memory, Director/Author\'s Notes, Story Board, and recent prose, proposing concrete fixes.'**
   String get textStudio_agentQuickAuditPrompt;
 
   /// No description provided for @textStudio_agentGreetMorning.
@@ -38121,7 +38103,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_keepThinkingHint.
   ///
   /// In en, this message translates to:
-  /// **'Off by default to save context; when enabled, keeps an inline process strip above replies and sends native thinking back to the model.'**
+  /// **'Off saves context; on keeps prior reasoning verbatim to prevent quality degradation on models that rely on historical thinking.'**
   String get textStudio_keepThinkingHint;
 
   /// No description provided for @textStudio_compactionTitle.
@@ -38145,13 +38127,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_autoCompactToggle.
   ///
   /// In en, this message translates to:
-  /// **'Auto-compact at threshold'**
+  /// **'Auto-compact'**
   String get textStudio_autoCompactToggle;
 
   /// No description provided for @textStudio_autoCompactHint.
   ///
   /// In en, this message translates to:
-  /// **'Automatically summarizes earlier turns using the current prefix cache when context hits the threshold.'**
+  /// **'Automatically compacts earlier turns when context reaches the threshold while keeping recent prose.'**
   String get textStudio_autoCompactHint;
 
   /// No description provided for @textStudio_compactionDividerLabel.
@@ -38211,7 +38193,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_storyPrefixHint.
   ///
   /// In en, this message translates to:
-  /// **'Prepended before all built-in instructions for this story; leave empty to inherit the global Text Agent prefix.'**
+  /// **'Prepended before built-in instructions; leave empty to inherit the global Text Agent prefix.'**
   String get textStudio_storyPrefixHint;
 
   /// No description provided for @set_agScopeImage.

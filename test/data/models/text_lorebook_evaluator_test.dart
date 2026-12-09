@@ -39,7 +39,7 @@ void main() {
     List<String> keys = const [],
     List<String> secondaryKeys = const [],
     LorebookSelectiveLogic selectiveLogic = LorebookSelectiveLogic.andAny,
-    LorebookCategory category = LorebookCategory.general,
+    String category = LorebookCategories.uncategorized,
     LorebookTriggerMode triggerMode = LorebookTriggerMode.keyword,
     String content = 'detail',
     bool enabled = true,
@@ -86,7 +86,7 @@ void main() {
           id: 'const_rule',
           name: '潮声规则',
           triggerMode: LorebookTriggerMode.constant,
-          category: LorebookCategory.rule,
+          category: '规则',
           content: '世界存在听不见的潮声。',
         ),
         makeLore(

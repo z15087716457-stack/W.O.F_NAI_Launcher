@@ -167,6 +167,7 @@ class TextStudioActions {
     this.onCreateStoryDetailed,
     this.onStartScenario,
     this.onAddLorebookEntry,
+    this.onUpdateLorebookCategories,
     this.onUpdateStoryLoreSettings,
     this.onForkStoryFromBlock,
     this.onCreatePersona,
@@ -322,6 +323,14 @@ class TextStudioActions {
   })?
   onStartScenario;
   final ValueChanged<TextLorebookEntry>? onAddLorebookEntry;
+  final void Function({
+    String? storyId,
+    String? groupId,
+    required List<String> categories,
+    Map<String, String> renames,
+    Set<String> deleted,
+  })?
+  onUpdateLorebookCategories;
   final void Function({
     int? tokenBudget,
     int? scanDepth,

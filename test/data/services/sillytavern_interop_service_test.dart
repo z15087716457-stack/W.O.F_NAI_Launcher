@@ -213,7 +213,7 @@ void main() {
           keys: ['钟楼', '17:47'],
           secondaryKeys: ['退潮'],
           selectiveLogic: LorebookSelectiveLogic.andAll,
-          category: LorebookCategory.rule,
+          category: 'PTQ特殊异常',
           triggerMode: LorebookTriggerMode.constant,
           content: '停摆的钟楼会在退潮时回响。',
           priority: 180,
@@ -238,7 +238,7 @@ void main() {
       final e = reimported.first;
       expect(e.name, '钟楼异象');
       expect(e.triggerMode, LorebookTriggerMode.constant);
-      expect(e.category, LorebookCategory.rule);
+      expect(e.category, 'PTQ特殊异常');
       expect(e.selectiveLogic, LorebookSelectiveLogic.andAll);
       expect(e.priority, 180);
       expect(e.sticky, 3);

@@ -20783,13 +20783,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_tabParams => '매개변수';
 
   @override
-  String get textStudio_adventureNotes => '모험 메모 (자동 컨텍스트)';
-
-  @override
   String get textStudio_location => '현재 위치';
-
-  @override
-  String get textStudio_statuses => '현재 상태';
 
   @override
   String get textStudio_inventory => '소지품';
@@ -20927,9 +20921,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_recommended => '추천';
-
-  @override
-  String get textStudio_loreClickHint => '항목을 클릭하여 편집';
 
   @override
   String textStudio_loreHitRatio(int hit, int total, int tokens) {
@@ -21120,11 +21111,11 @@ class AppLocalizationsKo extends AppLocalizations {
       '「Auto」이면 추론 파라미터를 보내지 않고 상위 모델의 기본 설정을 따릅니다.';
 
   @override
-  String get textStudio_thirdPartySamplingToggle => '상위 모델 샘플링 파라미터 덮어쓰기';
+  String get textStudio_thirdPartySamplingToggle => '샘플링 파라미터 사용자 지정';
 
   @override
   String get textStudio_thirdPartySamplingHint =>
-      '최신 프론티어 모델은 Temperature / Top P / Stop을 잠그는 경우가 많아 기본으로 꺼집니다. 지원되는 엔드포인트에서만 켜세요.';
+      '기본적으로 모델 설정을 따르며, 상위 API가 지원할 때만 켜세요.';
 
   @override
   String get textStudio_agentToggleTooltip => '텍스트 Agent (세계관·시나리오 어시스턴트)';
@@ -21141,43 +21132,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickScenarioHint =>
-      '엔진을 먼저 확인하고 시나리오·동적 보드/노트·로어북을 구성';
+      '엔진을 먼저 확인하고 시나리오·배경 설정·로어북을 구성';
 
   @override
   String get textStudio_agentQuickScenarioPrompt =>
-      '플레이 가능한 어드벤처 시나리오 세트를 설계해 주세요 (먼저 NovelAI 공식 엔진과 서드파티 Pi 엔진 중 선택 여부와 테마·분위기·주인공을 확인한 뒤, 엔진에 맞춰 시나리오, 초기 동적 보드 또는 모험 노트, 관련 로어북을 만들어 주세요).';
+      '플레이 가능한 어드벤처 시나리오 세트를 설계해 주세요 (먼저 NovelAI 공식 엔진과 서드파티 Pi 엔진 중 선택 여부와 테마·분위기·주인공을 확인한 뒤, 엔진에 맞춰 시나리오, 배경 설정/동적 보드, 사용자 지정 분류 로어북을 만들어 주세요).';
 
   @override
   String get textStudio_agentQuickLoreTitle => '스토리 설정집 로어북 확충';
 
   @override
-  String get textStudio_agentQuickLoreHint =>
-      '인물·세력·장소와 정확한 트리거 키워드를 전용/공유 그룹에 정리';
+  String get textStudio_agentQuickLoreHint => '장르에 맞는 자유 분류와 정확한 트리거 키워드로 정리';
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '현재 스토리와 설정집의 기존 로어북 및 공유 세계관 그룹을 읽은 뒤, 핵심 인물·세력·장소에 대한 간결하고 트리거 키워드가 정확한 스토리 전용 로어북 5개를 추가해 주세요.';
+      '현재 스토리와 설정집의 기존 분류·로어북 및 공유 세계관 그룹을 읽은 뒤, 장르에 맞는 분류와 정확한 트리거 키워드가 붙은 스토리 전용 로어북 5개를 추가해 주세요.';
 
   @override
-  String get textStudio_agentQuickNotesTitle => '보드·메모리·메모 동기화';
+  String get textStudio_agentQuickNotesTitle => '보드 및 배경 설정 동기화';
 
   @override
   String get textStudio_agentQuickNotesHint =>
-      '현재 엔진에 맞춰 동적 보드 또는 모험 노트·메모리·연출 메모 정리';
+      '현재 엔진에 맞춰 동적 보드·배경 설정/Memory·연출 지침 정리';
 
   @override
   String get textStudio_agentQuickNotesPrompt =>
-      '현재 스토리의 엔진 종류와 최신 블록을 읽고 Memory, 작가/연출 메모와 함께 동적 보드(서드파티 엔진은 board_agent 우선) 또는 모험 노트(공식 엔진)를 최신 전개에 맞게 동기화해 주세요.';
+      '현재 스토리의 엔진 종류와 최신 블록을 읽고 배경 설정/Memory, 연출 지침/작가 노트를 정리하며 서드파티 엔진에서는 board_agent를 우선해 동적 보드를 동기화해 주세요.';
 
   @override
   String get textStudio_agentQuickAuditTitle => '로어북·설정 진단';
 
   @override
-  String get textStudio_agentQuickAuditHint => '토큰 비중·미적중 키·노이즈 키워드·설정 충돌 점검';
+  String get textStudio_agentQuickAuditHint => '적중률·노이즈 키워드·토큰 비중·설정 충돌 점검';
 
   @override
   String get textStudio_agentQuickAuditPrompt =>
-      '현재 스토리의 엔진 종류와 전체 상태를 읽고, 활성 로어북 적중률, 너무 넓은 트리거 키, 토큰 비중, Memory·연출/작가 메모·동적 보드 또는 모험 노트와 본문 간 일관성을 점검하고 개선안을 제안해 주세요.';
+      '현재 스토리의 엔진 종류와 전체 상태를 읽고, 활성 로어북 적중률, 너무 넓은 트리거 키, 토큰 비중, 배경 설정/Memory·연출 지침/작가 노트·동적 보드와 본문 간 일관성을 점검하고 개선안을 제안해 주세요.';
 
   @override
   String get textStudio_agentGreetMorning => '좋은 아침입니다. 오늘은 어떤 세계를 만들어 볼까요?';
@@ -21293,7 +21283,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_keepThinkingHint =>
-      '기본값은 꺼짐(컨텍스트 절약). 켜면 본문 위에 인라인 추론 바를 남기고 이전 추론을 모델에 함께 전달합니다.';
+      '끄면 컨텍스트를 절약합니다. 켜면 이전 추론 과정을 그대로 전달해 과거 추론에 의존하는 모델의 성능 저하를 방지합니다.';
 
   @override
   String get textStudio_compactionTitle => '세션 압축';
@@ -21305,11 +21295,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_compacting => '압축 중…';
 
   @override
-  String get textStudio_autoCompactToggle => '임계치 도달 시 자동 압축';
+  String get textStudio_autoCompactToggle => '자동 압축';
 
   @override
   String get textStudio_autoCompactHint =>
-      '컨텍스트가 임계치에 도달하면 현재 프리픽스 캐시를 유지한 채 초반 내용을 자동 압축합니다.';
+      '컨텍스트가 임계치에 도달하면 자동으로 압축하며 최근 전개는 유지합니다.';
 
   @override
   String textStudio_compactionDividerLabel(int count) {
@@ -21343,7 +21333,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_storyPrefixHint =>
-      '기본 시스템 프롬프트 최상단에 추가됩니다. 비워 두면 텍스트 Agent 설정의 전역 앞부분을 상속합니다.';
+      '기본 프롬프트 앞에 추가됩니다. 비워 두면 텍스트 Agent 전역 앞부분을 상속합니다.';
 
   @override
   String get set_agScopeImage => '이미지';

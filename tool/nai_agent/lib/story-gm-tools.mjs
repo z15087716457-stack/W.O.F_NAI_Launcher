@@ -75,7 +75,7 @@ export const boardAgentBridgeToolDefinition = {
 
 export const lorebookManageToolDefinition = {
   name: 'lorebook_manage',
-  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports category, trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
+  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports free-form custom category names fitting the story genre (empty string = uncategorized), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
   parameters: Type.Object({
     action: E(['list', 'get', 'upsert', 'delete']),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
@@ -84,7 +84,7 @@ export const lorebookManageToolDefinition = {
     keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
     content: Type.Optional(Type.String({ maxLength: 6000 })),
     enabled: Type.Optional(Type.Boolean()),
-    category: Type.Optional(E(['general', 'character', 'location', 'item', 'faction', 'rule'])),
+    category: Type.Optional(Type.String({ maxLength: 40 })),
     trigger_mode: Type.Optional(E(['keyword', 'constant', 'manual'])),
     secondary_keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
     selective_logic: Type.Optional(E(['andAny', 'notAll', 'notAny', 'andAll'])),
