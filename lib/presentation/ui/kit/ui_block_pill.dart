@@ -483,7 +483,11 @@ class UiBlockIcon extends StatelessWidget {
   ];
 
   /// Complete storage/tool catalog; presentation decides which groups to show.
-  static const keys = [...legacyKeys, ...additionalPromptIconNames];
+  static const keys = [
+    ...legacyKeys,
+    ...additionalPromptIconNames,
+    ...storyExtraIconNames,
+  ];
 
   static const groups = blockIconGroups;
 
@@ -550,7 +554,8 @@ class UiBlockIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = color ?? IconTheme.of(context).color ?? context.ui.muted;
-    final path = _paths[name] ?? UiExtraIcons.paths[name];
+    final path =
+        _paths[name] ?? UiExtraIcons.paths[name] ?? UiExtraIcons.storyPaths[name];
     if (path == null) {
       return Icon(StudioIcons.promptBlocks, size: size, color: ink);
     }

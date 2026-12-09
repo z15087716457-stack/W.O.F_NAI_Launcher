@@ -26,6 +26,7 @@ void main() {
       expect({
         ...kPromptBlockIconOptions.keys,
         ...additionalPromptIconNames,
+        ...storyExtraIconNames,
       }, UiBlockIcon.keys.toSet());
       expect(PromptIconGroup.nsfw.id, 'nsfw');
       expect(PromptIconGroup.values.where((group) => group.hiddenByDefault), [
@@ -36,11 +37,13 @@ void main() {
         additionalPromptIconNames.toSet(),
       );
       expect(additionalPromptIconNames, hasLength(44));
+      expect(storyExtraIcons.keys.toSet(), storyExtraIconNames.toSet());
+      expect(storyExtraIconNames, hasLength(30));
       expect(
         additionalPromptIcons.values.where((group) => group.hiddenByDefault),
         hasLength(8),
       );
-      expect(UiBlockIcon.keys, hasLength(84));
+      expect(UiBlockIcon.keys, hasLength(114));
       expect(agentPromptSetGlyphNames, hasLength(79));
     },
   );
@@ -48,7 +51,7 @@ void main() {
   testWidgets('all legacy block glyphs render and unknown/null use default', (
     tester,
   ) async {
-    for (final name in kPromptBlockIconOptions.keys) {
+    for (final name in [...kPromptBlockIconOptions.keys, ...storyExtraIconNames]) {
       await tester.pumpWidget(MaterialApp(home: UiBlockIcon(name)));
       expect(find.byType(UiGlyph), findsOneWidget, reason: name);
       expect(tester.takeException(), isNull);

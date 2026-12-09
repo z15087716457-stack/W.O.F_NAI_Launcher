@@ -572,6 +572,7 @@ class TextStoryGmTools {
     if (e.caseSensitive) 'case_sensitive': true,
     if (e.matchWholeWords) 'match_whole_words': true,
     if (e.useRegex) 'use_regex': true,
+    if (e.iconName != null && e.iconName!.isNotEmpty) 'icon': e.iconName,
     'priority': e.priority,
     if (e.sticky > 0) 'sticky': e.sticky,
     if (e.cooldown > 0) 'cooldown': e.cooldown,
@@ -595,6 +596,14 @@ class TextStoryGmTools {
     category: params.containsKey('category')
         ? LorebookCategories.normalize(params['category'] as String?)
         : null,
+    iconName: params.containsKey('icon')
+        ? ((params['icon'] as String?)?.trim().isNotEmpty == true
+              ? (params['icon'] as String).trim()
+              : null)
+        : null,
+    clearIconName:
+        params.containsKey('icon') &&
+        ((params['icon'] as String?)?.trim().isEmpty ?? true),
     triggerMode: params.containsKey('trigger_mode')
         ? LorebookTriggerMode.fromName(params['trigger_mode'] as String?)
         : null,

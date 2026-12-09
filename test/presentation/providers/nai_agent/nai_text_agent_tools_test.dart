@@ -684,13 +684,14 @@ void main() {
       expect(loreMap['category'], '地点');
       expect(loreMap['sticky'], 2);
 
-      // B9-2: custom genre-specific category & set_categories
+      // B9-2 & B10-3: custom genre-specific category, entry icon & category_icons
       final customLore = await tools.execute(
         'lorebook_manage',
         {
           'action': 'create',
           'name': 'PTQ-017 潮声异常',
           'category': 'PTQ特殊异常',
+          'icon': 'anomaly',
           'keys': ['潮声'],
           'content': '收容等级 Euclid。',
         },
@@ -701,6 +702,10 @@ void main() {
         'PTQ特殊异常',
       );
       expect(
+        ((customLore['details'] as Map)['entry'] as Map)['icon'],
+        'anomaly',
+      );
+      expect(
         controller.state.activeStory!.lorebookCategories,
         contains('PTQ特殊异常'),
       );
@@ -709,6 +714,7 @@ void main() {
         {
           'action': 'set_categories',
           'categories': ['PTQ特殊异常', '角色'],
+          'category_icons': {'PTQ特殊异常': 'anomaly', '角色': 'person'},
         },
         token,
       );
@@ -716,8 +722,12 @@ void main() {
         controller.state.activeStory!.lorebookCategories,
         ['PTQ特殊异常', '角色'],
       );
+      expect(
+        controller.state.activeStory!.lorebookCategoryIcons['PTQ特殊异常'],
+        'anomaly',
+      );
 
-      // 4. text_context reports active_persona & lorebook_evaluation
+      // 4. text_context reports active_persona, lorebook_evaluation & lorebook_category_icons
       final ctxRes = await tools.execute(
         'text_context',
         {'include_lorebook': true},
@@ -725,6 +735,10 @@ void main() {
       );
       final ctxDetails = ctxRes['details'] as Map<String, dynamic>;
       expect((ctxDetails['active_persona'] as Map)['name'], '苍羽澪');
+      expect(
+        ((ctxDetails['active_story'] as Map)['lorebook_category_icons'] as Map)['PTQ特殊异常'],
+        'anomaly',
+      );
       final loreEval = ctxDetails['lorebook_evaluation'] as Map<String, dynamic>;
       expect((loreEval['active'] as List), isNotEmpty);
 

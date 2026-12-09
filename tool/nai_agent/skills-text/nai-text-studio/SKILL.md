@@ -39,7 +39,7 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 |---|---|
 | `text_context` | 读取 `summary` / `active_story` / `full`。返回引擎类型、`active_persona`、`personas`、`available_models`、`board_cards`、`lorebook_groups`、`lorebook_evaluation`（命中原因与跳过详情）及 `story_version` |
 | `persona_manage` | 管理独立玩家人设库（`list`、`get`、`create`、`update`、`delete`、`set_default`、`bind_story`）；不要再把主角人设塞进通用世界书 |
-| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list`、`create` / `batch_create`、`update`、`delete`、`batch_move`、`set_categories`、`analyze`；`category` 为自由字符串（可按题材自建专属分类如「PTQ特殊异常」，空串为未分类）；支持 `trigger_mode`、`secondary_keys`/`selective_logic`、`use_regex`、`priority`、`sticky`/`cooldown`/`delay`、递归标志与 `highlight_in_prose` |
+| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list`、`create` / `batch_create`、`update`、`delete`、`batch_move`、`set_categories`、`analyze`；`category` 为自由字符串（可按题材自建专属分类如「PTQ特殊异常」，空串为未分类）；新建/编辑词条或配置分类时可配贴合意象的 `icon` / `category_icons`（如 `person`、`torii`、`city`、`castle`、`wave`、`clock`、`key`、`sword`、`parchment`、`compass`、`lantern`、`cat`、`anomaly`、`skull`、`dossier`、`shield`、`book`、`planet`、`chip`）；支持 `trigger_mode`、`secondary_keys`/`selective_logic`、`use_regex`、`priority`、`sticky`/`cooldown`/`delay`、递归标志与 `highlight_in_prose` |
 | `lorebook_group_manage` | 管理跨故事可复用的「共享世界观组」：`list`、`create`、`update`、`delete`、`attach_story`、`detach_story` |
 | `scenario_manage` | 管理双引擎开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持 `alternate_openings`、`character_name`、`linked_lore_group_id`、开局指定 `opening_index`/`persona_id`/`engine`/`model_id`/`provider_id`） |
 | `story_setup_update` | 更新标题/分组、同引擎切换模型、`persona_id`、世界书引擎预算/深度/递归（`lore_token_budget`/`lore_scan_depth`/`lore_recursive_scanning`）、`memory`/`authors_note` 及双引擎专属参数 |

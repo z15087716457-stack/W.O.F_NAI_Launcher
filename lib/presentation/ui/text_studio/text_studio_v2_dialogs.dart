@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../../core/utils/prompt_icon_catalog.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_extra_icons.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_widgets.dart';
 
@@ -82,6 +85,7 @@ class TextStudioLorebookEditorDialog extends StatefulWidget {
     this.defaultStoryId,
     this.defaultGroupId,
     this.availableCategories = LorebookCategories.defaultCategories,
+    this.categoryIcons = const {},
     this.isOfficialNai = false,
     this.onConvertToPersona,
   });
@@ -90,6 +94,7 @@ class TextStudioLorebookEditorDialog extends StatefulWidget {
   final String? defaultStoryId;
   final String? defaultGroupId;
   final List<String> availableCategories;
+  final Map<String, String> categoryIcons;
   final bool isOfficialNai;
   final VoidCallback? onConvertToPersona;
 
@@ -111,6 +116,7 @@ class _TextStudioLorebookEditorDialogState
   late final TextEditingController _newCategoryCtrl;
 
   late String _category;
+  String? _iconName;
   late List<String> _categories;
   bool _addingCategory = false;
   late LorebookTriggerMode _triggerMode;
@@ -142,6 +148,7 @@ class _TextStudioLorebookEditorDialogState
     _newCategoryCtrl = TextEditingController();
 
     _category = LorebookCategories.normalize(e?.category);
+    _iconName = e?.iconName;
     _categories = [
       ...LorebookCategories.normalizeList(widget.availableCategories),
       if (_category.isNotEmpty &&
@@ -217,6 +224,9 @@ class _TextStudioLorebookEditorDialogState
       storyId: e != null ? e.storyId : widget.defaultStoryId,
       groupId: e != null ? e.groupId : widget.defaultGroupId,
       category: _category,
+      iconName: (_iconName != null && _iconName!.trim().isNotEmpty)
+          ? _iconName!.trim()
+          : null,
       triggerMode: _triggerMode,
       secondaryKeys: List.unmodifiable(_splitKeys(_secondaryKeysCtrl.text)),
       selectiveLogic: _selectiveLogic,
@@ -291,11 +301,71 @@ class _TextStudioLorebookEditorDialogState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 11,
                   children: [
-                    // 名称 + 触发模式
+                    // 图标 + 名称 + 触发模式
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: 10,
                       children: [
+                        SizedBox(
+                          width: 34,
+                          child: _DialogFieldBlock(
+                            label: '图标',
+                            child: Builder(
+                              builder: (ctx) {
+                                final effectiveIcon =
+                                    (_iconName != null && _iconName!.isNotEmpty)
+                                    ? _iconName!
+                                    : LorebookCategories.resolveCategoryIcon(
+                                        _category,
+                                        customIcons: widget.categoryIcons,
+                                      );
+                                final hasOwn =
+                                    _iconName != null && _iconName!.isNotEmpty;
+                                return Tooltip(
+                                  message: hasOwn
+                                      ? '专属图标（点击更换或清除）'
+                                      : '跟随分类图标（点击自选专属图标）',
+                                  child: InkWell(
+                                    key: const Key('lore-editor-icon-picker-btn'),
+                                    onTap: () async {
+                                      final picked =
+                                          await showTextStudioIconPickerDialog(
+                                            ctx,
+                                            selected: _iconName,
+                                            fallbackIcon: effectiveIcon,
+                                            title: '选择词条图标',
+                                          );
+                                      if (picked == null || !mounted) return;
+                                      setState(() {
+                                        _iconName = picked.isEmpty
+                                            ? null
+                                            : picked;
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      width: 34,
+                                      height: 32,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: hasOwn ? c.card : c.control,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: hasOwn ? c.strong : c.border,
+                                        ),
+                                      ),
+                                      child: UiBlockIcon(
+                                        effectiveIcon,
+                                        size: 16,
+                                        color: hasOwn ? c.ink : c.muted,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                         Expanded(
                           flex: 3,
                           child: _DialogFieldBlock(
@@ -411,8 +481,8 @@ class _TextStudioLorebookEditorDialogState
                           : '${l.textStudio_loreContent}（支持 {{user}} / {{char}}）',
                       child: TextStudioInputField(
                         controller: _contentCtrl,
-                        minLines: 4,
-                        maxLines: 9,
+                        minLines: 7,
+                        maxLines: 18,
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
@@ -785,8 +855,8 @@ class _TextStudioPersonaEditorDialogState
                 label: '完整人设描述（外貌、性格、偏好、忌讳，自动注入每轮上下文）',
                 child: TextStudioInputField(
                   controller: _descCtrl,
-                  minLines: 4,
-                  maxLines: 8,
+                  minLines: 6,
+                  maxLines: 14,
                   hint: '描述你的主角设定，随时可在任意故事中切换且不破坏前缀缓存…',
                 ),
               ),
@@ -837,10 +907,12 @@ class TextStudioPromptModulesDialog extends StatefulWidget {
     super.key,
     required this.title,
     required this.initialModules,
+    this.initialSelectedId,
   });
 
   final String title;
   final List<TextPromptModule> initialModules;
+  final String? initialSelectedId;
 
   @override
   State<TextStudioPromptModulesDialog> createState() =>
@@ -850,18 +922,31 @@ class TextStudioPromptModulesDialog extends StatefulWidget {
 class _TextStudioPromptModulesDialogState
     extends State<TextStudioPromptModulesDialog> {
   late List<TextPromptModule> _modules;
-  int _selectedIndex = 0;
+  int _selectedIndex = -1;
   final _modNameCtrl = TextEditingController();
   final _modContentCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    // 诚实呈现当前故事实际生效的模块列表，不再为空列表悄悄预填 4/5 模板制造“已生效”错觉。
     _modules = List<TextPromptModule>.of(widget.initialModules);
-    if (_modules.isEmpty) {
-      _modules.addAll(TextGenerationParams.piBalanced.promptModules);
+    if (_modules.isNotEmpty) {
+      final focusId = widget.initialSelectedId;
+      final idx = focusId == null
+          ? 0
+          : _modules.indexWhere((m) => m.id == focusId);
+      _syncSelection(idx >= 0 ? idx : 0);
     }
-    _syncSelection(0);
+  }
+
+  void _loadRecommendedTemplate() {
+    setState(() {
+      _modules = List<TextPromptModule>.of(
+        TextGenerationParams.piBalanced.promptModules,
+      );
+      _syncSelection(0);
+    });
   }
 
   @override
@@ -1132,9 +1217,59 @@ class _TextStudioPromptModulesDialogState
                   Expanded(
                     child: _selectedIndex < 0 || _selectedIndex >= _modules.length
                         ? Center(
-                            child: Text(
-                              '点击左侧模块进行编辑，或新增一个自定义模块',
-                              style: UiText.sans(12, color: c.faint),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 12,
+                                children: [
+                                  Text(
+                                    _modules.isEmpty
+                                        ? '当前尚未启用任何静态预设模块'
+                                        : '点击左侧模块进行编辑，或新增一个自定义模块',
+                                    textAlign: TextAlign.center,
+                                    style: UiText.sans(
+                                      12.5,
+                                      weight: FontWeight.w500,
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                  if (_modules.isEmpty) ...[
+                                    Text(
+                                      '可一键载入推荐的 5 项叙事/防代演模板，或从空白开始添加。保存后正式生效。',
+                                      textAlign: TextAlign.center,
+                                      style: UiText.sans(11, color: c.faint),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 8,
+                                      children: [
+                                        UiChipButton(
+                                          key: const Key(
+                                            'prompt-modules-load-template',
+                                          ),
+                                          primary: true,
+                                          onPressed: _loadRecommendedTemplate,
+                                          children: const [
+                                            Icon(
+                                              Icons.auto_awesome_outlined,
+                                              size: 13.5,
+                                            ),
+                                            Text('载入推荐模板'),
+                                          ],
+                                        ),
+                                        UiChipButton(
+                                          onPressed: _addModule,
+                                          children: const [
+                                            Icon(Icons.add, size: 13.5),
+                                            Text('新增空白模块'),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           )
                         : Padding(
@@ -1773,21 +1908,24 @@ class _InlineSegment<T> extends StatelessWidget {
 
 typedef LoreCategoriesEditResult = ({
   List<String> categories,
+  Map<String, String> categoryIcons,
   Map<String, String> renames,
   Set<String> deleted,
 });
 
-/// 独立 StatefulWidget：管理故事或共享世界观组的自由自定义世界书分类（增删改名与排序）。
+/// 独立 StatefulWidget：管理故事或共享世界观组的自由自定义世界书分类（增删改名、排序与分类图标）。
 class TextStudioLoreCategoriesDialog extends StatefulWidget {
   const TextStudioLoreCategoriesDialog({
     super.key,
     required this.scopeTitle,
     required this.initialCategories,
+    this.initialCategoryIcons = const {},
     this.entryCounts = const {},
   });
 
   final String scopeTitle;
   final List<String> initialCategories;
+  final Map<String, String> initialCategoryIcons;
   final Map<String, int> entryCounts;
 
   @override
@@ -1798,6 +1936,7 @@ class TextStudioLoreCategoriesDialog extends StatefulWidget {
 class _TextStudioLoreCategoriesDialogState
     extends State<TextStudioLoreCategoriesDialog> {
   late List<String> _items;
+  late Map<String, String> _categoryIcons;
   // 记录每个当前分类名对应的原始名称（用于准确追踪链式重命名与删除）。
   late Map<String, String> _originByCurrent;
   final Set<String> _deletedOrigins = {};
@@ -1810,6 +1949,9 @@ class _TextStudioLoreCategoriesDialogState
     super.initState();
     _items = List<String>.from(
       LorebookCategories.normalizeList(widget.initialCategories),
+    );
+    _categoryIcons = Map<String, String>.from(
+      LorebookCategories.normalizeIconMap(widget.initialCategoryIcons),
     );
     _originByCurrent = {for (final c in _items) c: c};
     _addCtrl = TextEditingController();
@@ -1852,9 +1994,13 @@ class _TextStudioLoreCategoriesDialogState
       if (nextName.isEmpty || nextName == oldName) return;
       if (_items.contains(nextName)) return;
       final origin = _originByCurrent.remove(oldName);
+      final movedIcon = _categoryIcons.remove(oldName);
       _items[index] = nextName;
       if (origin != null) {
         _originByCurrent[nextName] = origin;
+      }
+      if (movedIcon != null && movedIcon.isNotEmpty) {
+        _categoryIcons[nextName] = movedIcon;
       }
       _deletedOrigins.remove(nextName);
     });
@@ -1869,6 +2015,7 @@ class _TextStudioLoreCategoriesDialogState
         _editingIndex = _editingIndex! - 1;
       }
       _items.removeAt(index);
+      _categoryIcons.remove(name);
       final origin = _originByCurrent.remove(name);
       if (origin != null) {
         _deletedOrigins.add(origin);
@@ -1915,6 +2062,7 @@ class _TextStudioLoreCategoriesDialogState
     }
     Navigator.pop<LoreCategoriesEditResult>(context, (
       categories: List<String>.unmodifiable(_items),
+      categoryIcons: LorebookCategories.normalizeIconMap(_categoryIcons),
       renames: renames,
       deleted: Set<String>.unmodifiable(_deletedOrigins),
     ));
@@ -2032,6 +2180,61 @@ class _TextStudioLoreCategoriesDialogState
                           child: Row(
                             spacing: 6,
                             children: [
+                              Tooltip(
+                                message: '点击更换该分类默认图标',
+                                child: InkWell(
+                                  key: Key('lore-category-icon-btn-$name'),
+                                  onTap: () async {
+                                    final currentIcon =
+                                        LorebookCategories.resolveCategoryIcon(
+                                          name,
+                                          customIcons: _categoryIcons,
+                                        );
+                                    final picked =
+                                        await showTextStudioIconPickerDialog(
+                                          context,
+                                          selected: _categoryIcons[name],
+                                          fallbackIcon: currentIcon,
+                                          title: '「$name」默认图标',
+                                        );
+                                    if (picked == null || !mounted) return;
+                                    setState(() {
+                                      if (picked.isEmpty) {
+                                        _categoryIcons.remove(name);
+                                      } else {
+                                        _categoryIcons[name] = picked;
+                                      }
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(5),
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: _categoryIcons.containsKey(name)
+                                          ? c.raised
+                                          : c.control,
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(
+                                        color: _categoryIcons.containsKey(name)
+                                            ? c.strong
+                                            : c.border,
+                                      ),
+                                    ),
+                                    child: UiBlockIcon(
+                                      LorebookCategories.resolveCategoryIcon(
+                                        name,
+                                        customIcons: _categoryIcons,
+                                      ),
+                                      size: 13.5,
+                                      color: _categoryIcons.containsKey(name)
+                                          ? c.ink
+                                          : c.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
                               if (isEditing)
                                 Expanded(
                                   child: TextStudioInputField(
@@ -2172,6 +2375,431 @@ class _TextStudioLoreCategoriesDialogState
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 打开文本工作区线稿图标选择器：
+/// - 返回非空键名表示选中该图标；
+/// - 返回空串 `''` 表示清除自选、恢复默认/继承图标；
+/// - 返回 `null` 表示取消未变更。
+Future<String?> showTextStudioIconPickerDialog(
+  BuildContext context, {
+  String? selected,
+  String? fallbackIcon,
+  String title = '选择图标',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => TextStudioIconPickerDialog(
+    selected: selected,
+    fallbackIcon: fallbackIcon,
+    title: title,
+  ),
+);
+
+/// 独立 StatefulWidget：面向世界书词条、分类与故事文件夹的分组线稿图标选择器（复用 `UiBlockIcon` 114 枚共用图标库）。
+class TextStudioIconPickerDialog extends StatefulWidget {
+  const TextStudioIconPickerDialog({
+    super.key,
+    this.selected,
+    this.fallbackIcon,
+    this.title = '选择图标',
+  });
+
+  final String? selected;
+  final String? fallbackIcon;
+  final String title;
+
+  @override
+  State<TextStudioIconPickerDialog> createState() =>
+      _TextStudioIconPickerDialogState();
+}
+
+class _TextStudioIconPickerDialogState
+    extends State<TextStudioIconPickerDialog> {
+  static const _fantasyKeys = [
+    'sword',
+    'bow',
+    'shield',
+    'parchment',
+    'compass',
+    'map',
+    'chest',
+    'coin',
+    'hourglass',
+    'scales',
+    'dice',
+    'flag',
+    'tower',
+    'portal',
+    'castle',
+    'torii',
+    'crown',
+    'potion',
+    'wand',
+    'crystal_ball',
+    'lantern',
+    'candle',
+    'key',
+  ];
+
+  static const _mysterySciFiKeys = [
+    'anomaly',
+    'skull',
+    'dossier',
+    'magnifying_glass',
+    'lock',
+    'mask',
+    'bell',
+    'mail',
+    'wave',
+    'clock',
+    'eye',
+    'ghost',
+    'planet',
+    'rocket',
+    'chip',
+    'terminal',
+    'radio',
+    'ship',
+    'train',
+    'store',
+    'coffee',
+    'science',
+    'anchor',
+  ];
+
+  static const List<(String id, String label)> _tabs = [
+    ('all', '全部'),
+    ('fantasy', '奇幻冒险'),
+    ('scifi', '悬疑科幻'),
+    ('people', '人物'),
+    ('places', '地点'),
+    ('objects', '物品'),
+    ('nature', '自然'),
+    ('symbols', '符号'),
+  ];
+
+  String _activeTab = 'all';
+
+  List<String> _iconsForTab(String tab) {
+    final safeKeys = [
+      for (final k in UiBlockIcon.keys)
+        if (!UiExtraIcons.nsfw.contains(k)) k,
+    ];
+    if (tab == 'all') {
+      // 把叙事高沉浸图标排在前面，其余原有积木图标紧随其后去重展示
+      final seen = <String>{};
+      final ordered = <String>[];
+      for (final k in [..._fantasyKeys, ..._mysterySciFiKeys, ...safeKeys]) {
+        if (UiExtraIcons.nsfw.contains(k)) continue;
+        if (seen.add(k)) ordered.add(k);
+      }
+      return ordered;
+    }
+    if (tab == 'fantasy') return _fantasyKeys;
+    if (tab == 'scifi') return _mysterySciFiKeys;
+    final target = switch (tab) {
+      'people' => PromptIconGroup.people,
+      'places' => PromptIconGroup.places,
+      'objects' => PromptIconGroup.objects,
+      'nature' => PromptIconGroup.nature,
+      'symbols' => PromptIconGroup.symbols,
+      _ => null,
+    };
+    if (target == null) return safeKeys;
+    return [
+      for (final k in safeKeys)
+        if (UiBlockIcon.groups[k] == target) k,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final icons = _iconsForTab(_activeTab);
+
+    return Dialog(
+      key: const Key('text-studio-icon-picker-dialog'),
+      backgroundColor: c.raised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 480),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: UiText.sans(
+                        13.5,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                  if (widget.selected != null && widget.selected!.isNotEmpty)
+                    InkWell(
+                      key: const Key('icon-picker-clear-btn'),
+                      onTap: () => Navigator.pop(context, ''),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          '恢复默认',
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, size: 16, color: c.muted),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: c.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+              child: Wrap(
+                spacing: 5,
+                runSpacing: 5,
+                children: [
+                  for (final tab in _tabs)
+                    _SelectablePill(
+                      label: tab.$2,
+                      selected: _activeTab == tab.$1,
+                      onTap: () => setState(() => _activeTab = tab.$1),
+                    ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: GridView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 8,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                ),
+                itemCount: icons.length,
+                itemBuilder: (context, idx) {
+                  final keyName = icons[idx];
+                  final isSelected = keyName == widget.selected;
+                  return Tooltip(
+                    message: keyName,
+                    waitDuration: const Duration(milliseconds: 450),
+                    child: InkWell(
+                      key: Key('text-studio-icon-option-$keyName'),
+                      onTap: () =>
+                          Navigator.pop(context, isSelected ? '' : keyName),
+                      borderRadius: BorderRadius.circular(7),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected ? c.card : c.control.withValues(alpha: .55),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: isSelected ? c.ink : c.border.withValues(alpha: .6),
+                            width: isSelected ? 1.3 : 1,
+                          ),
+                        ),
+                        child: UiBlockIcon(
+                          keyName,
+                          size: 16,
+                          color: isSelected ? c.ink : c.muted,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+typedef StoryFolderEditResult = ({String name, String? iconName});
+
+/// 独立 StatefulWidget：新建或编辑左侧故事文件夹（名称 + 可选线稿图标）。
+class TextStudioFolderDialog extends StatefulWidget {
+  const TextStudioFolderDialog({super.key, this.initial});
+
+  final TextStoryFolder? initial;
+
+  @override
+  State<TextStudioFolderDialog> createState() => _TextStudioFolderDialogState();
+}
+
+class _TextStudioFolderDialogState extends State<TextStudioFolderDialog> {
+  late final TextEditingController _nameCtrl;
+  String? _iconName;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initial?.name ?? '');
+    _iconName = widget.initial?.iconName;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop<StoryFolderEditResult>(context, (
+      name: name,
+      iconName: (_iconName != null && _iconName!.trim().isNotEmpty)
+          ? _iconName!.trim()
+          : null,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final isEdit = widget.initial != null;
+    final hasCustomIcon = _iconName != null && _iconName!.isNotEmpty;
+
+    return Dialog(
+      key: const Key('text-studio-folder-dialog'),
+      backgroundColor: c.raised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isEdit ? '编辑文件夹' : '新建故事文件夹',
+                      style: UiText.sans(
+                        14,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, size: 16, color: c.muted),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 10,
+                children: [
+                  SizedBox(
+                    width: 36,
+                    child: _DialogFieldBlock(
+                      label: '图标',
+                      child: Tooltip(
+                        message: hasCustomIcon
+                            ? '点击更换或恢复默认文件夹图标'
+                            : '点击自定义文件夹图标',
+                        child: InkWell(
+                          key: const Key('folder-dialog-icon-btn'),
+                          onTap: () async {
+                            final picked = await showTextStudioIconPickerDialog(
+                              context,
+                              selected: _iconName,
+                              title: '选择文件夹图标',
+                            );
+                            if (picked == null || !mounted) return;
+                            setState(() {
+                              _iconName = picked.isEmpty ? null : picked;
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            width: 36,
+                            height: 32,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: hasCustomIcon ? c.card : c.control,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: hasCustomIcon ? c.strong : c.border,
+                              ),
+                            ),
+                            child: hasCustomIcon
+                                ? UiBlockIcon(_iconName!, size: 16, color: c.ink)
+                                : Icon(
+                                    Icons.folder_outlined,
+                                    size: 16,
+                                    color: c.muted,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _DialogFieldBlock(
+                      label: '文件夹名称',
+                      child: TextStudioInputField(
+                        key: const Key('folder-dialog-name-input'),
+                        controller: _nameCtrl,
+                        autofocus: true,
+                        hint: '例如：苍羽澪的冒险 / 怪谈短篇集',
+                        onSubmitted: (_) => _submit(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  UiChipButton(
+                    onPressed: () => Navigator.pop(context),
+                    children: [Text(l.common_cancel)],
+                  ),
+                  UiChipButton(
+                    key: const Key('folder-dialog-confirm-btn'),
+                    primary: true,
+                    onPressed: _submit,
+                    children: [Text(l.common_confirm)],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -16,6 +16,7 @@ class TextStudioSnapshot {
     required this.stories,
     required this.lorebooks,
     required this.readingPrefs,
+    this.folders = const [],
     this.lorebookGroups = const [],
     this.personas = const [],
     this.regexRules = const [],
@@ -26,6 +27,7 @@ class TextStudioSnapshot {
   });
 
   final List<TextStory> stories;
+  final List<TextStoryFolder> folders;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
   final List<TextPersona> personas;
@@ -113,6 +115,7 @@ class TextStudioStorageService {
 
   Future<TextStudioSnapshot> loadAll() async {
     final storiesFile = await _file('stories.json');
+    final foldersFile = await _file('story_folders.json');
     final loreFile = await _file('lorebooks.json');
     final loreGroupsFile = await _file('lorebook_groups.json');
     final personasFile = await _file('personas.json');
@@ -139,6 +142,26 @@ class TextStudioStorageService {
         }
       } catch (e, s) {
         AppLogger.e('Failed to parse text_studio/stories.json', e, s);
+      }
+    }
+
+    List<TextStoryFolder> folders = [];
+    if (await foldersFile.exists()) {
+      try {
+        final raw = jsonDecode(await foldersFile.readAsString());
+        if (raw is List) {
+          folders = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextStoryFolder.fromJson)
+              .where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty)
+              .toList();
+          folders.sort((a, b) {
+            final c = a.order.compareTo(b.order);
+            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+          });
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/story_folders.json', e, s);
       }
     }
 
@@ -316,6 +339,7 @@ class TextStudioStorageService {
 
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),
+      folders: List.unmodifiable(folders),
       lorebooks: List.unmodifiable(lorebooks),
       lorebookGroups: List.unmodifiable(lorebookGroups),
       personas: List.unmodifiable(personas),
@@ -337,6 +361,13 @@ class TextStudioStorageService {
       'lastActiveStoryId': lastActiveStoryId,
       'stories': stories.map((s) => s.toJson()).toList(),
     }),
+  );
+
+  Future<void> saveFolders(List<TextStoryFolder> folders) => _enqueueWrite(
+    () => _writeJsonAtomic(
+      'story_folders.json',
+      folders.map((f) => f.toJson()).toList(),
+    ),
   );
 
   Future<void> saveLorebooks(List<TextLorebookEntry> entries) => _enqueueWrite(

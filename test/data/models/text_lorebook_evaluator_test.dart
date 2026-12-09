@@ -429,4 +429,77 @@ void main() {
       );
     });
   });
+
+  group('B10-3 LorebookCategories 3-tier icon resolution', () {
+    test('resolves entry icon > custom category icon > default icon > book', () {
+      const customIcons = {'PTQ特殊异常': 'anomaly', '地点': 'torii'};
+      expect(
+        LorebookCategories.resolveCategoryIcon('角色', customIcons: customIcons),
+        'person',
+      );
+      expect(
+        LorebookCategories.resolveCategoryIcon('地点', customIcons: customIcons),
+        'torii',
+      );
+      expect(
+        LorebookCategories.resolveCategoryIcon(
+          'PTQ特殊异常',
+          customIcons: customIcons,
+        ),
+        'anomaly',
+      );
+      expect(
+        LorebookCategories.resolveCategoryIcon('未知自定义分类'),
+        'tag',
+      );
+
+      final customEntry = makeLore(
+        id: 'e1',
+        name: '苍羽澪',
+        category: '角色',
+      ).copyWith(iconName: 'feather');
+      expect(
+        LorebookCategories.resolveEntryIcon(
+          customEntry,
+          categoryIcons: customIcons,
+        ),
+        'feather',
+      );
+
+      final inheritedEntry = makeLore(
+        id: 'e2',
+        name: 'PTQ-017',
+        category: 'PTQ特殊异常',
+      );
+      expect(
+        LorebookCategories.resolveEntryIcon(
+          inheritedEntry,
+          categoryIcons: customIcons,
+        ),
+        'anomaly',
+      );
+
+      final uncategorized = makeLore(
+        id: 'e3',
+        name: '随记',
+        category: '',
+      );
+      expect(
+        LorebookCategories.resolveEntryIcon(
+          uncategorized,
+          categoryIcons: customIcons,
+        ),
+        'book',
+      );
+
+      expect(
+        LorebookCategories.normalizeIconMap({
+          ' 角色 ': ' person ',
+          '': 'book',
+          '地点': '   ',
+        }),
+        {'角色': 'person'},
+      );
+    });
+  });
 }

@@ -357,6 +357,7 @@ class NaiTextAgentTools {
     if (e.secondaryKeys.isNotEmpty) 'secondary_keys': e.secondaryKeys,
     if (e.secondaryKeys.isNotEmpty) 'selective_logic': e.selectiveLogic.name,
     if (e.caseSensitive) 'case_sensitive': true,
+    if (e.iconName != null && e.iconName!.isNotEmpty) 'icon': e.iconName,
     if (e.matchWholeWords) 'match_whole_words': true,
     if (e.useRegex) 'use_regex': true,
     'priority': e.priority,
@@ -383,6 +384,14 @@ class NaiTextAgentTools {
     category: map.containsKey('category')
         ? LorebookCategories.normalize(map['category'] as String?)
         : null,
+    iconName: map.containsKey('icon')
+        ? ((map['icon'] as String?)?.trim().isNotEmpty == true
+              ? (map['icon'] as String).trim()
+              : null)
+        : null,
+    clearIconName:
+        map.containsKey('icon') &&
+        ((map['icon'] as String?)?.trim().isEmpty ?? true),
     triggerMode: map.containsKey('trigger_mode')
         ? LorebookTriggerMode.fromName(map['trigger_mode'] as String?)
         : null,
@@ -603,6 +612,8 @@ class NaiTextAgentTools {
           'memory': story.memory,
           'authors_note': story.authorsNote,
           'lorebook_categories': story.lorebookCategories,
+          if (story.lorebookCategoryIcons.isNotEmpty)
+            'lorebook_category_icons': story.lorebookCategoryIcons,
           'board_cards': [
             for (var i = 0; i < story.boardCards.length; i++)
               _serializeBoardCardSummary(story.boardCards[i], i),
@@ -751,10 +762,24 @@ class NaiTextAgentTools {
               'model_id': s.modelId,
               if (s.providerId != null) 'provider_id': s.providerId,
               'folder': s.folder,
+              if (s.folderId != null && s.folderId!.isNotEmpty)
+                'folder_id': s.folderId,
               'block_count': s.blocks.length,
               if (s.isThirdPartyEngine) 'board_card_count': s.boardCards.length,
               'updated_at': s.updatedAt.toIso8601String(),
               'is_active': s.id == state.activeStory?.id,
+            },
+          )
+          .toList(),
+      'folders': state.folders
+          .map(
+            (f) => {
+              'id': f.id,
+              'name': f.name,
+              if (f.iconName != null) 'icon': f.iconName,
+              'story_count': state.stories
+                  .where((s) => s.folderId == f.id)
+                  .length,
             },
           )
           .toList(),
@@ -765,7 +790,19 @@ class NaiTextAgentTools {
         'stories': state.stories.length,
         'personas': state.personas.length,
         'lorebooks': state.lorebooks.length,
-        'lorebook_groups': state.lorebookGroups.length,
+        'folders': state.folders
+          .map(
+            (f) => {
+              'id': f.id,
+              'name': f.name,
+              if (f.iconName != null) 'icon': f.iconName,
+              'story_count': state.stories
+                  .where((s) => s.folderId == f.id)
+                  .length,
+            },
+          )
+          .toList(),
+      'lorebook_groups': state.lorebookGroups.length,
         'custom_presets': state.customPresets.length,
         'built_in_scenarios': TextStudioStorageService.builtInScenarios.length,
         'custom_scenarios': state.customScenarios.length,
@@ -990,6 +1027,7 @@ class NaiTextAgentTools {
           groupId: hasGroup ? groupId : null,
           enabled: params['enabled'] != false,
           category: LorebookCategories.normalize(params['category'] as String?),
+          iconName: params['icon'] as String?,
           triggerMode: LorebookTriggerMode.fromName(
             params['trigger_mode'] as String?,
           ),
@@ -1053,6 +1091,7 @@ class NaiTextAgentTools {
               storyId: itemStory,
               groupId: hasItemGroup ? itemGroup : null,
               category: LorebookCategories.normalize(map['category'] as String?),
+              iconName: map['icon'] as String?,
               triggerMode: LorebookTriggerMode.fromName(
                 map['trigger_mode'] as String?,
               ),
@@ -1213,10 +1252,18 @@ class NaiTextAgentTools {
                         const <String>[])
                   : const <String>[]);
         final deleted = prevCats.where((c) => !nextCats.contains(c)).toSet();
+        Map<String, String>? categoryIcons;
+        if (params['category_icons'] is Map) {
+          categoryIcons = {
+            for (final entry in (params['category_icons'] as Map).entries)
+              entry.key.toString(): entry.value.toString(),
+          };
+        }
         ctrl.updateLorebookCategories(
           storyId: targetStoryId,
           groupId: hasGroup ? targetGroupId : null,
           categories: nextCats,
+          categoryIcons: categoryIcons,
           deleted: deleted,
         );
         return naiAgentTextResult({
@@ -1224,6 +1271,8 @@ class NaiTextAgentTools {
           if (targetStoryId != null) 'story_id': targetStoryId,
           if (hasGroup) 'group_id': targetGroupId,
           'categories': nextCats,
+          if (categoryIcons != null)
+            'category_icons': LorebookCategories.normalizeIconMap(categoryIcons),
         });
 
       case 'analyze':

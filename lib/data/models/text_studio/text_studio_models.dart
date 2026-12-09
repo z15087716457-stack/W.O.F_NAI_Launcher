@@ -617,6 +617,67 @@ class TextStoryCompactionCheckpoint {
       );
 }
 
+/// 左侧「本地故事」工作区文件夹（支持拖拽收纳故事、折叠记忆与自定义线稿图标；删夹保留故事）。
+@immutable
+class TextStoryFolder {
+  const TextStoryFolder({
+    required this.id,
+    required this.name,
+    this.iconName,
+    this.collapsed = false,
+    this.order = 0,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String? iconName;
+  final bool collapsed;
+  final int order;
+  final DateTime createdAt;
+
+  TextStoryFolder copyWith({
+    String? id,
+    String? name,
+    String? iconName,
+    bool clearIconName = false,
+    bool? collapsed,
+    int? order,
+    DateTime? createdAt,
+  }) => TextStoryFolder(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    iconName: clearIconName ? null : (iconName ?? this.iconName),
+    collapsed: collapsed ?? this.collapsed,
+    order: order ?? this.order,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (iconName != null && iconName!.trim().isNotEmpty)
+      'iconName': iconName!.trim(),
+    if (collapsed) 'collapsed': true,
+    if (order != 0) 'order': order,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory TextStoryFolder.fromJson(Map<String, dynamic> json) {
+    final rawIcon = (json['iconName'] as String?)?.trim();
+    return TextStoryFolder(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      iconName: (rawIcon != null && rawIcon.isNotEmpty) ? rawIcon : null,
+      collapsed: json['collapsed'] == true,
+      order: (json['order'] as num?)?.toInt() ?? 0,
+      createdAt:
+          DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
 /// 跨故事复用的共享世界观组（在「故事设定库」创建并按需挂载到目标故事）。
 @immutable
 class TextLorebookGroup {
@@ -625,6 +686,7 @@ class TextLorebookGroup {
     required this.name,
     this.description = '',
     this.lorebookCategories = LorebookCategories.defaultCategories,
+    this.lorebookCategoryIcons = const {},
     required this.createdAt,
   });
 
@@ -632,6 +694,7 @@ class TextLorebookGroup {
   final String name;
   final String description;
   final List<String> lorebookCategories;
+  final Map<String, String> lorebookCategoryIcons;
   final DateTime createdAt;
 
   TextLorebookGroup copyWith({
@@ -639,12 +702,15 @@ class TextLorebookGroup {
     String? name,
     String? description,
     List<String>? lorebookCategories,
+    Map<String, String>? lorebookCategoryIcons,
     DateTime? createdAt,
   }) => TextLorebookGroup(
     id: id ?? this.id,
     name: name ?? this.name,
     description: description ?? this.description,
     lorebookCategories: lorebookCategories ?? this.lorebookCategories,
+    lorebookCategoryIcons:
+        lorebookCategoryIcons ?? this.lorebookCategoryIcons,
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -654,6 +720,8 @@ class TextLorebookGroup {
     if (description.isNotEmpty) 'description': description,
     if (!listEquals(lorebookCategories, LorebookCategories.defaultCategories))
       'lorebookCategories': lorebookCategories,
+    if (lorebookCategoryIcons.isNotEmpty)
+      'lorebookCategoryIcons': lorebookCategoryIcons,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -669,6 +737,12 @@ class TextLorebookGroup {
                 (json['lorebookCategories'] as List).map((e) => e.toString()),
               )
             : LorebookCategories.defaultCategories,
+        lorebookCategoryIcons: json['lorebookCategoryIcons'] is Map
+            ? LorebookCategories.normalizeIconMap({
+                for (final e in (json['lorebookCategoryIcons'] as Map).entries)
+                  e.key.toString(): e.value.toString(),
+              })
+            : const {},
         createdAt:
             DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
             DateTime.now(),
@@ -1237,6 +1311,7 @@ class TextLorebookEntry {
     this.storyId,
     this.groupId,
     this.category = LorebookCategories.uncategorized,
+    this.iconName,
     this.triggerMode = LorebookTriggerMode.keyword,
     this.secondaryKeys = const [],
     this.selectiveLogic = LorebookSelectiveLogic.andAny,
@@ -1261,6 +1336,7 @@ class TextLorebookEntry {
   final String? storyId;
   final String? groupId;
   final String category;
+  final String? iconName;
   final LorebookTriggerMode triggerMode;
   final List<String> secondaryKeys;
   final LorebookSelectiveLogic selectiveLogic;
@@ -1334,6 +1410,8 @@ class TextLorebookEntry {
     String? groupId,
     bool clearGroupId = false,
     String? category,
+    String? iconName,
+    bool clearIconName = false,
     LorebookTriggerMode? triggerMode,
     List<String>? secondaryKeys,
     LorebookSelectiveLogic? selectiveLogic,
@@ -1358,6 +1436,7 @@ class TextLorebookEntry {
     storyId: clearStoryId ? null : (storyId ?? this.storyId),
     groupId: clearGroupId ? null : (groupId ?? this.groupId),
     category: category ?? this.category,
+    iconName: clearIconName ? null : (iconName ?? this.iconName),
     triggerMode: triggerMode ?? this.triggerMode,
     secondaryKeys: secondaryKeys ?? this.secondaryKeys,
     selectiveLogic: selectiveLogic ?? this.selectiveLogic,
@@ -1385,6 +1464,8 @@ class TextLorebookEntry {
     if (storyId != null && storyId!.isNotEmpty) 'storyId': storyId,
     if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
     if (category.isNotEmpty) 'category': category,
+    if (iconName != null && iconName!.trim().isNotEmpty)
+      'iconName': iconName!.trim(),
     if (triggerMode != LorebookTriggerMode.keyword)
       'triggerMode': triggerMode.name,
     if (secondaryKeys.isNotEmpty) 'secondaryKeys': secondaryKeys,
@@ -1438,6 +1519,10 @@ class TextLorebookEntry {
       storyId: json['storyId'] as String?,
       groupId: json['groupId'] as String?,
       category: LorebookCategories.normalize(json['category'] as String?),
+      iconName: (() {
+        final raw = ((json['iconName'] ?? json['icon']) as String?)?.trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      })(),
       triggerMode: triggerMode,
       secondaryKeys: List.unmodifiable(
         rawSecKeys.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
@@ -1477,6 +1562,7 @@ class TextStory {
     required this.title,
     this.engine = TextStoryEngine.officialNai,
     this.folder = '',
+    this.folderId,
     this.modelId = TextModels.xialongV1,
     this.providerId,
     this.memory = '',
@@ -1488,6 +1574,7 @@ class TextStory {
     this.suggestions = const [],
     this.attachedLoreGroupIds = const [],
     this.lorebookCategories = LorebookCategories.defaultCategories,
+    this.lorebookCategoryIcons = const {},
     this.boardCards = const [],
     this.compactions = const [],
     this.piSessionFile,
@@ -1511,6 +1598,7 @@ class TextStory {
   final String title;
   final TextStoryEngine engine;
   final String folder;
+  final String? folderId;
   final String modelId;
   final String? providerId;
   final String memory;
@@ -1522,6 +1610,7 @@ class TextStory {
   final List<TextAdventureSuggestion> suggestions;
   final List<String> attachedLoreGroupIds;
   final List<String> lorebookCategories;
+  final Map<String, String> lorebookCategoryIcons;
   final List<TextStoryBoardCard> boardCards;
   final List<TextStoryCompactionCheckpoint> compactions;
   final String? piSessionFile;
@@ -1590,6 +1679,8 @@ class TextStory {
     String? title,
     TextStoryEngine? engine,
     String? folder,
+    String? folderId,
+    bool clearFolderId = false,
     String? modelId,
     String? providerId,
     bool clearProviderId = false,
@@ -1602,6 +1693,7 @@ class TextStory {
     List<TextAdventureSuggestion>? suggestions,
     List<String>? attachedLoreGroupIds,
     List<String>? lorebookCategories,
+    Map<String, String>? lorebookCategoryIcons,
     List<TextStoryBoardCard>? boardCards,
     List<TextStoryCompactionCheckpoint>? compactions,
     String? piSessionFile,
@@ -1627,6 +1719,7 @@ class TextStory {
     title: title ?? this.title,
     engine: engine ?? this.engine,
     folder: folder ?? this.folder,
+    folderId: clearFolderId ? null : (folderId ?? this.folderId),
     modelId: modelId ?? this.modelId,
     providerId: clearProviderId ? null : (providerId ?? this.providerId),
     memory: memory ?? this.memory,
@@ -1638,6 +1731,8 @@ class TextStory {
     suggestions: suggestions ?? this.suggestions,
     attachedLoreGroupIds: attachedLoreGroupIds ?? this.attachedLoreGroupIds,
     lorebookCategories: lorebookCategories ?? this.lorebookCategories,
+    lorebookCategoryIcons:
+        lorebookCategoryIcons ?? this.lorebookCategoryIcons,
     boardCards: boardCards ?? this.boardCards,
     compactions: compactions ?? this.compactions,
     piSessionFile: clearPiSessionFile
@@ -1667,6 +1762,7 @@ class TextStory {
     'title': title,
     'engine': engine.name,
     'folder': folder,
+    if (folderId != null && folderId!.isNotEmpty) 'folderId': folderId,
     'modelId': modelId,
     if (providerId != null) 'providerId': providerId,
     'memory': memory,
@@ -1681,6 +1777,8 @@ class TextStory {
       'attachedLoreGroupIds': attachedLoreGroupIds,
     if (!listEquals(lorebookCategories, LorebookCategories.defaultCategories))
       'lorebookCategories': lorebookCategories,
+    if (lorebookCategoryIcons.isNotEmpty)
+      'lorebookCategoryIcons': lorebookCategoryIcons,
     if (boardCards.isNotEmpty)
       'boardCards': boardCards.map((c) => c.toJson()).toList(),
     if (compactions.isNotEmpty)
@@ -1718,6 +1816,10 @@ class TextStory {
         fallbackProviderId: providerId,
       ),
       folder: (json['folder'] as String?) ?? '',
+      folderId: (() {
+        final raw = (json['folderId'] as String?)?.trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      })(),
       modelId: modelId,
       providerId: providerId,
       memory: (json['memory'] as String?) ?? '',
@@ -1752,6 +1854,12 @@ class TextStory {
               (json['lorebookCategories'] as List).map((e) => e.toString()),
             )
           : LorebookCategories.defaultCategories,
+      lorebookCategoryIcons: json['lorebookCategoryIcons'] is Map
+          ? LorebookCategories.normalizeIconMap({
+              for (final e in (json['lorebookCategoryIcons'] as Map).entries)
+                e.key.toString(): e.value.toString(),
+            })
+          : const {},
       boardCards: List.unmodifiable(
         ((json['boardCards'] as List?) ?? const [])
             .whereType<Map<String, dynamic>>()

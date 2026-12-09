@@ -107,6 +107,77 @@ const additionalPromptIcons = <String, PromptIconGroup>{
   'r18': PromptIconGroup.nsfw,
 };
 
+/// Story / RPG / mystery / sci-fi narrative icons shared by Text Studio
+/// (lorebook entries, categories, story folders) and Prompt Blocks (`UiBlockIcon`).
+const storyExtraIconNames = <String>[
+  // 奇幻 / RPG / 冒险
+  'sword',
+  'bow',
+  'parchment',
+  'compass',
+  'map',
+  'chest',
+  'coin',
+  'hourglass',
+  'scales',
+  'dice',
+  'flag',
+  'tower',
+  'portal',
+  // 悬疑 / 怪谈 / 异常收容
+  'anomaly',
+  'skull',
+  'dossier',
+  'magnifying_glass',
+  'lock',
+  'mask',
+  'bell',
+  'mail',
+  'wave',
+  // 科幻 / 赛博 / 现代据点
+  'planet',
+  'rocket',
+  'chip',
+  'terminal',
+  'radio',
+  'ship',
+  'store',
+  'coffee',
+];
+
+const storyExtraIcons = <String, PromptIconGroup>{
+  'sword': PromptIconGroup.objects,
+  'bow': PromptIconGroup.objects,
+  'parchment': PromptIconGroup.objects,
+  'compass': PromptIconGroup.objects,
+  'map': PromptIconGroup.places,
+  'chest': PromptIconGroup.objects,
+  'coin': PromptIconGroup.objects,
+  'hourglass': PromptIconGroup.objects,
+  'scales': PromptIconGroup.symbols,
+  'dice': PromptIconGroup.symbols,
+  'flag': PromptIconGroup.symbols,
+  'tower': PromptIconGroup.places,
+  'portal': PromptIconGroup.symbols,
+  'anomaly': PromptIconGroup.symbols,
+  'skull': PromptIconGroup.symbols,
+  'dossier': PromptIconGroup.objects,
+  'magnifying_glass': PromptIconGroup.objects,
+  'lock': PromptIconGroup.symbols,
+  'mask': PromptIconGroup.people,
+  'bell': PromptIconGroup.objects,
+  'mail': PromptIconGroup.objects,
+  'wave': PromptIconGroup.nature,
+  'planet': PromptIconGroup.places,
+  'rocket': PromptIconGroup.objects,
+  'chip': PromptIconGroup.objects,
+  'terminal': PromptIconGroup.general,
+  'radio': PromptIconGroup.objects,
+  'ship': PromptIconGroup.places,
+  'store': PromptIconGroup.places,
+  'coffee': PromptIconGroup.objects,
+};
+
 const blockIconGroups = <String, PromptIconGroup>{
   'palette': PromptIconGroup.general,
   'brush': PromptIconGroup.general,
@@ -149,6 +220,7 @@ const blockIconGroups = <String, PromptIconGroup>{
   'build': PromptIconGroup.objects,
   'tag': PromptIconGroup.general,
   ...additionalPromptIcons,
+  ...storyExtraIcons,
 };
 
 const promptSetIconGroups = <String, PromptIconGroup>{

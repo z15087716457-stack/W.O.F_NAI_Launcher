@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,8 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
+import '../kit/app_visibility_scope.dart';
+import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
@@ -22,19 +26,23 @@ import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
 import 'text_studio_v2_dialogs.dart';
 
-/// 左侧：本地故事库侧栏（262px，与原型对齐）。
+/// 左侧：本地故事库侧栏（262px，支持工作区文件夹树与拖拽收纳）。
 class TextStudioStorySidebar extends StatefulWidget {
   const TextStudioStorySidebar({
     super.key,
     required this.data,
     required this.actions,
     required this.onOpenNewStory,
+    this.onOpenNewStoryInFolder,
+    this.onModalOverlayChanged,
     this.width = TextReadingPrefs.defaultLeftSidebarWidth,
   });
 
   final TextStudioViewData data;
   final TextStudioActions actions;
   final VoidCallback onOpenNewStory;
+  final ValueChanged<String?>? onOpenNewStoryInFolder;
+  final ValueChanged<bool>? onModalOverlayChanged;
   final double width;
 
   @override
@@ -47,6 +55,7 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   _StoryFilter _filter = _StoryFilter.all;
+  String? _draggingStoryId;
 
   @override
   void dispose() {
@@ -55,11 +64,137 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
     super.dispose();
   }
 
+  TextStory? _storyById(String id) {
+    for (final s in widget.data.stories) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  Future<void> _openCreateFolderDialog() async {
+    final onCreate = widget.actions.onCreateFolder;
+    if (onCreate == null) return;
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final res = await showDialog<StoryFolderEditResult>(
+        context: context,
+        builder: (_) => const TextStudioFolderDialog(),
+      );
+      if (res != null && res.name.trim().isNotEmpty) {
+        onCreate(name: res.name.trim(), iconName: res.iconName);
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openEditFolderDialog(TextStoryFolder folder) async {
+    final onUpdate = widget.actions.onUpdateFolder;
+    if (onUpdate == null) return;
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final res = await showDialog<StoryFolderEditResult>(
+        context: context,
+        builder: (_) => TextStudioFolderDialog(initial: folder),
+      );
+      if (res != null && res.name.trim().isNotEmpty) {
+        onUpdate(
+          folder.id,
+          name: res.name.trim(),
+          iconName: res.iconName,
+          clearIconName: res.iconName == null,
+        );
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Widget _buildStoryItem(
+    TextStory story,
+    List<TextStoryFolder> folders,
+  ) {
+    final c = context.ui;
+    final active = story.id == widget.data.activeStory?.id;
+    final isAdv = story.mode == TextStoryMode.adventure;
+    final modelOpt = resolveModelOptionForStory(
+      story,
+      widget.data.availableModels,
+    );
+    final item = _StoryListItem(
+      story: story,
+      modelOption: modelOpt,
+      active: active,
+      isAdventure: isAdv,
+      folders: folders,
+      onTap: () => widget.actions.onSelectStory(story.id),
+      onDelete: () => widget.actions.onDeleteStory(story.id),
+      onMoveToFolder: widget.actions.onMoveStoryToFolder == null
+          ? null
+          : (folderId) =>
+                widget.actions.onMoveStoryToFolder!(story.id, folderId),
+    );
+    if (widget.actions.onMoveStoryToFolder == null) return item;
+    return Draggable<String>(
+      key: Key('text-studio-story-draggable-${story.id}'),
+      data: story.id,
+      maxSimultaneousDrags: 1,
+      onDragStarted: () => setState(() => _draggingStoryId = story.id),
+      onDragEnd: (_) {
+        if (mounted && _draggingStoryId == story.id) {
+          setState(() => _draggingStoryId = null);
+        }
+      },
+      onDraggableCanceled: (_, _) {
+        if (mounted && _draggingStoryId == story.id) {
+          setState(() => _draggingStoryId = null);
+        }
+      },
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 210),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.raised.withValues(alpha: .95),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.accent),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: c.dark ? .45 : .14),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Icon(Icons.drag_indicator_rounded, size: 13, color: c.accent),
+              Flexible(
+                child: Text(
+                  story.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.32, child: item),
+      child: item,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
     final q = _searchController.text.trim().toLowerCase();
+    final isFiltering = q.isNotEmpty || _filter != _StoryFilter.all;
     final filtered = widget.data.stories.where((s) {
       if (_filter == _StoryFilter.adventure &&
           s.mode != TextStoryMode.adventure) {
@@ -76,6 +211,28 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
       }
       return true;
     }).toList();
+
+    final folders = [...widget.data.folders]
+      ..sort((a, b) {
+        final cmp = a.order.compareTo(b.order);
+        return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
+      });
+    final validFolderIds = {for (final f in folders) f.id};
+    final storiesByFolder = <String, List<TextStory>>{
+      for (final f in folders) f.id: <TextStory>[],
+    };
+    final rootStories = <TextStory>[];
+    for (final s in filtered) {
+      final fid = s.folderId;
+      if (fid != null && validFolderIds.contains(fid)) {
+        storiesByFolder[fid]!.add(s);
+      } else {
+        rootStories.add(s);
+      }
+    }
+    final draggingFolderedStory =
+        _draggingStoryId != null &&
+        _storyById(_draggingStoryId!)?.folderId != null;
 
     return Container(
       key: const Key('text-studio-story-sidebar'),
@@ -121,6 +278,15 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                       ),
                     ),
                     const Spacer(),
+                    if (widget.actions.onCreateFolder != null) ...[
+                      _IconGhostButton(
+                        key: const Key('text-studio-new-folder'),
+                        icon: Icons.create_new_folder_outlined,
+                        tooltip: '新建故事文件夹',
+                        onTap: _openCreateFolderDialog,
+                      ),
+                      const SizedBox(width: 2),
+                    ],
                     _IconGhostButton(
                       key: const Key('text-studio-import-story'),
                       icon: Icons.file_download_outlined,
@@ -210,9 +376,9 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
             ),
           ),
 
-          // 故事列表
+          // 故事列表（支持 Harness 风格工作区文件夹树 + 拖拽收纳）
           Expanded(
-            child: filtered.isEmpty
+            child: filtered.isEmpty && (folders.isEmpty || isFiltering)
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -223,28 +389,133 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                       ),
                     ),
                   )
-                : ListView.separated(
+                : folders.isEmpty
+                ? ListView.separated(
                     padding: const EdgeInsets.all(8),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 4),
-                    itemBuilder: (context, index) {
-                      final story = filtered[index];
-                      final active = story.id == widget.data.activeStory?.id;
-                      final isAdv = story.mode == TextStoryMode.adventure;
-                      final modelOpt = resolveModelOptionForStory(
-                        story,
-                        widget.data.availableModels,
-                      );
-                      return _StoryListItem(
-                        story: story,
-                        modelOption: modelOpt,
-                        regexRules: widget.data.regexRules,
-                        active: active,
-                        isAdventure: isAdv,
-                        onTap: () => widget.actions.onSelectStory(story.id),
-                        onDelete: () => widget.actions.onDeleteStory(story.id),
-                      );
-                    },
+                    separatorBuilder: (_, _) => const SizedBox(height: 3),
+                    itemBuilder: (context, index) =>
+                        _buildStoryItem(filtered[index], folders),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(8),
+                    children: [
+                      for (final folder in folders)
+                        if (!isFiltering ||
+                            (storiesByFolder[folder.id]?.isNotEmpty ?? false))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: _StoryFolderSection(
+                              folder: folder,
+                              stories: storiesByFolder[folder.id] ?? const [],
+                              expanded: isFiltering || !folder.collapsed,
+                              isFiltering: isFiltering,
+                              storyById: _storyById,
+                              buildStory: (s) => _buildStoryItem(s, folders),
+                              onToggleCollapsed: () => widget
+                                  .actions
+                                  .onUpdateFolder
+                                  ?.call(
+                                    folder.id,
+                                    collapsed: !folder.collapsed,
+                                  ),
+                              onAcceptStory: (storyId) {
+                                widget.actions.onMoveStoryToFolder?.call(
+                                  storyId,
+                                  folder.id,
+                                );
+                                if (folder.collapsed) {
+                                  widget.actions.onUpdateFolder?.call(
+                                    folder.id,
+                                    collapsed: false,
+                                  );
+                                }
+                              },
+                              onCreateStoryInFolder:
+                                  widget.onOpenNewStoryInFolder != null
+                                  ? () =>
+                                        widget.onOpenNewStoryInFolder!(folder.id)
+                                  : null,
+                              onEditFolder: widget.actions.onUpdateFolder != null
+                                  ? () => _openEditFolderDialog(folder)
+                                  : null,
+                              onDeleteFolder:
+                                  widget.actions.onDeleteFolder != null
+                                  ? () =>
+                                        widget.actions.onDeleteFolder!(folder.id)
+                                  : null,
+                            ),
+                          ),
+                      DragTarget<String>(
+                        onWillAcceptWithDetails: (d) =>
+                            _storyById(d.data)?.folderId != null,
+                        onAcceptWithDetails: (d) => widget
+                            .actions
+                            .onMoveStoryToFolder
+                            ?.call(d.data, null),
+                        builder: (context, candidates, _) {
+                          final hovering = candidates.isNotEmpty;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (draggingFolderedStory)
+                                AnimatedContainer(
+                                  key: const Key('text-studio-root-drop-zone'),
+                                  duration: const Duration(milliseconds: 120),
+                                  margin: const EdgeInsets.only(
+                                    top: 2,
+                                    bottom: 6,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: hovering
+                                        ? c.accent.withValues(alpha: .14)
+                                        : c.control.withValues(alpha: .55),
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(
+                                      color: hovering ? c.accent : c.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    spacing: 5,
+                                    children: [
+                                      Icon(
+                                        Icons.drive_file_move_rtl_outlined,
+                                        size: 13,
+                                        color: hovering ? c.accent : c.muted,
+                                      ),
+                                      Text(
+                                        '拖到此处移出文件夹',
+                                        style: UiText.sans(
+                                          11,
+                                          weight: FontWeight.w500,
+                                          color: hovering ? c.accent : c.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else if (rootStories.isNotEmpty)
+                                Container(
+                                  height: 1,
+                                  margin: const EdgeInsets.fromLTRB(4, 4, 4, 7),
+                                  color: c.border.withValues(alpha: .65),
+                                ),
+                              for (var i = 0; i < rootStories.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 3),
+                                _buildStoryItem(rootStories[i], folders),
+                              ],
+                              if (rootStories.isEmpty && !draggingFolderedStory)
+                                const SizedBox(height: 24),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ),
           ),
 
@@ -286,24 +557,265 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
   }
 }
 
+class _StoryFolderSection extends StatefulWidget {
+  const _StoryFolderSection({
+    required this.folder,
+    required this.stories,
+    required this.expanded,
+    required this.isFiltering,
+    required this.storyById,
+    required this.buildStory,
+    required this.onToggleCollapsed,
+    required this.onAcceptStory,
+    this.onCreateStoryInFolder,
+    this.onEditFolder,
+    this.onDeleteFolder,
+  });
+
+  final TextStoryFolder folder;
+  final List<TextStory> stories;
+  final bool expanded;
+  final bool isFiltering;
+  final TextStory? Function(String id) storyById;
+  final Widget Function(TextStory story) buildStory;
+  final VoidCallback onToggleCollapsed;
+  final ValueChanged<String> onAcceptStory;
+  final VoidCallback? onCreateStoryInFolder;
+  final VoidCallback? onEditFolder;
+  final VoidCallback? onDeleteFolder;
+
+  @override
+  State<_StoryFolderSection> createState() => _StoryFolderSectionState();
+}
+
+class _StoryFolderSectionState extends State<_StoryFolderSection> {
+  var _headerHover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final folder = widget.folder;
+    final hasCustomIcon =
+        folder.iconName != null && folder.iconName!.trim().isNotEmpty;
+
+    return DragTarget<String>(
+      key: Key('text-studio-folder-${folder.id}'),
+      onWillAcceptWithDetails: (d) =>
+          widget.storyById(d.data)?.folderId != folder.id,
+      onAcceptWithDetails: (d) => widget.onAcceptStory(d.data),
+      builder: (context, candidates, _) {
+        final isDragOver = candidates.isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => setState(() => _headerHover = true),
+              onExit: (_) => setState(() => _headerHover = false),
+              child: GestureDetector(
+                key: Key('text-studio-folder-header-${folder.id}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onToggleCollapsed,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 110),
+                  padding: const EdgeInsets.fromLTRB(5, 5, 6, 5),
+                  decoration: BoxDecoration(
+                    color: isDragOver
+                        ? c.accent.withValues(alpha: .15)
+                        : (_headerHover
+                              ? c.hover.withValues(alpha: .65)
+                              : Colors.transparent),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: isDragOver ? c.accent : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        widget.expanded
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 14,
+                        color: isDragOver ? c.accent : c.muted,
+                      ),
+                      if (hasCustomIcon)
+                        UiBlockIcon(
+                          folder.iconName!,
+                          size: 13.5,
+                          color: isDragOver ? c.accent : c.muted,
+                        )
+                      else
+                        Icon(
+                          widget.expanded
+                              ? Icons.folder_open_outlined
+                              : Icons.folder_outlined,
+                          size: 13.5,
+                          color: isDragOver ? c.accent : c.muted,
+                        ),
+                      const SizedBox(width: 1),
+                      Expanded(
+                        child: Text(
+                          folder.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            11.5,
+                            weight: FontWeight.w600,
+                            color: isDragOver ? c.accent : c.ink,
+                          ),
+                        ),
+                      ),
+                      if (_headerHover) ...[
+                        if (widget.onCreateStoryInFolder != null)
+                          _FolderMiniAction(
+                            key: Key('text-studio-folder-add-${folder.id}'),
+                            icon: Icons.add_rounded,
+                            tooltip: '在此文件夹新建故事',
+                            onTap: widget.onCreateStoryInFolder!,
+                          ),
+                        if (widget.onEditFolder != null)
+                          _FolderMiniAction(
+                            key: Key('text-studio-folder-edit-${folder.id}'),
+                            icon: Icons.edit_outlined,
+                            tooltip: '编辑文件夹名称与图标',
+                            onTap: widget.onEditFolder!,
+                          ),
+                        if (widget.onDeleteFolder != null)
+                          _FolderMiniAction(
+                            key: Key('text-studio-folder-delete-${folder.id}'),
+                            icon: Icons.delete_outline,
+                            tooltip: '删除文件夹（故事将回到根目录）',
+                            onTap: widget.onDeleteFolder!,
+                          ),
+                      ] else
+                        Text(
+                          '${widget.stories.length}',
+                          style: UiText.mono(
+                            10,
+                            color: isDragOver ? c.accent : c.faint,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (widget.expanded)
+              Padding(
+                padding: const EdgeInsets.only(left: 11, top: 2, bottom: 2),
+                child: Container(
+                  padding: const EdgeInsets.only(left: 7),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(
+                        color: isDragOver
+                            ? c.accent
+                            : c.border.withValues(alpha: .85),
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  child: widget.stories.isEmpty && !widget.isFiltering
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            '拖入故事或点 + 新建',
+                            style: UiText.sans(10.5, color: c.faint),
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 3,
+                          children: [
+                            for (final story in widget.stories)
+                              widget.buildStory(story),
+                          ],
+                        ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _FolderMiniAction extends StatefulWidget {
+  const _FolderMiniAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  State<_FolderMiniAction> createState() => _FolderMiniActionState();
+}
+
+class _FolderMiniActionState extends State<_FolderMiniAction> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Container(
+            width: 19,
+            height: 19,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _hover ? c.control : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Icon(
+              widget.icon,
+              size: 12.5,
+              color: _hover ? c.ink : c.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _StoryListItem extends StatefulWidget {
   const _StoryListItem({
     required this.story,
     this.modelOption,
-    this.regexRules = const [],
     required this.active,
     required this.isAdventure,
+    this.folders = const [],
     required this.onTap,
     required this.onDelete,
+    this.onMoveToFolder,
   });
 
   final TextStory story;
   final TextModelOption? modelOption;
-  final List<TextRegexRule> regexRules;
   final bool active;
   final bool isAdventure;
+  final List<TextStoryFolder> folders;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final ValueChanged<String?>? onMoveToFolder;
 
   @override
   State<_StoryListItem> createState() => _StoryListItemState();
@@ -327,11 +839,12 @@ class _StoryListItemState extends State<_StoryListItem> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        key: Key('text-studio-story-card-${s.id}'),
         onTap: widget.onTap,
         child: Stack(
           children: [
             Container(
-              padding: const EdgeInsets.fromLTRB(11, 10, 10, 10),
+              padding: const EdgeInsets.fromLTRB(11, 8, 10, 8),
               decoration: BoxDecoration(
                 color: widget.active
                     ? c.raised
@@ -392,20 +905,116 @@ class _StoryListItemState extends State<_StoryListItem> {
                       ),
                       const SizedBox(width: 6),
                       if (_hover)
-                        Tooltip(
-                          message: l.textStudio_deleteStory,
-                          child: InkWell(
-                            onTap: widget.onDelete,
-                            borderRadius: BorderRadius.circular(4),
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: Icon(
-                                Icons.delete_outline,
-                                size: 13.5,
-                                color: c.muted,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 2,
+                          children: [
+                            if (widget.folders.isNotEmpty &&
+                                widget.onMoveToFolder != null)
+                              PopupMenuButton<String>(
+                                key: Key('text-studio-story-move-${s.id}'),
+                                tooltip: '移至文件夹',
+                                color: c.raised,
+                                padding: EdgeInsets.zero,
+                                onSelected: (val) => widget.onMoveToFolder!(
+                                  val == '__root__' ? null : val,
+                                ),
+                                itemBuilder: (_) => [
+                                  for (final f in widget.folders)
+                                    PopupMenuItem<String>(
+                                      value: f.id,
+                                      child: Row(
+                                        spacing: 6,
+                                        children: [
+                                          if (f.iconName != null &&
+                                              f.iconName!.isNotEmpty)
+                                            UiBlockIcon(
+                                              f.iconName!,
+                                              size: 13,
+                                              color: s.folderId == f.id
+                                                  ? c.accent
+                                                  : c.muted,
+                                            )
+                                          else
+                                            Icon(
+                                              Icons.folder_outlined,
+                                              size: 13.5,
+                                              color: s.folderId == f.id
+                                                  ? c.accent
+                                                  : c.muted,
+                                            ),
+                                          Expanded(
+                                            child: Text(
+                                              f.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: UiText.sans(
+                                                12,
+                                                weight: s.folderId == f.id
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w400,
+                                                color: c.ink,
+                                              ),
+                                            ),
+                                          ),
+                                          if (s.folderId == f.id)
+                                            Icon(
+                                              Icons.check_rounded,
+                                              size: 13,
+                                              color: c.accent,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (s.folderId != null) ...[
+                                    const PopupMenuDivider(),
+                                    PopupMenuItem<String>(
+                                      value: '__root__',
+                                      child: Row(
+                                        spacing: 6,
+                                        children: [
+                                          Icon(
+                                            Icons.drive_file_move_rtl_outlined,
+                                            size: 13.5,
+                                            color: c.muted,
+                                          ),
+                                          Text(
+                                            '移出文件夹（根目录）',
+                                            style: UiText.sans(
+                                              12,
+                                              color: c.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.drive_file_move_outlined,
+                                    size: 13.5,
+                                    color: c.muted,
+                                  ),
+                                ),
+                              ),
+                            Tooltip(
+                              message: l.textStudio_deleteStory,
+                              child: InkWell(
+                                onTap: widget.onDelete,
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.delete_outline,
+                                    size: 13.5,
+                                    color: c.muted,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         )
                       else
                         Container(
@@ -431,23 +1040,7 @@ class _StoryListItemState extends State<_StoryListItem> {
                         ),
                     ],
                   ),
-                  if (s.excerpt.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.regexRules.isEmpty
-                          ? s.excerpt
-                          : TextRegexApplier.apply(
-                              s.excerpt,
-                              widget.regexRules,
-                              stage: TextRegexStage.displayOnly,
-                              storyId: s.id,
-                            ).trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(11.5, color: c.muted, height: 1.45),
-                    ),
-                  ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Row(
                     children: [
                       Expanded(
@@ -484,8 +1077,8 @@ class _StoryListItemState extends State<_StoryListItem> {
             if (widget.active)
               Positioned(
                 left: 0,
-                top: 10,
-                bottom: 10,
+                top: 8,
+                bottom: 8,
                 width: 2.5,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -1516,29 +2109,33 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
   }
 
   Widget _buildQuickSuggestions(TextStory story, TextComposerMode activeMode) {
-    final c = context.ui;
     final l = context.l10n;
-    final suggestions = _effectiveAdventureSuggestions(story);
-    final onRefresh = widget.actions.onRefreshSuggestions;
+    final scopedMode = activeMode == TextComposerMode.sayAction
+        ? TextComposerMode.sayAction
+        : TextComposerMode.doAction;
+    final suggestions = _effectiveAdventureSuggestions(story, scopedMode);
+    final VoidCallback? onRefresh =
+        widget.actions.onRefreshSuggestionsForMode != null
+        ? () => widget.actions.onRefreshSuggestionsForMode!(scopedMode)
+        : widget.actions.onRefreshSuggestions;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
-        spacing: 4,
+        spacing: 6,
         children: [
-          Text(
-            l.textStudio_quickSuggestions,
+          Tooltip(
             key: const Key('text-studio-suggestions-header'),
-            style: UiText.sans(11, weight: FontWeight.w500, color: c.faint),
-          ),
-          if (onRefresh != null)
-            _SuggestionRefreshBtn(
-              loading: widget.data.refreshingSuggestions,
-              tooltip: l.textStudio_refreshSuggestions,
-              onTap: onRefresh,
+            message: scopedMode == TextComposerMode.sayAction
+                ? '对话建议（Tab 切换行动 / 幕后）'
+                : '${l.textStudio_quickSuggestions}（Tab 切换对话 / 幕后）',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _ComposerModePixelIcon(mode: scopedMode, size: 19),
             ),
-          Expanded(
+          ),
+          Flexible(
             child: _SuggestionStrip(
-              key: ValueKey((story.id, suggestions)),
+              key: ValueKey((story.id, scopedMode, suggestions)),
               child: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _controller,
                 builder: (context, val, _) {
@@ -1552,7 +2149,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                           suggestion: sg,
                           selected:
                               curText == sg.text.trim() &&
-                              activeMode == sg.mode,
+                              scopedMode == sg.mode,
                           onTap: () {
                             widget.actions.onSetComposerMode(sg.mode);
                             _controller.value = TextEditingValue(
@@ -1570,6 +2167,14 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               ),
             ),
           ),
+          if (onRefresh != null)
+            _SuggestionRefreshBtn(
+              loading: widget.data.refreshingSuggestions,
+              tooltip: scopedMode == TextComposerMode.sayAction
+                  ? '换一批对话建议'
+                  : l.textStudio_refreshSuggestions,
+              onTap: onRefresh,
+            ),
         ],
       ),
     );
@@ -1587,15 +2192,22 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
       child: Row(
         spacing: 6,
         children: [
-          Icon(Icons.bolt_rounded, size: 13, color: c.evo),
-          Text(
-            '导演宏',
-            style: UiText.sans(11, weight: FontWeight.w600, color: c.evo),
+          const Tooltip(
+            key: Key('text-studio-director-macros-header'),
+            message: '幕后导演宏（Tab 切回行动 / 对话）',
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 2),
+              child: _ComposerModePixelIcon(
+                mode: TextComposerMode.ooc,
+                size: 19,
+              ),
+            ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            child: _SuggestionStrip(
+              maskKey: const Key('text-studio-director-macros-scroll'),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 spacing: 5,
                 children: [
                   for (final m in macros)
@@ -1617,15 +2229,14 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                             _focusNode.requestFocus();
                           }
                         },
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(99),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3.5,
-                          ),
+                          height: 26,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: c.evo.withValues(alpha: .09),
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(99),
                             border: Border.all(
                               color: c.evo.withValues(alpha: .28),
                             ),
@@ -1637,7 +2248,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                               Text(
                                 m.label,
                                 style: UiText.sans(
-                                  11,
+                                  11.5,
                                   weight: FontWeight.w500,
                                   color: c.ink,
                                 ),
@@ -1921,9 +2532,15 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   List<TextAdventureSuggestion> _effectiveAdventureSuggestions(
     TextStory story,
+    TextComposerMode scopedMode,
   ) {
-    if (story.suggestions.isNotEmpty) return story.suggestions;
-    return _defaultAdventureSuggestions(story);
+    final matched = story.suggestions
+        .where((s) => s.mode == scopedMode)
+        .toList();
+    if (matched.isNotEmpty) return matched;
+    return _defaultAdventureSuggestions(story)
+        .where((s) => s.mode == scopedMode)
+        .toList();
   }
 
   List<TextAdventureSuggestion> _defaultAdventureSuggestions(TextStory story) {
@@ -1935,7 +2552,17 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         TextAdventureSuggestion(
           mode: TextComposerMode.doAction,
           label: '仔细观察四周',
-          text: '放慢呼吸环顾四周，借着微弱光线仔细辨认环境中的细节、声响来源与异常痕迹',
+          text: '放慢呼吸环顾四周，借着光线仔细辨认环境中的细节、声响来源与异常痕迹',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '清点物品前行',
+          text: '低头检查一遍随身物品与状态，确认无误后保持戒备向前试探',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '放轻脚步靠近',
+          text: '压低呼吸放轻脚步，借着掩体缓缓靠近那处引人注意的动静',
         ),
         TextAdventureSuggestion(
           mode: TextComposerMode.sayAction,
@@ -1943,9 +2570,14 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
           text: '有人在附近吗？别躲在暗处了，出来谈谈。',
         ),
         TextAdventureSuggestion(
-          mode: TextComposerMode.doAction,
-          label: '清点物品前行',
-          text: '低头检查一遍随身物品与装备状态，握紧手头工具，保持戒备小心向前试探',
+          mode: TextComposerMode.sayAction,
+          label: '轻声询问状况',
+          text: '打扰一下，能告诉我这里刚才发生了什么吗？',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '表明来意沟通',
+          text: '我没有恶意，只是想弄清楚眼前的状况，我们可以先聊聊。',
         ),
       ];
     }
@@ -1956,23 +2588,259 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         text: 'Pause to scan the area closely, checking shadows, tracks, and any unusual details nearby',
       ),
       TextAdventureSuggestion(
+        mode: TextComposerMode.doAction,
+        label: 'Check gear & advance',
+        text: 'Check your carried gear to make sure everything is ready, then edge cautiously forward',
+      ),
+      TextAdventureSuggestion(
+        mode: TextComposerMode.doAction,
+        label: 'Move closer quietly',
+        text: 'Steady your breathing and step lightly toward the point of interest while staying alert',
+      ),
+      TextAdventureSuggestion(
         mode: TextComposerMode.sayAction,
         label: 'Call out cautiously',
         text: 'Is anyone out there? Step into the light and show yourself.',
       ),
       TextAdventureSuggestion(
-        mode: TextComposerMode.doAction,
-        label: 'Check gear & advance',
-        text: 'Check your carried gear to make sure everything is ready, then edge cautiously forward',
+        mode: TextComposerMode.sayAction,
+        label: 'Ask what happened',
+        text: 'Excuse me—could you tell me what just happened here?',
+      ),
+      TextAdventureSuggestion(
+        mode: TextComposerMode.sayAction,
+        label: 'State your intent',
+        text: 'I mean no harm. I just want to understand the situation before doing anything else.',
       ),
     ];
   }
 }
 
+/// B10-5：底栏模式动态像素微矩阵图标（19px · 7×7 粗颗粒）。
+/// 自动遵守系统减少动态效果、TickerMode 与桌面窗口可见性；静止态冻结在干净的均衡帧。
+class _ComposerModePixelIcon extends StatefulWidget {
+  const _ComposerModePixelIcon({
+    required this.mode,
+    this.size = 19,
+  });
+
+  final TextComposerMode mode;
+  final double size;
+
+  @override
+  State<_ComposerModePixelIcon> createState() => _ComposerModePixelIconState();
+}
+
+class _ComposerModePixelIconState extends State<_ComposerModePixelIcon>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _ctrl;
+  ValueListenable<bool>? _visibility;
+  var _still = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visibility = AppVisibilityScope.maybeOf(context);
+    if (_visibility != visibility) {
+      _visibility?.removeListener(_onVisibilityChanged);
+      _visibility = visibility;
+      visibility?.addListener(_onVisibilityChanged);
+    }
+    _syncAnimation();
+  }
+
+  void _onVisibilityChanged() {
+    if (!mounted) return;
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled ||
+        _visibility?.value == false;
+    _still = still;
+    if (still) {
+      _ctrl?.stop();
+    } else {
+      _ctrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 60),
+      );
+      if (!_ctrl!.isAnimating) {
+        _ctrl!.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _visibility?.removeListener(_onVisibilityChanged);
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final ctrl = _ctrl;
+    final Color tint = switch (widget.mode) {
+      TextComposerMode.sayAction =>
+        c.dark ? const Color(0xFFE5B352) : const Color(0xFFB57810),
+      TextComposerMode.ooc => c.evo,
+      _ => c.ink,
+    };
+
+    Widget paintAt(double seconds) => CustomPaint(
+      key: Key('text-studio-mode-pixel-icon-${widget.mode.name}'),
+      size: Size.square(widget.size),
+      painter: _ComposerModePixelPainter(
+        mode: widget.mode,
+        color: tint,
+        seconds: seconds,
+      ),
+    );
+
+    if (_still || ctrl == null) {
+      return paintAt(0.52);
+    }
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (_, _) => paintAt(ctrl.value * 60.0),
+    );
+  }
+}
+
+class _ComposerModePixelPainter extends CustomPainter {
+  const _ComposerModePixelPainter({
+    required this.mode,
+    required this.color,
+    required this.seconds,
+  });
+
+  final TextComposerMode mode;
+  final Color color;
+  final double seconds;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 7;
+    const pad = 0.5;
+    final cell = (size.width - pad * 2) / n;
+    final gap = math.max(0.5, cell * 0.14);
+    final sq = math.max(1.0, cell - gap);
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    void dot(int row, int col, double alpha) {
+      if (alpha <= 0.01) return;
+      paint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+      final x = pad + col * cell + gap / 2;
+      final y = pad + row * cell + gap / 2;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, sq, sq),
+          const Radius.circular(0.45),
+        ),
+        paint,
+      );
+    }
+
+    switch (mode) {
+      case TextComposerMode.sayAction:
+        for (var r = 0; r < n; r++) {
+          for (var col = 0; col < n; col++) {
+            final isBorder =
+                ((r == 0 || r == 4) && col >= 1 && col <= 5) ||
+                ((r >= 1 && r <= 3) && (col == 0 || col == 6)) ||
+                (r == 5 && col == 1) ||
+                (r == 6 && col == 0);
+            if (isBorder) {
+              dot(r, col, 0.58);
+            } else if (r == 2 && (col == 2 || col == 3 || col == 4)) {
+              final idx = col - 2;
+              final a =
+                  0.25 + 0.75 * (0.5 + 0.5 * math.sin(seconds * 3.8 - idx * 0.9));
+              dot(r, col, a);
+            }
+          }
+        }
+      case TextComposerMode.ooc:
+        for (var r = 0; r < n; r++) {
+          for (var col = 0; col < n; col++) {
+            final dr = (r - 3).abs();
+            final dc = (col - 3).abs();
+            if (dr + dc <= 1) {
+              dot(
+                r,
+                col,
+                0.80 + 0.20 * (0.5 + 0.5 * math.sin(seconds * 2.6)),
+              );
+            } else if ((dr == 0 && dc == 2) || (dc == 0 && dr == 2)) {
+              dot(
+                r,
+                col,
+                0.50 + 0.46 * (0.5 + 0.5 * math.sin(seconds * 2.6 - 0.9)),
+              );
+            } else if ((dr == 0 && dc == 3) || (dc == 0 && dr == 3)) {
+              dot(
+                r,
+                col,
+                0.24 + 0.70 * (0.5 + 0.5 * math.sin(seconds * 2.6 - 1.8)),
+              );
+            } else if (dr == 2 && dc == 2) {
+              dot(
+                r,
+                col,
+                0.14 + 0.36 * (0.5 + 0.5 * math.sin(seconds * 2.6 - 2.3)),
+              );
+            }
+          }
+        }
+      default:
+        for (var r = 0; r < n; r++) {
+          for (var col = 0; col < n; col++) {
+            final isLeft =
+                (r == 3 && col == 2) ||
+                ((r == 2 || r == 4) && col == 1) ||
+                ((r == 1 || r == 5) && col == 0);
+            final isRight =
+                (r == 3 && col == 6) ||
+                ((r == 2 || r == 4) && col == 5) ||
+                ((r == 1 || r == 5) && col == 4);
+            if (isLeft) {
+              dot(
+                r,
+                col,
+                0.32 + 0.68 * (0.5 + 0.5 * math.sin(seconds * 3.0)),
+              );
+            } else if (isRight) {
+              dot(
+                r,
+                col,
+                0.32 + 0.68 * (0.5 + 0.5 * math.sin(seconds * 3.0 - 1.15)),
+              );
+            }
+          }
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ComposerModePixelPainter oldDelegate) =>
+      oldDelegate.mode != mode ||
+      oldDelegate.color != color ||
+      oldDelegate.seconds != seconds;
+}
+
 class _SuggestionStrip extends StatefulWidget {
-  const _SuggestionStrip({super.key, required this.child});
+  const _SuggestionStrip({
+    super.key,
+    required this.child,
+    this.maskKey = const Key('text-studio-suggestions-scroll'),
+  });
 
   final Widget child;
+  final Key? maskKey;
 
   @override
   State<_SuggestionStrip> createState() => _SuggestionStripState();
@@ -2031,7 +2899,7 @@ class _SuggestionStripState extends State<_SuggestionStrip> {
           return false;
         },
         child: ShaderMask(
-          key: const Key('text-studio-suggestions-scroll'),
+          key: widget.maskKey,
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) {
             final fade = (14 / bounds.width).clamp(0.0, 0.5);
@@ -2169,9 +3037,10 @@ class _SuggestionChipState extends State<_SuggestionChip> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final isSay = widget.suggestion.mode == TextComposerMode.sayAction;
+    final activeBorder = isSay ? c.warn.withValues(alpha: .55) : c.strong;
     final borderColor = widget.selected
-        ? c.strong
-        : (_hover ? c.strong : c.border);
+        ? activeBorder
+        : (_hover ? activeBorder : c.border);
     final bgColor = widget.selected
         ? c.control
         : (_hover ? c.hover : c.raised);
@@ -2188,7 +3057,8 @@ class _SuggestionChipState extends State<_SuggestionChip> {
           onTap: widget.onTap,
           child: Container(
             height: 26,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(99),
@@ -2201,36 +3071,13 @@ class _SuggestionChipState extends State<_SuggestionChip> {
                 ),
               ],
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 5,
-              children: [
-                if (isSay)
-                  Text(
-                    '“”',
-                    style: UiText.sans(
-                      11,
-                      weight: FontWeight.w600,
-                      color: widget.selected || _hover ? c.ink : c.faint,
-                    ),
-                  )
-                else
-                  Icon(
-                    Icons.play_arrow_rounded,
-                    size: 12.5,
-                    color: widget.selected || _hover ? c.ink : c.faint,
-                  ),
-                Text(
-                  widget.suggestion.displayLabel,
-                  style: UiText.sans(
-                    11.5,
-                    weight: widget.selected
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: widget.selected || _hover ? c.ink : c.muted,
-                  ),
-                ),
-              ],
+            child: Text(
+              widget.suggestion.displayLabel,
+              style: UiText.sans(
+                11.5,
+                weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+                color: widget.selected || _hover ? c.ink : c.muted,
+              ),
             ),
           ),
         ),
@@ -2499,6 +3346,17 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     );
   }
 
+  Map<String, String> _effectiveCategoryIconsForStory(TextStory story) {
+    final merged = <String, String>{};
+    for (final g in widget.data.lorebookGroups) {
+      if (story.attachedLoreGroupIds.contains(g.id)) {
+        merged.addAll(g.lorebookCategoryIcons);
+      }
+    }
+    merged.addAll(story.lorebookCategoryIcons);
+    return merged;
+  }
+
   Future<void> _openManageStoryLoreCategories(
     TextStory story,
     List<TextLorebookEntry> storyLorebooks,
@@ -2520,6 +3378,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         builder: (_) => TextStudioLoreCategoriesDialog(
           scopeTitle: story.title,
           initialCategories: initialCats,
+          initialCategoryIcons: story.lorebookCategoryIcons,
           entryCounts: counts,
         ),
       );
@@ -2527,6 +3386,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       widget.actions.onUpdateLorebookCategories?.call(
         storyId: story.id,
         categories: result.categories,
+        categoryIcons: result.categoryIcons,
         renames: result.renames,
         deleted: result.deleted,
       );
@@ -2553,6 +3413,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final availableCats = story == null
         ? LorebookCategories.defaultCategories
         : _effectiveCategoriesForStory(story, storyLorebooks);
+    final categoryIcons = story == null
+        ? const <String, String>{}
+        : _effectiveCategoryIconsForStory(story);
     widget.onModalOverlayChanged?.call(true);
     try {
       final result = await showDialog<TextLorebookEntry>(
@@ -2560,6 +3423,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         builder: (_) => TextStudioLorebookEditorDialog(
           defaultStoryId: story?.id,
           availableCategories: availableCats,
+          categoryIcons: categoryIcons,
           isOfficialNai: story?.isOfficialEngine == true,
         ),
       );
@@ -2588,6 +3452,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final availableCats = story == null
         ? LorebookCategories.defaultCategories
         : _effectiveCategoriesForStory(story, storyLorebooks);
+    final categoryIcons = story == null
+        ? const <String, String>{}
+        : _effectiveCategoryIconsForStory(story);
     final isOfficialNai = story?.isOfficialEngine == true;
     widget.onModalOverlayChanged?.call(true);
     try {
@@ -2596,6 +3463,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         builder: (_) => TextStudioLorebookEditorDialog(
           initialEntry: entry,
           availableCategories: availableCats,
+          categoryIcons: categoryIcons,
           isOfficialNai: isOfficialNai,
           onConvertToPersona:
               !isOfficialNai && widget.actions.onConvertLoreToPersona != null
@@ -2635,7 +3503,10 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     }
   }
 
-  Future<void> _openPromptModulesDialog(TextStory story) async {
+  Future<void> _openPromptModulesDialog(
+    TextStory story, {
+    String? initialSelectedId,
+  }) async {
     widget.onModalOverlayChanged?.call(true);
     try {
       final result = await showDialog<List<TextPromptModule>>(
@@ -2643,6 +3514,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         builder: (_) => TextStudioPromptModulesDialog(
           title: story.title,
           initialModules: story.params.promptModules,
+          initialSelectedId: initialSelectedId,
         ),
       );
       if (result != null) {
@@ -3503,6 +4375,32 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       return [...active, ...rest];
     }
 
+    final categoryIcons = _effectiveCategoryIconsForStory(story);
+
+    Future<void> pickEntryIcon(TextLorebookEntry entry) async {
+      final effective = LorebookCategories.resolveEntryIcon(
+        entry,
+        categoryIcons: categoryIcons,
+      );
+      widget.onModalOverlayChanged?.call(true);
+      try {
+        final picked = await showTextStudioIconPickerDialog(
+          context,
+          selected: entry.iconName,
+          fallbackIcon: effective,
+          title: '「${entry.name}」图标',
+        );
+        if (picked == null || !mounted) return;
+        widget.actions.onUpdateLorebook(
+          picked.isEmpty
+              ? entry.copyWith(clearIconName: true)
+              : entry.copyWith(iconName: picked),
+        );
+      } finally {
+        widget.onModalOverlayChanged?.call(false);
+      }
+    }
+
     Widget buildLoreRow(TextLorebookEntry entry, {required bool showCategory}) {
       return _LoreCard(
         key: Key('text-studio-lore-card-${entry.id}'),
@@ -3511,6 +4409,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ? groupById[entry.groupId]?.name
             : null,
         availableCategories: effectiveCats,
+        categoryIcons: categoryIcons,
         showCategoryTag: showCategory,
         isOfficialNai: story.isOfficialEngine,
         triggered: triggeredIds.contains(entry.id),
@@ -3520,6 +4419,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         onToggleExpand: () => setState(
           () => _expandedLoreId = _expandedLoreId == entry.id ? null : entry.id,
         ),
+        onPickIcon: () => unawaited(pickEntryIcon(entry)),
         onOpenAdvanced: () => _openEditLoreDialog(entry),
         onConvertToPersona:
             !story.isOfficialEngine &&
@@ -3620,10 +4520,10 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ),
           ],
         ),
-        // 常驻紧凑单色筛选条（全部 / 已命中 / 故事自定义分类）
-        SingleChildScrollView(
+        // 常驻紧凑单色筛选条（全部 / 已命中 / 故事自定义分类；支持鼠标滚轮横向直滚 + 两端渐隐）
+        _SuggestionStrip(
           key: const Key('text-studio-lore-filter-bar'),
-          scrollDirection: Axis.horizontal,
+          maskKey: null,
           child: Row(
             spacing: 4,
             children: [
@@ -3817,6 +4717,15 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                     size: 14,
                                     color: c.muted,
                                   ),
+                                  if (sec.key.isNotEmpty)
+                                    UiBlockIcon(
+                                      LorebookCategories.resolveCategoryIcon(
+                                        sec.key,
+                                        customIcons: categoryIcons,
+                                      ),
+                                      size: 12,
+                                      color: c.muted,
+                                    ),
                                   Flexible(
                                     child: Text(
                                       sec.label,
@@ -4221,51 +5130,21 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                InkWell(
-                  key: const Key('text-studio-configure-modules-btn'),
-                  onTap: () => _openPromptModulesDialog(story),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        Icon(
-                          Icons.view_module_outlined,
-                          size: 14,
-                          color: c.accent,
-                        ),
-                        Expanded(
-                          child: Text(
-                            p.promptModules.isEmpty
-                                ? '配置模块化静态预设…'
-                                : '风格模块 · ${p.promptModules.where((m) => m.enabled).length}/${p.promptModules.length} 启用',
-                            style: UiText.sans(
-                              11.5,
-                              weight: FontWeight.w500,
-                              color: c.ink,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '编辑',
-                          style: UiText.sans(
-                            11,
-                            weight: FontWeight.w600,
-                            color: c.accent,
-                          ),
-                        ),
-                      ],
-                    ),
+                _PromptModulesInlineTray(
+                  modules: p.promptModules,
+                  onOpenEditor: (focusId) => _openPromptModulesDialog(
+                    story,
+                    initialSelectedId: focusId,
                   ),
+                  onDisableModule: (moduleId) {
+                    final next = [
+                      for (final m in p.promptModules)
+                        m.id == moduleId ? m.copyWith(enabled: false) : m,
+                    ];
+                    widget.actions.onUpdateParams(
+                      p.copyWith(promptModules: next),
+                    );
+                  },
                 ),
               ],
             ),
@@ -5263,6 +6142,7 @@ class _LoreCard extends StatefulWidget {
     required this.entry,
     this.sharedGroupName,
     this.availableCategories = LorebookCategories.defaultCategories,
+    this.categoryIcons = const {},
     this.showCategoryTag = true,
     this.isOfficialNai = false,
     required this.triggered,
@@ -5270,6 +6150,7 @@ class _LoreCard extends StatefulWidget {
     this.skippedItem,
     required this.expanded,
     required this.onToggleExpand,
+    this.onPickIcon,
     this.onOpenAdvanced,
     this.onConvertToPersona,
     required this.onToggleEnabled,
@@ -5280,6 +6161,7 @@ class _LoreCard extends StatefulWidget {
   final TextLorebookEntry entry;
   final String? sharedGroupName;
   final List<String> availableCategories;
+  final Map<String, String> categoryIcons;
   final bool showCategoryTag;
   final bool isOfficialNai;
   final bool triggered;
@@ -5287,6 +6169,7 @@ class _LoreCard extends StatefulWidget {
   final LorebookSkippedItem? skippedItem;
   final bool expanded;
   final VoidCallback onToggleExpand;
+  final VoidCallback? onPickIcon;
   final VoidCallback? onOpenAdvanced;
   final VoidCallback? onConvertToPersona;
   final VoidCallback onToggleEnabled;
@@ -5403,20 +6286,43 @@ class _LoreCardState extends State<_LoreCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 7,
         children: [
-          // 极简 1 行收起态：状态点 + 标题 + 精简状态/分类标 + token + 克制单色开关
+          // 极简 1 行收起态：三层线稿图标（颜色承载命中态）+ 标题 + 精简状态/分类标 + token + 克制单色开关
           InkWell(
             onTap: widget.onToggleExpand,
             borderRadius: BorderRadius.circular(4),
             child: Row(
               spacing: 6,
               children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: e.enabled ? dotColor : c.faint.withValues(alpha: .5),
-                    shape: BoxShape.circle,
-                  ),
+                Builder(
+                  builder: (_) {
+                    final resolvedIcon = LorebookCategories.resolveEntryIcon(
+                      e,
+                      categoryIcons: widget.categoryIcons,
+                    );
+                    final iconColor = e.enabled
+                        ? dotColor
+                        : c.faint.withValues(alpha: .55);
+                    final glyph = UiBlockIcon(
+                      resolvedIcon,
+                      size: 14,
+                      color: iconColor,
+                    );
+                    if (!widget.expanded || widget.onPickIcon == null) {
+                      return glyph;
+                    }
+                    return Tooltip(
+                      message: '点击更换词条图标',
+                      child: InkWell(
+                        key: Key('lore-card-icon-btn-${e.id}'),
+                        onTap: widget.onPickIcon,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(1.5),
+                          child: glyph,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 Expanded(
                   child: Row(
@@ -5508,29 +6414,41 @@ class _LoreCardState extends State<_LoreCard> {
             ),
           ),
           if (widget.expanded) ...[
-            // 就地快速改分类 + 新建自定义分类
+            // 就地快速改分类（单行横向滚轮 + 两端渐隐，+ 新分类固守右侧不折行）
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 5,
               children: [
-                Wrap(
+                Row(
                   spacing: 4,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _InlineMiniTag(
-                      label: '未分类',
-                      selected: e.category.isEmpty,
-                      onTap: () => widget.onUpdate(
-                        e.copyWith(category: LorebookCategories.uncategorized),
+                    Expanded(
+                      child: _SuggestionStrip(
+                        key: Key('lore-card-categories-rail-${e.id}'),
+                        maskKey: null,
+                        child: Row(
+                          spacing: 4,
+                          children: [
+                            _InlineMiniTag(
+                              label: '未分类',
+                              selected: e.category.isEmpty,
+                              onTap: () => widget.onUpdate(
+                                e.copyWith(
+                                  category: LorebookCategories.uncategorized,
+                                ),
+                              ),
+                            ),
+                            for (final cat in catChoices)
+                              _InlineMiniTag(
+                                label: cat,
+                                selected: e.category == cat,
+                                onTap: () =>
+                                    widget.onUpdate(e.copyWith(category: cat)),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                    for (final cat in catChoices)
-                      _InlineMiniTag(
-                        label: cat,
-                        selected: e.category == cat,
-                        onTap: () => widget.onUpdate(e.copyWith(category: cat)),
-                      ),
                     _InlineMiniTag(
                       label: '+ 新分类',
                       selected: _addingCat,
@@ -5588,8 +6506,8 @@ class _LoreCardState extends State<_LoreCard> {
               ),
             TextStudioInputField(
               controller: _contentCtrl,
-              minLines: 3,
-              maxLines: 6,
+              minLines: 6,
+              maxLines: 22,
               onChanged: (v) => widget.onUpdate(e.copyWith(content: v)),
             ),
             Row(
@@ -5603,7 +6521,7 @@ class _LoreCardState extends State<_LoreCard> {
                   ),
                 if (widget.onOpenAdvanced != null)
                   _TinyAction(
-                    label: widget.isOfficialNai ? '高级选项…' : '高级触发…',
+                    label: widget.isOfficialNai ? '高级选项' : '高级触发',
                     accent: true,
                     onTap: widget.onOpenAdvanced!,
                   ),
@@ -8272,6 +9190,234 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
           child: Text(l.common_confirm),
         ),
       ],
+    );
+  }
+}
+
+/// B10-4：「模块化静态预设」延伸胶囊托盘。
+/// 顶部展示标题、实时启用统计与「编辑」入口；下方直接以胶囊呈现当前启用的模块，
+/// 悬停预览正文与 token，点击直达该模块编辑，右侧 × 可就地停用。
+class _PromptModulesInlineTray extends StatelessWidget {
+  const _PromptModulesInlineTray({
+    required this.modules,
+    required this.onOpenEditor,
+    required this.onDisableModule,
+  });
+
+  final List<TextPromptModule> modules;
+  final ValueChanged<String?> onOpenEditor;
+  final ValueChanged<String> onDisableModule;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final enabled = modules.where((m) => m.enabled).toList();
+    final enabledTokens = enabled.fold<int>(
+      0,
+      (sum, m) => sum + estimateTextTokens(m.content),
+    );
+    final summaryText = enabled.isNotEmpty
+        ? '${enabled.length}/${modules.length} · ${enabledTokens}t'
+        : (modules.isNotEmpty ? '0/${modules.length}' : '未启用');
+
+    return Container(
+      key: const Key('text-studio-modules-tray'),
+      decoration: BoxDecoration(
+        color: c.control.withValues(alpha: c.dark ? .72 : .65),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            key: const Key('text-studio-configure-modules-btn'),
+            onTap: () => onOpenEditor(null),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+              child: Row(
+                spacing: 6,
+                children: [
+                  Icon(
+                    Icons.view_module_outlined,
+                    size: 13.5,
+                    color: enabled.isNotEmpty ? c.accent : c.muted,
+                  ),
+                  Text(
+                    '模块化静态预设',
+                    style: UiText.sans(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(
+                      summaryText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(
+                        10,
+                        color: enabled.isNotEmpty ? c.ok : c.faint,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '编辑',
+                    style: UiText.sans(
+                      11,
+                      weight: FontWeight.w600,
+                      color: c.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Container(
+            height: 1,
+            color: c.border.withValues(alpha: .72),
+          ),
+          Container(
+            color: c.card,
+            padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
+            child: enabled.isEmpty
+                ? InkWell(
+                    onTap: () => onOpenEditor(null),
+                    borderRadius: BorderRadius.circular(5),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        modules.isEmpty
+                            ? '暂未启用预设模块 · 点击编辑添加或载入模板'
+                            : '已有 ${modules.length} 个模块但均未启用',
+                        style: UiText.sans(10.5, color: c.faint),
+                      ),
+                    ),
+                  )
+                : Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      for (final m in enabled)
+                        _PromptModuleCapsulePill(
+                          module: m,
+                          onTap: () => onOpenEditor(m.id),
+                          onDisable: () => onDisableModule(m.id),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromptModuleCapsulePill extends StatefulWidget {
+  const _PromptModuleCapsulePill({
+    required this.module,
+    required this.onTap,
+    required this.onDisable,
+  });
+
+  final TextPromptModule module;
+  final VoidCallback onTap;
+  final VoidCallback onDisable;
+
+  @override
+  State<_PromptModuleCapsulePill> createState() =>
+      _PromptModuleCapsulePillState();
+}
+
+class _PromptModuleCapsulePillState extends State<_PromptModuleCapsulePill> {
+  var _hover = false;
+  var _closeHover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final m = widget.module;
+    final title = m.name.trim().isEmpty ? '未命名模块' : m.name.trim();
+    final body = m.content.trim();
+    final tokens = estimateTextTokens(body);
+    final preview = body.isEmpty
+        ? '（空白模块）'
+        : (body.length > 140 ? '${body.substring(0, 140)}…' : body);
+
+    return Tooltip(
+      waitDuration: const Duration(milliseconds: 260),
+      message: '$title · $tokens tok\n$preview',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Container(
+          key: Key('text-studio-module-pill-${m.id}'),
+          height: 23,
+          padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
+          decoration: BoxDecoration(
+            color: _hover ? c.hover : c.raised,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: _hover ? c.strong : c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 168),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      10.5,
+                      weight: FontWeight.w500,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: '停用此模块',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => setState(() => _closeHover = true),
+                  onExit: (_) => setState(() => _closeHover = false),
+                  child: GestureDetector(
+                    key: Key('text-studio-module-pill-disable-${m.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onDisable,
+                    child: Container(
+                      width: 15,
+                      height: 15,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _closeHover ? c.control : Colors.transparent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 11,
+                        color: _closeHover ? c.ink : c.faint,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

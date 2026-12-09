@@ -49,6 +49,83 @@ abstract final class LorebookCategories {
     return lower == '规则' || lower == 'rule' || lower == 'rules';
   }
 
+  /// 默认分类对应的初始线稿图标（均来自共用图标库 `UiBlockIcon`）。
+  static const Map<String, String> defaultCategoryIcons = {
+    '角色': 'person',
+    '地点': 'landscape',
+    '道具': 'key',
+    '势力': 'shield',
+    '规则': 'book',
+  };
+
+  /// 兜底词条默认图标键名。
+  static const String fallbackIcon = 'book';
+
+  /// 规范化分类图标映射表（剔除空键/空值）。
+  static Map<String, String> normalizeIconMap(Map<String, String> raw) {
+    if (raw.isEmpty) return const {};
+    final out = <String, String>{};
+    for (final entry in raw.entries) {
+      final cat = normalize(entry.key);
+      final icon = entry.value.trim();
+      if (cat.isEmpty || icon.isEmpty) continue;
+      out[cat] = icon;
+    }
+    return Map.unmodifiable(out);
+  }
+
+  /// 解析某分类的展示图标（优先使用用户/AI 自定义分类图标，否则命中常见默认映射，最后兜底 `tag`）。
+  static String resolveCategoryIcon(
+    String category, {
+    Map<String, String> customIcons = const {},
+  }) {
+    final norm = normalize(category);
+    if (norm.isEmpty) return 'tag';
+    final custom = customIcons[norm]?.trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    final direct = defaultCategoryIcons[norm];
+    if (direct != null) return direct;
+    final lower = norm.toLowerCase();
+    if (lower.contains('异常') ||
+        lower.contains('anomaly') ||
+        lower.contains('scp')) {
+      return 'anomaly';
+    }
+    if (lower.contains('角色') || lower.contains('人物') || lower.contains('char')) {
+      return 'person';
+    }
+    if (lower.contains('地点') ||
+        lower.contains('场景') ||
+        lower.contains('世界') ||
+        lower.contains('loc')) {
+      return 'landscape';
+    }
+    if (lower.contains('道具') || lower.contains('物品') || lower.contains('装备')) {
+      return 'key';
+    }
+    if (lower.contains('势力') || lower.contains('组织') || lower.contains('阵营')) {
+      return 'shield';
+    }
+    if (lower.contains('规则') || lower.contains('法则') || lower.contains('系统')) {
+      return 'book';
+    }
+    return 'tag';
+  }
+
+  /// 三层回退解析世界书词条展示图标：词条专属图标 > 分类图标 > 兜底默认图标。
+  static String resolveEntryIcon(
+    TextLorebookEntry entry, {
+    Map<String, String> categoryIcons = const {},
+  }) {
+    final own = entry.iconName?.trim();
+    if (own != null && own.isNotEmpty) return own;
+    final cat = normalize(entry.category);
+    if (cat.isNotEmpty) {
+      return resolveCategoryIcon(cat, customIcons: categoryIcons);
+    }
+    return fallbackIcon;
+  }
+
   /// 合并某作用域下已定义的分类清单与词条实际用到的分类，保证导入或 AI 自建的新分类总能可见。
   static List<String> effectiveCategories({
     required Iterable<String> defined,

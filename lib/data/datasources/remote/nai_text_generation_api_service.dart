@@ -842,13 +842,17 @@ class NaiTextGenerationApiService {
     return model.lowestReasoningEffort;
   }
 
-  /// 构建轻量「行动建议」请求体（短输出，严格 JSON 数组，自动下发目标思考强度防止高思考拖慢响应）。
+  /// 构建轻量「行动/对话建议」请求体（短输出，严格 JSON 数组，自动下发目标思考强度防止高思考拖慢响应）。
+  ///
+  /// - [targetMode] 为 `null` 时（回合结束自动刷新）：一次请求同时产出「行动（do）」与「对话（say）」两池建议，切模式零等待。
+  /// - [targetMode] 为 `doAction` / `sayAction` 时（用户手动点换一批）：定向只刷新该模式的一批新选项。
   static Map<String, dynamic> buildSuggestionsRequestBody({
     required TextModelOption model,
     required TextStory story,
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     Map<String, dynamic> externalBodyOverrides = const {},
     String reasoningEffort = 'min',
+    TextComposerMode? targetMode,
   }) {
     const maxOutputTokens = 768;
     final recentBlocks = story.blocks
@@ -879,17 +883,48 @@ class NaiTextGenerationApiService {
         .where((t) => t.isNotEmpty)
         .toList();
 
-    final systemPrompt = isZh
-        ? '你是经典 CRPG（如质量效应、辐射、博德之门）风格的文本冒险选项设计师。请根据当前剧情、地点与随身物品，为玩家设计截然不同的下一步选项。根据场景自行决定选项数量与行动（do）、对话（say）的搭配，只提供有意义的选择。'
-              '每条都须标明 "mode"（do 或 say），并包含以下字段。\n'
-              '1. "label"：简短的方向或态度标签（4到8个汉字，例如“提灯探查井底”“强硬质问”“检查门沿刻痕”），用于显示在紧凑按钮上；\n'
-              '2. "text"：点击后填入输入框的完整演出文本（16到44个汉字，贴合当前场景细节与随身物品）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。\n'
-              '严格只输出 JSON 数组，格式如 [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]'
-        : 'You are a classic CRPG (Mass Effect / Fallout / Baldur\'s Gate) choice designer for a text adventure. Based on the latest scene, location, and inventory, design distinct next-step options. Choose the number of options and the mix of "do" actions and "say" dialogue to suit the scene. Include only meaningful choices. '
-              'Each item must include a "mode" of "do" or "say" and the following fields.\n'
-              '1. "label": a short intent/direction tag (2 to 5 words, e.g. "Lower the lantern", "Challenge firmly", "Inspect scratches") for a compact button;\n'
-              '2. "text": the full, vivid playable action or spoken line (10 to 28 words) populated into the input box when clicked. For "do", describe concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.\n'
-              'Output only a strict JSON array in this format: [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]';
+    final bool onlyDo = targetMode == TextComposerMode.doAction;
+    final bool onlySay = targetMode == TextComposerMode.sayAction;
+    final String systemPrompt;
+    if (onlyDo) {
+      systemPrompt = isZh
+          ? '你是经典 CRPG 风格的文本冒险「行动」选项设计师。请根据当前剧情与状态，为玩家设计 3 到 4 个截然不同的纯行动（do）选项（不要输出对话/台词）。'
+                '每条都须标明 "mode":"do"，并包含：\n'
+                '1. "label"：简短动作方向标签（4到8个汉字，例如“提灯探查井底”“检查门沿刻痕”）；\n'
+                '2. "text"：点击后填入输入框的完整动作描写（16到44个汉字，不要以“你”开头）。\n'
+                '严格只输出 JSON 数组：[{"mode":"do","label":"...","text":"..."}]'
+          : 'You are a classic CRPG text-adventure ACTION designer. Design 3 to 4 distinct pure action ("do") choices based on the latest scene (no spoken dialogue). '
+                'Every item must use "mode":"do" and include:\n'
+                '1. "label": a short action intent tag (2 to 5 words);\n'
+                '2. "text": a vivid playable action without leading "You" (10 to 28 words).\n'
+                'Output only a strict JSON array: [{"mode":"do","label":"...","text":"..."}]';
+    } else if (onlySay) {
+      systemPrompt = isZh
+          ? '你是经典 CRPG 风格的文本冒险「对话」选项设计师。请根据当前剧情与在场角色，为玩家设计 3 到 4 句语气、态度截然不同的纯台词（say）选项（若独处可设计自言自语或对外呼喊试探）。'
+                '每条都须标明 "mode":"say"，并包含：\n'
+                '1. "label"：简短台词方向/态度标签（4到8个汉字，例如“轻声试探”“强硬质问”“岔开话题”）；\n'
+                '2. "text"：角色直接说出的完整台词（12到40个汉字，不要带引号外框、不要夹杂动作旁白）。\n'
+                '严格只输出 JSON 数组：[{"mode":"say","label":"...","text":"..."}]'
+          : 'You are a classic CRPG text-adventure DIALOGUE designer. Design 3 to 4 distinct spoken lines ("say") with varied tones/attitudes (if alone, design calling out or speaking aloud to oneself). '
+                'Every item must use "mode":"say" and include:\n'
+                '1. "label": a short intent/tone tag (2 to 5 words);\n'
+                '2. "text": pure spoken dialogue without surrounding quotes or stage directions (8 to 26 words).\n'
+                'Output only a strict JSON array: [{"mode":"say","label":"...","text":"..."}]';
+    } else {
+      systemPrompt = isZh
+          ? '你是经典 CRPG（如质量效应、辐射、博德之门）风格的文本冒险选项设计师。请根据当前剧情与状态，同时产出两组截然不同的下一步选项：2到4条纯行动（"mode":"do"）与 2到4条纯对话台词（"mode":"say"，若独处可给自言自语或对外呼喊试探），方便玩家在行动与对话间无缝切换。'
+                '每条都须包含以下字段：\n'
+                '1. "mode"："do" 或 "say"；\n'
+                '2. "label"：简短的方向或态度标签（4到8个汉字，例如“提灯探查井底”“强硬质问”“检查门沿刻痕”），用于显示在紧凑按钮上；\n'
+                '3. "text"：点击后填入输入框的完整演出文本（14到44个汉字，贴合当前场景细节）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。\n'
+                '严格只输出 JSON 数组，格式如 [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]'
+          : 'You are a classic CRPG choice designer for a text adventure. Based on the latest scene, generate BOTH 2 to 4 distinct action choices ("mode":"do") AND 2 to 4 distinct spoken dialogue choices ("mode":"say"; if alone, use speaking aloud or calling out) in a single JSON array. '
+                'Each item must include:\n'
+                '1. "mode": "do" or "say";\n'
+                '2. "label": a short intent/direction tag (2 to 5 words) for a compact button;\n'
+                '3. "text": full playable action or spoken line (10 to 28 words). For "do", write concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.\n'
+                'Output only a strict JSON array: [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]';
+    }
 
     final userBuf = StringBuffer();
     if (notesLine.isNotEmpty) {
@@ -1071,7 +1106,29 @@ class NaiTextGenerationApiService {
   }
 
   /// 解析模型返回的快捷建议文本，兼容严格 JSON（含短标签 label + 完整内容 text）、Markdown 代码块与常见列表兜底格式。
-  static List<TextAdventureSuggestion> parseSuggestionsResponse(String raw) {
+  static List<TextAdventureSuggestion> parseSuggestionsResponse(
+    String raw, {
+    TextComposerMode? forcedMode,
+  }) {
+    final parsed = _parseSuggestionsRaw(raw);
+    if (forcedMode == null ||
+        (forcedMode != TextComposerMode.doAction &&
+            forcedMode != TextComposerMode.sayAction)) {
+      return parsed;
+    }
+    return List.unmodifiable([
+      for (final s in parsed)
+        s.mode == forcedMode
+            ? s
+            : TextAdventureSuggestion(
+                mode: forcedMode,
+                label: s.label,
+                text: s.text,
+              ),
+    ]);
+  }
+
+  static List<TextAdventureSuggestion> _parseSuggestionsRaw(String raw) {
     final cleaned = raw
         .trim()
         .replaceAll(RegExp(r'^```(?:json)?\s*', multiLine: true), '')
@@ -1241,6 +1298,7 @@ class NaiTextGenerationApiService {
     Map<String, dynamic> externalBodyOverrides = const {},
     List<TextAdventureSuggestion> avoidSuggestions = const [],
     String reasoningEffort = 'min',
+    TextComposerMode? targetMode,
     CancelToken? cancelToken,
   }) async {
     final token = model.isOfficialNai
@@ -1265,6 +1323,7 @@ class NaiTextGenerationApiService {
       avoidSuggestions: avoidSuggestions,
       externalBodyOverrides: externalBodyOverrides,
       reasoningEffort: reasoningEffort,
+      targetMode: targetMode,
     );
     final effectiveSessionId = (sessionId ?? '').trim().isNotEmpty
         ? sessionId!.trim()
@@ -1313,7 +1372,10 @@ class NaiTextGenerationApiService {
           if (ev.done) {
             final tail = splitter.flush();
             if (tail.content.isNotEmpty) contentBuf.write(tail.content);
-            return parseSuggestionsResponse(contentBuf.toString());
+            return parseSuggestionsResponse(
+        contentBuf.toString(),
+        forcedMode: targetMode,
+      );
           }
           final split = splitter.push(ev.content);
           if (split.content.isNotEmpty) contentBuf.write(split.content);
@@ -1326,7 +1388,10 @@ class NaiTextGenerationApiService {
       }
       final tail = splitter.flush();
       if (tail.content.isNotEmpty) contentBuf.write(tail.content);
-      return parseSuggestionsResponse(contentBuf.toString());
+      return parseSuggestionsResponse(
+        contentBuf.toString(),
+        forcedMode: targetMode,
+      );
     }
 
     final Response<dynamic> response;
@@ -1370,7 +1435,7 @@ class NaiTextGenerationApiService {
       data,
       protocol: model.protocol,
     );
-    return parseSuggestionsResponse(content);
+    return parseSuggestionsResponse(content, forcedMode: targetMode);
   }
 
   /// 读取并解码 Dio 错误响应体（兼容 `ResponseType.stream` 的 `ResponseBody`），脱敏后返回可读错误摘要。

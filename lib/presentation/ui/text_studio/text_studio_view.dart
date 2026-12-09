@@ -271,7 +271,7 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
   }
 
-  Future<void> _openNewStoryDialog() async {
+  Future<void> _openNewStoryDialog({String? initialFolderId}) async {
     final l = context.l10n;
     final c = context.ui;
     final hasThirdParty = widget.data.availableModels.any(
@@ -286,6 +286,11 @@ class _TextStudioViewState extends State<TextStudioView> {
         .where((p) => p.isDefault)
         .firstOrNull;
     String? selectedPersonaId = defaultPersona?.id;
+    String? selectedFolderId =
+        initialFolderId != null &&
+            widget.data.folders.any((f) => f.id == initialFolderId)
+        ? initialFolderId
+        : null;
     final titleCtrl = TextEditingController();
     final openingCtrl = TextEditingController();
 
@@ -506,6 +511,58 @@ class _TextStudioViewState extends State<TextStudioView> {
                             ),
                           ],
                         ),
+                      if (widget.data.folders.isNotEmpty)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              '所属文件夹（可选）',
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.control,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: selectedFolderId ?? '',
+                                  isExpanded: true,
+                                  dropdownColor: c.raised,
+                                  style: UiText.sans(12, color: c.ink),
+                                  items: [
+                                    DropdownMenuItem<String>(
+                                      value: '',
+                                      child: Text(
+                                        '不归入文件夹（根目录）',
+                                        style: UiText.sans(12, color: c.faint),
+                                      ),
+                                    ),
+                                    for (final f in widget.data.folders)
+                                      DropdownMenuItem<String>(
+                                        value: f.id,
+                                        child: Text(
+                                          f.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (v) => setDialogState(
+                                    () => selectedFolderId =
+                                        (v == null || v.isEmpty) ? null : v,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 5,
@@ -558,6 +615,7 @@ class _TextStudioViewState extends State<TextStudioView> {
           personaId: engine == TextStoryEngine.thirdParty
               ? (selectedPersonaId ?? '')
               : '',
+          folderId: selectedFolderId,
         );
       } else {
         widget.actions.onCreateStory(
@@ -1431,6 +1489,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                       data: widget.data,
                       actions: widget.actions,
                       onOpenNewStory: _openNewStoryDialog,
+                      onOpenNewStoryInFolder: (folderId) =>
+                          _openNewStoryDialog(initialFolderId: folderId),
+                      onModalOverlayChanged: _setModalOpen,
                       width: effectiveLeft,
                     ),
           Expanded(

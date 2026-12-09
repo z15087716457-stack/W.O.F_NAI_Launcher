@@ -379,6 +379,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         data: TextStudioViewData(
           subPage: _mapSubPage(subPage),
           stories: state.stories,
+          folders: state.folders,
           activeStory: activeStory,
           lorebooks: state.lorebooks,
           lorebookGroups: state.lorebookGroups,
@@ -524,6 +525,26 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onDismissGenerationError: controller.clearGenerationError,
         onRefreshSuggestions: () =>
             unawaited(controller.refreshSuggestions(avoidCurrent: true)),
+        onRefreshSuggestionsForMode: (mode) => unawaited(
+          controller.refreshSuggestions(avoidCurrent: true, targetMode: mode),
+        ),
+        onCreateFolder: ({required name, iconName}) =>
+            controller.createFolder(name: name, iconName: iconName),
+        onUpdateFolder: (
+          folderId, {
+          name,
+          iconName,
+          clearIconName = false,
+          collapsed,
+        }) => controller.updateFolder(
+          folderId,
+          name: name,
+          iconName: iconName,
+          clearIconName: clearIconName,
+          collapsed: collapsed,
+        ),
+        onDeleteFolder: controller.deleteFolder,
+        onMoveStoryToFolder: controller.moveStoryToFolder,
         onApplyPresetForEngine: (engine, params) =>
             controller.applyPresetForActiveStory(engine, params),
         onSaveCustomPreset:
@@ -643,6 +664,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           required opening,
           engine,
           personaId,
+          folderId,
         }) {
           controller.createStory(
             mode: mode,
@@ -650,6 +672,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
             opening: opening,
             engine: engine,
             personaId: personaId,
+            folderId: folderId,
             bindDefaultPersona: personaId == null,
           );
           ref.read(textStudioSubPageProvider.notifier).state =
@@ -674,6 +697,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           groupId: entry.groupId,
           enabled: entry.enabled,
           category: entry.category,
+          iconName: entry.iconName,
           triggerMode: entry.triggerMode,
           secondaryKeys: entry.secondaryKeys,
           selectiveLogic: entry.selectiveLogic,
@@ -693,12 +717,14 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           storyId,
           groupId,
           required categories,
+          categoryIcons,
           renames = const {},
           deleted = const {},
         }) => controller.updateLorebookCategories(
           storyId: storyId,
           groupId: groupId,
           categories: categories,
+          categoryIcons: categoryIcons,
           renames: renames,
           deleted: deleted,
         ),

@@ -58,7 +58,7 @@ class _FakeTextApi extends NaiTextGenerationApiService {
   final List<List<String>> _responses;
   final List<TextGenerationRequest> captured = [];
   final List<List<TextAdventureSuggestion>> capturedAvoid = [];
-  final List<({TextModelOption model, String reasoningEffort})>
+  final List<({TextModelOption model, String reasoningEffort, TextComposerMode? targetMode})>
   capturedSuggestionsCalls = [];
   var _callCount = 0;
   var _suggestionCallCount = 0;
@@ -73,14 +73,34 @@ class _FakeTextApi extends NaiTextGenerationApiService {
     Map<String, dynamic> externalBodyOverrides = const {},
     String reasoningEffort = 'min',
     List<TextAdventureSuggestion> avoidSuggestions = const [],
+    TextComposerMode? targetMode,
     CancelToken? cancelToken,
   }) async {
     capturedSuggestionsCalls.add((
       model: model,
       reasoningEffort: reasoningEffort,
+      targetMode: targetMode,
     ));
     capturedAvoid.add(avoidSuggestions);
     _suggestionCallCount++;
+    if (targetMode == TextComposerMode.doAction) {
+      return [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '行动刷新#$_suggestionCallCount',
+          text: '定向行动建议 #$_suggestionCallCount',
+        ),
+      ];
+    }
+    if (targetMode == TextComposerMode.sayAction) {
+      return [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '对话刷新#$_suggestionCallCount',
+          text: '定向对话建议 #$_suggestionCallCount',
+        ),
+      ];
+    }
     return [
       TextAdventureSuggestion(
         mode: TextComposerMode.doAction,
@@ -1546,6 +1566,126 @@ void main() {
         isTrue,
       );
     });
+
+    test('B10: story folders CRUD/persistence, fork preserves folderId, and mode-targeted suggestions merge', () async {
+      final tmp = await Directory.systemTemp.createTemp('text_studio_b10_');
+      addTearDown(() async {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+      final storage = TextStudioStorageService(rootDirProvider: () async => tmp);
+      const tpModel = TextModelOption(
+        modelId: 'deepseek-chat',
+        displayName: 'DeepSeek',
+        badge: 'DeepSeek',
+        subtitle: 'Third Party',
+        isOfficialNai: false,
+        providerId: 'deepseek',
+      );
+      final api = _FakeTextApi(const []);
+      final controller = TextStudioController(
+        storage: storage,
+        api: api,
+        readExternalApiKey: (_) async => 'sk-test',
+        readAvailableModels: () => const [tpModel],
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+
+      // 1. Folder CRUD + creating story inside folder
+      final folder = controller.createFolder(
+        name: '苍羽澪的冒险',
+        iconName: 'feather',
+      );
+      expect(controller.state.folders.length, 1);
+      expect(folder.iconName, 'feather');
+
+      controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '汐见町的夏天',
+        opening: '海风带着盐味吹过防波堤。',
+        engine: TextStoryEngine.thirdParty,
+        folderId: folder.id,
+      );
+      final mioStory = controller.state.activeStory!;
+      expect(mioStory.folderId, folder.id);
+
+      // Update lorebook category icons and fork story -> preserves both folderId and category icons
+      controller.updateLorebookCategories(
+        storyId: mioStory.id,
+        categories: const ['PTQ特殊异常', '角色'],
+        categoryIcons: const {'PTQ特殊异常': 'anomaly', '角色': 'person'},
+      );
+      controller.forkStoryFromBlock(
+        mioStory.blocks.first.id,
+        title: '汐见町 · 雨夜线',
+      );
+      final forked = controller.state.activeStory!;
+      expect(forked.folderId, folder.id);
+      expect(forked.lorebookCategoryIcons['PTQ特殊异常'], 'anomaly');
+
+      // 2. Targeted suggestion refresh preserves opposite mode pool
+      await controller.refreshSuggestions(avoidCurrent: false);
+      final initialDo = controller.state.activeStory!.suggestions
+          .where((s) => s.mode == TextComposerMode.doAction)
+          .map((s) => s.text)
+          .toList();
+      final initialSay = controller.state.activeStory!.suggestions
+          .where((s) => s.mode == TextComposerMode.sayAction)
+          .map((s) => s.text)
+          .toList();
+      expect(initialDo.length, 2);
+      expect(initialSay.length, 2);
+
+      await controller.refreshSuggestions(
+        avoidCurrent: true,
+        targetMode: TextComposerMode.sayAction,
+      );
+      expect(api.capturedSuggestionsCalls.last.targetMode, TextComposerMode.sayAction);
+      final afterSayRefresh = controller.state.activeStory!.suggestions;
+      expect(
+        afterSayRefresh
+            .where((s) => s.mode == TextComposerMode.doAction)
+            .map((s) => s.text)
+            .toList(),
+        initialDo,
+      );
+      expect(
+        afterSayRefresh
+            .where((s) => s.mode == TextComposerMode.sayAction)
+            .map((s) => s.text)
+            .toList(),
+        ['定向对话建议 #2'],
+      );
+
+      // 3. Reload from disk confirms folders & story folderId persisted
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final reloaded = TextStudioController(
+        storage: storage,
+        api: api,
+        readExternalApiKey: (_) async => 'sk-test',
+        readAvailableModels: () => const [tpModel],
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.ensureLoaded();
+      expect(reloaded.state.folders.map((f) => f.name), ['苍羽澪的冒险']);
+      expect(
+        reloaded.state.stories.firstWhere((s) => s.id == mioStory.id).folderId,
+        folder.id,
+      );
+
+      // 4. Deleting folder safely returns stories to root without deleting them
+      reloaded.deleteFolder(folder.id);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(reloaded.state.folders, isEmpty);
+      expect(
+        reloaded.state.stories.any((s) => s.id == mioStory.id),
+        isTrue,
+      );
+      expect(
+        reloaded.state.stories.firstWhere((s) => s.id == mioStory.id).folderId,
+        isNull,
+      );
+    });
   });
 }
 
@@ -1600,6 +1740,7 @@ class _ControllableTextApi extends NaiTextGenerationApiService {
     Map<String, dynamic> externalBodyOverrides = const {},
     String reasoningEffort = 'min',
     List<TextAdventureSuggestion> avoidSuggestions = const [],
+    TextComposerMode? targetMode,
     CancelToken? cancelToken,
   }) async => const [];
 }

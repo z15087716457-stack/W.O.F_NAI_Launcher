@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -40,6 +41,7 @@ class TextStudioState {
     this.loaded = false,
     this.loading = false,
     this.stories = const [],
+    this.folders = const [],
     this.lorebooks = const [],
     this.lorebookGroups = const [],
     this.personas = const [],
@@ -67,6 +69,7 @@ class TextStudioState {
   final bool loaded;
   final bool loading;
   final List<TextStory> stories;
+  final List<TextStoryFolder> folders;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
   final List<TextPersona> personas;
@@ -122,6 +125,7 @@ class TextStudioState {
     bool? loaded,
     bool? loading,
     List<TextStory>? stories,
+    List<TextStoryFolder>? folders,
     List<TextLorebookEntry>? lorebooks,
     List<TextLorebookGroup>? lorebookGroups,
     List<TextPersona>? personas,
@@ -153,6 +157,7 @@ class TextStudioState {
     loaded: loaded ?? this.loaded,
     loading: loading ?? this.loading,
     stories: stories ?? this.stories,
+    folders: folders ?? this.folders,
     lorebooks: lorebooks ?? this.lorebooks,
     lorebookGroups: lorebookGroups ?? this.lorebookGroups,
     personas: personas ?? this.personas,
@@ -259,6 +264,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         loaded: true,
         loading: false,
         stories: snap.stories,
+        folders: snap.folders,
         lorebooks: snap.lorebooks,
         lorebookGroups: snap.lorebookGroups,
         personas: snap.personas,
@@ -425,6 +431,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStoryEngine? engine,
     String opening = '',
     String folder = '',
+    String? folderId,
     String genre = '',
     String tags = '',
     String memory = '',
@@ -513,12 +520,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       for (final gid in attachedLoreGroupIds)
         if (validGroupIds.contains(gid)) gid,
     ];
+    final validFolderIds = {for (final f in state.folders) f.id};
+    final effectiveFolderId =
+        folderId != null && validFolderIds.contains(folderId.trim())
+        ? folderId.trim()
+        : null;
     final story = TextStory(
       id: id,
       mode: mode,
       title: resolvedTitle,
       engine: targetEngine,
       folder: folder,
+      folderId: effectiveFolderId,
       modelId: initialModelId,
       providerId: initialProviderId,
       genre: genre,
@@ -1876,6 +1889,109 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return err.toString();
   }
 
+  // ==================== 左侧故事文件夹 CRUD & 拖拽归类 ====================
+
+  TextStoryFolder createFolder({required String name, String? iconName}) {
+    final trimmed = name.trim().isEmpty ? '未命名文件夹' : name.trim();
+    final trimmedIcon = iconName?.trim();
+    final nextOrder = state.folders.isEmpty
+        ? 0
+        : state.folders.map((f) => f.order).reduce(math.max) + 1;
+    final created = TextStoryFolder(
+      id: 'fld_${_uuid.v4()}',
+      name: trimmed,
+      iconName: (trimmedIcon != null && trimmedIcon.isNotEmpty)
+          ? trimmedIcon
+          : null,
+      order: nextOrder,
+      createdAt: DateTime.now(),
+    );
+    final next = List<TextStoryFolder>.unmodifiable([...state.folders, created]);
+    state = state.copyWith(folders: next);
+    unawaited(_storage.saveFolders(next));
+    return created;
+  }
+
+  void updateFolder(
+    String folderId, {
+    String? name,
+    String? iconName,
+    bool clearIconName = false,
+    bool? collapsed,
+  }) {
+    var changed = false;
+    final next = [
+      for (final f in state.folders)
+        if (f.id == folderId)
+          () {
+            changed = true;
+            final nextName = name?.trim();
+            final nextIcon = iconName?.trim();
+            return f.copyWith(
+              name: (nextName != null && nextName.isNotEmpty) ? nextName : null,
+              iconName: (nextIcon != null && nextIcon.isNotEmpty)
+                  ? nextIcon
+                  : null,
+              clearIconName:
+                  clearIconName || (iconName != null && iconName.trim().isEmpty),
+              collapsed: collapsed,
+            );
+          }()
+        else
+          f,
+    ];
+    if (!changed) return;
+    final frozen = List<TextStoryFolder>.unmodifiable(next);
+    state = state.copyWith(folders: frozen);
+    unawaited(_storage.saveFolders(frozen));
+  }
+
+  /// 删除文件夹时安全保留全部故事，仅将夹内故事退回根目录（`folderId = null`）。
+  void deleteFolder(String folderId) {
+    final nextFolders = List<TextStoryFolder>.unmodifiable(
+      state.folders.where((f) => f.id != folderId),
+    );
+    var storiesChanged = false;
+    final nextStories = [
+      for (final s in state.stories)
+        if (s.folderId == folderId)
+          () {
+            storiesChanged = true;
+            return s.copyWith(clearFolderId: true);
+          }()
+        else
+          s,
+    ];
+    state = state.copyWith(
+      folders: nextFolders,
+      stories: storiesChanged ? List.unmodifiable(nextStories) : state.stories,
+    );
+    unawaited(_storage.saveFolders(nextFolders));
+    if (storiesChanged) {
+      unawaited(
+        _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
+      );
+    }
+  }
+
+  /// 将故事移入目标文件夹（`folderId == null` 或空串表示移回根目录散篇）。
+  void moveStoryToFolder(String storyId, String? folderId) {
+    final targetId = folderId?.trim();
+    final effective =
+        (targetId != null &&
+            targetId.isNotEmpty &&
+            state.folders.any((f) => f.id == targetId))
+        ? targetId
+        : null;
+    updateStoryById(
+      storyId,
+      (s) => effective == null
+          ? s.copyWith(clearFolderId: true)
+          : s.copyWith(folderId: effective),
+      touchUpdatedAt: false,
+    );
+  }
+
   void _cancelSuggestionsRefresh() {
     _suggestionsCancelToken?.cancel('superseded');
     _suggestionsCancelToken = null;
@@ -1887,8 +2003,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   /// 调用当前模型根据最新剧情刷新冒险快捷建议。
   ///
   /// - [avoidCurrent] 为 true 时表示用户手动点“换一批”，会提示模型避开现有建议并在失败时反馈错误。
+  /// - [targetMode] 指定时（`doAction` / `sayAction`）只定向刷新该模式并保留另一模式缓存；为 `null` 时一次产出双池。
   /// - 续写完成后的自动刷新走静默模式，失败不打断阅读与创作流。
-  Future<void> refreshSuggestions({bool avoidCurrent = false}) async {
+  Future<void> refreshSuggestions({
+    bool avoidCurrent = false,
+    TextComposerMode? targetMode,
+  }) async {
     if (state.generating) return;
     final story = state.activeStory;
     if (story == null ||
@@ -1896,6 +2016,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         story.mode != TextStoryMode.adventure) {
       return;
     }
+    final scopedMode =
+        (targetMode == TextComposerMode.doAction ||
+            targetMode == TextComposerMode.sayAction)
+        ? targetMode
+        : null;
 
     _cancelSuggestionsRefresh();
     final token = CancelToken();
@@ -1932,6 +2057,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           bodyOverrides = overrides.body;
         }
       }
+      final avoidList = !avoidCurrent
+          ? const <TextAdventureSuggestion>[]
+          : (scopedMode == null
+                ? story.suggestions
+                : story.suggestions.where((s) => s.mode == scopedMode).toList());
       final next = await _api.generateSuggestions(
         model: model,
         story: story,
@@ -1939,8 +2069,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         sessionId: 'text-studio-${story.id}',
         externalHeaders: mergedHeaders,
         externalBodyOverrides: bodyOverrides,
-        avoidSuggestions: avoidCurrent ? story.suggestions : const [],
+        avoidSuggestions: avoidList,
         reasoningEffort: effortSetting,
+        targetMode: scopedMode,
         cancelToken: token,
       );
       if (!mounted || token.isCancelled) return;
@@ -1948,7 +2079,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         final nextStories = [
           for (final s in state.stories)
             s.id == targetStoryId
-                ? s.copyWith(suggestions: List.unmodifiable(next))
+                ? s.copyWith(
+                    suggestions: List.unmodifiable(
+                      scopedMode == null
+                          ? next
+                          : [
+                              ...s.suggestions.where(
+                                (old) => old.mode != scopedMode,
+                              ),
+                              ...next,
+                            ],
+                    ),
+                  )
                 : s,
         ];
         state = state.copyWith(
@@ -2401,6 +2543,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? groupId,
     bool enabled = true,
     String category = LorebookCategories.uncategorized,
+    String? iconName,
     LorebookTriggerMode triggerMode = LorebookTriggerMode.keyword,
     List<String> secondaryKeys = const [],
     LorebookSelectiveLogic selectiveLogic = LorebookSelectiveLogic.andAny,
@@ -2432,6 +2575,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       storyId: normalizedStory,
       groupId: normalizedGroup,
       category: LorebookCategories.normalize(category),
+      iconName: (iconName != null && iconName.trim().isNotEmpty)
+          ? iconName.trim()
+          : null,
       triggerMode: triggerMode,
       secondaryKeys: List.unmodifiable(
         secondaryKeys.map((k) => k.trim()).where((k) => k.isNotEmpty),
@@ -2500,11 +2646,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
-  /// 更新指定故事或共享世界观组的自由分类清单，并同步应用重命名（更新词条分类）与删除（词条平滑回落未分类）。
+  /// 更新指定故事或共享世界观组的自由分类清单与分类图标，并同步应用重命名（更新词条分类）与删除（词条平滑回落未分类）。
   void updateLorebookCategories({
     String? storyId,
     String? groupId,
     required List<String> categories,
+    Map<String, String>? categoryIcons,
     Map<String, String> renames = const {},
     Set<String> deleted = const {},
   }) {
@@ -2512,17 +2659,44 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final hasGroup = groupId != null && groupId.trim().isNotEmpty;
     final hasStory = !hasGroup && storyId != null && storyId.trim().isNotEmpty;
 
+    Map<String, String> mergeIcons(Map<String, String> existing) {
+      if (categoryIcons != null) {
+        return LorebookCategories.normalizeIconMap(categoryIcons);
+      }
+      if (existing.isEmpty || (renames.isEmpty && deleted.isEmpty)) {
+        return existing;
+      }
+      final next = <String, String>{};
+      for (final entry in existing.entries) {
+        if (deleted.contains(entry.key)) continue;
+        final targetKey = renames[entry.key] ?? entry.key;
+        final normKey = LorebookCategories.normalize(targetKey);
+        if (normKey.isNotEmpty && entry.value.trim().isNotEmpty) {
+          next[normKey] = entry.value.trim();
+        }
+      }
+      return Map.unmodifiable(next);
+    }
+
     if (hasGroup) {
       final group = state.lorebookGroups
           .where((g) => g.id == groupId)
           .firstOrNull;
       if (group != null) {
-        updateLorebookGroup(group.copyWith(lorebookCategories: normalizedCats));
+        updateLorebookGroup(
+          group.copyWith(
+            lorebookCategories: normalizedCats,
+            lorebookCategoryIcons: mergeIcons(group.lorebookCategoryIcons),
+          ),
+        );
       }
     } else if (hasStory) {
       updateStoryById(
         storyId,
-        (s) => s.copyWith(lorebookCategories: normalizedCats),
+        (s) => s.copyWith(
+          lorebookCategories: normalizedCats,
+          lorebookCategoryIcons: mergeIcons(s.lorebookCategoryIcons),
+        ),
         touchUpdatedAt: false,
       );
     }
@@ -3088,6 +3262,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       title: resolvedTitle,
       engine: source.engine,
       folder: source.folder,
+      folderId: source.folderId,
       modelId: source.modelId,
       providerId: source.providerId,
       genre: source.genre,
@@ -3097,6 +3272,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       adventureNotes: source.adventureNotes,
       attachedLoreGroupIds: List.unmodifiable(source.attachedLoreGroupIds),
       lorebookCategories: List.unmodifiable(source.lorebookCategories),
+      lorebookCategoryIcons: Map.unmodifiable(source.lorebookCategoryIcons),
       personaId: source.personaId,
       characterName: source.characterName,
       loreTokenBudget: source.loreTokenBudget,

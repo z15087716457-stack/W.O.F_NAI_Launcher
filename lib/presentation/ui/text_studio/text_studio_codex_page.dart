@@ -4,6 +4,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../agent/agent_mark.dart';
+import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_svg_icon.dart';
@@ -167,6 +168,22 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
+  Map<String, String> _categoryIconsForCurrentBucket() => switch (_bucketKind) {
+    _CodexBucketKind.story =>
+      widget.data.stories
+              .where((s) => s.id == _selectedId)
+              .firstOrNull
+              ?.lorebookCategoryIcons ??
+          const {},
+    _CodexBucketKind.sharedGroup =>
+      widget.data.lorebookGroups
+              .where((g) => g.id == _selectedId)
+              .firstOrNull
+              ?.lorebookCategoryIcons ??
+          const {},
+    _ => const {},
+  };
+
   Future<void> _openManageCategoriesDialog({
     required String scopeTitle,
     required List<String> categories,
@@ -185,6 +202,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       builder: (_) => TextStudioLoreCategoriesDialog(
         scopeTitle: scopeTitle,
         initialCategories: categories,
+        initialCategoryIcons: _categoryIconsForCurrentBucket(),
         entryCounts: counts,
       ),
     );
@@ -193,6 +211,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       storyId: storyId,
       groupId: groupId,
       categories: result.categories,
+      categoryIcons: result.categoryIcons,
       renames: result.renames,
       deleted: result.deleted,
     );
@@ -226,6 +245,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             ? _selectedId
             : null,
         availableCategories: availableCategories,
+        categoryIcons: _categoryIconsForCurrentBucket(),
         isOfficialNai: isOfficialNai,
         onConvertToPersona:
             !isOfficialNai &&
@@ -1385,8 +1405,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                             ),
                             TextStudioInputField(
                               controller: _memoryCtrl,
-                              minLines: 2,
-                              maxLines: 4,
+                              minLines: 5,
+                              maxLines: 14,
                               onChanged: (v) => widget
                                   .actions
                                   .onUpdateStoryMemoryById
@@ -1408,8 +1428,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                             ),
                             TextStudioInputField(
                               controller: _authorsNoteCtrl,
-                              minLines: 2,
-                              maxLines: 4,
+                              minLines: 5,
+                              maxLines: 14,
                               onChanged: (v) => widget
                                   .actions
                                   .onUpdateStoryAuthorsNoteById
@@ -1812,13 +1832,17 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         children: [
           Row(
             children: [
-              Container(
-                width: 7,
-                height: 7,
-                margin: const EdgeInsets.only(right: 6),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: UiBlockIcon(
+                  LorebookCategories.resolveEntryIcon(
+                    entry,
+                    categoryIcons: _categoryIconsForCurrentBucket(),
+                  ),
+                  size: 15,
+                  color: entry.enabled
+                      ? statusColor
+                      : c.faint.withValues(alpha: .55),
                 ),
               ),
               Expanded(

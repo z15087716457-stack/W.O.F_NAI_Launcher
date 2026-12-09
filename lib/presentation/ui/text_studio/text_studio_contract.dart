@@ -24,6 +24,7 @@ class TextStudioViewData {
   const TextStudioViewData({
     required this.subPage,
     required this.stories,
+    this.folders = const [],
     required this.activeStory,
     required this.lorebooks,
     this.lorebookGroups = const [],
@@ -59,6 +60,7 @@ class TextStudioViewData {
 
   final NavTextPage subPage;
   final List<TextStory> stories;
+  final List<TextStoryFolder> folders;
   final TextStory? activeStory;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
@@ -144,6 +146,11 @@ class TextStudioActions {
     required this.onDismissError,
     this.onDismissGenerationError,
     this.onRefreshSuggestions,
+    this.onRefreshSuggestionsForMode,
+    this.onCreateFolder,
+    this.onUpdateFolder,
+    this.onDeleteFolder,
+    this.onMoveStoryToFolder,
     this.onApplyPresetForEngine,
     this.onSaveCustomPreset,
     this.onDeleteCustomPreset,
@@ -262,6 +269,18 @@ class TextStudioActions {
   final VoidCallback onDismissError;
   final VoidCallback? onDismissGenerationError;
   final VoidCallback? onRefreshSuggestions;
+  final ValueChanged<TextComposerMode?>? onRefreshSuggestionsForMode;
+  final void Function({required String name, String? iconName})? onCreateFolder;
+  final void Function(
+    String folderId, {
+    String? name,
+    String? iconName,
+    bool clearIconName,
+    bool? collapsed,
+  })?
+  onUpdateFolder;
+  final ValueChanged<String>? onDeleteFolder;
+  final void Function(String storyId, String? folderId)? onMoveStoryToFolder;
   final void Function(TextStoryEngine engine, TextGenerationParams params)?
   onApplyPresetForEngine;
   final void Function({
@@ -313,6 +332,7 @@ class TextStudioActions {
     required String opening,
     TextStoryEngine? engine,
     String? personaId,
+    String? folderId,
   })?
   onCreateStoryDetailed;
   final void Function(
@@ -327,6 +347,7 @@ class TextStudioActions {
     String? storyId,
     String? groupId,
     required List<String> categories,
+    Map<String, String>? categoryIcons,
     Map<String, String> renames,
     Set<String> deleted,
   })?

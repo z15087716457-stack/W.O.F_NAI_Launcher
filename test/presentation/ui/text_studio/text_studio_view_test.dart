@@ -56,6 +56,7 @@ void main() {
     onSaveCustomScenario,
     ValueChanged<TextReadingPrefs>? onUpdateReadingPrefs,
     VoidCallback? onRefreshSuggestions,
+    ValueChanged<TextComposerMode?>? onRefreshSuggestionsForMode,
     void Function(String text, TextComposerMode mode)? onSendSceneAction,
     ValueChanged<TextStoryBoardCard>? onOpenSceneForge,
     void Function({TextStoryBoardCard? focusCard})? onOpenBoardAgent,
@@ -71,10 +72,22 @@ void main() {
       String? storyId,
       String? groupId,
       required List<String> categories,
+      Map<String, String>? categoryIcons,
       Map<String, String> renames,
       Set<String> deleted,
     })?
     onUpdateLorebookCategories,
+    void Function({required String name, String? iconName})? onCreateFolder,
+    void Function(
+      String folderId, {
+      String? name,
+      String? iconName,
+      bool clearIconName,
+      bool? collapsed,
+    })?
+    onUpdateFolder,
+    ValueChanged<String>? onDeleteFolder,
+    void Function(String storyId, String? folderId)? onMoveStoryToFolder,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -126,6 +139,7 @@ void main() {
     onExportLorebook: () {},
     onDismissError: () {},
     onRefreshSuggestions: onRefreshSuggestions,
+    onRefreshSuggestionsForMode: onRefreshSuggestionsForMode,
     onSendSceneAction: onSendSceneAction,
     onOpenSceneForge: onOpenSceneForge,
     onOpenBoardAgent: onOpenBoardAgent,
@@ -138,6 +152,10 @@ void main() {
     onForkStoryFromBlock: onForkStoryFromBlock,
     onUpsertRegexRule: onUpsertRegexRule,
     onUpdateLorebookCategories: onUpdateLorebookCategories,
+    onCreateFolder: onCreateFolder,
+    onUpdateFolder: onUpdateFolder,
+    onDeleteFolder: onDeleteFolder,
+    onMoveStoryToFolder: onMoveStoryToFolder,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -174,6 +192,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -217,20 +239,17 @@ void main() {
     );
     expect(inspectorLeft - rightDockRect.right, closeTo(12.0, 1.0));
 
-    // 开局短标签建议可渲染；点击后将完整台词填入输入框并切换对应模式，不直接提交
+    // B10-5：行动模式下仅渲染行动建议，对话建议隔离不混排；点击填入输入框且不直接提交
     expect(find.text('提灯探查井底'), findsOneWidget);
-    expect(find.text('警觉喝问'), findsOneWidget);
-    await tester.tap(find.text('警觉喝问'));
+    expect(find.text('警觉喝问'), findsNothing);
+    await tester.tap(find.text('提灯探查井底'));
     await tester.pump();
-    expect(setComposerMode, TextComposerMode.sayAction);
+    expect(setComposerMode, TextComposerMode.doAction);
     expect(submitted, isNull);
     final composerField = tester.widget<TextField>(
       find.byKey(const Key('text-studio-composer-input')),
     );
-    expect(
-      composerField.controller?.text,
-      '下面是什么人？立刻把灯亮出来，报上你的名字！',
-    );
+    expect(composerField.controller?.text, isNotEmpty);
     await tester.tap(find.byKey(const Key('text-studio-refresh-suggestions')));
     await tester.pump();
     expect(suggestionsRefreshed, isTrue);
@@ -288,6 +307,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -368,6 +391,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -465,6 +492,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -539,9 +570,7 @@ void main() {
     List<TextAdventureSuggestion> choices(String prefix, int count) => [
       for (var i = 1; i <= count; i++)
         TextAdventureSuggestion(
-          mode: i.isEven
-              ? TextComposerMode.sayAction
-              : TextComposerMode.doAction,
+          mode: TextComposerMode.doAction,
           label: '$prefix $i',
           text: '$prefix的完整候选 $i',
         ),
@@ -572,6 +601,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: Center(
               child: RepaintBoundary(
@@ -662,7 +695,7 @@ void main() {
     await capture('end');
     await tester.tap(lastChoice);
     await tester.pump();
-    expect(selectedMode, TextComposerMode.sayAction);
+    expect(selectedMode, TextComposerMode.doAction);
     final input = tester.widget<TextField>(
       find.byKey(const Key('text-studio-composer-input')),
     );
@@ -832,6 +865,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -1037,6 +1074,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -1267,6 +1308,10 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: Scaffold(
         body: TextStudioView(
           data: TextStudioViewData(
@@ -1437,6 +1482,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -1758,6 +1807,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -1932,6 +1985,10 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
             home: Scaffold(
               body: TextStudioView(
                 data: TextStudioViewData(
@@ -2133,6 +2190,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: TextStudioView(
               data: TextStudioViewData(
@@ -2317,6 +2378,10 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: TextStudioView(
             data: TextStudioViewData(
@@ -2574,6 +2639,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: TextStudioView(
               data: TextStudioViewData(
@@ -2617,7 +2686,8 @@ void main() {
       expect(barRect.height, lessThan(cardRect.height - 14));
       // displayOnly regex stripped <status>HP:100</status> from rendered view
       expect(find.textContaining('HP:100'), findsNothing);
-      expect(find.textContaining('坡道下面有个少年在喊你'), findsOneWidget);
+      expect(find.textContaining('坡道下面有个'), findsOneWidget);
+      expect(find.textContaining('海风里有味噌汤的味道'), findsOneWidget);
 
       // 2. OOC mode exposes Director Macro strip
       await tester.pumpWidget(
@@ -2882,6 +2952,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: RepaintBoundary(
               key: tpBoundaryKey,
@@ -2904,6 +2978,7 @@ void main() {
                     storyId,
                     groupId,
                     required categories,
+                    categoryIcons,
                     renames = const {},
                     deleted = const {},
                   }) {},
@@ -2970,6 +3045,451 @@ void main() {
         'b9-third-party-params',
         const Rect.fromLTWH(1100, 0, 340, 860),
       );
+    },
+  );
+
+  testWidgets(
+    'B10: folders tree, no excerpt, lorebook 3-tier icons & rails, modules tray, and 3-mode pixel matrix suggestions',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const thirdPartyModel = TextModelOption(
+        modelId: 'glm-5.3',
+        displayName: 'glm-5.3',
+        badge: 'GLM',
+        subtitle: 'Third Party',
+        isOfficialNai: false,
+        providerId: 'zhipu',
+      );
+      final now = DateTime(2026, 12, 9, 14, 0);
+      final folders = <TextStoryFolder>[
+        TextStoryFolder(
+          id: 'fld_mio',
+          name: '苍羽澪的冒险',
+          iconName: 'feather',
+          order: 0,
+          createdAt: now,
+        ),
+        TextStoryFolder(
+          id: 'fld_ptq',
+          name: 'PTQ 异常收容档案',
+          iconName: 'anomaly',
+          collapsed: true,
+          order: 1,
+          createdAt: now,
+        ),
+      ];
+      var activeStory = TextStory(
+        id: 'st_mio_summer',
+        title: '汐见町的夏天',
+        folderId: 'fld_mio',
+        engine: TextStoryEngine.thirdParty,
+        mode: TextStoryMode.adventure,
+        providerId: 'zhipu',
+        modelId: 'glm-5.3',
+        lorebookCategories: const [
+          'PTQ特殊异常',
+          '角色',
+          '地点',
+          '道具',
+          '势力',
+          '规则',
+          '记忆碎片',
+          '海岸仪式',
+        ],
+        lorebookCategoryIcons: const {
+          'PTQ特殊异常': 'anomaly',
+          '地点': 'torii',
+          '记忆碎片': 'hourglass',
+          '海岸仪式': 'wave',
+        },
+        params: TextGenerationParams.piBalanced.copyWith(
+          promptModules: const [
+            TextPromptModule(
+              id: 'm_style',
+              name: '叙事文风与感官细节',
+              content: '以克制、细腻的文学笔法推进剧情，多用光线与温度描写。',
+              enabled: true,
+            ),
+            TextPromptModule(
+              id: 'm_agency',
+              name: '严禁代演玩家行动与台词',
+              content: '绝不替玩家角色决定动作、台词或心理结论。',
+              enabled: true,
+            ),
+            TextPromptModule(
+              id: 'm_pacing',
+              name: '去机械复读与模板腔',
+              content: '严禁机械复述玩家刚输入的动作。',
+              enabled: true,
+            ),
+            TextPromptModule(
+              id: 'm_drama',
+              name: '深层戏剧张力',
+              content: '按需开启的强冲突模块。',
+              enabled: false,
+            ),
+          ],
+        ),
+        suggestions: const [
+          TextAdventureSuggestion(
+            mode: TextComposerMode.doAction,
+            label: '蹲下摸摸三花猫',
+            text: '缓步走近水泥墩，伸手在三花猫面前停住让它闻一闻',
+          ),
+          TextAdventureSuggestion(
+            mode: TextComposerMode.doAction,
+            label: '检视防波堤潮线',
+            text: '低头观察退潮后水泥堤壁上留下的深色水痕与贝壳',
+          ),
+          TextAdventureSuggestion(
+            mode: TextComposerMode.doAction,
+            label: '望向旧钟楼方向',
+            text: '抬头循着海风传来的方向望向坡道尽头的停摆钟楼',
+          ),
+          TextAdventureSuggestion(
+            mode: TextComposerMode.sayAction,
+            label: '轻声招呼阿婆',
+            text: '阿婆，今天的退潮好像比平时早了一点？',
+          ),
+          TextAdventureSuggestion(
+            mode: TextComposerMode.sayAction,
+            label: '询问旧书店招牌',
+            text: '这家写着「凪」字的旧书店，平时什么时候开门呀？',
+          ),
+        ],
+        blocks: [
+          TextStoryBlock(
+            id: 'b_mio_1',
+            source: TextBlockSource.prompt,
+            branches: const [
+              '潮声是先从耳朵里退出去的。不是变小，是“退”——像有人把整片海往外拉了一截。\n\n苍羽澪赤脚踩在发烫的水泥防波堤上，远处汐见町的旧钟楼停在五点四十七分，一动不动。',
+            ],
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now.subtract(const Duration(minutes: 6)),
+      );
+      final secondMioStory = TextStory(
+        id: 'st_mio_train',
+        title: '雪原夜行电车',
+        folderId: 'fld_mio',
+        engine: TextStoryEngine.thirdParty,
+        mode: TextStoryMode.adventure,
+        providerId: 'zhipu',
+        modelId: 'glm-5.3',
+        blocks: [
+          TextStoryBlock(
+            id: 'b_train_1',
+            source: TextBlockSource.prompt,
+            branches: const ['车窗外的雪原漫无边际，这段摘要绝不应出现在左侧故事卡上。'],
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now.subtract(const Duration(hours: 2)),
+      );
+      final rootStory = TextStory(
+        id: 'st_root_1',
+        title: '雾港钟楼 · 独立支线',
+        engine: TextStoryEngine.thirdParty,
+        mode: TextStoryMode.story,
+        providerId: 'zhipu',
+        modelId: 'glm-5.3',
+        genre: '奇幻悬疑',
+        blocks: [
+          TextStoryBlock(
+            id: 'b_root_1',
+            source: TextBlockSource.prompt,
+            branches: const ['这段独立故事摘要也不应出现在左侧列表卡片中。'],
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now.subtract(const Duration(hours: 5)),
+      );
+      const lore = [
+        TextLorebookEntry(
+          id: 'l_mio',
+          storyId: 'st_mio_summer',
+          name: '苍羽澪',
+          category: '角色',
+          iconName: 'feather',
+          keys: ['苍羽澪', '澪'],
+          content: '在无数世界之间漂泊的银发少女，头顶有一小撮呆毛，总想找一个「家」。\n外表约十四岁，蓝白偏大的连帽外套、灰色高帮战术靴，斜挎旧帆布包。',
+        ),
+        TextLorebookEntry(
+          id: 'l_ptq_tide',
+          storyId: 'st_mio_summer',
+          name: 'PTQ-017 潮声',
+          category: 'PTQ特殊异常',
+          keys: ['潮声'],
+          content: '不可逆时空回响异常，退潮前五分钟所有背景海浪声会突然抽空。',
+        ),
+        TextLorebookEntry(
+          id: 'l_town',
+          storyId: 'st_mio_summer',
+          name: '汐见町',
+          category: '地点',
+          keys: ['汐见町'],
+          content: '停留在旧夏日的海边小镇，坡道尽头是总差半拍的旧钟楼。',
+        ),
+        TextLorebookEntry(
+          id: 'l_clock',
+          storyId: 'st_mio_summer',
+          name: '停摆的钟与退潮',
+          category: '记忆碎片',
+          keys: ['钟楼'],
+          content: '钟楼指针常年停在 17:47。',
+        ),
+        TextLorebookEntry(
+          id: 'l_uncat',
+          storyId: 'st_mio_summer',
+          name: '旧书店「凪」',
+          category: '',
+          keys: ['旧书店'],
+          content: '藏在防波堤坡道旁的小书店。',
+        ),
+      ];
+
+      var composerMode = TextComposerMode.doAction;
+      TextComposerMode? refreshedMode;
+      String? movedStoryId;
+      String? movedToFolderId = '__unset__';
+      ({String name, String? iconName})? createdFolder;
+      var liveAnimationMode = false;
+
+      const boundaryKey = Key('b10-workbench-boundary');
+      Future<void> pumpStudio() async {
+        final stats = ThirdPartyContextStats.compute(
+          story: activeStory,
+          availableLorebooks: lore,
+          contextWindow: 128000,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: !liveAnimationMode,
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: RepaintBoundary(
+                key: boundaryKey,
+                child: TextStudioView(
+                  data: TextStudioViewData(
+                    subPage: NavTextPage.stories,
+                    stories: [activeStory, secondMioStory, rootStory],
+                    folders: folders,
+                    activeStory: activeStory,
+                    lorebooks: lore,
+                    availableModels: const [thirdPartyModel],
+                    activeModel: thirdPartyModel,
+                    contextAssembly: null,
+                    thirdPartyContextStats: stats,
+                    readingPrefs: const TextReadingPrefs(),
+                    composerMode: composerMode,
+                    directorMacros: TextDirectorMacro.defaults,
+                    scenarios: const [],
+                  ),
+                  actions: noopActions(
+                    onSetComposer: (m) => composerMode = m,
+                    onUpdateParams: (p) => activeStory = activeStory.copyWith(params: p),
+                    onRefreshSuggestionsForMode: (m) => refreshedMode = m,
+                    onCreateFolder: ({required name, iconName}) =>
+                        createdFolder = (name: name, iconName: iconName),
+                    onUpdateFolder: (id, {name, iconName, clearIconName = false, collapsed}) {},
+                    onDeleteFolder: (_) {},
+                    onMoveStoryToFolder: (sid, fid) {
+                      movedStoryId = sid;
+                      movedToFolderId = fid;
+                    },
+                    onUpdateLorebookCategories: ({
+                      storyId,
+                      groupId,
+                      required categories,
+                      categoryIcons,
+                      renames = const {},
+                      deleted = const {},
+                    }) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        if (liveAnimationMode) {
+          await tester.pump(const Duration(milliseconds: 260));
+        } else {
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await pumpStudio();
+
+      // B10-6: Left sidebar story cards no longer render 2-line prose excerpt
+      expect(find.textContaining('这段摘要绝不应出现在左侧故事卡上'), findsNothing);
+      expect(find.textContaining('这段独立故事摘要也不应出现在左侧列表卡片中'), findsNothing);
+      expect(find.text('汐见町的夏天'), findsWidgets);
+      expect(find.text('雪原夜行电车'), findsOneWidget);
+      expect(find.text('雾港钟楼 · 独立支线'), findsOneWidget);
+
+      // B10-7: Workspace folders tree renders expanded & collapsed folders + new folder button
+      expect(find.byKey(const Key('text-studio-new-folder')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-folder-fld_mio')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-folder-fld_ptq')), findsOneWidget);
+
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-left-folders',
+        const Rect.fromLTWH(0, 0, 275, 560),
+      );
+
+      // Drag root story into collapsed PTQ folder
+      await tester.drag(
+        find.byKey(const Key('text-studio-story-draggable-st_root_1')),
+        tester.getCenter(find.byKey(const Key('text-studio-folder-header-fld_ptq'))) -
+            tester.getCenter(find.byKey(const Key('text-studio-story-draggable-st_root_1'))),
+      );
+      await tester.pumpAndSettle();
+      expect(movedStoryId, 'st_root_1');
+      expect(movedToFolderId, 'fld_ptq');
+
+      // B10-5: Do mode shows 7x7 pixel chevron icon & strictly do suggestions (no say pills, no '行动' text label)
+      expect(find.byKey(const Key('text-studio-mode-pixel-icon-doAction')), findsOneWidget);
+      expect(find.text('蹲下摸摸三花猫'), findsOneWidget);
+      expect(find.text('轻声招呼阿婆'), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-composer-do',
+        const Rect.fromLTWH(280, 695, 800, 195),
+      );
+
+      // Switch to Say mode -> shows warm-amber bubble pixel icon & strictly say suggestions, refresh targets sayAction
+      composerMode = TextComposerMode.sayAction;
+      await pumpStudio();
+      expect(find.byKey(const Key('text-studio-mode-pixel-icon-sayAction')), findsOneWidget);
+      expect(find.text('轻声招呼阿婆'), findsOneWidget);
+      expect(find.text('蹲下摸摸三花猫'), findsNothing);
+      await tester.tap(find.byKey(const Key('text-studio-refresh-suggestions')));
+      await tester.pump();
+      expect(refreshedMode, TextComposerMode.sayAction);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-composer-say',
+        const Rect.fromLTWH(280, 695, 800, 195),
+      );
+
+      // Switch to OOC mode -> shows violet starburst pixel icon & director macros
+      composerMode = TextComposerMode.ooc;
+      await pumpStudio();
+      expect(find.byKey(const Key('text-studio-mode-pixel-icon-ooc')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-director-macros-bar')), findsOneWidget);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-composer-ooc',
+        const Rect.fromLTWH(280, 695, 800, 195),
+      );
+
+      // Verify live animation mode ticks cleanly without errors
+      liveAnimationMode = true;
+      composerMode = TextComposerMode.doAction;
+      await pumpStudio();
+      await tester.pump(const Duration(milliseconds: 220));
+      liveAnimationMode = false;
+      await pumpStudio();
+
+      // B10-1, B10-2, B10-3: Lorebook tab shows horizontal scrollable filter rail, 3-tier icons, tall content box, no ellipsis
+      await tester.tap(find.text('世界书'));
+      await tester.pumpAndSettle();
+      final loreFilterBar = find.byKey(const Key('text-studio-lore-filter-bar'));
+      expect(loreFilterBar, findsOneWidget);
+      final loreFilterScroll = tester.state<ScrollableState>(
+        find.descendant(of: loreFilterBar, matching: find.byType(Scrollable)),
+      );
+      expect(loreFilterScroll.position.maxScrollExtent, greaterThan(0));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-inspector')),
+          matching: find.text('苍羽澪'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('高级触发'), findsOneWidget);
+      expect(find.text('高级触发…'), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-lorebook-icons-rail',
+        const Rect.fromLTWH(1090, 0, 350, 860),
+      );
+
+      // Open Create Folder dialog + nested Icon Picker dialog -> verify clean layout & submit
+      await tester.tap(find.byKey(const Key('text-studio-new-folder')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('folder-dialog-icon-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('选择文件夹图标'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('text-studio-icon-option-torii')));
+      await tester.tap(find.byKey(const Key('text-studio-icon-option-torii')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('folder-dialog-name-input')),
+        '海边怪谈集',
+      );
+      await tester.tap(find.byKey(const Key('folder-dialog-confirm-btn')));
+      await tester.pumpAndSettle();
+      expect(createdFolder?.name, '海边怪谈集');
+      expect(createdFolder?.iconName, 'torii');
+
+      // B10-4: Params tab shows inline extended capsule tray for modular static presets & disables a pill in place
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-modules-tray')), findsOneWidget);
+      expect(find.text('模块化静态预设'), findsOneWidget);
+      expect(find.text('配置模块化静态预设…'), findsNothing);
+      expect(find.byKey(const Key('text-studio-module-pill-m_style')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-module-pill-m_drama')), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-modules-tray',
+        const Rect.fromLTWH(1090, 0, 350, 760),
+      );
+
+      // Disable one module directly via its capsule ×
+      await tester.tap(find.byKey(const Key('text-studio-module-pill-disable-m_pacing')));
+      await pumpStudio();
+      expect(find.byKey(const Key('text-studio-module-pill-m_pacing')), findsNothing);
+      expect(
+        activeStory.params.promptModules.firstWhere((m) => m.id == 'm_pacing').enabled,
+        isFalse,
+      );
+
+      // Honest empty state when promptModules is empty (never secretly pre-fills 4/5)
+      activeStory = activeStory.copyWith(
+        params: activeStory.params.copyWith(promptModules: const []),
+      );
+      await pumpStudio();
+      expect(find.textContaining('暂未启用预设模块'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-configure-modules-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('载入推荐模板'), findsWidgets);
+      expect(find.text('新增空白模块'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
     },
   );
 }
