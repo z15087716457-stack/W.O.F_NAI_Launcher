@@ -3,7 +3,7 @@
 > 本文只在修改启动器桥接、生成参数、计费或图库代码时按需读取。
 > 通用 Flutter/Dart 规范、测试命令和安全要求以同目录 `AGENTS.md` 为准；用户可见功能以源码为准。
 
-本机历史构建 2.4.2+121 的累计内容与恢复入口见[本机核验](docs/local-2.4.2-build121-2026-11-18.md)。此前 +120 已交付RAG来源开关退役、建库重试／升级／ANN去冗余、关联圆点和Pi1.5.2。[本批交付与恢复](docs/local-2.4.2-build120-2026-11-17.md)。+118的旧RAG索引清理与独立备份见[历史核验](docs/local-2.4.2-build118-2026-11-17.md)，后续建库状态以应用为准。
+当前本机桌面版本、实际载荷、最新公开正式版与单步回退入口统一见[工作区接手说明](../../../04_工具/启动器接手说明.md)，近期各批次演进见[CHANGELOG.md](CHANGELOG.md#unreleased)。下方各节记录跨版本持续生效的架构不变量与历史核验溯源。
 
 ## 本地图片超分
 
@@ -405,7 +405,7 @@ NAI Agent 侧栏默认在启动时收起。设置概览的「常用开关」可�
 
 工作区「内置提示词前」已随本机2.4.0+107安装。按用户后续反馈去掉新增继承开关，直接使用输入框，下方提示「留空则沿用全局前置内容」；填写使用工作区值，空白保存归一为null并恢复全局。保存核对工作区和原值，备份到既有prompt-history，复用基础提示词刷新路径；不新增规则文件，AGENTS.md保持只读。本次73项相关／隔离Pi回归、全仓分析及实绘通过，全局页面像素变化0；未影响模块复用前轮309项验证。[实现与边界](docs/agent-workspace-prefix-2026-11-15.md)
 
-补全使用同一 `TextField` 的 `hintText` 与正文样式，Tab 键帽放在原生尾部槽位；点击仅聚焦，只有按 Tab 采纳，采纳前草稿仍为空。真实字体下核对灰字／正文首字和光标坐标，避免仅凭字号、边距相同判断对齐；[源码验证](.dart_tool/agent-native-suggestion-20261031/verification.json)。
+补全使用同一 `TextField` 的 `hintText` 与正文样式，Tab 键帽放在原生尾部槽位；点击仅聚焦，只有按 Tab 采纳，采纳前草稿仍为空。真实字体下核对灰字／正文首字和光标坐标，避免仅凭字号、边距相同判断对齐。
 
 会话列表确认删除后保持打开和搜索条件，关闭列表后仍可使用现有撤销。工作区面板在聊天切换时保留，输入区按聊天重建；初始化完成后的短暂空选中不卸载顶栏，正文搜索命中随当前聊天清单过滤。回归位于 `agent_new_callbacks_test.dart` 的连续删除／最后一条／撤销用例及 `agent_panel_test.dart` 的行内确认用例。
 
@@ -453,3 +453,10 @@ Agent 用 `block_manage(create/update)` 写入库块预览。`changes.thumbnail`
 Agent 可按图库文件夹筛选候选，一次读取 1～50 张图的版本，再批量移动、复制、软删或恢复。回收区批量写入和撤销共用原生索引与删除池。对话按同一次整理汇总过程与结果，展开可看明细和部分失败。[工具用法](tool/nai_agent/skills/nai-studio/references/gallery.md)
 
 gallery_manage 的物理目录沿用原生分类仓库；集合目录保持逻辑组织。目录迁移必须共用原生扫描锁、保持图片 ID／收藏／标签／成员／软删及删除池，当前分类身份与其他筛选保持。Windows 配置路径和 resolveSymbolicLinks 的完整路径在一次索引事务迁移；路径边界匹配不得误更新同名前缀兄弟目录。原图传输先完整备份、IO 后重查；同名独占创建预留，失败仅清理自己的预留。跨卷移动和复制沿用原生实现，返回实际路径及部分提交。外部来源或目标的移动始终等待真实对话提问提交，普通保护设置同样生效；模型授权字段无效。目录删除只允许空目录，原有图片删除池／启动清理语义保持。
+
+## 文本工作区与三端 Agent 断点续跑
+
+- **双引擎创建锁定与预设分治**：`TextStory` 创建时锁定 `officialNai`（NovelAI 官方流式 SSE + ATTG + 经典采样预设）或 `thirdParty`（内置 Pi 1.8.0 `story_gm` + 独立工作目录/树形会话 + 动态面板 2.0 + 独立 `ThirdPartyContextStats`），创建后不可跨引擎互换；「预设与剧本」页采用顶部「开局剧本 | 引擎预设」双页签，两套引擎预设并存浏览但严禁跨引擎覆盖应用；全站文本框架/模型图标统一为深浅主题自适应纯单色 Geist。
+- **三角色隔离与前缀缓存保护**：独立文本 Agent（`text`、`text-agent-data/`）、第三方故事主引擎（`story_gm`，仅留基础 4 工具 + `lorebook_manage` + 唯一 `board_agent(message)` 沟通口）与故事专属组件工匠（`board_agent`，全权负责 7 个 `board_*` 工具与 CSP 沙盒 `scene` 微场景）严格按 `agentProfile` 隔离（`nai_agent_session_provider` 须放行所有 `!= 'image'` Profile）；动态面板、`story.memory` 与命中世界书统一挂在最新一轮 `<turn_context>`，不改动静态 System 以保护前缀缓存。
+- **三端 Agent 原生断点续跑**：Pi 宿主 `tool/nai_agent/lib/resume.mjs` + `host.mjs` `resume` 命令仅裁去末尾失败/中止/未完成工具节点并回指至最近健康检查点后继续（保留此前全部思考、工具结果与前缀缓存，支持报错切模型重启宿主后继续）；生图 / 文字 / 组件工匠三端错误卡片「重试」走 `onRetryError` / `retryFromBreakpoint()`，助手卡「重新回答」保持 `onRegenerate` 原语义。
+- **文本工坊渲染不变量**：正文 Markdown（`text_studio_markdown.dart`）须设 `encodeHtml: false` 防止 `"`/`&`/`<` 泄露为 `&quot;` 等 HTML 实体；底栏使用 `Column(Expanded(ListView) + TextStudioComposerDock)` 实色 `c.bg` 承接，不叠半透明渐变避免 Skia 色带；主输入框圆角边放 `foregroundDecoration` 防止底栏背景吃断圆角。

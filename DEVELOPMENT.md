@@ -1,6 +1,6 @@
 # 开发与发布参考
 
-本机版本、实际载荷、有效源码与恢复边界统一见[工作区接手说明](../../../04_工具/启动器接手说明.md)。公开功能及产物验证见 [2.3.0 发布核验](docs/release-2.3.0-2026-11-06.md)。用户完成应用内更新后的运行状态另行核对，历史直装收据不自动代表当前安装。
+本机版本、实际载荷、有效源码、最新公开发布核验（v2.8.0）与恢复边界统一见[工作区接手说明](../../../04_工具/启动器接手说明.md)。用户完成应用内更新后的运行状态另行核对，历史直装收据不自动代表当前安装。
 
 命令在当前有效源码执行。通用约束见 [AGENTS.md](AGENTS.md)，功能不变量见 [OPERATIONAL_NOTES.md](OPERATIONAL_NOTES.md)，当前待修与暂缓项见[活跃待办](../../../04_工具/开发计划/待办清单.md)。
 
@@ -18,7 +18,7 @@ flutter gen-l10n
 flutter test test/core/utils/justified_layout_test.dart
 flutter analyze
 flutter build windows --release --no-tree-shake-icons
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/validate_windows_data_identity.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/validate_windows_data_identity.ps1
 ```
 
 依赖改变后 `pub get`；Riverpod、Freezed、JSON、Hive 或路由生成输入改变后运行 `dart run tool/generate.dart`；该入口读取 `.devin/codegen.json`，定向生成并备份 / 恢复原有未提交生成文件，不能用宽范围 `build_runner --delete-conflicting-outputs` 覆盖它们。界面文案进入各语言 ARB，再运行本节下方的繁体生成与 `gen-l10n`。纯文档或纯注释维护不运行 Flutter 测试 / 构建，也不调用桥接写参、模型或生图接口。

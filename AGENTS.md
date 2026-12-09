@@ -20,7 +20,7 @@ NovelAI Flutter 桌面客户端。业务按 `lib/core/`、`lib/data/`、`lib/pre
 - 已有开发会话时，代码修改完成必要验证后运行 `scripts/trigger_hot_reload.ps1`；需要重置状态用 `-Restart`，不要再启动第二个 attach。
 - 用户指定自行核验界面时，只构建并交付产物，不自动热重载、重启或操控应用。
 - 修改用户提示词、草稿、角色框或桥接状态须先备份并核对最新值。实际生图需用户明确授权，执行前报告单价和余额。
-- 生图数量口径以现有链路为准：`ImageParams.nSamples` 是重复请求次数，`imagesPerRequestProvider` 是每次请求张数；新契约 `GenImageData.repeat`／`count` 分别映射这两项，费用与按钮总张数仍走现有 provider，不能按字段名反接。
+- 生图数量口径（2.8.0 起已移除循环连发）：`batchCount` 锁定为 `1`，每次点击只发起单次请求；单次请求张数按总像素数动态封顶（≤640×640 最多 6 张、≤1536×1536 最多 4 张、更大限 1 张），单图直通分支仍须显式 `copyWith(nSamples: 1)` 防止历史残留。外部 MCP 与 Krita 桥接停用直接生图入口。
 - 生图接线核心回归：登记 SDK 下运行 `flutter test --no-pub test/presentation/wiring/generation_backend_test.dart test/presentation/wiring/generation_settings_test.dart test/presentation/wiring/generation_view_mapping_test.dart test/presentation/wiring/generation_editor_wiring_test.dart test/presentation/wiring/generation_comfyui_import_test.dart test/presentation/providers/krita/bridge_draft_version_test.dart`；扩展验证包含 `test/presentation/ui`、`test/presentation/widgets/prompt` 和 `test/presentation/providers/krita`，均使用隔离数据与生成替身，不调用真实生成接口。
 
 ## 仓库边界
