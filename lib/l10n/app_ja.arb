@@ -11819,7 +11819,6 @@
   "textStudio_turnsCount": "第 {count} ターン",
   "textStudio_turnsShort": "{count} ターン",
   "textStudio_blocksChars": "{blocks} 段落 · {chars} 文字",
-  "textStudio_loreHitsBadge": "ロアブック {count} 件発動",
   "textStudio_fontLabel": "本文フォント",
   "textStudio_fontSizeLabel": "文字サイズ",
   "textStudio_columnWidthLabel": "本文幅",
@@ -11864,13 +11863,6 @@
         "type": "int"
       },
       "chars": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_loreHitsBadge": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }

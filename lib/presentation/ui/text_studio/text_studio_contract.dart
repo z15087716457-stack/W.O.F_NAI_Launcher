@@ -120,6 +120,7 @@ class TextStudioActions {
     required this.onRewindToBlock,
     required this.onCycleBranch,
     required this.onEditBlock,
+    this.onEditAndResendBlock,
     required this.onAttachImageToBlock,
     required this.onToggleIllusCollapsed,
     required this.onRemoveIllus,
@@ -223,6 +224,7 @@ class TextStudioActions {
   final ValueChanged<String> onRewindToBlock;
   final void Function(String blockId, int delta) onCycleBranch;
   final void Function(String blockId, String text) onEditBlock;
+  final void Function(String blockId, String text)? onEditAndResendBlock;
   final ValueChanged<String> onAttachImageToBlock;
   final ValueChanged<String> onToggleIllusCollapsed;
   final ValueChanged<String> onRemoveIllus;

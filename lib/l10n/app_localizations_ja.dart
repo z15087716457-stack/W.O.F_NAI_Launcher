@@ -20900,11 +20900,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String textStudio_loreHitsBadge(int count) {
-    return 'ロアブック $count 件発動';
-  }
-
-  @override
   String get textStudio_fontLabel => '本文フォント';
 
   @override

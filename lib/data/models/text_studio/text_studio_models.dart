@@ -68,6 +68,12 @@ enum TextBlockSource {
   bool get isOoc =>
       this == TextBlockSource.oocUser || this == TextBlockSource.oocAi;
 
+  bool get isUserMessage =>
+      this == TextBlockSource.doAction ||
+      this == TextBlockSource.sayAction ||
+      this == TextBlockSource.oocUser ||
+      this == TextBlockSource.user;
+
   static TextBlockSource fromName(String? value) => switch (value) {
     'prompt' => TextBlockSource.prompt,
     'ai' => TextBlockSource.ai,
@@ -811,6 +817,7 @@ class TextStoryBlock {
     List<List<TextStoryToolStep>>? branchToolSteps,
     List<String?>? branchPiEntryIds,
     String? piUserEntryId,
+    bool clearPiUserEntryId = false,
     TextSceneIllustration? illustration,
     bool clearIllustration = false,
     DateTime? createdAt,
@@ -822,7 +829,9 @@ class TextStoryBlock {
     branchThinkings: branchThinkings ?? this.branchThinkings,
     branchToolSteps: branchToolSteps ?? this.branchToolSteps,
     branchPiEntryIds: branchPiEntryIds ?? this.branchPiEntryIds,
-    piUserEntryId: piUserEntryId ?? this.piUserEntryId,
+    piUserEntryId: clearPiUserEntryId
+        ? null
+        : (piUserEntryId ?? this.piUserEntryId),
     illustration: clearIllustration
         ? null
         : (illustration ?? this.illustration),

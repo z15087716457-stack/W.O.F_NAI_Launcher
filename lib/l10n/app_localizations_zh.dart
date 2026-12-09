@@ -20669,11 +20669,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String textStudio_loreHitsBadge(int count) {
-    return '世界书命中 $count 项';
-  }
-
-  @override
   String get textStudio_fontLabel => '正文字体';
 
   @override
@@ -41876,11 +41871,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String textStudio_blocksChars(int blocks, int chars) {
     return '$blocks 段 · $chars 字';
-  }
-
-  @override
-  String textStudio_loreHitsBadge(int count) {
-    return '世界書命中 $count 項';
   }
 
   @override

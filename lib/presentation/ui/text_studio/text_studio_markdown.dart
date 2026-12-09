@@ -57,7 +57,20 @@ class TextStudioMarkdown extends StatelessWidget {
 
     final trimmed = data.replaceFirst(RegExp(r'^[\r\n]+'), '');
     if (trimmed.isEmpty) {
-      return trailingCaret ?? const SizedBox.shrink();
+      if (trailingCaret == null) return const SizedBox.shrink();
+      // 包入 Text.rich + WidgetSpan：锁定 2px 细光标不被外层 Expanded 拉满整行，并保持与正文一致的行框高度让左侧竖线精确对齐底端
+      return Text.rich(
+        TextSpan(
+          style: bodyStyle,
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: trailingCaret!,
+            ),
+          ],
+        ),
+        strutStyle: StrutStyle.fromTextStyle(bodyStyle, forceStrutHeight: true),
+      );
     }
 
     final mdWidget = MarkdownBody(
@@ -188,6 +201,7 @@ class TextStudioProseMarkdown extends StatelessWidget {
             ),
           ],
         ),
+        strutStyle: StrutStyle.fromTextStyle(baseStyle, forceStrutHeight: true),
       );
     }
 

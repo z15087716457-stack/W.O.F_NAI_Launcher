@@ -1776,6 +1776,18 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                     story.blocks[i].id,
                                                     text,
                                                   ),
+                                              onEditAndResendBlock:
+                                                  widget
+                                                          .actions
+                                                          .onEditAndResendBlock ==
+                                                      null
+                                                  ? null
+                                                  : (text) => widget
+                                                        .actions
+                                                        .onEditAndResendBlock!(
+                                                      story.blocks[i].id,
+                                                      text,
+                                                    ),
                                               onRewindHere: () => widget.actions
                                                   .onRewindToBlock(
                                                     story.blocks[i].id,
@@ -1996,9 +2008,6 @@ class _TextStudioViewState extends State<TextStudioView> {
   Widget _buildStoryCanvasHeader(BuildContext context, TextStory story) {
     final c = context.ui;
     final l = context.l10n;
-    final triggeredCount = story.isThirdPartyEngine
-        ? (widget.data.thirdPartyContextStats?.triggeredLorebooks.length ?? 0)
-        : (widget.data.contextAssembly?.triggeredLorebooks.length ?? 0);
     final proseBlockCount = story.blocks.where((b) => !b.source.isOoc).length;
     final isAdv = story.mode == TextStoryMode.adventure;
     return Container(
@@ -2032,38 +2041,6 @@ class _TextStudioViewState extends State<TextStudioView> {
                   ),
                 ),
               ),
-              if (triggeredCount > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.control,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 5,
-                    children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: c.ok.withValues(alpha: .65),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      Text(
-                        l.textStudio_loreHitsBadge(triggeredCount),
-                        style: UiText.sans(11, color: c.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               if (story.isForked) ...[
                 const SizedBox(width: 6),
                 Container(

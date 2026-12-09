@@ -1686,6 +1686,66 @@ void main() {
         isNull,
       );
     });
+
+    test('B11: editAndResendUserBlock rewinds trailing turns and regenerates from revised user message', () async {
+      final tempDir = await Directory.systemTemp.createTemp('text_studio_b11_');
+      final storage = TextStudioStorageService(
+        rootDirProvider: () async => tempDir,
+      );
+      addTearDown(() async {
+        await storage.flush();
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final api = _ControllableTextApi()..autoReply = '这是编辑重发后的全新回复。';
+      const naiModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'NAI',
+        subtitle: 'NovelAI',
+        isOfficialNai: true,
+        contextLimit: 28672,
+      );
+
+      final controller = TextStudioController(
+        storage: storage,
+        api: api,
+        readAvailableModels: () => const [naiModel],
+        readExternalApiKey: (_) async => null,
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+
+      final story = controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '编辑重发测试',
+        opening: '海风吹过防波堤。',
+        engine: TextStoryEngine.officialNai,
+      );
+      controller.setComposerMode(TextComposerMode.doAction);
+      await controller.submitAndGenerate(rawInput: '第一次行动');
+      await controller.submitAndGenerate(rawInput: '第二次行动');
+
+      final before = controller.state.activeStory!;
+      expect(before.id, story.id);
+      expect(before.blocks.length, 5); // opening + do1 + ai1 + do2 + ai2
+      final firstUserBlock = before.blocks[1];
+      expect(firstUserBlock.source, TextBlockSource.doAction);
+
+      api.autoReply = '重发后的全新分支剧情！';
+      await controller.editAndResendUserBlock(
+        firstUserBlock.id,
+        '你转身走向灯塔。',
+      );
+
+      final after = controller.state.activeStory!;
+      expect(after.blocks.length, 3); // opening + edited do1 + fresh ai
+      expect(after.blocks[1].id, firstUserBlock.id);
+      expect(after.blocks[1].activeText, '你转身走向灯塔。');
+      expect(after.blocks[2].source, TextBlockSource.ai);
+      expect(after.blocks[2].activeText, '重发后的全新分支剧情！');
+    });
   });
 }
 

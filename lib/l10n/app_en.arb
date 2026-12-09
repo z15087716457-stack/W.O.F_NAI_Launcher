@@ -11860,14 +11860,6 @@
       }
     }
   },
-  "textStudio_loreHitsBadge": "{count} Lorebook hits",
-  "@textStudio_loreHitsBadge": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "textStudio_fontLabel": "Prose Font",
   "textStudio_fontSizeLabel": "Font Size",
   "textStudio_columnWidthLabel": "Reading Width",

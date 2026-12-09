@@ -11819,7 +11819,6 @@
   "textStudio_turnsCount": "{count}턴",
   "textStudio_turnsShort": "{count}턴",
   "textStudio_blocksChars": "{blocks} 문단 · {chars} 자",
-  "textStudio_loreHitsBadge": "로어북 {count}개 발동",
   "textStudio_fontLabel": "본문 글꼴",
   "textStudio_fontSizeLabel": "글자 크기",
   "textStudio_columnWidthLabel": "읽기 폭",
@@ -11864,13 +11863,6 @@
         "type": "int"
       },
       "chars": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_loreHitsBadge": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }

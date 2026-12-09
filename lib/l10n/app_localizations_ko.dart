@@ -20974,11 +20974,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String textStudio_loreHitsBadge(int count) {
-    return '로어북 $count개 발동';
-  }
-
-  @override
   String get textStudio_fontLabel => '본문 글꼴';
 
   @override

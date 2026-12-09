@@ -37530,12 +37530,6 @@ abstract class AppLocalizations {
   /// **'{blocks} blocks · {chars} chars'**
   String textStudio_blocksChars(int blocks, int chars);
 
-  /// No description provided for @textStudio_loreHitsBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} Lorebook hits'**
-  String textStudio_loreHitsBadge(int count);
-
   /// No description provided for @textStudio_fontLabel.
   ///
   /// In en, this message translates to:

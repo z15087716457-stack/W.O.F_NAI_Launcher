@@ -1117,6 +1117,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     this.liveToolSteps = const [],
     required this.onCycleBranch,
     required this.onEditBlock,
+    this.onEditAndResendBlock,
     required this.onRewindHere,
     this.onForkHere,
     required this.onAttachImage,
@@ -1140,6 +1141,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final List<TextStoryToolStep> liveToolSteps;
   final ValueChanged<int> onCycleBranch;
   final ValueChanged<String> onEditBlock;
+  final ValueChanged<String>? onEditAndResendBlock;
   final VoidCallback onRewindHere;
   final VoidCallback? onForkHere;
   final VoidCallback onAttachImage;
@@ -1188,6 +1190,19 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final text = _editController.text.trim();
     if (text.isNotEmpty) {
       widget.onEditBlock(text);
+    }
+    setState(() => _editing = false);
+  }
+
+  void _editAndResend() {
+    final text = _editController.text.trim();
+    if (text.isNotEmpty) {
+      final resend = widget.onEditAndResendBlock;
+      if (resend != null && widget.block.source.isUserMessage) {
+        resend(text);
+      } else {
+        widget.onEditBlock(text);
+      }
     }
     setState(() => _editing = false);
   }
@@ -1383,6 +1398,9 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     }
 
     if (_editing) {
+      final canResendUser =
+          blk.source.isUserMessage && widget.onEditAndResendBlock != null;
+      final showSaveOnly = canResendUser && !widget.isLast;
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -1401,9 +1419,10 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                 const SingleActivator(
                   LogicalKeyboardKey.enter,
                   control: true,
-                ): _saveEdit,
+                ): canResendUser ? _editAndResend : _saveEdit,
               },
               child: TextField(
+                key: Key('text-studio-edit-field-${blk.id}'),
                 controller: _editController,
                 autofocus: true,
                 maxLines: null,
@@ -1426,11 +1445,28 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                     label: '${l.common_cancel} Esc',
                     onTap: () => setState(() => _editing = false),
                   ),
+                  if (showSaveOnly)
+                    Tooltip(
+                      message: '仅修改本地文本，保留下方后续段落',
+                      child: _GhostMiniButton(
+                        key: const Key('text-studio-edit-save-only-btn'),
+                        label: '仅保存',
+                        onTap: _saveEdit,
+                      ),
+                    ),
                   _BrandMiniButton(
-                    label: l.textStudio_saveEdit,
+                    key: Key(
+                      canResendUser
+                          ? 'text-studio-edit-send-btn'
+                          : 'text-studio-edit-save-btn',
+                    ),
+                    icon: canResendUser ? Icons.send_rounded : null,
+                    label: canResendUser
+                        ? l.textStudio_actionOocSend
+                        : l.textStudio_saveEdit,
                     shortcutHint: 'Ctrl↵',
                     height: 28,
-                    onTap: _saveEdit,
+                    onTap: canResendUser ? _editAndResend : _saveEdit,
                   ),
                 ],
               ),
@@ -3147,6 +3183,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   var _advancedExpanded = false;
   var _boardNotesExpanded = false;
   var _loreEngineExpanded = false;
+  var _sharedGroupsExpanded = false;
   var _regexExpanded = false;
   var _macrosExpanded = false;
   final _loreFilter = TextEditingController();
@@ -4452,42 +4489,138 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         ),
         if (widget.data.lorebookGroups.isNotEmpty &&
             widget.actions.onToggleStoryLoreGroup != null)
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: c.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Text(
-                  l.textStudio_codexMountSharedGroups,
-                  style: UiText.sans(
-                    10.5,
-                    weight: FontWeight.w600,
-                    color: c.faint,
+          Builder(
+            builder: (_) {
+              final allGroups = widget.data.lorebookGroups;
+              final mountedGroups = allGroups
+                  .where((g) => story.attachedLoreGroupIds.contains(g.id))
+                  .toList(growable: false);
+              final visibleGroups = _sharedGroupsExpanded
+                  ? allGroups
+                  : mountedGroups;
+              return AnimatedContainer(
+                key: const Key('text-studio-shared-groups-tray'),
+                duration: const Duration(milliseconds: 120),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: _sharedGroupsExpanded ? c.strong : c.border,
                   ),
                 ),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 5,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final g in widget.data.lorebookGroups)
-                      _SharedGroupToggleChip(
-                        label: g.name,
-                        selected: story.attachedLoreGroupIds.contains(g.id),
-                        onTap: () => widget.actions.onToggleStoryLoreGroup!(
-                          story.id,
-                          g.id,
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        key: const Key('text-studio-shared-groups-toggle'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(
+                          () => _sharedGroupsExpanded = !_sharedGroupsExpanded,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            8,
+                            6,
+                            9,
+                            visibleGroups.isEmpty || _sharedGroupsExpanded
+                                ? 6
+                                : 5,
+                          ),
+                          child: Row(
+                            spacing: 4,
+                            children: [
+                              Icon(
+                                _sharedGroupsExpanded
+                                    ? Icons.keyboard_arrow_down_rounded
+                                    : Icons.keyboard_arrow_right_rounded,
+                                size: 14,
+                                color: _sharedGroupsExpanded
+                                    ? c.ink
+                                    : c.faint,
+                              ),
+                              Text(
+                                l.textStudio_codexMountSharedGroups,
+                                style: UiText.sans(
+                                  11,
+                                  weight: FontWeight.w600,
+                                  color: _sharedGroupsExpanded
+                                      ? c.ink
+                                      : c.muted,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                mountedGroups.isEmpty
+                                    ? '未挂载 · 0/${allGroups.length}'
+                                    : '${mountedGroups.length}/${allGroups.length}',
+                                style: UiText.mono(
+                                  10,
+                                  color: mountedGroups.isEmpty
+                                      ? c.faint
+                                      : c.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (visibleGroups.isNotEmpty)
+                      Container(
+                        padding: EdgeInsets.fromLTRB(
+                          9,
+                          _sharedGroupsExpanded ? 7 : 0,
+                          9,
+                          8,
+                        ),
+                        decoration: _sharedGroupsExpanded
+                            ? BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(color: c.border),
+                                ),
+                              )
+                            : null,
+                        child: Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: [
+                            for (final g in visibleGroups)
+                              Tooltip(
+                                message: _sharedGroupsExpanded
+                                    ? (story.attachedLoreGroupIds.contains(g.id)
+                                          ? '点击取消挂载'
+                                          : '点击挂载到此故事')
+                                    : '点击展开管理共享组',
+                                child: _SharedGroupToggleChip(
+                                  key: Key(
+                                    'text-studio-shared-group-chip-${g.id}',
+                                  ),
+                                  label: g.name,
+                                  selected: story.attachedLoreGroupIds.contains(
+                                    g.id,
+                                  ),
+                                  onTap: _sharedGroupsExpanded
+                                      ? () => widget
+                                            .actions
+                                            .onToggleStoryLoreGroup!(
+                                          story.id,
+                                          g.id,
+                                        )
+                                      : () => setState(
+                                          () => _sharedGroupsExpanded = true,
+                                        ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                   ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -6978,6 +7111,7 @@ class _OutlinedMiniButton extends StatelessWidget {
 
 class _GhostMiniButton extends StatefulWidget {
   const _GhostMiniButton({
+    super.key,
     this.icon,
     required this.label,
     required this.onTap,
@@ -7207,6 +7341,7 @@ class _CustomPresetChipState extends State<_CustomPresetChip> {
 /// 世界书共享组挂载切换胶囊：采用克制单色明暗与微点表达选中态，避免与下方词条列表抢焦点。
 class _SharedGroupToggleChip extends StatefulWidget {
   const _SharedGroupToggleChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,

@@ -466,6 +466,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onRewindToBlock: controller.rewindToBlock,
         onCycleBranch: controller.cycleBlockBranch,
         onEditBlock: controller.editBlock,
+        onEditAndResendBlock: (id, text) =>
+            unawaited(controller.editAndResendUserBlock(id, text)),
         onAttachImageToBlock: (id) => unawaited(_attachImageToBlock(id)),
         onToggleIllusCollapsed: controller.toggleIllustrationCollapsed,
         onRemoveIllus: controller.removeIllustration,

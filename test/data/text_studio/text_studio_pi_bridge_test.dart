@@ -800,6 +800,35 @@ void main() {
           ((sugBody['messages'] as List).last as Map)['content'] as String;
       expect(userMsg, contains('雾港灯塔'));
       expect(userMsg, isNot(contains('接下来我想多一点解谜氛围')));
+
+      // 8. B11: editAndResendUserBlock rewinds Pi leaf before target user block and regenerates in original mode
+      final currentStory = controller.state.activeStory!;
+      final doBlock = currentStory.blocks[3]; // doAction after oocAi(blocks[2])
+      final prevAiLeaf = currentStory.blocks[2].activePiEntryId;
+      expect(doBlock.source, TextBlockSource.doAction);
+      expect(prevAiLeaf, isNotNull);
+
+      await controller.editAndResendUserBlock(doBlock.id, '我举起煤油灯照向潮湿台阶');
+      final afterDoResend = controller.state.activeStory!;
+      expect(fakeBridge.branchToCalls.last, prevAiLeaf);
+      expect(fakeBridge.turnCalls.last.isOocChat, isFalse);
+      expect(fakeBridge.turnCalls.last.inputMode, TextComposerMode.doAction);
+      expect(fakeBridge.turnCalls.last.userInputText, '我举起煤油灯照向潮湿台阶');
+      expect(afterDoResend.blocks.length, 5);
+      expect(afterDoResend.blocks[3].activeText, '我举起煤油灯照向潮湿台阶');
+      expect(afterDoResend.blocks[4].source, TextBlockSource.ai);
+
+      // Now edit earlier OOC user block (blocks[1]): truncates blocks[2..4], branches Pi to null (pre-first-user leaf), and resends as OOC
+      final oocUserBlock = afterDoResend.blocks[1];
+      await controller.editAndResendUserBlock(oocUserBlock.id, '幕后调整：先描写雨声');
+      final afterOocResend = controller.state.activeStory!;
+      expect(fakeBridge.branchToCalls.last, isNull);
+      expect(fakeBridge.turnCalls.last.isOocChat, isTrue);
+      expect(fakeBridge.turnCalls.last.userInputText, '幕后调整：先描写雨声');
+      expect(afterOocResend.blocks.length, 3); // opening + edited oocUser + fresh oocAi
+      expect(afterOocResend.blocks[1].source, TextBlockSource.oocUser);
+      expect(afterOocResend.blocks[1].activeText, '幕后调整：先描写雨声');
+      expect(afterOocResend.blocks[2].source, TextBlockSource.oocAi);
     });
   });
 }

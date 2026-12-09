@@ -2480,6 +2480,110 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
+  /// 编辑用户消息并从此节点回拨重发（双引擎通用）：
+  /// 1. 保留该用户块之前的所有段落与有效压缩检查点，截断其后的旧回复；
+  /// 2. 第三方 Pi 引擎先 `await branchTo` 回拨会话树至该用户块之前的最后健康节点；
+  /// 3. 用修订后文本覆盖该用户块并按其原输入模式（行动/对话/幕后/正文）立即发起新一轮生成。
+  Future<void> editAndResendUserBlock(String blockId, String newText) async {
+    final trimmed = newText.trim();
+    if (trimmed.isEmpty) return;
+    if (state.generating) stopGeneration();
+    _cancelSuggestionsRefresh();
+    _lastFailedRequest = null;
+    state = state.copyWith(clearGenerationError: true);
+
+    final story = state.activeStory;
+    if (story == null) return;
+    final idx = story.blocks.indexWhere((b) => b.id == blockId);
+    if (idx < 0) return;
+    final target = story.blocks[idx];
+    if (!target.source.isUserMessage) {
+      editBlock(blockId, trimmed);
+      return;
+    }
+
+    final prefix = story.blocks.sublist(0, idx);
+    final prefixIds = {for (final b in prefix) b.id};
+    final keptCompactions = story.compactions
+        .where((c) => prefixIds.contains(c.upToBlockId))
+        .toList();
+
+    // 第三方 Pi 引擎须在发新消息前同步把会话树回拨到该用户消息之前的叶子节点，避免残留旧消息
+    if (story.isThirdPartyEngine &&
+        _piBridge != null &&
+        (story.piSessionFile ?? '').isNotEmpty) {
+      String? targetEntryId;
+      if (prefix.isNotEmpty) {
+        final lastPrefix = prefix.last;
+        final trailingCmp = keptCompactions
+            .where((c) => c.upToBlockId == lastPrefix.id && c.piEntryId != null)
+            .lastOrNull;
+        if (trailingCmp != null) {
+          targetEntryId = trailingCmp.piEntryId;
+        } else {
+          for (var i = prefix.length - 1; i >= 0; i--) {
+            final b = prefix[i];
+            final candidate = b.activePiEntryId ?? b.piUserEntryId;
+            if (candidate != null && candidate.isNotEmpty) {
+              targetEntryId = candidate;
+              break;
+            }
+          }
+        }
+      }
+      try {
+        await _piBridge.branchTo(
+          story: story,
+          model: resolveModelOption(story),
+          entryId: targetEntryId,
+        );
+      } catch (err) {
+        AppLogger.w(
+          'TextStudio Pi branchTo before resend failed: $err',
+          'TextStudio',
+        );
+      }
+    }
+
+    final updatedUserBlock = target.copyWith(
+      branches: List.unmodifiable([
+        for (var i = 0; i < target.branches.length; i++)
+          i == target.branchIndex ? trimmed : target.branches[i],
+      ]),
+      clearPiUserEntryId: true,
+    );
+    final isThirdPartyOoc =
+        story.isThirdPartyEngine && target.source == TextBlockSource.oocUser;
+    final inputMode = switch (target.source) {
+      TextBlockSource.oocUser => TextComposerMode.ooc,
+      TextBlockSource.doAction => TextComposerMode.doAction,
+      TextBlockSource.sayAction => TextComposerMode.sayAction,
+      _ => TextComposerMode.story,
+    };
+    final aiBlock = TextStoryBlock(
+      id: 'blk_${_uuid.v4()}',
+      source: isThirdPartyOoc ? TextBlockSource.oocAi : TextBlockSource.ai,
+      branches: const [''],
+      createdAt: DateTime.now(),
+    );
+
+    _updateActiveStory(
+      (s) => s.copyWith(
+        blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
+        compactions: List.unmodifiable(keptCompactions),
+      ),
+    );
+
+    await _runStreamingIntoBlock(
+      targetBlockId: aiBlock.id,
+      branchIndex: 0,
+      userInputText: trimmed,
+      playerBlockId: updatedUserBlock.id,
+      isOocChat: isThirdPartyOoc,
+      inputMode: inputMode,
+    );
+  }
+
   void attachIllustration(String blockId, TextSceneIllustration illustration) {
     _updateActiveStory((s) {
       final next = [

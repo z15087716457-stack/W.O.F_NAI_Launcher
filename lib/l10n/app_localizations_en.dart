@@ -21650,11 +21650,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String textStudio_loreHitsBadge(int count) {
-    return '$count Lorebook hits';
-  }
-
-  @override
   String get textStudio_fontLabel => 'Prose Font';
 
   @override

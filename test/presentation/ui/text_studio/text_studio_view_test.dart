@@ -89,6 +89,9 @@ void main() {
     onUpdateFolder,
     ValueChanged<String>? onDeleteFolder,
     void Function(String storyId, String? folderId)? onMoveStoryToFolder,
+    void Function(String storyId, String groupId)? onToggleStoryLoreGroup,
+    void Function(String blockId, String text)? onEditBlock,
+    void Function(String blockId, String text)? onEditAndResendBlock,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -119,7 +122,8 @@ void main() {
     onUndoLast: () {},
     onRewindToBlock: (_) {},
     onCycleBranch: (_, _) {},
-    onEditBlock: (_, _) {},
+    onEditBlock: onEditBlock ?? (_, _) {},
+    onEditAndResendBlock: onEditAndResendBlock,
     onAttachImageToBlock: (_) {},
     onToggleIllusCollapsed: (_) {},
     onRemoveIllus: (_) {},
@@ -158,6 +162,7 @@ void main() {
     onUpdateFolder: onUpdateFolder,
     onDeleteFolder: onDeleteFolder,
     onMoveStoryToFolder: onMoveStoryToFolder,
+    onToggleStoryLoreGroup: onToggleStoryLoreGroup,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -3265,6 +3270,19 @@ void main() {
       var liveAnimationMode = false;
 
       const boundaryKey = Key('b10-workbench-boundary');
+      final sharedGroups = <TextLorebookGroup>[
+        TextLorebookGroup(
+          id: 'grp_mio_rules',
+          name: '苍羽澪 · 漂泊者规则',
+          createdAt: now,
+        ),
+        TextLorebookGroup(
+          id: 'grp_ptq_common',
+          name: 'PTQ 异常局通用档案',
+          createdAt: now,
+        ),
+      ];
+
       Future<void> pumpStudio() async {
         final stats = ThirdPartyContextStats.compute(
           story: activeStory,
@@ -3293,6 +3311,7 @@ void main() {
                     folders: folders,
                     activeStory: activeStory,
                     lorebooks: lore,
+                    lorebookGroups: sharedGroups,
                     availableModels: const [thirdPartyModel],
                     activeModel: thirdPartyModel,
                     contextAssembly: null,
@@ -3315,6 +3334,15 @@ void main() {
                     onMoveStoryToFolder: (sid, fid) {
                       movedStoryId = sid;
                       movedToFolderId = fid;
+                    },
+                    onToggleStoryLoreGroup: (sid, gid) {
+                      final next = List<String>.from(
+                        activeStory.attachedLoreGroupIds,
+                      );
+                      if (!next.remove(gid)) next.add(gid);
+                      activeStory = activeStory.copyWith(
+                        attachedLoreGroupIds: next,
+                      );
                     },
                     onUpdateLorebookCategories: ({
                       storyId,
@@ -3445,6 +3473,22 @@ void main() {
         find.descendant(of: loreFilterBar, matching: find.byType(Scrollable)),
       );
       expect(loreFilterScroll.position.maxScrollExtent, greaterThan(0));
+      // Shared groups collapsible tray (Form 1): 0-mounted single bar -> expand -> mount 1 -> collapse shows ONLY mounted with dot
+      expect(find.byKey(const Key('text-studio-shared-groups-tray')), findsOneWidget);
+      expect(find.text('未挂载 · 0/2'), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsNothing);
+      await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')));
+      await pumpStudio();
+      expect(find.text('1/2'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsNothing);
+
       await tester.tap(
         find.descendant(
           of: find.byKey(const Key('text-studio-inspector')),
@@ -3537,6 +3581,187 @@ void main() {
       expect(find.text('新增空白模块'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'B11: user edit dual-insurance Send/Save-only buttons and empty OOC streaming caret width + bar alignment',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 9, 17, 30);
+      const thirdPartyModel = TextModelOption(
+        modelId: 'glm-5.3',
+        displayName: 'glm-5.3',
+        badge: 'GLM',
+        subtitle: 'ThirdParty',
+        providerId: 'prov_zhipu',
+        isOfficialNai: false,
+        protocol: 'openaiChatCompletions',
+        contextLimit: 128000,
+      );
+
+      final boundaryKey = GlobalKey();
+      String? savedOnlyText;
+      String? resentText;
+      String? resentBlockId;
+
+      var blocks = <TextStoryBlock>[
+        TextStoryBlock(
+          id: 'b_open',
+          source: TextBlockSource.prompt,
+          branches: const ['潮声退去，防波堤在暮色里显得格外安静。'],
+          createdAt: now,
+        ),
+        TextStoryBlock(
+          id: 'b_ooc_u1',
+          source: TextBlockSource.oocUser,
+          branches: const ['ok，目前我还在开发这个RP框架，你觉得目前的框架怎么样？'],
+          createdAt: now,
+        ),
+        TextStoryBlock(
+          id: 'b_ooc_a1',
+          source: TextBlockSource.oocAi,
+          branches: const [''],
+          createdAt: now,
+        ),
+      ];
+      var generating = true;
+
+      Future<void> pumpB11() async {
+        final story = TextStory(
+          id: 'st_b11',
+          title: '汐见町的夏天',
+          mode: TextStoryMode.adventure,
+          engine: TextStoryEngine.thirdParty,
+          modelId: thirdPartyModel.modelId,
+          providerId: thirdPartyModel.providerId,
+          blocks: blocks,
+          createdAt: now,
+          updatedAt: now,
+        );
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundaryKey,
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: TextStudioView(
+                  data: TextStudioViewData(
+                    subPage: NavTextPage.stories,
+                    stories: [story],
+                    activeStory: story,
+                    lorebooks: const [],
+                    availableModels: const [thirdPartyModel],
+                    activeModel: thirdPartyModel,
+                    contextAssembly: null,
+                    thirdPartyContextStats: ThirdPartyContextStats.compute(
+                      story: story,
+                      availableLorebooks: const [],
+                      contextWindow: 128000,
+                    ),
+                    readingPrefs: const TextReadingPrefs(),
+                    composerMode: TextComposerMode.ooc,
+                    generating: generating,
+                    scenarios: const [],
+                  ),
+                  actions: noopActions(
+                    onEditBlock: (id, text) => savedOnlyText = '$id:$text',
+                    onEditAndResendBlock: (id, text) {
+                      resentBlockId = id;
+                      resentText = text;
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // 1. Empty streaming OOC AI block: caret stays crisp 2px (NOT stretched full-width) & bar bottom aligns with caret
+      await pumpB11();
+      final caretFinder = find.byKey(const Key('text-studio-streaming-caret'));
+      final barFinder = find.byKey(const Key('text-studio-block-bar-b_ooc_a1'));
+      expect(caretFinder, findsOneWidget);
+      expect(barFinder, findsOneWidget);
+      final caretRect = tester.getRect(caretFinder);
+      final barRect = tester.getRect(barFinder);
+      expect(caretRect.width, lessThanOrEqualTo(4.0));
+      expect((barRect.bottom - caretRect.bottom).abs(), lessThanOrEqualTo(2.0));
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b11-ooc-streaming-caret',
+        const Rect.fromLTWH(280, 220, 780, 260),
+      );
+
+      // 2. Finish streaming -> edit middle user OOC block -> dual-insurance shows 取消 Esc + 仅保存 + 发送 Ctrl↵
+      generating = false;
+      blocks = [
+        blocks[0],
+        blocks[1],
+        TextStoryBlock(
+          id: 'b_ooc_a1',
+          source: TextBlockSource.oocAi,
+          branches: const ['框架衔接很顺畅，子代理回执也很清晰。'],
+          createdAt: now,
+        ),
+      ];
+      await pumpB11();
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-edit-save-only-btn')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-edit-send-btn')), findsOneWidget);
+      expect(find.text('仅保存'), findsOneWidget);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b11-user-edit-dual',
+        const Rect.fromLTWH(280, 175, 780, 240),
+      );
+
+      // Tapping 仅保存 invokes onEditBlock without resending
+      await tester.enterText(
+        find.byKey(const Key('text-studio-edit-field-b_ooc_u1')),
+        '仅保存测试文本',
+      );
+      await tester.tap(find.byKey(const Key('text-studio-edit-save-only-btn')));
+      await tester.pumpAndSettle();
+      expect(savedOnlyText, 'b_ooc_u1:仅保存测试文本');
+      expect(resentText, isNull);
+
+      // Re-open edit and tap 发送 -> invokes onEditAndResendBlock
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('text-studio-edit-send-btn')));
+      await tester.pumpAndSettle();
+      expect(resentBlockId, 'b_ooc_u1');
+      expect(resentText, contains('目前我还在开发这个RP框架'));
+
+      // 3. When user block IS the last block -> hides 仅保存, shows only 取消 + 发送
+      blocks = [blocks[0], blocks[1]];
+      await pumpB11();
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-edit-save-only-btn')), findsNothing);
+      expect(find.byKey(const Key('text-studio-edit-send-btn')), findsOneWidget);
     },
   );
 }

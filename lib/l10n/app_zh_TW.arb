@@ -11819,7 +11819,6 @@
   "textStudio_turnsCount": "第 {count} 回合",
   "textStudio_turnsShort": "{count} 回合",
   "textStudio_blocksChars": "{blocks} 段 · {chars} 字",
-  "textStudio_loreHitsBadge": "世界書命中 {count} 項",
   "textStudio_fontLabel": "正文字型",
   "textStudio_fontSizeLabel": "字號大小",
   "textStudio_columnWidthLabel": "閱讀版心寬度",
@@ -11864,13 +11863,6 @@
         "type": "int"
       },
       "chars": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_loreHitsBadge": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }
