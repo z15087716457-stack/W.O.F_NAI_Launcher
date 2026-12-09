@@ -419,7 +419,7 @@ class SillyTavernInteropService {
     }
     if (skippedDomScripts > 0) {
       warnings.add(
-        '已自动跳过 $skippedDomScripts 条含 HTML/DOM 魔改的酒馆正则脚本（动态面板请使用原生组件工匠）',
+        '已自动跳过 $skippedDomScripts 条含 HTML/DOM 魔改的酒馆正则脚本（动态面板请使用原生组件维护）',
       );
     }
 
@@ -460,7 +460,7 @@ class SillyTavernInteropService {
         TextStoryEngine.thirdParty,
         TextStoryEngine.officialNai,
       ],
-      boardBlueprint: hasStatusBar ? '原卡含文本状态栏规则：开局后可委派组件工匠转译为原生动态面板' : '',
+      boardBlueprint: hasStatusBar ? '原卡含文本状态栏规则：开局后可委派组件维护转译为原生动态面板' : '',
       isCustom: true,
     );
 

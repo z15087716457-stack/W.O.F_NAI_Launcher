@@ -21269,13 +21269,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_agTextStoryEnginePrompt => '物語エンジン内蔵プロンプト（Pi GM）';
 
   @override
-  String get textStudio_sceneForgeModelLabel => 'シーン職人モデル';
+  String get textStudio_sceneForgeModelLabel => 'ウィジェット保守モデル';
 
   @override
-  String get textStudio_sceneForgeBtn => '職人';
+  String get textStudio_sceneForgeBtn => '部品保守';
 
   @override
-  String get textStudio_sceneForgeTooltip => '右側テキスト Agent サイドバーでこのシーンを個別調整';
+  String get textStudio_sceneForgeTooltip => '右側のウィジェット保守サイドバーでこのコンポーネントを個別調整';
 
   @override
   String get textStudio_sceneRollbackTooltip => '直前のシーンバージョンに戻す';
@@ -21300,7 +21300,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String textStudio_sceneForgeBannerTitle(String cardTitle) {
-    return 'シーン職人 · $cardTitle';
+    return 'ウィジェット保守 · $cardTitle';
   }
 
   @override
@@ -21339,16 +21339,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_dragReorderTooltip => 'ドラッグして並び替え';
 
   @override
-  String get textStudio_boardAgentTooltip => 'この物語専用のボード職人を開き、全カードやシーンを直接調整';
+  String get textStudio_boardAgentTooltip =>
+      'この物語専用のウィジェット保守セッションを開き、全カードやシーンを直接調整';
 
   @override
-  String get textStudio_boardAgentSentLabel => 'ボード職人への指示';
+  String get textStudio_boardAgentSentLabel => 'ウィジェット保守への指示';
 
   @override
-  String get textStudio_boardAgentReplyLabel => '職人の返信';
+  String get textStudio_boardAgentReplyLabel => 'ウィジェット保守の返信';
 
   @override
-  String get textStudio_boardAgentWorking => 'ボード職人が処理中…';
+  String get textStudio_boardAgentWorking => 'ウィジェット保守が処理中…';
 
   @override
   String get textStudio_toolInputLabel => '入力パラメータ';

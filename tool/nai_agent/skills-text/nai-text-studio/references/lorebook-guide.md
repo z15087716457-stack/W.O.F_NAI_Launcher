@@ -26,11 +26,13 @@
 - **道具**：外观材质、常规用途、隐藏特性或代价、触发异常反应的条件。
 - **规则/禁忌**：生效边界、违背后果、世人对它的认知误区。
 
-## 5. 进阶触发引擎最佳实践
-- **玩家主角请用 `persona_manage`**：主角自身档案（姓名、`{{user}}`、性格外貌）直接建为玩家人设并 `bind_story`，不要用 `你`/`少女` 等高频代词做世界书关键词，避免正文满屏绿线高亮。
-- **分类与触发模式**：
-  - 世界铁律、全局基调 → `category: "rule"` + `trigger_mode: "constant"`（不靠关键词也不画绿线）；
-  - 常规角色/地点/道具 → `category: "character" | "location" | "item"` + `trigger_mode: "keyword"`；
+## 5. 自由分类、三层图标与进阶触发最佳实践
+- **玩家主角请用 `persona_manage`（第三方引擎）**：主角自身档案（姓名、`{{user}}`、性格外貌）直接建为玩家人设并 `bind_story`，不要用 `你`/`少女` 等高频代词做世界书关键词，避免正文满屏绿线高亮。
+- **自由分类与三层图标体系**：
+  - `category` 是**自由字符串**（默认预建 `角色 / 地点 / 道具 / 势力 / 规则`，可删改，空串为未分类）；遇到特色题材应主动调用 `lorebook_manage(action='set_categories', categories=[...], category_icons={...})` 建立专属分类并统一配图标（如 `{"PTQ特殊异常": "anomaly", "海边地点": "torii", "记忆碎片": "hourglass"}`）；
+  - 图标按「**词条专属 `icon` > 分类 `category_icons` > 默认语义映射 > `book`**」三层解析；常用叙事图标键包括 `person`、`groups`、`torii`、`city`、`castle`、`landscape`、`wave`、`clock`、`hourglass`、`key`、`sword`、`bow`、`parchment`、`compass`、`map`、`chest`、`lantern`、`cat`、`feather`、`anomaly`、`skull`、`dossier`、`magnifying_glass`、`lock`、`mask`、`bell`、`mail`、`shield`、`book`、`planet`、`rocket`、`chip`、`terminal`、`ship`、`store`、`coffee`；
+  - 世界铁律、全局基调 → `category: "规则"`（或题材专属规则分类）+ `trigger_mode: "constant"`（不靠关键词也不画绿线）；
+  - 常规角色/地点/道具 → 按中文/题材自由分类名 + `trigger_mode: "keyword"`；
   - 仅在特定情景激活的秘密词条 → 配 `secondary_keys` + `selective_logic`（`andAny`/`andAll`/`notAny`/`notAll`）或 `delay_until_recursion: true`；
   - 阶段性事件/伏笔 → 配 `sticky`（触发后维持 N 轮）、`cooldown`（冷却 N 轮）或 `delay`（开局前 N 段不触发）；
   - 防止递归雪崩 → 给总纲词条加 `prevent_recursion: true` 或给子词条加 `exclude_recursion: true`。

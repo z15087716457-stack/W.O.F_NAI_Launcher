@@ -21345,14 +21345,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_agTextStoryEnginePrompt => '스토리 엔진 기본 프롬프트 (Pi GM)';
 
   @override
-  String get textStudio_sceneForgeModelLabel => '장면 공방 모델';
+  String get textStudio_sceneForgeModelLabel => '위젯 유지보수 모델';
 
   @override
-  String get textStudio_sceneForgeBtn => '공방';
+  String get textStudio_sceneForgeBtn => '위젯 유지보수';
 
   @override
   String get textStudio_sceneForgeTooltip =>
-      '오른쪽 텍스트 Agent 사이드바에서 이 장면을 1:1로 미세 조정';
+      '오른쪽 위젯 유지보수 사이드바에서 이 위젯을 1:1로 미세 조정';
 
   @override
   String get textStudio_sceneRollbackTooltip => '이전 장면 버전으로 되돌리기';
@@ -21377,7 +21377,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String textStudio_sceneForgeBannerTitle(String cardTitle) {
-    return '장면 공방 · $cardTitle';
+    return '위젯 유지보수 · $cardTitle';
   }
 
   @override
@@ -21418,16 +21418,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_boardAgentTooltip =>
-      '이 스토리 전용 보드 공방 에이전트를 열어 카드와 장면을 직접 조정';
+      '이 스토리 전용 위젯 유지보수 세션을 열어 카드와 장면을 직접 조정';
 
   @override
-  String get textStudio_boardAgentSentLabel => '보드 공방으로 보낸 지시';
+  String get textStudio_boardAgentSentLabel => '위젯 유지보수로 보낸 지시';
 
   @override
-  String get textStudio_boardAgentReplyLabel => '보드 공방 응답';
+  String get textStudio_boardAgentReplyLabel => '위젯 유지보수 응답';
 
   @override
-  String get textStudio_boardAgentWorking => '보드 공방이 작업 중…';
+  String get textStudio_boardAgentWorking => '위젯 유지보수가 작업 중…';
 
   @override
   String get textStudio_toolInputLabel => '입력 매개변수';

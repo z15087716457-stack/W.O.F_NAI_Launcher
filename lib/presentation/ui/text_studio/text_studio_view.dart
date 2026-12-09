@@ -18,6 +18,7 @@ import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
 import 'scene_forge_icon.dart';
 import 'text_studio_codex_page.dart';
+import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_v2_dialogs.dart';
@@ -651,183 +652,133 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
     if (assembly == null) return;
 
-    final total =
-        (assembly.memoryTokens +
-                assembly.lorebookTokens +
-                assembly.storyTokens +
-                assembly.authorsNoteTokens)
-            .clamp(1, assembly.contextBudget);
+    final p = TextStudioContextPalette.of(c);
+    final naiTotal =
+        assembly.memoryTokens +
+        assembly.lorebookTokens +
+        assembly.storyTokens +
+        assembly.authorsNoteTokens;
+    final naiSegments = <ContextBudgetSegment>[
+      ContextBudgetSegment(
+        id: 'memory',
+        label: l.textStudio_memoryTitle,
+        tokens: assembly.memoryTokens,
+        color: p.staticPrefix,
+      ),
+      ContextBudgetSegment(
+        id: 'lore',
+        label: l.textStudio_tabLorebook,
+        tokens: assembly.lorebookTokens,
+        color: p.lore,
+      ),
+      ContextBudgetSegment(
+        id: 'story',
+        label: '剧情正文',
+        tokens: assembly.storyTokens,
+        color: p.story,
+      ),
+      ContextBudgetSegment(
+        id: 'note',
+        label: 'Author\'s Note',
+        tokens: assembly.authorsNoteTokens,
+        color: p.personaNotes,
+      ),
+    ];
+
+    final loreCopy = assembly.triggeredLorebooks
+        .map((e) => '• ${e.name}: ${e.content.trim()}')
+        .join('\n');
+    final stopsCopy = assembly.stopSequences.isEmpty
+        ? '—'
+        : assembly.stopSequences.join(' , ');
+
+    final naiSectionsFront = <ContextInspectSectionData>[
+      if (assembly.systemPreview.trim().isNotEmpty)
+        ContextInspectSectionData(
+          id: 'nai_system',
+          segmentId: 'memory',
+          title: 'System / 模型前导',
+          tokens: estimateTextTokens(assembly.systemPreview),
+          accentColor: p.staticPrefix,
+          copyText: assembly.systemPreview.trim(),
+          bodyText: assembly.systemPreview.trim(),
+          initiallyExpanded: true,
+        ),
+      if (assembly.memoryPreview.trim().isNotEmpty)
+        ContextInspectSectionData(
+          id: 'nai_memory',
+          segmentId: 'memory',
+          title: l.textStudio_memoryTitle,
+          tokens: assembly.memoryTokens,
+          accentColor: p.staticPrefix,
+          copyText: assembly.memoryPreview.trim(),
+          bodyText: assembly.memoryPreview.trim(),
+          initiallyExpanded: assembly.systemPreview.trim().isEmpty,
+        ),
+    ];
+    final naiSectionsDynamic = <ContextInspectSectionData>[
+      if (assembly.triggeredLorebooks.isNotEmpty)
+        ContextInspectSectionData(
+          id: 'nai_lore',
+          segmentId: 'lore',
+          title: l.textStudio_loreTriggered,
+          subtitle: '${assembly.triggeredLorebooks.length} 条命中',
+          tokens: assembly.lorebookTokens,
+          accentColor: p.lore,
+          copyText: loreCopy,
+          bodyText: loreCopy,
+          initiallyExpanded: true,
+        ),
+      ContextInspectSectionData(
+        id: 'nai_stops',
+        segmentId: 'note',
+        title: l.textStudio_stopSequences,
+        subtitle: '${assembly.stopSequences.length} 项',
+        tokens: 0,
+        accentColor: p.personaNotes,
+        copyText: stopsCopy,
+        bodyText: stopsCopy,
+      ),
+    ];
+    final naiCopyAll = [
+      if (assembly.systemPreview.trim().isNotEmpty)
+        '[System]\n${assembly.systemPreview.trim()}',
+      if (assembly.memoryPreview.trim().isNotEmpty)
+        '[Memory]\n${assembly.memoryPreview.trim()}',
+      if (loreCopy.isNotEmpty) '[Lorebook]\n$loreCopy',
+      if (assembly.stopSequences.isNotEmpty) '[Stop Sequences]\n$stopsCopy',
+    ].join('\n\n');
 
     await _runWithModalGuard(
       () => showDialog<void>(
         context: context,
-        builder: (ctx) => Dialog(
-          backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.border)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            l.textStudio_contextInspectorTitle,
-                            style: UiText.sans(
-                              14,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                          Text(
-                            l.textStudio_endpointSummary,
-                            style: UiText.mono(11, color: c.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _ToolbarIconBtn(
-                      icon: Icons.close,
-                      tooltip: l.common_close,
-                      onTap: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
+        builder: (ctx) => TextStudioContextDialog(
+          dialogKey: const Key('text-studio-official-context-dialog'),
+          engineBadge: l.textStudio_engineOfficial,
+          endpointSummary:
+              '${activeModel.displayName} · ${l.textStudio_endpointSummary} · ctx ${formatTextStudioTokens(assembly.contextBudget)}',
+          totalTokens: naiTotal,
+          windowTokens: assembly.contextBudget,
+          segments: naiSegments,
+          groups: [
+            if (naiSectionsFront.isNotEmpty)
+              ContextInspectGroupData(
+                title: '前导与 Memory',
+                badgeLabel: '固定置顶区',
+                badgeColor: p.staticPrefix,
+                totalTokens: assembly.memoryTokens,
+                sections: naiSectionsFront,
               ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      // 4 段式上下文占比条（NovelAI 官方滑窗）
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: Container(
-                          height: 10,
-                          color: c.control,
-                          child: Row(
-                            children: [
-                              if (assembly.memoryTokens > 0)
-                                Flexible(
-                                  flex: (assembly.memoryTokens * 100 ~/ total)
-                                      .clamp(4, 40),
-                                  child: ColoredBox(color: c.warn),
-                                ),
-                              if (assembly.lorebookTokens > 0)
-                                Flexible(
-                                  flex: (assembly.lorebookTokens * 100 ~/ total)
-                                      .clamp(4, 40),
-                                  child: ColoredBox(color: c.ok),
-                                ),
-                              if (assembly.storyTokens > 0)
-                                Flexible(
-                                  flex: (assembly.storyTokens * 100 ~/ total)
-                                      .clamp(8, 70),
-                                  child: ColoredBox(color: c.accent),
-                                ),
-                              if (assembly.authorsNoteTokens > 0)
-                                Flexible(
-                                  flex:
-                                      (assembly.authorsNoteTokens * 100 ~/ total)
-                                          .clamp(3, 25),
-                                  child: ColoredBox(color: c.evo),
-                                ),
-                              Flexible(
-                                flex: ((assembly.contextBudget - total) *
-                                        100 ~/
-                                        assembly.contextBudget)
-                                    .clamp(5, 60),
-                                child: const SizedBox.expand(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_tabMemory} · ${assembly.memoryTokens}',
-                              color: c.warn,
-                            ),
-                          ),
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_tabLorebook} · ${assembly.lorebookTokens}',
-                              color: c.ok,
-                            ),
-                          ),
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_badgeStory} · ${assembly.storyTokens}',
-                              color: c.accent,
-                            ),
-                          ),
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  'Note · ${assembly.authorsNoteTokens}',
-                              color: c.evo,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (assembly.systemPreview.isNotEmpty)
-                        _PreviewSection(
-                          title: l.textStudio_systemPrompt,
-                          titleColor: c.ink,
-                          body: assembly.systemPreview,
-                        ),
-                      if (assembly.memoryPreview.isNotEmpty)
-                        _PreviewSection(
-                          title: l.textStudio_memoryTitle,
-                          titleColor: c.warn,
-                          body: assembly.memoryPreview,
-                        ),
-                      if (assembly.triggeredLorebooks.isNotEmpty)
-                        _PreviewSection(
-                          title:
-                              '${l.textStudio_loreTriggered} (${assembly.triggeredLorebooks.length})',
-                          titleColor: c.ok,
-                          body: assembly.triggeredLorebooks
-                              .map((e) => '• ${e.name}: ${e.content}')
-                              .join('\n'),
-                        ),
-                      _PreviewSection(
-                        title: l.textStudio_stopSequences,
-                        titleColor: c.accent,
-                        body: assembly.stopSequences.isEmpty
-                            ? '—'
-                            : assembly.stopSequences.join(' , '),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ContextInspectGroupData(
+              title: '世界书与生成控制',
+              badgeLabel: '官方滑窗预算',
+              badgeColor: p.lore,
+              totalTokens: assembly.lorebookTokens + assembly.authorsNoteTokens,
+              sections: naiSectionsDynamic,
+            ),
+          ],
+          fullCopyPayload: naiCopyAll,
         ),
-      ),
       ),
     );
   }
@@ -841,6 +792,7 @@ class _TextStudioViewState extends State<TextStudioView> {
     required TextModelOption activeModel,
     required ThirdPartyContextStats? stats,
   }) async {
+    final p = TextStudioContextPalette.of(c);
     final windowTokens =
         (widget.data.piContextWindow != null &&
                 widget.data.piContextWindow! > 0)
@@ -861,33 +813,19 @@ class _TextStudioViewState extends State<TextStudioView> {
 
     final staticPreview = effectiveStats.staticPreview;
     final staticTok = effectiveStats.staticTokens;
+    final loreTok = effectiveStats.loreTokens;
+    final boardTok = effectiveStats.boardTokens;
+    final personaNotesTok =
+        effectiveStats.personaTokens + effectiveStats.notesTokens;
+    final storyTextTok = effectiveStats.storyTokens;
     final pinnedSnippets = effectiveStats.pinnedBoardSnippets;
     final triggeredLore = effectiveStats.triggeredLorebooks;
-    final dynamicTok = effectiveStats.dynamicTokens;
-    final storyTextTok = effectiveStats.storyTokens;
     final totalTok =
         widget.data.piContextTokens ?? effectiveStats.estimatedTotalTokens;
-    final usagePct = windowTokens > 0
-        ? ((totalTok / windowTokens) * 100).clamp(0.0, 100.0)
-        : 0.0;
-    final barUsed = (staticTok + dynamicTok + storyTextTok).clamp(1, windowTokens);
-    final fillPct = (totalTok / windowTokens).clamp(0.04, 1.0);
-    final staticFlex =
-        ((staticTok / barUsed) * fillPct * 100).round().clamp(
-          staticTok > 0 ? 3 : 0,
-          45,
-        );
-    final dynamicFlex =
-        ((dynamicTok / barUsed) * fillPct * 100).round().clamp(
-          dynamicTok > 0 ? 3 : 0,
-          35,
-        );
-    final storyFlex =
-        ((storyTextTok / barUsed) * fillPct * 100).round().clamp(
-          storyTextTok > 0 ? 4 : 0,
-          60,
-        );
-    final freeFlex = (100 - staticFlex - dynamicFlex - storyFlex).clamp(5, 95);
+    final extraOverhead = math.max(
+      0,
+      totalTok - effectiveStats.estimatedTotalTokens,
+    );
 
     final customStops = story.params.sendThirdPartySampling &&
             story.params.sendStopSequences
@@ -903,262 +841,182 @@ class _TextStudioViewState extends State<TextStudioView> {
       if (maxOut != null && maxOut > 0) 'out ${formatTextStudioTokens(maxOut)}',
     ].join(' · ');
 
+    final enabledModules =
+        story.params.promptModules.where((m) => m.enabled).length;
+    final totalModules = story.params.promptModules.length;
+    final staticSubParts = <String>[
+      if (story.params.systemPromptPrefix.trim().isNotEmpty) '含前置',
+      if (totalModules > 0) '$enabledModules/$totalModules 预设模块',
+    ];
+
+    final personaAndNotesParts = <String>[
+      if (effectiveStats.personaPreview.trim().isNotEmpty)
+        '[玩家人设]\n${effectiveStats.personaPreview.trim()}',
+      if (story.memory.trim().isNotEmpty)
+        '[${l.textStudio_boardNotesBackground}]\n${story.memory.trim()}',
+      if (story.authorsNote.trim().isNotEmpty)
+        '[${l.textStudio_boardNotesDirector}]\n${story.authorsNote.trim()}',
+    ];
+    final personaNotesBody = personaAndNotesParts.join('\n\n');
+    final personaNotesSubParts = <String>[
+      if (widget.data.activePersona != null &&
+          effectiveStats.personaPreview.trim().isNotEmpty)
+        widget.data.activePersona!.name,
+      if (story.memory.trim().isNotEmpty) '含背景设定',
+      if (story.authorsNote.trim().isNotEmpty) '含导演提示',
+    ];
+
+    final loreEval = effectiveStats.loreEvaluation;
+    final loreCopy = [
+      for (final item in loreEval.active)
+        '• ${item.entry.name} [${lorebookHitReasonLabel(item)}]: ${item.entry.content.trim()}',
+      if (loreEval.skipped.isNotEmpty)
+        '— 未注入：${loreEval.skipped.map((s) => '${s.entry.name}(${lorebookSkipReasonLabel(s)})').join('、')}',
+    ].join('\n');
+    final boardCopy = pinnedSnippets.join('\n\n');
+    final stopsCopy = customStops.join(' , ');
+
+    final segments = <ContextBudgetSegment>[
+      ContextBudgetSegment(
+        id: 'static',
+        label: '静态前缀',
+        tokens: staticTok,
+        color: p.staticPrefix,
+      ),
+      ContextBudgetSegment(
+        id: 'lore',
+        label: '世界书',
+        tokens: loreTok,
+        color: p.lore,
+      ),
+      ContextBudgetSegment(
+        id: 'board',
+        label: '动态面板',
+        tokens: boardTok,
+        color: p.board,
+      ),
+      ContextBudgetSegment(
+        id: 'persona',
+        label: '人设设定',
+        tokens: personaNotesTok,
+        color: p.personaNotes,
+      ),
+      ContextBudgetSegment(
+        id: 'story',
+        label: '剧情正文',
+        tokens: storyTextTok,
+        color: p.story,
+      ),
+    ];
+
+    final dynamicSections = <ContextInspectSectionData>[
+      if (triggeredLore.isNotEmpty)
+        ContextInspectSectionData(
+          id: 'tp_lore',
+          segmentId: 'lore',
+          title: '命中世界书',
+          subtitle: loreEval.skipped.isNotEmpty
+              ? '${loreEval.active.length} / ${loreEval.active.length + loreEval.skipped.length} 条命中'
+              : '${triggeredLore.length} 条命中',
+          tokens: loreTok,
+          accentColor: p.lore,
+          copyText: loreCopy,
+          loreEvaluation: loreEval,
+          initiallyExpanded: true,
+        ),
+      if (pinnedSnippets.isNotEmpty)
+        ContextInspectSectionData(
+          id: 'tp_board',
+          segmentId: 'board',
+          title: '动态面板挂载',
+          subtitle: '${pinnedSnippets.length} 张置顶卡',
+          tokens: boardTok,
+          accentColor: p.board,
+          copyText: boardCopy,
+          bodyText: boardCopy,
+        ),
+      if (personaNotesBody.isNotEmpty)
+        ContextInspectSectionData(
+          id: 'tp_persona_notes',
+          segmentId: 'persona',
+          title: '玩家人设与背景 / 导演提示',
+          subtitle: personaNotesSubParts.join(' · '),
+          tokens: personaNotesTok,
+          accentColor: p.personaNotes,
+          copyText: personaNotesBody,
+          bodyText: personaNotesBody,
+        ),
+      if (customStops.isNotEmpty)
+        ContextInspectSectionData(
+          id: 'tp_stops',
+          segmentId: 'static',
+          title: l.textStudio_stopSequences,
+          subtitle: '${customStops.length} 项',
+          tokens: 0,
+          accentColor: p.story,
+          copyText: stopsCopy,
+          bodyText: stopsCopy,
+        ),
+    ];
+
+    final fullCopyPayload = [
+      if (staticPreview.trim().isNotEmpty) staticPreview.trim(),
+      if (loreCopy.isNotEmpty) '[命中世界书]\n$loreCopy',
+      if (boardCopy.isNotEmpty) '[动态面板]\n$boardCopy',
+      if (personaNotesBody.isNotEmpty) personaNotesBody,
+      if (stopsCopy.isNotEmpty) '[停止序列]\n$stopsCopy',
+    ].join('\n\n');
+
     await _runWithModalGuard(
       () => showDialog<void>(
         context: context,
-        builder: (ctx) => Dialog(
-          key: const Key('text-studio-third-party-context-dialog'),
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.border)),
+        builder: (ctx) => TextStudioContextDialog(
+          dialogKey: const Key('text-studio-third-party-context-dialog'),
+          engineBadge: l.textStudio_engineThirdParty,
+          endpointSummary: endpointSummary,
+          totalTokens: totalTok,
+          windowTokens: windowTokens,
+          segments: segments,
+          extraOverheadTokens: extraOverhead,
+          compactionThreshold: story.params.autoCompact
+              ? story.params.autoCompactThreshold
+              : null,
+          keepThinkingEnabled: story.params.keepThinkingHistory,
+          autoCompactEnabled: story.params.autoCompact,
+          compacting: widget.data.compacting,
+          canCompact: !widget.data.generating && story.blocks.length >= 2,
+          onCompactNow: widget.actions.onCompactNow,
+          groups: [
+            ContextInspectGroupData(
+              title: '静态前缀层',
+              badgeLabel: '护 KV 缓存 · 跨回合不变',
+              badgeColor: p.staticPrefix,
+              totalTokens: staticTok,
+              sections: [
+                ContextInspectSectionData(
+                  id: 'tp_static',
+                  segmentId: 'static',
+                  title: 'System 与静态预设',
+                  subtitle: staticSubParts.join(' · '),
+                  tokens: staticTok,
+                  accentColor: p.staticPrefix,
+                  copyText: staticPreview.trim(),
+                  bodyText: staticPreview.trim(),
+                  initiallyExpanded: true,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            l.textStudio_contextInspectorTitle,
-                            style: UiText.sans(
-                              14,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                          Text(
-                            endpointSummary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.mono(11, color: c.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _ToolbarIconBtn(
-                      icon: Icons.close,
-                      tooltip: l.common_close,
-                      onTap: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
+              ],
+            ),
+            if (dynamicSections.isNotEmpty)
+              ContextInspectGroupData(
+                title: '每轮动态挂载',
+                badgeLabel: '<turn_context> · 随剧情实时变化',
+                badgeColor: p.board,
+                totalTokens: effectiveStats.dynamicTokens,
+                sections: dynamicSections,
               ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            l.textStudio_engineThirdParty,
-                            style: UiText.sans(
-                              11.5,
-                              weight: FontWeight.w600,
-                              color: c.muted,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${formatTextStudioTokens(totalTok)} / ${formatTextStudioTokens(windowTokens)} (${usagePct.toStringAsFixed(usagePct < 1 ? 2 : 1)}%)',
-                            style: UiText.mono(
-                              11,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                        ],
-                      ),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: Container(
-                          height: 10,
-                          color: c.control,
-                          child: Row(
-                            children: [
-                              if (staticFlex > 0)
-                                Flexible(
-                                  flex: staticFlex,
-                                  child: ColoredBox(color: c.warn),
-                                ),
-                              if (dynamicFlex > 0)
-                                Flexible(
-                                  flex: dynamicFlex,
-                                  child: ColoredBox(color: c.ok),
-                                ),
-                              if (storyFlex > 0)
-                                Flexible(
-                                  flex: storyFlex,
-                                  child: ColoredBox(color: c.accent),
-                                ),
-                              Flexible(
-                                flex: freeFlex,
-                                child: const SizedBox.expand(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_tabMemory} · ${formatTextStudioTokens(staticTok)}',
-                              color: c.warn,
-                            ),
-                          ),
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_tabBoard} · ${formatTextStudioTokens(dynamicTok)}',
-                              color: c.ok,
-                            ),
-                          ),
-                          Expanded(
-                            child: _BudgetChip(
-                              label:
-                                  '${l.textStudio_badgeStory} · ${formatTextStudioTokens(storyTextTok)}',
-                              color: c.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                      _PreviewSection(
-                        title: story.params.promptModules.isNotEmpty
-                            ? '${l.textStudio_systemPrompt}（静态模块 ${story.params.promptModules.where((m) => m.enabled).length}/${story.params.promptModules.length} · 护前缀缓存）'
-                            : l.textStudio_systemPrompt,
-                        titleColor: c.warn,
-                        body: staticPreview.isEmpty ? '—' : staticPreview,
-                      ),
-                      if (effectiveStats.personaPreview.isNotEmpty)
-                        _PreviewSection(
-                          title:
-                              '玩家人设 (${effectiveStats.personaTokens} tok · 动态区)',
-                          titleColor: c.accent,
-                          body: effectiveStats.personaPreview,
-                        ),
-                      if (pinnedSnippets.isNotEmpty)
-                        _PreviewSection(
-                          title:
-                              '${l.textStudio_tabBoard} (${pinnedSnippets.length})',
-                          titleColor: c.ok,
-                          body: pinnedSnippets.join('\n\n'),
-                        ),
-                      if (triggeredLore.isNotEmpty)
-                        _PreviewSection(
-                          title:
-                              '${l.textStudio_loreTriggered} (${triggeredLore.length})',
-                          titleColor: c.ok,
-                          body: [
-                            for (final item
-                                in effectiveStats.loreEvaluation.active)
-                              '• ${item.entry.name} [${lorebookHitReasonLabel(item)}]: ${item.entry.content.trim()}',
-                            if (effectiveStats
-                                .loreEvaluation
-                                .skipped
-                                .isNotEmpty)
-                              '— 跳过：${effectiveStats.loreEvaluation.skipped.map((s) => '${s.entry.name}(${lorebookSkipReasonLabel(s)})').join('、')}',
-                          ].join('\n'),
-                        ),
-                      if (story.memory.trim().isNotEmpty)
-                        _PreviewSection(
-                          title: l.textStudio_boardNotesBackground,
-                          titleColor: c.warn,
-                          body: story.memory.trim(),
-                        ),
-                      if (story.authorsNote.trim().isNotEmpty)
-                        _PreviewSection(
-                          title: l.textStudio_boardNotesDirector,
-                          titleColor: c.evo,
-                          body: story.authorsNote.trim(),
-                        ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _BudgetChip(
-                            label:
-                                '${l.textStudio_keepThinkingToggle}: ${story.params.keepThinkingHistory ? l.common_enabled : l.common_disabled}',
-                            color: story.params.keepThinkingHistory
-                                ? c.accent
-                                : c.faint,
-                          ),
-                          _BudgetChip(
-                            label:
-                                '${l.textStudio_autoCompactToggle}: ${story.params.autoCompact ? "${(story.params.autoCompactThreshold * 100).round()}%" : l.common_disabled}',
-                            color: story.params.autoCompact ? c.ok : c.faint,
-                          ),
-                        ],
-                      ),
-                      if (customStops.isNotEmpty)
-                        _PreviewSection(
-                          title: l.textStudio_stopSequences,
-                          titleColor: c.accent,
-                          body: customStops.join(' , '),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (widget.actions.onCompactNow != null)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: c.border)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.textStudio_compactionTitle,
-                          style: UiText.sans(11.5, color: c.muted),
-                        ),
-                      ),
-                      UiChipButton(
-                        key: const Key('text-studio-context-compact-btn'),
-                        primary: true,
-                        onPressed:
-                            widget.data.generating ||
-                                widget.data.compacting ||
-                                story.blocks.length < 2
-                            ? null
-                            : () {
-                                Navigator.pop(ctx);
-                                widget.actions.onCompactNow?.call();
-                              },
-                        children: [
-                          const Icon(Icons.compress_rounded, size: 13.5),
-                          Text(
-                            widget.data.compacting
-                                ? l.textStudio_compacting
-                                : l.textStudio_compactNow,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+          ],
+          fullCopyPayload: fullCopyPayload,
         ),
-      ),
       ),
     );
   }
@@ -3381,7 +3239,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       ),
                                       Expanded(
                                         child: Text(
-                                          '检测到原酒馆卡含状态栏或数值设定：在 W.O.F 中无需前端 HTML 正则，开局后可直接在右侧「动态面板」唤起组件工匠生成原生互动卡片。',
+                                          '检测到原酒馆卡含状态栏或数值设定：在 W.O.F 中无需前端 HTML 正则，开局后可直接在右侧「动态面板」唤起组件维护生成原生互动卡片。',
                                           style: UiText.sans(
                                             11.5,
                                             color: c.ink,
@@ -6180,80 +6038,6 @@ class _ModeChoiceCard extends StatelessWidget {
   }
 }
 
-class _BudgetChip extends StatelessWidget {
-  const _BudgetChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: c.control,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 5,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: UiText.mono(11, color: c.ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PreviewSection extends StatelessWidget {
-  const _PreviewSection({
-    required this.title,
-    required this.titleColor,
-    required this.body,
-  });
-
-  final String title;
-  final Color titleColor;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: c.page,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 5,
-        children: [
-          Text(
-            title,
-            style: UiText.sans(11.5, weight: FontWeight.w600, color: titleColor),
-          ),
-          Text(body, style: UiText.sans(11.5, color: c.muted, height: 1.5)),
-        ],
-      ),
-    );
-  }
-}
-
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
     required this.label,
@@ -6582,7 +6366,10 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                         child: Row(
                           spacing: 6,
                           children: [
-                            SceneForgeIcon(size: 15, color: c.accent),
+                            SceneForgeIcon(
+                              size: 15,
+                              color: maintenanceAccentColor(c),
+                            ),
                             Expanded(
                               child: sceneCards.length <= 1
                                   ? Text(
@@ -6647,43 +6434,12 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                             if (onOpenForge != null)
                               Tooltip(
                                 message: l.textStudio_sceneForgeTooltip,
-                                child: InkWell(
+                                child: MaintenanceHazardButton(
                                   key: const Key(
                                     'text-studio-scene-popout-forge',
                                   ),
-                                  onTap: onOpenForge,
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Container(
-                                    height: 24,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.accent.withValues(alpha: .12),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: c.accent.withValues(alpha: .4),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: 5,
-                                      children: [
-                                        SceneForgeIcon(
-                                          size: 13,
-                                          color: c.accent,
-                                        ),
-                                        Text(
-                                          l.textStudio_sceneForgeBtn,
-                                          style: UiText.sans(
-                                            11,
-                                            weight: FontWeight.w600,
-                                            color: c.accent,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  label: l.textStudio_sceneForgeBtn,
+                                  onTap: onOpenForge!,
                                 ),
                               ),
                             if (onRollback != null)

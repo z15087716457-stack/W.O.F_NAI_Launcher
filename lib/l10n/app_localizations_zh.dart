@@ -21025,13 +21025,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_agTextStoryEnginePrompt => '故事主引擎内置提示词（Pi GM）';
 
   @override
-  String get textStudio_sceneForgeModelLabel => '组件工匠模型';
+  String get textStudio_sceneForgeModelLabel => '组件维护模型';
 
   @override
-  String get textStudio_sceneForgeBtn => '工匠';
+  String get textStudio_sceneForgeBtn => '组件维护';
 
   @override
-  String get textStudio_sceneForgeTooltip => '打开右侧文本 Agent 侧栏一对一调教此组件';
+  String get textStudio_sceneForgeTooltip => '打开右侧组件维护侧栏一对一调整此组件';
 
   @override
   String get textStudio_sceneRollbackTooltip => '回退到上一版组件源码';
@@ -21056,7 +21056,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String textStudio_sceneForgeBannerTitle(String cardTitle) {
-    return '组件工匠 · $cardTitle';
+    return '组件维护 · $cardTitle';
   }
 
   @override
@@ -21095,16 +21095,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_dragReorderTooltip => '拖拽调整卡片顺序';
 
   @override
-  String get textStudio_boardAgentTooltip => '打开本故事专属面板工匠，直接对话定制或重排全部组件';
+  String get textStudio_boardAgentTooltip => '打开本故事专属组件维护会话，直接对话定制或重排全部组件';
 
   @override
-  String get textStudio_boardAgentSentLabel => '发送给组件工匠';
+  String get textStudio_boardAgentSentLabel => '发送给组件维护';
 
   @override
-  String get textStudio_boardAgentReplyLabel => '工匠回复';
+  String get textStudio_boardAgentReplyLabel => '组件维护回复';
 
   @override
-  String get textStudio_boardAgentWorking => '组件工匠正在处理中…';
+  String get textStudio_boardAgentWorking => '组件维护正在处理中…';
 
   @override
   String get textStudio_toolInputLabel => '调用参数';
@@ -42235,13 +42235,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_agTextStoryEnginePrompt => '故事主引擎內建提示詞（Pi GM）';
 
   @override
-  String get textStudio_sceneForgeModelLabel => '元件工匠模型';
+  String get textStudio_sceneForgeModelLabel => '元件維護模型';
 
   @override
-  String get textStudio_sceneForgeBtn => '工匠';
+  String get textStudio_sceneForgeBtn => '元件維護';
 
   @override
-  String get textStudio_sceneForgeTooltip => '開啟右側文本 Agent 側欄一對一調教此元件';
+  String get textStudio_sceneForgeTooltip => '開啟右側元件維護側欄一對一調整此元件';
 
   @override
   String get textStudio_sceneRollbackTooltip => '回退到上一版元件原始碼';
@@ -42266,7 +42266,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String textStudio_sceneForgeBannerTitle(String cardTitle) {
-    return '元件工匠 · $cardTitle';
+    return '元件維護 · $cardTitle';
   }
 
   @override
@@ -42305,16 +42305,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_dragReorderTooltip => '拖曳調整卡片順序';
 
   @override
-  String get textStudio_boardAgentTooltip => '開啟本故事專屬面板工匠，直接對話定製或重排全部元件';
+  String get textStudio_boardAgentTooltip => '開啟本故事專屬元件維護會話，直接對話定製或重排全部元件';
 
   @override
-  String get textStudio_boardAgentSentLabel => '傳送給元件工匠';
+  String get textStudio_boardAgentSentLabel => '傳送給元件維護';
 
   @override
-  String get textStudio_boardAgentReplyLabel => '工匠回覆';
+  String get textStudio_boardAgentReplyLabel => '元件維護回覆';
 
   @override
-  String get textStudio_boardAgentWorking => '元件工匠正在處理中…';
+  String get textStudio_boardAgentWorking => '元件維護正在處理中…';
 
   @override
   String get textStudio_toolInputLabel => '呼叫參數';

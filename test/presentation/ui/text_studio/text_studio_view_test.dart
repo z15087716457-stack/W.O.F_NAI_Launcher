@@ -60,6 +60,7 @@ void main() {
     void Function(String text, TextComposerMode mode)? onSendSceneAction,
     ValueChanged<TextStoryBoardCard>? onOpenSceneForge,
     void Function({TextStoryBoardCard? focusCard})? onOpenBoardAgent,
+    VoidCallback? onCompactNow,
     ValueChanged<List<String>>? onReorderBoardCards,
     ValueChanged<String>? onRollbackBoardScene,
     VoidCallback? onToggleAgent,
@@ -143,6 +144,7 @@ void main() {
     onSendSceneAction: onSendSceneAction,
     onOpenSceneForge: onOpenSceneForge,
     onOpenBoardAgent: onOpenBoardAgent,
+    onCompactNow: onCompactNow,
     onReorderBoardCards: onReorderBoardCards,
     onRollbackBoardScene: onRollbackBoardScene,
     onToggleAgent: onToggleAgent,
@@ -3270,21 +3272,21 @@ void main() {
           contextWindow: 128000,
         );
         await tester.pumpWidget(
-          MaterialApp(
-            locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                disableAnimations: !liveAnimationMode,
+          RepaintBoundary(
+            key: boundaryKey,
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  disableAnimations: !liveAnimationMode,
+                ),
+                child: child!,
               ),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: RepaintBoundary(
-                key: boundaryKey,
-                child: TextStudioView(
+              home: Scaffold(
+                body: TextStudioView(
                   data: TextStudioViewData(
                     subPage: NavTextPage.stories,
                     stories: [activeStory, secondMioStory, rootStory],
@@ -3304,6 +3306,8 @@ void main() {
                     onSetComposer: (m) => composerMode = m,
                     onUpdateParams: (p) => activeStory = activeStory.copyWith(params: p),
                     onRefreshSuggestionsForMode: (m) => refreshedMode = m,
+                    onOpenBoardAgent: ({focusCard}) {},
+                    onCompactNow: () {},
                     onCreateFolder: ({required name, iconName}) =>
                         createdFolder = (name: name, iconName: iconName),
                     onUpdateFolder: (id, {name, iconName, clearIconName = false, collapsed}) {},
@@ -3354,6 +3358,17 @@ void main() {
         const Rect.fromLTWH(0, 0, 275, 560),
       );
 
+      // Verify unified Scheme B「组件维护」hazard-stripe capsule renders cleanly in Dynamic Board header
+      expect(find.byType(MaintenanceHazardButton), findsOneWidget);
+      expect(find.text('组件维护'), findsOneWidget);
+      expect(find.text('工匠'), findsNothing);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-board-maintenance',
+        const Rect.fromLTWH(1090, 0, 350, 340),
+      );
+
       // Drag root story into collapsed PTQ folder
       await tester.drag(
         find.byKey(const Key('text-studio-story-draggable-st_root_1')),
@@ -3366,6 +3381,16 @@ void main() {
 
       // B10-5: Do mode shows 7x7 pixel chevron icon & strictly do suggestions (no say pills, no '行动' text label)
       expect(find.byKey(const Key('text-studio-mode-pixel-icon-doAction')), findsOneWidget);
+      final composerCardRect = tester.getRect(
+        find.byKey(const Key('text-studio-composer-card')),
+      );
+      final modeIconRect = tester.getRect(
+        find.byKey(const Key('text-studio-mode-pixel-icon-doAction')),
+      );
+      expect(
+        modeIconRect.left - composerCardRect.left,
+        inInclusiveRange(6.0, 9.0),
+      );
       expect(find.text('蹲下摸摸三花猫'), findsOneWidget);
       expect(find.text('轻声招呼阿婆'), findsNothing);
       await captureUiuxRegion(
@@ -3477,6 +3502,28 @@ void main() {
         activeStory.params.promptModules.firstWhere((m) => m.id == 'm_pacing').enabled,
         isFalse,
       );
+
+      // Open redesigned Scheme B context capsule & dual-track Context Budget Dialog
+      expect(find.byKey(const Key('text-studio-context-capsule')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-context-capsule')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('text-studio-third-party-context-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('窗口总水位'), findsOneWidget);
+      expect(find.text('静态前缀层'), findsOneWidget);
+      expect(find.text('命中世界书'), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-context-copy-all')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-context-compact-btn')), findsOneWidget);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b10-context-dialog',
+        const Rect.fromLTWH(395, 95, 650, 710),
+      );
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pumpAndSettle();
 
       // Honest empty state when promptModules is empty (never secretly pre-fills 4/5)
       activeStory = activeStory.copyWith(

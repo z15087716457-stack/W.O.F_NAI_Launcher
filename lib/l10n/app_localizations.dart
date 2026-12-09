@@ -38217,19 +38217,19 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_sceneForgeModelLabel.
   ///
   /// In en, this message translates to:
-  /// **'Scene Forge Model'**
+  /// **'Widget Maintenance Model'**
   String get textStudio_sceneForgeModelLabel;
 
   /// No description provided for @textStudio_sceneForgeBtn.
   ///
   /// In en, this message translates to:
-  /// **'Forge'**
+  /// **'Maintain'**
   String get textStudio_sceneForgeBtn;
 
   /// No description provided for @textStudio_sceneForgeTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Open Text Agent sidebar to fine-tune this scene 1-on-1'**
+  /// **'Open the Widget Maintenance sidebar to fine-tune this widget 1-on-1'**
   String get textStudio_sceneForgeTooltip;
 
   /// No description provided for @textStudio_sceneRollbackTooltip.
@@ -38277,13 +38277,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_sceneForgeBannerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Scene Forge · {cardTitle}'**
+  /// **'Widget Maintenance · {cardTitle}'**
   String textStudio_sceneForgeBannerTitle(String cardTitle);
 
   /// No description provided for @textStudio_sceneForgeBannerSub.
   ///
   /// In en, this message translates to:
-  /// **'{storyTitle} · Isolated craft session'**
+  /// **'{storyTitle} · Isolated maintenance session'**
   String textStudio_sceneForgeBannerSub(String storyTitle);
 
   /// No description provided for @textStudio_sceneForgeExit.
@@ -38349,25 +38349,25 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_boardAgentTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Open this story\'s dedicated Board & Scene Craft agent'**
+  /// **'Open this story\'s dedicated Widget Maintenance session'**
   String get textStudio_boardAgentTooltip;
 
   /// No description provided for @textStudio_boardAgentSentLabel.
   ///
   /// In en, this message translates to:
-  /// **'Sent to Board Craft'**
+  /// **'Sent to Widget Maintenance'**
   String get textStudio_boardAgentSentLabel;
 
   /// No description provided for @textStudio_boardAgentReplyLabel.
   ///
   /// In en, this message translates to:
-  /// **'Board Craft Reply'**
+  /// **'Widget Maintenance Reply'**
   String get textStudio_boardAgentReplyLabel;
 
   /// No description provided for @textStudio_boardAgentWorking.
   ///
   /// In en, this message translates to:
-  /// **'Board Craft is updating the board…'**
+  /// **'Widget Maintenance is updating the board…'**
   String get textStudio_boardAgentWorking;
 
   /// No description provided for @textStudio_toolInputLabel.

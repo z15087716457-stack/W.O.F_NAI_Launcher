@@ -45,6 +45,7 @@ class NaiTextAgentTools {
           'mode': story.mode.name,
           'title': story.title,
           'folder': story.folder,
+          'folderId': story.folderId,
           'modelId': story.modelId,
           'providerId': story.providerId,
           'genre': story.genre,
@@ -212,7 +213,7 @@ class NaiTextAgentTools {
       throw const NaiAgentToolError(
         'unsupported_engine',
         'Dynamic Story Board and board_agent are only available for thirdParty stories. '
-            'Official NAI stories use adventure_notes, memory, and authors_note via story_setup_update.',
+            'Official NAI stories use memory, authors_note, and ATTG (genre/tags) via story_setup_update.',
       );
     }
     final message = (params['message'] as String? ?? '').trim();
@@ -226,7 +227,7 @@ class NaiTextAgentTools {
     if (delegate == null) {
       throw const NaiAgentToolError(
         'board_agent_unavailable',
-        'Board & Scene Craft subagent is unavailable in this environment; use story_board directly instead.',
+        'Widget Maintenance subagent (board_agent) is unavailable in this environment; use story_board directly instead.',
       );
     }
     final res = await delegate(
@@ -494,6 +495,41 @@ class NaiTextAgentTools {
     'initial_suggestions': s.initialSuggestions.map((e) => e.toJson()).toList(),
   };
 
+  String? _resolveOptionalFolderId(Object? raw) {
+    final trimmed = (raw as String? ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    final state = _readState();
+    if (!state.folders.any((f) => f.id == trimmed)) {
+      throw NaiAgentToolError(
+        'not_found',
+        'Story folder not found: $trimmed',
+      );
+    }
+    return trimmed;
+  }
+
+  Map<String, dynamic> _serializeFolder(
+    TextStoryFolder folder,
+    List<TextStory> stories,
+  ) => {
+    'id': folder.id,
+    'name': folder.name,
+    if (folder.iconName != null && folder.iconName!.isNotEmpty)
+      'icon': folder.iconName,
+    'collapsed': folder.collapsed,
+    'order': folder.order,
+    'story_count': stories.where((s) => s.folderId == folder.id).length,
+  };
+
+  List<TextPromptModule> _parsePromptModulesParam(Object? raw) {
+    if (raw is! List) return const [];
+    return List.unmodifiable([
+      for (final item in raw)
+        if (item is Map)
+          TextPromptModule.fromJson(Map<String, dynamic>.from(item)),
+    ]);
+  }
+
   List<TextAdventureSuggestion> _parseSuggestionsParam(Object? raw) {
     if (raw is! List) return const [];
     final out = <TextAdventureSuggestion>[];
@@ -631,6 +667,7 @@ class NaiTextAgentTools {
             'reasoning_effort': story.params.reasoningEffort,
             'keep_thinking_history': story.params.keepThinkingHistory,
             'auto_compaction_enabled': story.params.autoCompact,
+            'auto_compact_threshold': story.params.autoCompactThreshold,
             'send_third_party_sampling': story.params.sendThirdPartySampling,
             if (story.params.sendThirdPartySampling) ...{
               'temperature': story.params.temperature,
@@ -647,6 +684,8 @@ class NaiTextAgentTools {
         budgetJson = {
           'engine': 'thirdParty',
           'context_window': tpStats.contextWindow,
+          if (state.piContextTokens != null)
+            'pi_context_tokens': state.piContextTokens,
           'estimated_total_tokens': tpStats.estimatedTotalTokens,
           'static_tokens': tpStats.staticTokens,
           'persona_tokens': tpStats.personaTokens,
@@ -680,6 +719,8 @@ class NaiTextAgentTools {
           'title': story.title,
           'folder': story.folder,
           'lorebook_categories': story.lorebookCategories,
+          if (story.lorebookCategoryIcons.isNotEmpty)
+            'lorebook_category_icons': story.lorebookCategoryIcons,
           'model_id': story.modelId,
           'provider_id': story.providerId,
           'is_official_nai_model': true,
@@ -1614,12 +1655,16 @@ class NaiTextAgentTools {
             providerId: reqProvider,
           );
         }
+        final targetFolderId = params.containsKey('folder_id')
+            ? _resolveOptionalFolderId(params['folder_id'])
+            : null;
         final created = ctrl.createFromScenario(
           found,
           engine: targetEngine,
           personaId: params.containsKey('persona_id')
               ? ((params['persona_id'] as String?) ?? '')
               : null,
+          folderId: targetFolderId,
           openingIndex: (params['opening_index'] as num?)?.toInt() ?? 0,
         );
         _applyOptionalInitialModel(ctrl, created, params);
@@ -1629,6 +1674,7 @@ class NaiTextAgentTools {
           'story_id': latest.id,
           'story_version': storyVersionOf(latest),
           'title': latest.title,
+          'folder_id': latest.folderId,
           'engine': latest.engine.name,
           'mode': latest.mode.name,
           'model_id': latest.modelId,
@@ -1661,18 +1707,32 @@ class NaiTextAgentTools {
       );
     }
 
+    final hasFolderId = params.containsKey('folder_id');
+    final nextFolderId = hasFolderId
+        ? _resolveOptionalFolderId(params['folder_id'])
+        : story.folderId;
+
     final ignoredNaiFields = <String>[];
+    final ignoredThirdPartyFields = <String>[];
     final notesPatch = params['adventure_notes'];
     var nextNotes = story.adventureNotes;
     if (story.isThirdPartyEngine) {
       if (params.containsKey('genre')) ignoredNaiFields.add('genre');
       if (params.containsKey('tags')) ignoredNaiFields.add('tags');
       if (notesPatch is Map) ignoredNaiFields.add('adventure_notes');
-    } else if (notesPatch is Map) {
-      nextNotes = _applyAdventureNotesPatch(
-        story.adventureNotes,
-        Map<String, dynamic>.from(notesPatch),
-      );
+    } else {
+      if (notesPatch is Map) {
+        nextNotes = _applyAdventureNotesPatch(
+          story.adventureNotes,
+          Map<String, dynamic>.from(notesPatch),
+        );
+      }
+      if (params.containsKey('prompt_modules')) {
+        ignoredThirdPartyFields.add('prompt_modules');
+      }
+      if (params.containsKey('persona_id')) {
+        ignoredThirdPartyFields.add('persona_id');
+      }
     }
 
     final nextSuggestions = params.containsKey('suggestions')
@@ -1682,6 +1742,7 @@ class NaiTextAgentTools {
     final hasParamChange =
         params.containsKey('system_prompt') ||
         params.containsKey('system_prompt_prefix') ||
+        (story.isThirdPartyEngine && params.containsKey('prompt_modules')) ||
         params.containsKey('reasoning_effort') ||
         params.containsKey('keep_thinking_history') ||
         params.containsKey('auto_compaction_enabled') ||
@@ -1700,6 +1761,10 @@ class NaiTextAgentTools {
               : null,
           systemPromptPrefix: params.containsKey('system_prompt_prefix')
               ? (params['system_prompt_prefix'] as String? ?? '')
+              : null,
+          promptModules:
+              s.isThirdPartyEngine && params.containsKey('prompt_modules')
+              ? _parsePromptModulesParam(params['prompt_modules'])
               : null,
           reasoningEffort: params.containsKey('reasoning_effort')
               ? (params['reasoning_effort'] as String? ?? 'auto').trim()
@@ -1726,6 +1791,8 @@ class NaiTextAgentTools {
         folder: params.containsKey('folder')
             ? (params['folder'] as String? ?? '').trim()
             : null,
+        folderId: hasFolderId ? nextFolderId : null,
+        clearFolderId: hasFolderId && nextFolderId == null,
         mode: params.containsKey('mode')
             ? TextStoryMode.fromName(params['mode'] as String?)
             : null,
@@ -1741,12 +1808,13 @@ class NaiTextAgentTools {
         authorsNote: params.containsKey('authors_note')
             ? (params['authors_note'] as String? ?? '').trim()
             : null,
-        personaId: params.containsKey('persona_id')
+        personaId: s.isThirdPartyEngine && params.containsKey('persona_id')
             ? ((params['persona_id'] as String?)?.trim().isNotEmpty == true
                   ? (params['persona_id'] as String).trim()
                   : null)
             : null,
         clearPersonaId:
+            s.isThirdPartyEngine &&
             params.containsKey('persona_id') &&
             ((params['persona_id'] as String?)?.trim().isEmpty ?? true),
         loreTokenBudget: (params['lore_token_budget'] as num?)?.toInt().clamp(
@@ -1777,13 +1845,20 @@ class NaiTextAgentTools {
       'story_version': storyVersionOf(updated),
       'engine': updated.engine.name,
       'title': updated.title,
+      'folder_id': updated.folderId,
       'mode': updated.mode.name,
       'model_id': updated.modelId,
       if (updated.providerId != null) 'provider_id': updated.providerId,
+      if (updated.isThirdPartyEngine)
+        'prompt_modules': updated.params.promptModules
+            .map((m) => m.toJson())
+            .toList(),
       if (!updated.isThirdPartyEngine)
         'adventure_notes': updated.adventureNotes.toJson(),
       if (ignoredNaiFields.isNotEmpty)
         'ignored_nai_only_fields': ignoredNaiFields,
+      if (ignoredThirdPartyFields.isNotEmpty)
+        'ignored_third_party_only_fields': ignoredThirdPartyFields,
     });
   }
 
@@ -1813,12 +1888,16 @@ class NaiTextAgentTools {
             providerId: reqProvider,
           );
         }
+        final targetFolderId = params.containsKey('folder_id')
+            ? _resolveOptionalFolderId(params['folder_id'])
+            : null;
         final created = ctrl.createStory(
           mode: mode,
           title: title,
           engine: targetEngine,
           opening: opening,
           folder: (params['folder'] as String? ?? '').trim(),
+          folderId: targetFolderId,
           genre: (params['genre'] as String? ?? '').trim(),
           tags: (params['tags'] as String? ?? '').trim(),
           memory: (params['memory'] as String? ?? '').trim(),
@@ -1834,12 +1913,117 @@ class NaiTextAgentTools {
           'story_id': latest.id,
           'story_version': storyVersionOf(latest),
           'title': latest.title,
+          'folder_id': latest.folderId,
           'engine': latest.engine.name,
           'mode': latest.mode.name,
           'model_id': latest.modelId,
           if (latest.providerId != null) 'provider_id': latest.providerId,
           'persona_id': latest.personaId,
           'block_count': latest.blocks.length,
+        });
+
+      case 'list_folders':
+        final st = _readState();
+        return naiAgentTextResult({
+          'ok': true,
+          'folders': [
+            for (final f in st.folders) _serializeFolder(f, st.stories),
+          ],
+        });
+
+      case 'create_folder':
+        final name = (params['name'] as String? ?? '').trim();
+        if (name.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'name is required for create_folder.',
+          );
+        }
+        final createdFolder = ctrl.createFolder(
+          name: name,
+          iconName: (params['icon'] as String?)?.trim(),
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'folder': _serializeFolder(createdFolder, _readState().stories),
+        });
+
+      case 'update_folder':
+        final folderId = (params['folder_id'] as String? ?? '').trim();
+        if (folderId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'folder_id is required for update_folder.',
+          );
+        }
+        final stBefore = _readState();
+        if (!stBefore.folders.any((f) => f.id == folderId)) {
+          throw NaiAgentToolError(
+            'not_found',
+            'Story folder not found: $folderId',
+          );
+        }
+        final hasIcon = params.containsKey('icon');
+        final rawIcon = (params['icon'] as String?)?.trim();
+        ctrl.updateFolder(
+          folderId,
+          name: params.containsKey('name')
+              ? (params['name'] as String? ?? '').trim()
+              : null,
+          iconName: hasIcon && rawIcon != null && rawIcon.isNotEmpty
+              ? rawIcon
+              : null,
+          clearIconName: hasIcon && (rawIcon == null || rawIcon.isEmpty),
+          collapsed: params['collapsed'] as bool?,
+        );
+        final stAfter = _readState();
+        final updatedFolder = stAfter.folders.firstWhere(
+          (f) => f.id == folderId,
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'folder': _serializeFolder(updatedFolder, stAfter.stories),
+        });
+
+      case 'delete_folder':
+        final folderId = (params['folder_id'] as String? ?? '').trim();
+        if (folderId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'folder_id is required for delete_folder.',
+          );
+        }
+        final stBefore = _readState();
+        final targetFolder = stBefore.folders
+            .where((f) => f.id == folderId)
+            .firstOrNull;
+        if (targetFolder == null) {
+          throw NaiAgentToolError(
+            'not_found',
+            'Story folder not found: $folderId',
+          );
+        }
+        final affectedCount = stBefore.stories
+            .where((s) => s.folderId == folderId)
+            .length;
+        ctrl.deleteFolder(folderId);
+        return naiAgentTextResult({
+          'ok': true,
+          'deleted_folder_id': folderId,
+          'name': targetFolder.name,
+          'unfoldered_stories': affectedCount,
+        });
+
+      case 'assign_folder':
+        final story = _requireStory(params['story_id'] as String?);
+        final targetFolderId = _resolveOptionalFolderId(params['folder_id']);
+        ctrl.moveStoryToFolder(story.id, targetFolderId);
+        final latest = _requireStory(story.id);
+        return naiAgentTextResult({
+          'ok': true,
+          'story_id': latest.id,
+          'story_version': storyVersionOf(latest),
+          'folder_id': latest.folderId,
         });
 
       case 'fork_story':

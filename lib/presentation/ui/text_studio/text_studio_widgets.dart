@@ -21,10 +21,13 @@ import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
+import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
 import 'text_studio_v2_dialogs.dart';
+
+export 'text_studio_context_ui.dart' show formatTextStudioTokens;
 
 /// 左侧：本地故事库侧栏（262px，支持工作区文件夹树与拖拽收纳）。
 class TextStudioStorySidebar extends StatefulWidget {
@@ -2119,7 +2122,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         ? () => widget.actions.onRefreshSuggestionsForMode!(scopedMode)
         : widget.actions.onRefreshSuggestions;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(5, 0, 6, 8),
       child: Row(
         spacing: 6,
         children: [
@@ -2188,7 +2191,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     );
     return Padding(
       key: const Key('text-studio-director-macros-bar'),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(5, 0, 6, 8),
       child: Row(
         spacing: 6,
         children: [
@@ -2474,11 +2477,16 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                     onTap: widget.actions.onRetryLast,
                                   ),
                                   const SizedBox(width: 4),
-                                  _ContextBudgetButton(
+                                  TextStudioContextCapsule(
                                     assembly: ctx,
                                     thirdPartyStats: tpStats,
                                     totalTok: totalTok,
                                     budgetTok: budgetTok,
+                                    compactionThreshold:
+                                        story.isThirdPartyEngine &&
+                                            story.params.autoCompact
+                                        ? story.params.autoCompactThreshold
+                                        : null,
                                     onTap: widget.onOpenContextModal,
                                   ),
                                 ],
@@ -3078,108 +3086,6 @@ class _SuggestionChipState extends State<_SuggestionChip> {
                 weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
                 color: widget.selected || _hover ? c.ink : c.muted,
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ContextBudgetButton extends StatefulWidget {
-  const _ContextBudgetButton({
-    required this.assembly,
-    this.thirdPartyStats,
-    required this.totalTok,
-    required this.budgetTok,
-    required this.onTap,
-  });
-
-  final TextContextAssembly? assembly;
-  final ThirdPartyContextStats? thirdPartyStats;
-  final int totalTok;
-  final int budgetTok;
-  final VoidCallback onTap;
-
-  @override
-  State<_ContextBudgetButton> createState() => _ContextBudgetButtonState();
-}
-
-class _ContextBudgetButtonState extends State<_ContextBudgetButton> {
-  var _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final a = widget.assembly;
-    final tp = widget.thirdPartyStats;
-    final budget = widget.budgetTok <= 0 ? 28672 : widget.budgetTok;
-    final mem = tp != null ? tp.staticTokens : (a?.memoryTokens ?? 0);
-    final lore = tp != null ? tp.dynamicTokens : (a?.lorebookTokens ?? 0);
-    final story = tp != null ? tp.storyTokens : (a?.storyTokens ?? 0);
-    final total = (mem + lore + story).clamp(1, budget);
-    final fillRatio = (widget.totalTok / budget).clamp(0.18, 1.0);
-    final memW = mem > 0 ? ((mem / total) * fillRatio).clamp(0.08, 0.35) : 0.0;
-    final loreW = lore > 0
-        ? ((lore / total) * fillRatio).clamp(0.10, 0.35)
-        : 0.0;
-    final storyW = (fillRatio - memW - loreW).clamp(0.12, 0.72);
-
-    return Tooltip(
-      message: context.l10n.textStudio_contextInspectorTitle,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: _hover ? c.hover : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 7,
-              children: [
-                // 4 段式迷你上下文预算条（与原型一致：橙=记忆 / 绿=世界书 / 蓝=正文）
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    width: 40,
-                    height: 6,
-                    color: c.control,
-                    child: Row(
-                      children: [
-                        if (memW > 0)
-                          SizedBox(
-                            width: 40 * memW,
-                            height: 6,
-                            child: ColoredBox(color: c.warn),
-                          ),
-                        if (loreW > 0)
-                          SizedBox(
-                            width: 40 * loreW,
-                            height: 6,
-                            child: ColoredBox(color: c.ok),
-                          ),
-                        if (storyW > 0)
-                          SizedBox(
-                            width: 40 * storyW,
-                            height: 6,
-                            child: ColoredBox(color: c.accent),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Text(
-                  '${_fmtTok(widget.totalTok)} / ${_fmtTok(widget.budgetTok)}',
-                  style: UiText.mono(11, color: _hover ? c.ink : c.muted),
-                ),
-              ],
             ),
           ),
         ),
@@ -3952,8 +3858,10 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 widget.actions.onOpenSceneForge != null) ...[
               Tooltip(
                 message: l.textStudio_boardAgentTooltip,
-                child: InkWell(
+                child: MaintenanceHazardButton(
                   key: const Key('text-studio-board-forge-btn'),
+                  label: l.textStudio_sceneForgeBtn,
+                  active: widget.data.boardAgentOpen,
                   onTap: () {
                     if (widget.actions.onOpenBoardAgent != null) {
                       widget.actions.onOpenBoardAgent!();
@@ -3961,37 +3869,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                       widget.actions.onOpenSceneForge?.call(activeScene);
                     }
                   },
-                  borderRadius: BorderRadius.circular(5),
-                  child: Container(
-                    height: 24,
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    decoration: BoxDecoration(
-                      color: c.evo.withValues(
-                        alpha: widget.data.boardAgentOpen ? .24 : .14,
-                      ),
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: c.evo.withValues(
-                          alpha: widget.data.boardAgentOpen ? .78 : .32,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        SceneForgeIcon(size: 12.5, color: c.evo),
-                        Text(
-                          l.textStudio_sceneForgeBtn,
-                          style: UiText.sans(
-                            11,
-                            weight: FontWeight.w600,
-                            color: c.evo,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -4599,7 +4476,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   runSpacing: 5,
                   children: [
                     for (final g in widget.data.lorebookGroups)
-                      _CustomPresetChip(
+                      _SharedGroupToggleChip(
                         label: g.name,
                         selected: story.attachedLoreGroupIds.contains(g.id),
                         onTap: () => widget.actions.onToggleStoryLoreGroup!(
@@ -4616,13 +4493,40 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             children: [
-              Text(
-                l.textStudio_loreHitRatio(
-                  triggeredIds.length,
-                  storyLorebooks.length,
-                  triggeredTokens,
-                ),
-                style: UiText.mono(10.5, color: c.ok),
+              Builder(
+                builder: (_) {
+                  final summaryText = l.textStudio_loreHitRatio(
+                    triggeredIds.length,
+                    storyLorebooks.length,
+                    triggeredTokens,
+                  );
+                  final hitPrefix = '${triggeredIds.length}';
+                  if (triggeredIds.isNotEmpty &&
+                      summaryText.startsWith(hitPrefix)) {
+                    return Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: hitPrefix,
+                            style: UiText.mono(
+                              10.5,
+                              weight: FontWeight.w600,
+                              color: c.ink,
+                            ),
+                          ),
+                          TextSpan(
+                            text: summaryText.substring(hitPrefix.length),
+                            style: UiText.mono(10.5, color: c.muted),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return Text(
+                    summaryText,
+                    style: UiText.mono(10.5, color: c.muted),
+                  );
+                },
               ),
               const Spacer(),
               InkWell(
@@ -4745,7 +4649,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                     style: UiText.mono(
                                       10,
                                       color: secHits.isNotEmpty
-                                          ? c.ok
+                                          ? c.muted
                                           : c.faint,
                                     ),
                                   ),
@@ -5019,7 +4923,10 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                     Row(
                       spacing: 5,
                       children: [
-                        SceneForgeIcon(size: 12, color: c.evo),
+                        SceneForgeIcon(
+                          size: 12,
+                          color: maintenanceAccentColor(c),
+                        ),
                         Text(
                           l.textStudio_sceneForgeModelLabel,
                           style: UiText.sans(11, color: c.faint),
@@ -6239,14 +6146,12 @@ class _LoreCardState extends State<_LoreCard> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final e = widget.entry;
-    final dotColor = widget.hitItem != null || widget.skippedItem != null
-        ? lorebookStatusDotColor(
-            c,
-            e,
-            hit: widget.hitItem,
-            skipped: widget.skippedItem,
-          )
-        : (widget.triggered && e.enabled ? c.ok : c.strong);
+    final isActive =
+        e.enabled &&
+        (widget.triggered ||
+            widget.hitItem != null ||
+            e.triggerMode == LorebookTriggerMode.constant);
+    final iconColor = lorebookEntryIconColor(c, e, triggered: isActive);
     final statusBadgeText = widget.hitItem != null
         ? lorebookHitReasonLabel(widget.hitItem!)
         : (widget.skippedItem != null
@@ -6257,9 +6162,12 @@ class _LoreCardState extends State<_LoreCard> {
                               e.triggerMode == LorebookTriggerMode.manual
                           ? '手动'
                           : null)));
-    final statusBadgeColor = widget.hitItem != null
-        ? dotColor
-        : (widget.skippedItem != null ? c.warn : c.faint);
+    final specialDotColor = lorebookSpecialBadgeDotColor(
+      c,
+      e,
+      hit: widget.hitItem,
+      skipped: widget.skippedItem,
+    );
     final catChoices = [
       ...LorebookCategories.normalizeList(widget.availableCategories),
       if (e.category.isNotEmpty && !widget.availableCategories.contains(e.category))
@@ -6286,7 +6194,7 @@ class _LoreCardState extends State<_LoreCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 7,
         children: [
-          // 极简 1 行收起态：三层线稿图标（颜色承载命中态）+ 标题 + 精简状态/分类标 + token + 克制单色开关
+          // 极简 1 行收起态：统一单色明暗图标 + 标题 + 去噪微标签（仅特殊机制留低饱和微点）+ token + 克制开关
           InkWell(
             onTap: widget.onToggleExpand,
             borderRadius: BorderRadius.circular(4),
@@ -6299,9 +6207,6 @@ class _LoreCardState extends State<_LoreCard> {
                       e,
                       categoryIcons: widget.categoryIcons,
                     );
-                    final iconColor = e.enabled
-                        ? dotColor
-                        : c.faint.withValues(alpha: .55);
                     final glyph = UiBlockIcon(
                       resolvedIcon,
                       size: 14,
@@ -6335,10 +6240,10 @@ class _LoreCardState extends State<_LoreCard> {
                           overflow: TextOverflow.ellipsis,
                           style: UiText.sans(
                             12,
-                            weight: e.enabled && widget.triggered
+                            weight: isActive
                                 ? FontWeight.w600
                                 : FontWeight.w500,
-                            color: e.enabled ? c.ink : c.muted,
+                            color: isActive ? c.ink : c.muted,
                           ),
                         ),
                       ),
@@ -6361,28 +6266,55 @@ class _LoreCardState extends State<_LoreCard> {
                         ),
                       if (statusBadgeText != null)
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 92),
+                          constraints: const BoxConstraints(maxWidth: 96),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 0.5,
+                              horizontal: 5.5,
+                              vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: statusBadgeColor.withValues(alpha: .10),
-                              borderRadius: BorderRadius.circular(3.5),
+                              color: specialDotColor != null
+                                  ? specialDotColor.withValues(alpha: .08)
+                                  : c.control,
+                              borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                color: statusBadgeColor.withValues(alpha: .26),
+                                color: specialDotColor != null
+                                    ? specialDotColor.withValues(alpha: .26)
+                                    : c.border,
                               ),
                             ),
-                            child: Text(
-                              statusBadgeText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiText.sans(
-                                9.5,
-                                weight: FontWeight.w500,
-                                color: statusBadgeColor,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 4,
+                              children: [
+                                if (specialDotColor != null)
+                                  Container(
+                                    width: 4.5,
+                                    height: 4.5,
+                                    decoration: BoxDecoration(
+                                      color: specialDotColor,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                Flexible(
+                                  child: Text(
+                                    statusBadgeText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: UiText.sans(
+                                      9.5,
+                                      weight: FontWeight.w500,
+                                      color: specialDotColor != null
+                                          ? Color.lerp(
+                                              c.muted,
+                                              specialDotColor,
+                                              0.42,
+                                            )
+                                          : c.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -7272,6 +7204,79 @@ class _CustomPresetChipState extends State<_CustomPresetChip> {
   }
 }
 
+/// 世界书共享组挂载切换胶囊：采用克制单色明暗与微点表达选中态，避免与下方词条列表抢焦点。
+class _SharedGroupToggleChip extends StatefulWidget {
+  const _SharedGroupToggleChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SharedGroupToggleChip> createState() => _SharedGroupToggleChipState();
+}
+
+class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? (c.dark ? const Color(0xFF232328) : c.control)
+                : (_hover ? c.hover : c.panel),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: widget.selected
+                  ? c.strong
+                  : (_hover ? c.strong.withValues(alpha: .7) : c.border),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              if (widget.selected)
+                Container(
+                  width: 5.5,
+                  height: 5.5,
+                  decoration: BoxDecoration(
+                    color: c.ink.withValues(alpha: .86),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              Text(
+                widget.label,
+                style: UiText.sans(
+                  11,
+                  weight: widget.selected ? FontWeight.w500 : FontWeight.w400,
+                  color: widget.selected
+                      ? c.ink
+                      : (_hover ? c.ink : c.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 统一思考条组件：收起态单行横向实时追尾（左侧渐隐），点击平滑展开后支持固定最大高度内部滚轮查阅与智能追底。
 ///
 /// 同时复用于底部悬浮思考条（非保留思维链模式）与正文上方内联 Harness 过程头（保留思维链/工具模式）。
@@ -7552,24 +7557,6 @@ class _TextStudioThinkingStripState extends State<TextStudioThinkingStrip> {
       ),
     );
   }
-}
-
-/// 统一格式化文本工坊 Token 数值（支持 `M` / `k` / 原值，兼容 1M+ 长上下文窗口）。
-String formatTextStudioTokens(int tokens) {
-  if (tokens >= 1000000) {
-    final raw = (tokens / 1000000).toStringAsFixed(
-      tokens % 1000000 == 0 ? 0 : 2,
-    );
-    final trimmed = raw.contains('.')
-        ? raw.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
-        : raw;
-    return '${trimmed}M';
-  }
-  if (tokens >= 1000) {
-    final raw = (tokens / 1000).toStringAsFixed(tokens % 1000 == 0 ? 0 : 1);
-    return '${raw}k';
-  }
-  return '$tokens';
 }
 
 String _fmtTok(int tokens) => formatTextStudioTokens(tokens);
@@ -8020,7 +8007,7 @@ class _SceneFallbackPreview extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          SceneForgeIcon(size: 20, color: c.evo),
+          SceneForgeIcon(size: 20, color: maintenanceAccentColor(c)),
           Text(
             card.title,
             maxLines: 1,
@@ -8582,14 +8569,19 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                       final isBoardAgent = step.name == 'board_agent';
                       final isRunning = step.status == 'running';
                       final isExpanded = _expandedId == step.id;
+                      final maintColor = maintenanceAccentColor(c);
                       final accentBorder = isExpanded
-                          ? (isBoardAgent ? c.evo.withValues(alpha: .72) : c.strong)
+                          ? (isBoardAgent
+                                ? maintColor.withValues(alpha: .52)
+                                : c.strong)
                           : (isBoardAgent && isRunning
-                                ? c.evo.withValues(alpha: .42)
+                                ? maintColor.withValues(alpha: .34)
                                 : c.border);
                       final pillBg = isBoardAgent
                           ? (isExpanded || isRunning
-                                ? c.evo.withValues(alpha: c.dark ? .11 : .07)
+                                ? maintColor.withValues(
+                                    alpha: c.dark ? .11 : .08,
+                                  )
                                 : c.raised)
                           : c.raised;
                       return MouseRegion(
@@ -8631,7 +8623,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                                       running: isRunning,
                                       color: step.status == 'failed'
                                           ? c.error
-                                          : c.evo,
+                                          : maintColor,
                                     ),
                                   ] else ...[
                                     if (isRunning)
@@ -8664,7 +8656,9 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                                     style: UiText.mono(
                                       10.5,
                                       weight: FontWeight.w600,
-                                      color: isBoardAgent ? c.evo : c.ink,
+                                      color: isBoardAgent
+                                          ? maintenanceTextColor(c)
+                                          : c.ink,
                                     ),
                                   ),
                                   if (step.summary.isNotEmpty)
@@ -8704,6 +8698,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                       .firstOrNull;
                   if (step == null) return const SizedBox.shrink();
                   final isBoardAgent = step.name == 'board_agent';
+                  final maintColor = maintenanceAccentColor(c);
                   final sentText = step.inputDetail.trim().isNotEmpty
                       ? step.inputDetail.trim()
                       : step.summary.trim();
@@ -8719,7 +8714,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: isBoardAgent
-                            ? c.evo.withValues(alpha: .36)
+                            ? maintColor.withValues(alpha: .28)
                             : c.border,
                       ),
                     ),
@@ -8741,7 +8736,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                                   style: UiText.sans(
                                     10.5,
                                     weight: FontWeight.w600,
-                                    color: isBoardAgent ? c.evo : c.faint,
+                                    color: isBoardAgent ? maintColor : c.faint,
                                   ),
                                 ),
                                 if (isBoardAgent)
@@ -8770,7 +8765,7 @@ class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
                                 if (isBoardAgent)
                                   _AnimatedBoardAgentIcon(
                                     running: true,
-                                    color: c.evo,
+                                    color: maintColor,
                                   )
                                 else
                                   SizedBox(

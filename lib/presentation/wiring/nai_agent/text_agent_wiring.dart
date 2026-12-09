@@ -1177,11 +1177,13 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             height: 24,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: ui.accent.withValues(alpha: .14),
+              color: maintenanceAccentColor(ui).withValues(alpha: .11),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: ui.accent.withValues(alpha: .42)),
+              border: Border.all(
+                color: maintenanceAccentColor(ui).withValues(alpha: .24),
+              ),
             ),
-            child: SceneForgeIcon(size: 15, color: ui.accent),
+            child: SceneForgeIcon(size: 15, color: maintenanceAccentColor(ui)),
           ),
           scopedBanner: _SceneForgeScopedBanner(
             storyTitle: story.title,
@@ -1222,75 +1224,99 @@ class _SceneForgeScopedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
+    final maintColor = maintenanceAccentColor(c);
     return Container(
       key: const Key('text-agent-forge-banner'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
       decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: c.dark ? .10 : .07),
+        color: c.dark
+            ? const Color(0xFF191917)
+            : const Color(0xFFF7F5EE),
         border: Border(
-          bottom: BorderSide(color: c.accent.withValues(alpha: .32)),
+          bottom: BorderSide(color: maintColor.withValues(alpha: .22)),
         ),
       ),
-      child: Row(
-        spacing: 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: 1,
+          const MaintenanceHazardStripe(
+            height: 3.0,
+            stripeWidth: 5.5,
+            opacity: 0.54,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 7, 10, 8),
+            child: Row(
+              spacing: 8,
               children: [
-                Text(
-                  l.textStudio_sceneForgeBannerTitle(cardTitle),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(11.5, weight: FontWeight.w600, color: c.ink),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 1,
+                    children: [
+                      Text(
+                        l.textStudio_sceneForgeBannerTitle(cardTitle),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(
+                          11.5,
+                          weight: FontWeight.w600,
+                          color: maintenanceTextColor(c),
+                        ),
+                      ),
+                      Text(
+                        l.textStudio_sceneForgeBannerSub(storyTitle),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(10.5, color: c.muted),
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  l.textStudio_sceneForgeBannerSub(storyTitle),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(10.5, color: c.muted),
+                if (canRollback)
+                  Tooltip(
+                    message: l.textStudio_sceneRollbackTooltip,
+                    child: InkWell(
+                      key: const Key('text-agent-forge-rollback'),
+                      onTap: onRollback,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: c.raised,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Icon(Icons.undo_rounded, size: 13, color: c.ink),
+                      ),
+                    ),
+                  ),
+                InkWell(
+                  key: const Key('text-agent-forge-exit'),
+                  onTap: onExit,
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.raised,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: c.strong),
+                    ),
+                    child: Text(
+                      l.textStudio_sceneForgeExit,
+                      style: UiText.sans(
+                        11,
+                        weight: FontWeight.w500,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
                 ),
               ],
-            ),
-          ),
-          if (canRollback)
-            Tooltip(
-              message: l.textStudio_sceneRollbackTooltip,
-              child: InkWell(
-                key: const Key('text-agent-forge-rollback'),
-                onTap: onRollback,
-                borderRadius: BorderRadius.circular(5),
-                child: Container(
-                  height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: c.raised,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Icon(Icons.undo_rounded, size: 13, color: c.ink),
-                ),
-              ),
-            ),
-          InkWell(
-            key: const Key('text-agent-forge-exit'),
-            onTap: onExit,
-            borderRadius: BorderRadius.circular(5),
-            child: Container(
-              height: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.raised,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: c.strong),
-              ),
-              child: Text(
-                l.textStudio_sceneForgeExit,
-                style: UiText.sans(11, weight: FontWeight.w500, color: c.ink),
-              ),
             ),
           ),
         ],

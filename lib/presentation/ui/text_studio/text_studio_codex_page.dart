@@ -1840,9 +1840,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                     categoryIcons: _categoryIconsForCurrentBucket(),
                   ),
                   size: 15,
-                  color: entry.enabled
-                      ? statusColor
-                      : c.faint.withValues(alpha: .55),
+                  color: lorebookEntryIconColor(
+                    c,
+                    entry,
+                    triggered: triggered || hitItem != null,
+                  ),
                 ),
               ),
               Expanded(

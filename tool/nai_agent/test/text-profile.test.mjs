@@ -98,6 +98,22 @@ test('B5 text-tools schemas expose dual-engine params, shared lore groups, board
   assert.ok(blockActions.includes('fork_story'));
   assert.ok(byName.preset_manage.properties.prompt_modules);
   assert.ok(byName.scenario_manage.properties.alternate_openings);
+
+  // B10 Agent sync: workspace folder CRUD + assign_folder, direct story prompt_modules, 8-slot dual-pool suggestions, parchment icon key
+  for (const act of ['list_folders', 'create_folder', 'update_folder', 'delete_folder', 'assign_folder']) {
+    assert.ok(blockActions.includes(act), `missing story_blocks_manage action ${act}`);
+  }
+  assert.ok(byName.story_blocks_manage.properties.folder_id);
+  assert.ok(byName.story_blocks_manage.properties.icon);
+  assert.ok(byName.story_blocks_manage.properties.collapsed);
+  assert.ok(byName.story_setup_update.properties.folder_id);
+  assert.ok(byName.story_setup_update.properties.prompt_modules);
+  assert.equal(byName.story_setup_update.properties.suggestions.maxItems, 8);
+  assert.ok(byName.scenario_manage.properties.folder_id);
+  assert.equal(byName.scenario_manage.properties.initial_suggestions.maxItems, 8);
+  const loreTool = textDomainTools.find(t => t.name === 'lorebook_manage');
+  assert.ok(loreTool.description.includes('parchment'));
+  assert.equal(loreTool.description.includes('scroll'), false);
 });
 
 test('permissions classify B5 text tools cleanly under readonly and auto modes', async () => {
@@ -114,6 +130,7 @@ test('permissions classify B5 text tools cleanly under readonly and auto modes',
   assert.equal(await handler({ toolName: 'mcp__nai_text__persona_manage', input: { action: 'list' } }, ctx), undefined);
   assert.equal(await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'list' } }, ctx), undefined);
   assert.equal(await handler({ toolName: 'mcp__nai_text__story_board', input: { action: 'get', id: 'c1' } }, ctx), undefined);
+  assert.equal(await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'list_folders' } }, ctx), undefined);
 
   // Edits blocked in readonly mode
   const blockPersonaCreate = await handler({ toolName: 'mcp__nai_text__persona_manage', input: { action: 'create', name: 'Mio' } }, ctx);
@@ -122,13 +139,19 @@ test('permissions classify B5 text tools cleanly under readonly and auto modes',
   assert.equal(blockBoardAgent?.block, true);
   const blockGroupCreate = await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'create', name: 'G' } }, ctx);
   assert.equal(blockGroupCreate?.block, true);
+  const blockFolderCreate = await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'create_folder', name: '苍羽澪' } }, ctx);
+  assert.equal(blockFolderCreate?.block, true);
 
-  // Auto mode allows routine edits (board_agent / attach_story) but still requires approval for destructive delete_story
+  // Auto mode allows routine edits (board_agent / attach_story / create_folder / assign_folder) but still requires approval for destructive delete_story / delete_folder
   perms.setMode('auto');
   assert.equal(await handler({ toolName: 'mcp__nai_text__board_agent', input: { message: 'update map' } }, ctx), undefined);
   assert.equal(await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'attach_story', id: 'g1' } }, ctx), undefined);
+  assert.equal(await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'create_folder', name: '苍羽澪' } }, ctx), undefined);
+  assert.equal(await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'assign_folder', story_id: 's1', folder_id: 'f1' } }, ctx), undefined);
   const blockDeleteStory = await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'delete_story', story_id: 's1' } }, ctx);
   assert.equal(blockDeleteStory?.block, true);
+  const blockDeleteFolder = await handler({ toolName: 'mcp__nai_text__story_blocks_manage', input: { action: 'delete_folder', folder_id: 'f1' } }, ctx);
+  assert.equal(blockDeleteFolder?.block, true);
 });
 
 test('builtinTextSkillsDirectory resolves nai-text-studio without image skills', () => {

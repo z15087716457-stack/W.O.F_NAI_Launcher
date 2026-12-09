@@ -22035,14 +22035,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Story Engine Built-in Prompt (Pi GM)';
 
   @override
-  String get textStudio_sceneForgeModelLabel => 'Scene Forge Model';
+  String get textStudio_sceneForgeModelLabel => 'Widget Maintenance Model';
 
   @override
-  String get textStudio_sceneForgeBtn => 'Forge';
+  String get textStudio_sceneForgeBtn => 'Maintain';
 
   @override
   String get textStudio_sceneForgeTooltip =>
-      'Open Text Agent sidebar to fine-tune this scene 1-on-1';
+      'Open the Widget Maintenance sidebar to fine-tune this widget 1-on-1';
 
   @override
   String get textStudio_sceneRollbackTooltip =>
@@ -22069,12 +22069,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String textStudio_sceneForgeBannerTitle(String cardTitle) {
-    return 'Scene Forge · $cardTitle';
+    return 'Widget Maintenance · $cardTitle';
   }
 
   @override
   String textStudio_sceneForgeBannerSub(String storyTitle) {
-    return '$storyTitle · Isolated craft session';
+    return '$storyTitle · Isolated maintenance session';
   }
 
   @override
@@ -22110,17 +22110,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_boardAgentTooltip =>
-      'Open this story\'s dedicated Board & Scene Craft agent';
+      'Open this story\'s dedicated Widget Maintenance session';
 
   @override
-  String get textStudio_boardAgentSentLabel => 'Sent to Board Craft';
+  String get textStudio_boardAgentSentLabel => 'Sent to Widget Maintenance';
 
   @override
-  String get textStudio_boardAgentReplyLabel => 'Board Craft Reply';
+  String get textStudio_boardAgentReplyLabel => 'Widget Maintenance Reply';
 
   @override
   String get textStudio_boardAgentWorking =>
-      'Board Craft is updating the board…';
+      'Widget Maintenance is updating the board…';
 
   @override
   String get textStudio_toolInputLabel => 'Input';

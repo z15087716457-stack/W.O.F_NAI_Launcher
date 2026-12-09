@@ -566,6 +566,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextScenarioTemplate template, {
     TextStoryEngine? engine,
     String? personaId,
+    String? folderId,
     int openingIndex = 0,
     bool bindDefaultPersona = true,
   }) {
@@ -597,6 +598,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       engine: targetEngine,
       opening: chosenOpening,
       folder: template.folder,
+      folderId: folderId,
       genre: template.genre,
       tags: template.tags,
       memory: template.memory,

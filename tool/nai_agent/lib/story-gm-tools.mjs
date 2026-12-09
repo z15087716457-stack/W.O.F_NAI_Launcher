@@ -26,7 +26,7 @@ const meterItemSchema = Type.Object({
 
 const anyObjectSchema = Type.Record(Type.String(), Type.Any());
 
-/// 供右侧常规文本 Agent 使用的完整 `story_board` 协同工具（支持卡片增删改、排序与委托工匠绘制微场景）。
+/// 供右侧常规文本 Agent 使用的完整 `story_board` 协同工具（支持卡片增删改、排序与委托组件维护代理绘制微场景）。
 export const storyBoardToolDefinition = {
   name: 'story_board',
   description: [
@@ -75,7 +75,7 @@ export const boardAgentBridgeToolDefinition = {
 
 export const lorebookManageToolDefinition = {
   name: 'lorebook_manage',
-  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports free-form custom category names fitting the story genre (empty string = uncategorized), optional evocative icon key (e.g. person, torii, city, castle, wave, clock, key, sword, scroll, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
+  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports free-form custom category names fitting the story genre (empty string = uncategorized), optional evocative icon key (e.g. person, torii, city, castle, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
   parameters: Type.Object({
     action: E(['list', 'get', 'upsert', 'delete']),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),

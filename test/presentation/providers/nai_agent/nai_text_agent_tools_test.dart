@@ -798,5 +798,147 @@ void main() {
       expect(controller.state.activeStory!.forkedFromStoryId, parentStory.id);
       expect(controller.state.activeStory!.forkedAtBlockIndex, 0);
     });
+
+    test('B10 Agent sync: workspace folder CRUD/assign, direct story prompt_modules, and scenario start_story folder_id', () async {
+      // 1. Create folder with custom icon and verify list_folders
+      final createdFld = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'create_folder',
+          'name': '苍羽澪的冒险',
+          'icon': 'feather',
+        },
+        token,
+      );
+      final fldMap = (createdFld['details'] as Map)['folder'] as Map<String, dynamic>;
+      final folderId = fldMap['id'] as String;
+      expect(fldMap['name'], '苍羽澪的冒险');
+      expect(fldMap['icon'], 'feather');
+
+      final listed = await tools.execute(
+        'story_blocks_manage',
+        {'action': 'list_folders'},
+        token,
+      );
+      expect(
+        (((listed['details'] as Map)['folders'] as List).first as Map)['id'],
+        folderId,
+      );
+
+      // 2. Create third-party story directly inside folder
+      final createdStory = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'create_story',
+          'title': '汐见町的夏天',
+          'engine': 'thirdParty',
+          'model_id': tpModelA.modelId,
+          'provider_id': tpModelA.providerId,
+          'folder_id': folderId,
+          'opening': '潮声退去了。',
+        },
+        token,
+      );
+      final storyId = (createdStory['details'] as Map)['story_id'] as String;
+      var version = (createdStory['details'] as Map)['story_version'] as String;
+      expect((createdStory['details'] as Map)['folder_id'], folderId);
+      expect(controller.state.activeStory!.folderId, folderId);
+
+      // 3. Direct prompt_modules & dual-pool suggestions update on active thirdParty story
+      final setupRes = await tools.execute(
+        'story_setup_update',
+        {
+          'expected_version': version,
+          'prompt_modules': [
+            {
+              'id': 'm_sea',
+              'name': '克制海边白描',
+              'enabled': true,
+              'content': '用盐味、海风与木地板声响推进日常氛围。',
+            },
+            {
+              'id': 'm_off',
+              'name': '暂停模块',
+              'enabled': false,
+              'content': '未启用。',
+            },
+          ],
+          'suggestions': [
+            {'mode': 'do', 'label': '观察潮线', 'text': '低头看防波堤潮线'},
+            {'mode': 'do', 'label': '摸摸三花猫', 'text': '伸手轻抚三花猫'},
+            {'mode': 'say', 'label': '询问阿婆', 'text': '今天退潮早吗？'},
+            {'mode': 'say', 'label': '打听旧书店', 'text': '旧书店几点开门？'},
+          ],
+        },
+        token,
+      );
+      final setupDetails = setupRes['details'] as Map<String, dynamic>;
+      version = setupDetails['story_version'] as String;
+      expect(controller.state.activeStory!.params.promptModules.length, 2);
+      expect(
+        controller.state.activeStory!.params.composeEffectiveSystemPrompt(),
+        contains('用盐味、海风与木地板声响推进日常氛围'),
+      );
+      expect(controller.state.activeStory!.suggestions.length, 4);
+
+      // 4. Update folder icon/name/collapsed, move story out and back via assign_folder
+      final updFld = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'update_folder',
+          'folder_id': folderId,
+          'name': '苍羽澪 · 海边篇',
+          'icon': 'wave',
+          'collapsed': true,
+        },
+        token,
+      );
+      final updFldMap = (updFld['details'] as Map)['folder'] as Map<String, dynamic>;
+      expect(updFldMap['name'], '苍羽澪 · 海边篇');
+      expect(updFldMap['icon'], 'wave');
+      expect(updFldMap['collapsed'], isTrue);
+
+      await tools.execute(
+        'story_blocks_manage',
+        {'action': 'assign_folder', 'story_id': storyId, 'folder_id': null},
+        token,
+      );
+      expect(controller.state.stories.firstWhere((s) => s.id == storyId).folderId, isNull);
+
+      await tools.execute(
+        'story_blocks_manage',
+        {'action': 'assign_folder', 'story_id': storyId, 'folder_id': folderId},
+        token,
+      );
+      expect(controller.state.stories.firstWhere((s) => s.id == storyId).folderId, folderId);
+
+      // 5. scenario_manage start_story honors folder_id
+      final scList = await tools.execute('scenario_manage', {'action': 'list'}, token);
+      final firstScId = (((scList['details'] as Map)['scenarios'] as List).first as Map)['id'] as String;
+      final started = await tools.execute(
+        'scenario_manage',
+        {
+          'action': 'start_story',
+          'id': firstScId,
+          'engine': 'thirdParty',
+          'model_id': tpModelA.modelId,
+          'provider_id': tpModelA.providerId,
+          'folder_id': folderId,
+        },
+        token,
+      );
+      expect((started['details'] as Map)['folder_id'], folderId);
+
+      // 6. delete_folder safely unfolders stories without deleting them
+      final delRes = await tools.execute(
+        'story_blocks_manage',
+        {'action': 'delete_folder', 'folder_id': folderId},
+        token,
+      );
+      expect((delRes['details'] as Map)['unfoldered_stories'], 2);
+      expect(controller.state.folders, isEmpty);
+      expect(controller.state.stories.any((s) => s.id == storyId), isTrue);
+      expect(controller.state.stories.firstWhere((s) => s.id == storyId).folderId, isNull);
+    });
   });
 }

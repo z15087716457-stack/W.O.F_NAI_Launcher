@@ -20,7 +20,7 @@ const readActions = {
   lorebook_manage: new Set(['list', 'get', 'read', 'analyze']),
   lorebook_group_manage: new Set(['list']),
   scenario_manage: new Set(['list', 'read']),
-  story_blocks_manage: new Set(['read_blocks']),
+  story_blocks_manage: new Set(['read_blocks', 'list_folders']),
   preset_manage: new Set(['list']),
 };
 const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage']);

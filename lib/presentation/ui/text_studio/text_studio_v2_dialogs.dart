@@ -51,30 +51,69 @@ String lorebookSkipReasonLabel(LorebookSkippedItem item) =>
       LorebookSkipReason.budget => '超预算跳过',
     };
 
+/// 世界书词条线稿图标统一单色明暗体系：命中/生效亮银白、休眠暗灰，不刷高饱和彩漆。
+Color lorebookEntryIconColor(
+  UiColors c,
+  TextLorebookEntry entry, {
+  bool triggered = false,
+}) {
+  if (!entry.enabled) return c.faint.withValues(alpha: .45);
+  if (triggered || entry.triggerMode == LorebookTriggerMode.constant) {
+    return c.ink.withValues(alpha: c.dark ? .84 : .86);
+  }
+  return c.faint.withValues(alpha: .72);
+}
+
+/// 仅对特殊触发机制返回极低饱和语义微点色；高频普通「关键词」命中返回 `null`（纯中性灰零噪音）。
+Color? lorebookSpecialBadgeDotColor(
+  UiColors c,
+  TextLorebookEntry entry, {
+  LorebookTriggeredItem? hit,
+  LorebookSkippedItem? skipped,
+}) {
+  if (!entry.enabled) return null;
+  if (skipped != null) {
+    return skipped.reason == LorebookSkipReason.budget
+        ? (c.dark ? const Color(0xFFC5A467) : const Color(0xFF9E7D3B))
+        : null;
+  }
+  if (hit != null) {
+    return switch (hit.reason) {
+      LorebookHitReason.recursion =>
+        c.dark ? const Color(0xFFA488CC) : const Color(0xFF7B5EA6),
+      LorebookHitReason.sticky =>
+        c.dark ? const Color(0xFFC5A467) : const Color(0xFF9E7D3B),
+      LorebookHitReason.constant =>
+        c.dark ? const Color(0xFF6B9CD6) : const Color(0xFF3D73B5),
+      LorebookHitReason.keyword => null,
+    };
+  }
+  if (entry.triggerMode == LorebookTriggerMode.constant) {
+    return c.dark ? const Color(0xFF6B9CD6) : const Color(0xFF3D73B5);
+  }
+  return null;
+}
+
 Color lorebookStatusDotColor(
   UiColors c,
   TextLorebookEntry entry, {
   LorebookTriggeredItem? hit,
   LorebookSkippedItem? skipped,
 }) {
+  final special = lorebookSpecialBadgeDotColor(
+    c,
+    entry,
+    hit: hit,
+    skipped: skipped,
+  );
+  if (special != null) return special;
   if (!entry.enabled || entry.triggerMode == LorebookTriggerMode.manual) {
     return c.faint;
   }
-  if (skipped != null) {
-    return skipped.reason == LorebookSkipReason.budget ? c.warn : c.faint;
-  }
-  if (entry.triggerMode == LorebookTriggerMode.constant) {
-    return c.accent;
-  }
   if (hit != null) {
-    return switch (hit.reason) {
-      LorebookHitReason.constant => c.accent,
-      LorebookHitReason.keyword => c.ok,
-      LorebookHitReason.sticky => c.warn,
-      LorebookHitReason.recursion => c.evo,
-    };
+    return c.ink.withValues(alpha: c.dark ? .82 : .84);
   }
-  return c.strong;
+  return c.muted;
 }
 
 /// 独立 StatefulWidget：世界书词条编辑器（支持自由自定义分类；官方 NAI 故事自动收敛为原生字段）。
