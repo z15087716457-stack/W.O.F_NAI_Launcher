@@ -192,7 +192,7 @@ class TextStudioProseMarkdown extends StatelessWidget {
 
     final keywordMap = <String, TextLorebookEntry>{};
     for (final entry in activeLorebooks) {
-      if (!entry.enabled) continue;
+      if (!entry.shouldHighlightInProse || entry.useRegex) continue;
       for (final k in entry.keys) {
         final trimmed = k.trim();
         if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;

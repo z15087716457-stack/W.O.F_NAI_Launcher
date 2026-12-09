@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'text_lorebook_evaluator.dart';
+
+export 'text_lorebook_evaluator.dart';
+
 /// 新一代 NovelAI 文本模型常量（OpenAI 兼容接口 `text.novelai.net/oa/v1`）。
 class TextModels {
   TextModels._();
@@ -903,6 +907,7 @@ class TextGenerationParams {
     this.stopSequences = const [],
     this.systemPromptPrefix = '',
     this.systemPrompt = '',
+    this.promptModules = const [],
     this.reasoningEffort = 'auto',
     this.keepThinkingHistory = false,
     this.autoCompact = false,
@@ -922,6 +927,27 @@ class TextGenerationParams {
   /// 第三方故事单篇「内置提示词前」（置顶拼在内置提示词之前；留空沿用文字 Agent 全局前置）。
   final String systemPromptPrefix;
   final String systemPrompt;
+
+  /// 第三方 Pi 引擎模块化静态顶层 System 指令列表（按序拼接在顶层，保护 KV 前缀缓存）。
+  final List<TextPromptModule> promptModules;
+
+  /// 合成第三方有效静态 System 补充文本：优先拼接已启用的 `promptModules`，同时兼容手写 `systemPrompt`。
+  String composeEffectiveSystemPrompt({String Function(String)? expand}) {
+    final parts = <String>[];
+    for (final m in promptModules) {
+      if (!m.enabled) continue;
+      final body = m.content.trim();
+      if (body.isEmpty) continue;
+      final rendered = expand != null ? expand(body) : body;
+      final title = m.name.trim();
+      parts.add(title.isNotEmpty ? '【$title】\n$rendered' : rendered);
+    }
+    final rawSys = systemPrompt.trim();
+    if (rawSys.isNotEmpty) {
+      parts.add(expand != null ? expand(rawSys) : rawSys);
+    }
+    return parts.join('\n\n');
+  }
 
   /// 模型思考开关或推理强度：`'auto' | 'off' | 'on' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'`。
   final String reasoningEffort;
@@ -968,22 +994,82 @@ class TextGenerationParams {
     maxTokens: 420,
   );
 
-  /// 第三方 Pi 引擎内置风格预设：标准缓存友好（关历史思维链、80% 自动无损压缩）。
+  /// 第三方 Pi 引擎内置风格预设：标准缓存友好（关历史思维链、80% 自动无损压缩 + 静态模块）。
   static const piBalanced = TextGenerationParams(
     presetId: 'pi_balanced',
     keepThinkingHistory: false,
     autoCompact: true,
     autoCompactThreshold: 0.80,
     reasoningEffort: 'auto',
+    promptModules: [
+      TextPromptModule(
+        id: 'pi_m_style',
+        name: '叙事文风与感官细节',
+        content: '以克制、细腻的文学笔法推进剧情，多用光线、温度、声音与微动作展现情绪，少用空洞总结词。',
+        enabled: true,
+        category: 'style',
+      ),
+      TextPromptModule(
+        id: 'pi_m_noimp',
+        name: '严禁代演玩家行动与台词',
+        content: '绝不替{{user}}做出关键决策、代写长段台词或强行替{{user}}下内心定论，每次留出自然的互动空间。',
+        enabled: true,
+        category: 'anti_impersonation',
+      ),
+      TextPromptModule(
+        id: 'pi_m_norep',
+        name: '去机械复读与模板腔',
+        content: '避免重复上一段句式与高频 AI 套话，保持自然口语与场景连贯。',
+        enabled: true,
+        category: 'style',
+      ),
+      TextPromptModule(
+        id: 'pi_m_pace',
+        name: '场景节奏与留白控制',
+        content: '日常与对话场景保持舒缓节奏，每轮聚焦推进一个自然切片，不仓促跳越过程。',
+        enabled: true,
+        category: 'pacing',
+      ),
+      TextPromptModule(
+        id: 'pi_m_free',
+        name: '深层戏剧张力（按需勾选）',
+        content: '在尊重故事基调与人物逻辑的前提下，忠实呈现复杂情绪、冲突与成熟戏剧张力，不跳出角色说教。',
+        enabled: false,
+        category: 'freedom',
+      ),
+    ],
   );
 
-  /// 第三方 Pi 引擎内置风格预设：深度推演（保留历史思维链、80% 自动无损压缩、高强度思考）。
+  /// 第三方 Pi 引擎内置风格预设：深度推演（保留历史思维链、80% 自动无损压缩、高强度思考 + 推演模块）。
   static const piDeepRp = TextGenerationParams(
     presetId: 'pi_deep_rp',
     keepThinkingHistory: true,
     autoCompact: true,
     autoCompactThreshold: 0.80,
     reasoningEffort: 'high',
+    promptModules: [
+      TextPromptModule(
+        id: 'pi_d_npc',
+        name: 'NPC 独立动机与信息差',
+        content: '每个 NPC 只知道自己亲眼所见或听闻的信息，拥有独立日常轨迹与隐瞒动机，不围着主角团转。',
+        enabled: true,
+        category: 'style',
+      ),
+      TextPromptModule(
+        id: 'pi_d_clue',
+        name: '伏笔埋设与因果一致性',
+        content: '优先结合已触发世界书与动态面板事实推进因果，暗线与异常以克制细节渗透，切忌提前剧透。',
+        enabled: true,
+        category: 'pacing',
+      ),
+      TextPromptModule(
+        id: 'pi_d_noimp',
+        name: '严禁代演玩家',
+        content: '始终把主动权留给{{user}}，仅描写环境反馈与他者反应。',
+        enabled: true,
+        category: 'anti_impersonation',
+      ),
+    ],
   );
 
   /// 按目标故事引擎安全合并预设参数，绝不把另一引擎的无关字段串写进来。
@@ -1006,6 +1092,7 @@ class TextGenerationParams {
       presetId: preset.presetId,
       systemPromptPrefix: preset.systemPromptPrefix,
       systemPrompt: preset.systemPrompt,
+      promptModules: preset.promptModules,
       reasoningEffort: preset.reasoningEffort,
       keepThinkingHistory: preset.keepThinkingHistory,
       autoCompact: preset.autoCompact,
@@ -1028,6 +1115,7 @@ class TextGenerationParams {
     List<String>? stopSequences,
     String? systemPromptPrefix,
     String? systemPrompt,
+    List<TextPromptModule>? promptModules,
     String? reasoningEffort,
     bool? keepThinkingHistory,
     bool? autoCompact,
@@ -1044,6 +1132,7 @@ class TextGenerationParams {
     stopSequences: stopSequences ?? this.stopSequences,
     systemPromptPrefix: systemPromptPrefix ?? this.systemPromptPrefix,
     systemPrompt: systemPrompt ?? this.systemPrompt,
+    promptModules: promptModules ?? this.promptModules,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     keepThinkingHistory: keepThinkingHistory ?? this.keepThinkingHistory,
     autoCompact: autoCompact ?? this.autoCompact,
@@ -1063,6 +1152,8 @@ class TextGenerationParams {
     if (stopSequences.isNotEmpty) 'stopSequences': stopSequences,
     if (systemPromptPrefix.isNotEmpty) 'systemPromptPrefix': systemPromptPrefix,
     if (systemPrompt.isNotEmpty) 'systemPrompt': systemPrompt,
+    if (promptModules.isNotEmpty)
+      'promptModules': promptModules.map((m) => m.toJson()).toList(),
     if (reasoningEffort != 'auto') 'reasoningEffort': reasoningEffort,
     if (keepThinkingHistory) 'keepThinkingHistory': true,
     if (autoCompact) 'autoCompact': true,
@@ -1088,6 +1179,14 @@ class TextGenerationParams {
                 .where((e) => e.isNotEmpty),
           )
         : const <String>[];
+    final parsedModules = json['promptModules'] is List
+        ? List<TextPromptModule>.unmodifiable(
+            (json['promptModules'] as List)
+                .whereType<Map<String, dynamic>>()
+                .map(TextPromptModule.fromJson)
+                .where((m) => m.id.isNotEmpty || m.name.isNotEmpty),
+          )
+        : const <TextPromptModule>[];
     final threshold =
         ((json['autoCompactThreshold'] as num?)?.toDouble() ?? 0.80)
             .clamp(0.60, 0.95);
@@ -1099,6 +1198,7 @@ class TextGenerationParams {
       stopSequences: parsedStops,
       systemPromptPrefix: rawPrefix,
       systemPrompt: rawSystem,
+      promptModules: parsedModules,
       reasoningEffort: (json['reasoningEffort'] as String?) ?? 'auto',
       keepThinkingHistory: json['keepThinkingHistory'] == true,
       autoCompact: json['autoCompact'] == true,
@@ -1111,7 +1211,7 @@ class TextGenerationParams {
   }
 }
 
-/// 世界书词条（支持按故事专属 `storyId`、共享世界观组 `groupId` 或历史未归类池隔离管理）。
+/// 世界书词条（支持分类标签、常驻/关键词/手动模式、次级逻辑、递归、黏性冷却与正文高亮控制）。
 @immutable
 class TextLorebookEntry {
   const TextLorebookEntry({
@@ -1122,6 +1222,21 @@ class TextLorebookEntry {
     this.enabled = true,
     this.storyId,
     this.groupId,
+    this.category = LorebookCategory.general,
+    this.triggerMode = LorebookTriggerMode.keyword,
+    this.secondaryKeys = const [],
+    this.selectiveLogic = LorebookSelectiveLogic.andAny,
+    this.caseSensitive = false,
+    this.matchWholeWords = false,
+    this.useRegex = false,
+    this.priority = 100,
+    this.sticky = 0,
+    this.cooldown = 0,
+    this.delay = 0,
+    this.excludeRecursion = false,
+    this.preventRecursion = false,
+    this.delayUntilRecursion = false,
+    this.highlightInProse,
   });
 
   final String id;
@@ -1131,10 +1246,33 @@ class TextLorebookEntry {
   final bool enabled;
   final String? storyId;
   final String? groupId;
+  final LorebookCategory category;
+  final LorebookTriggerMode triggerMode;
+  final List<String> secondaryKeys;
+  final LorebookSelectiveLogic selectiveLogic;
+  final bool caseSensitive;
+  final bool matchWholeWords;
+  final bool useRegex;
+  final int priority;
+  final int sticky;
+  final int cooldown;
+  final int delay;
+  final bool excludeRecursion;
+  final bool preventRecursion;
+  final bool delayUntilRecursion;
+  final bool? highlightInProse;
 
   bool get isUnassigned =>
       (storyId == null || storyId!.isEmpty) &&
       (groupId == null || groupId!.isEmpty);
+
+  /// 是否应在正文中绘制绿色关键词下划线：
+  /// 常驻/手动词条默认不涂正文，规则暗线默认不涂正文；显式 `highlightInProse` 优先。
+  bool get shouldHighlightInProse {
+    if (!enabled || triggerMode != LorebookTriggerMode.keyword) return false;
+    if (highlightInProse != null) return highlightInProse!;
+    return category != LorebookCategory.rule;
+  }
 
   /// 判断该词条是否对指定故事可见/可触发（故事专属 + 挂载共享组 + 兼容旧版未归类词条）。
   bool appliesToStory(TextStory story) {
@@ -1149,15 +1287,26 @@ class TextLorebookEntry {
 
   int get estimatedTokens => estimateTextTokens(content);
 
+  bool get hasAdvancedTriggers =>
+      secondaryKeys.isNotEmpty ||
+      selectiveLogic != LorebookSelectiveLogic.andAny ||
+      caseSensitive ||
+      matchWholeWords ||
+      useRegex ||
+      priority != 100 ||
+      sticky > 0 ||
+      cooldown > 0 ||
+      delay > 0 ||
+      excludeRecursion ||
+      preventRecursion ||
+      delayUntilRecursion ||
+      highlightInProse != null;
+
   bool matchesText(String haystack) {
-    if (!enabled || keys.isEmpty || haystack.isEmpty) return false;
-    final lower = haystack.toLowerCase();
-    for (final key in keys) {
-      final trimmed = key.trim();
-      if (trimmed.isEmpty) continue;
-      if (lower.contains(trimmed.toLowerCase())) return true;
-    }
-    return false;
+    if (!enabled) return false;
+    if (triggerMode == LorebookTriggerMode.constant) return true;
+    if (triggerMode == LorebookTriggerMode.manual) return false;
+    return TextLorebookEvaluator.matchEntryKeys(haystack, this) != null;
   }
 
   TextLorebookEntry copyWith({
@@ -1170,6 +1319,22 @@ class TextLorebookEntry {
     bool clearStoryId = false,
     String? groupId,
     bool clearGroupId = false,
+    LorebookCategory? category,
+    LorebookTriggerMode? triggerMode,
+    List<String>? secondaryKeys,
+    LorebookSelectiveLogic? selectiveLogic,
+    bool? caseSensitive,
+    bool? matchWholeWords,
+    bool? useRegex,
+    int? priority,
+    int? sticky,
+    int? cooldown,
+    int? delay,
+    bool? excludeRecursion,
+    bool? preventRecursion,
+    bool? delayUntilRecursion,
+    bool? highlightInProse,
+    bool clearHighlightInProse = false,
   }) => TextLorebookEntry(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1178,6 +1343,23 @@ class TextLorebookEntry {
     enabled: enabled ?? this.enabled,
     storyId: clearStoryId ? null : (storyId ?? this.storyId),
     groupId: clearGroupId ? null : (groupId ?? this.groupId),
+    category: category ?? this.category,
+    triggerMode: triggerMode ?? this.triggerMode,
+    secondaryKeys: secondaryKeys ?? this.secondaryKeys,
+    selectiveLogic: selectiveLogic ?? this.selectiveLogic,
+    caseSensitive: caseSensitive ?? this.caseSensitive,
+    matchWholeWords: matchWholeWords ?? this.matchWholeWords,
+    useRegex: useRegex ?? this.useRegex,
+    priority: priority ?? this.priority,
+    sticky: sticky ?? this.sticky,
+    cooldown: cooldown ?? this.cooldown,
+    delay: delay ?? this.delay,
+    excludeRecursion: excludeRecursion ?? this.excludeRecursion,
+    preventRecursion: preventRecursion ?? this.preventRecursion,
+    delayUntilRecursion: delayUntilRecursion ?? this.delayUntilRecursion,
+    highlightInProse: clearHighlightInProse
+        ? null
+        : (highlightInProse ?? this.highlightInProse),
   );
 
   Map<String, dynamic> toJson() => {
@@ -1188,26 +1370,88 @@ class TextLorebookEntry {
     'enabled': enabled,
     if (storyId != null && storyId!.isNotEmpty) 'storyId': storyId,
     if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
+    if (category != LorebookCategory.general) 'category': category.name,
+    if (triggerMode != LorebookTriggerMode.keyword)
+      'triggerMode': triggerMode.name,
+    if (secondaryKeys.isNotEmpty) 'secondaryKeys': secondaryKeys,
+    if (selectiveLogic != LorebookSelectiveLogic.andAny)
+      'selectiveLogic': selectiveLogic.name,
+    if (caseSensitive) 'caseSensitive': true,
+    if (matchWholeWords) 'matchWholeWords': true,
+    if (useRegex) 'useRegex': true,
+    if (priority != 100) 'priority': priority,
+    if (sticky > 0) 'sticky': sticky,
+    if (cooldown > 0) 'cooldown': cooldown,
+    if (delay > 0) 'delay': delay,
+    if (excludeRecursion) 'excludeRecursion': true,
+    if (preventRecursion) 'preventRecursion': true,
+    if (delayUntilRecursion) 'delayUntilRecursion': true,
+    if (highlightInProse != null) 'highlightInProse': highlightInProse,
   };
 
-  factory TextLorebookEntry.fromJson(Map<String, dynamic> json) =>
-      TextLorebookEntry(
-        id: (json['id'] as String?) ?? '',
-        name:
-            (json['name'] as String?) ??
-            (json['displayName'] as String?) ??
-            '',
-        keys: List.unmodifiable(
-          ((json['keys'] as List?) ?? const [])
-              .map((e) => e.toString().trim())
-              .where((e) => e.isNotEmpty),
-        ),
-        content:
-            (json['content'] as String?) ?? (json['text'] as String?) ?? '',
-        enabled: json['enabled'] != false,
-        storyId: json['storyId'] as String?,
-        groupId: json['groupId'] as String?,
-      );
+  factory TextLorebookEntry.fromJson(Map<String, dynamic> json) {
+    final rawKeys = (json['keys'] as List?) ?? (json['key'] as List?) ?? const [];
+    final rawSecKeys =
+        (json['secondaryKeys'] as List?) ??
+        (json['secondary_keys'] as List?) ??
+        (json['keysecondary'] as List?) ??
+        const [];
+    final rawConstant = json['constant'] == true;
+    final triggerMode = json['triggerMode'] is String
+        ? LorebookTriggerMode.fromName(json['triggerMode'] as String?)
+        : (rawConstant
+              ? LorebookTriggerMode.constant
+              : LorebookTriggerMode.keyword);
+    final rawLogic = json['selectiveLogic'];
+    final selectiveLogic = rawLogic is int
+        ? LorebookSelectiveLogic.fromSillyTavernCode(rawLogic)
+        : LorebookSelectiveLogic.fromName(rawLogic as String?);
+    final enabled = json.containsKey('disable')
+        ? json['disable'] != true
+        : json['enabled'] != false;
+    return TextLorebookEntry(
+      id: (json['id'] as String?) ?? '',
+      name:
+          (json['name'] as String?) ??
+          (json['displayName'] as String?) ??
+          (json['comment'] as String?) ??
+          '',
+      keys: List.unmodifiable(
+        rawKeys.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+      ),
+      content: (json['content'] as String?) ?? (json['text'] as String?) ?? '',
+      enabled: enabled,
+      storyId: json['storyId'] as String?,
+      groupId: json['groupId'] as String?,
+      category: LorebookCategory.fromName(json['category'] as String?),
+      triggerMode: triggerMode,
+      secondaryKeys: List.unmodifiable(
+        rawSecKeys.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+      ),
+      selectiveLogic: selectiveLogic,
+      caseSensitive:
+          json['caseSensitive'] == true || json['case_sensitive'] == true,
+      matchWholeWords: json['matchWholeWords'] == true,
+      useRegex: json['useRegex'] == true || json['use_regex'] == true,
+      priority:
+          (json['priority'] as num?)?.toInt() ??
+          (json['order'] as num?)?.toInt() ??
+          (json['insertion_order'] as num?)?.toInt() ??
+          100,
+      sticky: ((json['sticky'] as num?)?.toInt() ?? 0).clamp(0, 999),
+      cooldown: ((json['cooldown'] as num?)?.toInt() ?? 0).clamp(0, 999),
+      delay: ((json['delay'] as num?)?.toInt() ?? 0).clamp(0, 999),
+      excludeRecursion: json['excludeRecursion'] == true,
+      preventRecursion: json['preventRecursion'] == true,
+      delayUntilRecursion:
+          json['delayUntilRecursion'] == true ||
+          (json['delayUntilRecursion'] is num &&
+              (json['delayUntilRecursion'] as num).toInt() > 0),
+      highlightInProse: json['highlightInProse'] is bool
+          ? json['highlightInProse'] as bool
+          : null,
+    );
+  }
 }
 
 /// 一篇完整的本地故事（文本冒险或小说续写；创建即锁定驱动引擎）。
@@ -1233,6 +1477,15 @@ class TextStory {
     this.compactions = const [],
     this.piSessionFile,
     this.boardAgentSessionFile,
+    this.personaId,
+    this.characterName = '',
+    this.loreTokenBudget = 0,
+    this.loreScanDepth = 6,
+    this.loreRecursiveScanning = true,
+    this.forkedFromStoryId,
+    this.forkedFromStoryTitle,
+    this.forkedAtBlockIndex,
+    this.forkedAt,
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
@@ -1257,9 +1510,21 @@ class TextStory {
   final List<TextStoryCompactionCheckpoint> compactions;
   final String? piSessionFile;
   final String? boardAgentSessionFile;
+  final String? personaId;
+  final String characterName;
+  final int loreTokenBudget;
+  final int loreScanDepth;
+  final bool loreRecursiveScanning;
+  final String? forkedFromStoryId;
+  final String? forkedFromStoryTitle;
+  final int? forkedAtBlockIndex;
+  final DateTime? forkedAt;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isForked =>
+      forkedFromStoryId != null && forkedFromStoryId!.isNotEmpty;
 
   bool get isOfficialEngine => engine == TextStoryEngine.officialNai;
   bool get isThirdPartyEngine => engine == TextStoryEngine.thirdParty;
@@ -1326,6 +1591,16 @@ class TextStory {
     bool clearPiSessionFile = false,
     String? boardAgentSessionFile,
     bool clearBoardAgentSessionFile = false,
+    String? personaId,
+    bool clearPersonaId = false,
+    String? characterName,
+    int? loreTokenBudget,
+    int? loreScanDepth,
+    bool? loreRecursiveScanning,
+    String? forkedFromStoryId,
+    String? forkedFromStoryTitle,
+    int? forkedAtBlockIndex,
+    DateTime? forkedAt,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1353,6 +1628,16 @@ class TextStory {
     boardAgentSessionFile: clearBoardAgentSessionFile
         ? null
         : (boardAgentSessionFile ?? this.boardAgentSessionFile),
+    personaId: clearPersonaId ? null : (personaId ?? this.personaId),
+    characterName: characterName ?? this.characterName,
+    loreTokenBudget: loreTokenBudget ?? this.loreTokenBudget,
+    loreScanDepth: loreScanDepth ?? this.loreScanDepth,
+    loreRecursiveScanning:
+        loreRecursiveScanning ?? this.loreRecursiveScanning,
+    forkedFromStoryId: forkedFromStoryId ?? this.forkedFromStoryId,
+    forkedFromStoryTitle: forkedFromStoryTitle ?? this.forkedFromStoryTitle,
+    forkedAtBlockIndex: forkedAtBlockIndex ?? this.forkedAtBlockIndex,
+    forkedAt: forkedAt ?? this.forkedAt,
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1384,6 +1669,17 @@ class TextStory {
       'piSessionFile': piSessionFile,
     if (boardAgentSessionFile != null && boardAgentSessionFile!.isNotEmpty)
       'boardAgentSessionFile': boardAgentSessionFile,
+    if (personaId != null && personaId!.isNotEmpty) 'personaId': personaId,
+    if (characterName.isNotEmpty) 'characterName': characterName,
+    if (loreTokenBudget > 0) 'loreTokenBudget': loreTokenBudget,
+    if (loreScanDepth != 6) 'loreScanDepth': loreScanDepth,
+    if (!loreRecursiveScanning) 'loreRecursiveScanning': false,
+    if (forkedFromStoryId != null && forkedFromStoryId!.isNotEmpty)
+      'forkedFromStoryId': forkedFromStoryId,
+    if (forkedFromStoryTitle != null && forkedFromStoryTitle!.isNotEmpty)
+      'forkedFromStoryTitle': forkedFromStoryTitle,
+    if (forkedAtBlockIndex != null) 'forkedAtBlockIndex': forkedAtBlockIndex,
+    if (forkedAt != null) 'forkedAt': forkedAt!.toIso8601String(),
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
@@ -1443,6 +1739,21 @@ class TextStory {
       ),
       piSessionFile: json['piSessionFile'] as String?,
       boardAgentSessionFile: json['boardAgentSessionFile'] as String?,
+      personaId: json['personaId'] as String?,
+      characterName: (json['characterName'] as String?) ?? '',
+      loreTokenBudget: ((json['loreTokenBudget'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        1000000,
+      ),
+      loreScanDepth: ((json['loreScanDepth'] as num?)?.toInt() ?? 6).clamp(
+        1,
+        32,
+      ),
+      loreRecursiveScanning: json['loreRecursiveScanning'] != false,
+      forkedFromStoryId: json['forkedFromStoryId'] as String?,
+      forkedFromStoryTitle: json['forkedFromStoryTitle'] as String?,
+      forkedAtBlockIndex: (json['forkedAtBlockIndex'] as num?)?.toInt(),
+      forkedAt: DateTime.tryParse((json['forkedAt'] as String?) ?? ''),
       params: json['params'] is Map<String, dynamic>
           ? TextGenerationParams.fromJson(
               json['params'] as Map<String, dynamic>,
@@ -1794,6 +2105,14 @@ class TextScenarioTemplate {
       TextStoryEngine.thirdParty,
     ],
     this.boardBlueprint = '',
+    this.alternateOpenings = const [],
+    this.coverPath,
+    this.characterName = '',
+    this.creator = '',
+    this.creatorNotes = '',
+    this.sourceFormat = 'native',
+    this.linkedLoreGroupId,
+    this.hasLegacyStatusBar = false,
     this.isCustom = false,
   });
 
@@ -1811,7 +2130,20 @@ class TextScenarioTemplate {
   final List<TextAdventureSuggestion> initialSuggestions;
   final List<TextStoryEngine> supportedEngines;
   final String boardBlueprint;
+  final List<String> alternateOpenings;
+  final String? coverPath;
+  final String characterName;
+  final String creator;
+  final String creatorNotes;
+  final String sourceFormat;
+  final String? linkedLoreGroupId;
+  final bool hasLegacyStatusBar;
   final bool isCustom;
+
+  List<String> get allOpenings => List.unmodifiable([
+    opening,
+    ...alternateOpenings.where((s) => s.trim().isNotEmpty),
+  ]);
 
   bool get supportsOfficialNai =>
       supportedEngines.contains(TextStoryEngine.officialNai);
@@ -1833,6 +2165,16 @@ class TextScenarioTemplate {
     List<TextAdventureSuggestion>? initialSuggestions,
     List<TextStoryEngine>? supportedEngines,
     String? boardBlueprint,
+    List<String>? alternateOpenings,
+    String? coverPath,
+    bool clearCoverPath = false,
+    String? characterName,
+    String? creator,
+    String? creatorNotes,
+    String? sourceFormat,
+    String? linkedLoreGroupId,
+    bool clearLinkedLoreGroupId = false,
+    bool? hasLegacyStatusBar,
     bool? isCustom,
   }) => TextScenarioTemplate(
     id: id ?? this.id,
@@ -1849,6 +2191,16 @@ class TextScenarioTemplate {
     initialSuggestions: initialSuggestions ?? this.initialSuggestions,
     supportedEngines: supportedEngines ?? this.supportedEngines,
     boardBlueprint: boardBlueprint ?? this.boardBlueprint,
+    alternateOpenings: alternateOpenings ?? this.alternateOpenings,
+    coverPath: clearCoverPath ? null : (coverPath ?? this.coverPath),
+    characterName: characterName ?? this.characterName,
+    creator: creator ?? this.creator,
+    creatorNotes: creatorNotes ?? this.creatorNotes,
+    sourceFormat: sourceFormat ?? this.sourceFormat,
+    linkedLoreGroupId: clearLinkedLoreGroupId
+        ? null
+        : (linkedLoreGroupId ?? this.linkedLoreGroupId),
+    hasLegacyStatusBar: hasLegacyStatusBar ?? this.hasLegacyStatusBar,
     isCustom: isCustom ?? this.isCustom,
   );
 
@@ -1868,6 +2220,15 @@ class TextScenarioTemplate {
       'initialSuggestions': initialSuggestions.map((s) => s.toJson()).toList(),
     'supportedEngines': supportedEngines.map((e) => e.name).toList(),
     if (boardBlueprint.isNotEmpty) 'boardBlueprint': boardBlueprint,
+    if (alternateOpenings.isNotEmpty) 'alternateOpenings': alternateOpenings,
+    if (coverPath != null && coverPath!.isNotEmpty) 'coverPath': coverPath,
+    if (characterName.isNotEmpty) 'characterName': characterName,
+    if (creator.isNotEmpty) 'creator': creator,
+    if (creatorNotes.isNotEmpty) 'creatorNotes': creatorNotes,
+    if (sourceFormat != 'native') 'sourceFormat': sourceFormat,
+    if (linkedLoreGroupId != null && linkedLoreGroupId!.isNotEmpty)
+      'linkedLoreGroupId': linkedLoreGroupId,
+    if (hasLegacyStatusBar) 'hasLegacyStatusBar': true,
     'isCustom': isCustom,
   };
 
@@ -1915,6 +2276,18 @@ class TextScenarioTemplate {
       ),
       supportedEngines: List.unmodifiable(parsedEngines),
       boardBlueprint: (json['boardBlueprint'] as String?) ?? '',
+      alternateOpenings: List.unmodifiable(
+        ((json['alternateOpenings'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .where((s) => s.trim().isNotEmpty),
+      ),
+      coverPath: json['coverPath'] as String?,
+      characterName: (json['characterName'] as String?) ?? '',
+      creator: (json['creator'] as String?) ?? '',
+      creatorNotes: (json['creatorNotes'] as String?) ?? '',
+      sourceFormat: (json['sourceFormat'] as String?) ?? 'native',
+      linkedLoreGroupId: json['linkedLoreGroupId'] as String?,
+      hasLegacyStatusBar: json['hasLegacyStatusBar'] == true,
       isCustom: json['isCustom'] != false,
     );
   }
@@ -1952,6 +2325,7 @@ class TextContextAssembly {
     required this.memoryPreview,
     required this.storyBodyText,
     this.systemPreview = '',
+    this.loreEvaluation = LorebookEvaluationResult.empty,
   });
 
   final List<Map<String, String>> messages;
@@ -1965,22 +2339,20 @@ class TextContextAssembly {
   final String memoryPreview;
   final String storyBodyText;
   final String systemPreview;
+  final LorebookEvaluationResult loreEvaluation;
 
   int get totalTokens =>
       memoryTokens + lorebookTokens + storyTokens + authorsNoteTokens;
 
-  /// 按照 Xialong v1 / GLM-4.6 最佳实践拼装上下文。
+  /// 按照 Xialong v1 / GLM-4.6 最佳实践拼装上下文（同步接入人设、宏展开与分类进阶世界书评估）。
   static TextContextAssembly assemble({
     required TextStory story,
     required List<TextLorebookEntry> availableLorebooks,
     int contextBudget = 28672,
     String? steeringInstruction,
+    TextPersona? persona,
   }) {
-    // 1. 扫描最近文本触发当前故事可见的世界书关键词（故事专属 + 挂载共享组）
-    final recentText = story.blocks
-        .skip(story.blocks.length > 24 ? story.blocks.length - 24 : 0)
-        .map((b) => b.activeText)
-        .join('\n');
+    final expander = TextStudioMacroExpander.forStory(story, persona: persona);
     final boardPool = story.isThirdPartyEngine
         ? story.boardCards
               .where((c) => c.pinToContext)
@@ -1988,15 +2360,27 @@ class TextContextAssembly {
               .where((s) => s.isNotEmpty)
               .join('\n')
         : '';
-    final scanPool =
-        '$recentText\n${story.memory}\n${story.adventureNotes.toContextLine()}\n$boardPool';
-    final triggered = availableLorebooks
-        .where(
-          (entry) => entry.appliesToStory(story) && entry.matchesText(scanPool),
-        )
-        .toList(growable: false);
+    final extraScan = [
+      expander.expand(story.memory),
+      story.adventureNotes.toContextLine(),
+      boardPool,
+      if (steeringInstruction != null && steeringInstruction.trim().isNotEmpty)
+        steeringInstruction.trim(),
+    ].join('\n');
+    final maxLoreBudget = story.loreTokenBudget > 0
+        ? story.loreTokenBudget
+        : (contextBudget * 0.25).round();
+    final loreEval = TextLorebookEvaluator.evaluate(
+      story: story,
+      availableLorebooks: availableLorebooks,
+      extraScanText: extraScan,
+      persona: persona,
+      tokenBudgetOverride: maxLoreBudget,
+    );
+    final includedLore = loreEval.triggeredEntries;
+    final loreTok = loreEval.totalTokens;
 
-    // 2. 构建 ATTG + 冒险便签 + Memory 顶部块
+    // 2. 构建 ATTG + 冒险便签 + 人设 + Memory 顶部块
     final headerParts = <String>[];
     final attgParts = <String>[];
     if (story.title.trim().isNotEmpty) {
@@ -2014,29 +2398,26 @@ class TextContextAssembly {
     if (story.mode == TextStoryMode.adventure && !story.adventureNotes.isEmpty) {
       headerParts.add(story.adventureNotes.toContextLine());
     }
-    if (story.memory.trim().isNotEmpty) {
-      headerParts.add(story.memory.trim());
+    if (persona != null) {
+      final pBlock = persona.toContextBlock();
+      if (pBlock.isNotEmpty) {
+        headerParts.add('[Player Persona]\n$pBlock');
+      }
+    }
+    final expandedMemory = expander.expand(story.memory.trim());
+    if (expandedMemory.isNotEmpty) {
+      headerParts.add(expandedMemory);
     }
     final memoryBlock = headerParts.join('\n');
     final memoryTok = estimateTextTokens(memoryBlock);
 
-    // 3. 构建命中的世界书块（按预算保护，不超过总窗口 25%）
-    final maxLoreBudget = (contextBudget * 0.25).round();
-    final includedLore = <TextLorebookEntry>[];
-    var loreTok = 0;
-    for (final entry in triggered) {
-      final t = entry.estimatedTokens;
-      if (loreTok + t <= maxLoreBudget || includedLore.isEmpty) {
-        includedLore.add(entry);
-        loreTok += t;
-      }
-    }
+    // 3. 构建命中的世界书块
     final loreBlock = includedLore
-        .map((e) => '---\n${e.name}:\n${e.content.trim()}')
+        .map((e) => '---\n${e.name}:\n${expander.expand(e.content.trim())}')
         .join('\n');
 
     // 4. 格式化故事段落，倒数第 3 段位置插入 Author's Note，并做总预算裁剪（留足估算安全边际）
-    final authorsNote = story.authorsNote.trim();
+    final authorsNote = expander.expand(story.authorsNote.trim());
     final authorsNoteTok = estimateTextTokens(authorsNote);
     final safetyReserve = contextBudget >= 8192 ? 1024 : 256;
     final remainingStoryBudget =
@@ -2136,6 +2517,7 @@ class TextContextAssembly {
       memoryPreview: memoryBlock,
       storyBodyText: storyBody,
       systemPreview: systemDirectivePreview,
+      loreEvaluation: loreEval,
     );
   }
 }
@@ -2154,6 +2536,9 @@ class ThirdPartyContextStats {
     required this.triggeredLorebooks,
     required this.pinnedBoardSnippets,
     required this.staticPreview,
+    this.personaTokens = 0,
+    this.personaPreview = '',
+    this.loreEvaluation = LorebookEvaluationResult.empty,
   });
 
   final int contextWindow;
@@ -2162,27 +2547,38 @@ class ThirdPartyContextStats {
   final int loreTokens;
   final int notesTokens;
   final int storyTokens;
+  final int personaTokens;
+  final String personaPreview;
   final List<TextLorebookEntry> triggeredLorebooks;
   final List<String> pinnedBoardSnippets;
   final String staticPreview;
+  final LorebookEvaluationResult loreEvaluation;
 
-  int get dynamicTokens => boardTokens + loreTokens + notesTokens;
+  int get dynamicTokens =>
+      personaTokens + boardTokens + loreTokens + notesTokens;
   int get estimatedTotalTokens => staticTokens + dynamicTokens + storyTokens;
 
   static ThirdPartyContextStats compute({
     required TextStory story,
     required List<TextLorebookEntry> availableLorebooks,
     required int contextWindow,
+    TextPersona? persona,
   }) {
+    final expander = TextStudioMacroExpander.forStory(story, persona: persona);
+    final composedSys = story.params.composeEffectiveSystemPrompt(
+      expand: expander.expand,
+    );
     final staticParts = <String>[
       if (story.params.systemPromptPrefix.trim().isNotEmpty)
-        '[Prefix]\n${story.params.systemPromptPrefix.trim()}',
-      if (story.params.systemPrompt.trim().isNotEmpty)
-        '[Story System]\n${story.params.systemPrompt.trim()}',
+        '[Prefix]\n${expander.expand(story.params.systemPromptPrefix.trim())}',
+      if (composedSys.isNotEmpty) '[Story System]\n$composedSys',
       'Story Title: ${story.title}\nMode: ${story.mode.name}',
     ];
     final staticPreview = staticParts.join('\n\n');
     final staticTok = estimateTextTokens(staticPreview);
+
+    final personaBlock = persona?.toContextBlock() ?? '';
+    final personaTok = estimateTextTokens(personaBlock);
 
     final pinnedSnippets = story.boardCards
         .where((c) => c.pinToContext)
@@ -2192,27 +2588,19 @@ class ThirdPartyContextStats {
     final boardText = pinnedSnippets.join('\n\n');
     final boardTok = estimateTextTokens(boardText);
 
-    // 只按近期故事块 + 置顶面板 + 备注扫描世界书，彻底忽略旧 NAI adventureNotes
-    final recentBlocks = story.blocks
-        .where((b) => !b.source.isOoc)
-        .toList(growable: false);
-    final recentTail = recentBlocks.length > 16
-        ? recentBlocks.sublist(recentBlocks.length - 16)
-        : recentBlocks;
-    final scanPool = [
-      for (final b in recentTail) b.activeText,
-      boardText,
-      story.memory,
-      story.authorsNote,
-    ].join('\n');
-    final triggered = availableLorebooks
-        .where((e) => e.appliesToStory(story) && e.matchesText(scanPool))
-        .toList(growable: false);
-    final loreTok = triggered.fold<int>(0, (sum, e) => sum + e.estimatedTokens);
+    final loreEval = TextLorebookEvaluator.evaluate(
+      story: story,
+      availableLorebooks: availableLorebooks,
+      extraScanText: boardText,
+      persona: persona,
+    );
+    final triggered = loreEval.triggeredEntries;
+    final loreTok = loreEval.totalTokens;
 
     final notesText = [
-      if (story.memory.trim().isNotEmpty) story.memory.trim(),
-      if (story.authorsNote.trim().isNotEmpty) story.authorsNote.trim(),
+      if (story.memory.trim().isNotEmpty) expander.expand(story.memory.trim()),
+      if (story.authorsNote.trim().isNotEmpty)
+        expander.expand(story.authorsNote.trim()),
     ].join('\n\n');
     final notesTok = estimateTextTokens(notesText);
 
@@ -2225,6 +2613,8 @@ class ThirdPartyContextStats {
     return ThirdPartyContextStats(
       contextWindow: contextWindow,
       staticTokens: staticTok,
+      personaTokens: personaTok,
+      personaPreview: personaBlock,
       boardTokens: boardTok,
       loreTokens: loreTok,
       notesTokens: notesTok,
@@ -2232,6 +2622,7 @@ class ThirdPartyContextStats {
       triggeredLorebooks: List.unmodifiable(triggered),
       pinnedBoardSnippets: List.unmodifiable(pinnedSnippets),
       staticPreview: staticPreview,
+      loreEvaluation: loreEval,
     );
   }
 }

@@ -617,5 +617,139 @@ void main() {
       );
       expect(controller.state.activeStory!.params.presetId, 'pi_deep_rp');
     });
+
+    test('V2: persona_manage, E2 lorebook_manage, fork_story, modular preset_manage, and text_context evaluation', () async {
+      // 1. Switch to a thirdParty story
+      final scRes = await tools.execute(
+        'scenario_manage',
+        {
+          'action': 'create',
+          'mode': 'adventure',
+          'title': '汐见町 V2 测试',
+          'description': 'V2 能力测试剧本',
+          'supported_engines': ['thirdParty'],
+          'opening': '防波堤上的旧钟停在 17:47。',
+        },
+        token,
+      );
+      final scId = ((scRes['details'] as Map)['scenario'] as Map)['id'] as String;
+      await tools.execute(
+        'scenario_manage',
+        {'action': 'start_story', 'id': scId},
+        token,
+      );
+      final parentStory = controller.state.activeStory!;
+      expect(parentStory.engine, TextStoryEngine.thirdParty);
+
+      // 2. persona_manage create -> set_default -> bind_story -> list
+      final pCreate = await tools.execute(
+        'persona_manage',
+        {
+          'action': 'create',
+          'name': '苍羽澪',
+          'role_tag': '漂泊少女',
+          'description': '银白及腰长发，冷静敏锐。',
+          'is_default': true,
+        },
+        token,
+      );
+      final pId = ((pCreate['details'] as Map)['persona'] as Map)['id'] as String;
+      await tools.execute(
+        'persona_manage',
+        {'action': 'bind_story', 'id': pId},
+        token,
+      );
+      expect(controller.state.activeStory!.personaId, pId);
+      final pList = await tools.execute('persona_manage', {'action': 'list'}, token);
+      expect(((pList['details'] as Map)['personas'] as List).length, 1);
+
+      // 3. lorebook_manage with E2 fields (category, trigger_mode, sticky, secondary_keys)
+      final loreCreate = await tools.execute(
+        'lorebook_manage',
+        {
+          'action': 'create',
+          'name': '停摆的钟楼',
+          'category': 'location',
+          'trigger_mode': 'normal',
+          'keys': ['17:47', '钟楼'],
+          'secondary_keys': ['防波堤'],
+          'selective_logic': 'and_any',
+          'sticky': 2,
+          'cooldown': 1,
+          'content': '镇上的旧钟永远停在 17:47。',
+        },
+        token,
+      );
+      final loreMap = (loreCreate['details'] as Map)['entry'] as Map<String, dynamic>;
+      expect(loreMap['category'], 'location');
+      expect(loreMap['sticky'], 2);
+
+      // 4. text_context reports active_persona & lorebook_evaluation
+      final ctxRes = await tools.execute(
+        'text_context',
+        {'include_lorebook': true},
+        token,
+      );
+      final ctxDetails = ctxRes['details'] as Map<String, dynamic>;
+      expect((ctxDetails['active_persona'] as Map)['name'], '苍羽澪');
+      final loreEval = ctxDetails['lorebook_evaluation'] as Map<String, dynamic>;
+      expect((loreEval['active'] as List), isNotEmpty);
+
+      // 5. preset_manage modular prompt_modules
+      final modPreset = await tools.execute(
+        'preset_manage',
+        {
+          'action': 'create',
+          'engine': 'thirdParty',
+          'name': '模块化深潜',
+          'description': '自定义两段模块',
+          'prompt_modules': [
+            {
+              'id': 'm1',
+              'name': '克制叙事',
+              'role': 'style',
+              'enabled': true,
+              'content': '保持冷静克制的白描。',
+            },
+            {
+              'id': 'm2',
+              'name': '禁用模块',
+              'role': 'rule',
+              'enabled': false,
+              'content': '此段不应生效。',
+            },
+          ],
+        },
+        token,
+      );
+      final modPresetId = ((modPreset['details'] as Map)['preset'] as Map)['id'] as String;
+      await tools.execute('preset_manage', {'action': 'apply', 'id': modPresetId}, token);
+      expect(controller.state.activeStory!.params.promptModules.length, 2);
+      expect(
+        controller.state.activeStory!.params.composeEffectiveSystemPrompt(),
+        contains('保持冷静克制的白描'),
+      );
+      expect(
+        controller.state.activeStory!.params.composeEffectiveSystemPrompt(),
+        isNot(contains('此段不应生效')),
+      );
+
+      // 6. story_blocks_manage fork_story creates an independent branch
+      final blockId = controller.state.activeStory!.blocks.first.id;
+      final forkRes = await tools.execute(
+        'story_blocks_manage',
+        {
+          'action': 'fork_story',
+          'block_id': blockId,
+          'title': '汐见町 · 暴雨支线',
+        },
+        token,
+      );
+      final forkedStoryMap = forkRes['details'] as Map<String, dynamic>;
+      expect(forkedStoryMap['title'], '汐见町 · 暴雨支线');
+      expect(controller.state.activeStory!.id, forkedStoryMap['story_id']);
+      expect(controller.state.activeStory!.forkedFromStoryId, parentStory.id);
+      expect(controller.state.activeStory!.forkedAtBlockIndex, 0);
+    });
   });
 }

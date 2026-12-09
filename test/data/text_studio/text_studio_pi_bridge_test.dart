@@ -43,6 +43,7 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
+    TextPersona? persona,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -140,6 +141,7 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
   Future<void> syncOptions({
     required TextStory story,
     required TextModelOption model,
+    TextPersona? persona,
   }) async {
     syncOptionsCount++;
   }

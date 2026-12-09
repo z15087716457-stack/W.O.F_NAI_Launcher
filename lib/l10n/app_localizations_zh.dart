@@ -21095,13 +21095,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_showOocBlocks => '显示幕后对话';
 
   @override
-  String get textStudio_thirdPartyNotesTitle => '背景与导演备忘';
+  String get textStudio_thirdPartyNotesTitle => '故事背景';
 
   @override
-  String get textStudio_boardNotesBackground => '故事背景备忘';
+  String get textStudio_boardNotesBackground => '背景设定';
 
   @override
-  String get textStudio_boardNotesDirector => '常驻导演提示';
+  String get textStudio_boardNotesDirector => '导演提示';
 
   @override
   String get textStudio_dragReorderTooltip => '拖拽调整卡片顺序';
@@ -42317,13 +42317,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_showOocBlocks => '顯示幕後對話';
 
   @override
-  String get textStudio_thirdPartyNotesTitle => '背景與導演備忘';
+  String get textStudio_thirdPartyNotesTitle => '故事背景';
 
   @override
-  String get textStudio_boardNotesBackground => '故事背景備忘';
+  String get textStudio_boardNotesBackground => '背景設定';
 
   @override
-  String get textStudio_boardNotesDirector => '常駐導演提示';
+  String get textStudio_boardNotesDirector => '導演提示';
 
   @override
   String get textStudio_dragReorderTooltip => '拖曳調整卡片順序';

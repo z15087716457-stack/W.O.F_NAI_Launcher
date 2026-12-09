@@ -21337,13 +21337,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_showOocBlocks => '舞台裏の会話を表示';
 
   @override
-  String get textStudio_thirdPartyNotesTitle => '背景・ディレクターメモ';
+  String get textStudio_thirdPartyNotesTitle => 'ストーリー背景';
 
   @override
-  String get textStudio_boardNotesBackground => '物語の背景メモ';
+  String get textStudio_boardNotesBackground => '背景設定';
 
   @override
-  String get textStudio_boardNotesDirector => '常駐ディレクター指示';
+  String get textStudio_boardNotesDirector => 'ディレクター指示';
 
   @override
   String get textStudio_dragReorderTooltip => 'ドラッグして並び替え';

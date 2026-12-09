@@ -75,7 +75,7 @@ export const boardAgentBridgeToolDefinition = {
 
 export const lorebookManageToolDefinition = {
   name: 'lorebook_manage',
-  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Use sparingly when introducing persistent canon (characters, factions, locations, rules) worth recalling in future chapters.',
+  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports category, trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
   parameters: Type.Object({
     action: E(['list', 'get', 'upsert', 'delete']),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
@@ -84,6 +84,21 @@ export const lorebookManageToolDefinition = {
     keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
     content: Type.Optional(Type.String({ maxLength: 6000 })),
     enabled: Type.Optional(Type.Boolean()),
+    category: Type.Optional(E(['general', 'character', 'location', 'item', 'faction', 'rule'])),
+    trigger_mode: Type.Optional(E(['keyword', 'constant', 'manual'])),
+    secondary_keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
+    selective_logic: Type.Optional(E(['andAny', 'notAll', 'notAny', 'andAll'])),
+    case_sensitive: Type.Optional(Type.Boolean()),
+    match_whole_words: Type.Optional(Type.Boolean()),
+    use_regex: Type.Optional(Type.Boolean()),
+    priority: Type.Optional(Type.Integer({ minimum: -999, maximum: 9999 })),
+    sticky: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+    cooldown: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+    delay: Type.Optional(Type.Integer({ minimum: 0, maximum: 999 })),
+    exclude_recursion: Type.Optional(Type.Boolean()),
+    prevent_recursion: Type.Optional(Type.Boolean()),
+    delay_until_recursion: Type.Optional(Type.Boolean()),
+    highlight_in_prose: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
   }, { additionalProperties: false }),
 };
 

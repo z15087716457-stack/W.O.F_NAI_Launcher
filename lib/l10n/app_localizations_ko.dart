@@ -21415,13 +21415,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_showOocBlocks => '막후 대화 표시';
 
   @override
-  String get textStudio_thirdPartyNotesTitle => '배경 및 디렉터 메모';
+  String get textStudio_thirdPartyNotesTitle => '스토리 배경';
 
   @override
-  String get textStudio_boardNotesBackground => '스토리 배경 메모';
+  String get textStudio_boardNotesBackground => '배경 설정';
 
   @override
-  String get textStudio_boardNotesDirector => '상시 디렉터 지침';
+  String get textStudio_boardNotesDirector => '디렉터 프롬프트';
 
   @override
   String get textStudio_dragReorderTooltip => '드래그하여 카드 순서 변경';

@@ -1,5 +1,6 @@
 /// Text Studio Agent 专用工具清单（与生图 Agent 工具完全隔离）。
 const naiTextAgentDomainToolNames = [
+  'persona_manage',
   'lorebook_manage',
   'lorebook_group_manage',
   'scenario_manage',

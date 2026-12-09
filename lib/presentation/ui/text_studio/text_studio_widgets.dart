@@ -20,6 +20,7 @@ import 'scene_forge_icon.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
+import 'text_studio_v2_dialogs.dart';
 
 /// 左侧：本地故事库侧栏（262px，与原型对齐）。
 class TextStudioStorySidebar extends StatefulWidget {
@@ -237,6 +238,7 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                       return _StoryListItem(
                         story: story,
                         modelOption: modelOpt,
+                        regexRules: widget.data.regexRules,
                         active: active,
                         isAdventure: isAdv,
                         onTap: () => widget.actions.onSelectStory(story.id),
@@ -288,6 +290,7 @@ class _StoryListItem extends StatefulWidget {
   const _StoryListItem({
     required this.story,
     this.modelOption,
+    this.regexRules = const [],
     required this.active,
     required this.isAdventure,
     required this.onTap,
@@ -296,6 +299,7 @@ class _StoryListItem extends StatefulWidget {
 
   final TextStory story;
   final TextModelOption? modelOption;
+  final List<TextRegexRule> regexRules;
   final bool active;
   final bool isAdventure;
   final VoidCallback onTap;
@@ -356,15 +360,34 @@ class _StoryListItemState extends State<_StoryListItem> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          s.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(
-                            12.5,
-                            weight: FontWeight.w600,
-                            color: c.ink,
-                          ),
+                        child: Row(
+                          children: [
+                            if (s.isForked) ...[
+                              Tooltip(
+                                message: s.forkedFromStoryTitle != null
+                                    ? '派生自「${s.forkedFromStoryTitle}」'
+                                    : '平行分支',
+                                child: Icon(
+                                  Icons.call_split_rounded,
+                                  size: 12,
+                                  color: c.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Flexible(
+                              child: Text(
+                                s.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.sans(
+                                  12.5,
+                                  weight: FontWeight.w600,
+                                  color: c.ink,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -411,7 +434,14 @@ class _StoryListItemState extends State<_StoryListItem> {
                   if (s.excerpt.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      s.excerpt,
+                      widget.regexRules.isEmpty
+                          ? s.excerpt
+                          : TextRegexApplier.apply(
+                              s.excerpt,
+                              widget.regexRules,
+                              stage: TextRegexStage.displayOnly,
+                              storyId: s.id,
+                            ).trim(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: UiText.sans(11.5, color: c.muted, height: 1.45),
@@ -483,6 +513,8 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     required this.isStreamingThis,
     required this.prefs,
     required this.activeLorebooks,
+    this.storyId,
+    this.regexRules = const [],
     this.showInlineThinking = false,
     this.liveThinkingText = '',
     this.liveThinkingCompleted = false,
@@ -490,6 +522,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     required this.onCycleBranch,
     required this.onEditBlock,
     required this.onRewindHere,
+    this.onForkHere,
     required this.onAttachImage,
     required this.onToggleIllusCollapsed,
     required this.onRemoveIllus,
@@ -503,6 +536,8 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final bool isStreamingThis;
   final TextReadingPrefs prefs;
   final List<TextLorebookEntry> activeLorebooks;
+  final String? storyId;
+  final List<TextRegexRule> regexRules;
   final bool showInlineThinking;
   final String liveThinkingText;
   final bool liveThinkingCompleted;
@@ -510,6 +545,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final ValueChanged<int> onCycleBranch;
   final ValueChanged<String> onEditBlock;
   final VoidCallback onRewindHere;
+  final VoidCallback? onForkHere;
   final VoidCallback onAttachImage;
   final VoidCallback onToggleIllusCollapsed;
   final VoidCallback onRemoveIllus;
@@ -630,7 +666,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
 
     final keywordMap = <String, TextLorebookEntry>{};
     for (final entry in widget.activeLorebooks) {
-      if (!entry.enabled) continue;
+      if (!entry.shouldHighlightInProse || entry.useRegex) continue;
       for (final k in entry.keys) {
         final trimmed = k.trim();
         if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
@@ -808,12 +844,20 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       );
     }
 
-    final trimmedProse = blk.activeText.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    final displayProse = isOoc
+        ? blk.activeText
+        : TextRegexApplier.apply(
+            blk.activeText,
+            widget.regexRules,
+            stage: TextRegexStage.displayOnly,
+            storyId: widget.storyId,
+          );
+    final trimmedProse = displayProse.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final showActions = _hover && !widget.isStreamingThis;
     final inlineRightActions =
         (isDo || isSay) &&
         !trimmedProse.contains('\n') &&
-        trimmedProse.length <= 26 &&
+        trimmedProse.length <= 20 &&
         blk.illustration == null;
 
     Widget buildActionRow() => Row(
@@ -825,6 +869,11 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           _TinyAction(
             label: l.textStudio_rewindHere,
             onTap: widget.onRewindHere,
+          ),
+        if (!isOoc && widget.onForkHere != null)
+          _TinyAction(
+            label: '分叉',
+            onTap: widget.onForkHere!,
           ),
         if (!isOoc) ...[
           _TinyAction(
@@ -869,6 +918,18 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         effectiveThinking.trim().isNotEmpty;
     final showHarnessTools = isAiReply && effectiveToolSteps.isNotEmpty;
 
+    // B8 12.1：左侧语义竖线只包裹正文/OOC徽标本体，按行高半行距精确齐平首行字顶与末行字底；
+    // TextStudioProseMarkdown 末段自带 8px pPadding，非玩家短动作块需一并扣除该 8px，确保竖线底端严格贴齐末行字底。
+    final isPlayerAction = isDo || isSay;
+    final proseFs = widget.prefs.fontSize;
+    final proseHalfLead = (proseFs * (1.88 - 1.0) / 2.0 - 0.5).clamp(2.5, 10.0);
+    final oocFs = (proseFs - 1.0).clamp(12.5, 16.0);
+    final oocHalfLead = (oocFs * (1.68 - 1.0) / 2.0 - 0.5).clamp(2.0, 8.0);
+    final barTopInset = isOoc ? 1.0 : proseHalfLead;
+    final barBottomInset = isOoc
+        ? (8.0 + oocHalfLead)
+        : (isPlayerAction ? proseHalfLead : (8.0 + proseHalfLead));
+
     final proseCard = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -877,172 +938,184 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         child: Padding(
           key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
           padding: EdgeInsets.only(
-            top: (isDo || isSay || isOocUser) ? 10 : 4,
-            bottom: isOocAi ? 8 : 4,
+            top: (isDo || isSay || isOocUser) ? 2 : 0,
+            bottom: inlineRightActions ? 8 : (isOocAi ? 2 : 0),
           ),
-          child: Stack(
-            children: [
-              Container(
-                key: Key('text-studio-block-surface-${blk.id}'),
-                width: double.infinity,
-                padding: inlineRightActions
-                    ? const EdgeInsets.fromLTRB(14, 7, 6, 7)
-                    : isOoc
-                    ? const EdgeInsets.fromLTRB(14, 8, 6, 6)
-                    : const EdgeInsets.fromLTRB(14, 8, 6, 4),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (isOoc) ...[
-                        Row(
-                          spacing: 6,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.evo.withValues(
-                                  alpha: isOocUser ? .18 : .12,
-                                ),
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: c.evo.withValues(alpha: .32),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                  Icon(
-                                    isOocUser
-                                        ? Icons.forum_outlined
-                                        : Icons.tune_rounded,
-                                    size: 11.5,
-                                    color: c.evo,
+          child: SizedBox(
+            key: Key('text-studio-block-surface-${blk.id}'),
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 14, right: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (isOoc) ...[
+                            Row(
+                              spacing: 6,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
                                   ),
-                                  Text(
-                                    isOocUser
-                                        ? l.textStudio_oocUserBadge
-                                        : l.textStudio_oocAiBadge,
-                                    style: UiText.sans(
-                                      10.5,
-                                      weight: FontWeight.w600,
-                                      color: c.evo,
+                                  decoration: BoxDecoration(
+                                    color: c.evo.withValues(
+                                      alpha: isOocUser ? .18 : .12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: c.evo.withValues(alpha: .32),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-                      Row(
-                        crossAxisAlignment: inlineRightActions
-                            ? CrossAxisAlignment.center
-                            : CrossAxisAlignment.start,
-                        children: [
-                          if (isDo)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                right: 8,
-                                top: inlineRightActions ? 0 : 4,
-                              ),
-                              child: Text(
-                                '>',
-                                style: UiText.mono(
-                                  13,
-                                  weight: FontWeight.w700,
-                                  color: c.muted,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 4,
+                                    children: [
+                                      Icon(
+                                        isOocUser
+                                            ? Icons.forum_outlined
+                                            : Icons.tune_rounded,
+                                        size: 11.5,
+                                        color: c.evo,
+                                      ),
+                                      Text(
+                                        isOocUser
+                                            ? l.textStudio_oocUserBadge
+                                            : l.textStudio_oocAiBadge,
+                                        style: UiText.sans(
+                                          10.5,
+                                          weight: FontWeight.w600,
+                                          color: c.evo,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            )
-                          else if (isSay)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                right: 6,
-                                top: inlineRightActions ? 0 : 2,
-                              ),
-                              child: Text(
-                                '“',
-                                style: UiText.sans(
-                                  16,
-                                  weight: FontWeight.w700,
-                                  color: c.warn,
-                                ),
-                              ),
+                              ],
                             ),
-                          Expanded(
-                            child: _buildRichProse(
-                              c,
-                              blk.activeText,
-                              isOoc: isOoc,
-                            ),
-                          ),
-                          if (inlineRightActions) ...[
-                            const SizedBox(width: 8),
-                            IgnorePointer(
-                              ignoring: !showActions,
-                              child: AnimatedOpacity(
-                                opacity: showActions ? 1 : 0,
-                                duration: const Duration(milliseconds: 130),
-                                child: buildActionRow(),
-                              ),
-                            ),
+                            const SizedBox(height: 5),
                           ],
-                        ],
-                      ),
-                      if (blk.illustration case final illus?
-                          when widget.prefs.showIllustrations) ...[
-                        const SizedBox(height: 10),
-                        _SceneIllustrationCard(
-                          illustration: illus,
-                          onToggleCollapsed: widget.onToggleIllusCollapsed,
-                          onRemove: widget.onRemoveIllus,
-                          onSendToImage: widget.onSendToImage,
-                        ),
-                      ],
-                      // 卡片内部独立轻底栏：固定占位零抖动、常态隐身、悬停丝滑淡入、100% 不遮字
-                      if (!inlineRightActions) ...[
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          height: 22,
-                          child: Row(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (blk.hasMultipleBranches)
-                                AnimatedOpacity(
-                                  opacity: showActions ? 1.0 : 0.62,
-                                  duration: const Duration(milliseconds: 130),
-                                  child: buildBranchPager(),
+                              if (isDo)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    right: 8,
+                                    top: (proseHalfLead - 1.5).clamp(1.5, 6.0),
+                                  ),
+                                  child: Text(
+                                    '>',
+                                    style: UiText.mono(
+                                      13,
+                                      weight: FontWeight.w700,
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                )
+                              else if (isSay)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    right: 6,
+                                    top: (proseHalfLead - 3.5).clamp(0.5, 4.0),
+                                  ),
+                                  child: Text(
+                                    '“',
+                                    style: UiText.sans(
+                                      16,
+                                      weight: FontWeight.w700,
+                                      color: c.warn,
+                                    ),
+                                  ),
                                 ),
-                              const Spacer(),
-                              IgnorePointer(
-                                ignoring: !showActions,
-                                child: AnimatedOpacity(
-                                  opacity: showActions ? 1 : 0,
-                                  duration: const Duration(milliseconds: 130),
-                                  child: buildActionRow(),
+                              Expanded(
+                                child: _buildRichProse(
+                                  c,
+                                  displayProse,
+                                  isOoc: isOoc,
                                 ),
                               ),
+                              if (inlineRightActions) ...[
+                                const SizedBox(width: 8),
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: (proseHalfLead - 2.0).clamp(1.0, 5.0),
+                                  ),
+                                  child: IgnorePointer(
+                                    ignoring: !showActions,
+                                    child: AnimatedOpacity(
+                                      opacity: showActions ? 1 : 0,
+                                      duration: const Duration(
+                                        milliseconds: 130,
+                                      ),
+                                      child: buildActionRow(),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
+                        ],
+                      ),
+                    ),
+                    if (barColor != Colors.transparent)
+                      Positioned(
+                        left: 0,
+                        top: barTopInset,
+                        bottom: barBottomInset,
+                        width: 2,
+                        child: DecoratedBox(
+                          key: Key('text-studio-block-bar-${blk.id}'),
+                          decoration: BoxDecoration(
+                            color: barColor,
+                            borderRadius: BorderRadius.circular(1),
+                          ),
                         ),
-                      ],
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-                if (barColor != Colors.transparent)
-                  Positioned(
-                    left: 0,
-                    top: 4,
-                    bottom: 4,
-                    width: 2,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: barColor,
-                        borderRadius: BorderRadius.circular(1),
+                if (blk.illustration case final illus?
+                    when widget.prefs.showIllustrations)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
+                    child: _SceneIllustrationCard(
+                      illustration: illus,
+                      onToggleCollapsed: widget.onToggleIllusCollapsed,
+                      onRemove: widget.onRemoveIllus,
+                      onSendToImage: widget.onSendToImage,
+                    ),
+                  ),
+                // 独立轻底栏（位于左侧竖线外）：固定 19px 占位零抖动、常态隐身、悬停淡入；贴近所属段落底部而非下段顶部
+                if (!inlineRightActions)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 6, 3),
+                    child: SizedBox(
+                      height: 19,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (blk.hasMultipleBranches)
+                            AnimatedOpacity(
+                              opacity: showActions ? 1.0 : 0.62,
+                              duration: const Duration(milliseconds: 130),
+                              child: buildBranchPager(),
+                            ),
+                          const Spacer(),
+                          IgnorePointer(
+                            ignoring: !showActions,
+                            child: AnimatedOpacity(
+                              opacity: showActions ? 1 : 0,
+                              duration: const Duration(milliseconds: 130),
+                              child: buildActionRow(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1050,7 +1123,8 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
             ),
           ),
         ),
-      );
+      ),
+    );
 
     if (!showHarnessThinking && !showHarnessTools) {
       return proseCard;
@@ -1501,6 +1575,93 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     );
   }
 
+  Widget _buildDirectorMacrosStrip(UiColors c, TextStory story) {
+    final macros = widget.data.directorMacros;
+    final expander = TextStudioMacroExpander.forStory(
+      story,
+      persona: widget.data.activePersona,
+    );
+    return Padding(
+      key: const Key('text-studio-director-macros-bar'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        spacing: 6,
+        children: [
+          Icon(Icons.bolt_rounded, size: 13, color: c.evo),
+          Text(
+            '导演宏',
+            style: UiText.sans(11, weight: FontWeight.w600, color: c.evo),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 5,
+                children: [
+                  for (final m in macros)
+                    Tooltip(
+                      message:
+                          '${m.instruction}${m.autoSubmit ? '（点击直发）' : '（填入微调）'}',
+                      child: InkWell(
+                        onTap: () {
+                          final text = expander.expand(m.instruction);
+                          if (m.autoSubmit) {
+                            widget.actions.onSubmitGenerate(text);
+                          } else {
+                            _controller.value = TextEditingValue(
+                              text: text,
+                              selection: TextSelection.collapsed(
+                                offset: text.length,
+                              ),
+                            );
+                            _focusNode.requestFocus();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.evo.withValues(alpha: .09),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: c.evo.withValues(alpha: .28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Text(
+                                m.label,
+                                style: UiText.sans(
+                                  11,
+                                  weight: FontWeight.w500,
+                                  color: c.ink,
+                                ),
+                              ),
+                              if (m.autoSubmit)
+                                Icon(
+                                  Icons.north_east_rounded,
+                                  size: 11,
+                                  color: c.evo,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -1559,6 +1720,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                   !widget.data.generating &&
                   !isThirdPartyOoc)
                 _buildQuickSuggestions(story, activeMode),
+              if (isThirdPartyOoc &&
+                  !widget.data.generating &&
+                  widget.data.directorMacros.isNotEmpty)
+                _buildDirectorMacrosStrip(c, story),
               ListenableBuilder(
                 listenable: _focusNode,
                 builder: (context, child) {
@@ -2221,8 +2386,12 @@ class TextStudioInspector extends StatefulWidget {
 class _TextStudioInspectorState extends State<TextStudioInspector> {
   late int _tab = widget.initialTab;
   String? _expandedLoreId;
+  LorebookCategory? _loreCategoryFilter;
   var _advancedExpanded = false;
   var _boardNotesExpanded = false;
+  var _loreEngineExpanded = false;
+  var _regexExpanded = false;
+  var _macrosExpanded = false;
   final _loreFilter = TextEditingController();
   final _memoryCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
@@ -2367,75 +2536,126 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
   }
 
   Future<void> _openNewLoreDialog() async {
-    final l = context.l10n;
-    final c = context.ui;
-    final nameCtrl = TextEditingController();
-    final keysCtrl = TextEditingController();
-    final contentCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextLorebookEntry>(
+        context: context,
+        builder: (_) => TextStudioLorebookEditorDialog(
+          defaultStoryId: widget.data.activeStory?.id,
         ),
-        title: Text(
-          l.textStudio_addEntry,
-          style: UiText.sans(14.5, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              _LabeledDialogField(
-                label: l.textStudio_loreName,
-                controller: nameCtrl,
-                autofocus: true,
-              ),
-              _LabeledDialogField(
-                label: l.textStudio_loreKeys,
-                controller: keysCtrl,
-              ),
-              _LabeledDialogField(
-                label: l.textStudio_loreContent,
-                controller: contentCtrl,
-                minLines: 3,
-                maxLines: 5,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.common_cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l.common_confirm),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      widget.actions.onAddLorebook(
-        name: nameCtrl.text.trim(),
-        keys: keysCtrl.text
-            .split(RegExp(r'[,，]'))
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList(),
-        content: contentCtrl.text.trim(),
-        storyId: widget.data.activeStory?.id,
       );
+      if (result == null) return;
+      if (widget.actions.onAddLorebookEntry != null) {
+        widget.actions.onAddLorebookEntry!(result);
+      } else {
+        widget.actions.onAddLorebook(
+          name: result.name,
+          keys: result.keys,
+          content: result.content,
+          storyId: result.storyId,
+          groupId: result.groupId,
+        );
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
     }
-    nameCtrl.dispose();
-    keysCtrl.dispose();
-    contentCtrl.dispose();
+  }
+
+  Future<void> _openEditLoreDialog(TextLorebookEntry entry) async {
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextLorebookEntry>(
+        context: context,
+        builder: (_) => TextStudioLorebookEditorDialog(
+          initialEntry: entry,
+          onConvertToPersona: widget.actions.onConvertLoreToPersona != null
+              ? () => widget.actions.onConvertLoreToPersona!(entry.id)
+              : null,
+        ),
+      );
+      if (result != null) {
+        widget.actions.onUpdateLorebook(result);
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openPersonaDialog({TextPersona? editing}) async {
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextPersona>(
+        context: context,
+        builder: (_) => TextStudioPersonaEditorDialog(initial: editing),
+      );
+      if (result == null) return;
+      if (editing != null) {
+        widget.actions.onUpdatePersona?.call(result);
+      } else {
+        widget.actions.onCreatePersona?.call(
+          name: result.name,
+          summary: result.summary,
+          description: result.description,
+          povHint: result.povHint,
+          isDefault: result.isDefault,
+        );
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openPromptModulesDialog(TextStory story) async {
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<List<TextPromptModule>>(
+        context: context,
+        builder: (_) => TextStudioPromptModulesDialog(
+          title: story.title,
+          initialModules: story.params.promptModules,
+        ),
+      );
+      if (result != null) {
+        widget.actions.onUpdateParams(
+          story.params.copyWith(promptModules: result),
+        );
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openRegexRuleDialog({TextRegexRule? editing}) async {
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextRegexRule>(
+        context: context,
+        builder: (_) => TextStudioRegexRuleDialog(
+          initial: editing,
+          activeStoryId: widget.data.activeStory?.id,
+        ),
+      );
+      if (result != null) {
+        widget.actions.onUpsertRegexRule?.call(result);
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
+  }
+
+  Future<void> _openDirectorMacroDialog({TextDirectorMacro? editing}) async {
+    widget.onModalOverlayChanged?.call(true);
+    try {
+      final result = await showDialog<TextDirectorMacro>(
+        context: context,
+        builder: (_) => TextStudioDirectorMacroDialog(initial: editing),
+      );
+      if (result != null) {
+        widget.actions.onUpsertDirectorMacro?.call(result);
+      }
+    } finally {
+      widget.onModalOverlayChanged?.call(false);
+    }
   }
 
   @override
@@ -2630,11 +2850,186 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     final hasManualNotes =
         story.memory.trim().isNotEmpty || story.authorsNote.trim().isNotEmpty;
     final notesOpen = _boardNotesExpanded;
+    final activePersona = widget.data.activePersona;
+    final personas = widget.data.personas;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
+        if (widget.actions.onBindStoryPersona != null ||
+            personas.isNotEmpty)
+          Container(
+            key: const Key('text-studio-board-persona-card'),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: activePersona != null
+                        ? c.accent.withValues(alpha: .16)
+                        : c.control,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: activePersona != null
+                          ? c.accent.withValues(alpha: .35)
+                          : c.border,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: activePersona != null
+                      ? Text(
+                          activePersona.name.characters.first,
+                          style: UiText.sans(
+                            11.5,
+                            weight: FontWeight.w700,
+                            color: c.accent,
+                          ),
+                        )
+                      : Icon(
+                          Icons.person_outline_rounded,
+                          size: 14,
+                          color: c.muted,
+                        ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        activePersona != null
+                            ? activePersona.name
+                            : '未绑定玩家人设',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(
+                          12,
+                          weight: FontWeight.w600,
+                          color: activePersona != null ? c.ink : c.muted,
+                        ),
+                      ),
+                      Text(
+                        activePersona != null &&
+                                activePersona.summary.trim().isNotEmpty
+                            ? activePersona.summary.trim()
+                            : '在每轮上下文注入主角身份与 {{user}}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(10.5, color: c.faint),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.actions.onBindStoryPersona != null)
+                  PopupMenuButton<String>(
+                    tooltip: '切换或新建玩家人设',
+                    color: c.raised,
+                    onSelected: (val) {
+                      if (val == '__create__') {
+                        _openPersonaDialog();
+                      } else if (val == '__clear__') {
+                        widget.actions.onBindStoryPersona!(story.id, null);
+                      } else {
+                        widget.actions.onBindStoryPersona!(story.id, val);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: '__clear__',
+                        child: Text(
+                          '不绑定人设',
+                          style: UiText.sans(12, color: c.muted),
+                        ),
+                      ),
+                      for (final p in personas)
+                        PopupMenuItem<String>(
+                          value: p.id,
+                          child: Row(
+                            children: [
+                              if (p.id == story.personaId)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: c.accent,
+                                  ),
+                                ),
+                              Expanded(
+                                child: Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(12, color: c.ink),
+                                ),
+                              ),
+                              if (p.isDefault)
+                                Text(
+                                  '默认',
+                                  style: UiText.sans(10, color: c.faint),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (widget.actions.onCreatePersona != null) ...[
+                        const PopupMenuDivider(),
+                        PopupMenuItem<String>(
+                          value: '__create__',
+                          child: Row(
+                            spacing: 6,
+                            children: [
+                              Icon(Icons.add, size: 14, color: c.accent),
+                              Text(
+                                '新建玩家人设…',
+                                style: UiText.sans(
+                                  12,
+                                  weight: FontWeight.w600,
+                                  color: c.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 3,
+                        children: [
+                          Text(
+                            '切换',
+                            style: UiText.sans(10.5, color: c.muted),
+                          ),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 13,
+                            color: c.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Row(
           children: [
             Text(
@@ -3139,16 +3534,23 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     List<TextLorebookEntry> triggeredList,
   ) {
     final q = _loreFilter.text.trim().toLowerCase();
+    final loreEval = story.isThirdPartyEngine
+        ? widget.data.thirdPartyContextStats?.loreEvaluation
+        : widget.data.contextAssembly?.loreEvaluation;
     final filtered = storyLorebooks.where((e) {
+      if (_loreCategoryFilter != null && e.category != _loreCategoryFilter) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return e.name.toLowerCase().contains(q) ||
-          e.keys.any((k) => k.toLowerCase().contains(q));
+          e.keys.any((k) => k.toLowerCase().contains(q)) ||
+          e.secondaryKeys.any((k) => k.toLowerCase().contains(q));
     }).toList();
-    final triggeredTokens = triggeredList.fold<int>(
-      0,
-      (sum, e) => sum + e.estimatedTokens,
-    );
+    final triggeredTokens = loreEval != null
+        ? loreEval.totalTokens
+        : triggeredList.fold<int>(0, (sum, e) => sum + e.estimatedTokens);
     final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
+    final presentCats = {for (final e in storyLorebooks) e.category};
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3171,6 +3573,30 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ),
           ],
         ),
+        if (presentCats.length > 1 || _loreCategoryFilter != null)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 4,
+              children: [
+                _FilterChipPill(
+                  label: '全部',
+                  selected: _loreCategoryFilter == null,
+                  onTap: () => setState(() => _loreCategoryFilter = null),
+                ),
+                for (final cat in LorebookCategory.values)
+                  if (presentCats.contains(cat) || _loreCategoryFilter == cat)
+                    _FilterChipPill(
+                      label: lorebookCategoryLabel(cat),
+                      selected: _loreCategoryFilter == cat,
+                      onTap: () => setState(
+                        () => _loreCategoryFilter =
+                            _loreCategoryFilter == cat ? null : cat,
+                      ),
+                    ),
+              ],
+            ),
+          ),
         if (widget.data.lorebookGroups.isNotEmpty &&
             widget.actions.onToggleStoryLoreGroup != null)
           Container(
@@ -3233,11 +3659,14 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 ? groupById[entry.groupId]?.name
                 : null,
             triggered: triggeredIds.contains(entry.id),
+            hitItem: loreEval?.activeFor(entry.id),
+            skippedItem: loreEval?.skippedFor(entry.id),
             expanded: _expandedLoreId == entry.id,
             onToggleExpand: () => setState(
               () => _expandedLoreId =
                   _expandedLoreId == entry.id ? null : entry.id,
             ),
+            onOpenAdvanced: () => _openEditLoreDialog(entry),
             onToggleEnabled: () => widget.actions.onToggleLorebook(entry.id),
             onUpdate: widget.actions.onUpdateLorebook,
             onDelete: () => widget.actions.onDeleteLorebook(entry.id),
@@ -3599,6 +4028,53 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                     p.copyWith(systemPrompt: v),
                   ),
                 ),
+                const SizedBox(height: 4),
+                InkWell(
+                  key: const Key('text-studio-configure-modules-btn'),
+                  onTap: () => _openPromptModulesDialog(story),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          Icons.view_module_outlined,
+                          size: 14,
+                          color: c.accent,
+                        ),
+                        Expanded(
+                          child: Text(
+                            p.promptModules.isEmpty
+                                ? '配置模块化静态预设…'
+                                : '风格模块 · ${p.promptModules.where((m) => m.enabled).length}/${p.promptModules.length} 启用',
+                            style: UiText.sans(
+                              11.5,
+                              weight: FontWeight.w500,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '编辑',
+                          style: UiText.sans(
+                            11,
+                            weight: FontWeight.w600,
+                            color: c.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -3801,6 +4277,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               ],
             ),
           ),
+
+          // 4.5 世界书引擎 · 正则清洗 · 导演宏（默认折叠，零干扰）
+          _buildLoreEngineConfigCard(c, story),
+          _buildRegexRulesCard(c, story),
+          _buildDirectorMacrosConfigCard(c),
 
           // 5. 接口与窗口信息卡
           _InspectorCard(
@@ -4023,6 +4504,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           ),
         ),
         // 接口与窗口信息卡
+        _buildLoreEngineConfigCard(c, story),
+        _buildRegexRulesCard(c, story),
         _InspectorCard(
           title: l.textStudio_endpointWindow,
           trailing: Text(
@@ -4035,6 +4518,350 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildLoreEngineConfigCard(UiColors c, TextStory story) {
+    final update = widget.actions.onUpdateStoryLoreSettings;
+    if (update == null) return const SizedBox.shrink();
+    return Container(
+      key: const Key('text-studio-lore-engine-card'),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () =>
+                setState(() => _loreEngineExpanded = !_loreEngineExpanded),
+            child: Row(
+              children: [
+                Icon(
+                  _loreEngineExpanded
+                      ? Icons.keyboard_arrow_down
+                      : Icons.keyboard_arrow_right,
+                  size: 15,
+                  color: c.muted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '世界书触发引擎',
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${story.loreScanDepth}段 · ${story.loreTokenBudget > 0 ? '${story.loreTokenBudget}t' : '不限'}',
+                  style: UiText.mono(10.5, color: c.faint),
+                ),
+              ],
+            ),
+          ),
+          if (_loreEngineExpanded) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => update(
+                recursiveScanning: !story.loreRecursiveScanning,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '级联递归扫描（最高 2 层）',
+                          style: UiText.sans(
+                            11.5,
+                            weight: FontWeight.w500,
+                            color: c.ink,
+                          ),
+                        ),
+                        Text(
+                          '命中词条内容可继续拉出关联词条',
+                          style: UiText.sans(10.5, color: c.faint),
+                        ),
+                      ],
+                    ),
+                  ),
+                  UiSwitch(value: story.loreRecursiveScanning),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _ParamSlider(
+              label: '扫描深度（最近戏内段落）',
+              valueLabel: '${story.loreScanDepth} 段',
+              value: story.loreScanDepth.toDouble().clamp(2, 16),
+              min: 2,
+              max: 16,
+              step: 1,
+              onChanged: (v) => update(scanDepth: v.round()),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '世界书 Token 预算上限',
+              style: UiText.sans(11, color: c.faint),
+            ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final b in const [0, 1024, 2048, 4096])
+                  _CustomPresetChip(
+                    label: b == 0 ? '不限' : '${b}t',
+                    selected: story.loreTokenBudget == b,
+                    onTap: () => update(tokenBudget: b),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegexRulesCard(UiColors c, TextStory story) {
+    if (widget.actions.onUpsertRegexRule == null) {
+      return const SizedBox.shrink();
+    }
+    final rules = widget.data.regexRules
+        .where((r) => r.appliesToStory(story.id))
+        .toList();
+    return Container(
+      key: const Key('text-studio-regex-rules-card'),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _regexExpanded = !_regexExpanded),
+            child: Row(
+              children: [
+                Icon(
+                  _regexExpanded
+                      ? Icons.keyboard_arrow_down
+                      : Icons.keyboard_arrow_right,
+                  size: 15,
+                  color: c.muted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '轻量正则清洗',
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${rules.where((r) => r.enabled).length}/${rules.length}',
+                  style: UiText.mono(10.5, color: c.faint),
+                ),
+              ],
+            ),
+          ),
+          if (_regexExpanded) ...[
+            const SizedBox(height: 8),
+            Text(
+              '隐藏残留 XML 标签或清洗杂音；渲染层规则绝不修改原始存档正文。',
+              style: UiText.sans(10.5, color: c.faint, height: 1.45),
+            ),
+            const SizedBox(height: 8),
+            for (final r in rules)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+                decoration: BoxDecoration(
+                  color: c.control.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    GestureDetector(
+                      onTap: () => widget.actions.onToggleRegexRule?.call(r.id),
+                      child: UiSwitch(value: r.enabled),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _openRegexRuleDialog(editing: r),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                11.5,
+                                weight: FontWeight.w500,
+                                color: c.ink,
+                              ),
+                            ),
+                            Text(
+                              '${r.stage == TextRegexStage.displayOnly ? '渲染隐藏' : '落盘清洗'} · /${r.pattern}/',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.mono(10, color: c.faint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => widget.actions.onDeleteRegexRule?.call(r.id),
+                      child: Icon(Icons.close, size: 13, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _OutlinedMiniButton(
+                icon: Icons.add,
+                label: '新增规则',
+                onTap: () => _openRegexRuleDialog(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDirectorMacrosConfigCard(UiColors c) {
+    if (widget.actions.onUpsertDirectorMacro == null) {
+      return const SizedBox.shrink();
+    }
+    final macros = widget.data.directorMacros;
+    return Container(
+      key: const Key('text-studio-director-macros-card'),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _macrosExpanded = !_macrosExpanded),
+            child: Row(
+              children: [
+                Icon(
+                  _macrosExpanded
+                      ? Icons.keyboard_arrow_down
+                      : Icons.keyboard_arrow_right,
+                  size: 15,
+                  color: c.muted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '快捷导演宏（幕后模式）',
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${macros.length}',
+                  style: UiText.mono(10.5, color: c.faint),
+                ),
+              ],
+            ),
+          ),
+          if (_macrosExpanded) ...[
+            const SizedBox(height: 8),
+            for (final m in macros)
+              Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
+                decoration: BoxDecoration(
+                  color: c.control.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _openDirectorMacroDialog(editing: m),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                11.5,
+                                weight: FontWeight.w500,
+                                color: c.ink,
+                              ),
+                            ),
+                            Text(
+                              '${m.autoSubmit ? '点击直发' : '填入微调'} · ${m.instruction}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(10, color: c.faint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () =>
+                          widget.actions.onDeleteDirectorMacro?.call(m.id),
+                      child: Icon(Icons.close, size: 13, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              spacing: 6,
+              children: [
+                _OutlinedMiniButton(
+                  icon: Icons.add,
+                  label: '新增宏',
+                  onTap: () => _openDirectorMacroDialog(),
+                ),
+                if (widget.actions.onResetDirectorMacros != null)
+                  _TinyAction(
+                    label: '恢复默认',
+                    onTap: widget.actions.onResetDirectorMacros!,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -4246,8 +5073,11 @@ class _LoreCard extends StatefulWidget {
     required this.entry,
     this.sharedGroupName,
     required this.triggered,
+    this.hitItem,
+    this.skippedItem,
     required this.expanded,
     required this.onToggleExpand,
+    this.onOpenAdvanced,
     required this.onToggleEnabled,
     required this.onUpdate,
     required this.onDelete,
@@ -4256,8 +5086,11 @@ class _LoreCard extends StatefulWidget {
   final TextLorebookEntry entry;
   final String? sharedGroupName;
   final bool triggered;
+  final LorebookTriggeredItem? hitItem;
+  final LorebookSkippedItem? skippedItem;
   final bool expanded;
   final VoidCallback onToggleExpand;
+  final VoidCallback? onOpenAdvanced;
   final VoidCallback onToggleEnabled;
   final ValueChanged<TextLorebookEntry> onUpdate;
   final VoidCallback onDelete;
@@ -4288,6 +5121,27 @@ class _LoreCardState extends State<_LoreCard> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final e = widget.entry;
+    final dotColor = widget.hitItem != null || widget.skippedItem != null
+        ? lorebookStatusDotColor(
+            c,
+            e,
+            hit: widget.hitItem,
+            skipped: widget.skippedItem,
+          )
+        : (widget.triggered && e.enabled ? c.ok : c.strong);
+    final statusBadgeText = widget.hitItem != null
+        ? lorebookHitReasonLabel(widget.hitItem!)
+        : (widget.skippedItem != null
+              ? lorebookSkipReasonLabel(widget.skippedItem!)
+              : (e.triggerMode == LorebookTriggerMode.constant
+                    ? '常驻'
+                    : (e.triggerMode == LorebookTriggerMode.manual
+                          ? '手动'
+                          : null)));
+    final statusBadgeColor = widget.hitItem != null
+        ? dotColor
+        : (widget.skippedItem != null ? c.warn : c.faint);
+
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -4307,7 +5161,7 @@ class _LoreCardState extends State<_LoreCard> {
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: widget.triggered && e.enabled ? c.ok : c.strong,
+                    color: dotColor,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -4327,6 +5181,23 @@ class _LoreCardState extends State<_LoreCard> {
                           ),
                         ),
                       ),
+                      if (e.category != LorebookCategory.general) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4.5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(3.5),
+                          ),
+                          child: Text(
+                            lorebookCategoryLabel(e.category),
+                            style: UiText.sans(9.5, color: c.muted),
+                          ),
+                        ),
+                      ],
                       if (widget.sharedGroupName != null) ...[
                         const SizedBox(width: 5),
                         Container(
@@ -4361,24 +5232,47 @@ class _LoreCardState extends State<_LoreCard> {
               ],
             ),
           ),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final k in e.keys)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1.5,
+          if (statusBadgeText != null || e.keys.isNotEmpty)
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                if (statusBadgeText != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5.5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusBadgeColor.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: statusBadgeColor.withValues(alpha: .28),
+                      ),
+                    ),
+                    child: Text(
+                      statusBadgeText,
+                      style: UiText.sans(
+                        10,
+                        weight: FontWeight.w500,
+                        color: statusBadgeColor,
+                      ),
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: c.control,
-                    borderRadius: BorderRadius.circular(4),
+                for (final k in e.keys)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(k, style: UiText.mono(10.5, color: c.muted)),
                   ),
-                  child: Text(k, style: UiText.mono(10.5, color: c.muted)),
-                ),
-            ],
-          ),
+              ],
+            ),
           if (widget.expanded) ...[
             TextStudioInputField(
               controller: _keysCtrl,
@@ -4398,12 +5292,21 @@ class _LoreCardState extends State<_LoreCard> {
               maxLines: 5,
               onChanged: (v) => widget.onUpdate(e.copyWith(content: v)),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _TinyAction(
-                label: context.l10n.common_delete,
-                onTap: widget.onDelete,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 6,
+              children: [
+                if (widget.onOpenAdvanced != null)
+                  _TinyAction(
+                    label: '高级触发…',
+                    accent: true,
+                    onTap: widget.onOpenAdvanced!,
+                  ),
+                _TinyAction(
+                  label: context.l10n.common_delete,
+                  onTap: widget.onDelete,
+                ),
+              ],
             ),
           ] else
             GestureDetector(
@@ -4508,15 +5411,11 @@ class _LabeledDialogField extends StatelessWidget {
   const _LabeledDialogField({
     required this.label,
     required this.controller,
-    this.minLines = 1,
-    this.maxLines = 1,
     this.autofocus = false,
   });
 
   final String label;
   final TextEditingController controller;
-  final int minLines;
-  final int maxLines;
   final bool autofocus;
 
   @override
@@ -4529,8 +5428,6 @@ class _LabeledDialogField extends StatelessWidget {
         Text(label, style: UiText.sans(11.5, color: c.muted)),
         TextStudioInputField(
           controller: controller,
-          minLines: minLines,
-          maxLines: maxLines,
           autofocus: autofocus,
         ),
       ],

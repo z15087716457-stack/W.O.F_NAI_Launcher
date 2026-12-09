@@ -18,6 +18,7 @@ test('textTools exposes only Text Studio tools (including B5 lorebook_group_mana
 
   assert.deepEqual(names, [
     'text_context',
+    'persona_manage',
     'lorebook_manage',
     'lorebook_group_manage',
     'scenario_manage',
@@ -82,6 +83,21 @@ test('B5 text-tools schemas expose dual-engine params, shared lore groups, board
   // board_agent requires message and allows story_id
   assert.ok(byName.board_agent.properties.message);
   assert.ok(byName.board_agent.properties.story_id);
+
+  // V2 Third-Party Engine Evolution schemas: persona_manage, E2 lorebook, fork_story, prompt_modules
+  assert.ok(byName.persona_manage);
+  const personaActions = enumValues(byName.persona_manage.properties.action);
+  for (const act of ['list', 'get', 'create', 'update', 'delete', 'set_default', 'bind_story']) {
+    assert.ok(personaActions.includes(act), `missing persona_manage action ${act}`);
+  }
+  assert.ok(byName.lorebook_manage.properties.trigger_mode);
+  assert.ok(byName.lorebook_manage.properties.secondary_keys);
+  assert.ok(byName.lorebook_manage.properties.selective_logic);
+  assert.ok(byName.lorebook_manage.properties.sticky);
+  assert.ok(byName.lorebook_manage.properties.cooldown);
+  assert.ok(blockActions.includes('fork_story'));
+  assert.ok(byName.preset_manage.properties.prompt_modules);
+  assert.ok(byName.scenario_manage.properties.alternate_openings);
 });
 
 test('permissions classify B5 text tools cleanly under readonly and auto modes', async () => {
@@ -95,10 +111,13 @@ test('permissions classify B5 text tools cleanly under readonly and auto modes',
   const ctx = { hasUI: false };
 
   // Read-only actions allowed in readonly mode
+  assert.equal(await handler({ toolName: 'mcp__nai_text__persona_manage', input: { action: 'list' } }, ctx), undefined);
   assert.equal(await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'list' } }, ctx), undefined);
   assert.equal(await handler({ toolName: 'mcp__nai_text__story_board', input: { action: 'get', id: 'c1' } }, ctx), undefined);
 
   // Edits blocked in readonly mode
+  const blockPersonaCreate = await handler({ toolName: 'mcp__nai_text__persona_manage', input: { action: 'create', name: 'Mio' } }, ctx);
+  assert.equal(blockPersonaCreate?.block, true);
   const blockBoardAgent = await handler({ toolName: 'mcp__nai_text__board_agent', input: { message: 'update map' } }, ctx);
   assert.equal(blockBoardAgent?.block, true);
   const blockGroupCreate = await handler({ toolName: 'mcp__nai_text__lorebook_group_manage', input: { action: 'create', name: 'G' } }, ctx);

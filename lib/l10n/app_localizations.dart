@@ -38343,19 +38343,19 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_thirdPartyNotesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Background & Director Notes'**
+  /// **'Story Background'**
   String get textStudio_thirdPartyNotesTitle;
 
   /// No description provided for @textStudio_boardNotesBackground.
   ///
   /// In en, this message translates to:
-  /// **'Story background notes'**
+  /// **'Background'**
   String get textStudio_boardNotesBackground;
 
   /// No description provided for @textStudio_boardNotesDirector.
   ///
   /// In en, this message translates to:
-  /// **'Persistent director guidance'**
+  /// **'Director Prompt'**
   String get textStudio_boardNotesDirector;
 
   /// No description provided for @textStudio_dragReorderTooltip.

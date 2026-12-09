@@ -6,12 +6,14 @@ import '../../widgets/navigation/window_chrome_layout.dart';
 import '../agent/agent_mark.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
+import 'text_studio_v2_dialogs.dart';
 import 'text_studio_widgets.dart';
 
-enum _CodexBucketKind { story, sharedGroup, unassigned }
+enum _CodexBucketKind { personas, story, sharedGroup, unassigned }
 
 /// 故事设定库（方案 A）：
 /// 左侧按「故事专属 + 共享世界观组 + 未归类/通用」分组管理；
@@ -35,6 +37,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   _CodexBucketKind _bucketKind = _CodexBucketKind.story;
   String? _selectedId;
   bool _dossierExpanded = true;
+  LorebookCategory? _categoryFilter;
+  LorebookTriggerMode? _triggerFilter;
   final _searchCtrl = TextEditingController();
   final _memoryCtrl = TextEditingController();
   final _authorsNoteCtrl = TextEditingController();
@@ -107,6 +111,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     String? id,
   ) {
     return switch (kind) {
+      _CodexBucketKind.personas => const [],
       _CodexBucketKind.story => widget.data.lorebooks
           .where((e) => e.storyId == id)
           .toList(),
@@ -119,102 +124,56 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     };
   }
 
-  Future<void> _openEntryEditor({TextLorebookEntry? existing}) async {
-    final c = context.ui;
-    final l = context.l10n;
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final keysCtrl = TextEditingController(
-      text: existing?.keys.join(', ') ?? '',
-    );
-    final contentCtrl = TextEditingController(text: existing?.content ?? '');
-
-    final ok = await showDialog<bool>(
+  Future<void> _openPersonaEditor({TextPersona? existing}) async {
+    final result = await showDialog<TextPersona>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: SizedBox(
-          width: 480,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Text(
-                  existing == null
-                      ? l.textStudio_addEntry
-                      : existing.name,
-                  style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-                ),
-                TextStudioInputField(
-                  controller: nameCtrl,
-                  hint: l.textStudio_loreName,
-                ),
-                TextStudioInputField(
-                  controller: keysCtrl,
-                  hint: l.textStudio_loreKeys,
-                ),
-                TextStudioInputField(
-                  controller: contentCtrl,
-                  hint: l.textStudio_loreContent,
-                  minLines: 4,
-                  maxLines: 8,
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    UiChipButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      children: [Text(l.common_cancel)],
-                    ),
-                    UiChipButton(
-                      primary: true,
-                      onPressed: () => Navigator.pop(ctx, true),
-                      children: [Text(l.common_confirm)],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => TextStudioPersonaEditorDialog(initial: existing),
+    );
+    if (result == null) return;
+    if (existing != null) {
+      widget.actions.onUpdatePersona?.call(result);
+    } else {
+      widget.actions.onCreatePersona?.call(
+        name: result.name,
+        summary: result.summary,
+        description: result.description,
+        povHint: result.povHint,
+        isDefault: result.isDefault,
+      );
+    }
+  }
+
+  Future<void> _openEntryEditor({TextLorebookEntry? existing}) async {
+    final result = await showDialog<TextLorebookEntry>(
+      context: context,
+      builder: (_) => TextStudioLorebookEditorDialog(
+        initialEntry: existing,
+        defaultStoryId: _bucketKind == _CodexBucketKind.story
+            ? _selectedId
+            : null,
+        defaultGroupId: _bucketKind == _CodexBucketKind.sharedGroup
+            ? _selectedId
+            : null,
+        onConvertToPersona: existing != null &&
+                widget.actions.onConvertLoreToPersona != null
+            ? () => widget.actions.onConvertLoreToPersona!(existing.id)
+            : null,
       ),
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      final keys = keysCtrl.text
-          .split(RegExp(r'[,，]'))
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      if (existing != null) {
-        widget.actions.onUpdateLorebook(
-          existing.copyWith(
-            name: nameCtrl.text.trim(),
-            keys: List.unmodifiable(keys),
-            content: contentCtrl.text.trim(),
-          ),
-        );
-      } else {
-        widget.actions.onAddLorebook(
-          name: nameCtrl.text.trim(),
-          keys: keys,
-          content: contentCtrl.text.trim(),
-          storyId: _bucketKind == _CodexBucketKind.story ? _selectedId : null,
-          groupId: _bucketKind == _CodexBucketKind.sharedGroup
-              ? _selectedId
-              : null,
-        );
-      }
+    if (result == null) return;
+    if (existing != null) {
+      widget.actions.onUpdateLorebook(result);
+    } else if (widget.actions.onAddLorebookEntry != null) {
+      widget.actions.onAddLorebookEntry!(result);
+    } else {
+      widget.actions.onAddLorebook(
+        name: result.name,
+        keys: result.keys,
+        content: result.content,
+        storyId: result.storyId,
+        groupId: result.groupId,
+      );
     }
-    nameCtrl.dispose();
-    keysCtrl.dispose();
-    contentCtrl.dispose();
   }
 
   Future<void> _openCreateSharedGroupDialog() async {
@@ -418,22 +377,36 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         : null;
     final bucketEntries = _entriesForBucket(_bucketKind, _selectedId);
     final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? bucketEntries
-        : bucketEntries
-              .where(
-                (e) =>
-                    e.name.toLowerCase().contains(q) ||
-                    e.content.toLowerCase().contains(q) ||
-                    e.keys.any((k) => k.toLowerCase().contains(q)),
-              )
-              .toList();
+    final filtered = bucketEntries.where((e) {
+      if (_categoryFilter != null && e.category != _categoryFilter) {
+        return false;
+      }
+      if (_triggerFilter != null && e.triggerMode != _triggerFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return e.name.toLowerCase().contains(q) ||
+          e.content.toLowerCase().contains(q) ||
+          e.keys.any((k) => k.toLowerCase().contains(q)) ||
+          e.secondaryKeys.any((k) => k.toLowerCase().contains(q));
+    }).toList();
 
+    final activeEval =
+        widget.data.thirdPartyContextStats?.loreEvaluation ??
+        widget.data.contextAssembly?.loreEvaluation;
     final triggeredIds = {
-      for (final e
-          in widget.data.contextAssembly?.triggeredLorebooks ??
-              const <TextLorebookEntry>[])
-        e.id,
+      if (activeEval != null)
+        for (final item in activeEval.active) item.entry.id
+      else ...[
+        for (final e
+            in widget.data.contextAssembly?.triggeredLorebooks ??
+                const <TextLorebookEntry>[])
+          e.id,
+        for (final e
+            in widget.data.thirdPartyContextStats?.triggeredLorebooks ??
+                const <TextLorebookEntry>[])
+          e.id,
+      ],
     };
     final unassignedEntries = _entriesForBucket(
       _CodexBucketKind.unassigned,
@@ -441,7 +414,9 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
 
     final activeTitle = switch (_bucketKind) {
-      _CodexBucketKind.story => selectedStory?.title ?? l.textStudio_loreLibraryTitle,
+      _CodexBucketKind.personas => '玩家人设库',
+      _CodexBucketKind.story =>
+        selectedStory?.title ?? l.textStudio_loreLibraryTitle,
       _CodexBucketKind.sharedGroup =>
         selectedGroup?.name ?? l.textStudio_codexSharedSection,
       _CodexBucketKind.unassigned => l.textStudio_codexUnassignedGroup,
@@ -506,6 +481,24 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
                     children: [
+                      _CodexSidebarItem(
+                        key: const Key('codex-group-personas'),
+                        selected: _bucketKind == _CodexBucketKind.personas,
+                        title: '玩家人设 (Persona)',
+                        count: widget.data.personas.length,
+                        leading: Icon(
+                          Icons.person_outline_rounded,
+                          size: 14.5,
+                          color: _bucketKind == _CodexBucketKind.personas
+                              ? c.accent
+                              : c.muted,
+                        ),
+                        onTap: () => setState(() {
+                          _bucketKind = _CodexBucketKind.personas;
+                          _selectedId = null;
+                        }),
+                      ),
+                      const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
                         child: Text(
@@ -688,12 +681,16 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                               ],
                                             ),
                                             Text(
-                                              selectedGroup != null &&
-                                                      selectedGroup
-                                                          .description
-                                                          .isNotEmpty
-                                                  ? selectedGroup.description
-                                                  : l.textStudio_loreLibrarySubtitle,
+                                              _bucketKind ==
+                                                      _CodexBucketKind.personas
+                                                  ? '独立管理玩家主角人设与 {{user}} 替换名，随时在任意故事中切换绑定且不破坏前缀缓存'
+                                                  : (selectedGroup != null &&
+                                                            selectedGroup
+                                                                .description
+                                                                .isNotEmpty
+                                                        ? selectedGroup
+                                                              .description
+                                                        : l.textStudio_loreLibrarySubtitle),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: UiText.sans(
@@ -709,84 +706,213 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         mainAxisSize: MainAxisSize.min,
                                         spacing: 8,
                                         children: [
-                                          if (selectedStory != null &&
-                                              widget.actions
-                                                      .onOpenWorkbenchForStory !=
-                                                  null)
+                                          if (_bucketKind ==
+                                              _CodexBucketKind.personas) ...[
+                                            UiChipButton(
+                                              key: const Key(
+                                                'codex-add-persona',
+                                              ),
+                                              height: 30,
+                                              primary: true,
+                                              onPressed: () =>
+                                                  _openPersonaEditor(),
+                                              children: const [
+                                                Icon(Icons.add, size: 14),
+                                                Text('新建人设'),
+                                              ],
+                                            ),
+                                          ] else ...[
+                                            if (selectedStory != null &&
+                                                widget.actions
+                                                        .onOpenWorkbenchForStory !=
+                                                    null)
+                                              UiChipButton(
+                                                height: 30,
+                                                onPressed: () => widget.actions
+                                                    .onOpenWorkbenchForStory!(
+                                                  selectedStory.id,
+                                                ),
+                                                children: [
+                                                  const Icon(
+                                                    Icons.open_in_new_rounded,
+                                                    size: 13.5,
+                                                  ),
+                                                  Text(
+                                                    l.textStudio_codexOpenWorkbench,
+                                                  ),
+                                                ],
+                                              ),
                                             UiChipButton(
                                               height: 30,
-                                              onPressed: () => widget.actions
-                                                  .onOpenWorkbenchForStory!(
-                                                selectedStory.id,
-                                              ),
+                                              onPressed: () {
+                                                if (widget.actions
+                                                        .onImportLorebookScoped !=
+                                                    null) {
+                                                  widget.actions
+                                                      .onImportLorebookScoped!(
+                                                    storyId:
+                                                        _bucketKind ==
+                                                            _CodexBucketKind
+                                                                .story
+                                                        ? _selectedId
+                                                        : null,
+                                                    groupId:
+                                                        _bucketKind ==
+                                                            _CodexBucketKind
+                                                                .sharedGroup
+                                                        ? _selectedId
+                                                        : null,
+                                                  );
+                                                } else {
+                                                  widget.actions
+                                                      .onImportLorebook();
+                                                }
+                                              },
                                               children: [
-                                                const Icon(
-                                                  Icons.open_in_new_rounded,
-                                                  size: 13.5,
-                                                ),
                                                 Text(
-                                                  l.textStudio_codexOpenWorkbench,
+                                                  l.textStudio_importLorebook,
                                                 ),
                                               ],
                                             ),
-                                          UiChipButton(
-                                            height: 30,
-                                            onPressed: () {
-                                              if (widget.actions
-                                                      .onImportLorebookScoped !=
-                                                  null) {
-                                                widget.actions
-                                                    .onImportLorebookScoped!(
-                                                  storyId:
-                                                      _bucketKind ==
-                                                          _CodexBucketKind.story
-                                                      ? _selectedId
-                                                      : null,
-                                                  groupId:
-                                                      _bucketKind ==
-                                                          _CodexBucketKind
-                                                              .sharedGroup
-                                                      ? _selectedId
-                                                      : null,
-                                                );
-                                              } else {
-                                                widget.actions
-                                                    .onImportLorebook();
-                                              }
-                                            },
-                                            children: [
-                                              Text(l.textStudio_importLorebook),
-                                            ],
-                                          ),
-                                          UiChipButton(
-                                            height: 30,
-                                            onPressed: () {
-                                              if (widget.actions
-                                                      .onExportLorebookScoped !=
-                                                  null) {
-                                                widget.actions
-                                                    .onExportLorebookScoped!(
-                                                  filePrefix: activeTitle,
-                                                  entries: bucketEntries,
-                                                );
-                                              } else {
-                                                widget.actions
-                                                    .onExportLorebook();
-                                              }
-                                            },
-                                            children: [
-                                              Text(l.textStudio_exportLorebook),
-                                            ],
-                                          ),
-                                          UiChipButton(
-                                            key: const Key('codex-add-entry'),
-                                            height: 30,
-                                            primary: true,
-                                            onPressed: () => _openEntryEditor(),
-                                            children: [
-                                              Text('+ ${l.textStudio_addEntry}'),
-                                            ],
-                                          ),
+                                            if (widget.actions
+                                                    .onExportWorldInfoScoped !=
+                                                null)
+                                              PopupMenuButton<String>(
+                                                color: c.raised,
+                                                onSelected: (fmt) {
+                                                  if (fmt == 'st') {
+                                                    widget.actions
+                                                        .onExportWorldInfoScoped!(
+                                                      filePrefix: activeTitle,
+                                                      entries: bucketEntries,
+                                                    );
+                                                  } else if (widget.actions
+                                                          .onExportLorebookScoped !=
+                                                      null) {
+                                                    widget.actions
+                                                        .onExportLorebookScoped!(
+                                                      filePrefix: activeTitle,
+                                                      entries: bucketEntries,
+                                                    );
+                                                  } else {
+                                                    widget.actions
+                                                        .onExportLorebook();
+                                                  }
+                                                },
+                                                itemBuilder: (_) => [
+                                                  PopupMenuItem<String>(
+                                                    value: 'nai',
+                                                    child: Text(
+                                                      '导出 .lorebook（Studio / NAI）',
+                                                      style: UiText.sans(
+                                                        12,
+                                                        color: c.ink,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  PopupMenuItem<String>(
+                                                    value: 'st',
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      spacing: 8,
+                                                      children: [
+                                                        UiSvgIcon.asset(
+                                                          'assets/icons/sillytavern-icon.svg',
+                                                          size: 14,
+                                                          colorFilter:
+                                                              ColorFilter.mode(
+                                                                c.muted,
+                                                                BlendMode.srcIn,
+                                                              ),
+                                                        ),
+                                                        Text(
+                                                          '导出 World Info .json（酒馆兼容）',
+                                                          style: UiText.sans(
+                                                            12,
+                                                            color: c.ink,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                                child: Container(
+                                                  height: 30,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: c.control,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: c.border,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    spacing: 4,
+                                                    children: [
+                                                      Text(
+                                                        l.textStudio_exportLorebook,
+                                                        style: UiText.sans(
+                                                          12,
+                                                          weight:
+                                                              FontWeight.w500,
+                                                          color: c.ink,
+                                                        ),
+                                                      ),
+                                                      Icon(
+                                                        Icons
+                                                            .keyboard_arrow_down_rounded,
+                                                        size: 14,
+                                                        color: c.muted,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              )
+                                            else
+                                              UiChipButton(
+                                                height: 30,
+                                                onPressed: () {
+                                                  if (widget.actions
+                                                          .onExportLorebookScoped !=
+                                                      null) {
+                                                    widget.actions
+                                                        .onExportLorebookScoped!(
+                                                      filePrefix: activeTitle,
+                                                      entries: bucketEntries,
+                                                    );
+                                                  } else {
+                                                    widget.actions
+                                                        .onExportLorebook();
+                                                  }
+                                                },
+                                                children: [
+                                                  Text(
+                                                    l.textStudio_exportLorebook,
+                                                  ),
+                                                ],
+                                              ),
+                                            UiChipButton(
+                                              key: const Key('codex-add-entry'),
+                                              height: 30,
+                                              primary: true,
+                                              onPressed: () =>
+                                                  _openEntryEditor(),
+                                              children: [
+                                                Text(
+                                                  '+ ${l.textStudio_addEntry}',
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                           if (widget.actions.onToggleAgent !=
                                               null)
                                             AgentToggleButton(
@@ -803,147 +929,229 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                   ),
                                 ),
 
-                                // 选中故事时：可折叠「故事设定档案」（Memory / 作者注 / 挂载共享世界观组）
-                                if (selectedStory != null)
-                                  _buildStoryDossier(context, selectedStory),
+                                if (_bucketKind == _CodexBucketKind.personas)
+                                  _buildPersonaLibrarySection(context, twoCol)
+                                else ...[
+                                  // 选中故事时：可折叠「故事设定档案」
+                                  if (selectedStory != null)
+                                    _buildStoryDossier(context, selectedStory),
 
-                                // 选中未归类组且有历史散落词条：提供一键批量归入故事按钮
-                                if (_bucketKind ==
-                                        _CodexBucketKind.unassigned &&
-                                    unassignedEntries.isNotEmpty &&
-                                    widget.data.stories.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 9,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.raised,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: c.border),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.drive_file_move_outlined,
-                                          size: 16,
-                                          color: c.accent,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            '${l.textStudio_codexUnassignedGroup} (${unassignedEntries.length})',
-                                            style: UiText.sans(
-                                              12,
-                                              color: c.muted,
-                                            ),
+                                  // 选中未归类组且有历史散落词条：提供一键批量归入故事按钮
+                                  if (_bucketKind ==
+                                          _CodexBucketKind.unassigned &&
+                                      unassignedEntries.isNotEmpty &&
+                                      widget.data.stories.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 9,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.raised,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: c.border),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.drive_file_move_outlined,
+                                            size: 16,
+                                            color: c.accent,
                                           ),
-                                        ),
-                                        UiChipButton(
-                                          key: const Key(
-                                            'codex-batch-move-unassigned',
-                                          ),
-                                          height: 28,
-                                          onPressed: () =>
-                                              _openMoveTargetDialog(
-                                                entryIds: unassignedEntries
-                                                    .map((e) => e.id)
-                                                    .toList(),
-                                                title: l
-                                                    .textStudio_codexBatchMoveUnassigned,
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              '${l.textStudio_codexUnassignedGroup} (${unassignedEntries.length})',
+                                              style: UiText.sans(
+                                                12,
+                                                color: c.muted,
                                               ),
-                                          children: [
-                                            Text(
-                                              l.textStudio_codexBatchMoveUnassigned,
                                             ),
-                                          ],
-                                        ),
-                                      ],
+                                          ),
+                                          UiChipButton(
+                                            key: const Key(
+                                              'codex-batch-move-unassigned',
+                                            ),
+                                            height: 28,
+                                            onPressed: () =>
+                                                _openMoveTargetDialog(
+                                                  entryIds: unassignedEntries
+                                                      .map((e) => e.id)
+                                                      .toList(),
+                                                  title: l
+                                                      .textStudio_codexBatchMoveUnassigned,
+                                                ),
+                                            children: [
+                                              Text(
+                                                l.textStudio_codexBatchMoveUnassigned,
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
+
+                                  // 组内词条搜索框 + 分类/触发筛选条
+                                  Row(
+                                    spacing: 10,
+                                    children: [
+                                      Expanded(
+                                        child: TextStudioInputField(
+                                          controller: _searchCtrl,
+                                          hint: l.textStudio_loreSearch,
+                                          onChanged: (_) => setState(() {}),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      _CodexFilterChip(
+                                        label: '全部分类',
+                                        selected: _categoryFilter == null,
+                                        onTap: () => setState(
+                                          () => _categoryFilter = null,
+                                        ),
+                                      ),
+                                      for (final cat in LorebookCategory.values)
+                                        _CodexFilterChip(
+                                          label: lorebookCategoryLabel(cat),
+                                          selected: _categoryFilter == cat,
+                                          onTap: () => setState(
+                                            () => _categoryFilter =
+                                                _categoryFilter == cat
+                                                ? null
+                                                : cat,
+                                          ),
+                                        ),
+                                      Container(
+                                        width: 1,
+                                        height: 14,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 2,
+                                        ),
+                                        color: c.border,
+                                      ),
+                                      for (final mode
+                                          in LorebookTriggerMode.values)
+                                        _CodexFilterChip(
+                                          label: lorebookTriggerModeLabel(mode),
+                                          selected: _triggerFilter == mode,
+                                          accent: true,
+                                          onTap: () => setState(
+                                            () => _triggerFilter =
+                                                _triggerFilter == mode
+                                                ? null
+                                                : mode,
+                                          ),
+                                        ),
+                                    ],
                                   ),
 
-                                // 组内词条搜索框
-                                TextStudioInputField(
-                                  controller: _searchCtrl,
-                                  hint: l.textStudio_loreSearch,
-                                  onChanged: (_) => setState(() {}),
-                                ),
-
-                                if (filtered.isEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 36,
-                                      horizontal: 20,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.card,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: c.border),
-                                    ),
-                                    child: Text(
-                                      l.textStudio_codexEmptyGroup,
-                                      textAlign: TextAlign.center,
-                                      style: UiText.sans(12.5, color: c.faint),
-                                    ),
-                                  )
-                                else if (twoCol)
-                                  Column(
-                                    spacing: 12,
-                                    children: [
-                                      for (
-                                        var i = 0;
-                                        i < filtered.length;
-                                        i += 2
-                                      )
-                                        IntrinsicHeight(
-                                          child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            spacing: 12,
-                                            children: [
-                                              Expanded(
-                                                child: _buildEntryCard(
-                                                  context,
-                                                  filtered[i],
-                                                  triggeredIds.contains(
-                                                        filtered[i].id,
-                                                      ) &&
-                                                      filtered[i].enabled,
-                                                ),
-                                              ),
-                                              if (i + 1 < filtered.length)
+                                  if (filtered.isEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 36,
+                                        horizontal: 20,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.card,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: c.border),
+                                      ),
+                                      child: Text(
+                                        l.textStudio_codexEmptyGroup,
+                                        textAlign: TextAlign.center,
+                                        style: UiText.sans(
+                                          12.5,
+                                          color: c.faint,
+                                        ),
+                                      ),
+                                    )
+                                  else if (twoCol)
+                                    Column(
+                                      spacing: 12,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < filtered.length;
+                                          i += 2
+                                        )
+                                          IntrinsicHeight(
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              spacing: 12,
+                                              children: [
                                                 Expanded(
                                                   child: _buildEntryCard(
                                                     context,
-                                                    filtered[i + 1],
+                                                    filtered[i],
                                                     triggeredIds.contains(
-                                                          filtered[i + 1].id,
+                                                          filtered[i].id,
                                                         ) &&
-                                                        filtered[i + 1].enabled,
+                                                        filtered[i].enabled,
+                                                    hitItem: activeEval
+                                                        ?.activeFor(
+                                                          filtered[i].id,
+                                                        ),
+                                                    skippedItem: activeEval
+                                                        ?.skippedFor(
+                                                          filtered[i].id,
+                                                        ),
                                                   ),
-                                                )
-                                              else
-                                                const Expanded(
-                                                  child: SizedBox.shrink(),
                                                 ),
-                                            ],
+                                                if (i + 1 < filtered.length)
+                                                  Expanded(
+                                                    child: _buildEntryCard(
+                                                      context,
+                                                      filtered[i + 1],
+                                                      triggeredIds.contains(
+                                                            filtered[i + 1].id,
+                                                          ) &&
+                                                          filtered[i + 1]
+                                                              .enabled,
+                                                      hitItem: activeEval
+                                                          ?.activeFor(
+                                                            filtered[i + 1].id,
+                                                          ),
+                                                      skippedItem: activeEval
+                                                          ?.skippedFor(
+                                                            filtered[i + 1].id,
+                                                          ),
+                                                    ),
+                                                  )
+                                                else
+                                                  const Expanded(
+                                                    child: SizedBox.shrink(),
+                                                  ),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                    ],
-                                  )
-                                else
-                                  Column(
-                                    spacing: 12,
-                                    children: [
-                                      for (final e in filtered)
-                                        _buildEntryCard(
-                                          context,
-                                          e,
-                                          triggeredIds.contains(e.id) &&
-                                              e.enabled,
-                                        ),
-                                    ],
-                                  ),
+                                      ],
+                                    )
+                                  else
+                                    Column(
+                                      spacing: 12,
+                                      children: [
+                                        for (final e in filtered)
+                                          _buildEntryCard(
+                                            context,
+                                            e,
+                                            triggeredIds.contains(e.id) &&
+                                                e.enabled,
+                                            hitItem: activeEval?.activeFor(e.id),
+                                            skippedItem: activeEval?.skippedFor(
+                                              e.id,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                ],
                               ],
                             ),
                           ),
@@ -1026,7 +1234,9 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           spacing: 5,
                           children: [
                             Text(
-                              l.textStudio_memoryTitle,
+                              story.isThirdPartyEngine
+                                  ? l.textStudio_boardNotesBackground
+                                  : l.textStudio_memoryTitle,
                               style: UiText.sans(11.5, color: c.muted),
                             ),
                             TextStudioInputField(
@@ -1047,7 +1257,9 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           spacing: 5,
                           children: [
                             Text(
-                              l.textStudio_authorsNoteTitle,
+                              story.isThirdPartyEngine
+                                  ? l.textStudio_boardNotesDirector
+                                  : l.textStudio_authorsNoteTitle,
                               style: UiText.sans(11.5, color: c.muted),
                             ),
                             TextStudioInputField(
@@ -1064,6 +1276,63 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       ),
                     ],
                   ),
+                  if (widget.actions.onBindStoryPersona != null)
+                    Row(
+                      spacing: 10,
+                      children: [
+                        Text(
+                          '绑定玩家人设',
+                          style: UiText.sans(11.5, color: c.muted),
+                        ),
+                        SizedBox(
+                          width: 240,
+                          child: Container(
+                            height: 30,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: c.control,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: widget.data.personas.any(
+                                        (p) => p.id == story.personaId,
+                                      )
+                                    ? story.personaId
+                                    : '',
+                                isExpanded: true,
+                                dropdownColor: c.raised,
+                                style: UiText.sans(12, color: c.ink),
+                                items: [
+                                  DropdownMenuItem<String>(
+                                    value: '',
+                                    child: Text(
+                                      '不绑定人设',
+                                      style: UiText.sans(12, color: c.faint),
+                                    ),
+                                  ),
+                                  for (final p in widget.data.personas)
+                                    DropdownMenuItem<String>(
+                                      value: p.id,
+                                      child: Text(
+                                        p.isDefault ? '${p.name}（默认）' : p.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (val) => widget.actions
+                                    .onBindStoryPersona!(
+                                      story.id,
+                                      val == null || val.isEmpty ? null : val,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (sharedGroups.isNotEmpty)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1101,13 +1370,289 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
+  Widget _buildPersonaLibrarySection(BuildContext context, bool twoCol) {
+    final c = context.ui;
+    final personas = widget.data.personas;
+    final activeStory = widget.data.activeStory;
+
+    if (personas.isEmpty) {
+      return Container(
+        key: const Key('codex-personas-empty'),
+        padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 24),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          spacing: 10,
+          children: [
+            Icon(Icons.person_outline_rounded, size: 28, color: c.faint),
+            Text(
+              '还没有玩家人设',
+              style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
+            ),
+            Text(
+              '创建你的主角人设（例如苍羽澪），以后导入任意酒馆卡或开启新剧本时可一键带入 {{user}} 与身份描述，无需重复写入世界书。',
+              textAlign: TextAlign.center,
+              style: UiText.sans(12, color: c.muted, height: 1.5),
+            ),
+            const SizedBox(height: 4),
+            UiChipButton(
+              primary: true,
+              onPressed: () => _openPersonaEditor(),
+              children: const [
+                Icon(Icons.add, size: 14),
+                Text('创建第一个玩家人设'),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildCard(TextPersona p) {
+      final isBoundToActive = activeStory?.personaId == p.id;
+      return Container(
+        key: Key('codex-persona-${p.id}'),
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isBoundToActive ? c.accent.withValues(alpha: .55) : c.border,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Row(
+              spacing: 10,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c.accent.withValues(alpha: .15),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.accent.withValues(alpha: .35)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    p.name.characters.first,
+                    style: UiText.sans(
+                      14,
+                      weight: FontWeight.w700,
+                      color: c.accent,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Row(
+                        spacing: 6,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                14,
+                                weight: FontWeight.w600,
+                                color: c.ink,
+                              ),
+                            ),
+                          ),
+                          if (p.isDefault)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.accent.withValues(alpha: .14),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                '默认',
+                                style: UiText.sans(
+                                  10,
+                                  weight: FontWeight.w600,
+                                  color: c.accent,
+                                ),
+                              ),
+                            ),
+                          if (isBoundToActive)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.ok.withValues(alpha: .14),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                '当前故事已用',
+                                style: UiText.sans(
+                                  10,
+                                  weight: FontWeight.w600,
+                                  color: c.ok,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (p.summary.trim().isNotEmpty)
+                        Text(
+                          p.summary.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(11.5, color: c.muted),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '${p.estimatedTokens} tok',
+                  style: UiText.mono(10.5, color: c.faint),
+                ),
+              ],
+            ),
+            if (p.povHint.trim().isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.control,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  '视角：${p.povHint.trim()}',
+                  style: UiText.mono(11, color: c.muted),
+                ),
+              ),
+            if (p.description.trim().isNotEmpty)
+              Text(
+                p.description.trim(),
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(12, color: c.muted, height: 1.55),
+              ),
+            const SizedBox(height: 2),
+            Row(
+              spacing: 6,
+              children: [
+                if (activeStory != null &&
+                    widget.actions.onBindStoryPersona != null)
+                  UiChipButton(
+                    height: 26,
+                    primary: !isBoundToActive,
+                    onPressed: () => widget.actions.onBindStoryPersona!(
+                      activeStory.id,
+                      isBoundToActive ? null : p.id,
+                    ),
+                    children: [
+                      Text(isBoundToActive ? '取消绑定' : '绑定到当前故事'),
+                    ],
+                  ),
+                if (widget.actions.onSetDefaultPersona != null && !p.isDefault)
+                  UiChipButton(
+                    height: 26,
+                    onPressed: () => widget.actions.onSetDefaultPersona!(p.id),
+                    children: const [Text('设为默认')],
+                  ),
+                const Spacer(),
+                IconButton(
+                  tooltip: context.l10n.common_edit,
+                  onPressed: () => _openPersonaEditor(existing: p),
+                  icon: Icon(Icons.edit_outlined, size: 15, color: c.muted),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (widget.actions.onDeletePersona != null)
+                  IconButton(
+                    tooltip: context.l10n.common_delete,
+                    onPressed: () => widget.actions.onDeletePersona!(p.id),
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 15,
+                      color: c.muted,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!twoCol) {
+      return Column(
+        spacing: 12,
+        children: [for (final p in personas) buildCard(p)],
+      );
+    }
+    return Column(
+      spacing: 12,
+      children: [
+        for (var i = 0; i < personas.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Expanded(child: buildCard(personas[i])),
+                if (i + 1 < personas.length)
+                  Expanded(child: buildCard(personas[i + 1]))
+                else
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildEntryCard(
     BuildContext context,
     TextLorebookEntry entry,
-    bool triggered,
-  ) {
+    bool triggered, {
+    LorebookTriggeredItem? hitItem,
+    LorebookSkippedItem? skippedItem,
+  }) {
     final c = context.ui;
     final l = context.l10n;
+    final statusColor = lorebookStatusDotColor(
+      c,
+      entry,
+      hit: hitItem,
+      skipped: skippedItem,
+    );
+    final statusLabel = hitItem != null
+        ? lorebookHitReasonLabel(hitItem)
+        : (skippedItem != null
+              ? lorebookSkipReasonLabel(skippedItem)
+              : (entry.triggerMode == LorebookTriggerMode.constant
+                    ? '常驻'
+                    : (entry.triggerMode == LorebookTriggerMode.manual
+                          ? '手动'
+                          : (triggered
+                                ? l.textStudio_loreHitCurrentStory
+                                : l.textStudio_loreIdle))));
+    final advMeta = <String>[
+      if (entry.secondaryKeys.isNotEmpty) '次级词 ${entry.secondaryKeys.length}',
+      if (entry.useRegex) '正则',
+      if (entry.sticky > 0) '黏性${entry.sticky}',
+      if (entry.cooldown > 0) '冷却${entry.cooldown}',
+      if (entry.delay > 0) '延迟${entry.delay}',
+      if (entry.priority != 100) '权重${entry.priority}',
+    ];
+
     return Container(
       key: Key('codex-entry-${entry.id}'),
       padding: const EdgeInsets.all(15),
@@ -1122,12 +1667,47 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         children: [
           Row(
             children: [
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
               Expanded(
-                child: Text(
-                  entry.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        entry.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(
+                          14,
+                          weight: FontWeight.w600,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
+                    if (entry.category != LorebookCategory.general)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.control,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          lorebookCategoryLabel(entry.category),
+                          style: UiText.sans(10, color: c.muted),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
@@ -1137,20 +1717,48 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   vertical: 2.5,
                 ),
                 decoration: BoxDecoration(
-                  color: c.control,
+                  color: (hitItem != null || skippedItem != null)
+                      ? statusColor.withValues(alpha: .12)
+                      : c.control,
                   borderRadius: BorderRadius.circular(5),
                   border: Border.all(
-                    color: triggered
-                        ? c.strong.withValues(alpha: .45)
-                        : c.border,
+                    color: (hitItem != null || skippedItem != null)
+                        ? statusColor.withValues(alpha: .35)
+                        : (triggered
+                              ? c.strong.withValues(alpha: .45)
+                              : c.border),
                   ),
                 ),
                 child: Text(
-                  '${triggered ? l.textStudio_loreHitCurrentStory : l.textStudio_loreIdle} · ${entry.estimatedTokens} tok',
-                  style: UiText.mono(11, color: triggered ? c.ink : c.muted),
+                  '$statusLabel · ${entry.estimatedTokens} tok',
+                  style: UiText.mono(
+                    10.5,
+                    color: (hitItem != null || skippedItem != null)
+                        ? statusColor
+                        : (triggered ? c.ink : c.muted),
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
+              if (widget.actions.onConvertLoreToPersona != null &&
+                  (entry.category == LorebookCategory.character ||
+                      entry.category == LorebookCategory.general))
+                Tooltip(
+                  message: '一键转为玩家人设',
+                  child: InkWell(
+                    onTap: () =>
+                        widget.actions.onConvertLoreToPersona!(entry.id),
+                    borderRadius: BorderRadius.circular(5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.person_add_alt_1_outlined,
+                        size: 14.5,
+                        color: c.muted,
+                      ),
+                    ),
+                  ),
+                ),
               Tooltip(
                 message: l.textStudio_codexMoveToGroup,
                 child: InkWell(
@@ -1209,29 +1817,89 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
               ),
             ],
           ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final k in entry.keys)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2.5,
+          if (entry.keys.isNotEmpty || advMeta.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final k in entry.keys)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(k, style: UiText.mono(11, color: c.ink)),
                   ),
-                  decoration: BoxDecoration(
-                    color: c.control,
-                    borderRadius: BorderRadius.circular(4),
+                for (final m in advMeta)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control.withValues(alpha: .72),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: c.border.withValues(alpha: .85),
+                      ),
+                    ),
+                    child: Text(m, style: UiText.mono(10.5, color: c.muted)),
                   ),
-                  child: Text(k, style: UiText.mono(11, color: c.ink)),
-                ),
-            ],
-          ),
+              ],
+            ),
           Text(
             entry.content,
             style: UiText.sans(12, color: c.muted, height: 1.6),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CodexFilterChip extends StatelessWidget {
+  const _CodexFilterChip({
+    required this.label,
+    required this.selected,
+    this.accent = false,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final activeFg = accent ? c.accent : c.ink;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected
+              ? (accent ? c.accent.withValues(alpha: .14) : c.raised)
+              : c.control.withValues(alpha: .6),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: selected ? (accent ? c.accent : c.strong) : c.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(
+            11,
+            weight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? activeFg : c.muted,
+          ),
+        ),
       ),
     );
   }

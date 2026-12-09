@@ -18,10 +18,10 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 
 | 能力 | NovelAI 官方引擎 (`officialNai`) | 第三方 Pi 故事引擎 (`thirdParty`) |
 |---|---|---|
-| 核心设定字段 | ATTG（`genre`/`tags`）、`memory`、`authors_note`、`adventure_notes` | `memory`、`authors_note`（背景与导演备忘）、`system_prompt` / `system_prompt_prefix` / `keep_thinking_history` / `auto_compaction_enabled` / `reasoning_effort` |
+| 核心设定字段 | ATTG（`genre`/`tags`）、`memory`、`authors_note`、`adventure_notes` | `memory`（背景设定）、`authors_note`（导演提示）、玩家人设（`persona_manage`）、`system_prompt` / `system_prompt_prefix` / `prompt_modules` / `keep_thinking_history` / `auto_compaction_enabled` / `reasoning_effort` |
 | 状态与视觉呈现 | 右侧冒险便签（地点/状态/背包/目标）+ CRPG 双层快捷选项 | 右侧 **动态面板 2.0**（`text`/`tags`/`kv`/`list`/`meters`/`svg`/`scene`），优先由 **`board_agent(message)`** 委派本故事专属组件工匠维护 |
-| 引擎预设 (`preset_manage`) | 官方采样预设（`default` / `strict_gm` / `creative` + 自定义 `engine="officialNai"`，`max_tokens` 上限 `6144`） | 第三方 Pi 风格预设（`pi_balanced` / `pi_deep_rp` + 自定义 `engine="thirdParty"`，管理前缀、思维链留存、自动压缩与思考档位；跨引擎 `apply` 会报 `unsupported_engine`） |
-| 故事设定库 (Story Codex) | 故事专属词条 + 共享世界观组（`lorebook_group_manage` + `attach_story`） | 同左（故事专属词条 + 共享世界观组，命中词条注入 `<turn_context>`） |
+| 引擎预设 (`preset_manage`) | 官方采样预设（`default` / `strict_gm` / `creative` + 自定义 `engine="officialNai"`，`max_tokens` 上限 `6144`） | 第三方 Pi 模块化静态预设（`pi_balanced` / `pi_deep_rp` + 自定义 `engine="thirdParty"`，支持 `prompt_modules` 开关排序且固定拼在顶部护前缀缓存；跨引擎 `apply` 会报 `unsupported_engine`） |
+| 故事设定库 (Story Codex) | 玩家人设库 + 故事专属词条 + 共享世界观组（支持分类、`constant`/`keyword`/`manual`、次级词、正则、2 层递归与黏性/冷却/延迟） | 同左（确定性触发引擎结算后与 `[Player Persona]` 一起注入 `<turn_context>`） |
 | 段落类型 | `opening` / `ai` / `user` / `do` / `say` | 同左 + 幕后沟通 `oocUser` / `oocAi`（不污染戏内正文） |
 
 ## 二、职责边界、版本安全与红线
@@ -33,19 +33,20 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 3. **乐观锁版本安全**：凡修改当前故事设定（`story_setup_update`）或段落（`story_blocks_manage`），**必须先调用 `text_context` 获取最新 `story_version` 并传入 `expected_version`**。遇 `version_conflict` 必须重新读取再合并，绝不覆盖用户手动修改。
 4. **严禁绕过工具链**：所有读写操作必须经由 `mcp__nai_text` 完成；**严禁使用 `bash` 或文件工具直接修改 `user-data/text_studio/*.json` 或探测应用二进制文件（如 `app.so`）**。
 
-## 三、工具快速路由（`mcp__nai_text` · 共 9 个工具）
+## 三、工具快速路由（`mcp__nai_text` · 共 10 个工具）
 
 | 工具 | 核心用途与典型用法 |
 |---|---|
-| `text_context` | 读取 `summary` / `active_story` / `lorebooks` / `scenarios` / `presets` / `full`。返回引擎类型、`available_models`、`board_cards`、`lorebook_groups`、对应引擎的 `context_stats` 与 `story_version` |
-| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list(scope='active_story'\|'story'\|'group'\|'unassigned'\|'all')`、`create` / `batch_create`（支持 `story_id` 或 `group_id`）、`update`、`delete`、`batch_move`、`analyze`（按作用域体检命中率、噪音词与预算） |
+| `text_context` | 读取 `summary` / `active_story` / `full`。返回引擎类型、`active_persona`、`personas`、`available_models`、`board_cards`、`lorebook_groups`、`lorebook_evaluation`（命中原因与跳过详情）及 `story_version` |
+| `persona_manage` | 管理独立玩家人设库（`list`、`get`、`create`、`update`、`delete`、`set_default`、`bind_story`）；不要再把主角人设塞进通用世界书 |
+| `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list`、`create` / `batch_create`、`update`、`delete`、`batch_move`、`analyze`；支持 `category`、`trigger_mode`（`keyword`/`constant`/`manual`）、`secondary_keys`/`selective_logic`、`use_regex`、`priority`、`sticky`/`cooldown`/`delay`、递归标志与 `highlight_in_prose` |
 | `lorebook_group_manage` | 管理跨故事可复用的「共享世界观组」：`list`、`create`、`update`、`delete`、`attach_story`、`detach_story` |
-| `scenario_manage` | 管理双引擎开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持 `supported_engines`、第三方 `board_blueprint` 及开局显式指定 `engine`/`model_id`/`provider_id`） |
-| `story_setup_update` | 更新标题/分组、同引擎切换模型（`model_id`/`provider_id`）、`memory`/`authors_note`；`officialNai` 支持 `genre`/`tags`/`adventure_notes`/`suggestions`；`thirdParty` 支持 `system_prompt`/`system_prompt_prefix`/`reasoning_effort`/`keep_thinking_history`/`auto_compaction_enabled`/`max_tokens`/`temperature` 等参数 |
-| `story_blocks_manage` | `create_story`（支持 `engine`/`model_id`/`provider_id`）、`delete_story`、`append_block`、`edit_block`（默认 `as_branch=true`）、`rewind` |
+| `scenario_manage` | 管理双引擎开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持 `alternate_openings`、`character_name`、`linked_lore_group_id`、开局指定 `opening_index`/`persona_id`/`engine`/`model_id`/`provider_id`） |
+| `story_setup_update` | 更新标题/分组、同引擎切换模型、`persona_id`、世界书引擎预算/深度/递归（`lore_token_budget`/`lore_scan_depth`/`lore_recursive_scanning`）、`memory`/`authors_note` 及双引擎专属参数 |
+| `story_blocks_manage` | `create_story`、`select_story`、`delete_story`、`fork_story`（从任意节点派生独立平行分支并无损克隆 Pi 会话树）、`append_block`、`edit_block`（默认 `as_branch=true`）、`rewind` |
 | `board_agent` | **（仅 `thirdParty`）** `board_agent(message, story_id?)`：直接对话本故事专属持久化组件工匠（与故事 GM 及右上角「组件工匠 · 面板」共享同一会话），用自然语言委托搭建/升级动态面板卡片、SVG 证物图、状态仪表或交互微场景 |
-| `story_board` | **（仅 `thirdParty`）** 精确读写与结构化操作动态面板：`list`、`get`、`upsert`、`remove`、`reorder`、`forge_scene`（快速调整排序/字段或单卡查验时使用；复杂视觉升级优先用 `board_agent`） |
-| `preset_manage` | 管理双引擎预设：`list`、`create`、`update`、`delete`、`apply`（支持 `engine: "officialNai" \| "thirdParty"`；仅允许同引擎应用，避免跨引擎参数污染） |
+| `story_board` | **（仅 `thirdParty`）** 精确读写与结构化操作动态面板：`list`、`get`、`set_card`、`remove_card`、`reorder`、`build_scene` |
+| `preset_manage` | 管理双引擎预设：`list`、`create`、`update`、`delete`、`apply`（第三方支持 `prompt_modules` 静态模块化数组；仅允许同引擎应用） |
 
 ## 四、双引擎调优准则
 
@@ -56,7 +57,7 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 - **CRPG 双层快捷建议**：`suggestions` / `initial_suggestions` 每条同时给 `label`（4–8 字短意图）与 `text`（16–44 字完整演出，2 `do` + 1 `say`；`say` 写纯台词不带引号和旁白，`do` 不以“你”开头）。
 
 ### B. 第三方 Pi 故事引擎（`thirdParty`）
-- **KV-Cache 友好前缀**：静态系统提示（`system_prompt_prefix` + `system_prompt`）保持稳定；每回合动态变化的信息（动态面板置顶摘要、命中世界书、作者手动修订、`memory` 与 `authors_note` 导演备忘）自动装配进 `<turn_context>`，无需塞进系统提示词。
+- **KV-Cache 友好前缀**：静态系统提示（`system_prompt_prefix` + `prompt_modules` / `system_prompt`）固定置顶；每回合动态变化的信息（`[Player Persona]`、动态面板置顶摘要、命中世界书、作者手动修订、`memory` 背景设定与 `authors_note` 导演提示）全部自动装配进 `<turn_context>`，切换人设或改背景均不击穿缓存。
 - **动态面板开局**：为第三方故事开局后，用 `board_agent(message)` 把初始场景态势、状态计量条、关键物品/线索与氛围视觉（SVG / 交互微场景）直接建成右侧动态面板，不要把状态堆在已弃用的 `adventure_notes` 中。
 - **故事设定库组织**：仅本局使用的临时 NPC/线索归入当前故事专属词条（`story_id`）；跨多局复用的宏大世界观/势力/规则建为共享世界观组（`lorebook_group_manage.create` → `lorebook_manage.batch_create(group_id=...)` → `attach_story`）。
 

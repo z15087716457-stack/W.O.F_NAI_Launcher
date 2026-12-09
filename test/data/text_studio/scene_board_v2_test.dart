@@ -82,6 +82,7 @@ class _SlowFakePiBridge implements TextStoryPiEngineBridge {
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
+    TextPersona? persona,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -141,6 +142,7 @@ class _SlowFakePiBridge implements TextStoryPiEngineBridge {
   Future<void> syncOptions({
     required TextStory story,
     required TextModelOption model,
+    TextPersona? persona,
   }) async {}
 
   @override

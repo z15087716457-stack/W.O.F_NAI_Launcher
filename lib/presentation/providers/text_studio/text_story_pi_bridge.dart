@@ -91,6 +91,7 @@ abstract class TextStoryPiEngineBridge {
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
+    TextPersona? persona,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -124,6 +125,7 @@ abstract class TextStoryPiEngineBridge {
   Future<void> syncOptions({
     required TextStory story,
     required TextModelOption model,
+    TextPersona? persona,
   });
 
   Future<void> closeStorySession(String storyId);
@@ -198,13 +200,15 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
   static String buildSystemPrompt({
     required TextStory story,
     required AgentSettings textAgentSettings,
+    TextPersona? persona,
   }) {
+    final expander = TextStudioMacroExpander.forStory(story, persona: persona);
     final parts = <String>[];
     final prefix = story.params.systemPromptPrefix.trim().isNotEmpty
         ? story.params.systemPromptPrefix.trim()
         : textAgentSettings.systemPromptPrefix.trim();
     if (prefix.isNotEmpty) {
-      parts.add(prefix);
+      parts.add(expander.expand(prefix));
     }
 
     final gmPrompt = textAgentSettings.effectiveStoryGmPrompt().trim();
@@ -214,10 +218,12 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
 
     final globalExtra = textAgentSettings.globalInstructions.trim();
     if (globalExtra.isNotEmpty) {
-      parts.add(globalExtra);
+      parts.add(expander.expand(globalExtra));
     }
 
-    final storySys = story.params.systemPrompt.trim();
+    final storySys = story.params.composeEffectiveSystemPrompt(
+      expand: expander.expand,
+    );
     if (storySys.isNotEmpty) {
       parts.add(storySys);
     }
@@ -231,8 +237,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     return parts.join('\n\n');
   }
 
-  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有可能变化的动态内容（置顶面板卡片、
-  /// 本轮命中世界书、背景与导演备忘、作者修订差量）严格附挂在最新一轮 `user` 边缘，
+  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有可能变化的动态内容（玩家人设、置顶面板卡片、
+  /// 本轮命中世界书、故事背景与导演提示、作者修订差量）严格附挂在最新一轮 `user` 边缘，
   /// 绝不改动顶部静态 System Prompt，确保 KV 缓存 100% 吃满；
   /// 幕后沟通（`isOocChat == true`）使用 `<ooc_chat>` 隔离通道，要求模型仅以戏外口吻回复。
   static String buildTurnUserPayload({
@@ -240,11 +246,13 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
+    TextPersona? persona,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
     List<String> pendingEdits = const [],
   }) {
+    final expander = TextStudioMacroExpander.forStory(story, persona: persona);
     final sections = <String>[];
 
     // 首次接入 Pi 且故事已有开场白/历史段落时，将既有戏内正文一次带入作为首轮起点
@@ -266,6 +274,15 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     }
 
     final dynamicNotes = <String>[];
+
+    // 玩家人设放在 <turn_context> 首段，随时切换且不击穿顶部静态 System Prompt 缓存
+    if (persona != null) {
+      final personaBlock = expander.expand(persona.toContextBlock()).trim();
+      if (personaBlock.isNotEmpty) {
+        dynamicNotes.add('[Player Persona]\n$personaBlock');
+      }
+    }
+
     final pinnedCards = <String>[];
     for (var i = 0; i < story.boardCards.length; i++) {
       final card = story.boardCards[i];
@@ -279,12 +296,16 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       dynamicNotes.add('[Dynamic Story Board]\n${pinnedCards.join('\n\n')}');
     }
 
-    // 长期背景与导演备忘放在动态上下文，修改时不击穿顶层 System Prompt 前缀缓存
+    // 故事背景与导演提示放在动态上下文，修改时不击穿顶层 System Prompt 前缀缓存
     if (story.memory.trim().isNotEmpty) {
-      dynamicNotes.add('[Story Background Notes]\n${story.memory.trim()}');
+      dynamicNotes.add(
+        '[Story Background]\n${expander.expand(story.memory.trim())}',
+      );
     }
     if (story.authorsNote.trim().isNotEmpty) {
-      dynamicNotes.add('[Director Notes]\n${story.authorsNote.trim()}');
+      dynamicNotes.add(
+        '[Director Guidance]\n${expander.expand(story.authorsNote.trim())}',
+      );
     }
     if (pendingEdits.isNotEmpty) {
       dynamicNotes.add(
@@ -293,23 +314,23 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       );
     }
 
-    // 本轮世界书触发检测（严格单故事 + 挂载共享组隔离，跳过 OOC 块）
-    final proseTail = story.blocks
-        .where((b) => !b.source.isOoc)
-        .toList(growable: false);
-    final recentStart = (proseTail.length - 6).clamp(0, proseTail.length);
-    final scanText = [
-      for (var i = recentStart; i < proseTail.length; i++)
-        proseTail[i].activeText,
+    // 本轮确定性世界书触发引擎（常驻 / 主次级逻辑 / 正则 / 2 层递归 / 黏性冷却延迟 / 预算截断）
+    final extraScan = [
       userInputText,
       if (steeringInstruction != null) steeringInstruction,
-    ].join('\n');
-    final triggeredLore = availableLorebooks
-        .where((e) => e.appliesToStory(story) && e.matchesText(scanText))
-        .toList();
-    if (triggeredLore.isNotEmpty) {
-      final loreLines = triggeredLore
-          .map((e) => '- ${e.name}: ${e.content.trim()}')
+    ].where((s) => s.trim().isNotEmpty).join('\n');
+    final loreEval = TextLorebookEvaluator.evaluate(
+      story: story,
+      availableLorebooks: availableLorebooks,
+      extraScanText: extraScan,
+      persona: persona,
+    );
+    if (loreEval.active.isNotEmpty) {
+      final loreLines = loreEval.active
+          .map(
+            (item) =>
+                '- ${item.entry.name}: ${expander.expand(item.entry.content.trim())}',
+          )
           .join('\n');
       dynamicNotes.add('[Triggered Lorebook Entries]\n$loreLines');
     }
@@ -319,7 +340,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         steeringInstruction.trim().isNotEmpty) {
       dynamicNotes.add(
         '[Director Steering — do not print verbatim]\n'
-        '${steeringInstruction.trim()}',
+        '${expander.expand(steeringInstruction.trim())}',
       );
     }
 
@@ -337,14 +358,15 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         'Reply strictly out of character in a helpful, concise GM/co-author voice. '
         'You may call board_agent or lorebook_manage if asked, and report the outcome. '
         'Do NOT write story prose in this reply.\n\n'
-        '$trimmedInput\n'
+        '${expander.expand(trimmedInput)}\n'
         '</ooc_chat>',
       );
     } else if (trimmedInput.isNotEmpty) {
+      final expandedInput = expander.expand(trimmedInput);
       final labeled = switch (inputMode) {
-        TextComposerMode.doAction => '[Player Action]\n$trimmedInput',
-        TextComposerMode.sayAction => '[Player Dialogue]\n$trimmedInput',
-        _ => trimmedInput,
+        TextComposerMode.doAction => '[Player Action]\n$expandedInput',
+        TextComposerMode.sayAction => '[Player Dialogue]\n$expandedInput',
+        _ => expandedInput,
       };
       sections.add(labeled);
     } else {
@@ -393,6 +415,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
   Future<_StoryPiRuntime> _ensureRuntime({
     required TextStory story,
     required TextModelOption model,
+    TextPersona? persona,
   }) async {
     if (_disposed) {
       throw StateError('Story Pi bridge has been disposed');
@@ -405,6 +428,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     final systemPrompt = buildSystemPrompt(
       story: story,
       textAgentSettings: textSettings,
+      persona: persona,
     );
     final effort = story.params.reasoningEffort;
     final extraBody = _buildExtraBodyOverrides(story);
@@ -564,6 +588,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required List<TextLorebookEntry> availableLorebooks,
     required String userInputText,
     required bool isOpeningSeed,
+    TextPersona? persona,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -572,7 +597,11 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     String? branchParentEntryId,
     required void Function(TextStoryPiTurnEvent event) onEvent,
   }) async {
-    final runtime = await _ensureRuntime(story: story, model: model);
+    final runtime = await _ensureRuntime(
+      story: story,
+      model: model,
+      persona: persona,
+    );
     if (branchBeforeRun) {
       await runtime.client.branchTo(branchParentEntryId);
     }
@@ -582,6 +611,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       availableLorebooks: availableLorebooks,
       userInputText: userInputText,
       isOpeningSeed: isOpeningSeed,
+      persona: persona,
       steeringInstruction: steeringInstruction,
       isOocChat: isOocChat,
       inputMode: inputMode,
@@ -796,6 +826,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
   Future<void> syncOptions({
     required TextStory story,
     required TextModelOption model,
+    TextPersona? persona,
   }) async {
     final runtime = _runtimes[story.id];
     if (runtime == null || runtime.client.isClosed) return;
@@ -804,6 +835,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       final nextPrompt = buildSystemPrompt(
         story: story,
         textAgentSettings: textSettings,
+        persona: persona,
       );
       if (runtime.systemPrompt != nextPrompt) {
         await runtime.client.setSystemPrompt(nextPrompt);

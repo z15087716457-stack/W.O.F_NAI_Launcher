@@ -37,19 +37,61 @@ const adventureNotesSchema = Type.Object({
   remove_items: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 60 }), { maxItems: 24 })),
 }, { additionalProperties: false });
 
+const lorebookCategorySchema = E(['general', 'character', 'location', 'item', 'faction', 'rule']);
+const lorebookTriggerModeSchema = E(['keyword', 'constant', 'manual']);
+const lorebookSelectiveLogicSchema = E(['andAny', 'notAll', 'notAny', 'andAll']);
+
+const promptModuleSchema = Type.Object({
+  id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+  name: Type.String({ minLength: 1, maxLength: 120 }),
+  content: Type.String({ maxLength: 8000 }),
+  enabled: Type.Optional(Type.Boolean()),
+  category: Type.Optional(Type.String({ maxLength: 40 })),
+}, { additionalProperties: false });
+
 const lorebookItemSchema = Type.Object({
   name: Type.String({ minLength: 1, maxLength: 80 }),
-  keys: Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { minItems: 1, maxItems: 24 }),
+  keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
   content: Type.String({ minLength: 1, maxLength: 6000 }),
   enabled: Type.Optional(Type.Boolean()),
   story_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   group_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  category: Type.Optional(lorebookCategorySchema),
+  trigger_mode: Type.Optional(lorebookTriggerModeSchema),
+  secondary_keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
+  selective_logic: Type.Optional(lorebookSelectiveLogicSchema),
+  case_sensitive: Type.Optional(Type.Boolean()),
+  match_whole_words: Type.Optional(Type.Boolean()),
+  use_regex: Type.Optional(Type.Boolean()),
+  priority: Type.Optional(Type.Integer({ minimum: -999, maximum: 9999 })),
+  sticky: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+  cooldown: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+  delay: Type.Optional(Type.Integer({ minimum: 0, maximum: 999 })),
+  exclude_recursion: Type.Optional(Type.Boolean()),
+  prevent_recursion: Type.Optional(Type.Boolean()),
+  delay_until_recursion: Type.Optional(Type.Boolean()),
+  highlight_in_prose: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
 }, { additionalProperties: false });
 
 export const textDomainTools = [
   {
+    name: 'persona_manage',
+    description: 'Manage Player Personas (list, get, create, update, delete, set_default, bind_story). Personas define the player protagonist identity and {{user}} macro expansion cleanly in <turn_context> without invalidating static System Prompt KV cache.',
+    parameters: Type.Object({
+      action: E(['list', 'get', 'create', 'update', 'delete', 'set_default', 'bind_story']),
+      id: Type.Optional(Type.String({ minLength: 1 })),
+      story_id: Type.Optional(Type.String({ minLength: 1 })),
+      persona_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+      name: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+      summary: Type.Optional(Type.String({ maxLength: 200 })),
+      description: Type.Optional(Type.String({ maxLength: 6000 })),
+      pov_hint: Type.Optional(Type.String({ maxLength: 200 })),
+      is_default: Type.Optional(Type.Boolean()),
+    }, { additionalProperties: false }),
+  },
+  {
     name: 'lorebook_manage',
-    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, or analyze Story Codex (Lorebook) entries. Entries belong either to one story (story_id), a shared worldbook group (group_id), or unassigned. Use batch_create to populate a module in one call, and analyze to audit keyword hits and token budgets scoped to the target story.',
+    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, or analyze Story Codex (Lorebook) entries. Supports category, trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
     parameters: Type.Object({
       action: E(['list', 'read', 'create', 'batch_create', 'update', 'toggle', 'delete', 'batch_move', 'analyze']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -62,6 +104,21 @@ export const textDomainTools = [
       enabled: Type.Optional(Type.Boolean()),
       story_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
       group_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+      category: Type.Optional(lorebookCategorySchema),
+      trigger_mode: Type.Optional(lorebookTriggerModeSchema),
+      secondary_keys: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 24 })),
+      selective_logic: Type.Optional(lorebookSelectiveLogicSchema),
+      case_sensitive: Type.Optional(Type.Boolean()),
+      match_whole_words: Type.Optional(Type.Boolean()),
+      use_regex: Type.Optional(Type.Boolean()),
+      priority: Type.Optional(Type.Integer({ minimum: -999, maximum: 9999 })),
+      sticky: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+      cooldown: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })),
+      delay: Type.Optional(Type.Integer({ minimum: 0, maximum: 999 })),
+      exclude_recursion: Type.Optional(Type.Boolean()),
+      prevent_recursion: Type.Optional(Type.Boolean()),
+      delay_until_recursion: Type.Optional(Type.Boolean()),
+      highlight_in_prose: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
       entries: Type.Optional(Type.Array(lorebookItemSchema, { minItems: 1, maxItems: 20 })),
     }, { additionalProperties: false }),
   },
@@ -96,6 +153,11 @@ export const textDomainTools = [
       memory: Type.Optional(Type.String({ maxLength: 8000 })),
       authors_note: Type.Optional(Type.String({ maxLength: 4000 })),
       opening: Type.Optional(Type.String({ maxLength: 16000 })),
+      alternate_openings: Type.Optional(Type.Array(Type.String({ maxLength: 16000 }), { maxItems: 12 })),
+      character_name: Type.Optional(Type.String({ maxLength: 120 })),
+      linked_lore_group_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+      opening_index: Type.Optional(Type.Integer({ minimum: 0, maximum: 32 })),
+      persona_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
       adventure_notes: Type.Optional(adventureNotesSchema),
       initial_suggestions: Type.Optional(Type.Array(suggestionSchema, { maxItems: 6 })),
     }, { additionalProperties: false }),
@@ -127,13 +189,17 @@ export const textDomainTools = [
       top_p: Type.Optional(Type.Number({ minimum: 0.05, maximum: 1 })),
       max_tokens: Type.Optional(Type.Integer({ minimum: 64, maximum: 6144 })),
       stop_sequences: Type.Optional(Type.Array(Type.String({ maxLength: 64 }), { maxItems: 12 })),
+      persona_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+      lore_token_budget: Type.Optional(Type.Integer({ minimum: 0, maximum: 65536 })),
+      lore_scan_depth: Type.Optional(Type.Integer({ minimum: 1, maximum: 30 })),
+      lore_recursive_scanning: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },
   {
     name: 'story_blocks_manage',
-    description: 'Create, switch, or delete local stories, read paginated blocks, append prose, edit blocks (prefer as_branch=true to keep original branch), add_branch, or rewind (syncs Pi session tree on thirdParty stories). When creating a story, explicitly pass engine ("officialNai" or "thirdParty") and optionally model_id/provider_id.',
+    description: 'Create, switch, delete, or fork_story (parallel timeline branch cloning blocks, lorebooks, board, and Pi session leaf), read paginated blocks, append prose, edit blocks (prefer as_branch=true to keep original branch), add_branch, or rewind (syncs Pi session tree on thirdParty stories).',
     parameters: Type.Object({
-      action: E(['create_story', 'select_story', 'delete_story', 'read_blocks', 'append_block', 'edit_block', 'add_branch', 'rewind']),
+      action: E(['create_story', 'select_story', 'delete_story', 'fork_story', 'read_blocks', 'append_block', 'edit_block', 'add_branch', 'rewind']),
       story_id: Type.Optional(Type.String({ minLength: 1 })),
       expected_version: Type.Optional(Type.String({ minLength: 1 })),
       block_id: Type.Optional(Type.String({ minLength: 1 })),
@@ -145,6 +211,7 @@ export const textDomainTools = [
       engine: Type.Optional(engineSchema),
       model_id: Type.Optional(Type.String({ minLength: 1, maxLength: 160 })),
       provider_id: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+      persona_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
       mode: Type.Optional(E(['adventure', 'story'])),
       title: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
       folder: Type.Optional(Type.String({ maxLength: 60 })),
@@ -175,6 +242,7 @@ export const textDomainTools = [
       auto_compaction_enabled: Type.Optional(Type.Boolean()),
       auto_compaction_threshold: Type.Optional(Type.Number({ minimum: 0.5, maximum: 0.95 })),
       send_third_party_sampling: Type.Optional(Type.Boolean()),
+      prompt_modules: Type.Optional(Type.Array(promptModuleSchema, { maxItems: 32 })),
     }, { additionalProperties: false }),
   },
   {

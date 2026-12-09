@@ -25,3 +25,12 @@
 - **势力**：公开身份、暗中目标、标志信物、行事底线与敌对阵营。
 - **道具**：外观材质、常规用途、隐藏特性或代价、触发异常反应的条件。
 - **规则/禁忌**：生效边界、违背后果、世人对它的认知误区。
+
+## 5. 进阶触发引擎最佳实践
+- **玩家主角请用 `persona_manage`**：主角自身档案（姓名、`{{user}}`、性格外貌）直接建为玩家人设并 `bind_story`，不要用 `你`/`少女` 等高频代词做世界书关键词，避免正文满屏绿线高亮。
+- **分类与触发模式**：
+  - 世界铁律、全局基调 → `category: "rule"` + `trigger_mode: "constant"`（不靠关键词也不画绿线）；
+  - 常规角色/地点/道具 → `category: "character" | "location" | "item"` + `trigger_mode: "keyword"`；
+  - 仅在特定情景激活的秘密词条 → 配 `secondary_keys` + `selective_logic`（`andAny`/`andAll`/`notAny`/`notAll`）或 `delay_until_recursion: true`；
+  - 阶段性事件/伏笔 → 配 `sticky`（触发后维持 N 轮）、`cooldown`（冷却 N 轮）或 `delay`（开局前 N 段不触发）；
+  - 防止递归雪崩 → 给总纲词条加 `prevent_recursion: true` 或给子词条加 `exclude_recursion: true`。

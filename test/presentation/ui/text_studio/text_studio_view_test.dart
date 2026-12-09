@@ -62,6 +62,8 @@ void main() {
     ValueChanged<List<String>>? onReorderBoardCards,
     ValueChanged<String>? onRollbackBoardScene,
     VoidCallback? onToggleAgent,
+    VoidCallback? onImportSillyTavernCard,
+    VoidCallback? onImportSillyTavernPreset,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -119,6 +121,8 @@ void main() {
     onReorderBoardCards: onReorderBoardCards,
     onRollbackBoardScene: onRollbackBoardScene,
     onToggleAgent: onToggleAgent,
+    onImportSillyTavernCard: onImportSillyTavernCard,
+    onImportSillyTavernPreset: onImportSillyTavernPreset,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -1774,7 +1778,7 @@ void main() {
       expect(find.byKey(const Key('text-studio-board-forge-ticket_svg')), findsNothing);
       expect(find.byKey(const Key('text-studio-board-drag-status')), findsOneWidget);
       expect(find.byKey(const Key('text-studio-board-drag-ticket_svg')), findsOneWidget);
-      expect(find.text('背景与导演备忘'), findsOneWidget);
+      expect(find.text('故事背景'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('text-studio-board-forge-btn')));
       await tester.pump();
@@ -2129,18 +2133,18 @@ void main() {
       final toggle = find.byKey(const Key('text-studio-board-notes-toggle'));
       expect(toggle, findsOneWidget);
       // Collapsed by default even though memory & authorsNote are non-empty
-      expect(find.text('故事背景备忘'), findsNothing);
+      expect(find.text('背景设定'), findsNothing);
 
       // Tap -> expands
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(find.text('故事背景备忘'), findsOneWidget);
-      expect(find.text('常驻导演提示'), findsOneWidget);
+      expect(find.text('背景设定'), findsOneWidget);
+      expect(find.text('导演提示'), findsOneWidget);
 
       // Tap again -> collapses cleanly (previously stuck open by `|| hasManualNotes`)
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(find.text('故事背景备忘'), findsNothing);
+      expect(find.text('背景设定'), findsNothing);
 
       // 2. B6·10.4: Story Codex has NO provider logo in sidebar, and shows official Pi/NAI framework icons right of title
       await tester.pumpWidget(
@@ -2435,6 +2439,191 @@ void main() {
       expect(find.byKey(const Key('preset-card-pre_nai_prose')), findsOneWidget);
       expect(find.byKey(const Key('preset-guard-default')), findsOneWidget);
       expect(find.byKey(const Key('preset-apply-default')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'B8 + V2: glyph-aligned block bar, displayOnly regex, OOC director macros, Persona library, Codex labels, and ST multi-opening preview',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const dsModel = TextModelOption(
+        providerId: 'deepseek',
+        modelId: 'deepseek-chat',
+        displayName: 'DeepSeek Chat',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        logoAsset: 'deepseek-color',
+        isOfficialNai: false,
+      );
+      final persona = TextPersona(
+        id: 'p_mio',
+        name: '苍羽澪',
+        summary: '漂泊少女',
+        description: '银白及腰长发，随身携带小石子。',
+        isDefault: true,
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      );
+      const loreConst = TextLorebookEntry(
+        id: 'l_const',
+        storyId: 'st_v2',
+        name: '叙事禁令',
+        category: LorebookCategory.rule,
+        triggerMode: LorebookTriggerMode.constant,
+        keys: ['少年'],
+        content: '严禁替玩家决定行动。',
+      );
+      const loreKw = TextLorebookEntry(
+        id: 'l_kw',
+        storyId: 'st_v2',
+        name: '小野寺旬',
+        category: LorebookCategory.character,
+        triggerMode: LorebookTriggerMode.keyword,
+        keys: ['少年'],
+        content: '高二少年，在鱼市帮忙。',
+      );
+      const regexHideStatus = TextRegexRule(
+        id: 'rx_status',
+        name: '隐藏旧状态标签',
+        pattern: r'<status>[\s\S]*?</status>',
+        replacement: '',
+        stage: TextRegexStage.displayOnly,
+        enabled: true,
+      );
+      const macro = TextDirectorMacro(
+        id: 'dm_slow',
+        label: '放慢节奏',
+        instruction: '下一段放慢节奏，重点描写环境细节。',
+      );
+      final story = TextStory(
+        id: 'st_v2',
+        title: '汐见町的夏天',
+        engine: TextStoryEngine.thirdParty,
+        mode: TextStoryMode.adventure,
+        providerId: 'deepseek',
+        modelId: 'deepseek-chat',
+        personaId: persona.id,
+        memory: '海边小镇汐见町。',
+        authorsNote: '克制日常感。',
+        params: TextGenerationParams.piBalanced,
+        blocks: [
+          TextStoryBlock(
+            id: 'b1',
+            source: TextBlockSource.ai,
+            branches: const [
+              '<status>HP:100</status>坡道下面有个少年在喊你。\n海风里有味噌汤的味道。',
+            ],
+            createdAt: DateTime(2026, 12, 9, 10, 0),
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 9),
+        updatedAt: DateTime(2026, 12, 9),
+      );
+      const stScenario = TextScenarioTemplate(
+        id: 'sc_st_v2',
+        mode: TextStoryMode.adventure,
+        title: '雾港旧书店',
+        description: '从酒馆卡导入的多开场白剧本',
+        folder: '',
+        genre: '悬疑日常',
+        tags: '酒馆导入',
+        memory: '',
+        authorsNote: '',
+        opening: '风铃轻响，{{user}}推开了门。',
+        alternateOpenings: ['暴雨倾盆，{{user}}躲进屋檐下。'],
+        characterName: '雨宫澄',
+        sourceFormat: 'st_v2',
+        hasLegacyStatusBar: true,
+        supportedEngines: [TextStoryEngine.thirdParty],
+      );
+
+      Widget wrap({
+        required NavTextPage subPage,
+        TextComposerMode composerMode = TextComposerMode.doAction,
+      }) {
+        return MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: subPage,
+                stories: [story],
+                activeStory: story,
+                lorebooks: const [loreConst, loreKw],
+                personas: [persona],
+                activePersona: persona,
+                regexRules: const [regexHideStatus],
+                directorMacros: const [macro],
+                availableModels: const [dsModel],
+                activeModel: dsModel,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: composerMode,
+                scenarios: const [stScenario],
+              ),
+              actions: noopActions(
+                onImportSillyTavernCard: () {},
+                onImportSillyTavernPreset: () {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      // 1. Studio canvas: B8 12.1 aligned vertical bar does NOT extend over bottom action row,
+      // and displayOnly regex hides <status> without mutating original block text.
+      await tester.pumpWidget(wrap(subPage: NavTextPage.stories));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-topbar-persona-btn')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-board-persona-card')), findsOneWidget);
+      final barFinder = find.byKey(const Key('text-studio-block-bar-b1'));
+      final cardFinder = find.byType(TextStudioStoryBlockCard);
+      expect(barFinder, findsOneWidget);
+      expect(cardFinder, findsOneWidget);
+      // Bar height should be strictly smaller than outer card height (reserved 18px bottom action row sits outside bar)
+      final barRect = tester.getRect(barFinder);
+      final cardRect = tester.getRect(cardFinder);
+      expect(barRect.height, lessThan(cardRect.height - 14));
+      // displayOnly regex stripped <status>HP:100</status> from rendered view
+      expect(find.textContaining('HP:100'), findsNothing);
+      expect(find.textContaining('坡道下面有个少年在喊你'), findsOneWidget);
+
+      // 2. OOC mode exposes Director Macro strip
+      await tester.pumpWidget(
+        wrap(subPage: NavTextPage.stories, composerMode: TextComposerMode.ooc),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-director-macros-bar')), findsOneWidget);
+      expect(find.text('放慢节奏'), findsOneWidget);
+
+      // 3. Codex page: third-party dossier uses 背景设定 / 导演提示 (B8 12.2) and Persona Library bucket works
+      await tester.pumpWidget(wrap(subPage: NavTextPage.lorebook));
+      await tester.pumpAndSettle();
+      expect(find.text('背景设定'), findsOneWidget);
+      expect(find.text('导演提示'), findsOneWidget);
+      expect(find.text('长期记忆 (Memory)'), findsNothing);
+      expect(find.byKey(const Key('codex-group-personas')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('codex-group-personas')));
+      await tester.pumpAndSettle();
+      expect(find.text('苍羽澪'), findsWidgets);
+
+      // 4. Scenarios page: ST import button & multi-opening pager with live {{user}} preview
+      await tester.pumpWidget(wrap(subPage: NavTextPage.presets));
+      await tester.pumpAndSettle();
+      expect(find.text('导入酒馆卡'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('scenario-preview-sc_st_v2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('scenario-opening-pager')), findsOneWidget);
+      expect(find.textContaining('苍羽澪推开了门'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('苍羽澪躲进屋檐下'), findsOneWidget);
     },
   );
 }

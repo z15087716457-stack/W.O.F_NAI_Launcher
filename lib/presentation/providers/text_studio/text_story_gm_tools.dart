@@ -565,6 +565,21 @@ class TextStoryGmTools {
     'keys': e.keys,
     'content': e.content,
     'enabled': e.enabled,
+    'category': e.category.name,
+    'trigger_mode': e.triggerMode.name,
+    if (e.secondaryKeys.isNotEmpty) 'secondary_keys': e.secondaryKeys,
+    if (e.secondaryKeys.isNotEmpty) 'selective_logic': e.selectiveLogic.name,
+    if (e.caseSensitive) 'case_sensitive': true,
+    if (e.matchWholeWords) 'match_whole_words': true,
+    if (e.useRegex) 'use_regex': true,
+    'priority': e.priority,
+    if (e.sticky > 0) 'sticky': e.sticky,
+    if (e.cooldown > 0) 'cooldown': e.cooldown,
+    if (e.delay > 0) 'delay': e.delay,
+    if (e.excludeRecursion) 'exclude_recursion': true,
+    if (e.preventRecursion) 'prevent_recursion': true,
+    if (e.delayUntilRecursion) 'delay_until_recursion': true,
+    if (e.highlightInProse != null) 'highlight_in_prose': e.highlightInProse,
     'scope': e.storyId != null
         ? 'story'
         : (e.groupId != null ? 'shared_group' : 'unassigned'),
@@ -572,6 +587,42 @@ class TextStoryGmTools {
     if (e.groupId != null) 'group_id': e.groupId,
     'estimated_tokens': e.estimatedTokens,
   };
+
+  TextLorebookEntry _applyAdvancedLoreParams(
+    TextLorebookEntry base,
+    Map<String, dynamic> params,
+  ) => base.copyWith(
+    category: params.containsKey('category')
+        ? LorebookCategory.fromName(params['category'] as String?)
+        : null,
+    triggerMode: params.containsKey('trigger_mode')
+        ? LorebookTriggerMode.fromName(params['trigger_mode'] as String?)
+        : null,
+    secondaryKeys: params.containsKey('secondary_keys')
+        ? List.unmodifiable(
+            ((params['secondary_keys'] as List?) ?? const [])
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty),
+          )
+        : null,
+    selectiveLogic: params.containsKey('selective_logic')
+        ? LorebookSelectiveLogic.fromName(params['selective_logic'])
+        : null,
+    caseSensitive: params['case_sensitive'] as bool?,
+    matchWholeWords: params['match_whole_words'] as bool?,
+    useRegex: params['use_regex'] as bool?,
+    priority: (params['priority'] as num?)?.toInt(),
+    sticky: (params['sticky'] as num?)?.toInt().clamp(0, 99),
+    cooldown: (params['cooldown'] as num?)?.toInt().clamp(0, 99),
+    delay: (params['delay'] as num?)?.toInt().clamp(0, 999),
+    excludeRecursion: params['exclude_recursion'] as bool?,
+    preventRecursion: params['prevent_recursion'] as bool?,
+    delayUntilRecursion: params['delay_until_recursion'] as bool?,
+    highlightInProse: params['highlight_in_prose'] as bool?,
+    clearHighlightInProse:
+        params.containsKey('highlight_in_prose') &&
+        params['highlight_in_prose'] == null,
+  );
 
   Map<String, dynamic> _handleLorebookManage(
     TextStory story,
@@ -636,13 +687,16 @@ class TextStoryGmTools {
         final enabled = params['enabled'] as bool?;
 
         if (existing != null) {
-          final updated = existing.copyWith(
-            name: rawName.isNotEmpty ? rawName : existing.name,
-            keys: parsedKeys != null
-                ? List.unmodifiable(parsedKeys)
-                : existing.keys,
-            content: rawContent.isNotEmpty ? rawContent : existing.content,
-            enabled: enabled ?? existing.enabled,
+          final updated = _applyAdvancedLoreParams(
+            existing.copyWith(
+              name: rawName.isNotEmpty ? rawName : existing.name,
+              keys: parsedKeys != null
+                  ? List.unmodifiable(parsedKeys)
+                  : existing.keys,
+              content: rawContent.isNotEmpty ? rawContent : existing.content,
+              enabled: enabled ?? existing.enabled,
+            ),
+            params,
           );
           _updateLorebook(updated);
           return naiAgentTextResult({
@@ -665,10 +719,14 @@ class TextStoryGmTools {
           storyId: story.id,
           enabled: enabled ?? true,
         );
+        final patched = _applyAdvancedLoreParams(created, params);
+        if (patched != created) {
+          _updateLorebook(patched);
+        }
         return naiAgentTextResult({
           'ok': true,
           'action': 'created',
-          'entry': _serializeLorebook(created),
+          'entry': _serializeLorebook(patched),
         });
 
       case 'delete':

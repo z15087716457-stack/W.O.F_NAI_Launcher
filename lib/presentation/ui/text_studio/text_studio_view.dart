@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'scene_forge_icon.dart';
 import 'text_studio_codex_page.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
+import 'text_studio_v2_dialogs.dart';
 import 'text_studio_widgets.dart';
 
 /// 文本工作区主视图（纯 UI 层，严格遵循 ui_shell_boundary 边界）。
@@ -198,6 +200,77 @@ class _TextStudioViewState extends State<TextStudioView> {
     });
   }
 
+  Future<void> _openForkConfirmDialog(
+    TextStory story,
+    TextStoryBlock block,
+    int blockIndex,
+  ) async {
+    final title = await _runWithModalGuard(
+      () => showDialog<String>(
+        context: context,
+        builder: (_) => TextStudioForkConfirmDialog(
+          sourceTitle: story.title,
+          blockNumber: blockIndex + 1,
+          isThirdParty: story.isThirdPartyEngine,
+        ),
+      ),
+    );
+    if (title != null && title.trim().isNotEmpty) {
+      widget.actions.onForkStoryFromBlock?.call(block.id, title: title.trim());
+    }
+  }
+
+  Future<void> _openPersonaQuickCreateDialog() async {
+    final created = await _runWithModalGuard(
+      () => showDialog<TextPersona>(
+        context: context,
+        builder: (_) => const TextStudioPersonaEditorDialog(),
+      ),
+    );
+    if (created != null) {
+      widget.actions.onCreatePersona?.call(
+        name: created.name,
+        summary: created.summary,
+        description: created.description,
+        povHint: created.povHint,
+        isDefault: created.isDefault,
+      );
+    }
+  }
+
+  Future<void> _openPresetModulesEditor({
+    required String title,
+    required TextGenerationParams baseParams,
+    TextSamplingPreset? editingCustomPreset,
+  }) async {
+    final nextModules = await _runWithModalGuard(
+      () => showDialog<List<TextPromptModule>>(
+        context: context,
+        builder: (_) => TextStudioPromptModulesDialog(
+          title: title,
+          initialModules: baseParams.promptModules,
+        ),
+      ),
+    );
+    if (nextModules == null) return;
+    if (editingCustomPreset != null) {
+      widget.actions.onSaveCustomPreset?.call(
+        id: editingCustomPreset.id,
+        name: editingCustomPreset.name,
+        description: editingCustomPreset.description,
+        params: editingCustomPreset.params.copyWith(promptModules: nextModules),
+        engine: editingCustomPreset.engine,
+      );
+    } else {
+      widget.actions.onSaveCustomPreset?.call(
+        name: '$title（自定义模块）',
+        description: '基于 $title 自定义的模块化静态预设',
+        params: baseParams.copyWith(promptModules: nextModules),
+        engine: TextStoryEngine.thirdParty,
+      );
+    }
+  }
+
   Future<void> _openNewStoryDialog() async {
     final l = context.l10n;
     final c = context.ui;
@@ -209,6 +282,10 @@ class _TextStudioViewState extends State<TextStudioView> {
     if (engine == TextStoryEngine.thirdParty && !hasThirdParty) {
       engine = TextStoryEngine.officialNai;
     }
+    final defaultPersona = widget.data.personas
+        .where((p) => p.isDefault)
+        .firstOrNull;
+    String? selectedPersonaId = defaultPersona?.id;
     final titleCtrl = TextEditingController();
     final openingCtrl = TextEditingController();
 
@@ -376,6 +453,58 @@ class _TextStudioViewState extends State<TextStudioView> {
                           ),
                         ],
                       ),
+                      if (widget.data.personas.isNotEmpty)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 5,
+                          children: [
+                            Text(
+                              '玩家人设（可选 · 展开 {{user}}）',
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                            Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.control,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: selectedPersonaId ?? '',
+                                  isExpanded: true,
+                                  dropdownColor: c.raised,
+                                  style: UiText.sans(12, color: c.ink),
+                                  items: [
+                                    DropdownMenuItem<String>(
+                                      value: '',
+                                      child: Text(
+                                        '不绑定人设',
+                                        style: UiText.sans(12, color: c.faint),
+                                      ),
+                                    ),
+                                    for (final p in widget.data.personas)
+                                      DropdownMenuItem<String>(
+                                        value: p.id,
+                                        child: Text(
+                                          p.isDefault ? '${p.name}（默认）' : p.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (v) => setDialogState(
+                                    () => selectedPersonaId =
+                                        (v == null || v.isEmpty) ? null : v,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 5,
@@ -419,12 +548,22 @@ class _TextStudioViewState extends State<TextStudioView> {
     );
 
     if (created == true) {
-      widget.actions.onCreateStory(
-        mode: mode,
-        title: titleCtrl.text.trim(),
-        opening: openingCtrl.text.trim(),
-        engine: engine,
-      );
+      if (widget.actions.onCreateStoryDetailed != null) {
+        widget.actions.onCreateStoryDetailed!(
+          mode: mode,
+          title: titleCtrl.text.trim(),
+          opening: openingCtrl.text.trim(),
+          engine: engine,
+          personaId: selectedPersonaId ?? '',
+        );
+      } else {
+        widget.actions.onCreateStory(
+          mode: mode,
+          title: titleCtrl.text.trim(),
+          opening: openingCtrl.text.trim(),
+          engine: engine,
+        );
+      }
     }
     titleCtrl.dispose();
     openingCtrl.dispose();
@@ -652,6 +791,7 @@ class _TextStudioViewState extends State<TextStudioView> {
           story: story,
           availableLorebooks: widget.data.lorebooks,
           contextWindow: windowTokens,
+          persona: widget.data.activePersona,
         );
     final maxOut =
         activeModel.configuredMaxOutputTokens ??
@@ -840,10 +980,19 @@ class _TextStudioViewState extends State<TextStudioView> {
                         ],
                       ),
                       _PreviewSection(
-                        title: l.textStudio_systemPrompt,
+                        title: story.params.promptModules.isNotEmpty
+                            ? '${l.textStudio_systemPrompt}（静态模块 ${story.params.promptModules.where((m) => m.enabled).length}/${story.params.promptModules.length} · 护前缀缓存）'
+                            : l.textStudio_systemPrompt,
                         titleColor: c.warn,
                         body: staticPreview.isEmpty ? '—' : staticPreview,
                       ),
+                      if (effectiveStats.personaPreview.isNotEmpty)
+                        _PreviewSection(
+                          title:
+                              '玩家人设 (${effectiveStats.personaTokens} tok · 动态区)',
+                          titleColor: c.accent,
+                          body: effectiveStats.personaPreview,
+                        ),
                       if (pinnedSnippets.isNotEmpty)
                         _PreviewSection(
                           title:
@@ -856,9 +1005,16 @@ class _TextStudioViewState extends State<TextStudioView> {
                           title:
                               '${l.textStudio_loreTriggered} (${triggeredLore.length})',
                           titleColor: c.ok,
-                          body: triggeredLore
-                              .map((e) => '• ${e.name}: ${e.content.trim()}')
-                              .join('\n'),
+                          body: [
+                            for (final item
+                                in effectiveStats.loreEvaluation.active)
+                              '• ${item.entry.name} [${lorebookHitReasonLabel(item)}]: ${item.entry.content.trim()}',
+                            if (effectiveStats
+                                .loreEvaluation
+                                .skipped
+                                .isNotEmpty)
+                              '— 跳过：${effectiveStats.loreEvaluation.skipped.map((s) => '${s.entry.name}(${lorebookSkipReasonLabel(s)})').join('、')}',
+                          ].join('\n'),
                         ),
                       if (story.memory.trim().isNotEmpty)
                         _PreviewSection(
@@ -1361,6 +1517,150 @@ class _TextStudioViewState extends State<TextStudioView> {
                               ],
                             ),
                           ),
+                          if (story != null &&
+                              (widget.actions.onBindStoryPersona != null ||
+                                  widget.data.personas.isNotEmpty))
+                            PopupMenuButton<String>(
+                              key: const Key('text-studio-topbar-persona-btn'),
+                              tooltip: widget.data.activePersona != null
+                                  ? '当前玩家人设：${widget.data.activePersona!.name}（点击切换）'
+                                  : '绑定或新建玩家人设 (Persona)',
+                              color: c.raised,
+                              onSelected: (val) {
+                                if (val == '__create__') {
+                                  _openPersonaQuickCreateDialog();
+                                } else if (val == '__clear__') {
+                                  widget.actions.onBindStoryPersona?.call(
+                                    story.id,
+                                    null,
+                                  );
+                                } else {
+                                  widget.actions.onBindStoryPersona?.call(
+                                    story.id,
+                                    val,
+                                  );
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                PopupMenuItem<String>(
+                                  value: '__clear__',
+                                  child: Text(
+                                    '不绑定人设',
+                                    style: UiText.sans(12, color: c.muted),
+                                  ),
+                                ),
+                                for (final p in widget.data.personas)
+                                  PopupMenuItem<String>(
+                                    value: p.id,
+                                    child: Row(
+                                      children: [
+                                        if (p.id == story.personaId)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 6,
+                                            ),
+                                            child: Icon(
+                                              Icons.check,
+                                              size: 14,
+                                              color: c.accent,
+                                            ),
+                                          ),
+                                        Expanded(
+                                          child: Text(
+                                            p.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: UiText.sans(
+                                              12,
+                                              color: c.ink,
+                                            ),
+                                          ),
+                                        ),
+                                        if (p.isDefault)
+                                          Text(
+                                            '默认',
+                                            style: UiText.sans(
+                                              10,
+                                              color: c.faint,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                if (widget.actions.onCreatePersona != null) ...[
+                                  const PopupMenuDivider(),
+                                  PopupMenuItem<String>(
+                                    value: '__create__',
+                                    child: Row(
+                                      spacing: 6,
+                                      children: [
+                                        Icon(
+                                          Icons.add,
+                                          size: 14,
+                                          color: c.accent,
+                                        ),
+                                        Text(
+                                          '新建玩家人设…',
+                                          style: UiText.sans(
+                                            12,
+                                            weight: FontWeight.w600,
+                                            color: c.accent,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                              child: Container(
+                                height: 26,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: widget.data.activePersona != null
+                                      ? c.accent.withValues(alpha: .10)
+                                      : c.control,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: widget.data.activePersona != null
+                                        ? c.accent.withValues(alpha: .32)
+                                        : c.border,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 5,
+                                  children: [
+                                    Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 13,
+                                      color: widget.data.activePersona != null
+                                          ? c.accent
+                                          : c.muted,
+                                    ),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 88,
+                                      ),
+                                      child: Text(
+                                        widget.data.activePersona?.name ?? '人设',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: UiText.sans(
+                                          11.5,
+                                          weight: FontWeight.w500,
+                                          color:
+                                              widget.data.activePersona != null
+                                              ? c.ink
+                                              : c.muted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           Builder(
                             builder: (btnCtx) => _ModelCapsuleTrigger(
                               active: widget.data.activeModel,
@@ -1500,6 +1800,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                             TextStudioStoryBlockCard(
                                               key: ValueKey(story.blocks[i].id),
                                               block: story.blocks[i],
+                                              storyId: story.id,
+                                              regexRules:
+                                                  widget.data.regexRules,
                                               isAdventure:
                                                   story.mode ==
                                                   TextStoryMode.adventure,
@@ -1551,6 +1854,17 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                   .onRewindToBlock(
                                                     story.blocks[i].id,
                                                   ),
+                                              onForkHere:
+                                                  widget.actions
+                                                          .onForkStoryFromBlock !=
+                                                      null
+                                                  ? () =>
+                                                        _openForkConfirmDialog(
+                                                          story,
+                                                          story.blocks[i],
+                                                          i,
+                                                        )
+                                                  : null,
                                               onAttachImage: () => widget
                                                   .actions
                                                   .onAttachImageToBlock(
@@ -1818,6 +2132,37 @@ class _TextStudioViewState extends State<TextStudioView> {
                       Text(
                         l.textStudio_loreHitsBadge(triggeredCount),
                         style: UiText.sans(11, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (story.isForked) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.accent.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: c.accent.withValues(alpha: .28)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        Icons.call_split_rounded,
+                        size: 11,
+                        color: c.accent,
+                      ),
+                      Text(
+                        story.forkedFromStoryTitle != null
+                            ? '分支自「${story.forkedFromStoryTitle}」'
+                            : '平行分支',
+                        style: UiText.sans(10.5, color: c.accent),
                       ),
                     ],
                   ),
@@ -2797,237 +3142,494 @@ class _TextStudioViewState extends State<TextStudioView> {
     final l = context.l10n;
     final c = context.ui;
     final isAdv = tpl.mode == TextStoryMode.adventure;
-    final selectedEngine = await showDialog<TextStoryEngine>(
-      context: context,
-      builder: (ctx) => Dialog(
-        key: Key('scenario-preview-dialog-${tpl.id}'),
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.border)),
+    final openings = tpl.allOpenings;
+    var openingIdx = 0;
+    final defaultPersona = widget.data.personas
+        .where((p) => p.isDefault)
+        .firstOrNull;
+    String? selectedPersonaId = defaultPersona?.id;
+    final coverFile =
+        tpl.coverPath != null && File(tpl.coverPath!).existsSync()
+        ? File(tpl.coverPath!)
+        : null;
+
+    final chosen =
+        await showDialog<
+          ({TextStoryEngine engine, int openingIndex, String? personaId})
+        >(
+          context: context,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              final persona = selectedPersonaId == null
+                  ? null
+                  : widget.data.personas
+                        .where((p) => p.id == selectedPersonaId)
+                        .firstOrNull;
+              final expander = TextStudioMacroExpander(
+                userName: (persona?.name.trim().isNotEmpty == true)
+                    ? persona!.name.trim()
+                    : '你',
+                charName: tpl.characterName.trim().isNotEmpty
+                    ? tpl.characterName.trim()
+                    : tpl.title,
+              );
+              final currentOpening = openings.isEmpty
+                  ? ''
+                  : expander.expand(
+                      openings[openingIdx.clamp(0, openings.length - 1)],
+                    );
+              return Dialog(
+                key: Key('scenario-preview-dialog-${tpl.id}'),
+                backgroundColor: c.raised,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: c.border),
                 ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              tpl.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiText.sans(
-                                15,
-                                weight: FontWeight.w600,
-                                color: c.ink,
-                              ),
-                            ),
-                          ),
-                          for (final eng in tpl.supportedEngines)
-                            TextStoryEngineBadge(
-                              engine: eng,
-                              forcePiIcon: true,
-                              size: 13,
-                              color: c.muted,
-                            ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      isAdv
-                          ? l.textStudio_modeAdventure
-                          : l.textStudio_modeStory,
-                      style: UiText.sans(11, color: c.faint),
-                    ),
-                    _ToolbarIconBtn(
-                      icon: Icons.close,
-                      tooltip: l.common_close,
-                      onTap: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 600,
+                    maxHeight: 680,
+                  ),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 14,
                     children: [
-                      Text(
-                        tpl.description,
-                        style: UiText.sans(12.5, color: c.muted, height: 1.65),
-                      ),
-                      if (tpl.opening.trim().isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 6,
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: c.border)),
+                        ),
+                        child: Row(
+                          spacing: 10,
                           children: [
-                            Text(
-                              l.textStudio_openingLabel,
-                              style: UiText.sans(
-                                11,
-                                weight: FontWeight.w600,
-                                color: c.faint,
-                              ),
-                            ),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: c.page,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: c.border),
-                              ),
-                              child: Text(
-                                tpl.opening.trim(),
-                                style: UiText.sans(
-                                  12.5,
-                                  color: c.ink,
-                                  height: 1.75,
+                            if (coverFile != null)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(7),
+                                child: Image.file(
+                                  coverFile,
+                                  width: 38,
+                                  height: 38,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 2,
+                                children: [
+                                  Row(
+                                    spacing: 8,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          tpl.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: UiText.sans(
+                                            15,
+                                            weight: FontWeight.w600,
+                                            color: c.ink,
+                                          ),
+                                        ),
+                                      ),
+                                      for (final eng in tpl.supportedEngines)
+                                        TextStoryEngineBadge(
+                                          engine: eng,
+                                          forcePiIcon: true,
+                                          size: 13,
+                                          color: c.muted,
+                                        ),
+                                    ],
+                                  ),
+                                  if (tpl.creator.trim().isNotEmpty ||
+                                      tpl.sourceFormat != 'native')
+                                    Text(
+                                      [
+                                        if (tpl.sourceFormat != 'native')
+                                          tpl.sourceFormat.toUpperCase(),
+                                        if (tpl.creator.trim().isNotEmpty)
+                                          'by ${tpl.creator.trim()}',
+                                      ].join(' · '),
+                                      style: UiText.mono(10.5, color: c.faint),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              isAdv
+                                  ? l.textStudio_modeAdventure
+                                  : l.textStudio_modeStory,
+                              style: UiText.sans(11, color: c.faint),
+                            ),
+                            _ToolbarIconBtn(
+                              icon: Icons.close,
+                              tooltip: l.common_close,
+                              onTap: () => Navigator.pop(ctx),
                             ),
                           ],
                         ),
-                      if (tpl.memory.trim().isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 14,
+                            children: [
+                              Text(
+                                tpl.description,
+                                style: UiText.sans(
+                                  12.5,
+                                  color: c.muted,
+                                  height: 1.65,
+                                ),
+                              ),
+                              if (tpl.hasLegacyStatusBar)
+                                Container(
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: c.accent.withValues(alpha: .08),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: c.accent.withValues(alpha: .28),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 8,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 1),
+                                        child: UiSvgIcon.asset(
+                                          'assets/icons/sillytavern-icon.svg',
+                                          size: 18,
+                                          colorFilter: ColorFilter.mode(
+                                            c.accent,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          '检测到原酒馆卡含状态栏或数值设定：在 W.O.F 中无需前端 HTML 正则，开局后可直接在右侧「动态面板」唤起组件工匠生成原生互动卡片。',
+                                          style: UiText.sans(
+                                            11.5,
+                                            color: c.ink,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (widget.data.personas.isNotEmpty)
+                                Row(
+                                  spacing: 10,
+                                  children: [
+                                    Text(
+                                      '开局绑定人设',
+                                      style: UiText.sans(
+                                        11.5,
+                                        weight: FontWeight.w500,
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        height: 30,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: c.control,
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          border: Border.all(color: c.border),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            value: selectedPersonaId ?? '',
+                                            isExpanded: true,
+                                            dropdownColor: c.raised,
+                                            style: UiText.sans(
+                                              12,
+                                              color: c.ink,
+                                            ),
+                                            items: [
+                                              DropdownMenuItem<String>(
+                                                value: '',
+                                                child: Text(
+                                                  '不绑定人设（{{user}} → 你）',
+                                                  style: UiText.sans(
+                                                    12,
+                                                    color: c.faint,
+                                                  ),
+                                                ),
+                                              ),
+                                              for (final p
+                                                  in widget.data.personas)
+                                                DropdownMenuItem<String>(
+                                                  value: p.id,
+                                                  child: Text(
+                                                    p.isDefault
+                                                        ? '${p.name}（默认）'
+                                                        : p.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                            ],
+                                            onChanged: (v) => setDialogState(
+                                              () => selectedPersonaId =
+                                                  (v == null || v.isEmpty)
+                                                  ? null
+                                                  : v,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (openings.isNotEmpty)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 6,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          l.textStudio_openingLabel,
+                                          style: UiText.sans(
+                                            11,
+                                            weight: FontWeight.w600,
+                                            color: c.faint,
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        if (openings.length > 1)
+                                          Container(
+                                            key: const Key(
+                                              'scenario-opening-pager',
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.control,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: c.border,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              spacing: 6,
+                                              children: [
+                                                InkWell(
+                                                  onTap: () => setDialogState(
+                                                    () => openingIdx =
+                                                        (openingIdx -
+                                                            1 +
+                                                            openings.length) %
+                                                        openings.length,
+                                                  ),
+                                                  child: Icon(
+                                                    Icons.chevron_left_rounded,
+                                                    size: 16,
+                                                    color: c.ink,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '开场白 ${openingIdx + 1} / ${openings.length}',
+                                                  style: UiText.mono(
+                                                    11,
+                                                    color: c.ink,
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  onTap: () => setDialogState(
+                                                    () => openingIdx =
+                                                        (openingIdx + 1) %
+                                                        openings.length,
+                                                  ),
+                                                  child: Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    size: 16,
+                                                    color: c.ink,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: c.page,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: c.border),
+                                      ),
+                                      child: Text(
+                                        currentOpening,
+                                        style: UiText.sans(
+                                          12.5,
+                                          color: c.ink,
+                                          height: 1.75,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (tpl.memory.trim().isNotEmpty)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 5,
+                                  children: [
+                                    Text(
+                                      l.textStudio_boardNotesBackground,
+                                      style: UiText.sans(
+                                        11,
+                                        weight: FontWeight.w600,
+                                        color: c.faint,
+                                      ),
+                                    ),
+                                    Text(
+                                      expander.expand(tpl.memory.trim()),
+                                      style: UiText.sans(
+                                        12,
+                                        color: c.muted,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (tpl.authorsNote.trim().isNotEmpty)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 5,
+                                  children: [
+                                    Text(
+                                      l.textStudio_boardNotesDirector,
+                                      style: UiText.sans(
+                                        11,
+                                        weight: FontWeight.w600,
+                                        color: c.faint,
+                                      ),
+                                    ),
+                                    Text(
+                                      expander.expand(tpl.authorsNote.trim()),
+                                      style: UiText.sans(
+                                        12,
+                                        color: c.muted,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (tpl.boardBlueprint.trim().isNotEmpty)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 5,
+                                  children: [
+                                    Text(
+                                      l.textStudio_scenarioBoardBlueprintLabel,
+                                      style: UiText.sans(
+                                        11,
+                                        weight: FontWeight.w600,
+                                        color: c.faint,
+                                      ),
+                                    ),
+                                    Text(
+                                      tpl.boardBlueprint.trim(),
+                                      style: UiText.sans(
+                                        12,
+                                        color: c.muted,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: c.border)),
+                        ),
+                        child: Row(
+                          spacing: 8,
                           children: [
                             Text(
-                              l.textStudio_memoryTitle,
-                              style: UiText.sans(
-                                11,
-                                weight: FontWeight.w600,
-                                color: c.faint,
-                              ),
+                              l.textStudio_startFromScenario,
+                              style: UiText.sans(11.5, color: c.faint),
                             ),
-                            Text(
-                              tpl.memory.trim(),
-                              style: UiText.sans(
-                                12,
-                                color: c.muted,
-                                height: 1.6,
+                            const Spacer(),
+                            if (tpl.supportsThirdParty && hasThirdParty)
+                              UiChipButton(
+                                height: 30,
+                                onPressed: () => Navigator.pop(ctx, (
+                                  engine: TextStoryEngine.thirdParty,
+                                  openingIndex: openingIdx,
+                                  personaId: selectedPersonaId,
+                                )),
+                                children: [
+                                  TextStoryEngineBadge(
+                                    engine: TextStoryEngine.thirdParty,
+                                    forcePiIcon: true,
+                                    size: 12,
+                                    color: c.ink,
+                                  ),
+                                  Text(l.textStudio_scenarioLaunchPi),
+                                ],
                               ),
-                            ),
+                            if (tpl.supportsOfficialNai)
+                              UiChipButton(
+                                height: 30,
+                                onPressed: () => Navigator.pop(ctx, (
+                                  engine: TextStoryEngine.officialNai,
+                                  openingIndex: openingIdx,
+                                  personaId: selectedPersonaId,
+                                )),
+                                children: [
+                                  TextStoryEngineBadge(
+                                    engine: TextStoryEngine.officialNai,
+                                    size: 12,
+                                    color: c.ink,
+                                  ),
+                                  Text(l.textStudio_scenarioLaunchNai),
+                                ],
+                              ),
                           ],
                         ),
-                      if (tpl.authorsNote.trim().isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              l.textStudio_authorsNoteTitle,
-                              style: UiText.sans(
-                                11,
-                                weight: FontWeight.w600,
-                                color: c.faint,
-                              ),
-                            ),
-                            Text(
-                              tpl.authorsNote.trim(),
-                              style: UiText.sans(
-                                12,
-                                color: c.muted,
-                                height: 1.6,
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (tpl.boardBlueprint.trim().isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              l.textStudio_scenarioBoardBlueprintLabel,
-                              style: UiText.sans(
-                                11,
-                                weight: FontWeight.w600,
-                                color: c.faint,
-                              ),
-                            ),
-                            Text(
-                              tpl.boardBlueprint.trim(),
-                              style: UiText.sans(
-                                12,
-                                color: c.muted,
-                                height: 1.6,
-                              ),
-                            ),
-                          ],
-                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: c.border)),
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Text(
-                      l.textStudio_startFromScenario,
-                      style: UiText.sans(11.5, color: c.faint),
-                    ),
-                    const Spacer(),
-                    if (tpl.supportsThirdParty && hasThirdParty)
-                      UiChipButton(
-                        height: 30,
-                        onPressed: () =>
-                            Navigator.pop(ctx, TextStoryEngine.thirdParty),
-                        children: [
-                          TextStoryEngineBadge(
-                            engine: TextStoryEngine.thirdParty,
-                            forcePiIcon: true,
-                            size: 12,
-                            color: c.ink,
-                          ),
-                          Text(l.textStudio_scenarioLaunchPi),
-                        ],
-                      ),
-                    if (tpl.supportsOfficialNai)
-                      UiChipButton(
-                        height: 30,
-                        onPressed: () =>
-                            Navigator.pop(ctx, TextStoryEngine.officialNai),
-                        children: [
-                          TextStoryEngineBadge(
-                            engine: TextStoryEngine.officialNai,
-                            size: 12,
-                            color: c.ink,
-                          ),
-                          Text(l.textStudio_scenarioLaunchNai),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ],
+              );
+            },
           ),
-        ),
-      ),
-    );
-    if (selectedEngine != null) {
-      widget.actions.onCreateFromScenario(tpl, engine: selectedEngine);
+        );
+    if (chosen != null) {
+      if (widget.actions.onStartScenario != null) {
+        widget.actions.onStartScenario!(
+          tpl,
+          engine: chosen.engine,
+          personaId: chosen.personaId ?? '',
+          openingIndex: chosen.openingIndex,
+        );
+      } else {
+        widget.actions.onCreateFromScenario(tpl, engine: chosen.engine);
+      }
     }
   }
 
@@ -3070,7 +3672,10 @@ class _TextStudioViewState extends State<TextStudioView> {
         : 'T ${p.temperature.toStringAsFixed(2)} · P ${p.topP.toStringAsFixed(2)} · ${p.maxTokens} tok';
 
     String formatPiStats(TextGenerationParams p) {
+      final enabledMods = p.promptModules.where((m) => m.enabled).length;
       final parts = <String>[
+        if (p.promptModules.isNotEmpty)
+          '$enabledMods/${p.promptModules.length} 静态模块',
         p.keepThinkingHistory
             ? l.textStudio_presetPiThinkingOn
             : l.textStudio_presetPiThinkingOff,
@@ -3119,6 +3724,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                 TextStoryEngine.thirdParty,
                 TextGenerationParams.piBalanced,
               ),
+              onConfigureModules: widget.actions.onSaveCustomPreset == null
+                  ? null
+                  : () => _openPresetModulesEditor(
+                      title: l.textStudio_presetPiBalancedTitle,
+                      baseParams: TextGenerationParams.piBalanced,
+                    ),
             ),
             _PresetOverviewCard(
               key: const Key('preset-card-pi_deep_rp'),
@@ -3133,6 +3744,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                 TextStoryEngine.thirdParty,
                 TextGenerationParams.piDeepRp,
               ),
+              onConfigureModules: widget.actions.onSaveCustomPreset == null
+                  ? null
+                  : () => _openPresetModulesEditor(
+                      title: l.textStudio_presetPiDeepRpTitle,
+                      baseParams: TextGenerationParams.piDeepRp,
+                    ),
             ),
             for (final preset in piCustomPresets)
               _PresetOverviewCard(
@@ -3150,6 +3767,13 @@ class _TextStudioViewState extends State<TextStudioView> {
                   TextStoryEngine.thirdParty,
                   preset.params,
                 ),
+                onConfigureModules: widget.actions.onSaveCustomPreset == null
+                    ? null
+                    : () => _openPresetModulesEditor(
+                        title: preset.name,
+                        baseParams: preset.params,
+                        editingCustomPreset: preset,
+                      ),
                 onEdit: widget.actions.onSaveCustomPreset == null
                     ? null
                     : () => _openPresetDialog(
@@ -3234,7 +3858,14 @@ class _TextStudioViewState extends State<TextStudioView> {
 
     Widget scenarioCard(TextScenarioTemplate tpl) {
       final isAdv = tpl.mode == TextStoryMode.adventure;
+      final coverFile =
+          tpl.coverPath != null && File(tpl.coverPath!).existsSync()
+          ? File(tpl.coverPath!)
+          : null;
       final metaParts = <String>[
+        if (tpl.sourceFormat != 'native') tpl.sourceFormat.toUpperCase(),
+        if (tpl.allOpenings.length > 1) '${tpl.allOpenings.length} 个开场白',
+        if (tpl.hasLegacyStatusBar) '含状态栏提示',
         if (tpl.genre.trim().isNotEmpty) tpl.genre.trim(),
         if (tpl.boardBlueprint.trim().isNotEmpty)
           l.textStudio_scenarioBoardBlueprintTag,
@@ -3273,6 +3904,18 @@ class _TextStudioViewState extends State<TextStudioView> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    if (coverFile != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Image.file(
+                          coverFile,
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: Row(
                         spacing: 7,
@@ -3547,6 +4190,30 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                                 const SizedBox(width: 12),
                                 if (_presetsPageTab == 0 &&
+                                    widget.actions.onImportSillyTavernCard !=
+                                        null) ...[
+                                  UiChipButton(
+                                    key: const Key(
+                                      'text-studio-import-st-card-btn',
+                                    ),
+                                    height: 32,
+                                    onPressed:
+                                        widget.actions.onImportSillyTavernCard!,
+                                    children: [
+                                      UiSvgIcon.asset(
+                                        'assets/icons/sillytavern-icon.svg',
+                                        size: 15.5,
+                                        colorFilter: ColorFilter.mode(
+                                          c.ink,
+                                          BlendMode.srcIn,
+                                        ),
+                                      ),
+                                      const Text('导入酒馆卡'),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                if (_presetsPageTab == 0 &&
                                     widget.actions.onSaveCustomScenario != null)
                                   UiChipButton(
                                     key: const Key(
@@ -3558,20 +4225,49 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       Text('+ ${l.textStudio_newScenarioBtn}'),
                                     ],
                                   )
-                                else if (_presetsPageTab == 1 &&
-                                    widget.actions.onSaveCustomPreset != null)
-                                  UiChipButton(
-                                    key: const Key(
-                                      'text-studio-new-preset-btn',
+                                else if (_presetsPageTab == 1) ...[
+                                  if (presetEngineTab ==
+                                          TextStoryEngine.thirdParty &&
+                                      widget
+                                              .actions
+                                              .onImportSillyTavernPreset !=
+                                          null) ...[
+                                    UiChipButton(
+                                      key: const Key(
+                                        'text-studio-import-st-preset-btn',
+                                      ),
+                                      height: 32,
+                                      onPressed: widget
+                                          .actions
+                                          .onImportSillyTavernPreset!,
+                                      children: [
+                                        UiSvgIcon.asset(
+                                          'assets/icons/sillytavern-icon.svg',
+                                          size: 15.5,
+                                          colorFilter: ColorFilter.mode(
+                                            c.ink,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                        const Text('导入酒馆预设'),
+                                      ],
                                     ),
-                                    height: 32,
-                                    onPressed: () => _openPresetDialog(
-                                      engine: presetEngineTab,
+                                    const SizedBox(width: 8),
+                                  ],
+                                  if (widget.actions.onSaveCustomPreset != null)
+                                    UiChipButton(
+                                      key: const Key(
+                                        'text-studio-new-preset-btn',
+                                      ),
+                                      height: 32,
+                                      onPressed: () => _openPresetDialog(
+                                        engine: presetEngineTab,
+                                      ),
+                                      children: [
+                                        Text('+ ${l.textStudio_newPresetBtn}'),
+                                      ],
                                     ),
-                                    children: [
-                                      Text('+ ${l.textStudio_newPresetBtn}'),
-                                    ],
-                                  ),
+                                ],
                                 if (widget.actions.onToggleAgent != null) ...[
                                   const SizedBox(width: 10),
                                   AgentToggleButton(
@@ -4800,6 +5496,7 @@ class _PresetOverviewCard extends StatefulWidget {
     required this.canApply,
     required this.stats,
     required this.onApply,
+    this.onConfigureModules,
     this.onEdit,
     this.onDelete,
   });
@@ -4812,6 +5509,7 @@ class _PresetOverviewCard extends StatefulWidget {
   final bool canApply;
   final String stats;
   final VoidCallback onApply;
+  final VoidCallback? onConfigureModules;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -4923,12 +5621,20 @@ class _PresetOverviewCardState extends State<_PresetOverviewCard> {
                             ),
                           ),
                         const Spacer(),
-                        if (widget.onEdit != null)
+                        if (widget.onConfigureModules != null)
+                          _CardTinyIconBtn(
+                            icon: Icons.view_module_outlined,
+                            tooltip: '配置静态提示词模块',
+                            onTap: widget.onConfigureModules!,
+                          ),
+                        if (widget.onEdit != null) ...[
+                          const SizedBox(width: 2),
                           _CardTinyIconBtn(
                             icon: Icons.edit_outlined,
                             tooltip: l.textStudio_editPresetTitle,
                             onTap: widget.onEdit!,
                           ),
+                        ],
                         if (widget.onDelete != null) ...[
                           const SizedBox(width: 2),
                           _CardTinyIconBtn(

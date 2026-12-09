@@ -27,6 +27,10 @@ class TextStudioViewData {
     required this.activeStory,
     required this.lorebooks,
     this.lorebookGroups = const [],
+    this.personas = const [],
+    this.activePersona,
+    this.regexRules = const [],
+    this.directorMacros = TextDirectorMacro.defaults,
     required this.availableModels,
     required this.activeModel,
     required this.contextAssembly,
@@ -58,6 +62,10 @@ class TextStudioViewData {
   final TextStory? activeStory;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
+  final List<TextPersona> personas;
+  final TextPersona? activePersona;
+  final List<TextRegexRule> regexRules;
+  final List<TextDirectorMacro> directorMacros;
   final List<TextModelOption> availableModels;
   final TextModelOption activeModel;
   final TextContextAssembly? contextAssembly;
@@ -156,6 +164,26 @@ class TextStudioActions {
     this.onCompactNow,
     this.onUpdateCompactionSummary,
     this.onUndoCompaction,
+    this.onCreateStoryDetailed,
+    this.onStartScenario,
+    this.onAddLorebookEntry,
+    this.onUpdateStoryLoreSettings,
+    this.onForkStoryFromBlock,
+    this.onCreatePersona,
+    this.onUpdatePersona,
+    this.onDeletePersona,
+    this.onSetDefaultPersona,
+    this.onBindStoryPersona,
+    this.onConvertLoreToPersona,
+    this.onImportSillyTavernCard,
+    this.onImportSillyTavernPreset,
+    this.onExportWorldInfoScoped,
+    this.onUpsertRegexRule,
+    this.onToggleRegexRule,
+    this.onDeleteRegexRule,
+    this.onUpsertDirectorMacro,
+    this.onDeleteDirectorMacro,
+    this.onResetDirectorMacros,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -278,4 +306,53 @@ class TextStudioActions {
   final void Function(String checkpointId, String newSummary)?
   onUpdateCompactionSummary;
   final ValueChanged<String>? onUndoCompaction;
+  final void Function({
+    required TextStoryMode mode,
+    required String title,
+    required String opening,
+    TextStoryEngine? engine,
+    String? personaId,
+  })?
+  onCreateStoryDetailed;
+  final void Function(
+    TextScenarioTemplate template, {
+    TextStoryEngine? engine,
+    String? personaId,
+    int openingIndex,
+  })?
+  onStartScenario;
+  final ValueChanged<TextLorebookEntry>? onAddLorebookEntry;
+  final void Function({
+    int? tokenBudget,
+    int? scanDepth,
+    bool? recursiveScanning,
+  })?
+  onUpdateStoryLoreSettings;
+  final void Function(String blockId, {String? title})? onForkStoryFromBlock;
+  final void Function({
+    required String name,
+    String summary,
+    String description,
+    String povHint,
+    bool isDefault,
+  })?
+  onCreatePersona;
+  final ValueChanged<TextPersona>? onUpdatePersona;
+  final ValueChanged<String>? onDeletePersona;
+  final ValueChanged<String?>? onSetDefaultPersona;
+  final void Function(String storyId, String? personaId)? onBindStoryPersona;
+  final ValueChanged<String>? onConvertLoreToPersona;
+  final VoidCallback? onImportSillyTavernCard;
+  final VoidCallback? onImportSillyTavernPreset;
+  final void Function({
+    required String filePrefix,
+    required List<TextLorebookEntry> entries,
+  })?
+  onExportWorldInfoScoped;
+  final ValueChanged<TextRegexRule>? onUpsertRegexRule;
+  final ValueChanged<String>? onToggleRegexRule;
+  final ValueChanged<String>? onDeleteRegexRule;
+  final ValueChanged<TextDirectorMacro>? onUpsertDirectorMacro;
+  final ValueChanged<String>? onDeleteDirectorMacro;
+  final VoidCallback? onResetDirectorMacros;
 }

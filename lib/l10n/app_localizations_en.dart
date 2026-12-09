@@ -22106,13 +22106,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_showOocBlocks => 'Show OOC discussions';
 
   @override
-  String get textStudio_thirdPartyNotesTitle => 'Background & Director Notes';
+  String get textStudio_thirdPartyNotesTitle => 'Story Background';
 
   @override
-  String get textStudio_boardNotesBackground => 'Story background notes';
+  String get textStudio_boardNotesBackground => 'Background';
 
   @override
-  String get textStudio_boardNotesDirector => 'Persistent director guidance';
+  String get textStudio_boardNotesDirector => 'Director Prompt';
 
   @override
   String get textStudio_dragReorderTooltip => 'Drag to reorder card';

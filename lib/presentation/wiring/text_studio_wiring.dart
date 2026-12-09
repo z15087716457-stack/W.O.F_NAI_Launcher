@@ -193,6 +193,81 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
     _showSnack('$exportLabel: ${p.basename(savePath)}');
   }
 
+  Future<void> _exportWorldInfo({
+    String filePrefix = 'wof_world_info',
+    List<TextLorebookEntry>? entries,
+  }) async {
+    final json = ref
+        .read(textStudioControllerProvider.notifier)
+        .exportWorldInfoJson(entries: entries, name: filePrefix);
+    final safePrefix = filePrefix
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final savePath = await FilePicker.platform.saveFile(
+      fileName: '${safePrefix.isEmpty ? 'wof_world_info' : safePrefix}.json',
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    if (savePath == null) return;
+    await File(savePath).writeAsString(json, flush: true);
+    _showSnack('World Info: ${p.basename(savePath)}');
+  }
+
+  Future<void> _importSillyTavernCard() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'charx', 'json'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    try {
+      final bytes = await File(path).readAsBytes();
+      final imported = await ref
+          .read(textStudioControllerProvider.notifier)
+          .importSillyTavernCardBytes(bytes, fileName: p.basename(path));
+      final parts = <String>[
+        '已导入剧本「${imported.scenario.title}」',
+        if (imported.scenario.alternateOpenings.isNotEmpty)
+          '${imported.scenario.allOpenings.length} 个开场白',
+        if (imported.loreEntries.isNotEmpty)
+          '${imported.loreEntries.length} 条世界书',
+        if (imported.regexRules.isNotEmpty)
+          '${imported.regexRules.length} 条清洗正则',
+        if (imported.warnings.isNotEmpty) imported.warnings.first,
+      ];
+      _showSnack(parts.join(' · '));
+    } catch (e) {
+      _showSnack(e.toString());
+    }
+  }
+
+  Future<void> _importSillyTavernPreset() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    try {
+      final raw = await File(path).readAsString();
+      final imported = ref
+          .read(textStudioControllerProvider.notifier)
+          .importSillyTavernPresetJson(
+            raw,
+            fallbackName: p.basenameWithoutExtension(path),
+          );
+      final parts = <String>[
+        '已导入预设「${imported.preset.name}」',
+        '${imported.preset.params.promptModules.length} 模块',
+        if (imported.downgradedDepthCount > 0)
+          '${imported.downgradedDepthCount} 条深度插针已降级护缓存',
+      ];
+      _showSnack(parts.join(' · '));
+    } catch (e) {
+      _showSnack(e.toString());
+    }
+  }
+
   Future<void> _attachImageToBlock(String blockId) async {
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
     final path = result?.files.single.path;
@@ -233,11 +308,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
     final activeModel = activeStory != null
         ? controller.resolveModelOption(activeStory)
         : models.first;
+    final activePersona = state.activePersona;
     final contextAssembly = activeStory != null && !activeStory.isThirdPartyEngine
         ? TextContextAssembly.assemble(
             story: activeStory,
             availableLorebooks: state.lorebooks,
             contextBudget: activeModel.contextLimit,
+            persona: activePersona,
           )
         : null;
     final thirdPartyContextStats =
@@ -246,6 +323,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
             story: activeStory,
             availableLorebooks: state.lorebooks,
             contextWindow: state.piContextWindow ?? activeModel.contextLimit,
+            persona: activePersona,
           )
         : null;
 
@@ -304,6 +382,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           activeStory: activeStory,
           lorebooks: state.lorebooks,
           lorebookGroups: state.lorebookGroups,
+          personas: state.personas,
+          activePersona: activePersona,
+          regexRules: state.regexRules,
+          directorMacros: state.directorMacros,
           availableModels: models,
           activeModel: activeModel,
           contextAssembly: contextAssembly,
@@ -555,6 +637,111 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onUpdateCompactionSummary: (id, summary) =>
             unawaited(controller.updateCompactionSummary(id, summary)),
         onUndoCompaction: (id) => unawaited(controller.undoCompaction(id)),
+        onCreateStoryDetailed: ({
+          required mode,
+          required title,
+          required opening,
+          engine,
+          personaId,
+        }) {
+          controller.createStory(
+            mode: mode,
+            title: title,
+            opening: opening,
+            engine: engine,
+            personaId: personaId,
+            bindDefaultPersona: personaId == null,
+          );
+          ref.read(textStudioSubPageProvider.notifier).state =
+              TextStudioSubPage.stories;
+        },
+        onStartScenario: (tpl, {engine, personaId, openingIndex = 0}) {
+          controller.createFromScenario(
+            tpl,
+            engine: engine,
+            personaId: personaId,
+            openingIndex: openingIndex,
+            bindDefaultPersona: personaId == null,
+          );
+          ref.read(textStudioSubPageProvider.notifier).state =
+              TextStudioSubPage.stories;
+        },
+        onAddLorebookEntry: (entry) => controller.addLorebook(
+          name: entry.name,
+          keys: entry.keys,
+          content: entry.content,
+          storyId: entry.storyId,
+          groupId: entry.groupId,
+          enabled: entry.enabled,
+          category: entry.category,
+          triggerMode: entry.triggerMode,
+          secondaryKeys: entry.secondaryKeys,
+          selectiveLogic: entry.selectiveLogic,
+          caseSensitive: entry.caseSensitive,
+          matchWholeWords: entry.matchWholeWords,
+          useRegex: entry.useRegex,
+          priority: entry.priority,
+          sticky: entry.sticky,
+          cooldown: entry.cooldown,
+          delay: entry.delay,
+          excludeRecursion: entry.excludeRecursion,
+          preventRecursion: entry.preventRecursion,
+          delayUntilRecursion: entry.delayUntilRecursion,
+          highlightInProse: entry.highlightInProse,
+        ),
+        onUpdateStoryLoreSettings: ({
+          tokenBudget,
+          scanDepth,
+          recursiveScanning,
+        }) => controller.updateStoryLoreSettings(
+          tokenBudget: tokenBudget,
+          scanDepth: scanDepth,
+          recursiveScanning: recursiveScanning,
+        ),
+        onForkStoryFromBlock: (blockId, {title}) {
+          unawaited(
+            controller.forkStoryFromBlock(blockId, title: title).then((forked) {
+              if (forked != null) {
+                _showSnack('已派生平行分支「${forked.title}」');
+              }
+            }),
+          );
+        },
+        onCreatePersona: ({
+          required name,
+          summary = '',
+          description = '',
+          povHint = '',
+          isDefault = false,
+        }) => controller.createPersona(
+          name: name,
+          summary: summary,
+          description: description,
+          povHint: povHint,
+          isDefault: isDefault,
+        ),
+        onUpdatePersona: controller.updatePersona,
+        onDeletePersona: controller.deletePersona,
+        onSetDefaultPersona: controller.setDefaultPersona,
+        onBindStoryPersona: controller.bindStoryPersona,
+        onConvertLoreToPersona: (loreId) {
+          final created = controller.convertLoreToPersona(loreId);
+          if (created != null) {
+            _showSnack('已转为玩家人设「${created.name}」');
+          }
+        },
+        onImportSillyTavernCard: () => unawaited(_importSillyTavernCard()),
+        onImportSillyTavernPreset: () => unawaited(_importSillyTavernPreset()),
+        onExportWorldInfoScoped: ({required filePrefix, required entries}) =>
+            unawaited(
+              _exportWorldInfo(filePrefix: filePrefix, entries: entries),
+            ),
+        onUpsertRegexRule: controller.upsertRegexRule,
+        onToggleRegexRule: controller.toggleRegexRule,
+        onDeleteRegexRule: controller.deleteRegexRule,
+        onUpsertDirectorMacro: controller.upsertDirectorMacro,
+        onDeleteDirectorMacro: controller.deleteDirectorMacro,
+        onResetDirectorMacros: controller.resetDirectorMacrosToDefault,
       ),
       ),
     );

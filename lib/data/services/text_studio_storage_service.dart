@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -7,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../models/text_studio/text_studio_models.dart';
+import 'sillytavern_interop_service.dart';
 
 /// 本地文本工作区快照。
 class TextStudioSnapshot {
@@ -15,6 +17,9 @@ class TextStudioSnapshot {
     required this.lorebooks,
     required this.readingPrefs,
     this.lorebookGroups = const [],
+    this.personas = const [],
+    this.regexRules = const [],
+    this.directorMacros = TextDirectorMacro.defaults,
     this.customPresets = const [],
     this.customScenarios = const [],
     this.lastActiveStoryId,
@@ -23,6 +28,9 @@ class TextStudioSnapshot {
   final List<TextStory> stories;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
+  final List<TextPersona> personas;
+  final List<TextRegexRule> regexRules;
+  final List<TextDirectorMacro> directorMacros;
   final TextReadingPrefs readingPrefs;
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
@@ -107,6 +115,9 @@ class TextStudioStorageService {
     final storiesFile = await _file('stories.json');
     final loreFile = await _file('lorebooks.json');
     final loreGroupsFile = await _file('lorebook_groups.json');
+    final personasFile = await _file('personas.json');
+    final regexRulesFile = await _file('regex_rules.json');
+    final macrosFile = await _file('director_macros.json');
     final prefsFile = await _file('prefs.json');
     final presetsFile = await _file('presets.json');
     final scenariosFile = await _file('scenarios.json');
@@ -206,6 +217,57 @@ class TextStudioStorageService {
       }
     }
 
+    List<TextPersona> personas = [];
+    if (await personasFile.exists()) {
+      try {
+        final raw = jsonDecode(await personasFile.readAsString());
+        final items = raw is List
+            ? raw
+            : (raw is Map<String, dynamic> ? raw['personas'] as List? : null);
+        if (items != null) {
+          personas = items
+              .whereType<Map<String, dynamic>>()
+              .map(TextPersona.fromJson)
+              .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/personas.json', e, s);
+      }
+    }
+
+    List<TextRegexRule> regexRules = [];
+    if (await regexRulesFile.exists()) {
+      try {
+        final raw = jsonDecode(await regexRulesFile.readAsString());
+        if (raw is List) {
+          regexRules = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextRegexRule.fromJson)
+              .where((e) => e.id.isNotEmpty && e.pattern.isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/regex_rules.json', e, s);
+      }
+    }
+
+    List<TextDirectorMacro> directorMacros = List.of(TextDirectorMacro.defaults);
+    if (await macrosFile.exists()) {
+      try {
+        final raw = jsonDecode(await macrosFile.readAsString());
+        if (raw is List) {
+          directorMacros = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextDirectorMacro.fromJson)
+              .where((e) => e.id.isNotEmpty && e.label.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/director_macros.json', e, s);
+      }
+    }
+
     // 首次进入文本工作区时提供一组可直接开玩的本地示例故事与世界书
     if (stories.isEmpty && !await storiesFile.exists()) {
       stories = buildDefaultStarterStories();
@@ -256,6 +318,9 @@ class TextStudioStorageService {
       stories: List.unmodifiable(stories),
       lorebooks: List.unmodifiable(lorebooks),
       lorebookGroups: List.unmodifiable(lorebookGroups),
+      personas: List.unmodifiable(personas),
+      regexRules: List.unmodifiable(regexRules),
+      directorMacros: List.unmodifiable(directorMacros),
       readingPrefs: readingPrefs,
       customPresets: List.unmodifiable(customPresets),
       customScenarios: List.unmodifiable(customScenarios),
@@ -307,6 +372,88 @@ class TextStudioStorageService {
           scenarios.map((e) => e.toJson()).toList(),
         ),
       );
+
+  Future<void> savePersonas(List<TextPersona> personas) => _enqueueWrite(
+    () => _writeJsonAtomic(
+      'personas.json',
+      personas.map((e) => e.toJson()).toList(),
+    ),
+  );
+
+  Future<void> saveRegexRules(List<TextRegexRule> rules) => _enqueueWrite(
+    () => _writeJsonAtomic(
+      'regex_rules.json',
+      rules.map((e) => e.toJson()).toList(),
+    ),
+  );
+
+  Future<void> saveDirectorMacros(List<TextDirectorMacro> macros) =>
+      _enqueueWrite(
+        () => _writeJsonAtomic(
+          'director_macros.json',
+          macros.map((e) => e.toJson()).toList(),
+        ),
+      );
+
+  Future<Directory> _resolveCoversDir() async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'covers'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<String> saveCoverBytes(String fileName, Uint8List bytes) async {
+    final dir = await _resolveCoversDir();
+    final safeName = p.basename(fileName).replaceAll(RegExp(r'[^a-zA-Z0-9._\-]'), '_');
+    final file = File(p.join(dir.path, safeName));
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  Future<void> deleteCoverFile(String? coverPath) async {
+    if (coverPath == null || coverPath.trim().isEmpty) return;
+    try {
+      final file = File(coverPath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {}
+  }
+
+  /// 为平行分叉故事安全复制 Pi `.jsonl` 会话文件（绝不触碰原故事会话文件）。
+  Future<({String? piSessionFile, String? boardAgentSessionFile})>
+  cloneStorySessionsForFork({
+    required String targetStoryId,
+    String? sourcePiSessionFile,
+    String? sourceBoardSessionFile,
+  }) async {
+    final targetDir = await resolveStorySessionsDir(targetStoryId);
+    Future<String?> copyOne(String? srcPath, String prefix) async {
+      if (srcPath == null || srcPath.trim().isEmpty) return null;
+      final src = File(srcPath);
+      if (!await src.exists()) return null;
+      final ext = p.extension(src.path).isNotEmpty ? p.extension(src.path) : '.jsonl';
+      final dst = File(
+        p.join(targetDir.path, '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext'),
+      );
+      await src.copy(dst.path);
+      return dst.path;
+    }
+
+    final piCopy = await copyOne(sourcePiSessionFile, 'fork_story');
+    final boardCopy = await copyOne(sourceBoardSessionFile, 'fork_board');
+    return (piSessionFile: piCopy, boardAgentSessionFile: boardCopy);
+  }
+
+  /// 导出世界书为 SillyTavern World Info 兼容 JSON。
+  String exportWorldInfoJson(
+    List<TextLorebookEntry> entries, {
+    String name = 'W.O.F Lorebook',
+  }) => const JsonEncoder.withIndent('  ').convert(
+    SillyTavernInteropService.exportWorldInfoJson(entries, name: name),
+  );
 
   /// 导出单篇故事为 JSON 文本（兼容 `.story`）。
   String exportStoryJson(TextStory story) =>

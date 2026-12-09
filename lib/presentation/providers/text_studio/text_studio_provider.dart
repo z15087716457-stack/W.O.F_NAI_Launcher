@@ -9,6 +9,7 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/services/sillytavern_interop_service.dart';
 import '../../../data/services/text_studio_storage_service.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -41,6 +42,9 @@ class TextStudioState {
     this.stories = const [],
     this.lorebooks = const [],
     this.lorebookGroups = const [],
+    this.personas = const [],
+    this.regexRules = const [],
+    this.directorMacros = TextDirectorMacro.defaults,
     this.customPresets = const [],
     this.customScenarios = const [],
     this.activeStoryId,
@@ -65,6 +69,9 @@ class TextStudioState {
   final List<TextStory> stories;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
+  final List<TextPersona> personas;
+  final List<TextRegexRule> regexRules;
+  final List<TextDirectorMacro> directorMacros;
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
   final String? activeStoryId;
@@ -93,12 +100,33 @@ class TextStudioState {
     return stories.first;
   }
 
+  TextPersona? get defaultPersona {
+    for (final p in personas) {
+      if (p.isDefault) return p;
+    }
+    return null;
+  }
+
+  TextPersona? resolvePersonaFor(TextStory? story) {
+    final pid = story?.personaId;
+    if (pid == null || pid.isEmpty) return null;
+    for (final p in personas) {
+      if (p.id == pid) return p;
+    }
+    return null;
+  }
+
+  TextPersona? get activePersona => resolvePersonaFor(activeStory);
+
   TextStudioState copyWith({
     bool? loaded,
     bool? loading,
     List<TextStory>? stories,
     List<TextLorebookEntry>? lorebooks,
     List<TextLorebookGroup>? lorebookGroups,
+    List<TextPersona>? personas,
+    List<TextRegexRule>? regexRules,
+    List<TextDirectorMacro>? directorMacros,
     List<TextSamplingPreset>? customPresets,
     List<TextScenarioTemplate>? customScenarios,
     String? activeStoryId,
@@ -127,6 +155,9 @@ class TextStudioState {
     stories: stories ?? this.stories,
     lorebooks: lorebooks ?? this.lorebooks,
     lorebookGroups: lorebookGroups ?? this.lorebookGroups,
+    personas: personas ?? this.personas,
+    regexRules: regexRules ?? this.regexRules,
+    directorMacros: directorMacros ?? this.directorMacros,
     customPresets: customPresets ?? this.customPresets,
     customScenarios: customScenarios ?? this.customScenarios,
     activeStoryId: clearActiveStoryId
@@ -230,6 +261,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         stories: snap.stories,
         lorebooks: snap.lorebooks,
         lorebookGroups: snap.lorebookGroups,
+        personas: snap.personas,
+        regexRules: snap.regexRules,
+        directorMacros: snap.directorMacros,
         customPresets: snap.customPresets,
         customScenarios: snap.customScenarios,
         activeStoryId: activeId,
@@ -314,6 +348,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       availableLorebooks: state.lorebooks,
       contextBudget: model.contextLimit,
       steeringInstruction: steeringInstruction,
+      persona: state.resolvePersonaFor(story),
     );
   }
 
@@ -396,6 +431,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String authorsNote = '',
     TextAdventureNotes adventureNotes = const TextAdventureNotes(),
     List<TextAdventureSuggestion> suggestions = const [],
+    String? personaId,
+    bool bindDefaultPersona = true,
+    String characterName = '',
+    List<String> attachedLoreGroupIds = const [],
   }) {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
@@ -421,12 +460,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       initialModelId = TextModels.xialongV1;
       initialProviderId = null;
     }
+    String? resolvedPersonaId;
+    if (personaId != null) {
+      final trimmedPid = personaId.trim();
+      resolvedPersonaId =
+          trimmedPid.isNotEmpty && state.personas.any((p) => p.id == trimmedPid)
+          ? trimmedPid
+          : null;
+    } else if (bindDefaultPersona) {
+      resolvedPersonaId = state.defaultPersona?.id;
+    }
+    final resolvedPersona = resolvedPersonaId == null
+        ? null
+        : state.personas.where((p) => p.id == resolvedPersonaId).firstOrNull;
+    final resolvedTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
+    final resolvedCharName = characterName.trim();
+    final expander = TextStudioMacroExpander(
+      userName: (resolvedPersona?.name.trim().isNotEmpty == true)
+          ? resolvedPersona!.name.trim()
+          : '你',
+      charName: resolvedCharName.isNotEmpty ? resolvedCharName : resolvedTitle,
+    );
+    final expandedOpening = expander.expand(opening.trim());
     final blocks = <TextStoryBlock>[
-      if (opening.trim().isNotEmpty)
+      if (expandedOpening.isNotEmpty)
         TextStoryBlock(
           id: 'blk_${_uuid.v4()}',
           source: TextBlockSource.prompt,
-          branches: [opening.trim()],
+          branches: [expandedOpening],
           createdAt: now,
         ),
     ];
@@ -442,10 +503,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
       effectiveNotes = const TextAdventureNotes();
     }
+    final validGroupIds = {for (final g in state.lorebookGroups) g.id};
+    final effectiveGroupIds = [
+      for (final gid in attachedLoreGroupIds)
+        if (validGroupIds.contains(gid)) gid,
+    ];
     final story = TextStory(
       id: id,
       mode: mode,
-      title: title.trim().isEmpty ? 'Untitled' : title.trim(),
+      title: resolvedTitle,
       engine: targetEngine,
       folder: folder,
       modelId: initialModelId,
@@ -455,6 +521,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       memory: effectiveMemory,
       authorsNote: authorsNote,
       adventureNotes: effectiveNotes,
+      attachedLoreGroupIds: List.unmodifiable(effectiveGroupIds),
+      personaId: resolvedPersonaId,
+      characterName: resolvedCharName,
       blocks: List.unmodifiable(blocks),
       suggestions: List.unmodifiable(suggestions),
       createdAt: now,
@@ -478,6 +547,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextStory createFromScenario(
     TextScenarioTemplate template, {
     TextStoryEngine? engine,
+    String? personaId,
+    int openingIndex = 0,
+    bool bindDefaultPersona = true,
   }) {
     final targetEngine =
         engine ??
@@ -492,11 +564,20 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ? bp
           : '$effectiveAuthorsNote\n$bp';
     }
+    final allOpenings = template.allOpenings;
+    final chosenOpening = allOpenings.isEmpty
+        ? template.opening
+        : allOpenings[openingIndex.clamp(0, allOpenings.length - 1)];
+    final attachedGroups = <String>[
+      if (template.linkedLoreGroupId != null &&
+          template.linkedLoreGroupId!.trim().isNotEmpty)
+        template.linkedLoreGroupId!.trim(),
+    ];
     return createStory(
       mode: template.mode,
       title: template.title,
       engine: targetEngine,
-      opening: template.opening,
+      opening: chosenOpening,
       folder: template.folder,
       genre: template.genre,
       tags: template.tags,
@@ -504,6 +585,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       authorsNote: effectiveAuthorsNote,
       adventureNotes: template.adventureNotes,
       suggestions: template.initialSuggestions,
+      personaId: personaId,
+      bindDefaultPersona: bindDefaultPersona,
+      characterName: template.characterName,
+      attachedLoreGroupIds: attachedGroups,
     );
   }
 
@@ -634,7 +719,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final story = state.activeStory;
     if (story == null || !story.isThirdPartyEngine || _piBridge == null) return;
     final model = resolveModelOption(story);
-    unawaited(_piBridge.syncOptions(story: story, model: model));
+    unawaited(
+      _piBridge.syncOptions(
+        story: story,
+        model: model,
+        persona: state.resolvePersonaFor(story),
+      ),
+    );
   }
 
   // ==================== DYNAMIC STORY BOARD (THIRD-PARTY) ====================
@@ -1125,6 +1216,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       availableLorebooks: state.lorebooks,
       contextBudget: model.contextLimit,
       steeringInstruction: steeringInstruction,
+      persona: state.resolvePersonaFor(story),
     );
 
     Future<
@@ -1194,7 +1286,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _activeTargetBlockId = null;
       _activeTargetBranchIndex = null;
       _activeHasWrittenContent = false;
-      final generatedText = buffer.toString().trim();
+      final rawGenerated = buffer.toString().trim();
+      final cleanedGenerated = TextRegexApplier.apply(
+        rawGenerated,
+        state.regexRules,
+        stage: TextRegexStage.onCommit,
+        storyId: story.id,
+      ).trim();
+      final generatedText =
+          cleanedGenerated.isNotEmpty ? cleanedGenerated : rawGenerated;
       // 如果未生成任何内容就报错或取消，清理空白占位分支
       if (generatedText.isEmpty) {
         _cleanupEmptyBranch(targetBlockId, branchIndex);
@@ -1428,6 +1528,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         availableLorebooks: state.lorebooks,
         userInputText: effectiveInput,
         isOpeningSeed: isOpeningSeed,
+        persona: state.resolvePersonaFor(contextStory),
         steeringInstruction: steeringInstruction,
         isOocChat: isOocChat,
         inputMode: effectiveInputMode,
@@ -1481,9 +1582,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _activePiStoryId = null;
       _activePiCancelled = false;
 
-      final finalText = result.text.trim().isNotEmpty
+      final rawFinalText = result.text.trim().isNotEmpty
           ? result.text.trim()
           : textBuffer.toString().trim();
+      final cleanedFinalText = isOocChat
+          ? rawFinalText
+          : TextRegexApplier.apply(
+              rawFinalText,
+              state.regexRules,
+              stage: TextRegexStage.onCommit,
+              storyId: latestStory.id,
+            ).trim();
+      final finalText =
+          cleanedFinalText.isNotEmpty ? cleanedFinalText : rawFinalText;
       final finalThinking = result.thinking.trim().isNotEmpty
           ? result.thinking.trim()
           : thinkingBuffer.toString().trim();
@@ -2251,15 +2362,51 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   // ==================== LOREBOOK & SHARED GROUPS ====================
+  void updateStoryLoreSettings({
+    String? storyId,
+    int? tokenBudget,
+    int? scanDepth,
+    bool? recursiveScanning,
+  }) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    updateStoryById(
+      targetId,
+      (s) => s.copyWith(
+        loreTokenBudget: tokenBudget?.clamp(0, 65536),
+        loreScanDepth: scanDepth?.clamp(1, 30),
+        loreRecursiveScanning: recursiveScanning,
+      ),
+      touchUpdatedAt: false,
+    );
+  }
+
   TextLorebookEntry addLorebook({
     required String name,
     required List<String> keys,
     required String content,
     String? storyId,
     String? groupId,
+    bool enabled = true,
+    LorebookCategory category = LorebookCategory.general,
+    LorebookTriggerMode triggerMode = LorebookTriggerMode.keyword,
+    List<String> secondaryKeys = const [],
+    LorebookSelectiveLogic selectiveLogic = LorebookSelectiveLogic.andAny,
+    bool caseSensitive = false,
+    bool matchWholeWords = false,
+    bool useRegex = false,
+    int priority = 100,
+    int sticky = 0,
+    int cooldown = 0,
+    int delay = 0,
+    bool excludeRecursion = false,
+    bool preventRecursion = false,
+    bool delayUntilRecursion = false,
+    bool? highlightInProse,
   }) {
     final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
-    final normalizedStory = normalizedGroup == null && storyId?.trim().isNotEmpty == true
+    final normalizedStory =
+        normalizedGroup == null && storyId?.trim().isNotEmpty == true
         ? storyId
         : null;
     final entry = TextLorebookEntry(
@@ -2269,8 +2416,26 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         keys.map((k) => k.trim()).where((k) => k.isNotEmpty),
       ),
       content: content.trim(),
+      enabled: enabled,
       storyId: normalizedStory,
       groupId: normalizedGroup,
+      category: category,
+      triggerMode: triggerMode,
+      secondaryKeys: List.unmodifiable(
+        secondaryKeys.map((k) => k.trim()).where((k) => k.isNotEmpty),
+      ),
+      selectiveLogic: selectiveLogic,
+      caseSensitive: caseSensitive,
+      matchWholeWords: matchWholeWords,
+      useRegex: useRegex,
+      priority: priority,
+      sticky: sticky.clamp(0, 99),
+      cooldown: cooldown.clamp(0, 99),
+      delay: delay.clamp(0, 999),
+      excludeRecursion: excludeRecursion,
+      preventRecursion: preventRecursion,
+      delayUntilRecursion: delayUntilRecursion,
+      highlightInProse: highlightInProse,
     );
     final next = [entry, ...state.lorebooks];
     state = state.copyWith(lorebooks: List.unmodifiable(next));
@@ -2530,6 +2695,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String memory = '',
     String authorsNote = '',
     String opening = '',
+    List<String> alternateOpenings = const [],
+    String? coverPath,
+    String characterName = '',
+    String creator = '',
+    String creatorNotes = '',
+    String sourceFormat = 'native',
+    String? linkedLoreGroupId,
+    bool hasLegacyStatusBar = false,
     TextAdventureNotes adventureNotes = const TextAdventureNotes(),
     List<TextAdventureSuggestion> initialSuggestions = const [],
     List<TextStoryEngine> supportedEngines = const [
@@ -2555,6 +2728,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       memory: memory.trim(),
       authorsNote: authorsNote.trim(),
       opening: opening.trim(),
+      alternateOpenings: List.unmodifiable(
+        alternateOpenings.map((o) => o.trim()).where((o) => o.isNotEmpty),
+      ),
+      coverPath: coverPath?.trim().isNotEmpty == true ? coverPath!.trim() : null,
+      characterName: characterName.trim(),
+      creator: creator.trim(),
+      creatorNotes: creatorNotes.trim(),
+      sourceFormat: sourceFormat.trim().isNotEmpty ? sourceFormat.trim() : 'native',
+      linkedLoreGroupId: linkedLoreGroupId?.trim().isNotEmpty == true
+          ? linkedLoreGroupId!.trim()
+          : null,
+      hasLegacyStatusBar: hasLegacyStatusBar,
       adventureNotes: adventureNotes,
       initialSuggestions: List.unmodifiable(initialSuggestions),
       supportedEngines: normalizedEngines,
@@ -2574,9 +2759,432 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void deleteCustomScenario(String id) {
+    final removed = state.customScenarios.where((s) => s.id == id).firstOrNull;
     final next = state.customScenarios.where((s) => s.id != id).toList();
     state = state.copyWith(customScenarios: List.unmodifiable(next));
     unawaited(_storage.saveCustomScenarios(next));
+    if (removed?.coverPath != null) {
+      unawaited(_storage.deleteCoverFile(removed!.coverPath));
+    }
+  }
+
+  // ==================== PLAYER PERSONA LIBRARY ====================
+  TextPersona createPersona({
+    required String name,
+    String summary = '',
+    String description = '',
+    String povHint = '',
+    String? avatarPath,
+    bool isDefault = false,
+  }) {
+    final now = DateTime.now();
+    final persona = TextPersona(
+      id: 'persona_${_uuid.v4()}',
+      name: name.trim().isEmpty ? 'Unnamed Persona' : name.trim(),
+      summary: summary.trim(),
+      description: description.trim(),
+      povHint: povHint.trim(),
+      avatarPath: avatarPath,
+      isDefault: isDefault,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final next = [
+      persona,
+      for (final p in state.personas)
+        isDefault && p.isDefault ? p.copyWith(isDefault: false) : p,
+    ];
+    state = state.copyWith(personas: List.unmodifiable(next));
+    unawaited(_storage.savePersonas(next));
+    return persona;
+  }
+
+  void updatePersona(TextPersona updated) {
+    final stamped = updated.copyWith(updatedAt: DateTime.now());
+    final next = [
+      for (final p in state.personas)
+        if (p.id == stamped.id)
+          stamped
+        else if (stamped.isDefault && p.isDefault)
+          p.copyWith(isDefault: false)
+        else
+          p,
+    ];
+    state = state.copyWith(personas: List.unmodifiable(next));
+    unawaited(_storage.savePersonas(next));
+    if (state.activeStory?.personaId == stamped.id) {
+      _syncPiOptionsForActiveStory();
+    }
+  }
+
+  void deletePersona(String personaId) {
+    final removed = state.personas.where((p) => p.id == personaId).firstOrNull;
+    final nextPersonas = state.personas
+        .where((p) => p.id != personaId)
+        .toList();
+    var storiesChanged = false;
+    final nextStories = [
+      for (final s in state.stories)
+        if (s.personaId == personaId) ...[
+          () {
+            storiesChanged = true;
+            return s.copyWith(clearPersonaId: true);
+          }(),
+        ] else
+          s,
+    ];
+    state = state.copyWith(
+      personas: List.unmodifiable(nextPersonas),
+      stories: storiesChanged ? List.unmodifiable(nextStories) : state.stories,
+    );
+    unawaited(_storage.savePersonas(nextPersonas));
+    if (storiesChanged) {
+      unawaited(
+        _storage.saveStories(
+          nextStories,
+          lastActiveStoryId: state.activeStoryId,
+        ),
+      );
+      _syncPiOptionsForActiveStory();
+    }
+    if (removed?.avatarPath != null) {
+      unawaited(_storage.deleteCoverFile(removed!.avatarPath));
+    }
+  }
+
+  void setDefaultPersona(String? personaId) {
+    final next = [
+      for (final p in state.personas)
+        p.copyWith(isDefault: personaId != null && p.id == personaId),
+    ];
+    state = state.copyWith(personas: List.unmodifiable(next));
+    unawaited(_storage.savePersonas(next));
+  }
+
+  void bindStoryPersona(String storyId, String? personaId) {
+    final trimmed = personaId?.trim();
+    final valid =
+        trimmed != null &&
+        trimmed.isNotEmpty &&
+        state.personas.any((p) => p.id == trimmed);
+    updateStoryById(
+      storyId,
+      (s) => s.copyWith(
+        personaId: valid ? trimmed : null,
+        clearPersonaId: !valid,
+      ),
+      touchUpdatedAt: false,
+    );
+    if (storyId == state.activeStoryId) {
+      _syncPiOptionsForActiveStory();
+    }
+  }
+
+  /// 一键将单条世界书词条转换为玩家人设（可选绑定到当前故事）。
+  TextPersona? convertLoreToPersona(
+    String loreId, {
+    bool bindToActiveStory = true,
+  }) {
+    final lore = state.lorebooks.where((e) => e.id == loreId).firstOrNull;
+    if (lore == null) return null;
+    final firstSentence = lore.content
+        .split(RegExp(r'[\n。！？!?]'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .firstOrNull;
+    final summary = firstSentence == null
+        ? ''
+        : (firstSentence.length > 48
+              ? '${firstSentence.substring(0, 48)}…'
+              : firstSentence);
+    final created = createPersona(
+      name: lore.name,
+      summary: summary,
+      description: lore.content,
+      povHint: '第二人称「你」= ${lore.name}',
+    );
+    if (bindToActiveStory && state.activeStory != null) {
+      bindStoryPersona(state.activeStory!.id, created.id);
+    }
+    return created;
+  }
+
+  // ==================== PARALLEL STORY FORK ====================
+  /// 从指定段落节点派生平行世界线新故事：不修改原故事，独立克隆专属世界书、面板与 Pi 会话树。
+  Future<TextStory?> forkStoryFromBlock(
+    String blockId, {
+    String? storyId,
+    String? title,
+  }) async {
+    if (state.generating) stopGeneration();
+    _cancelSuggestionsRefresh();
+    final targetStoryId = storyId ?? state.activeStory?.id;
+    if (targetStoryId == null) return null;
+    final source = state.stories
+        .where((s) => s.id == targetStoryId)
+        .firstOrNull;
+    if (source == null) return null;
+    final blockIdx = source.blocks.indexWhere((b) => b.id == blockId);
+    if (blockIdx < 0) return null;
+
+    final now = DateTime.now();
+    final newStoryId = 'story_${_uuid.v4()}';
+    final forkBlocks = List<TextStoryBlock>.unmodifiable(
+      source.blocks.sublist(0, blockIdx + 1),
+    );
+    final forkBlockIds = {for (final b in forkBlocks) b.id};
+    final keptCompactions = List<TextStoryCompactionCheckpoint>.unmodifiable(
+      source.compactions.where((c) => forkBlockIds.contains(c.upToBlockId)),
+    );
+
+    String? clonedPiSession;
+    String? clonedBoardSession;
+    if (source.isThirdPartyEngine) {
+      final cloned = await _storage.cloneStorySessionsForFork(
+        targetStoryId: newStoryId,
+        sourcePiSessionFile: source.piSessionFile,
+        sourceBoardSessionFile: source.boardAgentSessionFile,
+      );
+      clonedPiSession = cloned.piSessionFile;
+      clonedBoardSession = cloned.boardAgentSessionFile;
+    }
+
+    // 克隆原故事专属世界书到新故事
+    final clonedLore = <TextLorebookEntry>[
+      for (final e in state.lorebooks)
+        if (e.storyId == source.id)
+          e.copyWith(id: 'lore_${_uuid.v4()}', storyId: newStoryId),
+    ];
+
+    final resolvedTitle = (title != null && title.trim().isNotEmpty)
+        ? title.trim()
+        : '${source.title} · 分支 #${blockIdx + 1}';
+
+    final forkedStory = TextStory(
+      id: newStoryId,
+      mode: source.mode,
+      title: resolvedTitle,
+      engine: source.engine,
+      folder: source.folder,
+      modelId: source.modelId,
+      providerId: source.providerId,
+      genre: source.genre,
+      tags: source.tags,
+      memory: source.memory,
+      authorsNote: source.authorsNote,
+      adventureNotes: source.adventureNotes,
+      attachedLoreGroupIds: List.unmodifiable(source.attachedLoreGroupIds),
+      personaId: source.personaId,
+      characterName: source.characterName,
+      loreTokenBudget: source.loreTokenBudget,
+      loreScanDepth: source.loreScanDepth,
+      loreRecursiveScanning: source.loreRecursiveScanning,
+      forkedFromStoryId: source.id,
+      forkedFromStoryTitle: source.title,
+      forkedAtBlockIndex: blockIdx,
+      forkedAt: now,
+      params: source.params,
+      blocks: forkBlocks,
+      suggestions: const [],
+      boardCards: List.unmodifiable(source.boardCards),
+      compactions: keptCompactions,
+      piSessionFile: clonedPiSession,
+      boardAgentSessionFile: clonedBoardSession,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final nextStories = [forkedStory, ...state.stories];
+    final nextLore = clonedLore.isEmpty
+        ? state.lorebooks
+        : List<TextLorebookEntry>.unmodifiable([
+            ...clonedLore,
+            ...state.lorebooks,
+          ]);
+    _lastFailedRequest = null;
+    state = state.copyWith(
+      stories: List.unmodifiable(nextStories),
+      lorebooks: nextLore,
+      activeStoryId: forkedStory.id,
+      composerMode: forkedStory.mode == TextStoryMode.adventure
+          ? TextComposerMode.doAction
+          : TextComposerMode.story,
+      activeToolSteps: const [],
+      clearPiContextUsage: true,
+      clearError: true,
+      clearGenerationError: true,
+    );
+    unawaited(_storage.saveStories(nextStories, lastActiveStoryId: forkedStory.id));
+    if (clonedLore.isNotEmpty) {
+      unawaited(_storage.saveLorebooks(nextLore));
+    }
+
+    // 若为第三方 Pi 故事且复制了会话文件，将新会话的活跃叶节点精确对齐到分叉点
+    if (forkedStory.isThirdPartyEngine &&
+        clonedPiSession != null &&
+        _piBridge != null) {
+      String? targetEntryId;
+      final lastBlock = forkBlocks.last;
+      final trailingCmp = keptCompactions
+          .where((c) => c.upToBlockId == lastBlock.id && c.piEntryId != null)
+          .lastOrNull;
+      if (trailingCmp != null) {
+        targetEntryId = trailingCmp.piEntryId;
+      } else {
+        for (var i = forkBlocks.length - 1; i >= 0; i--) {
+          final candidate =
+              forkBlocks[i].activePiEntryId ?? forkBlocks[i].piUserEntryId;
+          if (candidate != null && candidate.isNotEmpty) {
+            targetEntryId = candidate;
+            break;
+          }
+        }
+      }
+      final model = resolveModelOption(forkedStory);
+      unawaited(
+        _piBridge
+            .branchTo(
+              story: forkedStory,
+              model: model,
+              entryId: targetEntryId,
+            )
+            .catchError((Object e) {
+              AppLogger.w(
+                'Forked Pi session branch alignment skipped: $e',
+                'TEXT_STORY_PI',
+              );
+            }),
+      );
+    }
+    return forkedStory;
+  }
+
+  // ==================== REGEX RULES & DIRECTOR MACROS ====================
+  TextRegexRule upsertRegexRule(TextRegexRule rule) {
+    final id = rule.id.trim().isNotEmpty ? rule.id.trim() : 'rx_${_uuid.v4()}';
+    final normalized = rule.copyWith(id: id);
+    final exists = state.regexRules.any((r) => r.id == id);
+    final next = exists
+        ? [for (final r in state.regexRules) r.id == id ? normalized : r]
+        : [normalized, ...state.regexRules];
+    state = state.copyWith(regexRules: List.unmodifiable(next));
+    unawaited(_storage.saveRegexRules(next));
+    return normalized;
+  }
+
+  void toggleRegexRule(String ruleId) {
+    final next = [
+      for (final r in state.regexRules)
+        r.id == ruleId ? r.copyWith(enabled: !r.enabled) : r,
+    ];
+    state = state.copyWith(regexRules: List.unmodifiable(next));
+    unawaited(_storage.saveRegexRules(next));
+  }
+
+  void deleteRegexRule(String ruleId) {
+    final next = state.regexRules.where((r) => r.id != ruleId).toList();
+    state = state.copyWith(regexRules: List.unmodifiable(next));
+    unawaited(_storage.saveRegexRules(next));
+  }
+
+  TextDirectorMacro upsertDirectorMacro(TextDirectorMacro macro) {
+    final id = macro.id.trim().isNotEmpty
+        ? macro.id.trim()
+        : 'macro_${_uuid.v4()}';
+    final normalized = macro.copyWith(id: id);
+    final exists = state.directorMacros.any((m) => m.id == id);
+    final next = exists
+        ? [for (final m in state.directorMacros) m.id == id ? normalized : m]
+        : [...state.directorMacros, normalized];
+    state = state.copyWith(directorMacros: List.unmodifiable(next));
+    unawaited(_storage.saveDirectorMacros(next));
+    return normalized;
+  }
+
+  void deleteDirectorMacro(String macroId) {
+    final next = state.directorMacros.where((m) => m.id != macroId).toList();
+    state = state.copyWith(directorMacros: List.unmodifiable(next));
+    unawaited(_storage.saveDirectorMacros(next));
+  }
+
+  void resetDirectorMacrosToDefault() {
+    final next = List<TextDirectorMacro>.unmodifiable(
+      TextDirectorMacro.defaults,
+    );
+    state = state.copyWith(directorMacros: next);
+    unawaited(_storage.saveDirectorMacros(next));
+  }
+
+  // ==================== SILLYTAVERN INTEROP ====================
+  Future<SillyTavernCardImportResult> importSillyTavernCardBytes(
+    Uint8List bytes, {
+    required String fileName,
+  }) async {
+    final parsed = SillyTavernInteropService.parseCharacterCardBytes(
+      bytes,
+      fileName: fileName,
+      idGenerator: _uuid.v4,
+    );
+    var scenario = parsed.scenario;
+    if (parsed.coverBytes != null && parsed.coverBytes!.isNotEmpty) {
+      final savedCover = await _storage.saveCoverBytes(
+        'card_${scenario.id}.${parsed.coverExtension}',
+        parsed.coverBytes!,
+      );
+      scenario = scenario.copyWith(coverPath: savedCover);
+    }
+
+    final nextScenarios = [...state.customScenarios, scenario];
+    final nextGroups = parsed.loreGroup != null
+        ? [...state.lorebookGroups, parsed.loreGroup!]
+        : state.lorebookGroups;
+    final nextLore = parsed.loreEntries.isNotEmpty
+        ? [...parsed.loreEntries, ...state.lorebooks]
+        : state.lorebooks;
+    final nextRegex = parsed.regexRules.isNotEmpty
+        ? [...parsed.regexRules, ...state.regexRules]
+        : state.regexRules;
+
+    state = state.copyWith(
+      customScenarios: List.unmodifiable(nextScenarios),
+      lorebookGroups: List.unmodifiable(nextGroups),
+      lorebooks: List.unmodifiable(nextLore),
+      regexRules: List.unmodifiable(nextRegex),
+    );
+    unawaited(_storage.saveCustomScenarios(nextScenarios));
+    if (parsed.loreGroup != null) {
+      unawaited(_storage.saveLorebookGroups(nextGroups));
+    }
+    if (parsed.loreEntries.isNotEmpty) {
+      unawaited(_storage.saveLorebooks(nextLore));
+    }
+    if (parsed.regexRules.isNotEmpty) {
+      unawaited(_storage.saveRegexRules(nextRegex));
+    }
+    return SillyTavernCardImportResult(
+      scenario: scenario,
+      loreGroup: parsed.loreGroup,
+      loreEntries: parsed.loreEntries,
+      regexRules: parsed.regexRules,
+      coverBytes: parsed.coverBytes,
+      coverExtension: parsed.coverExtension,
+      warnings: parsed.warnings,
+    );
+  }
+
+  SillyTavernPresetImportResult importSillyTavernPresetJson(
+    String rawJson, {
+    required String fallbackName,
+  }) {
+    final parsed = SillyTavernInteropService.parseChatCompletionPresetJson(
+      rawJson,
+      fallbackName: fallbackName,
+      idGenerator: _uuid.v4,
+    );
+    final nextPresets = [...state.customPresets, parsed.preset];
+    state = state.copyWith(customPresets: List.unmodifiable(nextPresets));
+    unawaited(_storage.saveCustomPresets(nextPresets));
+    return parsed;
   }
 
   // ==================== IMPORT / EXPORT ====================
@@ -2609,16 +3217,26 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? storyId,
     String? groupId,
   }) {
-    final entries = parseImportedLorebookJson(
-      rawJson,
-      idGenerator: () => 'lore_${_uuid.v4()}',
-    );
-    if (entries.isEmpty) return 0;
     final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
     final normalizedStory =
         normalizedGroup == null && storyId?.trim().isNotEmpty == true
         ? storyId
         : null;
+    List<TextLorebookEntry> entries = const [];
+    try {
+      entries = SillyTavernInteropService.parseWorldInfoJson(
+        rawJson,
+        idGenerator: () => 'lore_${_uuid.v4()}',
+        storyId: normalizedStory,
+        groupId: normalizedGroup,
+      );
+    } catch (_) {
+      entries = parseImportedLorebookJson(
+        rawJson,
+        idGenerator: () => 'lore_${_uuid.v4()}',
+      );
+    }
+    if (entries.isEmpty) return 0;
     final scoped = [
       for (final e in entries)
         e.copyWith(
@@ -2636,6 +3254,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   String exportLorebookJson({List<TextLorebookEntry>? entries}) =>
       _storage.exportLorebookJson(entries ?? state.lorebooks);
+
+  String exportWorldInfoJson({
+    List<TextLorebookEntry>? entries,
+    String name = 'W.O.F Lorebook',
+  }) => _storage.exportWorldInfoJson(entries ?? state.lorebooks, name: name);
 
   @override
   void dispose() {
