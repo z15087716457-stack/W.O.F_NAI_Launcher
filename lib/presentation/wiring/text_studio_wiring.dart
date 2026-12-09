@@ -442,17 +442,21 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onDismissGenerationError: controller.clearGenerationError,
         onRefreshSuggestions: () =>
             unawaited(controller.refreshSuggestions(avoidCurrent: true)),
+        onApplyPresetForEngine: (engine, params) =>
+            controller.applyPresetForActiveStory(engine, params),
         onSaveCustomPreset:
             ({
               id,
               required name,
               required description,
               required params,
+              engine = TextStoryEngine.officialNai,
             }) => controller.saveCustomPreset(
               id: id,
               name: name,
               description: description,
               params: params,
+              engine: engine,
             ),
         onDeleteCustomPreset: controller.deleteCustomPreset,
         onSaveCustomScenario:
@@ -467,6 +471,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
               authorsNote = '',
               opening = '',
               adventureNotes = const TextAdventureNotes(),
+              supportedEngines = const [
+                TextStoryEngine.officialNai,
+                TextStoryEngine.thirdParty,
+              ],
+              boardBlueprint = '',
             }) => controller.saveCustomScenario(
               id: id,
               mode: mode,
@@ -478,6 +487,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
               authorsNote: authorsNote,
               opening: opening,
               adventureNotes: adventureNotes,
+              supportedEngines: supportedEngines,
+              boardBlueprint: boardBlueprint,
             ),
         onDeleteCustomScenario: controller.deleteCustomScenario,
         onUpsertBoardCard: (card) => controller.upsertBoardCard(card),

@@ -768,6 +768,16 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           ),
         );
       },
+      onRetryError: () async {
+        if (r == null ||
+            !identical(c.selected, r) ||
+            r.running ||
+            r.starting ||
+            r.pendingSends > 0) {
+          return false;
+        }
+        return _run(c.retryFromBreakpoint);
+      },
       onAnswer: questions.answer,
       onCancelAsk: questions.cancel,
       onApprove: (id, option) {
@@ -1150,6 +1160,13 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onRegenerate: () {
         final lastUser = mapping?.turns.lastOrNull?.user;
         return session.regenerate(
+          entryId: lastUser?.entryId,
+          fallbackText: lastUser?.text,
+        );
+      },
+      onRetryError: () {
+        final lastUser = mapping?.turns.lastOrNull?.user;
+        return session.retryFromBreakpoint(
           entryId: lastUser?.entryId,
           fallbackText: lastUser?.text,
         );

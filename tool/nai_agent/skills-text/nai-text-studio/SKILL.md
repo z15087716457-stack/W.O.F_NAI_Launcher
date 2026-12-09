@@ -20,7 +20,7 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 |---|---|---|
 | 核心设定字段 | ATTG（`genre`/`tags`）、`memory`、`authors_note`、`adventure_notes` | `memory`、`authors_note`（背景与导演备忘）、`system_prompt` / `system_prompt_prefix` / `keep_thinking_history` / `auto_compaction_enabled` / `reasoning_effort` |
 | 状态与视觉呈现 | 右侧冒险便签（地点/状态/背包/目标）+ CRPG 双层快捷选项 | 右侧 **动态面板 2.0**（`text`/`tags`/`kv`/`list`/`meters`/`svg`/`scene`），优先由 **`board_agent(message)`** 委派本故事专属组件工匠维护 |
-| 采样预设 (`preset_manage`) | 支持创建与 `apply`（`max_tokens` 上限 `6144`，Xialong v1 最高 6144 / GLM-4.6 最高 4096） | 不适用（对 `thirdParty` 调用 `preset_manage.apply` 会报 `unsupported_engine`；请直接用 `story_setup_update`） |
+| 引擎预设 (`preset_manage`) | 官方采样预设（`default` / `strict_gm` / `creative` + 自定义 `engine="officialNai"`，`max_tokens` 上限 `6144`） | 第三方 Pi 风格预设（`pi_balanced` / `pi_deep_rp` + 自定义 `engine="thirdParty"`，管理前缀、思维链留存、自动压缩与思考档位；跨引擎 `apply` 会报 `unsupported_engine`） |
 | 故事设定库 (Story Codex) | 故事专属词条 + 共享世界观组（`lorebook_group_manage` + `attach_story`） | 同左（故事专属词条 + 共享世界观组，命中词条注入 `<turn_context>`） |
 | 段落类型 | `opening` / `ai` / `user` / `do` / `say` | 同左 + 幕后沟通 `oocUser` / `oocAi`（不污染戏内正文） |
 
@@ -40,12 +40,12 @@ description: W.O.F NAI Studio Text Workspace dual-engine worldbuilding (Official
 | `text_context` | 读取 `summary` / `active_story` / `lorebooks` / `scenarios` / `presets` / `full`。返回引擎类型、`available_models`、`board_cards`、`lorebook_groups`、对应引擎的 `context_stats` 与 `story_version` |
 | `lorebook_manage` | 管理故事专属词条或指定共享组词条：`list(scope='active_story'\|'story'\|'group'\|'unassigned'\|'all')`、`create` / `batch_create`（支持 `story_id` 或 `group_id`）、`update`、`delete`、`batch_move`、`analyze`（按作用域体检命中率、噪音词与预算） |
 | `lorebook_group_manage` | 管理跨故事可复用的「共享世界观组」：`list`、`create`、`update`、`delete`、`attach_story`、`detach_story` |
-| `scenario_manage` | 管理可玩开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持显式指定 `engine`、`model_id`、`provider_id`） |
+| `scenario_manage` | 管理双引擎开局剧本模板：`list`、`create`、`update`、`delete`、`start_story`（支持 `supported_engines`、第三方 `board_blueprint` 及开局显式指定 `engine`/`model_id`/`provider_id`） |
 | `story_setup_update` | 更新标题/分组、同引擎切换模型（`model_id`/`provider_id`）、`memory`/`authors_note`；`officialNai` 支持 `genre`/`tags`/`adventure_notes`/`suggestions`；`thirdParty` 支持 `system_prompt`/`system_prompt_prefix`/`reasoning_effort`/`keep_thinking_history`/`auto_compaction_enabled`/`max_tokens`/`temperature` 等参数 |
 | `story_blocks_manage` | `create_story`（支持 `engine`/`model_id`/`provider_id`）、`delete_story`、`append_block`、`edit_block`（默认 `as_branch=true`）、`rewind` |
 | `board_agent` | **（仅 `thirdParty`）** `board_agent(message, story_id?)`：直接对话本故事专属持久化组件工匠（与故事 GM 及右上角「组件工匠 · 面板」共享同一会话），用自然语言委托搭建/升级动态面板卡片、SVG 证物图、状态仪表或交互微场景 |
 | `story_board` | **（仅 `thirdParty`）** 精确读写与结构化操作动态面板：`list`、`get`、`upsert`、`remove`、`reorder`、`forge_scene`（快速调整排序/字段或单卡查验时使用；复杂视觉升级优先用 `board_agent`） |
-| `preset_manage` | **（主要面向 `officialNai`）** 管理采样预设：`list`、`create`、`update`、`delete`、`apply`（已移除过时旧字段） |
+| `preset_manage` | 管理双引擎预设：`list`、`create`、`update`、`delete`、`apply`（支持 `engine: "officialNai" \| "thirdParty"`；仅允许同引擎应用，避免跨引擎参数污染） |
 
 ## 四、双引擎调优准则
 

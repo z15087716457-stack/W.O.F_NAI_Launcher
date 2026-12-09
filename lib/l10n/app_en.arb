@@ -11885,8 +11885,8 @@
   "textStudio_loreLibraryTitle": "Story Codex",
   "textStudio_loreLibrarySubtitle": "Organize story dossiers and lorebook entries by story or shared worldbook; import/export .lorebook per group",
   "textStudio_loreHitCurrentStory": "Active in story",
-  "textStudio_presetsPageTitle": "Presets & Adventure Scenarios",
-  "textStudio_presetsPageSubtitle": "Tuned for Xialong v1 and GLM-4.6, paired with ready-to-play adventure starters",
+  "textStudio_presetsPageTitle": "Scenarios & Engine Presets",
+  "textStudio_presetsPageSubtitle": "Manage dual-engine starter scenarios and maintain engine-specific style & sampling presets",
   "textStudio_presetDefaultBadge": "Default",
   "textStudio_presetAdventureBadge": "Adventure",
   "textStudio_presetStrictGmTitle": "Strict GM (Tabletop)",
@@ -11902,7 +11902,7 @@
   "textStudio_presetNameHint": "e.g., Noir Mystery / Slow Slice-of-Life",
   "textStudio_presetDescLabel": "Description",
   "textStudio_presetDescHint": "Notes on style or best use case (optional)",
-  "textStudio_presetCustomFallbackDesc": "Custom sampling preset. Click to apply to the current story.",
+  "textStudio_presetCustomFallbackDesc": "Custom preset — apply to matching engine stories.",
   "textStudio_customBadge": "Custom",
   "textStudio_newScenarioBtn": "New Scenario",
   "textStudio_newScenarioTitle": "New Scenario Template",
@@ -12033,5 +12033,42 @@
   "textStudio_boardAgentWorking": "Board Craft is updating the board…",
   "textStudio_toolInputLabel": "Input",
   "textStudio_toolResultLabel": "Output",
-  "textStudio_sidebarResizeTooltip": "Drag to resize, double-click to reset"
+  "textStudio_sidebarResizeTooltip": "Drag to resize, double-click to reset",
+  "textStudio_presetsTabEnginePresets": "Engine Presets",
+  "textStudio_scenarioFilterAll": "All",
+  "textStudio_scenarioSearchHint": "Search scenarios or genre…",
+  "textStudio_scenarioNoMatches": "No matching scenarios",
+  "textStudio_scenarioLaunchPi": "Start with Pi",
+  "textStudio_scenarioLaunchNai": "Start with NAI",
+  "textStudio_scenarioPreviewTooltip": "Preview scenario",
+  "textStudio_scenarioEnginesLabel": "Supported Engines",
+  "textStudio_scenarioEngineBoth": "Both Engines",
+  "textStudio_scenarioBoardBlueprintLabel": "Initial Story Board Blueprint (Optional)",
+  "textStudio_scenarioBoardBlueprintHint": "Describe cards the Pi GM should set up on start, e.g. character sheet, vital meters, clue list…",
+  "textStudio_scenarioBoardBlueprintTag": "Board blueprint",
+  "textStudio_presetBuiltInBadge": "Built-in",
+  "textStudio_presetPiSectionDesc": "Controls system prefix, thinking history, auto-compaction, and default reasoning effort for third-party Pi stories",
+  "textStudio_presetNaiSectionDesc": "Controls temperature, top-p, and max output tokens for official NovelAI models",
+  "textStudio_presetMatchActive": "Active engine",
+  "textStudio_presetCrossEngineGuard": "Different engine — browse & edit only",
+  "textStudio_presetApplyBtn": "Apply",
+  "textStudio_presetAppliedBtn": "Active",
+  "textStudio_presetPiBalancedTitle": "Balanced GM",
+  "textStudio_presetPiBalancedDesc": "Drops old thinking blocks and auto-compacts at 80% for steady long-run prose and cache hits.",
+  "textStudio_presetPiDeepRpTitle": "Deep Reasoning GM",
+  "textStudio_presetPiDeepRpDesc": "Keeps thinking history with High reasoning effort for intricate mysteries and tactical RPGs.",
+  "textStudio_presetSystemPrefixLabel": "Static System Prefix (Cache Anchor)",
+  "textStudio_presetSystemPrefixHint": "Long-lived style rules placed at the start of the session; leave blank for default GM rules",
+  "textStudio_presetHasPrefixTag": "Custom prefix",
+  "textStudio_presetPiThinkingOn": "Thinking On",
+  "textStudio_presetPiThinkingOff": "Thinking Off",
+  "textStudio_presetPiCompactOn": "Compact {percent}%",
+  "@textStudio_presetPiCompactOn": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_presetPiCompactOff": "Auto-compact Off"
 }

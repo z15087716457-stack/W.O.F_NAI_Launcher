@@ -20957,11 +20957,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_loreHitCurrentStory => '現在の物語で発動';
 
   @override
-  String get textStudio_presetsPageTitle => 'プリセット＆冒険シナリオ';
+  String get textStudio_presetsPageTitle => 'シナリオとエンジンプリセット';
 
   @override
   String get textStudio_presetsPageSubtitle =>
-      'Xialong v1 と GLM-4.6 向けに最適化した設定と、すぐ始められるシナリオ集';
+      'デュアルエンジン対応の開始シナリオと、エンジン別のスタイル・サンプリングプリセットを管理';
 
   @override
   String get textStudio_presetDefaultBadge => '標準';
@@ -21012,7 +21012,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_presetCustomFallbackDesc =>
-      'カスタムサンプリングプリセット。クリックして現在の物語へ適用します。';
+      'カスタムプリセット。一致するエンジンの物語へ適用できます。';
 
   @override
   String get textStudio_customBadge => 'カスタム';
@@ -21368,4 +21368,102 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_sidebarResizeTooltip => 'ドラッグで幅調整・ダブルクリックで初期化';
+
+  @override
+  String get textStudio_presetsTabEnginePresets => 'エンジンプリセット';
+
+  @override
+  String get textStudio_scenarioFilterAll => 'すべて';
+
+  @override
+  String get textStudio_scenarioSearchHint => 'シナリオ名やジャンルで検索…';
+
+  @override
+  String get textStudio_scenarioNoMatches => '一致するシナリオがありません';
+
+  @override
+  String get textStudio_scenarioLaunchPi => 'Pi で開始';
+
+  @override
+  String get textStudio_scenarioLaunchNai => 'NAI で開始';
+
+  @override
+  String get textStudio_scenarioPreviewTooltip => '冒頭をプレビュー';
+
+  @override
+  String get textStudio_scenarioEnginesLabel => '対応エンジン';
+
+  @override
+  String get textStudio_scenarioEngineBoth => '両エンジン対応';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintLabel => '初期ダイナミックボード設計（任意）';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintHint =>
+      '開始時に自動作成したいカード（例：ステータスバー、手がかり一覧）…';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintTag => 'ボード設計あり';
+
+  @override
+  String get textStudio_presetBuiltInBadge => '標準';
+
+  @override
+  String get textStudio_presetPiSectionDesc =>
+      'サードパーティモデルのシステム前置き・思考履歴・自動圧縮・思考強度を管理';
+
+  @override
+  String get textStudio_presetNaiSectionDesc =>
+      'NovelAI 公式モデルの Temperature・Top P・最大出力長を管理';
+
+  @override
+  String get textStudio_presetMatchActive => '現在の物語に適用可';
+
+  @override
+  String get textStudio_presetCrossEngineGuard => '別エンジンのため閲覧・編集のみ';
+
+  @override
+  String get textStudio_presetApplyBtn => '適用';
+
+  @override
+  String get textStudio_presetAppliedBtn => '適用中';
+
+  @override
+  String get textStudio_presetPiBalancedTitle => '標準イマーシブ GM';
+
+  @override
+  String get textStudio_presetPiBalancedDesc =>
+      '古い思考を返さず 80% で自動圧縮。長編の安定性とキャッシュ効率を両立します。';
+
+  @override
+  String get textStudio_presetPiDeepRpTitle => '高度推論 GM';
+
+  @override
+  String get textStudio_presetPiDeepRpDesc =>
+      '思考履歴を保持し高推論強度を使用。緻密な推理や複雑なTRPG向けです。';
+
+  @override
+  String get textStudio_presetSystemPrefixLabel => '静的システム前置き（キャッシュ基点）';
+
+  @override
+  String get textStudio_presetSystemPrefixHint =>
+      'セッション先頭に置く長期ルール（空欄で標準 GM ルール）';
+
+  @override
+  String get textStudio_presetHasPrefixTag => '前置きあり';
+
+  @override
+  String get textStudio_presetPiThinkingOn => '思考保持 ON';
+
+  @override
+  String get textStudio_presetPiThinkingOff => '思考保持 OFF';
+
+  @override
+  String textStudio_presetPiCompactOn(int percent) {
+    return '圧縮 $percent%';
+  }
+
+  @override
+  String get textStudio_presetPiCompactOff => '自動圧縮 OFF';
 }

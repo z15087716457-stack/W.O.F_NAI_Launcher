@@ -159,6 +159,7 @@ class AgentTestController extends NaiAgentWorkspaceController {
   final queueEdits = <(String, String?, bool, bool)>[];
   final resends = <(String, String, List<int>)>[];
   bool canResend = true;
+  bool canRetryBreakpoint = true;
   @override
   Future<bool> send({
     bool steer = false,
@@ -192,6 +193,12 @@ class AgentTestController extends NaiAgentWorkspaceController {
     calls.add('resend:$entryId');
     resends.add((entryId, text, List.of(keepImagePartIndexes)));
     return canResend;
+  }
+
+  @override
+  Future<bool> retryFromBreakpoint() async {
+    calls.add('retryFromBreakpoint');
+    return canRetryBreakpoint;
   }
 
   @override

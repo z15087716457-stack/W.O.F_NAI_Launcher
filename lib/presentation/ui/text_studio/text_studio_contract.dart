@@ -136,6 +136,7 @@ class TextStudioActions {
     required this.onDismissError,
     this.onDismissGenerationError,
     this.onRefreshSuggestions,
+    this.onApplyPresetForEngine,
     this.onSaveCustomPreset,
     this.onDeleteCustomPreset,
     this.onSaveCustomScenario,
@@ -232,11 +233,14 @@ class TextStudioActions {
   final VoidCallback onDismissError;
   final VoidCallback? onDismissGenerationError;
   final VoidCallback? onRefreshSuggestions;
+  final void Function(TextStoryEngine engine, TextGenerationParams params)?
+  onApplyPresetForEngine;
   final void Function({
     String? id,
     required String name,
     required String description,
     required TextGenerationParams params,
+    TextStoryEngine engine,
   })?
   onSaveCustomPreset;
   final ValueChanged<String>? onDeleteCustomPreset;
@@ -251,6 +255,8 @@ class TextStudioActions {
     String authorsNote,
     String opening,
     TextAdventureNotes adventureNotes,
+    List<TextStoryEngine> supportedEngines,
+    String boardBlueprint,
   })?
   onSaveCustomScenario;
   final ValueChanged<String>? onDeleteCustomScenario;

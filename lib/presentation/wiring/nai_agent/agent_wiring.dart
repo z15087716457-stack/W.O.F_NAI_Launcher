@@ -1296,6 +1296,16 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           ),
         );
       },
+      onRetryError: () async {
+        if (r == null ||
+            !identical(c.selected, r) ||
+            r.running ||
+            r.starting ||
+            r.pendingSends > 0) {
+          return false;
+        }
+        return _run(c.retryFromBreakpoint);
+      },
       onAnswer: questions.answer,
       onCancelAsk: questions.cancel,
       onApprove: (id, option) {

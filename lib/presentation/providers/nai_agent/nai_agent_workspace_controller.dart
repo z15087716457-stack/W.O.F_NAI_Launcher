@@ -1729,6 +1729,71 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     keepImagePartIndexes: List.of(keepImagePartIndexes),
   );
 
+  /// Resume the current failed/interrupted turn from the last healthy checkpoint
+  /// in Pi's session tree (e.g. completed toolResult or user prompt), keeping
+  /// all prior thinking, tool calls, tool results, and prompt-cache prefix intact.
+  Future<bool> retryFromBreakpoint() async {
+    final runtime = selected;
+    if (runtime == null ||
+        runtime._resending ||
+        runtime.compacting ||
+        runtime.running ||
+        runtime.starting ||
+        runtime.pendingSends > 0 ||
+        _deletingChats.contains(runtime.chat.id) ||
+        _deletingWorkspaces.contains(runtime.workspace.id) ||
+        _discardedDrafts.contains(runtime) ||
+        runtime.chat.isDraft) {
+      return false;
+    }
+    final cancellingSuggestion = _clearSuggestion(runtime);
+    final suggestionRevision = runtime._suggestionRevision;
+    runtime.pendingSends++;
+    runtime._resending = true;
+    runtime.error = null;
+    runtime.runLimitHit = null;
+    runtime.running = true;
+    _notify();
+    try {
+      await cancellingSuggestion;
+      runtime.suggestionAllowed =
+          runtime._suggestionRevision == suggestionRevision &&
+          identical(selected, runtime);
+      final client = await _ensureClient(runtime);
+      if (!identical(selected, runtime) ||
+          _disposed ||
+          _deletingChats.contains(runtime.chat.id) ||
+          _deletingWorkspaces.contains(runtime.workspace.id)) {
+        runtime.running = false;
+        return false;
+      }
+      runtime.error = null;
+      runtime.runLimitHit = null;
+      await _persist(runtime);
+      await _recordActivity(runtime);
+      _notify();
+      final reply = await client.resume();
+      if (_disposed || !identical(_runtimes[runtime.chat.id], runtime)) {
+        return false;
+      }
+      final resumed = reply['resumed'] == true;
+      _applyState(runtime, reply, resetHistory: resumed);
+      runtime.running = false;
+      await _persist(runtime);
+      await _recordActivity(runtime);
+      return resumed;
+    } catch (error) {
+      runtime.error = _error(error, runtime);
+      runtime.running = false;
+      await _persist(runtime);
+      return false;
+    } finally {
+      runtime._resending = false;
+      runtime.pendingSends--;
+      _notify();
+    }
+  }
+
   Future<({String text, List<Map<String, dynamic>> images, String? notice})>
   _preparePrompt(
     AgentChatRuntime runtime,
@@ -2287,6 +2352,12 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         interrupted: true,
       );
       unawaited(_persist(runtime));
+    }
+    if (envelope['type'] == 'resume_started') {
+      _applyState(runtime, envelope, resetHistory: true);
+      runtime._resending = false;
+      _notify();
+      return;
     }
     if (envelope['type'] == 'queue' && !runtime._resending) {
       final queue = _maps(envelope['queue']);

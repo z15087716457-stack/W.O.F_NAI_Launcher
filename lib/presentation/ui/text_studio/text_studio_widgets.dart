@@ -724,35 +724,24 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final isOoc = blk.source.isOoc;
 
     Color barColor = Colors.transparent;
-    Color bgColor = Colors.transparent;
-    Color? borderColor;
     if (isOocUser) {
-      barColor = c.evo.withValues(alpha: .78);
-      bgColor = c.evo.withValues(alpha: c.dark ? .10 : .065);
-      borderColor = c.evo.withValues(alpha: c.dark ? .30 : .26);
+      barColor = c.evo.withValues(alpha: _hover ? .92 : .72);
     } else if (isOocAi) {
-      barColor = c.evo.withValues(alpha: .46);
-      bgColor = c.raised.withValues(alpha: c.dark ? .76 : .88);
-      borderColor = c.evo.withValues(alpha: c.dark ? .26 : .22);
+      barColor = c.evo.withValues(alpha: _hover ? .68 : .44);
     } else if (isDo) {
-      barColor = c.ink.withValues(alpha: c.dark ? .18 : .16);
-      bgColor = c.ink.withValues(alpha: c.dark ? .042 : .036);
+      barColor = c.ink.withValues(alpha: _hover ? .32 : (c.dark ? .18 : .16));
     } else if (isSay) {
-      barColor = c.warn.withValues(alpha: .42);
-      bgColor = c.warn.withValues(alpha: c.dark ? .068 : .055);
+      barColor = c.warn.withValues(alpha: _hover ? .62 : .42);
     } else if (widget.prefs.showProvenance) {
       switch (blk.source) {
         case TextBlockSource.prompt:
-          barColor = c.evo.withValues(alpha: .46);
-          bgColor = c.evo.withValues(alpha: c.dark ? .046 : .032);
+          barColor = c.evo.withValues(alpha: _hover ? .68 : .46);
         case TextBlockSource.ai:
-          barColor = c.accent.withValues(alpha: .38);
-          bgColor = c.accent.withValues(alpha: c.dark ? .04 : .025);
+          barColor = c.accent.withValues(alpha: _hover ? .60 : .38);
         case TextBlockSource.edited:
-          barColor = c.warn.withValues(alpha: .50);
-          bgColor = c.warn.withValues(alpha: c.dark ? .05 : .042);
+          barColor = c.warn.withValues(alpha: _hover ? .70 : .50);
         case TextBlockSource.user:
-          barColor = c.ink.withValues(alpha: .22);
+          barColor = c.ink.withValues(alpha: _hover ? .38 : .22);
         case TextBlockSource.doAction:
         case TextBlockSource.sayAction:
         case TextBlockSource.oocUser:
@@ -819,9 +808,6 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       );
     }
 
-    final radius = (isDo || isSay)
-        ? const BorderRadius.horizontal(right: Radius.circular(7))
-        : BorderRadius.circular(7);
     final trimmedProse = blk.activeText.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final showActions = _hover && !widget.isStreamingThis;
     final inlineRightActions =
@@ -889,32 +875,22 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       child: GestureDetector(
         onDoubleTap: _startEdit,
         child: Padding(
+          key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
           padding: EdgeInsets.only(
             top: (isDo || isSay || isOocUser) ? 10 : 4,
             bottom: isOocAi ? 8 : 4,
           ),
-          child: ClipRRect(
-            key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
-            borderRadius: radius,
-            child: Stack(
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: inlineRightActions
-                      ? const EdgeInsets.fromLTRB(16, 9, 10, 9)
-                      : isOoc
-                      ? const EdgeInsets.fromLTRB(16, 10, 12, 6)
-                      : const EdgeInsets.fromLTRB(16, 12, 12, 6),
-                  decoration: BoxDecoration(
-                    color: _hover && bgColor == Colors.transparent
-                        ? c.ink.withValues(alpha: c.dark ? .026 : .024)
-                        : bgColor,
-                    border: borderColor == null
-                        ? null
-                        : Border.all(color: borderColor),
-                    borderRadius: radius,
-                  ),
-                  child: Column(
+          child: Stack(
+            children: [
+              Container(
+                key: Key('text-studio-block-surface-${blk.id}'),
+                width: double.infinity,
+                padding: inlineRightActions
+                    ? const EdgeInsets.fromLTRB(14, 7, 6, 7)
+                    : isOoc
+                    ? const EdgeInsets.fromLTRB(14, 8, 6, 6)
+                    : const EdgeInsets.fromLTRB(14, 8, 6, 4),
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (isOoc) ...[
@@ -1060,17 +1036,21 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                 if (barColor != Colors.transparent)
                   Positioned(
                     left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 2.5,
-                    child: ColoredBox(color: barColor),
+                    top: 4,
+                    bottom: 4,
+                    width: 2,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
                   ),
               ],
             ),
           ),
         ),
-      ),
-    );
+      );
 
     if (!showHarnessThinking && !showHarnessTools) {
       return proseCard;
@@ -1551,19 +1531,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         story.isThirdPartyEngine && activeMode == TextComposerMode.ooc;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            c.page,
-            c.page.withValues(alpha: .92),
-            c.page.withValues(alpha: 0),
-          ],
-          stops: const [0, 0.58, 1],
-        ),
-      ),
+      key: const Key('text-studio-composer-dock-surface'),
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+      color: c.bg,
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -1607,7 +1577,6 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                     decoration: BoxDecoration(
                       color: c.raised,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: cardBorder),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(
@@ -1617,6 +1586,11 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                           offset: const Offset(0, 2),
                         ),
                       ],
+                    ),
+                    // 11.2: 边框置于 foregroundDecoration，避免下排动作条不透明背景在左下/右下圆角处吃断 1px 边框
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: cardBorder),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: child,
@@ -2924,21 +2898,23 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 ),
                 const SizedBox(height: 4),
                 TextStudioInputField(
+                  key: const Key('text-studio-board-notes-memory-input'),
                   controller: _memoryCtrl,
-                  minLines: 3,
-                  maxLines: 5,
+                  minLines: 8,
+                  maxLines: 22,
                   onChanged: widget.actions.onUpdateMemory,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   l.textStudio_boardNotesDirector,
                   style: UiText.sans(11, color: c.faint),
                 ),
                 const SizedBox(height: 4),
                 TextStudioInputField(
+                  key: const Key('text-studio-board-notes-director-input'),
                   controller: _noteCtrl,
-                  minLines: 2,
-                  maxLines: 4,
+                  minLines: 6,
+                  maxLines: 16,
                   onChanged: widget.actions.onUpdateAuthorsNote,
                 ),
               ],
@@ -3072,8 +3048,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           ),
           child: TextStudioInputField(
             controller: _memoryCtrl,
-            minLines: 4,
-            maxLines: 6,
+            minLines: 7,
+            maxLines: 20,
             onChanged: widget.actions.onUpdateMemory,
           ),
         ),
@@ -3085,8 +3061,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           ),
           child: TextStudioInputField(
             controller: _noteCtrl,
-            minLines: 3,
-            maxLines: 4,
+            minLines: 5,
+            maxLines: 14,
             onChanged: widget.actions.onUpdateAuthorsNote,
           ),
         ),
@@ -3604,8 +3580,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 TextStudioInputField(
                   key: const Key('text-studio-story-prefix-input'),
                   controller: _prefixCtrl,
-                  minLines: 2,
-                  maxLines: 5,
+                  minLines: 4,
+                  maxLines: 14,
                   onChanged: (v) => widget.actions.onUpdateParams(
                     p.copyWith(systemPromptPrefix: v),
                   ),
@@ -3617,8 +3593,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 ),
                 TextStudioInputField(
                   controller: _sysCtrl,
-                  minLines: 2,
-                  maxLines: 4,
+                  minLines: 4,
+                  maxLines: 12,
                   onChanged: (v) => widget.actions.onUpdateParams(
                     p.copyWith(systemPrompt: v),
                   ),
@@ -4018,8 +3994,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 const SizedBox(height: 4),
                 TextStudioInputField(
                   controller: _sysCtrl,
-                  minLines: 2,
-                  maxLines: 4,
+                  minLines: 4,
+                  maxLines: 12,
                   onChanged: (v) =>
                       widget.actions.onUpdateParams(p.copyWith(systemPrompt: v)),
                 ),
@@ -5793,10 +5769,10 @@ class _StorySceneDockedStage extends StatelessWidget {
                       padding: const EdgeInsets.all(3),
                       child: Icon(
                         activeScene.pinToContext
-                            ? Icons.push_pin_rounded
-                            : Icons.push_pin_outlined,
-                        size: 12.5,
-                        color: activeScene.pinToContext ? c.accent : c.faint,
+                            ? Icons.link_rounded
+                            : Icons.link_off_rounded,
+                        size: 14,
+                        color: activeScene.pinToContext ? c.ink : c.faint,
                       ),
                     ),
                   ),
@@ -6030,10 +6006,10 @@ class _StoryBoardCardTile extends StatelessWidget {
                     padding: const EdgeInsets.all(3),
                     child: Icon(
                       card.pinToContext
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                      size: 13,
-                      color: card.pinToContext ? c.accent : c.faint,
+                          ? Icons.link_rounded
+                          : Icons.link_off_rounded,
+                      size: 14,
+                      color: card.pinToContext ? c.ink : c.faint,
                     ),
                   ),
                 ),

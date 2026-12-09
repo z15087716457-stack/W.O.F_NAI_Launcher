@@ -5,6 +5,7 @@ import { createStudioSession } from './lib/session.mjs';
 import { createTranslationSession } from './lib/translation-session.mjs';
 import { publicModel } from './lib/model.mjs';
 import { NextSuggestion } from './lib/next-suggestion.mjs';
+import { findResumePlan, continueSessionRun } from './lib/resume.mjs';
 import { mcpRedactor } from './lib/mcp.mjs';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
 
@@ -464,6 +465,41 @@ async function handle(message) {
         expandPromptTemplates: true,
       });
       send({ type: 'response', id, ...state(true) });
+      break;
+    }
+    case 'resume': {
+      suggestions?.invalidate();
+      const epoch = stopEpoch;
+      await extensionsReady;
+      if (epoch !== stopEpoch || closing) throw new Error('Stopped while preparing extensions');
+      requireIdle();
+      const plan = findResumePlan(created.manager.getBranch());
+      if (!plan.canResume) {
+        send({ type: 'response', id, resumed: false, reason: plan.reason, ...state() });
+        break;
+      }
+      await session._validateModelAndAuth();
+      if (plan.needsBranch) {
+        created.manager.branch(plan.targetEntryId);
+        session.refreshContext();
+        lastSnapshotTurn = undefined;
+      }
+      const projectedTail = session.agent.state.messages.at(-1);
+      if (!projectedTail || projectedTail.role === 'assistant') {
+        send({ type: 'response', id, resumed: false, reason: 'cannot_continue_from_leaf', ...state(true) });
+        break;
+      }
+      if (session.model) {
+        const recordedModel = created.manager.getBranch().findLast(entry => entry.type === 'model_change');
+        if (!recordedModel || recordedModel.provider !== session.model.provider || recordedModel.modelId !== session.model.id) {
+          created.manager.appendModelChange(session.model.provider, session.model.id);
+        }
+      }
+      requestCount = 0;
+      activePromptId = undefined;
+      send({ type: 'resume_started', ...state(true) });
+      await continueSessionRun(session);
+      send({ type: 'response', id, resumed: true, ...state(true) });
       break;
     }
     case 'commands': send({ type: 'response', id, commands: created.commands ?? [] }); break;

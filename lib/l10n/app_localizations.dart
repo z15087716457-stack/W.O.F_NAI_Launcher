@@ -37641,13 +37641,13 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_presetsPageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Presets & Adventure Scenarios'**
+  /// **'Scenarios & Engine Presets'**
   String get textStudio_presetsPageTitle;
 
   /// No description provided for @textStudio_presetsPageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Tuned for Xialong v1 and GLM-4.6, paired with ready-to-play adventure starters'**
+  /// **'Manage dual-engine starter scenarios and maintain engine-specific style & sampling presets'**
   String get textStudio_presetsPageSubtitle;
 
   /// No description provided for @textStudio_presetDefaultBadge.
@@ -37743,7 +37743,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_presetCustomFallbackDesc.
   ///
   /// In en, this message translates to:
-  /// **'Custom sampling preset. Click to apply to the current story.'**
+  /// **'Custom preset — apply to matching engine stories.'**
   String get textStudio_presetCustomFallbackDesc;
 
   /// No description provided for @textStudio_customBadge.
@@ -38405,6 +38405,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to resize, double-click to reset'**
   String get textStudio_sidebarResizeTooltip;
+
+  /// No description provided for @textStudio_presetsTabEnginePresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine Presets'**
+  String get textStudio_presetsTabEnginePresets;
+
+  /// No description provided for @textStudio_scenarioFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get textStudio_scenarioFilterAll;
+
+  /// No description provided for @textStudio_scenarioSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search scenarios or genre…'**
+  String get textStudio_scenarioSearchHint;
+
+  /// No description provided for @textStudio_scenarioNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching scenarios'**
+  String get textStudio_scenarioNoMatches;
+
+  /// No description provided for @textStudio_scenarioLaunchPi.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with Pi'**
+  String get textStudio_scenarioLaunchPi;
+
+  /// No description provided for @textStudio_scenarioLaunchNai.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with NAI'**
+  String get textStudio_scenarioLaunchNai;
+
+  /// No description provided for @textStudio_scenarioPreviewTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview scenario'**
+  String get textStudio_scenarioPreviewTooltip;
+
+  /// No description provided for @textStudio_scenarioEnginesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported Engines'**
+  String get textStudio_scenarioEnginesLabel;
+
+  /// No description provided for @textStudio_scenarioEngineBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both Engines'**
+  String get textStudio_scenarioEngineBoth;
+
+  /// No description provided for @textStudio_scenarioBoardBlueprintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial Story Board Blueprint (Optional)'**
+  String get textStudio_scenarioBoardBlueprintLabel;
+
+  /// No description provided for @textStudio_scenarioBoardBlueprintHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe cards the Pi GM should set up on start, e.g. character sheet, vital meters, clue list…'**
+  String get textStudio_scenarioBoardBlueprintHint;
+
+  /// No description provided for @textStudio_scenarioBoardBlueprintTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Board blueprint'**
+  String get textStudio_scenarioBoardBlueprintTag;
+
+  /// No description provided for @textStudio_presetBuiltInBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get textStudio_presetBuiltInBadge;
+
+  /// No description provided for @textStudio_presetPiSectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls system prefix, thinking history, auto-compaction, and default reasoning effort for third-party Pi stories'**
+  String get textStudio_presetPiSectionDesc;
+
+  /// No description provided for @textStudio_presetNaiSectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls temperature, top-p, and max output tokens for official NovelAI models'**
+  String get textStudio_presetNaiSectionDesc;
+
+  /// No description provided for @textStudio_presetMatchActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active engine'**
+  String get textStudio_presetMatchActive;
+
+  /// No description provided for @textStudio_presetCrossEngineGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Different engine — browse & edit only'**
+  String get textStudio_presetCrossEngineGuard;
+
+  /// No description provided for @textStudio_presetApplyBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get textStudio_presetApplyBtn;
+
+  /// No description provided for @textStudio_presetAppliedBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get textStudio_presetAppliedBtn;
+
+  /// No description provided for @textStudio_presetPiBalancedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced GM'**
+  String get textStudio_presetPiBalancedTitle;
+
+  /// No description provided for @textStudio_presetPiBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Drops old thinking blocks and auto-compacts at 80% for steady long-run prose and cache hits.'**
+  String get textStudio_presetPiBalancedDesc;
+
+  /// No description provided for @textStudio_presetPiDeepRpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep Reasoning GM'**
+  String get textStudio_presetPiDeepRpTitle;
+
+  /// No description provided for @textStudio_presetPiDeepRpDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps thinking history with High reasoning effort for intricate mysteries and tactical RPGs.'**
+  String get textStudio_presetPiDeepRpDesc;
+
+  /// No description provided for @textStudio_presetSystemPrefixLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Static System Prefix (Cache Anchor)'**
+  String get textStudio_presetSystemPrefixLabel;
+
+  /// No description provided for @textStudio_presetSystemPrefixHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-lived style rules placed at the start of the session; leave blank for default GM rules'**
+  String get textStudio_presetSystemPrefixHint;
+
+  /// No description provided for @textStudio_presetHasPrefixTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom prefix'**
+  String get textStudio_presetHasPrefixTag;
+
+  /// No description provided for @textStudio_presetPiThinkingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking On'**
+  String get textStudio_presetPiThinkingOn;
+
+  /// No description provided for @textStudio_presetPiThinkingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking Off'**
+  String get textStudio_presetPiThinkingOff;
+
+  /// No description provided for @textStudio_presetPiCompactOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact {percent}%'**
+  String textStudio_presetPiCompactOn(int percent);
+
+  /// No description provided for @textStudio_presetPiCompactOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-compact Off'**
+  String get textStudio_presetPiCompactOff;
 }
 
 class _AppLocalizationsDelegate

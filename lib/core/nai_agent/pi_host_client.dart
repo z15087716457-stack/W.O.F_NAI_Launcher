@@ -160,6 +160,10 @@ class PiHostClient {
     if (queueId != null) 'queueId': queueId,
   });
 
+  /// Resume the current failed/interrupted turn from its last healthy
+  /// checkpoint (toolResult/user/compaction) instead of restarting the turn.
+  Future<Map<String, dynamic>> resume() => _request({'type': 'resume'});
+
   Future<Map<String, dynamic>> cancelSuggestion() =>
       _request({'type': 'suggestion_cancel'});
   Future<Map<String, dynamic>> state() => _request({'type': 'state'});

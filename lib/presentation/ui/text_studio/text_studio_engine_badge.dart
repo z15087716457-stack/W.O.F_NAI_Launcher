@@ -46,12 +46,12 @@ String? inferProviderLogoAssetFromModelId(String modelId) {
   return null;
 }
 
-/// 双引擎与模型品牌小徽标（T3 Code 风格）：
-/// - NovelAI 官方引擎：雅致暖金羽毛笔 `assets/icons/novelai-icon.svg`
+/// 双引擎与模型徽标（纯单色 Geist 中性风格）：
+/// - NovelAI 官方引擎：纯单色中性羽毛笔 `assets/icons/novelai-icon.svg`
 /// - 第三方 Pi 引擎：
-///   - `forcePiIcon: true`（如「新建本地故事」引擎选择器）或无匹配品牌图标时，
-///     渲染官方 `pi.dev` 几何徽标 `assets/icons/pi-icon.svg`
-///   - 具体故事卡片与设定集侧栏优先渲染对应模型厂商彩色 SVG
+///   - `forcePiIcon: true`（新建故事、故事设定库、预设与剧本等框架徽标）或无匹配厂商图标时，
+///     渲染纯单色中性官方 `pi.dev` 几何徽标 `assets/icons/pi-icon.svg`
+///   - 具体故事列表卡片仍支持识别对应模型厂商 SVG，但统一以克制单色/低饱和中性色渲染，告别高饱和彩色杂音
 class TextStoryEngineBadge extends StatelessWidget {
   const TextStoryEngineBadge({
     super.key,
@@ -59,8 +59,9 @@ class TextStoryEngineBadge extends StatelessWidget {
     this.modelOption,
     this.modelId = '',
     this.size = 15,
-    this.monochromeOfficial = false,
+    this.monochromeOfficial = true,
     this.forcePiIcon = false,
+    this.color,
   });
 
   final TextStoryEngine engine;
@@ -69,18 +70,17 @@ class TextStoryEngineBadge extends StatelessWidget {
   final double size;
   final bool monochromeOfficial;
   final bool forcePiIcon;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final mono = color ?? c.ink.withValues(alpha: c.dark ? .82 : .76);
     if (engine == TextStoryEngine.officialNai) {
-      final naiColor = monochromeOfficial
-          ? c.ink
-          : (c.dark ? const Color(0xFFF1C773) : const Color(0xFFC2871E));
       return UiSvgIcon.asset(
         'assets/icons/novelai-icon.svg',
         size: size,
-        colorFilter: ColorFilter.mode(naiColor, BlendMode.srcIn),
+        colorFilter: ColorFilter.mode(mono, BlendMode.srcIn),
         excludeFromSemantics: true,
       );
     }
@@ -92,23 +92,20 @@ class TextStoryEngineBadge extends StatelessWidget {
             modelOption?.modelId ?? modelId,
           );
       if (asset != null && asset.isNotEmpty) {
-        final isColor = asset.endsWith('-color');
         return UiSvgIcon.asset(
           'assets/icons/providers/$asset.svg',
           size: size,
-          colorFilter: isColor
-              ? null
-              : ColorFilter.mode(c.ink.withValues(alpha: .88), BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(mono, BlendMode.srcIn),
           excludeFromSemantics: true,
         );
       }
     }
 
-    // 官方 pi.dev 几何徽标（第三方引擎选择器及未匹配品牌模型的统一兜底）
+    // 官方 pi.dev 几何徽标（纯单色中性，全站统一）
     return UiSvgIcon.asset(
       'assets/icons/pi-icon.svg',
       size: size,
-      colorFilter: ColorFilter.mode(c.accent, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(mono, BlendMode.srcIn),
       excludeFromSemantics: true,
     );
   }

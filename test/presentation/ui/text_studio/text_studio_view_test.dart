@@ -27,6 +27,33 @@ void main() {
     VoidCallback? onToggleMode,
     ValueChanged<TextComposerMode>? onSetComposer,
     ValueChanged<TextGenerationParams>? onUpdateParams,
+    void Function(TextStoryEngine engine, TextGenerationParams params)?
+    onApplyPresetForEngine,
+    void Function(TextScenarioTemplate template, {TextStoryEngine? engine})?
+    onCreateFromScenario,
+    void Function({
+      String? id,
+      required String name,
+      required String description,
+      required TextGenerationParams params,
+      TextStoryEngine engine,
+    })?
+    onSaveCustomPreset,
+    void Function({
+      String? id,
+      required TextStoryMode mode,
+      required String title,
+      required String description,
+      String genre,
+      String tags,
+      String memory,
+      String authorsNote,
+      String opening,
+      TextAdventureNotes adventureNotes,
+      List<TextStoryEngine> supportedEngines,
+      String boardBlueprint,
+    })?
+    onSaveCustomScenario,
     ValueChanged<TextReadingPrefs>? onUpdateReadingPrefs,
     VoidCallback? onRefreshSuggestions,
     void Function(String text, TextComposerMode mode)? onSendSceneAction,
@@ -43,7 +70,7 @@ void main() {
       required opening,
       engine,
     }) {},
-    onCreateFromScenario: (_, {engine}) {},
+    onCreateFromScenario: onCreateFromScenario ?? (_, {engine}) {},
     onDeleteStory: (_) {},
     onRenameStory: (_) {},
     onToggleStoryMode: onToggleMode ?? () {},
@@ -53,6 +80,9 @@ void main() {
     onUpdateGenreTags: ({genre, tags}) {},
     onUpdateAdventureNotes: (_) {},
     onUpdateParams: onUpdateParams ?? (_) {},
+    onApplyPresetForEngine: onApplyPresetForEngine,
+    onSaveCustomPreset: onSaveCustomPreset,
+    onSaveCustomScenario: onSaveCustomScenario,
     onUpdateReadingPrefs: onUpdateReadingPrefs ?? (_) {},
     onSetComposerMode: onSetComposer ?? (_) {},
     onCycleComposerMode: () {},
@@ -1761,7 +1791,7 @@ void main() {
       expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsNothing);
       expect(find.text('雨声停了，雨还在下。'), findsWidgets);
 
-      // 3. Presets & Scenarios page hides NAI Sampling Presets when active story is third-party
+      // 3. Presets & Scenarios page defaults to Scenarios tab (Scheme A), so presets section is only rendered on Tab 2
       await tester.pumpWidget(wrap(subPage: NavTextPage.presets));
       await tester.pumpAndSettle();
       expect(
@@ -1808,7 +1838,7 @@ void main() {
             id: 'b_prose',
             source: TextBlockSource.ai,
             branches: const [
-              '你推开义体诊所的铁门，听见对讲机把编号称作「**供体栏**」。',
+              '你推开义体诊所的铁门，听见对讲机把编号称作「**供体栏**」，又补了一句 "退" & 1 < 2。',
             ],
             createdAt: now,
           ),
@@ -1933,8 +1963,12 @@ void main() {
       expect(find.textContaining('热敏纸队列'), findsOneWidget);
       expect(find.textContaining('共更新 2 张卡'), findsOneWidget);
 
-      // 3. Full CJK Markdown rendering: ZERO raw `**` markers in OOC, Prose, Board text card, or tool detail!
+      // 3. Full CJK Markdown rendering: ZERO raw `**` markers and ZERO HTML entity leaks (`&quot;`/`&amp;`/`&lt;`)!
       expect(find.textContaining('**'), findsNothing);
+      expect(find.textContaining('&quot;'), findsNothing);
+      expect(find.textContaining('&amp;'), findsNothing);
+      expect(find.textContaining('&lt;'), findsNothing);
+      expect(find.textContaining('"退" & 1 < 2'), findsWidgets);
       expect(find.textContaining('面板（6 张卡）'), findsOneWidget);
       expect(find.textContaining('countdown_b3'), findsOneWidget);
       expect(find.textContaining('供体栏'), findsWidgets);
@@ -2164,6 +2198,243 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-header-engine-officialNai')), findsOneWidget);
       expect(find.byKey(const Key('codex-header-engine-thirdParty')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'B7·11.1 & 11.2: composer border uses foregroundDecoration, Scheme A dual tabs with dual-engine presets & monochrome icons',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const officialModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+        isOfficialNai: true,
+      );
+      const dsModel = TextModelOption(
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        displayName: 'DeepSeek R1',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        logoAsset: 'deepseek-color',
+        isOfficialNai: false,
+      );
+      final tpStory = TextStory(
+        id: 'st_b7',
+        title: '雾港列车',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        params: TextGenerationParams.piBalanced,
+        blocks: [
+          TextStoryBlock(
+            id: 'b_open',
+            source: TextBlockSource.prompt,
+            branches: const ['雾气漫过月台边缘。'],
+            createdAt: DateTime(2026),
+          ),
+        ],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+      const piOnlyScenario = TextScenarioTemplate(
+        id: 'sc_pi_only',
+        mode: TextStoryMode.adventure,
+        title: '深渊考察站 · 面板特化',
+        description: '专为第三方 Pi 动态面板打造的潜艇生存剧本。',
+        folder: '',
+        genre: '深海惊悚',
+        tags: '',
+        memory: '',
+        authorsNote: '',
+        opening: '艇体发出低沉的金属呻吟，深度计停在 3800 米。',
+        isCustom: true,
+        supportedEngines: [TextStoryEngine.thirdParty],
+        boardBlueprint: '氧气与舱压仪表条 / 船员信任清单',
+      );
+      final customPiPreset = TextSamplingPreset(
+        id: 'pre_pi_noir',
+        name: '冷峻黑色侦探',
+        description: '强约束硬派侦探文风与缓存锚点',
+        engine: TextStoryEngine.thirdParty,
+        params: TextGenerationParams.piBalanced.copyWith(
+          presetId: 'pre_pi_noir',
+          systemPromptPrefix: '保持冷峻克制的硬汉侦探视角。',
+          keepThinkingHistory: true,
+        ),
+      );
+      final customNaiPreset = TextSamplingPreset(
+        id: 'pre_nai_prose',
+        name: '古典文学腔',
+        description: '偏低温度的官方续写采样配置',
+        engine: TextStoryEngine.officialNai,
+        params: TextGenerationParams.defaultPreset.copyWith(
+          presetId: 'pre_nai_prose',
+          temperature: 0.72,
+        ),
+      );
+
+      ({TextScenarioTemplate tpl, TextStoryEngine? engine})? launched;
+      ({TextStoryEngine engine, TextGenerationParams params})? appliedPreset;
+
+      Widget wrap(NavTextPage page) => MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: page,
+              stories: [tpStory],
+              activeStory: tpStory,
+              lorebooks: const [],
+              availableModels: const [officialModel, dsModel],
+              activeModel: dsModel,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [
+                ...TextStudioStorageService.builtInScenarios,
+                piOnlyScenario,
+              ],
+              customPresets: [customPiPreset, customNaiPreset],
+            ),
+            actions: noopActions(
+              onCreateFromScenario: (tpl, {engine}) =>
+                  launched = (tpl: tpl, engine: engine),
+              onApplyPresetForEngine: (engine, params) =>
+                  appliedPreset = (engine: engine, params: params),
+              onSaveCustomPreset: ({
+                id,
+                required name,
+                required description,
+                required params,
+                engine = TextStoryEngine.officialNai,
+              }) {},
+              onSaveCustomScenario: ({
+                id,
+                required mode,
+                required title,
+                required description,
+                genre = '',
+                tags = '',
+                memory = '',
+                authorsNote = '',
+                opening = '',
+                adventureNotes = const TextAdventureNotes(),
+                supportedEngines = const [
+                  TextStoryEngine.officialNai,
+                  TextStoryEngine.thirdParty,
+                ],
+                boardBlueprint = '',
+              }) {},
+            ),
+          ),
+        ),
+      );
+
+      // 1. B7·11.2 & 11.7: Main composer card paints border via foregroundDecoration, and dock surface is pure opaque c.bg (zero gradient banding)
+      await tester.pumpWidget(wrap(NavTextPage.stories));
+      await tester.pumpAndSettle();
+      final dockSurface = tester.widget<Container>(
+        find.byKey(const Key('text-studio-composer-dock-surface')),
+      );
+      expect(dockSurface.decoration, isNull);
+      expect(dockSurface.color, isNotNull);
+      final composerCard = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('text-studio-composer-card')),
+      );
+      final fgDeco = composerCard.foregroundDecoration as BoxDecoration?;
+      final bgDeco = composerCard.decoration as BoxDecoration?;
+      expect(fgDeco?.border, isNotNull);
+      expect(bgDeco?.border, isNull);
+
+      // Global monochrome icon check: provider SVG badge carries a ColorFilter (not rainbow)
+      final badgeSvg = tester.widget<SvgPicture>(
+        find.descendant(
+          of: find.byKey(const Key('story-engine-badge-st_b7')),
+          matching: find.byType(SvgPicture),
+        ),
+      );
+      expect(badgeSvg.colorFilter, isNotNull);
+
+      // 2. B7·11.1: Scheme A top dual tabs on Presets & Scenarios page
+      await tester.pumpWidget(wrap(NavTextPage.presets));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('text-studio-presets-tab-scenarios')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-presets-tab-presets')),
+        findsOneWidget,
+      );
+
+      // Filter by NAI hides Pi-only scenario; All brings it back
+      await tester.tap(find.byKey(const Key('scenario-filter-officialNai')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('scenario-card-sc_pi_only')), findsNothing);
+      await tester.tap(find.byKey(const Key('scenario-filter-all')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('scenario-card-sc_pi_only')), findsOneWidget);
+
+      // Preview modal opens and displays opening + board blueprint
+      await tester.tap(find.byKey(const Key('scenario-preview-sc_pi_only')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scenario-preview-dialog-sc_pi_only')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('3800 米'), findsOneWidget);
+      expect(find.textContaining('氧气与舱压仪表条'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Direct Pi launch button on Pi-only scenario works (and no NAI button on Pi-only card)
+      expect(
+        find.byKey(const Key('scenario-launch-sc_pi_only-officialNai')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const Key('scenario-launch-sc_pi_only-thirdParty')),
+      );
+      await tester.pump();
+      expect(launched?.tpl.id, 'sc_pi_only');
+      expect(launched?.engine, TextStoryEngine.thirdParty);
+
+      // 3. Switch to Tab 2 (Engine Presets): NEVER hidden for thirdParty story!
+      await tester.tap(find.byKey(const Key('text-studio-presets-tab-presets')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('text-studio-presets-sampling-section')),
+        findsOneWidget,
+      );
+      // Defaults to thirdParty Pi presets when active story is thirdParty
+      expect(find.byKey(const Key('preset-card-pi_balanced')), findsOneWidget);
+      expect(find.byKey(const Key('preset-card-pi_deep_rp')), findsOneWidget);
+      expect(find.byKey(const Key('preset-card-pre_pi_noir')), findsOneWidget);
+
+      // Applying pi_deep_rp calls onApplyPresetForEngine with thirdParty
+      await tester.tap(find.byKey(const Key('preset-apply-pi_deep_rp')));
+      await tester.pump();
+      expect(appliedPreset?.engine, TextStoryEngine.thirdParty);
+      expect(appliedPreset?.params.presetId, 'pi_deep_rp');
+      expect(appliedPreset?.params.keepThinkingHistory, isTrue);
+
+      // Switching preset engine sub-tab to NovelAI shows NAI presets in read-only guard mode (never vanished!)
+      await tester.tap(find.text('NovelAI 官方'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('preset-card-default')), findsOneWidget);
+      expect(find.byKey(const Key('preset-card-pre_nai_prose')), findsOneWidget);
+      expect(find.byKey(const Key('preset-guard-default')), findsOneWidget);
+      expect(find.byKey(const Key('preset-apply-default')), findsNothing);
     },
   );
 }

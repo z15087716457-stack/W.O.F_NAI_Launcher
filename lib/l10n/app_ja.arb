@@ -11881,8 +11881,8 @@
   "textStudio_loreLibraryTitle": "物語設定庫",
   "textStudio_loreLibrarySubtitle": "物語や共有ワールドブックごとに設定資料とロアブックを整理（グループ単位の .lorebook 入出力対応）",
   "textStudio_loreHitCurrentStory": "現在の物語で発動",
-  "textStudio_presetsPageTitle": "プリセット＆冒険シナリオ",
-  "textStudio_presetsPageSubtitle": "Xialong v1 と GLM-4.6 向けに最適化した設定と、すぐ始められるシナリオ集",
+  "textStudio_presetsPageTitle": "シナリオとエンジンプリセット",
+  "textStudio_presetsPageSubtitle": "デュアルエンジン対応の開始シナリオと、エンジン別のスタイル・サンプリングプリセットを管理",
   "textStudio_presetDefaultBadge": "標準",
   "textStudio_presetAdventureBadge": "冒険向け",
   "textStudio_presetStrictGmTitle": "厳格 GM（TRPG）",
@@ -11898,7 +11898,7 @@
   "textStudio_presetNameHint": "例：重厚サスペンス / 日常スローライフ",
   "textStudio_presetDescLabel": "説明",
   "textStudio_presetDescHint": "向いている文体や用途のメモ（任意）",
-  "textStudio_presetCustomFallbackDesc": "カスタムサンプリングプリセット。クリックして現在の物語へ適用します。",
+  "textStudio_presetCustomFallbackDesc": "カスタムプリセット。一致するエンジンの物語へ適用できます。",
   "textStudio_customBadge": "カスタム",
   "textStudio_newScenarioBtn": "新規シナリオ",
   "textStudio_newScenarioTitle": "開始シナリオを作成",
@@ -12029,5 +12029,42 @@
   "textStudio_boardAgentWorking": "ボード職人が処理中…",
   "textStudio_toolInputLabel": "入力パラメータ",
   "textStudio_toolResultLabel": "実行結果",
-  "textStudio_sidebarResizeTooltip": "ドラッグで幅調整・ダブルクリックで初期化"
+  "textStudio_sidebarResizeTooltip": "ドラッグで幅調整・ダブルクリックで初期化",
+  "textStudio_presetsTabEnginePresets": "エンジンプリセット",
+  "textStudio_scenarioFilterAll": "すべて",
+  "textStudio_scenarioSearchHint": "シナリオ名やジャンルで検索…",
+  "textStudio_scenarioNoMatches": "一致するシナリオがありません",
+  "textStudio_scenarioLaunchPi": "Pi で開始",
+  "textStudio_scenarioLaunchNai": "NAI で開始",
+  "textStudio_scenarioPreviewTooltip": "冒頭をプレビュー",
+  "textStudio_scenarioEnginesLabel": "対応エンジン",
+  "textStudio_scenarioEngineBoth": "両エンジン対応",
+  "textStudio_scenarioBoardBlueprintLabel": "初期ダイナミックボード設計（任意）",
+  "textStudio_scenarioBoardBlueprintHint": "開始時に自動作成したいカード（例：ステータスバー、手がかり一覧）…",
+  "textStudio_scenarioBoardBlueprintTag": "ボード設計あり",
+  "textStudio_presetBuiltInBadge": "標準",
+  "textStudio_presetPiSectionDesc": "サードパーティモデルのシステム前置き・思考履歴・自動圧縮・思考強度を管理",
+  "textStudio_presetNaiSectionDesc": "NovelAI 公式モデルの Temperature・Top P・最大出力長を管理",
+  "textStudio_presetMatchActive": "現在の物語に適用可",
+  "textStudio_presetCrossEngineGuard": "別エンジンのため閲覧・編集のみ",
+  "textStudio_presetApplyBtn": "適用",
+  "textStudio_presetAppliedBtn": "適用中",
+  "textStudio_presetPiBalancedTitle": "標準イマーシブ GM",
+  "textStudio_presetPiBalancedDesc": "古い思考を返さず 80% で自動圧縮。長編の安定性とキャッシュ効率を両立します。",
+  "textStudio_presetPiDeepRpTitle": "高度推論 GM",
+  "textStudio_presetPiDeepRpDesc": "思考履歴を保持し高推論強度を使用。緻密な推理や複雑なTRPG向けです。",
+  "textStudio_presetSystemPrefixLabel": "静的システム前置き（キャッシュ基点）",
+  "textStudio_presetSystemPrefixHint": "セッション先頭に置く長期ルール（空欄で標準 GM ルール）",
+  "textStudio_presetHasPrefixTag": "前置きあり",
+  "textStudio_presetPiThinkingOn": "思考保持 ON",
+  "textStudio_presetPiThinkingOff": "思考保持 OFF",
+  "textStudio_presetPiCompactOn": "圧縮 {percent}%",
+  "@textStudio_presetPiCompactOn": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_presetPiCompactOff": "自動圧縮 OFF"
 }

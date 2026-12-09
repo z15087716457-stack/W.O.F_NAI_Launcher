@@ -21031,11 +21031,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_loreHitCurrentStory => '현재 이야기 발동';
 
   @override
-  String get textStudio_presetsPageTitle => '프리셋 및 모험 시나리오';
+  String get textStudio_presetsPageTitle => '시나리오 및 엔진 프리셋';
 
   @override
   String get textStudio_presetsPageSubtitle =>
-      'Xialong v1과 GLM-4.6에 맞춰 조율된 프리셋과 바로 시작할 수 있는 시나리오';
+      '듀얼 엔진 시작 시나리오를 관리하고 엔진별 스타일 및 샘플링 프리셋을 유지합니다';
 
   @override
   String get textStudio_presetDefaultBadge => '기본';
@@ -21086,7 +21086,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_presetCustomFallbackDesc =>
-      '사용자 지정 샘플링 프리셋입니다. 클릭하면 현재 이야기에 적용됩니다.';
+      '사용자 지정 프리셋입니다. 일치하는 엔진의 이야기에 적용됩니다.';
 
   @override
   String get textStudio_customBadge => '사용자 지정';
@@ -21447,4 +21447,102 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_sidebarResizeTooltip => '드래그하여 너비 조절, 더블클릭으로 기본값 복원';
+
+  @override
+  String get textStudio_presetsTabEnginePresets => '엔진 프리셋';
+
+  @override
+  String get textStudio_scenarioFilterAll => '전체';
+
+  @override
+  String get textStudio_scenarioSearchHint => '시나리오 제목이나 장르 검색…';
+
+  @override
+  String get textStudio_scenarioNoMatches => '일치하는 시나리오가 없습니다';
+
+  @override
+  String get textStudio_scenarioLaunchPi => 'Pi로 시작';
+
+  @override
+  String get textStudio_scenarioLaunchNai => 'NAI로 시작';
+
+  @override
+  String get textStudio_scenarioPreviewTooltip => '시나리오 미리보기';
+
+  @override
+  String get textStudio_scenarioEnginesLabel => '지원 드라이버 엔진';
+
+  @override
+  String get textStudio_scenarioEngineBoth => '양쪽 엔진 공용';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintLabel => '초기 동적 보드 청사진 (선택)';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintHint =>
+      '시작 시 Pi GM이 자동 생성할 보드 카드를 설명하세요 (예: 인물 시트, 상태 바, 단서 목록)…';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintTag => '보드 청사진 포함';
+
+  @override
+  String get textStudio_presetBuiltInBadge => '기본 제공';
+
+  @override
+  String get textStudio_presetPiSectionDesc =>
+      '서드파티 Pi 이야기의 시스템 접두사, 사고 기록 유지, 자동 압축 및 기본 추론 강도를 제어합니다';
+
+  @override
+  String get textStudio_presetNaiSectionDesc =>
+      'NovelAI 공식 모델의 Temperature, Top P 및 최대 출력 길이를 제어합니다';
+
+  @override
+  String get textStudio_presetMatchActive => '현재 스토리에 적용 가능';
+
+  @override
+  String get textStudio_presetCrossEngineGuard => '다른 엔진 — 조회 및 편집만 가능';
+
+  @override
+  String get textStudio_presetApplyBtn => '적용';
+
+  @override
+  String get textStudio_presetAppliedBtn => '적용 중';
+
+  @override
+  String get textStudio_presetPiBalancedTitle => '표준 몰입 GM';
+
+  @override
+  String get textStudio_presetPiBalancedDesc =>
+      '이전 사고 과정을 제외하고 80%에서 자동 압축하여 장편 안정성과 캐시 효율을 균형 있게 유지합니다.';
+
+  @override
+  String get textStudio_presetPiDeepRpTitle => '심화 추론 GM';
+
+  @override
+  String get textStudio_presetPiDeepRpDesc =>
+      '이전 사고 기록을 유지하고 높은 추론 강도를 사용하여 복잡한 추리와 전략 플레이에 적합합니다.';
+
+  @override
+  String get textStudio_presetSystemPrefixLabel => '정적 시스템 접두사 (캐시 기준)';
+
+  @override
+  String get textStudio_presetSystemPrefixHint =>
+      '세션 맨 앞에 배치되는 장기 규칙이나 문체 지침 (비워 두면 기본 GM 규칙 사용)';
+
+  @override
+  String get textStudio_presetHasPrefixTag => '접두사 포함';
+
+  @override
+  String get textStudio_presetPiThinkingOn => '사고 유지 켜짐';
+
+  @override
+  String get textStudio_presetPiThinkingOff => '사고 유지 꺼짐';
+
+  @override
+  String textStudio_presetPiCompactOn(int percent) {
+    return '압축 $percent%';
+  }
+
+  @override
+  String get textStudio_presetPiCompactOff => '자동 압축 꺼짐';
 }

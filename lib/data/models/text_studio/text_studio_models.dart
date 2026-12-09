@@ -968,6 +968,58 @@ class TextGenerationParams {
     maxTokens: 420,
   );
 
+  /// 第三方 Pi 引擎内置风格预设：标准缓存友好（关历史思维链、80% 自动无损压缩）。
+  static const piBalanced = TextGenerationParams(
+    presetId: 'pi_balanced',
+    keepThinkingHistory: false,
+    autoCompact: true,
+    autoCompactThreshold: 0.80,
+    reasoningEffort: 'auto',
+  );
+
+  /// 第三方 Pi 引擎内置风格预设：深度推演（保留历史思维链、80% 自动无损压缩、高强度思考）。
+  static const piDeepRp = TextGenerationParams(
+    presetId: 'pi_deep_rp',
+    keepThinkingHistory: true,
+    autoCompact: true,
+    autoCompactThreshold: 0.80,
+    reasoningEffort: 'high',
+  );
+
+  /// 按目标故事引擎安全合并预设参数，绝不把另一引擎的无关字段串写进来。
+  TextGenerationParams applyPresetForEngine(
+    TextStoryEngine engine,
+    TextGenerationParams preset,
+  ) {
+    if (engine == TextStoryEngine.officialNai) {
+      return copyWith(
+        presetId: preset.presetId,
+        temperature: preset.temperature,
+        topP: preset.topP,
+        maxTokens: preset.maxTokens,
+        stopSequences: preset.stopSequences,
+        systemPrompt: preset.systemPrompt,
+        reasoningEffort: preset.reasoningEffort,
+      );
+    }
+    return copyWith(
+      presetId: preset.presetId,
+      systemPromptPrefix: preset.systemPromptPrefix,
+      systemPrompt: preset.systemPrompt,
+      reasoningEffort: preset.reasoningEffort,
+      keepThinkingHistory: preset.keepThinkingHistory,
+      autoCompact: preset.autoCompact,
+      autoCompactThreshold: preset.autoCompactThreshold,
+      stopSequences: preset.stopSequences,
+      sendThirdPartySampling: preset.sendThirdPartySampling,
+      temperature: preset.temperature,
+      topP: preset.topP,
+      sendTemperature: preset.sendTemperature,
+      sendTopP: preset.sendTopP,
+      sendStopSequences: preset.sendStopSequences,
+    );
+  }
+
   TextGenerationParams copyWith({
     String? presetId,
     double? temperature,
@@ -1661,7 +1713,7 @@ class TextModelOption {
   }
 }
 
-/// 用户自定义采样预设。
+/// 用户自定义预设（按引擎分治：官方 NAI 采样预设 vs 第三方 Pi 风格预设）。
 @immutable
 class TextSamplingPreset {
   const TextSamplingPreset({
@@ -1669,29 +1721,36 @@ class TextSamplingPreset {
     required this.name,
     this.description = '',
     required this.params,
+    this.engine = TextStoryEngine.officialNai,
   });
 
   final String id;
   final String name;
   final String description;
   final TextGenerationParams params;
+  final TextStoryEngine engine;
+
+  bool get isThirdParty => engine == TextStoryEngine.thirdParty;
 
   TextSamplingPreset copyWith({
     String? id,
     String? name,
     String? description,
     TextGenerationParams? params,
+    TextStoryEngine? engine,
   }) => TextSamplingPreset(
     id: id ?? this.id,
     name: name ?? this.name,
     description: description ?? this.description,
     params: params ?? this.params,
+    engine: engine ?? this.engine,
   );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'description': description,
+    'engine': engine.name,
     'params': params.toJson(),
   };
 
@@ -1700,16 +1759,21 @@ class TextSamplingPreset {
     final paramsJson = json['params'] is Map<String, dynamic>
         ? json['params'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final rawEngine = json['engine'] as String?;
+    final engine = rawEngine == TextStoryEngine.thirdParty.name
+        ? TextStoryEngine.thirdParty
+        : TextStoryEngine.officialNai;
     return TextSamplingPreset(
       id: id,
       name: (json['name'] as String?) ?? '',
       description: (json['description'] as String?) ?? '',
+      engine: engine,
       params: TextGenerationParams.fromJson(paramsJson).copyWith(presetId: id),
     );
   }
 }
 
-/// 剧本开局模板。
+/// 剧本开局模板（支持标注适用驱动框架与可选的第三方动态面板蓝图意图）。
 @immutable
 class TextScenarioTemplate {
   const TextScenarioTemplate({
@@ -1725,6 +1789,11 @@ class TextScenarioTemplate {
     required this.opening,
     this.adventureNotes = const TextAdventureNotes(),
     this.initialSuggestions = const [],
+    this.supportedEngines = const [
+      TextStoryEngine.officialNai,
+      TextStoryEngine.thirdParty,
+    ],
+    this.boardBlueprint = '',
     this.isCustom = false,
   });
 
@@ -1740,7 +1809,14 @@ class TextScenarioTemplate {
   final String opening;
   final TextAdventureNotes adventureNotes;
   final List<TextAdventureSuggestion> initialSuggestions;
+  final List<TextStoryEngine> supportedEngines;
+  final String boardBlueprint;
   final bool isCustom;
+
+  bool get supportsOfficialNai =>
+      supportedEngines.contains(TextStoryEngine.officialNai);
+  bool get supportsThirdParty =>
+      supportedEngines.contains(TextStoryEngine.thirdParty);
 
   TextScenarioTemplate copyWith({
     String? id,
@@ -1755,6 +1831,8 @@ class TextScenarioTemplate {
     String? opening,
     TextAdventureNotes? adventureNotes,
     List<TextAdventureSuggestion>? initialSuggestions,
+    List<TextStoryEngine>? supportedEngines,
+    String? boardBlueprint,
     bool? isCustom,
   }) => TextScenarioTemplate(
     id: id ?? this.id,
@@ -1769,6 +1847,8 @@ class TextScenarioTemplate {
     opening: opening ?? this.opening,
     adventureNotes: adventureNotes ?? this.adventureNotes,
     initialSuggestions: initialSuggestions ?? this.initialSuggestions,
+    supportedEngines: supportedEngines ?? this.supportedEngines,
+    boardBlueprint: boardBlueprint ?? this.boardBlueprint,
     isCustom: isCustom ?? this.isCustom,
   );
 
@@ -1786,34 +1866,58 @@ class TextScenarioTemplate {
     'adventureNotes': adventureNotes.toJson(),
     if (initialSuggestions.isNotEmpty)
       'initialSuggestions': initialSuggestions.map((s) => s.toJson()).toList(),
+    'supportedEngines': supportedEngines.map((e) => e.name).toList(),
+    if (boardBlueprint.isNotEmpty) 'boardBlueprint': boardBlueprint,
     'isCustom': isCustom,
   };
 
-  factory TextScenarioTemplate.fromJson(Map<String, dynamic> json) =>
-      TextScenarioTemplate(
-        id: (json['id'] as String?) ?? '',
-        mode: TextStoryMode.fromName(json['mode'] as String?),
-        title: (json['title'] as String?) ?? '',
-        description: (json['description'] as String?) ?? '',
-        folder: (json['folder'] as String?) ?? '',
-        genre: (json['genre'] as String?) ?? '',
-        tags: (json['tags'] as String?) ?? '',
-        memory: (json['memory'] as String?) ?? '',
-        authorsNote: (json['authorsNote'] as String?) ?? '',
-        opening: (json['opening'] as String?) ?? '',
-        adventureNotes: json['adventureNotes'] is Map<String, dynamic>
-            ? TextAdventureNotes.fromJson(
-                json['adventureNotes'] as Map<String, dynamic>,
-              )
-            : const TextAdventureNotes(),
-        initialSuggestions: List.unmodifiable(
-          ((json['initialSuggestions'] as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextAdventureSuggestion.fromJson)
-              .where((s) => s.text.isNotEmpty),
-        ),
-        isCustom: json['isCustom'] != false,
-      );
+  factory TextScenarioTemplate.fromJson(Map<String, dynamic> json) {
+    final parsedEngines = <TextStoryEngine>[];
+    final rawEngines = json['supportedEngines'];
+    if (rawEngines is List) {
+      for (final item in rawEngines) {
+        if (item == TextStoryEngine.officialNai.name &&
+            !parsedEngines.contains(TextStoryEngine.officialNai)) {
+          parsedEngines.add(TextStoryEngine.officialNai);
+        } else if (item == TextStoryEngine.thirdParty.name &&
+            !parsedEngines.contains(TextStoryEngine.thirdParty)) {
+          parsedEngines.add(TextStoryEngine.thirdParty);
+        }
+      }
+    }
+    if (parsedEngines.isEmpty) {
+      parsedEngines.addAll(const [
+        TextStoryEngine.officialNai,
+        TextStoryEngine.thirdParty,
+      ]);
+    }
+    return TextScenarioTemplate(
+      id: (json['id'] as String?) ?? '',
+      mode: TextStoryMode.fromName(json['mode'] as String?),
+      title: (json['title'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      folder: (json['folder'] as String?) ?? '',
+      genre: (json['genre'] as String?) ?? '',
+      tags: (json['tags'] as String?) ?? '',
+      memory: (json['memory'] as String?) ?? '',
+      authorsNote: (json['authorsNote'] as String?) ?? '',
+      opening: (json['opening'] as String?) ?? '',
+      adventureNotes: json['adventureNotes'] is Map<String, dynamic>
+          ? TextAdventureNotes.fromJson(
+              json['adventureNotes'] as Map<String, dynamic>,
+            )
+          : const TextAdventureNotes(),
+      initialSuggestions: List.unmodifiable(
+        ((json['initialSuggestions'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextAdventureSuggestion.fromJson)
+            .where((s) => s.text.isNotEmpty),
+      ),
+      supportedEngines: List.unmodifiable(parsedEngines),
+      boardBlueprint: (json['boardBlueprint'] as String?) ?? '',
+      isCustom: json['isCustom'] != false,
+    );
+  }
 }
 
 /// 中英文混合文本的轻量 Token 估算器（不引入重型离线 Tokenizer 依赖）。

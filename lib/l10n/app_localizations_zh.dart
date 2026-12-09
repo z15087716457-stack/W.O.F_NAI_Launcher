@@ -20726,11 +20726,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_loreHitCurrentStory => '当前故事命中';
 
   @override
-  String get textStudio_presetsPageTitle => '预设与冒险开局模板';
+  String get textStudio_presetsPageTitle => '剧本与引擎预设';
 
   @override
-  String get textStudio_presetsPageSubtitle =>
-      '针对 Xialong v1 与 GLM-4.6 精简调优，同时内置可直接开玩的剧本开局';
+  String get textStudio_presetsPageSubtitle => '管理双引擎开局剧本，并按驱动框架分别维护风格与采样预设';
 
   @override
   String get textStudio_presetDefaultBadge => '默认';
@@ -20778,7 +20777,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_presetDescHint => '记录这套参数适合的文风或场景（可选）';
 
   @override
-  String get textStudio_presetCustomFallbackDesc => '自定义采样预设，点击立即应用到当前故事。';
+  String get textStudio_presetCustomFallbackDesc => '自定义预设，可应用到匹配引擎的故事。';
 
   @override
   String get textStudio_customBadge => '自定义';
@@ -21127,6 +21126,104 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_sidebarResizeTooltip => '拖拽调整栏宽，双击还原默认';
+
+  @override
+  String get textStudio_presetsTabEnginePresets => '引擎预设';
+
+  @override
+  String get textStudio_scenarioFilterAll => '全部';
+
+  @override
+  String get textStudio_scenarioSearchHint => '搜索剧本标题或题材…';
+
+  @override
+  String get textStudio_scenarioNoMatches => '没有匹配的开局剧本';
+
+  @override
+  String get textStudio_scenarioLaunchPi => '以 Pi 开局';
+
+  @override
+  String get textStudio_scenarioLaunchNai => '以 NAI 开局';
+
+  @override
+  String get textStudio_scenarioPreviewTooltip => '预览开局内容';
+
+  @override
+  String get textStudio_scenarioEnginesLabel => '适用驱动框架';
+
+  @override
+  String get textStudio_scenarioEngineBoth => '双引擎通用';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintLabel => '初始动态面板蓝图（可选）';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintHint =>
+      '说明开局希望自动创建的面板卡片，例如：人物档案、当前状态条、线索清单…';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintTag => '含动态面板蓝图';
+
+  @override
+  String get textStudio_presetBuiltInBadge => '内置';
+
+  @override
+  String get textStudio_presetPiSectionDesc =>
+      '控制第三方模型的系统前置指令、思维链留存、自动压缩与默认思考档位';
+
+  @override
+  String get textStudio_presetNaiSectionDesc =>
+      '控制 NovelAI 官方故事模型的采样温度、核采样与输出长度';
+
+  @override
+  String get textStudio_presetMatchActive => '当前故事可用';
+
+  @override
+  String get textStudio_presetCrossEngineGuard => '仅同引擎故事可用（当前仍可浏览与编辑）';
+
+  @override
+  String get textStudio_presetApplyBtn => '应用';
+
+  @override
+  String get textStudio_presetAppliedBtn => '当前生效';
+
+  @override
+  String get textStudio_presetPiBalancedTitle => '标准沉浸 GM';
+
+  @override
+  String get textStudio_presetPiBalancedDesc =>
+      '不回传旧思维链，80% 水位自动无损压缩，兼顾长线文风稳定与缓存命中率。';
+
+  @override
+  String get textStudio_presetPiDeepRpTitle => '高阶推演';
+
+  @override
+  String get textStudio_presetPiDeepRpDesc =>
+      '保留历史思维链并默认启用高思考档位，适合密室推理、复杂暗线与重策略跑团。';
+
+  @override
+  String get textStudio_presetSystemPrefixLabel => '静态系统前置指令（缓存锚点）';
+
+  @override
+  String get textStudio_presetSystemPrefixHint =>
+      '置于会话最前端的长期规则或文风约束，留空则沿用默认 GM 规则';
+
+  @override
+  String get textStudio_presetHasPrefixTag => '含前置指令';
+
+  @override
+  String get textStudio_presetPiThinkingOn => '思维链 开';
+
+  @override
+  String get textStudio_presetPiThinkingOff => '思维链 关';
+
+  @override
+  String textStudio_presetPiCompactOn(int percent) {
+    return '压缩 $percent%';
+  }
+
+  @override
+  String get textStudio_presetPiCompactOff => '自动压缩 关';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -41851,11 +41948,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_loreHitCurrentStory => '當前故事命中';
 
   @override
-  String get textStudio_presetsPageTitle => '預設與冒險開局範本';
+  String get textStudio_presetsPageTitle => '劇本與引擎預設';
 
   @override
-  String get textStudio_presetsPageSubtitle =>
-      '針對 Xialong v1 與 GLM-4.6 精簡調優，同時內建可直接開玩的劇本開局';
+  String get textStudio_presetsPageSubtitle => '管理雙引擎開局劇本，並按驅動框架分別維護風格與取樣預設';
 
   @override
   String get textStudio_presetDefaultBadge => '預設';
@@ -41903,7 +41999,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_presetDescHint => '記錄這套參數適合的文風或場景（可選）';
 
   @override
-  String get textStudio_presetCustomFallbackDesc => '自訂取樣預設，點選立即應用到當前故事。';
+  String get textStudio_presetCustomFallbackDesc => '自訂預設，可應用到匹配引擎的故事。';
 
   @override
   String get textStudio_customBadge => '自訂';
@@ -42252,4 +42348,102 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_sidebarResizeTooltip => '拖曳調整欄寬，雙擊還原預設';
+
+  @override
+  String get textStudio_presetsTabEnginePresets => '引擎預設';
+
+  @override
+  String get textStudio_scenarioFilterAll => '全部';
+
+  @override
+  String get textStudio_scenarioSearchHint => '搜尋劇本標題或題材…';
+
+  @override
+  String get textStudio_scenarioNoMatches => '沒有匹配的開局劇本';
+
+  @override
+  String get textStudio_scenarioLaunchPi => '以 Pi 開局';
+
+  @override
+  String get textStudio_scenarioLaunchNai => '以 NAI 開局';
+
+  @override
+  String get textStudio_scenarioPreviewTooltip => '預覽開局內容';
+
+  @override
+  String get textStudio_scenarioEnginesLabel => '適用驅動框架';
+
+  @override
+  String get textStudio_scenarioEngineBoth => '雙引擎通用';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintLabel => '初始動態面板藍圖（可選）';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintHint =>
+      '說明開局希望自動建立的面板卡片，例如：人物檔案、當前狀態條、線索清單…';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintTag => '含動態面板藍圖';
+
+  @override
+  String get textStudio_presetBuiltInBadge => '內建';
+
+  @override
+  String get textStudio_presetPiSectionDesc =>
+      '控制第三方模型的系統前置指令、思維鏈留存、自動壓縮與預設思考檔位';
+
+  @override
+  String get textStudio_presetNaiSectionDesc =>
+      '控制 NovelAI 官方故事模型的取樣溫度、核取樣與輸出長度';
+
+  @override
+  String get textStudio_presetMatchActive => '當前故事可用';
+
+  @override
+  String get textStudio_presetCrossEngineGuard => '僅同引擎故事可用（當前仍可瀏覽與編輯）';
+
+  @override
+  String get textStudio_presetApplyBtn => '應用';
+
+  @override
+  String get textStudio_presetAppliedBtn => '當前生效';
+
+  @override
+  String get textStudio_presetPiBalancedTitle => '標準沉浸 GM';
+
+  @override
+  String get textStudio_presetPiBalancedDesc =>
+      '不回傳舊思維鏈，80% 水位自動無失真壓縮，兼顧長線文風穩定與快取命中率。';
+
+  @override
+  String get textStudio_presetPiDeepRpTitle => '高階推演';
+
+  @override
+  String get textStudio_presetPiDeepRpDesc =>
+      '保留歷史思維鏈並預設啟用高思考檔位，適合密室推理、複雜暗線與重策略跑團。';
+
+  @override
+  String get textStudio_presetSystemPrefixLabel => '靜態系統前置指令（快取錨點）';
+
+  @override
+  String get textStudio_presetSystemPrefixHint =>
+      '置於會話最前端的長期規則或文風約束，留空則沿用預設 GM 規則';
+
+  @override
+  String get textStudio_presetHasPrefixTag => '含前置指令';
+
+  @override
+  String get textStudio_presetPiThinkingOn => '思維鏈 開';
+
+  @override
+  String get textStudio_presetPiThinkingOff => '思維鏈 關';
+
+  @override
+  String textStudio_presetPiCompactOn(int percent) {
+    return '壓縮 $percent%';
+  }
+
+  @override
+  String get textStudio_presetPiCompactOff => '自動壓縮 關';
 }

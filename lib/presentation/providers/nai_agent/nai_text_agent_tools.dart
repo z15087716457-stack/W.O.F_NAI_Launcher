@@ -369,6 +369,7 @@ class NaiTextAgentTools {
     'id': s.id,
     'is_custom': s.isCustom,
     'mode': s.mode.name,
+    'supported_engines': s.supportedEngines.map((e) => e.name).toList(),
     'title': s.title,
     'description': s.description,
     'folder': s.folder,
@@ -377,6 +378,7 @@ class NaiTextAgentTools {
     'memory': s.memory,
     'authors_note': s.authorsNote,
     'opening': s.opening,
+    if (s.boardBlueprint.isNotEmpty) 'board_blueprint': s.boardBlueprint,
     'adventure_notes': s.adventureNotes.toJson(),
     'initial_suggestions': s.initialSuggestions.map((e) => e.toJson()).toList(),
   };
@@ -1146,6 +1148,20 @@ class NaiTextAgentTools {
             ? _parseSuggestionsParam(params['initial_suggestions'])
             : (existing?.initialSuggestions ??
                   const <TextAdventureSuggestion>[]);
+        final supportedEngines = params.containsKey('supported_engines')
+            ? ((params['supported_engines'] as List?) ?? const [])
+                .map((e) => _parseEngineParam(e))
+                .whereType<TextStoryEngine>()
+                .toSet()
+                .toList()
+            : (existing?.supportedEngines ??
+                  const [
+                    TextStoryEngine.officialNai,
+                    TextStoryEngine.thirdParty,
+                  ]);
+        final normalizedEngines = supportedEngines.isEmpty
+            ? const [TextStoryEngine.officialNai, TextStoryEngine.thirdParty]
+            : supportedEngines;
 
         final saved = ctrl.saveCustomScenario(
           id: existing?.id,
@@ -1174,6 +1190,10 @@ class NaiTextAgentTools {
               : (existing?.opening ?? ''),
           adventureNotes: advNotes,
           initialSuggestions: initialSuggestions,
+          supportedEngines: normalizedEngines,
+          boardBlueprint: params.containsKey('board_blueprint')
+              ? (params['board_blueprint'] as String? ?? '').trim()
+              : (existing?.boardBlueprint ?? ''),
         );
         return naiAgentTextResult({
           'ok': true,
@@ -1606,15 +1626,28 @@ class NaiTextAgentTools {
           'built_in': [
             {
               'id': 'default',
+              'engine': TextStoryEngine.officialNai.name,
               'params': TextGenerationParams.defaultPreset.toJson(),
             },
             {
               'id': 'strict_gm',
+              'engine': TextStoryEngine.officialNai.name,
               'params': TextGenerationParams.strictGm.toJson(),
             },
             {
               'id': 'creative',
+              'engine': TextStoryEngine.officialNai.name,
               'params': TextGenerationParams.creative.toJson(),
+            },
+            {
+              'id': 'pi_balanced',
+              'engine': TextStoryEngine.thirdParty.name,
+              'params': TextGenerationParams.piBalanced.toJson(),
+            },
+            {
+              'id': 'pi_deep_rp',
+              'engine': TextStoryEngine.thirdParty.name,
+              'params': TextGenerationParams.piDeepRp.toJson(),
             },
           ],
           'custom': state.customPresets.map((p) => p.toJson()).toList(),
@@ -1644,10 +1677,20 @@ class NaiTextAgentTools {
             'name is required for preset create/update.',
           );
         }
+        final targetEngine =
+            _parseEngineParam(params['engine']) ??
+            existing?.engine ??
+            state.activeStory?.engine ??
+            TextStoryEngine.officialNai;
         final base =
             existing?.params ??
-            state.activeStory?.params ??
-            TextGenerationParams.defaultPreset;
+            (state.activeStory?.engine == targetEngine
+                ? state.activeStory!.params
+                : (targetEngine == TextStoryEngine.thirdParty
+                      ? TextGenerationParams.piBalanced
+                      : TextGenerationParams.defaultPreset));
+        final rawThreshold = (params['auto_compaction_threshold'] as num?)
+            ?.toDouble();
         final nextParams = base.copyWith(
           temperature: (params['temperature'] as num?)?.toDouble(),
           topP: (params['top_p'] as num?)?.toDouble(),
@@ -1662,6 +1705,9 @@ class NaiTextAgentTools {
           systemPrompt: params['system_prompt'] as String?,
           systemPromptPrefix: params['system_prompt_prefix'] as String?,
           reasoningEffort: params['reasoning_effort'] as String?,
+          keepThinkingHistory: params['keep_thinking_history'] as bool?,
+          autoCompact: params['auto_compaction_enabled'] as bool?,
+          autoCompactThreshold: rawThreshold?.clamp(0.5, 0.95),
           sendThirdPartySampling: params['send_third_party_sampling'] as bool?,
         );
         final saved = ctrl.saveCustomPreset(
@@ -1671,6 +1717,7 @@ class NaiTextAgentTools {
               ? (params['description'] as String? ?? '').trim()
               : (existing?.description ?? ''),
           params: nextParams,
+          engine: targetEngine,
         );
         return naiAgentTextResult({'ok': true, 'preset': saved.toJson()});
 
@@ -1685,35 +1732,51 @@ class NaiTextAgentTools {
       case 'apply':
         final id = (params['id'] as String? ?? '').trim();
         final story = _requireStory(null);
-        if (story.isThirdPartyEngine) {
-          throw const NaiAgentToolError(
-            'unsupported_engine',
-            'NAI sampling presets do not apply to thirdParty Pi stories. '
-                'Use story_setup_update to patch thirdParty story parameters instead.',
-          );
-        }
         TextGenerationParams? target;
+        TextStoryEngine? presetEngine;
         if (id == 'default' || id == 'balanced') {
           target = TextGenerationParams.defaultPreset;
+          presetEngine = TextStoryEngine.officialNai;
         } else if (id == 'strict_gm') {
           target = TextGenerationParams.strictGm;
+          presetEngine = TextStoryEngine.officialNai;
         } else if (id == 'creative') {
           target = TextGenerationParams.creative;
+          presetEngine = TextStoryEngine.officialNai;
+        } else if (id == 'pi_balanced') {
+          target = TextGenerationParams.piBalanced;
+          presetEngine = TextStoryEngine.thirdParty;
+        } else if (id == 'pi_deep_rp') {
+          target = TextGenerationParams.piDeepRp;
+          presetEngine = TextStoryEngine.thirdParty;
         } else {
-          target = state.customPresets
+          final custom = state.customPresets
               .where((p) => p.id == id)
-              .firstOrNull
-              ?.params;
+              .firstOrNull;
+          if (custom != null) {
+            target = custom.params;
+            presetEngine = custom.engine;
+          }
         }
-        if (target == null) {
+        if (target == null || presetEngine == null) {
           throw NaiAgentToolError('not_found', 'Preset not found: $id');
         }
-        ctrl.updateParams(target);
+        if (presetEngine != story.engine) {
+          throw NaiAgentToolError(
+            'unsupported_engine',
+            'Preset "$id" belongs to ${presetEngine.name}, but active story '
+                '"${story.title}" runs on ${story.engine.name}. '
+                'Choose a matching ${story.engine.name} preset or use story_setup_update.',
+          );
+        }
+        ctrl.applyPresetForActiveStory(presetEngine, target);
+        final updated = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
-          'story_id': story.id,
+          'story_id': updated.id,
+          'engine': updated.engine.name,
           'applied_preset_id': id,
-          'params': target.toJson(),
+          'params': updated.params.toJson(),
         });
 
       default:

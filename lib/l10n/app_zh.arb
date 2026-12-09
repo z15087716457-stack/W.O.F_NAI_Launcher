@@ -11881,8 +11881,8 @@
   "textStudio_loreLibraryTitle": "故事设定库",
   "textStudio_loreLibrarySubtitle": "按故事与共享世界观分组管理设定档案与世界书词条；支持按组导入/导出 .lorebook",
   "textStudio_loreHitCurrentStory": "当前故事命中",
-  "textStudio_presetsPageTitle": "预设与冒险开局模板",
-  "textStudio_presetsPageSubtitle": "针对 Xialong v1 与 GLM-4.6 精简调优，同时内置可直接开玩的剧本开局",
+  "textStudio_presetsPageTitle": "剧本与引擎预设",
+  "textStudio_presetsPageSubtitle": "管理双引擎开局剧本，并按驱动框架分别维护风格与采样预设",
   "textStudio_presetDefaultBadge": "默认",
   "textStudio_presetAdventureBadge": "冒险推荐",
   "textStudio_presetStrictGmTitle": "严谨 GM（跑团）",
@@ -11898,7 +11898,7 @@
   "textStudio_presetNameHint": "例如：冷峻悬疑 / 慢热日常",
   "textStudio_presetDescLabel": "简介说明",
   "textStudio_presetDescHint": "记录这套参数适合的文风或场景（可选）",
-  "textStudio_presetCustomFallbackDesc": "自定义采样预设，点击立即应用到当前故事。",
+  "textStudio_presetCustomFallbackDesc": "自定义预设，可应用到匹配引擎的故事。",
   "textStudio_customBadge": "自定义",
   "textStudio_newScenarioBtn": "新建剧本",
   "textStudio_newScenarioTitle": "新建开局剧本",
@@ -12029,5 +12029,42 @@
   "textStudio_boardAgentWorking": "组件工匠正在处理中…",
   "textStudio_toolInputLabel": "调用参数",
   "textStudio_toolResultLabel": "执行结果",
-  "textStudio_sidebarResizeTooltip": "拖拽调整栏宽，双击还原默认"
+  "textStudio_sidebarResizeTooltip": "拖拽调整栏宽，双击还原默认",
+  "textStudio_presetsTabEnginePresets": "引擎预设",
+  "textStudio_scenarioFilterAll": "全部",
+  "textStudio_scenarioSearchHint": "搜索剧本标题或题材…",
+  "textStudio_scenarioNoMatches": "没有匹配的开局剧本",
+  "textStudio_scenarioLaunchPi": "以 Pi 开局",
+  "textStudio_scenarioLaunchNai": "以 NAI 开局",
+  "textStudio_scenarioPreviewTooltip": "预览开局内容",
+  "textStudio_scenarioEnginesLabel": "适用驱动框架",
+  "textStudio_scenarioEngineBoth": "双引擎通用",
+  "textStudio_scenarioBoardBlueprintLabel": "初始动态面板蓝图（可选）",
+  "textStudio_scenarioBoardBlueprintHint": "说明开局希望自动创建的面板卡片，例如：人物档案、当前状态条、线索清单…",
+  "textStudio_scenarioBoardBlueprintTag": "含动态面板蓝图",
+  "textStudio_presetBuiltInBadge": "内置",
+  "textStudio_presetPiSectionDesc": "控制第三方模型的系统前置指令、思维链留存、自动压缩与默认思考档位",
+  "textStudio_presetNaiSectionDesc": "控制 NovelAI 官方故事模型的采样温度、核采样与输出长度",
+  "textStudio_presetMatchActive": "当前故事可用",
+  "textStudio_presetCrossEngineGuard": "仅同引擎故事可用（当前仍可浏览与编辑）",
+  "textStudio_presetApplyBtn": "应用",
+  "textStudio_presetAppliedBtn": "当前生效",
+  "textStudio_presetPiBalancedTitle": "标准沉浸 GM",
+  "textStudio_presetPiBalancedDesc": "不回传旧思维链，80% 水位自动无损压缩，兼顾长线文风稳定与缓存命中率。",
+  "textStudio_presetPiDeepRpTitle": "高阶推演",
+  "textStudio_presetPiDeepRpDesc": "保留历史思维链并默认启用高思考档位，适合密室推理、复杂暗线与重策略跑团。",
+  "textStudio_presetSystemPrefixLabel": "静态系统前置指令（缓存锚点）",
+  "textStudio_presetSystemPrefixHint": "置于会话最前端的长期规则或文风约束，留空则沿用默认 GM 规则",
+  "textStudio_presetHasPrefixTag": "含前置指令",
+  "textStudio_presetPiThinkingOn": "思维链 开",
+  "textStudio_presetPiThinkingOff": "思维链 关",
+  "textStudio_presetPiCompactOn": "压缩 {percent}%",
+  "@textStudio_presetPiCompactOn": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_presetPiCompactOff": "自动压缩 关"
 }

@@ -149,4 +149,30 @@ void main() {
       expect(h.c.calls, isEmpty);
     },
   );
+
+  testWidgets(
+    'onRetryError resumes from breakpoint without calling resendFrom or touching draft',
+    (tester) async {
+      final r = h.c.selected!;
+      final draft = r.composer;
+      await h.pump(tester);
+      final a = h.panel(tester).actions;
+      expect(a.onRetryError, isNotNull);
+      expect(await a.onRetryError!(), true);
+      expect(h.c.calls, ['retryFromBreakpoint']);
+      expect(h.c.resends, isEmpty);
+      expect(r.composer, same(draft));
+
+      // Busy states block retryFromBreakpoint cleanly
+      for (final state in ['running', 'starting', 'pending']) {
+        r.running = state == 'running';
+        r.starting = state == 'starting';
+        r.pendingSends = state == 'pending' ? 1 : 0;
+        expect(await a.onRetryError!(), false);
+      }
+      r.running = r.starting = false;
+      r.pendingSends = 0;
+      expect(h.c.calls, ['retryFromBreakpoint']);
+    },
+  );
 }

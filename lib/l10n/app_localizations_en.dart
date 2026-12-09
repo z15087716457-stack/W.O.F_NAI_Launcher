@@ -21707,11 +21707,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_loreHitCurrentStory => 'Active in story';
 
   @override
-  String get textStudio_presetsPageTitle => 'Presets & Adventure Scenarios';
+  String get textStudio_presetsPageTitle => 'Scenarios & Engine Presets';
 
   @override
   String get textStudio_presetsPageSubtitle =>
-      'Tuned for Xialong v1 and GLM-4.6, paired with ready-to-play adventure starters';
+      'Manage dual-engine starter scenarios and maintain engine-specific style & sampling presets';
 
   @override
   String get textStudio_presetDefaultBadge => 'Default';
@@ -21766,7 +21766,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_presetCustomFallbackDesc =>
-      'Custom sampling preset. Click to apply to the current story.';
+      'Custom preset — apply to matching engine stories.';
 
   @override
   String get textStudio_customBadge => 'Custom';
@@ -22140,4 +22140,105 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_sidebarResizeTooltip =>
       'Drag to resize, double-click to reset';
+
+  @override
+  String get textStudio_presetsTabEnginePresets => 'Engine Presets';
+
+  @override
+  String get textStudio_scenarioFilterAll => 'All';
+
+  @override
+  String get textStudio_scenarioSearchHint => 'Search scenarios or genre…';
+
+  @override
+  String get textStudio_scenarioNoMatches => 'No matching scenarios';
+
+  @override
+  String get textStudio_scenarioLaunchPi => 'Start with Pi';
+
+  @override
+  String get textStudio_scenarioLaunchNai => 'Start with NAI';
+
+  @override
+  String get textStudio_scenarioPreviewTooltip => 'Preview scenario';
+
+  @override
+  String get textStudio_scenarioEnginesLabel => 'Supported Engines';
+
+  @override
+  String get textStudio_scenarioEngineBoth => 'Both Engines';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintLabel =>
+      'Initial Story Board Blueprint (Optional)';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintHint =>
+      'Describe cards the Pi GM should set up on start, e.g. character sheet, vital meters, clue list…';
+
+  @override
+  String get textStudio_scenarioBoardBlueprintTag => 'Board blueprint';
+
+  @override
+  String get textStudio_presetBuiltInBadge => 'Built-in';
+
+  @override
+  String get textStudio_presetPiSectionDesc =>
+      'Controls system prefix, thinking history, auto-compaction, and default reasoning effort for third-party Pi stories';
+
+  @override
+  String get textStudio_presetNaiSectionDesc =>
+      'Controls temperature, top-p, and max output tokens for official NovelAI models';
+
+  @override
+  String get textStudio_presetMatchActive => 'Active engine';
+
+  @override
+  String get textStudio_presetCrossEngineGuard =>
+      'Different engine — browse & edit only';
+
+  @override
+  String get textStudio_presetApplyBtn => 'Apply';
+
+  @override
+  String get textStudio_presetAppliedBtn => 'Active';
+
+  @override
+  String get textStudio_presetPiBalancedTitle => 'Balanced GM';
+
+  @override
+  String get textStudio_presetPiBalancedDesc =>
+      'Drops old thinking blocks and auto-compacts at 80% for steady long-run prose and cache hits.';
+
+  @override
+  String get textStudio_presetPiDeepRpTitle => 'Deep Reasoning GM';
+
+  @override
+  String get textStudio_presetPiDeepRpDesc =>
+      'Keeps thinking history with High reasoning effort for intricate mysteries and tactical RPGs.';
+
+  @override
+  String get textStudio_presetSystemPrefixLabel =>
+      'Static System Prefix (Cache Anchor)';
+
+  @override
+  String get textStudio_presetSystemPrefixHint =>
+      'Long-lived style rules placed at the start of the session; leave blank for default GM rules';
+
+  @override
+  String get textStudio_presetHasPrefixTag => 'Custom prefix';
+
+  @override
+  String get textStudio_presetPiThinkingOn => 'Thinking On';
+
+  @override
+  String get textStudio_presetPiThinkingOff => 'Thinking Off';
+
+  @override
+  String textStudio_presetPiCompactOn(int percent) {
+    return 'Compact $percent%';
+  }
+
+  @override
+  String get textStudio_presetPiCompactOff => 'Auto-compact Off';
 }

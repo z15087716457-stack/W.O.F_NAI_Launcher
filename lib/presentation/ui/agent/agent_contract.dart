@@ -1518,6 +1518,7 @@ class AgentActions {
     required this.onRestoreQueued,
     required this.onResendFrom,
     required this.onRegenerate,
+    this.onRetryError,
     required this.onAnswer,
     required this.onCancelAsk,
     required this.onApprove,
@@ -1630,8 +1631,12 @@ class AgentActions {
   )
   onResendFrom;
 
-  /// 重新回答最后一轮。
+  /// 重新回答最后一轮（从最后一条用户消息重新开始）。
   final Future<bool> Function() onRegenerate;
+
+  /// 出错后的断点重试：从最后一次成功完成的工具结果或用户消息处继续，保留已有中间步骤。
+  /// 未提供时回退到 [onRegenerate]。
+  final Future<bool> Function()? onRetryError;
 
   /// 回答提问：问题 id → 答案。
   final void Function(String askId, Map<String, String> answers) onAnswer;

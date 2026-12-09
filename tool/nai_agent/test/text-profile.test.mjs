@@ -37,8 +37,10 @@ test('B5 text-tools schemas expose dual-engine params, shared lore groups, board
   const byName = Object.fromEntries(textDomainTools.map(t => [t.name, t.parameters]));
   const enumValues = prop => prop?.enum ?? prop?.anyOf?.map(x => x.const) ?? [];
 
-  // scenario_manage & story_blocks_manage expose engine/model_id/provider_id
+  // scenario_manage & story_blocks_manage expose engine/model_id/provider_id + B7 supported_engines/board_blueprint
   assert.ok(byName.scenario_manage.properties.engine);
+  assert.ok(byName.scenario_manage.properties.supported_engines);
+  assert.ok(byName.scenario_manage.properties.board_blueprint);
   assert.ok(byName.scenario_manage.properties.model_id);
   assert.ok(byName.scenario_manage.properties.provider_id);
   assert.ok(byName.story_blocks_manage.properties.engine);
@@ -63,11 +65,15 @@ test('B5 text-tools schemas expose dual-engine params, shared lore groups, board
     assert.ok(groupActions.includes(act), `missing lorebook_group_manage action ${act}`);
   }
 
-  // preset_manage removes obsolete NAI fields, raises max_tokens to 6144, completes reasoning_effort
+  // preset_manage removes obsolete NAI fields, raises max_tokens to 6144, completes reasoning_effort + B7 dual-engine fields
   assert.equal(byName.preset_manage.properties.repetition_penalty, undefined);
   assert.equal(byName.preset_manage.properties.builtin_prompt_mode, undefined);
   assert.equal(byName.preset_manage.properties.post_history_instruction, undefined);
   assert.equal(byName.preset_manage.properties.max_tokens.maximum, 6144);
+  assert.ok(byName.preset_manage.properties.engine);
+  assert.ok(byName.preset_manage.properties.keep_thinking_history);
+  assert.ok(byName.preset_manage.properties.auto_compaction_enabled);
+  assert.ok(byName.preset_manage.properties.auto_compaction_threshold);
   const efforts = enumValues(byName.preset_manage.properties.reasoning_effort);
   for (const level of ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
     assert.ok(efforts.includes(level), `missing reasoning_effort ${level}`);

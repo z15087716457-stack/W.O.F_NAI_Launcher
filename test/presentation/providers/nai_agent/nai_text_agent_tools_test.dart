@@ -526,5 +526,96 @@ void main() {
       expect(activeParams.sendThirdPartySampling, isFalse);
       expect(activeParams.systemPrompt, '始终使用细腻的中文小说笔触。');
     });
+
+    test('B7 dual-engine presets & scenario board_blueprint support both officialNai and thirdParty cleanly', () async {
+      // 1. preset_manage(list) exposes both officialNai & thirdParty built-in presets
+      final listed = await tools.execute(
+        'preset_manage',
+        {'action': 'list'},
+        token,
+      );
+      final builtIns = ((listed['details'] as Map)['built_in'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(
+        builtIns.any((p) => p['id'] == 'pi_balanced' && p['engine'] == 'thirdParty'),
+        isTrue,
+      );
+      expect(
+        builtIns.any((p) => p['id'] == 'pi_deep_rp' && p['engine'] == 'thirdParty'),
+        isTrue,
+      );
+
+      // 2. Applying a thirdParty preset to an officialNai story throws unsupported_engine
+      await expectLater(
+        () => tools.execute('preset_manage', {'action': 'apply', 'id': 'pi_deep_rp'}, token),
+        throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'unsupported_engine'),
+        ),
+      );
+
+      // 3. Create a Pi-only scenario with board_blueprint and start_story (defaults to thirdParty)
+      final scRes = await tools.execute(
+        'scenario_manage',
+        {
+          'action': 'create',
+          'mode': 'adventure',
+          'title': '潜艇深海惊魂',
+          'description': '第三方动态面板专用剧本',
+          'supported_engines': ['thirdParty'],
+          'board_blueprint': '舱压仪表条 / 氧气余量 / 船员线索',
+          'opening': '声呐屏幕亮起未知回波。',
+        },
+        token,
+      );
+      final scMap = (scRes['details'] as Map)['scenario'] as Map<String, dynamic>;
+      expect(scMap['supported_engines'], ['thirdParty']);
+      expect(scMap['board_blueprint'], contains('舱压仪表条'));
+
+      await tools.execute(
+        'scenario_manage',
+        {'action': 'start_story', 'id': scMap['id']},
+        token,
+      );
+      expect(controller.state.activeStory!.engine, TextStoryEngine.thirdParty);
+      expect(controller.state.activeStory!.authorsNote, contains('舱压仪表条'));
+
+      // 4. Create and apply a custom thirdParty Pi style preset, plus apply built-in pi_deep_rp
+      final piPresetRes = await tools.execute(
+        'preset_manage',
+        {
+          'action': 'create',
+          'engine': 'thirdParty',
+          'name': '深海克苏鲁 GM',
+          'description': '压抑节奏 + 75% 压缩',
+          'system_prompt_prefix': '保持缓慢压抑的深海悬疑氛围。',
+          'keep_thinking_history': true,
+          'auto_compaction_enabled': true,
+          'auto_compaction_threshold': 0.75,
+          'reasoning_effort': 'high',
+        },
+        token,
+      );
+      final piPresetMap = (piPresetRes['details'] as Map)['preset'] as Map<String, dynamic>;
+      expect(piPresetMap['engine'], 'thirdParty');
+
+      await tools.execute(
+        'preset_manage',
+        {'action': 'apply', 'id': piPresetMap['id']},
+        token,
+      );
+      final piParams = controller.state.activeStory!.params;
+      expect(piParams.systemPromptPrefix, '保持缓慢压抑的深海悬疑氛围。');
+      expect(piParams.keepThinkingHistory, isTrue);
+      expect(piParams.autoCompact, isTrue);
+      expect(piParams.autoCompactThreshold, closeTo(0.75, 0.001));
+      expect(piParams.reasoningEffort, 'high');
+
+      await tools.execute(
+        'preset_manage',
+        {'action': 'apply', 'id': 'pi_deep_rp'},
+        token,
+      );
+      expect(controller.state.activeStory!.params.presetId, 'pi_deep_rp');
+    });
   });
 }

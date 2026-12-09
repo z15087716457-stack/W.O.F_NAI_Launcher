@@ -390,7 +390,9 @@ class _AgentThreadState extends State<AgentThread> {
                   d.error!,
                   onRetry:
                       d.status == AgentRunStatus.idle && d.thread.isNotEmpty
-                      ? () => s.run(s.actions.onRegenerate)
+                      ? () => s.run(
+                          s.actions.onRetryError ?? s.actions.onRegenerate,
+                        )
                       : null,
                 ),
               ),

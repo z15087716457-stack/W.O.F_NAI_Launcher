@@ -659,6 +659,7 @@ abstract final class AgentFixture {
       onRestoreQueued: (id) => ok('restoreQueued', id),
       onResendFrom: (id, text, keep) => ok('resendFrom', (id, text, keep)),
       onRegenerate: () => ok('regenerate'),
+      onRetryError: () => ok('retryError'),
       onAnswer: (id, a) => note('answer', (id, a)),
       onCancelAsk: (id) => note('cancelAsk', id),
       onApprove: (id, o) => note('approve', (id, o)),

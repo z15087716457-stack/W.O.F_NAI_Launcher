@@ -78,11 +78,13 @@ export const textDomainTools = [
   },
   {
     name: 'scenario_manage',
-    description: 'List, read, create, update, delete, or start_story from playable Scenario templates. When calling start_story, ALWAYS pass engine ("officialNai" or "thirdParty") matching the user\'s choice (engine is locked at story creation) and optionally model_id/provider_id from text_context.available_models.',
+    description: 'List, read, create, update, delete, or start_story from playable Scenario templates (supports supported_engines and optional thirdParty board_blueprint). When calling start_story, ALWAYS pass engine ("officialNai" or "thirdParty") matching the user\'s choice (engine is locked at story creation) and optionally model_id/provider_id from text_context.available_models.',
     parameters: Type.Object({
       action: E(['list', 'read', 'create', 'update', 'delete', 'start_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),
       engine: Type.Optional(engineSchema),
+      supported_engines: Type.Optional(Type.Array(engineSchema, { minItems: 1, maxItems: 2 })),
+      board_blueprint: Type.Optional(Type.String({ maxLength: 4000 })),
       model_id: Type.Optional(Type.String({ minLength: 1, maxLength: 160 })),
       provider_id: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
       mode: Type.Optional(E(['adventure', 'story'])),
@@ -155,10 +157,11 @@ export const textDomainTools = [
   },
   {
     name: 'preset_manage',
-    description: 'List, create, update, delete, or apply Official NovelAI sampling presets (Xialong v1 / GLM-4.6). Third-party Pi stories do not use NAI sampling presets—configure thirdParty story params via story_setup_update instead.',
+    description: 'List, create, update, delete, or apply dual-engine presets: Official NovelAI sampling presets (engine="officialNai": default, strict_gm, creative, custom) and Third-Party Pi style presets (engine="thirdParty": pi_balanced, pi_deep_rp, custom with system_prompt_prefix, keep_thinking_history, auto_compaction_enabled/threshold, reasoning_effort). Applying a preset requires matching the active story engine.',
     parameters: Type.Object({
       action: E(['list', 'create', 'update', 'delete', 'apply']),
       id: Type.Optional(Type.String({ minLength: 1 })),
+      engine: Type.Optional(engineSchema),
       name: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
       description: Type.Optional(Type.String({ maxLength: 400 })),
       temperature: Type.Optional(Type.Number({ minimum: 0, maximum: 2 })),
@@ -168,6 +171,9 @@ export const textDomainTools = [
       system_prompt: Type.Optional(Type.String({ maxLength: 6000 })),
       system_prompt_prefix: Type.Optional(Type.String({ maxLength: 6000 })),
       reasoning_effort: Type.Optional(reasoningEffortSchema),
+      keep_thinking_history: Type.Optional(Type.Boolean()),
+      auto_compaction_enabled: Type.Optional(Type.Boolean()),
+      auto_compaction_threshold: Type.Optional(Type.Number({ minimum: 0.5, maximum: 0.95 })),
       send_third_party_sampling: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },

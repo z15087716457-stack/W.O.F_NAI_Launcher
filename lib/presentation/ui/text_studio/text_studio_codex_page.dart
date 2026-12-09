@@ -1389,20 +1389,14 @@ class _CodexFrameworkBadges extends StatelessWidget {
             message: engine == TextStoryEngine.officialNai
                 ? l.textStudio_engineOfficial
                 : l.textStudio_engineThirdParty,
-            child: Container(
+            child: Padding(
               key: Key('codex-header-engine-${engine.name}'),
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.raised,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
               child: TextStoryEngineBadge(
                 engine: engine,
                 forcePiIcon: true,
-                size: 13.5,
+                size: 14,
+                color: c.muted,
               ),
             ),
           ),

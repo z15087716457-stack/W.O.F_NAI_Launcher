@@ -211,6 +211,7 @@ class TextStudioProseMarkdown extends StatelessWidget {
     final doc = md.Document(
       extensionSet: md.ExtensionSet.gitHubFlavored,
       inlineSyntaxes: [_CjkStrongSyntax()],
+      encodeHtml: false,
     );
     final nodes = doc.parseLines(text.split(RegExp(r'\r?\n')));
     if (nodes.isEmpty) {

@@ -478,19 +478,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextStory createFromScenario(
     TextScenarioTemplate template, {
     TextStoryEngine? engine,
-  }) => createStory(
-    mode: template.mode,
-    title: template.title,
-    engine: engine,
-    opening: template.opening,
-    folder: template.folder,
-    genre: template.genre,
-    tags: template.tags,
-    memory: template.memory,
-    authorsNote: template.authorsNote,
-    adventureNotes: template.adventureNotes,
-    suggestions: template.initialSuggestions,
-  );
+  }) {
+    final targetEngine =
+        engine ??
+        (template.supportedEngines.length == 1
+            ? template.supportedEngines.first
+            : null);
+    var effectiveAuthorsNote = template.authorsNote.trim();
+    if (targetEngine == TextStoryEngine.thirdParty &&
+        template.boardBlueprint.trim().isNotEmpty) {
+      final bp = '[初始动态面板蓝图：${template.boardBlueprint.trim()}]';
+      effectiveAuthorsNote = effectiveAuthorsNote.isEmpty
+          ? bp
+          : '$effectiveAuthorsNote\n$bp';
+    }
+    return createStory(
+      mode: template.mode,
+      title: template.title,
+      engine: targetEngine,
+      opening: template.opening,
+      folder: template.folder,
+      genre: template.genre,
+      tags: template.tags,
+      memory: template.memory,
+      authorsNote: effectiveAuthorsNote,
+      adventureNotes: template.adventureNotes,
+      suggestions: template.initialSuggestions,
+    );
+  }
 
   void deleteStory(String storyId) {
     if (state.generating && state.activeStoryId == storyId) {
@@ -2449,11 +2464,23 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   // ==================== CUSTOM PRESETS & SCENARIOS ====================
+  /// 按同引擎规则将指定预设安全应用到当前活跃故事；跨引擎调用直接拒绝返回 false。
+  bool applyPresetForActiveStory(
+    TextStoryEngine presetEngine,
+    TextGenerationParams presetParams,
+  ) {
+    final active = state.activeStory;
+    if (active == null || active.engine != presetEngine) return false;
+    updateParams(active.params.applyPresetForEngine(presetEngine, presetParams));
+    return true;
+  }
+
   TextSamplingPreset saveCustomPreset({
     String? id,
     required String name,
     String description = '',
     required TextGenerationParams params,
+    TextStoryEngine engine = TextStoryEngine.officialNai,
   }) {
     final presetId =
         (id != null && id.trim().isNotEmpty) ? id.trim() : 'preset_${_uuid.v4()}';
@@ -2461,6 +2488,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       id: presetId,
       name: name.trim().isEmpty ? 'Untitled Preset' : name.trim(),
       description: description.trim(),
+      engine: engine,
       params: params.copyWith(presetId: presetId),
     );
     final exists = state.customPresets.any((p) => p.id == presetId);
@@ -2471,9 +2499,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         : [...state.customPresets, entry];
     state = state.copyWith(customPresets: List.unmodifiable(next));
     unawaited(_storage.saveCustomPresets(next));
-    // 如果当前故事正在使用该预设，同步刷新其参数
-    if (state.activeStory?.params.presetId == presetId) {
-      updateParams(entry.params);
+    // 如果当前故事引擎一致且正在使用该预设，同步刷新其参数
+    if (state.activeStory?.engine == engine &&
+        state.activeStory?.params.presetId == presetId) {
+      applyPresetForActiveStory(engine, entry.params);
     }
     return entry;
   }
@@ -2503,10 +2532,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String opening = '',
     TextAdventureNotes adventureNotes = const TextAdventureNotes(),
     List<TextAdventureSuggestion> initialSuggestions = const [],
+    List<TextStoryEngine> supportedEngines = const [
+      TextStoryEngine.officialNai,
+      TextStoryEngine.thirdParty,
+    ],
+    String boardBlueprint = '',
   }) {
     final scenarioId = (id != null && id.trim().isNotEmpty)
         ? id.trim()
         : 'scenario_${_uuid.v4()}';
+    final normalizedEngines = supportedEngines.isEmpty
+        ? const [TextStoryEngine.officialNai, TextStoryEngine.thirdParty]
+        : List<TextStoryEngine>.unmodifiable(supportedEngines.toSet());
     final entry = TextScenarioTemplate(
       id: scenarioId,
       mode: mode,
@@ -2520,6 +2557,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       opening: opening.trim(),
       adventureNotes: adventureNotes,
       initialSuggestions: List.unmodifiable(initialSuggestions),
+      supportedEngines: normalizedEngines,
+      boardBlueprint: boardBlueprint.trim(),
       isCustom: true,
     );
     final exists = state.customScenarios.any((s) => s.id == scenarioId);

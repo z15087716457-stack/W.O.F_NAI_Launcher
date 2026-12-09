@@ -479,6 +479,71 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         : executeResend();
   }
 
+  /// 断点续跑：从当前工匠会话最后一个健康节点（已完成工具结果/用户消息）继续，保留所有已完成步骤。
+  Future<bool> retryFromBreakpoint({
+    String? entryId,
+    String? fallbackText,
+  }) async {
+    final rt = _runtime;
+    final tgt = _target;
+    if (rt == null || tgt == null || rt.running || rt.starting) return false;
+    if (_providerId.isEmpty || _modelId.isEmpty) {
+      rt.error = 'Missing third-party model for Board & Scene Craft subagent.';
+      _notifyNow();
+      return false;
+    }
+
+    rt.error = null;
+    rt.running = true;
+    rt.uiRevision++;
+    _notifyNow();
+
+    String? fallbackReason;
+    Future<bool> executeResume() async {
+      try {
+        final client = await _ensureClient(rt);
+        if (_disposed || !identical(_runtime, rt)) return false;
+
+        final response = await client.resume();
+        if (_disposed || !identical(_runtime, rt)) return false;
+
+        _applyState(rt, response);
+        _persistSessionFileIfNeeded(tgt, response['sessionFile'] as String?);
+        final assistantErr = response['lastAssistantError'];
+        if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+          final msg = (assistantErr['errorMessage'] as String).trim();
+          if (msg.isNotEmpty) rt.error = msg;
+        }
+        if (response['resumed'] == true) return true;
+        fallbackReason = response['reason'] as String?;
+        return false;
+      } catch (e) {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.error = e.toString();
+        }
+        return false;
+      } finally {
+        if (!_disposed && identical(_runtime, rt)) {
+          rt.running = false;
+          rt.starting = false;
+          rt.uiRevision++;
+          _notifyNow();
+        }
+      }
+    }
+
+    final exclusive = _runExclusive;
+    final resumed = exclusive != null
+        ? await exclusive(tgt.storyId, executeResume)
+        : await executeResume();
+    if (resumed) return true;
+    // 若全新工匠会话尚未写入用户消息即在启动阶段报错，则回退为重发用户消息
+    if (fallbackReason == 'empty_branch' || fallbackReason == 'no_user_turn') {
+      return regenerate(entryId: entryId, fallbackText: fallbackText);
+    }
+    return false;
+  }
+
   /// 9.5: 重试最近一条用户消息（常见于上一轮因余额不足/网络超时失败，切完模型后点击「重试」）。
   Future<bool> regenerate({String? entryId, String? fallbackText}) async {
     final rt = _runtime;
@@ -746,6 +811,11 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     }
     if (envelope['waitingForSlot'] case final bool waiting) {
       rt.waitingForSlot = waiting;
+    }
+    if (envelope['type'] == 'resume_started') {
+      _applyState(rt, envelope);
+      _notifyNow();
+      return;
     }
     if (envelope['type'] == 'closed') {
       rt.running = false;

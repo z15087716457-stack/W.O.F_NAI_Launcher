@@ -477,7 +477,7 @@ class TextStudioStorageService {
       id: 'tpl_snow_fortress',
       mode: TextStoryMode.adventure,
       title: '边境雪原 · 失落圣遗物',
-      description: '古典奇幻石堡探索，适合搭配 Xialong v1 体验高张力地下城抉择。',
+      description: '古典奇幻石堡探索，围绕暴风雪封山、旧教团封印与高张力地下城抉择展开。',
       folder: '奇幻冒险',
       genre: '古典奇幻, 地下城探索',
       tags: '文本冒险, 雪原, 石堡',

@@ -1003,7 +1003,7 @@ void main() {
       expect(rec.last('selectChat'), 'c0');
     });
 
-    testWidgets('出错时给重试（重新回答最后一轮）', (tester) async {
+    testWidgets('出错时给重试（走断点续跑 onRetryError，不误触发整轮 regenerate）', (tester) async {
       final rec = await pumpAgent(
         tester,
         data: _copy(AgentFixture.view(AgentScene.compose), error: '连接断了'),
@@ -1012,7 +1012,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('agent-error-retry')));
       await tester.pump();
-      expect(rec.names, contains('regenerate'));
+      expect(rec.names, contains('retryError'));
+      expect(rec.names, isNot(contains('regenerate')));
     });
 
     group('过程折叠与工作中提示', () {
