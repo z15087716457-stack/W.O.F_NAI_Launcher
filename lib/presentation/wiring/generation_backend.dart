@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:io';
-import 'dart:isolate';
 import '../../core/storage/generation_draft_backup.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,12 +37,11 @@ class GenerationPlatform {
 
   Future<void> backupDraft(Map<String, dynamic> snapshot) async {
     final root = await getApplicationSupportDirectory();
-    final directory = Directory(
-      p.join(root.path, GenerationDraftBackup.directoryName),
+    final directoryPath = p.join(
+      root.path,
+      GenerationDraftBackup.directoryName,
     );
-    await Isolate.run(() {
-      GenerationDraftBackup.write(directory, snapshot);
-    });
+    await writeDraftBackupInBackground(directoryPath, snapshot);
   }
 }
 

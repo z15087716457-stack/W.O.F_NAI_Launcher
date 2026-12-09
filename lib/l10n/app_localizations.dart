@@ -27858,6 +27858,30 @@ abstract class AppLocalizations {
   /// **'Thumbnails over the limit are deleted and rebuilt when needed. Originals are not touched.'**
   String get set_stCleanBody;
 
+  /// No description provided for @set_stCleanDraftBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean generation draft backups'**
+  String get set_stCleanDraftBackups;
+
+  /// No description provided for @set_stCleanDraftBackupsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears historical draft snapshots and deduplicated media; only the latest 50 within 7 days are kept automatically, leaving your active draft and gallery untouched'**
+  String get set_stCleanDraftBackupsSub;
+
+  /// No description provided for @set_stCleanDraftBackupsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean generation draft backups?'**
+  String get set_stCleanDraftBackupsTitle;
+
+  /// No description provided for @set_stCleanDraftBackupsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All saved historical draft snapshots and backup media will be deleted. Your active generation draft, gallery images, and libraries are not touched.'**
+  String get set_stCleanDraftBackupsBody;
+
   /// No description provided for @set_stAppData.
   ///
   /// In en, this message translates to:

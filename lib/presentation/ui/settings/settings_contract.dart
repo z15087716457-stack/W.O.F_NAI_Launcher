@@ -988,6 +988,9 @@ class SettingsStorageData {
   /// 这份占用统计完成的时间；存储页据此判断是否过期需要重算（null = 还没统计）。
   final DateTime? measuredAt;
   int get totalBytes => slices.fold(0, (s, e) => s + e.bytes);
+  int get draftBackupBytes => slices
+      .where((e) => e.kind == SettingsStorageKind.draftBackups)
+      .fold(0, (s, e) => s + e.bytes);
 }
 
 // ── 词库与缓存
@@ -2133,6 +2136,7 @@ class SettingsActions {
     this.onImportTagIndex = _none,
     this.onRescanGallery = _none,
     this.onCleanThumbnails = _none,
+    this.onCleanDraftBackups = _none,
     this.onOpenFolder = _noFolder,
     // 词库
     this.onClearCache = _noCache,
@@ -2290,6 +2294,9 @@ class SettingsActions {
 
   /// 界面已确认过。
   final VoidCallback onCleanThumbnails;
+
+  /// 界面已确认过。
+  final VoidCallback onCleanDraftBackups;
   final ValueChanged<SettingsFolder> onOpenFolder;
 
   /// 界面已确认过。

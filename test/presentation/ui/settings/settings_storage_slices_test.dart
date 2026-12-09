@@ -12,6 +12,7 @@ SettingsViewData _data({
   required bool incomplete,
   int thumbs = 0,
   int limit = 0,
+  int draftBackups = 0,
   DateTime? at,
 }) {
   final base = SettingsFixture.view(page: SettingsPageId.storage);
@@ -23,6 +24,12 @@ SettingsViewData _data({
           31 * _gb,
           paths: [r'E:\A.I\NovelAI\outputs', r'D:\Pixiv'],
         ),
+        if (draftBackups > 0)
+          SettingsStorageSlice(
+            SettingsStorageKind.draftBackups,
+            draftBackups,
+            paths: const [r'E:\A.I\NovelAI\user-data\draft-backups'],
+          ),
         SettingsStorageSlice(
           SettingsStorageKind.other,
           2 * _gb,
@@ -117,5 +124,42 @@ void main() {
       ),
     );
     expect(fresh.calls, isNot(contains('recomputeStorage')));
+  });
+
+  testWidgets('清理生图草稿备份：展示体积、二次确认并触发清理', (t) async {
+    final harness = await pumpSettings(
+      t,
+      data: _data(
+        incomplete: false,
+        draftBackups: (1.58 * _gb).round(),
+        at: DateTime.now(),
+      ),
+    );
+    final btn = find.byKey(const Key('clean-draft-backups'));
+    await t.ensureVisible(btn);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('draft-backups-size')), findsOneWidget);
+    expect(find.textContaining('1.6 GB'), findsWidgets);
+
+    await t.tap(btn);
+    await t.pumpAndSettle();
+    expect(find.text('清理生图草稿备份？'), findsOneWidget);
+    await t.tap(find.text('清理').last);
+    await t.pumpAndSettle();
+    expect(harness.calls, contains('cleanDraftBackups'));
+  });
+
+  testWidgets('清理生图草稿备份：0 B 时禁用清理按钮', (t) async {
+    await pumpSettings(
+      t,
+      data: _data(incomplete: false, draftBackups: 0, at: DateTime.now()),
+    );
+    final emptyBtn = find.byKey(const Key('clean-draft-backups'));
+    await t.ensureVisible(emptyBtn);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('draft-backups-size')), findsOneWidget);
+    await t.tap(emptyBtn);
+    await t.pumpAndSettle();
+    expect(find.text('清理生图草稿备份？'), findsNothing);
   });
 }

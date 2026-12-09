@@ -255,6 +255,7 @@ class SettingsHostState extends State<SettingsHost> {
         onSwitchAccount: (id) => call('switchAccount:$id'),
         onClearCache: (k) => call('clearCache:${k.name}'),
         onCleanThumbnails: () => call('cleanThumbs'),
+        onCleanDraftBackups: () => call('cleanDraftBackups'),
         onRagResume: (k) => call('ragResume:${k.name}'),
         onRagPause: (k) => call('ragPause:${k.name}'),
         onRagBuild: (k) => call('ragBuild:${k.name}'),

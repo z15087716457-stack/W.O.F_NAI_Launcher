@@ -15554,6 +15554,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_stCleanBody => '上限を超えたサムネイルを削除し、必要時に再生成します。';
 
   @override
+  String get set_stCleanDraftBackups => '生成下書きバックアップを整理';
+
+  @override
+  String get set_stCleanDraftBackupsSub =>
+      '過去の下書きスナップショットと重複排除素材を削除（通常は直近7日・最大50件を自動保持）。現在の下書きとギャラリーはそのまま';
+
+  @override
+  String get set_stCleanDraftBackupsTitle => '生成下書きバックアップを削除しますか？';
+
+  @override
+  String get set_stCleanDraftBackupsBody =>
+      '保存済みの下書きスナップショットとバックアップ素材をすべて削除します。現在の生成下書き・ギャラリー画像・ライブラリは影響を受けません。';
+
+  @override
   String get set_stAppData => 'アプリデータの場所';
 
   @override

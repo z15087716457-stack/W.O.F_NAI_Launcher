@@ -16035,6 +16035,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Thumbnails over the limit are deleted and rebuilt when needed. Originals are not touched.';
 
   @override
+  String get set_stCleanDraftBackups => 'Clean generation draft backups';
+
+  @override
+  String get set_stCleanDraftBackupsSub =>
+      'Clears historical draft snapshots and deduplicated media; only the latest 50 within 7 days are kept automatically, leaving your active draft and gallery untouched';
+
+  @override
+  String get set_stCleanDraftBackupsTitle => 'Clean generation draft backups?';
+
+  @override
+  String get set_stCleanDraftBackupsBody =>
+      'All saved historical draft snapshots and backup media will be deleted. Your active generation draft, gallery images, and libraries are not touched.';
+
+  @override
   String get set_stAppData => 'App data folder';
 
   @override

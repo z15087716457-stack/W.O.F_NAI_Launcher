@@ -15369,6 +15369,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_stCleanBody => '超出上限的缩略图会被删除，之后浏览时重新生成。原图不受影响。';
 
   @override
+  String get set_stCleanDraftBackups => '清理生图草稿备份';
+
+  @override
+  String get set_stCleanDraftBackupsSub =>
+      '清空历史草稿快照与去重素材；系统会自动仅保留近 7 天内最新 50 份，不影响当前草稿与图库';
+
+  @override
+  String get set_stCleanDraftBackupsTitle => '清理生图草稿备份？';
+
+  @override
+  String get set_stCleanDraftBackupsBody =>
+      '将删除全部已保存的历史草稿快照与备份素材。当前生图草稿、图库图片与素材库不受影响。';
+
+  @override
   String get set_stAppData => '应用数据位置';
 
   @override
@@ -36572,6 +36586,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_stCleanBody => '超出上限的縮圖會被刪除，之後瀏覽時重新生成。原圖不受影響。';
+
+  @override
+  String get set_stCleanDraftBackups => '清理生圖草稿備份';
+
+  @override
+  String get set_stCleanDraftBackupsSub =>
+      '清空歷史草稿快照與去重素材；系統會自動僅保留近 7 天內最新 50 份，不影響當前草稿與圖庫';
+
+  @override
+  String get set_stCleanDraftBackupsTitle => '清理生圖草稿備份？';
+
+  @override
+  String get set_stCleanDraftBackupsBody =>
+      '將刪除全部已儲存的歷史草稿快照與備份素材。當前生圖草稿、圖庫圖片與素材庫不受影響。';
 
   @override
   String get set_stAppData => '應用資料位置';

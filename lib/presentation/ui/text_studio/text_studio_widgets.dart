@@ -1230,6 +1230,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     UiColors c,
     String rawText, {
     bool isOoc = false,
+    bool shrinkWrapWidth = false,
   }) {
     final text = rawText.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final style = _proseStyle(
@@ -1258,6 +1259,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         lineHeight: style.height ?? 1.68,
         textColor: c.ink,
         selectable: !widget.isStreamingThis,
+        shrinkWrapWidth: shrinkWrapWidth,
         trailingCaret: caret,
       );
     }
@@ -1285,6 +1287,9 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     }
     if (keywordMap.isEmpty) {
       if (caret == null) {
+        if (shrinkWrapWidth) {
+          return SelectionArea(child: Text(text, style: style));
+        }
         return SelectableText(text, style: style);
       }
       return Text.rich(
@@ -1356,7 +1361,10 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
       );
     }
-    return Text.rich(TextSpan(style: style, children: spans));
+    final rich = Text.rich(TextSpan(style: style, children: spans));
+    return (shrinkWrapWidth && caret == null)
+        ? SelectionArea(child: rich)
+        : rich;
   }
 
   @override
@@ -1562,198 +1570,309 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         ? (oocVisualInset - 1.6).clamp(1.0, 8.0)
         : (proseVisualInset - 1.8).clamp(1.5, 11.0);
 
+    final isRightUserBlock = isDo || isSay || isOocUser;
+    final barLeftPad = isRightUserBlock ? 6.0 : 14.0;
+    final barRightPad = isRightUserBlock ? 14.0 : 6.0;
+
+    Widget buildOocBadge() => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.evo.withValues(alpha: isOocUser ? .18 : .12),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: c.evo.withValues(alpha: .32)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(
+            isOocUser ? Icons.forum_outlined : Icons.tune_rounded,
+            size: 11.5,
+            color: c.evo,
+          ),
+          Text(
+            isOocUser ? l.textStudio_oocUserBadge : l.textStudio_oocAiBadge,
+            style: UiText.sans(10.5, weight: FontWeight.w600, color: c.evo),
+          ),
+        ],
+      ),
+    );
+
+    Widget? buildPlayerPrefix() {
+      if (isDo) {
+        return Padding(
+          padding: EdgeInsets.only(
+            right: 8,
+            top: (proseVisualInset - 2.6).clamp(1.5, 7.0),
+          ),
+          child: Text(
+            '>',
+            style: UiText.mono(13, weight: FontWeight.w700, color: c.muted),
+          ),
+        );
+      }
+      if (isSay) {
+        return Padding(
+          padding: EdgeInsets.only(
+            right: 6,
+            top: (proseVisualInset - 4.6).clamp(0.5, 5.0),
+          ),
+          child: Text(
+            '“',
+            style: UiText.sans(16, weight: FontWeight.w700, color: c.warn),
+          ),
+        );
+      }
+      return null;
+    }
+
     final proseCard = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onDoubleTap: _startEdit,
-        child: Padding(
-          key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
-          padding: EdgeInsets.only(
-            top: (isDo || isSay || isOocUser) ? 2 : 0,
-            bottom: inlineRightActions ? 8 : (isOocAi ? 2 : 0),
-          ),
-          child: SizedBox(
-            key: Key('text-studio-block-surface-${blk.id}'),
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availWidth = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : 720.0;
+            final useInlineActions =
+                inlineRightActions && (!isRightUserBlock || availWidth >= 520);
+            final innerAvailW = math.max(
+              0.0,
+              availWidth - barLeftPad - barRightPad,
+            );
+            final rightMaxContentW = math.min(
+              innerAvailW,
+              math.max(220.0, innerAvailW * 0.84),
+            );
+            final prefixWidget = buildPlayerPrefix();
+
+            return Padding(
+              key: isOoc ? Key('text-studio-ooc-block-${blk.id}') : null,
+              padding: EdgeInsets.only(
+                top: isRightUserBlock ? 2 : 0,
+                bottom: useInlineActions ? 8 : (isOocAi ? 2 : 0),
+              ),
+              child: SizedBox(
+                key: Key('text-studio-block-surface-${blk.id}'),
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 14, right: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (isOoc) ...[
-                            Row(
-                              spacing: 6,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: c.evo.withValues(
-                                      alpha: isOocUser ? .18 : .12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(5),
-                                    border: Border.all(
-                                      color: c.evo.withValues(alpha: .32),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 4,
-                                    children: [
-                                      Icon(
-                                        isOocUser
-                                            ? Icons.forum_outlined
-                                            : Icons.tune_rounded,
-                                        size: 11.5,
-                                        color: c.evo,
-                                      ),
-                                      Text(
-                                        isOocUser
-                                            ? l.textStudio_oocUserBadge
-                                            : l.textStudio_oocAiBadge,
-                                        style: UiText.sans(
-                                          10.5,
-                                          weight: FontWeight.w600,
-                                          color: c.evo,
+                    Stack(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: barLeftPad,
+                            right: barRightPad,
+                          ),
+                          child: isRightUserBlock
+                              ? (useInlineActions
+                                    ? Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              right: 12,
+                                              top: (proseVisualInset - 3.0)
+                                                  .clamp(1.0, 6.0),
+                                            ),
+                                            child: IgnorePointer(
+                                              ignoring: !showActions,
+                                              child: AnimatedOpacity(
+                                                opacity: showActions ? 1 : 0,
+                                                duration: const Duration(
+                                                  milliseconds: 130,
+                                                ),
+                                                child: buildActionRow(),
+                                              ),
+                                            ),
+                                          ),
+                                          Flexible(
+                                            child: Row(
+                                              key: Key(
+                                                'text-studio-user-bubble-${blk.id}',
+                                              ),
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                if (prefixWidget != null)
+                                                  prefixWidget,
+                                                Flexible(
+                                                  child: _buildRichProse(
+                                                    c,
+                                                    displayProse,
+                                                    isOoc: isOoc,
+                                                    shrinkWrapWidth: true,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Align(
+                                        alignment: Alignment.centerRight,
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: rightMaxContentW,
+                                          ),
+                                          child: Column(
+                                            key: Key(
+                                              'text-studio-user-bubble-${blk.id}',
+                                            ),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (isOocUser) ...[
+                                                buildOocBadge(),
+                                                const SizedBox(height: 5),
+                                              ],
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  if (prefixWidget != null)
+                                                    prefixWidget,
+                                                  Flexible(
+                                                    child: _buildRichProse(
+                                                      c,
+                                                      displayProse,
+                                                      isOoc: isOoc,
+                                                      shrinkWrapWidth: true,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
                                         ),
+                                      ))
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (isOoc) ...[
+                                      Row(
+                                        spacing: 6,
+                                        children: [buildOocBadge()],
                                       ),
+                                      const SizedBox(height: 5),
                                     ],
-                                  ),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (prefixWidget != null) prefixWidget,
+                                        Expanded(
+                                          child: _buildRichProse(
+                                            c,
+                                            displayProse,
+                                            isOoc: isOoc,
+                                          ),
+                                        ),
+                                        if (useInlineActions) ...[
+                                          const SizedBox(width: 8),
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              top: (proseVisualInset - 3.0)
+                                                  .clamp(1.0, 6.0),
+                                            ),
+                                            child: IgnorePointer(
+                                              ignoring: !showActions,
+                                              child: AnimatedOpacity(
+                                                opacity: showActions ? 1 : 0,
+                                                duration: const Duration(
+                                                  milliseconds: 130,
+                                                ),
+                                                child: buildActionRow(),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                              ],
+                        ),
+                        if (barColor != Colors.transparent)
+                          Positioned(
+                            left: isRightUserBlock ? null : 0,
+                            right: isRightUserBlock ? 0 : null,
+                            top: barTopInset,
+                            bottom: barBottomInset,
+                            width: 2,
+                            child: DecoratedBox(
+                              key: Key('text-studio-block-bar-${blk.id}'),
+                              decoration: BoxDecoration(
+                                color: barColor,
+                                borderRadius: BorderRadius.circular(1),
+                              ),
                             ),
-                            const SizedBox(height: 5),
-                          ],
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                      ],
+                    ),
+                    if (blk.illustration case final illus?
+                        when widget.prefs.showIllustrations)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          barLeftPad,
+                          8,
+                          barRightPad,
+                          0,
+                        ),
+                        child: _SceneIllustrationCard(
+                          illustration: illus,
+                          onToggleCollapsed: widget.onToggleIllusCollapsed,
+                          onRemove: widget.onRemoveIllus,
+                          onSendToImage: widget.onSendToImage,
+                        ),
+                      ),
+                    // 独立轻底栏（位于语义竖线外）：固定 19px 占位零抖动、常态隐身、悬停淡入；贴近所属段落底部而非下段顶部
+                    if (!useInlineActions)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          barLeftPad,
+                          0,
+                          barRightPad,
+                          3,
+                        ),
+                        child: SizedBox(
+                          height: 19,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              if (isDo)
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: 8,
-                                    top: (proseVisualInset - 2.6).clamp(1.5, 7.0),
-                                  ),
-                                  child: Text(
-                                    '>',
-                                    style: UiText.mono(
-                                      13,
-                                      weight: FontWeight.w700,
-                                      color: c.muted,
-                                    ),
-                                  ),
-                                )
-                              else if (isSay)
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: 6,
-                                    top: (proseVisualInset - 4.6).clamp(0.5, 5.0),
-                                  ),
-                                  child: Text(
-                                    '“',
-                                    style: UiText.sans(
-                                      16,
-                                      weight: FontWeight.w700,
-                                      color: c.warn,
-                                    ),
-                                  ),
+                              if (blk.hasMultipleBranches)
+                                AnimatedOpacity(
+                                  opacity: showActions ? 1.0 : 0.62,
+                                  duration: const Duration(milliseconds: 130),
+                                  child: buildBranchPager(),
                                 ),
-                              Expanded(
-                                child: _buildRichProse(
-                                  c,
-                                  displayProse,
-                                  isOoc: isOoc,
+                              const Spacer(),
+                              IgnorePointer(
+                                ignoring: !showActions,
+                                child: AnimatedOpacity(
+                                  opacity: showActions ? 1 : 0,
+                                  duration: const Duration(milliseconds: 130),
+                                  child: buildActionRow(),
                                 ),
                               ),
-                              if (inlineRightActions) ...[
-                                const SizedBox(width: 8),
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    top: (proseVisualInset - 3.0).clamp(1.0, 6.0),
-                                  ),
-                                  child: IgnorePointer(
-                                    ignoring: !showActions,
-                                    child: AnimatedOpacity(
-                                      opacity: showActions ? 1 : 0,
-                                      duration: const Duration(
-                                        milliseconds: 130,
-                                      ),
-                                      child: buildActionRow(),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (barColor != Colors.transparent)
-                      Positioned(
-                        left: 0,
-                        top: barTopInset,
-                        bottom: barBottomInset,
-                        width: 2,
-                        child: DecoratedBox(
-                          key: Key('text-studio-block-bar-${blk.id}'),
-                          decoration: BoxDecoration(
-                            color: barColor,
-                            borderRadius: BorderRadius.circular(1),
                           ),
                         ),
                       ),
                   ],
                 ),
-                if (blk.illustration case final illus?
-                    when widget.prefs.showIllustrations)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
-                    child: _SceneIllustrationCard(
-                      illustration: illus,
-                      onToggleCollapsed: widget.onToggleIllusCollapsed,
-                      onRemove: widget.onRemoveIllus,
-                      onSendToImage: widget.onSendToImage,
-                    ),
-                  ),
-                // 独立轻底栏（位于左侧竖线外）：固定 19px 占位零抖动、常态隐身、悬停淡入；贴近所属段落底部而非下段顶部
-                if (!inlineRightActions)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 6, 3),
-                    child: SizedBox(
-                      height: 19,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (blk.hasMultipleBranches)
-                            AnimatedOpacity(
-                              opacity: showActions ? 1.0 : 0.62,
-                              duration: const Duration(milliseconds: 130),
-                              child: buildBranchPager(),
-                            ),
-                          const Spacer(),
-                          IgnorePointer(
-                            ignoring: !showActions,
-                            child: AnimatedOpacity(
-                              opacity: showActions ? 1 : 0,
-                              duration: const Duration(milliseconds: 130),
-                              child: buildActionRow(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -4,9 +4,12 @@ import '../../providers/gallery_category_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../core/cache/gallery_cache_manager.dart';
 import '../../../core/database/datasources/gallery_data_source.dart';
+import '../../../core/storage/generation_draft_backup.dart';
+import '../../../core/utils/app_support_directory.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/file_explorer_utils.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
@@ -147,6 +150,17 @@ class SettingsStorageActions {
     ref.read(thumbnailCacheLimitGbProvider);
     final roots = await GalleryFolderRepository.instance.getAllRootDirs();
     await service.evictThumbnailCaches(roots.map((root) => root.path));
+  });
+
+  // The view already confirms this operation. Deletes only draft-backups
+  // snapshots and deduplicated backup media, never active drafts or gallery.
+  Future<void> cleanDraftBackups() => _exclusive(() async {
+    final support = await getApplicationSupportDirectory();
+    final directoryPath = p.join(
+      support.path,
+      GenerationDraftBackup.directoryName,
+    );
+    await clearDraftBackupsInBackground(directoryPath);
   });
 
   Future<void> clearCache(SettingsCacheKind kind) async {

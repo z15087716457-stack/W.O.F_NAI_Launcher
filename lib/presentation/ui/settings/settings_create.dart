@@ -915,6 +915,38 @@ class SettingsStoragePage extends StatelessWidget {
                   label: (x) => '${x.round()} GB',
                 ),
               ),
+              SettingsRow(
+                anchor: 'clean-draft-backups',
+                title: l.set_stCleanDraftBackups,
+                subtitle: l.set_stCleanDraftBackupsSub,
+                control: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      st.slices.isEmpty
+                          ? '—'
+                          : SettingsFormat.bytes(st.draftBackupBytes),
+                      key: const Key('draft-backups-size'),
+                      style: UiText.mono(12, color: c.muted),
+                    ),
+                    SettingsBtn(
+                      key: const Key('clean-draft-backups'),
+                      label: l.set_stClean,
+                      small: true,
+                      onTap: st.slices.isNotEmpty && st.draftBackupBytes == 0
+                          ? null
+                          : () => s.confirm(
+                              title: l.set_stCleanDraftBackupsTitle,
+                              body: l.set_stCleanDraftBackupsBody,
+                              confirm: l.set_stClean,
+                              danger: true,
+                              onConfirm: s.actions.onCleanDraftBackups,
+                            ),
+                    ),
+                  ],
+                ),
+              ),
               SettingKeyRow(
                 SettingKey.appDataPath,
                 title: l.set_stAppData,

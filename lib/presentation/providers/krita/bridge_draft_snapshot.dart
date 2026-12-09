@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../core/services/anlas_calculator.dart';
+import '../../../core/storage/generation_draft_backup.dart';
 import '../../../core/utils/pill_document_editor.dart';
 import '../../../core/utils/max_enhance_utils.dart';
 import '../../../data/models/image/image_params.dart';
@@ -247,15 +248,11 @@ BridgeDraftSnapshot readBridgeDraft(
 Future<String> backupBridgeDraft(
   Directory discoveryDirectory,
   BridgeDraftSnapshot draft,
-) async {
-  final dir = Directory('${discoveryDirectory.path}/draft-backups');
-  await dir.create(recursive: true);
-  final file = File(
-    '${dir.path}/before-agent-${DateTime.now().microsecondsSinceEpoch}.json',
-  );
-  await file.writeAsString(jsonEncode(draft.toJson()), flush: true);
-  return file.path;
-}
+) => writeDraftBackupTextInBackground(
+  '${discoveryDirectory.path}/${GenerationDraftBackup.directoryName}',
+  prefix: 'before-agent',
+  snapshot: jsonEncode(draft.toJson()),
+);
 
 Map<String, dynamic> readBridgeBilling(
   Ref ref,

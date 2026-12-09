@@ -3764,4 +3764,187 @@ void main() {
       expect(find.byKey(const Key('text-studio-edit-send-btn')), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'B11-B: player messages (doAction / sayAction / oocUser) align right with right-edge bar while AI & novel user prose stay left',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 9, 18, 35);
+      const thirdPartyModel = TextModelOption(
+        modelId: 'glm-5.3',
+        displayName: 'glm-5.3',
+        badge: 'GLM',
+        subtitle: 'ThirdParty',
+        providerId: 'prov_zhipu',
+        isOfficialNai: false,
+        protocol: 'openaiChatCompletions',
+        contextLimit: 128000,
+      );
+
+      final boundaryKey = GlobalKey();
+      final story = TextStory(
+        id: 'st_b11_right',
+        title: '汐见町的夏天',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        modelId: thirdPartyModel.modelId,
+        providerId: thirdPartyModel.providerId,
+        blocks: [
+          TextStoryBlock(
+            id: 'b_open',
+            source: TextBlockSource.prompt,
+            branches: const ['潮声退去，防波堤在暮色里显得格外安静。小野寺旬把自行车停在路灯下，回头看你。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_do_short',
+            source: TextBlockSource.doAction,
+            branches: const ['顺着防波堤朝灯塔走去。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_say_short',
+            source: TextBlockSource.sayAction,
+            branches: const ['我没有恶意，只是想弄清楚眼前的状况。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ai_1',
+            source: TextBlockSource.ai,
+            branches: const ['她把风衣领子往上拉了拉，没有立刻回答，只是指了指远处已经熄灭的旧灯塔。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_u_short',
+            source: TextBlockSource.oocUser,
+            branches: const ['ok，目前我还在开发这个RP框架，你觉得怎么样？'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_u_long',
+            source: TextBlockSource.oocUser,
+            branches: const [
+              '这是一段刻意写得比较长的幕后消息，用来验证超过右侧最大内容宽度之后，容器整体依然贴靠右侧紫色竖条，同时多行正文内部仍然保持舒适的左对齐阅读体验。',
+            ],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_ooc_a',
+            source: TextBlockSource.oocAi,
+            branches: const ['戏外回答：右侧用户对齐与左侧 GM 回复形成了非常清晰的视觉对位。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'b_novel_user',
+            source: TextBlockSource.user,
+            branches: const ['海风卷起几片干枯的紫阳花瓣，沿着石阶一路滚到脚边。'],
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [story],
+                  activeStory: story,
+                  lorebooks: const [],
+                  availableModels: const [thirdPartyModel],
+                  activeModel: thirdPartyModel,
+                  contextAssembly: null,
+                  thirdPartyContextStats: ThirdPartyContextStats.compute(
+                    story: story,
+                    availableLorebooks: const [],
+                    contextWindow: 128000,
+                  ),
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: const [],
+                ),
+                actions: noopActions(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Rect surfaceOf(String id) =>
+          tester.getRect(find.byKey(Key('text-studio-block-surface-$id')));
+      Rect barOf(String id) =>
+          tester.getRect(find.byKey(Key('text-studio-block-bar-$id')));
+      Rect bubbleOf(String id) =>
+          tester.getRect(find.byKey(Key('text-studio-user-bubble-$id')));
+
+      // Left-aligned narrative & GM blocks keep their vertical bar at the left edge
+      for (final id in ['b_open', 'b_ai_1', 'b_ooc_a', 'b_novel_user']) {
+        final s = surfaceOf(id);
+        final b = barOf(id);
+        expect((b.left - s.left).abs(), lessThanOrEqualTo(0.5), reason: id);
+      }
+
+      // Right-aligned player blocks place their vertical bar at the right edge
+      // and shrink-wrap short single-line text flush against the right bar (12px gap)
+      for (final id in ['b_do_short', 'b_say_short', 'b_ooc_u_short']) {
+        final s = surfaceOf(id);
+        final b = barOf(id);
+        final bubble = bubbleOf(id);
+        expect((b.right - s.right).abs(), lessThanOrEqualTo(0.5), reason: id);
+        expect(
+          (b.left - bubble.right - 12.0).abs(),
+          lessThanOrEqualTo(1.5),
+          reason: '$id bubble should sit flush 12px inside right bar',
+        );
+        expect(
+          bubble.width,
+          lessThan(s.width * 0.72),
+          reason: '$id short single-line text must shrink-wrap to right',
+        );
+      }
+
+      // Multi-line long user OOC message caps width (~84%) and stays flush against right bar
+      final longSurface = surfaceOf('b_ooc_u_long');
+      final longBar = barOf('b_ooc_u_long');
+      final longBubble = bubbleOf('b_ooc_u_long');
+      expect((longBar.right - longSurface.right).abs(), lessThanOrEqualTo(0.5));
+      expect(
+        (longBar.left - longBubble.right - 12.0).abs(),
+        lessThanOrEqualTo(1.5),
+      );
+      expect(longBubble.width, lessThanOrEqualTo(longSurface.width * 0.85));
+      expect(longBubble.height, greaterThan(50.0));
+
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundaryKey),
+        'b11-right-user-messages',
+        const Rect.fromLTWH(270, 48, 840, 760),
+      );
+
+      // Double-tapping right-aligned doAction still enters inline edit mode cleanly
+      await tester.tap(find.textContaining('顺着防波堤朝灯塔走去'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.textContaining('顺着防波堤朝灯塔走去'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-edit-field-b_do_short')), findsOneWidget);
+    },
+  );
 }

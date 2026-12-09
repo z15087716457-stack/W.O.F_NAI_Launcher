@@ -34,6 +34,7 @@ class TextStudioMarkdown extends StatelessWidget {
     this.lineHeight = 1.65,
     this.textColor,
     this.selectable = true,
+    this.shrinkWrapWidth = false,
     this.trailingCaret,
   });
 
@@ -42,6 +43,9 @@ class TextStudioMarkdown extends StatelessWidget {
   final double lineHeight;
   final Color? textColor;
   final bool selectable;
+  /// 为 true 时让内容按最长行实际像素宽度精准收缩（用于靠右对齐的玩家消息），
+  /// 避开 `SelectableText` 撑满可用宽度，同时经外层 `SelectionArea` 保留选中复制能力。
+  final bool shrinkWrapWidth;
   final Widget? trailingCaret;
 
   @override
@@ -73,9 +77,12 @@ class TextStudioMarkdown extends StatelessWidget {
       );
     }
 
+    final useOuterSelectionArea =
+        shrinkWrapWidth && selectable && trailingCaret == null;
     final mdWidget = MarkdownBody(
       data: trimmed,
-      selectable: selectable,
+      selectable: useOuterSelectionArea ? false : selectable,
+      fitContent: true,
       softLineBreak: true,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       inlineSyntaxes: [_CjkStrongSyntax()],
@@ -149,7 +156,9 @@ class TextStudioMarkdown extends StatelessWidget {
       ),
     );
 
-    if (trailingCaret == null) return mdWidget;
+    if (trailingCaret == null) {
+      return useOuterSelectionArea ? SelectionArea(child: mdWidget) : mdWidget;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

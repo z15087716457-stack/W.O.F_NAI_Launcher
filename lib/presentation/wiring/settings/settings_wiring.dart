@@ -333,6 +333,7 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       onImportTagIndex: () => _run(storage.importTags),
       onRescanGallery: () => _run(storage.rescan),
       onCleanThumbnails: () => _run(storage.cleanThumbnails),
+      onCleanDraftBackups: () => _run(storage.cleanDraftBackups),
       onOpenFolder: (folder) => _run(() {
         if (folder == SettingsFolder.agent &&
             _page == SettingsPageId.agent &&

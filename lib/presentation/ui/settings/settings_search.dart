@@ -400,6 +400,13 @@ List<SettingsHit> settingsIndex(BuildContext context) {
       'scan gallery',
     ),
     (
+      SettingsPageId.storage,
+      'clean-draft-backups',
+      l.set_stCleanDraftBackups,
+      l.set_stCleanDraftBackupsSub,
+      'draft backup clean',
+    ),
+    (
       SettingsPageId.about,
       'diagnostics',
       l.set_abCopyDiag,

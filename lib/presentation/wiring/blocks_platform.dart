@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:nai_launcher/core/utils/app_support_directory.dart';
 
+import '../../core/storage/generation_draft_backup.dart';
 import '../../core/utils/file_picker_utils.dart';
 import '../../core/utils/prompt_block_thumbnails.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
@@ -125,13 +126,14 @@ class BlocksPlatform {
 
   Future<void> backupDraft(String snapshot) async {
     final root = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(root.path, 'draft-backups'));
-    await directory.create(recursive: true);
-    await File(
-      p.join(
-        directory.path,
-        'before-blocks-${DateTime.now().microsecondsSinceEpoch}.json',
-      ),
-    ).writeAsString(snapshot, flush: true);
+    final directoryPath = p.join(
+      root.path,
+      GenerationDraftBackup.directoryName,
+    );
+    await writeDraftBackupTextInBackground(
+      directoryPath,
+      prefix: 'before-blocks',
+      snapshot: snapshot,
+    );
   }
 }

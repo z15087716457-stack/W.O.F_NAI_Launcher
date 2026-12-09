@@ -15604,6 +15604,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_stCleanBody => '한도를 넘는 썸네일을 지우고 필요할 때 다시 만듭니다.';
 
   @override
+  String get set_stCleanDraftBackups => '생성 초안 백업 정리';
+
+  @override
+  String get set_stCleanDraftBackupsSub =>
+      '과거 초안 스냅샷과 중복 제거된 소재를 비웁니다(평소에는 최근 7일 내 최대 50개만 자동 보관). 현재 초안과 갤러리는 유지됩니다';
+
+  @override
+  String get set_stCleanDraftBackupsTitle => '생성 초안 백업을 정리할까요?';
+
+  @override
+  String get set_stCleanDraftBackupsBody =>
+      '저장된 모든 과거 초안 스냅샷과 백업 소재를 삭제합니다. 현재 생성 초안, 갤러리 이미지, 라이브러리는 영향받지 않습니다.';
+
+  @override
   String get set_stAppData => '앱 데이터 위치';
 
   @override

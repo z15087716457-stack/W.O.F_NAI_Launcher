@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:nai_launcher/core/storage/generation_draft_backup.dart';
 import 'package:nai_launcher/core/utils/app_support_directory.dart';
 
 import '../../core/services/character_conversion_service.dart';
@@ -31,14 +31,15 @@ class OnlineDraftBackup {
 
   Future<void> save(String snapshot) async {
     final support = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(support.path, 'draft-backups'));
-    await directory.create(recursive: true);
-    await File(
-      p.join(
-        directory.path,
-        'before-online-${DateTime.now().microsecondsSinceEpoch}.json',
-      ),
-    ).writeAsString(snapshot, flush: true);
+    final directoryPath = p.join(
+      support.path,
+      GenerationDraftBackup.directoryName,
+    );
+    await writeDraftBackupTextInBackground(
+      directoryPath,
+      prefix: 'before-online',
+      snapshot: snapshot,
+    );
   }
 }
 
