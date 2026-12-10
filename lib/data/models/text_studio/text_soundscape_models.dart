@@ -72,7 +72,7 @@ enum TextSoundCategory {
   };
 }
 
-/// 单条随包内置真实录音条目元数据（共 68 轨：20 持续声场 + 48 瞬发 SFX）。
+/// 单条随包内置真实录音条目元数据（共 72 轨：20 持续声场 + 52 瞬发 SFX）。
 @immutable
 class TextSoundAssetSpec {
   const TextSoundAssetSpec({
@@ -292,7 +292,7 @@ const List<TextSoundAssetSpec> kTextBuiltinAmbSounds = [
   ),
 ];
 
-/// 48 轨写实瞬发 SFX（全部经亲耳听审与 `-14 LUFS` 标准化，含检定卡与倒计时专用音）。
+/// 52 轨写实瞬发 SFX（全部经亲耳听审与 `-14 LUFS` 标准化，含三档检定卡与倒计时专用音）。
 const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
   // 门 / 脚步 / 空间 (8)
   TextSoundAssetSpec(
@@ -723,8 +723,8 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     id: 'crit',
     isAmbience: false,
     category: TextSoundCategory.check,
-    labelZh: '大成功',
-    labelEn: 'Critical success',
+    labelZh: '大成功 · 通用清鸣',
+    labelEn: 'Critical success (neutral tone)',
     assetPath: 'assets/sounds/text_studio/sfx_crit.ogg',
     aliases: ['crit_success', 'victory', 'triumph'],
   ),
@@ -732,10 +732,46 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     id: 'fumble',
     isAmbience: false,
     category: TextSoundCategory.check,
-    labelZh: '大失败',
-    labelEn: 'Critical failure',
+    labelZh: '大失败 · 通用钝击',
+    labelEn: 'Critical failure (neutral impact)',
     assetPath: 'assets/sounds/text_studio/sfx_fumble.ogg',
     aliases: ['crit_fail', 'fail', 'failure', 'defeat'],
+  ),
+  TextSoundAssetSpec(
+    id: 'crit_mech',
+    isAmbience: false,
+    category: TextSoundCategory.check,
+    labelZh: '大成功 · 机械落锁',
+    labelEn: 'Critical success (mechanical lock)',
+    assetPath: 'assets/sounds/text_studio/sfx_crit_mech.ogg',
+    aliases: ['mech_success', 'unlock_success', 'hack_success'],
+  ),
+  TextSoundAssetSpec(
+    id: 'fumble_mech',
+    isAmbience: false,
+    category: TextSoundCategory.check,
+    labelZh: '大失败 · 机件卡死',
+    labelEn: 'Critical failure (mechanical jam)',
+    assetPath: 'assets/sounds/text_studio/sfx_fumble_mech.ogg',
+    aliases: ['mech_fail', 'lock_jam', 'hack_fail'],
+  ),
+  TextSoundAssetSpec(
+    id: 'crit_mystic',
+    isAmbience: false,
+    category: TextSoundCategory.check,
+    labelZh: '大成功 · 灵印清磬',
+    labelEn: 'Critical success (mystic chime)',
+    assetPath: 'assets/sounds/text_studio/sfx_crit_mystic.ogg',
+    aliases: ['crit_fantasy', 'mystic_success', 'seal_success'],
+  ),
+  TextSoundAssetSpec(
+    id: 'fumble_mystic',
+    isAmbience: false,
+    category: TextSoundCategory.check,
+    labelZh: '大失败 · 厄运反噬',
+    labelEn: 'Critical failure (mystic backlash)',
+    assetPath: 'assets/sounds/text_studio/sfx_fumble_mystic.ogg',
+    aliases: ['fumble_fantasy', 'mystic_fail', 'seal_fail'],
   ),
 ];
 

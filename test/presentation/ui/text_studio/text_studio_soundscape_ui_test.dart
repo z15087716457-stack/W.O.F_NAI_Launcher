@@ -316,13 +316,15 @@ void main() {
     );
 
     testWidgets(
-      'TextPendingRollCheckCard fires style-matched roll SFX on tap',
+      'TextPendingRollCheckCard fires style-matched roll & tiered crit/fumble SFX',
       (tester) async {
-        final sfxPlayed = <String>[];
-        final check = TextPendingRollCheck(
-          id: 'rc_1',
-          expr: '1d20',
-          dc: 12,
+        // 1. Tumbler -> tumbler start + crit_mech on critSuccess
+        final tumblerSfx = <String>[];
+        final tumblerCheck = TextPendingRollCheck(
+          id: 'rc_mech',
+          expr: '1d1',
+          dc: 1,
+          critSuccess: 1,
           label: '撬开密码锁',
           style: TextRollCheckStyle.tumbler,
           createdAt: DateTime(2026, 12, 10),
@@ -336,8 +338,9 @@ void main() {
             home: Scaffold(
               body: Center(
                 child: TextPendingRollCheckCard(
-                  check: check,
-                  onPlayRollSfx: sfxPlayed.add,
+                  check: tumblerCheck,
+                  reducedMotion: true,
+                  onPlayRollSfx: tumblerSfx.add,
                   onResolved: (_) {},
                   onDismiss: () {},
                 ),
@@ -347,10 +350,78 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.byKey(const Key('text-studio-roll-trigger-btn')));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(sfxPlayed, contains('tumbler'));
-        // Finish animation timers cleanly before tearDown
-        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+        expect(tumblerSfx, ['tumbler', 'crit_mech']);
+
+        // 2. Crest -> tumbler start + fumble_mystic on critFailure
+        final mysticSfx = <String>[];
+        final crestCheck = TextPendingRollCheck(
+          id: 'rc_mystic',
+          expr: '1d1',
+          dc: 20,
+          critFail: 1,
+          label: '破除封印',
+          style: TextRollCheckStyle.crest,
+          createdAt: DateTime(2026, 12, 10),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: TextPendingRollCheckCard(
+                  check: crestCheck,
+                  reducedMotion: true,
+                  onPlayRollSfx: mysticSfx.add,
+                  onResolved: (_) {},
+                  onDismiss: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('text-studio-roll-trigger-btn')));
+        await tester.pump();
+        expect(mysticSfx, ['tumbler', 'fumble_mystic']);
+
+        // 3. Plaque -> dice start + neutral crit on critSuccess
+        final neutralSfx = <String>[];
+        final plaqueCheck = TextPendingRollCheck(
+          id: 'rc_neutral',
+          expr: '1d1',
+          dc: 1,
+          critSuccess: 1,
+          label: '精准闪避',
+          style: TextRollCheckStyle.plaque,
+          createdAt: DateTime(2026, 12, 10),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: TextPendingRollCheckCard(
+                  check: plaqueCheck,
+                  reducedMotion: true,
+                  onPlayRollSfx: neutralSfx.add,
+                  onResolved: (_) {},
+                  onDismiss: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('text-studio-roll-trigger-btn')));
+        await tester.pump();
+        expect(neutralSfx, ['dice', 'crit']);
       },
     );
   });

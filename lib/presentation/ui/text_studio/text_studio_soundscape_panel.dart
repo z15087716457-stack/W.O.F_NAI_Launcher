@@ -228,11 +228,12 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
 
           Divider(height: 1, color: c.border),
 
-          // 折叠 1：内置 68 轨声库快速叠轨 / 试听
+          // 折叠 1：内置全量声库快速叠轨 / 试听
           _CollapsibleSectionHeader(
             key: const Key('text-studio-soundscape-library-toggle'),
             title: '内置声库试听与叠轨',
-            trailingText: '68 轨',
+            trailingText:
+                '${kTextBuiltinAmbSounds.length + kTextBuiltinSfxSounds.length} 轨',
             expanded: _libraryExpanded,
             onTap: () => setState(() => _libraryExpanded = !_libraryExpanded),
           ),
@@ -285,14 +286,14 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
           children: [
             Expanded(
               child: _ModeTabChip(
-                label: '持续声场 (20)',
+                label: '持续声场 (${kTextBuiltinAmbSounds.length})',
                 selected: _browseAmb,
                 onTap: () => setState(() => _browseAmb = true),
               ),
             ),
             Expanded(
               child: _ModeTabChip(
-                label: '写实音效 (48)',
+                label: '写实音效 (${kTextBuiltinSfxSounds.length})',
                 selected: !_browseAmb,
                 onTap: () => setState(() => _browseAmb = false),
               ),

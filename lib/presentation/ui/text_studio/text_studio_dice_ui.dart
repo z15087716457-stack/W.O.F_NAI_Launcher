@@ -160,18 +160,35 @@ class _TextPendingRollCheckCardState extends State<TextPendingRollCheckCard>
     TextRollCheckStyle.ticket || TextRollCheckStyle.lot => 'card_shuffle',
   };
 
+  String _verdictSfxForStyle(
+    TextRollCheckStyle style, {
+    required bool isCritSuccess,
+  }) => switch (style) {
+    TextRollCheckStyle.tumbler || TextRollCheckStyle.ticket =>
+      isCritSuccess ? 'crit_mech' : 'fumble_mech',
+    TextRollCheckStyle.crest || TextRollCheckStyle.lot =>
+      isCritSuccess ? 'crit_mystic' : 'fumble_mystic',
+    TextRollCheckStyle.plaque ||
+    TextRollCheckStyle.horizon ||
+    TextRollCheckStyle.wheel => isCritSuccess ? 'crit' : 'fumble',
+  };
+
   void _emitVerdictSfx(TextRollCheckResult res) {
     final play = widget.onPlayRollSfx;
     if (play == null) return;
     if (res.verdict == TextRollVerdict.critSuccess) {
-      play('crit');
+      play(_verdictSfxForStyle(widget.check.style, isCritSuccess: true));
     } else if (res.verdict == TextRollVerdict.critFailure) {
-      play('fumble');
+      play(_verdictSfxForStyle(widget.check.style, isCritSuccess: false));
     }
   }
 
   void _onAnimStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed || !mounted) return;
+    if (status != AnimationStatus.completed ||
+        !mounted ||
+        _phase != _RollPhase.rolling) {
+      return;
+    }
     final res = _resolved;
     if (res == null) return;
     setState(() => _phase = _RollPhase.settled);

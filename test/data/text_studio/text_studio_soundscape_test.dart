@@ -194,10 +194,10 @@ class _FakeAudioPiBridge implements TextStoryPiEngineBridge {
 }
 
 void main() {
-  group('TextSoundscapeCatalog & 68-track real OGG library', () {
-    test('contains 20 ambience + 48 SFX tracks and every OGG exists on disk', () {
+  group('TextSoundscapeCatalog & 72-track real OGG library', () {
+    test('contains 20 ambience + 52 SFX tracks and every OGG exists on disk', () {
       expect(kTextBuiltinAmbSounds.length, 20);
-      expect(kTextBuiltinSfxSounds.length, 48);
+      expect(kTextBuiltinSfxSounds.length, 52);
       final allIds = <String>{};
       for (final spec in [
         ...kTextBuiltinAmbSounds,
@@ -216,7 +216,7 @@ void main() {
           reason: 'Asset suspiciously small: ${spec.assetPath}',
         );
       }
-      expect(allIds.length, 68);
+      expect(allIds.length, 72);
     });
 
     test('resolves exact IDs, synonym aliases, off, custom:*, and rejects unknown', () {
@@ -236,6 +236,13 @@ void main() {
       expect(TextSoundscapeCatalog.resolveSfxId('gun'), 'gunshot');
       expect(TextSoundscapeCatalog.resolveSfxId('tinnitus'), 'ringing');
       expect(TextSoundscapeCatalog.resolveSfxId('dice_roll'), 'dice');
+      expect(TextSoundscapeCatalog.resolveSfxId('unlock_success'), 'crit_mech');
+      expect(TextSoundscapeCatalog.resolveSfxId('lock_jam'), 'fumble_mech');
+      expect(TextSoundscapeCatalog.resolveSfxId('crit_fantasy'), 'crit_mystic');
+      expect(
+        TextSoundscapeCatalog.resolveSfxId('fumble_fantasy'),
+        'fumble_mystic',
+      );
       expect(
         TextSoundscapeCatalog.resolveSfxId('custom:bell_01'),
         'custom:bell_01',

@@ -42,9 +42,13 @@
 | `sfx_sword_draw.ogg` | `sfx/action` | 拔剑出鞘 | 1.24s | 15.0 KB | -2.8 / -23.5 dB | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack WEAPSwrd_SwordScrape_OS_01.ogg |
 | `sfx_wolf_howl.ogg` | `sfx/action` | 远方狼嚎 | 2.8s | 30.6 KB | -6.6 / -16.5 dB | CC0 / Pixabay (Moodist) | remvze/moodist animals/wolf.mp3 |
 | `sfx_card_shuffle.ogg` | `sfx/check` | 洗牌抽签 | 1.4s | 22.7 KB | -1.1 / -32.4 dB | CC0 1.0 | Kenney Casino Audio cardShuffle.ogg |
-| `sfx_crit.ogg` | `sfx/check` | 大成功 | 2.0s | 29.0 KB | -1.9 / -19.4 dB | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack MUSCStngr_LevelUpOrchestral_OS_01.ogg |
+| `sfx_crit.ogg` | `sfx/check` | 大成功 · 通用清鸣 | 1.6s | 17.6 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack UIAlert_MusicTone_OS_03.ogg |
+| `sfx_crit_mech.ogg` | `sfx/check` | 大成功 · 机械落锁 | 0.54s | 10.0 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack UIClick_MetalConfirm_OS_01.ogg |
+| `sfx_crit_mystic.ogg` | `sfx/check` | 大成功 · 灵印清磬 | 1.24s | 16.7 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack UIClick_MagicalConfirm_OS_01.ogg |
 | `sfx_dice.ogg` | `sfx/check` | 普通掷骰 | 0.57s | 11.8 KB | -1.1 / -25.8 dB | CC0 1.0 | Kenney Casino Audio diceThrow2.ogg |
-| `sfx_fumble.ogg` | `sfx/check` | 大失败 | 2.2s | 32.8 KB | -3.5 / -17.2 dB | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack MUSCStngr_LossOrchestral_OS_01.ogg |
+| `sfx_fumble.ogg` | `sfx/check` | 大失败 · 通用钝击 | 1.55s | 19.6 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack DSGNImpt_ImpactCreepyReverb_OS_02.ogg |
+| `sfx_fumble_mech.ogg` | `sfx/check` | 大失败 · 机件卡死 | 0.53s | 8.4 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack UIAlert_MetalError_OS_01.ogg |
+| `sfx_fumble_mystic.ogg` | `sfx/check` | 大失败 · 厄运反噬 | 1.43s | 19.2 KB | -14 LUFS | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack UIAlert_MagicalError_OS_01.ogg |
 | `sfx_tick.ogg` | `sfx/check` | 倒计时滴答 | 0.35s | 5.9 KB | -2.9 / -23.1 dB | CC0 / Pixabay (Moodist) | remvze/moodist things/clock.mp3 (single beat) |
 | `sfx_tumbler.ogg` | `sfx/check` | 开锁拨齿 | 1.41s | 21.9 KB | -3.3 / -26.3 dB | CC-BY 4.0 (Meta Oculus Audio Pack) | Meta Oculus Audio Pack MECHLock_DoorUnlockKey_OS_01.ogg |
 | `sfx_wheel.ogg` | `sfx/check` | 轮盘/老虎机 | 1.34s | 12.8 KB | -1.2 / -22.6 dB | CC0 1.0 | wyzowl/sfx-kit mechanical-ratchet-heavy.wav (decelerating spin) |
