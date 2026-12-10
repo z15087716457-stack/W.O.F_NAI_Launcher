@@ -7,14 +7,11 @@ import '../providers/pill_roll_coordinator.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../ui/blocks/blocks_contract.dart';
-import '../ui/blocks/blocks_quick.dart';
-import '../ui/kit/ui_dialog.dart';
 import '../utils/prompt_block_bundle_insertion.dart';
 import '../widgets/common/app_toast.dart';
+import '../widgets/prompt/blocks/prompt_block_colors.dart';
 import 'blocks_actions.dart';
 import 'blocks_generation_target.dart';
-import 'blocks_library_backend.dart';
-import 'blocks_mapping.dart';
 import 'blocks_preferences.dart';
 
 Future<void> showBlockQuickSave(
@@ -32,7 +29,6 @@ Future<void> showBlockQuickSave(
   if (atoms.isEmpty) return;
   final library = ref.read(promptBlockLibraryNotifierProvider).valueOrNull;
   if (library == null) return;
-  final backend = ref.read(blocksLibraryBackendProvider);
   final guard = ref.read(blocksGenerationTargetProvider);
   final preferencesNotifier = ref.read(blocksPreferencesProvider.notifier);
   final prefs =
@@ -41,50 +37,32 @@ Future<void> showBlockQuickSave(
   final laneBefore = scope == null
       ? null
       : ref.read(pillWorkspaceProvider(scope)).document;
-  final result = await showDialog<BlockQuickDraft>(
-    context: context,
-    barrierColor: Colors.transparent,
-    builder: (ctx) => Material(
-      type: MaterialType.transparency,
-      child: UiModal(
-        child: const SizedBox.shrink(),
-        onDismiss: () => Navigator.of(ctx).pop(),
-        dialog: (_) => BlockQuickSave(
-          data: BlockQuickSaveData(
-            atoms: atoms,
-            title: atoms.first,
-            color: Color(prefs.quickColor),
-            folders: blockFoldersOf(library, prefs.expanded),
-            replaceSelection: scope != null && prefs.replaceSelection,
-          ),
-          actions: BlockQuickSaveActions(
-            onSave: (draft) => Navigator.of(ctx).pop(draft),
-            onCancel: () => Navigator.of(ctx).pop(),
-          ),
-        ),
-      ),
-    ),
-  );
-  if (result == null || !context.mounted) return;
+
+  var replaceSelection = scope != null && prefs.replaceSelection;
   final host = BlocksActions(ref, context, () => context.mounted);
+  final block = await host.edit(
+    titleOverride: context.l10n.blocks_saveAsBlock,
+    initialDraft: BlockDraft(
+      title: atoms.first,
+      atoms: atoms,
+      color: Color(prefs.quickColor),
+    ),
+    initialReplaceSelection: scope == null ? null : replaceSelection,
+    onReplaceSelectionChanged: scope == null
+        ? null
+        : (v) => replaceSelection = v,
+  );
+  if (block == null || !context.mounted) return;
+
   await host.run(() async {
-    final block = await backend.save(
-      BlockDraft(
-        title: result.title,
-        atoms: result.atoms,
-        color: result.color,
-        icon: result.icon,
-        folderId: result.folderId,
-      ),
-    );
     await preferencesNotifier.change(
       (p) => p.copyWith(
-        quickColor: result.color.toARGB32(),
-        replaceSelection: result.replaceSelection,
+        quickColor: promptBlockColorFromString(block.color).toARGB32(),
+        replaceSelection: scope == null ? p.replaceSelection : replaceSelection,
       ),
     );
     if (!context.mounted) return;
-    if (result.replaceSelection && scope != null) {
+    if (replaceSelection && scope != null) {
       final committed = await guard.commit(
         () {
           final notifier = ref.read(pillWorkspaceProvider(scope).notifier);

@@ -17,8 +17,6 @@ import '../providers/local_gallery_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../services/image_workflow_launcher.dart';
 import '../ui/blocks/blocks_contract.dart';
-import '../ui/blocks/blocks_quick.dart';
-import '../ui/kit/ui_dialog.dart';
 import '../ui/viewer/viewer_contract.dart';
 import '../utils/krita_send_helper.dart';
 import '../utils/local_gallery_reference_factory.dart';
@@ -30,6 +28,9 @@ import '../widgets/common/image_detail/image_detail_data.dart';
 import '../widgets/common/precise_reference_type_dialog.dart';
 import '../widgets/drop/image_destination_dialog.dart';
 import '../widgets/gallery/category_picker_dialog.dart';
+import '../widgets/prompt/blocks/prompt_block_colors.dart';
+import 'blocks_actions.dart';
+import 'blocks_preferences.dart';
 import 'image_viewer_generation_target.dart';
 
 String? viewerSourcePath(ImageDetailData source) => switch (source) {
@@ -86,7 +87,7 @@ class ImageViewerActionHost {
       _success(l10n.image_copiedToClipboard);
       return false;
     } else if (action == ViewerAction.saveAsBlock) {
-      await _saveBlock(metadata?.prompt ?? '');
+      await _saveBlock(source, metadata, path: path);
       return false;
     } else if (action == ViewerAction.moveTo || action == ViewerAction.copyTo) {
       if (path != null) {
@@ -223,77 +224,57 @@ class ImageViewerActionHost {
     return false;
   }
 
-  Future<void> _saveBlock(String prompt) async {
-    final atoms = PillRollEngine.splitTopLevelAtoms(prompt);
-    if (atoms.isEmpty) {
+  Future<void> _saveBlock(
+    ImageDetailData source,
+    NaiImageMetadata? metadata, {
+    String? path,
+  }) async {
+    final atoms = PillRollEngine.splitTopLevelAtoms(metadata?.prompt ?? '');
+    final negativeAtoms = PillRollEngine.splitTopLevelAtoms(
+      metadata?.negativePrompt ?? '',
+    );
+    if (atoms.isEmpty && negativeAtoms.isEmpty) {
       return;
     }
-    final library = await ref.read(promptBlockLibraryNotifierProvider.future);
+    await ref.read(promptBlockLibraryNotifierProvider.future);
     if (!alive() || !context.mounted) {
       return;
     }
-    final folders = <BlocksFolder>[];
-    final visited = <String>{};
-    void append(String? parent, int depth) {
-      for (final folder in library.foldersIn(parent)) {
-        if (!visited.add(folder.id)) {
-          continue;
-        }
-        folders.add(
-          BlocksFolder(
-            id: folder.id,
-            name: folder.name,
-            count: library.blocksInFolderTree(folder.id).length,
-            parentId: parent,
-            depth: depth,
-            hasChildren: library.folders.any(
-              (child) => child.parentId == folder.id,
-            ),
-            expanded: true,
-          ),
-        );
-        append(folder.id, depth + 1);
-      }
-    }
-
-    append(null, 0);
-    final result = await showDialog<BlockQuickDraft>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (ctx) => Material(
-        type: MaterialType.transparency,
-        child: UiModal(
-          child: const SizedBox.shrink(),
-          onDismiss: () => Navigator.of(ctx).pop(),
-          dialog: (_) => BlockQuickSave(
-            data: BlockQuickSaveData(
-              atoms: atoms,
-              title: atoms.first,
-              folders: folders,
-              replaceSelection: false,
-            ),
-            actions: BlockQuickSaveActions(
-              onSave: (draft) => Navigator.of(ctx).pop(draft),
-              onCancel: () => Navigator.of(ctx).pop(),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (result == null || !alive() || !context.mounted) {
+    Uint8List? thumbBytes;
+    try {
+      thumbBytes = await source.getImageBytes();
+    } catch (_) {}
+    if (!alive() || !context.mounted) {
       return;
     }
-    await ref
-        .read(promptBlockLibraryNotifierProvider.notifier)
-        .createBlock(
-          title: result.title,
-          content: result.atoms.join(', '),
-          atoms: result.atoms,
-          color:
-              '#${result.color.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}',
-          iconName: result.icon,
-          folderId: result.folderId,
-        );
+    final prefs =
+        ref.read(blocksPreferencesProvider).valueOrNull ??
+        const BlocksPreferences();
+    final defaultTitle = atoms.isNotEmpty
+        ? atoms.first
+        : (path == null ? '' : p.basenameWithoutExtension(path));
+    final block = await BlocksActions(ref, context, alive).edit(
+      titleOverride: context.l10n.blocks_saveAsBlock,
+      initialDraft: BlockDraft(
+        title: defaultTitle,
+        atoms: atoms,
+        negativeAtoms: negativeAtoms,
+        color: Color(prefs.quickColor),
+        thumb: thumbBytes == null ? null : BlockThumb.fromBytes(thumbBytes),
+      ),
+    );
+    if (block == null || !alive() || !context.mounted) {
+      return;
+    }
+    unawaited(
+      ref
+          .read(blocksPreferencesProvider.notifier)
+          .change(
+            (p) => p.copyWith(
+              quickColor: promptBlockColorFromString(block.color).toARGB32(),
+            ),
+          ),
+    );
     _success(
       context.mounted
           ? context.l10n.blocks_saveAsBlock

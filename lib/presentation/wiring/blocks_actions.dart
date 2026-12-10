@@ -255,6 +255,9 @@ class BlocksActions {
     String? initialContent,
     String? folderId,
     BlockDraft? initialDraft,
+    String? titleOverride,
+    bool? initialReplaceSelection,
+    ValueChanged<bool>? onReplaceSelectionChanged,
     bool isFavorite = false,
   }) async {
     final service = backend;
@@ -282,6 +285,8 @@ class BlocksActions {
           dialog: (_) => BlockEditDialog(
             data: BlockEditData(
               blockId: id,
+              titleOverride: titleOverride,
+              replaceSelection: initialReplaceSelection,
               draft:
                   initialDraft ??
                   (block == null
@@ -329,6 +334,7 @@ class BlocksActions {
               },
               wrapThumbnailDrop: BlockThumbnailDropRegion.new,
               onCaptureParams: captureParams,
+              onReplaceSelectionChanged: onReplaceSelectionChanged,
             ),
           ),
         ),

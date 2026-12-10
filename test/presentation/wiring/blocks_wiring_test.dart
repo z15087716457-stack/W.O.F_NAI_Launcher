@@ -1118,6 +1118,11 @@ void main() {
         );
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('block-edit')), findsOneWidget);
+        expect(
+          find.byKey(const Key('block-edit-replace-selection')),
+          findsOneWidget,
+        );
         if (stale) {
           controller.value = const TextEditingValue(
             text: 'new user edit',
@@ -1127,7 +1132,7 @@ void main() {
               .read(pillWorkspaceProvider(PillScopes.main).notifier)
               .setText(controller.text);
         }
-        await tester.tap(find.byKey(const Key('block-quick-save')));
+        await tester.tap(find.byKey(const Key('block-edit-save')));
         await flush(tester);
         expect(backend.library.blocks, hasLength(2));
         final lane = container.read(pillWorkspaceProvider(PillScopes.main));
@@ -1164,6 +1169,51 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'quick save with replaceSelection toggled off saves via BlockEditDialog without mutating text',
+    (tester) async {
+      final controller = TextEditingController.fromValue(
+        const TextEditingValue(
+          text: 'left selected right',
+          selection: TextSelection(baseOffset: 5, extentOffset: 13),
+        ),
+      );
+      addTearDown(controller.dispose);
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .setText(controller.text);
+      await mount(
+        tester,
+        Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () => showBlockQuickSave(
+              context,
+              ref,
+              controller,
+              scope: PillScopes.main,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('block-edit-replace-selection')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('block-edit-save')));
+      await flush(tester);
+
+      expect(backend.library.blocks, hasLength(2));
+      expect(controller.text, 'left selected right');
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        isEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('delete and undo operate only on this deletion snapshot', (
     tester,

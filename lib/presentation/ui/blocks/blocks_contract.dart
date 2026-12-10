@@ -1256,6 +1256,8 @@ class BlockEditData {
   const BlockEditData({
     required this.draft,
     this.blockId,
+    this.titleOverride,
+    this.replaceSelection,
     this.folders = const [],
     this.tags = const [],
     this.catalog = const BlockParamCatalog(),
@@ -1269,6 +1271,12 @@ class BlockEditData {
 
   /// null = 新建。
   final String? blockId;
+
+  /// 可选标题覆盖（例如从提示词选区或看图器进入时显示「存为块」）。
+  final String? titleOverride;
+
+  /// 非 null 时在底栏左侧显示「保存后把选中的文字换成这个块」开关，并以此为初始值。
+  final bool? replaceSelection;
   final List<BlocksFolder> folders;
 
   /// 库里已有的标签（加标签时的候选）。
@@ -1292,6 +1300,7 @@ class BlockEditActions {
     this.wrapThumbnailDrop,
     required this.onCaptureParams,
     this.onDelete,
+    this.onReplaceSelectionChanged,
   });
 
   /// 保存（Ctrl+Enter 同）。签名对应旧 `PromptBlockEditDialog.show` / `createWithDialog` 的返回值。
@@ -1304,6 +1313,9 @@ class BlockEditActions {
 
   /// 删除块（新建时不传）。界面先确认。
   final VoidCallback? onDelete;
+
+  /// 当 [BlockEditData.replaceSelection] 非 null 时，切换开关回调。
+  final ValueChanged<bool>? onReplaceSelectionChanged;
 }
 
 // ───────────────────────────── 选中文字存为块 ─────────────────────────────

@@ -177,6 +177,7 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
   final _positiveEditor = GlobalKey<_AtomEditorState>();
   final _negativeEditor = GlobalKey<_AtomEditorState>();
   var _confirmDelete = false;
+  late var _replaceSelection = widget.data.replaceSelection ?? false;
   UiPopoverAnchor? _pop;
   WidgetBuilder? _popBuilder;
 
@@ -284,9 +285,10 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                     spacing: 10,
                     children: [
                       Text(
-                        isNew
-                            ? l10n.blocks_newBlock
-                            : l10n.blocks_editBlockTitle,
+                        widget.data.titleOverride ??
+                            (isNew
+                                ? l10n.blocks_newBlock
+                                : l10n.blocks_editBlockTitle),
                         style: UiText.sans(
                           16,
                           weight: FontWeight.w700,
@@ -370,6 +372,44 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                           children: [Text(l10n.blocks_delete)],
                         ),
                       ],
+                      if (widget.data.replaceSelection != null &&
+                          widget.actions.onDelete == null)
+                        UiPressable(
+                          key: const Key('block-edit-replace-selection'),
+                          onTap: () {
+                            final next = !_replaceSelection;
+                            setState(() => _replaceSelection = next);
+                            widget.actions.onReplaceSelectionChanged?.call(
+                              next,
+                            );
+                          },
+                          builder: (context, hover) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hover ? c.hover : c.control,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _replaceSelection
+                                    ? c.accent.withValues(alpha: .35)
+                                    : c.line,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                UiSwitch(value: _replaceSelection),
+                                Text(
+                                  l10n.blocks_replaceSelection,
+                                  style: UiText.sans(12, color: c.ink),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       const Spacer(),
                       UiGlyph(UiGlyphs.keyboard, size: 13, color: c.faint),
                       Text(
@@ -835,6 +875,7 @@ class _BlockEditDialogState extends State<BlockEditDialog> {
                     key: const Key('block-edit-title'),
                     value: _d.title,
                     autofocus: widget.data.blockId == null,
+                    selectAll: widget.data.replaceSelection != null,
                     hint: _atoms.isEmpty
                         ? l10n.blocks_namePlaceholder
                         : _atoms.first,
