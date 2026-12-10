@@ -2466,9 +2466,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagLibrary_tags => 'Tags';
 
   @override
-  String get resetToDefault => 'Reset to Default';
-
-  @override
   String get metadataImport_generationSection => 'Generation Parameters';
 
   @override
@@ -3032,12 +3029,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selection_cut_to_layer => 'Cut to Layer';
 
   @override
-  String get selectAll => 'Select All';
-
-  @override
-  String get clearSelection => 'Clear';
-
-  @override
   String get shortcut_context_vibe_detail => 'Vibe Detail';
 
   @override
@@ -3274,9 +3265,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get comfyImport_globalPrompt => 'Global Prompt';
-
-  @override
-  String get includePrereleaseUpdates => 'Include Prerelease Versions';
 
   @override
   String get updateAvailable => 'Update Available';

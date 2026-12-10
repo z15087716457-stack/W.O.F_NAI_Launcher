@@ -4392,12 +4392,6 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get tagLibrary_tags;
 
-  /// No description provided for @resetToDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset to Default'**
-  String get resetToDefault;
-
   /// No description provided for @metadataImport_generationSection.
   ///
   /// In en, this message translates to:
@@ -5412,18 +5406,6 @@ abstract class AppLocalizations {
   /// **'Cut to Layer'**
   String get selection_cut_to_layer;
 
-  /// No description provided for @selectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select All'**
-  String get selectAll;
-
-  /// No description provided for @clearSelection.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get clearSelection;
-
   /// No description provided for @shortcut_context_vibe_detail.
   ///
   /// In en, this message translates to:
@@ -5819,12 +5801,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Global Prompt'**
   String get comfyImport_globalPrompt;
-
-  /// No description provided for @includePrereleaseUpdates.
-  ///
-  /// In en, this message translates to:
-  /// **'Include Prerelease Versions'**
-  String get includePrereleaseUpdates;
 
   /// No description provided for @updateAvailable.
   ///

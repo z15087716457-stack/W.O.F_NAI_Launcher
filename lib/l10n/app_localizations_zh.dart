@@ -2346,9 +2346,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagLibrary_tags => '标签';
 
   @override
-  String get resetToDefault => '重置为默认';
-
-  @override
   String get metadataImport_generationSection => '生成参数';
 
   @override
@@ -2902,12 +2899,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selection_cut_to_layer => '剪切到新图层';
 
   @override
-  String get selectAll => '全选';
-
-  @override
-  String get clearSelection => '清空';
-
-  @override
   String get shortcut_context_vibe_detail => 'Vibe 详情';
 
   @override
@@ -3132,9 +3123,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get comfyImport_globalPrompt => '全局提示词';
-
-  @override
-  String get includePrereleaseUpdates => '包含预发布版本';
 
   @override
   String get updateAvailable => '发现新版本';
@@ -23721,9 +23709,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tagLibrary_tags => '標籤';
 
   @override
-  String get resetToDefault => '重設為預設';
-
-  @override
   String get metadataImport_generationSection => '生成參數';
 
   @override
@@ -24277,12 +24262,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get selection_cut_to_layer => '剪下到新圖層';
 
   @override
-  String get selectAll => '全選';
-
-  @override
-  String get clearSelection => '清空';
-
-  @override
   String get shortcut_context_vibe_detail => 'Vibe 詳情';
 
   @override
@@ -24507,9 +24486,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get comfyImport_globalPrompt => '全域提示詞';
-
-  @override
-  String get includePrereleaseUpdates => '包含預發行版本';
 
   @override
   String get updateAvailable => '發現新版本';

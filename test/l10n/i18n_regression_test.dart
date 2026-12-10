@@ -262,7 +262,10 @@ Set<String> _placeholders(String message) {
 
 Set<String> _productionLocalizationReferences() {
   final references = <String>{};
-  final memberAccess = RegExp(r'\.\s*([A-Za-z_][A-Za-z0-9_]*)');
+  final commentPattern = RegExp(r'//[^\n]*|/\*[\s\S]*?\*/');
+  final wsAroundDot = RegExp(r'\s*\.\s*');
+  final memberAccess = RegExp(r'\.([A-Za-z_][A-Za-z0-9_]*)\b');
+  final shortL10nReceiver = RegExp(r'(?:^|[^A-Za-z0-9_])l\??$');
   final identifier = RegExp(r'[A-Za-z_][A-Za-z0-9_]*');
   final localizationExtension = RegExp(
     r'extension\s+\w+\s+on\s+AppLocalizations\b',
@@ -271,6 +274,18 @@ Set<String> _productionLocalizationReferences() {
     r'(?:^|/)lib/l10n/app_localizations(?:_[a-z]+)?\.dart$',
   );
 
+  bool looksLikeL10nReceiver(String prefix) {
+    final lower = prefix.toLowerCase();
+    if (lower.contains('l10n') ||
+        lower.contains('applocalizations') ||
+        lower.contains('localizations') ||
+        lower.contains('messages') ||
+        lower.contains('i18n')) {
+      return true;
+    }
+    return shortL10nReceiver.hasMatch(prefix);
+  }
+
   for (final entity in Directory('lib').listSync(recursive: true)) {
     if (entity is! File || !entity.path.endsWith('.dart')) continue;
 
@@ -278,17 +293,22 @@ Set<String> _productionLocalizationReferences() {
     if (generatedLocalization.hasMatch(normalizedPath)) continue;
 
     final content = entity.readAsStringSync();
-    references.addAll(
-      memberAccess
-          .allMatches(content)
-          .map((match) => match.group(1)!)
-          .where((name) => name.isNotEmpty),
-    );
+    final stripped = content.replaceAll(commentPattern, '');
+    final compact = stripped.replaceAll(wsAroundDot, '.');
+    for (final match in memberAccess.allMatches(compact)) {
+      final name = match.group(1)!;
+      if (name.isEmpty) continue;
+      final start = match.start > 40 ? match.start - 40 : 0;
+      final prefix = compact.substring(start, match.start).trim();
+      if (looksLikeL10nReceiver(prefix)) {
+        references.add(name);
+      }
+    }
 
     // AppLocalizations extensions can access generated getters without a dot.
-    if (localizationExtension.hasMatch(content)) {
+    if (localizationExtension.hasMatch(stripped)) {
       references.addAll(
-        identifier.allMatches(content).map((match) => match.group(0)!),
+        identifier.allMatches(stripped).map((match) => match.group(0)!),
       );
     }
   }

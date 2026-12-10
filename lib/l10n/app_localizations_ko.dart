@@ -2392,9 +2392,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tagLibrary_tags => '태그';
 
   @override
-  String get resetToDefault => '기본값으로 초기화';
-
-  @override
   String get metadataImport_generationSection => '생성 매개변수';
 
   @override
@@ -2951,12 +2948,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get selection_cut_to_layer => '레이어로 잘라내기';
 
   @override
-  String get selectAll => '모두 선택';
-
-  @override
-  String get clearSelection => '지우기';
-
-  @override
   String get shortcut_context_vibe_detail => 'Vibe 상세';
 
   @override
@@ -3189,9 +3180,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get comfyImport_globalPrompt => '전역 프롬프트';
-
-  @override
-  String get includePrereleaseUpdates => '시험판 버전 포함';
 
   @override
   String get updateAvailable => '업데이트 있음';

@@ -2392,9 +2392,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tagLibrary_tags => 'タグ';
 
   @override
-  String get resetToDefault => 'デフォルトにリセット';
-
-  @override
   String get metadataImport_generationSection => '生成パラメータ';
 
   @override
@@ -2951,12 +2948,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get selection_cut_to_layer => 'レイヤーにカット';
 
   @override
-  String get selectAll => 'すべて選択';
-
-  @override
-  String get clearSelection => 'クリア';
-
-  @override
   String get shortcut_context_vibe_detail => 'Vibe 詳細';
 
   @override
@@ -3187,9 +3178,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get comfyImport_globalPrompt => 'グローバル プロンプト';
-
-  @override
-  String get includePrereleaseUpdates => 'プレリリース バージョンを含む';
 
   @override
   String get updateAvailable => 'アップデートが利用可能です';
