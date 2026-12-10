@@ -37104,17 +37104,47 @@ abstract class AppLocalizations {
   /// **'Stop'**
   String get textStudio_actionStop;
 
-  /// No description provided for @textStudio_undo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get textStudio_undo;
-
   /// No description provided for @textStudio_retry.
   ///
   /// In en, this message translates to:
   /// **'Retry'**
   String get textStudio_retry;
+
+  /// No description provided for @textStudio_scrollToBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to bottom'**
+  String get textStudio_scrollToBottom;
+
+  /// No description provided for @textStudio_modeDescDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe an action to advance the scene'**
+  String get textStudio_modeDescDo;
+
+  /// No description provided for @textStudio_modeDescSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak dialogue in character'**
+  String get textStudio_modeDescSay;
+
+  /// No description provided for @textStudio_modeDescOoc.
+  ///
+  /// In en, this message translates to:
+  /// **'Discuss rules, pacing, or world state OOC'**
+  String get textStudio_modeDescOoc;
+
+  /// No description provided for @textStudio_modeDescStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Append prose directly to the story'**
+  String get textStudio_modeDescStory;
+
+  /// No description provided for @textStudio_modeDescInstruct.
+  ///
+  /// In en, this message translates to:
+  /// **'Steer the next turn without writing prose'**
+  String get textStudio_modeDescInstruct;
 
   /// No description provided for @textStudio_edit.
   ///

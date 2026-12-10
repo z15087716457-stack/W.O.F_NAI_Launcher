@@ -370,7 +370,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         story.stageState.toContextSummary(),
       ];
       dynamicNotes.add(
-        '[Story Stage — subtitle & canvas atmosphere; update or clear via story_stage]\n'
+        '[Story Stage — subtitle, canvas atmosphere & composer aura; update or clear via story_stage]\n'
         '${stageParts.join(' | ')}',
       );
     }
@@ -1098,8 +1098,12 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         final parts = <String>[
           if (args['clear_bg_fx'] == true) 'clear_bg_fx',
           if (args['bg_fx'] != null) 'bg=${args['bg_fx']}',
+          if (args['clear_composer_fx'] == true) 'clear_composer_fx',
+          if (args['composer_fx'] != null) 'composer=${args['composer_fx']}',
           if (args['pulse_fx'] != null) 'pulse=${args['pulse_fx']}',
           if (args['subtitle'] != null) 'subtitle',
+          if (args['choices'] is List)
+            'choices(${(args['choices'] as List).length})',
         ];
         return parts.join(' · ');
       case 'bash':
@@ -1270,6 +1274,7 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
         stageState,
         pulseFx,
         pulseTone,
+        choices,
       }) => ref
           .read(textStudioControllerProvider.notifier)
           .updateStoryStage(
@@ -1278,6 +1283,7 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
             stageState: stageState,
             pulseFx: pulseFx,
             pulseTone: pulseTone,
+            choices: choices,
           ),
       isAlive: () => alive,
     ),

@@ -130,10 +130,12 @@ void main() {
           stageState,
           pulseFx,
           pulseTone,
+          choices,
         }) {
           story = story.copyWith(
             subtitle: subtitle ?? story.subtitle,
             stageState: stageState ?? story.stageState,
+            suggestions: choices != null ? List.unmodifiable(choices) : story.suggestions,
           );
           if (pulseFx != null) {
             firedPulse = pulseFx;

@@ -1356,18 +1356,97 @@ class TextAdventureNotes {
       );
 }
 
-/// 文本冒险的快捷行动建议（RPG 对话轮式：短方向标签 [label] + 完整行动/台词 [text]）。
+/// 快捷剧情选项的语义外形（默认 `clean` 为克制 8px 软角微签，关键剧情节点可按需启用异形框）。
+enum TextChoiceShape {
+  clean,
+  chamfer,
+  seal,
+  jagged;
+
+  static TextChoiceShape fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'chamfer':
+      case 'tactical':
+      case 'bevel':
+        return TextChoiceShape.chamfer;
+      case 'seal':
+      case 'oracle':
+      case 'ritual':
+        return TextChoiceShape.seal;
+      case 'jagged':
+      case 'fracture':
+      case 'madness':
+        return TextChoiceShape.jagged;
+      case 'clean':
+      default:
+        return TextChoiceShape.clean;
+    }
+  }
+}
+
+/// 快捷剧情选项的边缘氛围动效（默认 `none`，严守克制，每组建议最多 1 条特殊动效）。
+enum TextChoiceFx {
+  none,
+  blood,
+  ember,
+  glint,
+  tremor,
+  glitch,
+  pulse;
+
+  static TextChoiceFx fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'blood':
+      case 'bleed':
+      case 'drip':
+        return TextChoiceFx.blood;
+      case 'ember':
+      case 'embers':
+      case 'fire':
+      case 'flame':
+        return TextChoiceFx.ember;
+      case 'glint':
+      case 'sheen':
+      case 'shine':
+        return TextChoiceFx.glint;
+      case 'tremor':
+      case 'shake':
+        return TextChoiceFx.tremor;
+      case 'glitch':
+      case 'static':
+        return TextChoiceFx.glitch;
+      case 'pulse':
+      case 'heartbeat':
+        return TextChoiceFx.pulse;
+      case 'none':
+      default:
+        return TextChoiceFx.none;
+    }
+  }
+}
+
+/// 文本冒险的快捷行动建议（RPG 对话轮式：短方向标签 [label] + 完整行动/台词 [text] + 可选语义外观与动效）。
 @immutable
 class TextAdventureSuggestion {
   const TextAdventureSuggestion({
     required this.mode,
     required this.text,
     this.label = '',
+    this.icon = '',
+    this.tone = '',
+    this.shape = TextChoiceShape.clean,
+    this.fx = TextChoiceFx.none,
+    this.hint = '',
   });
 
   final TextComposerMode mode;
   final String label;
   final String text;
+  final String icon;
+  final String tone;
+  final TextChoiceShape shape;
+  final TextChoiceFx fx;
+  final String hint;
 
   /// 胶囊上展示的简短方向标签；旧存档未带 [label] 时自动从 [text] 截短兜底。
   String get displayLabel {
@@ -1378,10 +1457,43 @@ class TextAdventureSuggestion {
     return '${t.substring(0, 11).trim()}…';
   }
 
+  bool get hasSpecialFx => fx != TextChoiceFx.none;
+
+  bool get isStyled =>
+      icon.trim().isNotEmpty ||
+      tone.trim().isNotEmpty ||
+      shape != TextChoiceShape.clean ||
+      fx != TextChoiceFx.none;
+
+  TextAdventureSuggestion copyWith({
+    TextComposerMode? mode,
+    String? label,
+    String? text,
+    String? icon,
+    String? tone,
+    TextChoiceShape? shape,
+    TextChoiceFx? fx,
+    String? hint,
+  }) => TextAdventureSuggestion(
+    mode: mode ?? this.mode,
+    label: label ?? this.label,
+    text: text ?? this.text,
+    icon: icon ?? this.icon,
+    tone: tone ?? this.tone,
+    shape: shape ?? this.shape,
+    fx: fx ?? this.fx,
+    hint: hint ?? this.hint,
+  );
+
   Map<String, dynamic> toJson() => {
     'mode': mode == TextComposerMode.sayAction ? 'say' : 'do',
     if (label.trim().isNotEmpty) 'label': label.trim(),
     'text': text,
+    if (icon.trim().isNotEmpty) 'icon': icon.trim(),
+    if (tone.trim().isNotEmpty) 'tone': tone.trim(),
+    if (shape != TextChoiceShape.clean) 'shape': shape.name,
+    if (fx != TextChoiceFx.none) 'fx': fx.name,
+    if (hint.trim().isNotEmpty) 'hint': hint.trim(),
   };
 
   factory TextAdventureSuggestion.fromJson(Map<String, dynamic> json) {
@@ -1393,8 +1505,28 @@ class TextAdventureSuggestion {
       mode: mode,
       label: (json['label'] as String? ?? '').trim(),
       text: (json['text'] as String? ?? '').trim(),
+      icon: (json['icon'] as String? ?? '').trim(),
+      tone: (json['tone'] as String? ?? '').trim(),
+      shape: TextChoiceShape.fromName(json['shape'] as String?),
+      fx: TextChoiceFx.fromName(json['fx'] as String?),
+      hint: (json['hint'] as String? ?? '').trim(),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextAdventureSuggestion &&
+      other.mode == mode &&
+      other.label == label &&
+      other.text == text &&
+      other.icon == icon &&
+      other.tone == tone &&
+      other.shape == shape &&
+      other.fx == fx &&
+      other.hint == hint;
+
+  @override
+  int get hashCode => Object.hash(mode, label, text, icon, tone, shape, fx, hint);
 }
 
 /// 新一代文本模型采样与提示词编排参数。
@@ -2027,27 +2159,88 @@ enum TextStagePulseFx {
   }
 }
 
-/// `#12` 故事主画布持续氛围状态（由 `story_stage` 管理）。
+/// 输入框外缘光环/气息氛围特效（严守 18px 圆角几何不动，仅在外廓边缘渲染克制气息）。
+enum TextComposerAuraFx {
+  none,
+  mist,
+  embers,
+  frost,
+  pulse,
+  sweep,
+  glitch;
+
+  String get wireName => name;
+
+  static TextComposerAuraFx fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'mist':
+      case 'fog':
+      case 'haze':
+        return TextComposerAuraFx.mist;
+      case 'embers':
+      case 'ember':
+      case 'fire':
+      case 'flame':
+        return TextComposerAuraFx.embers;
+      case 'frost':
+      case 'ice':
+      case 'cold':
+        return TextComposerAuraFx.frost;
+      case 'pulse':
+      case 'heartbeat':
+      case 'blood':
+        return TextComposerAuraFx.pulse;
+      case 'sweep':
+      case 'orbit':
+      case 'comet':
+      case 'signal':
+        return TextComposerAuraFx.sweep;
+      case 'glitch':
+      case 'static':
+      case 'noise':
+        return TextComposerAuraFx.glitch;
+      case 'none':
+      default:
+        return TextComposerAuraFx.none;
+    }
+  }
+}
+
+/// `#12` 故事主画布持续氛围与输入框外缘气息状态（由 `story_stage` 统一管理）。
 @immutable
 class TextStoryStageState {
   const TextStoryStageState({
     this.bgFx = TextStageBgFx.none,
     this.bgTone = '',
     this.bgIntensity = TextStageBgIntensity.mid,
+    this.composerFx = TextComposerAuraFx.none,
+    this.composerTone = '',
   });
 
   final TextStageBgFx bgFx;
   final String bgTone;
   final TextStageBgIntensity bgIntensity;
+  final TextComposerAuraFx composerFx;
+  final String composerTone;
 
-  bool get isActive => bgFx != TextStageBgFx.none;
+  bool get hasBgFx => bgFx != TextStageBgFx.none;
+  bool get hasComposerFx => composerFx != TextComposerAuraFx.none;
+  bool get isActive => hasBgFx || hasComposerFx;
 
   String toContextSummary() {
-    if (!isActive) return 'bg_fx=none';
+    if (!isActive) return 'bg_fx=none, composer_fx=none';
     final parts = <String>[
-      'bg_fx=${bgFx.wireName}',
-      if (bgTone.trim().isNotEmpty) 'bg_tone=${bgTone.trim()}',
-      'bg_intensity=${bgIntensity.name}',
+      if (hasBgFx) ...[
+        'bg_fx=${bgFx.wireName}',
+        if (bgTone.trim().isNotEmpty) 'bg_tone=${bgTone.trim()}',
+        'bg_intensity=${bgIntensity.name}',
+      ] else
+        'bg_fx=none',
+      if (hasComposerFx) ...[
+        'composer_fx=${composerFx.wireName}',
+        if (composerTone.trim().isNotEmpty)
+          'composer_tone=${composerTone.trim()}',
+      ],
     ];
     return parts.join(', ');
   }
@@ -2056,10 +2249,14 @@ class TextStoryStageState {
     TextStageBgFx? bgFx,
     String? bgTone,
     TextStageBgIntensity? bgIntensity,
+    TextComposerAuraFx? composerFx,
+    String? composerTone,
   }) => TextStoryStageState(
     bgFx: bgFx ?? this.bgFx,
     bgTone: bgTone ?? this.bgTone,
     bgIntensity: bgIntensity ?? this.bgIntensity,
+    composerFx: composerFx ?? this.composerFx,
+    composerTone: composerTone ?? this.composerTone,
   );
 
   Map<String, dynamic> toJson() => {
@@ -2067,6 +2264,9 @@ class TextStoryStageState {
     if (bgTone.isNotEmpty) 'bgTone': bgTone,
     if (bgIntensity != TextStageBgIntensity.mid)
       'bgIntensity': bgIntensity.name,
+    if (composerFx != TextComposerAuraFx.none)
+      'composerFx': composerFx.wireName,
+    if (composerTone.isNotEmpty) 'composerTone': composerTone,
   };
 
   factory TextStoryStageState.fromJson(Map<String, dynamic> json) =>
@@ -2078,6 +2278,12 @@ class TextStoryStageState {
         bgIntensity: TextStageBgIntensity.fromName(
           (json['bgIntensity'] ?? json['bg_intensity']) as String?,
         ),
+        composerFx: TextComposerAuraFx.fromName(
+          (json['composerFx'] ?? json['composer_fx']) as String?,
+        ),
+        composerTone:
+            ((json['composerTone'] ?? json['composer_tone']) as String? ?? '')
+                .trim(),
       );
 
   @override
@@ -2085,10 +2291,13 @@ class TextStoryStageState {
       other is TextStoryStageState &&
       other.bgFx == bgFx &&
       other.bgTone == bgTone &&
-      other.bgIntensity == bgIntensity;
+      other.bgIntensity == bgIntensity &&
+      other.composerFx == composerFx &&
+      other.composerTone == composerTone;
 
   @override
-  int get hashCode => Object.hash(bgFx, bgTone, bgIntensity);
+  int get hashCode =>
+      Object.hash(bgFx, bgTone, bgIntensity, composerFx, composerTone);
 }
 
 /// 一次性瞬发画布演出信号（通过自增 `sequence` 保证连续触发也能可靠重播）。

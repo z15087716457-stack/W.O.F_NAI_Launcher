@@ -21426,10 +21426,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_actionStop => 'Stop';
 
   @override
-  String get textStudio_undo => 'Undo';
+  String get textStudio_retry => 'Retry';
 
   @override
-  String get textStudio_retry => 'Retry';
+  String get textStudio_scrollToBottom => 'Scroll to bottom';
+
+  @override
+  String get textStudio_modeDescDo => 'Describe an action to advance the scene';
+
+  @override
+  String get textStudio_modeDescSay => 'Speak dialogue in character';
+
+  @override
+  String get textStudio_modeDescOoc =>
+      'Discuss rules, pacing, or world state OOC';
+
+  @override
+  String get textStudio_modeDescStory => 'Append prose directly to the story';
+
+  @override
+  String get textStudio_modeDescInstruct =>
+      'Steer the next turn without writing prose';
 
   @override
   String get textStudio_edit => 'Edit';

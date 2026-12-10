@@ -9,6 +9,7 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_text.dart';
 import 'text_pixel_icon.dart';
+import 'text_studio_composer_fx.dart';
 
 /// 输入栏底部自定义「玩家交互盒」按需入口（1A：无栏目时彻底隐藏不占位置）。
 class TextActionDeckControlButton extends StatefulWidget {
@@ -172,7 +173,7 @@ class _TextActionDeckControlButtonState
     final stagedCount = widget.stagedActions.length;
 
     String? suffix;
-    Color suffixColor = c.muted;
+    Color suffixColor = c.faint;
     if (isOver) {
       suffix = '${overloadedTab.items.length}/${overloadedTab.capacity}';
       suffixColor = c.error;
@@ -181,8 +182,24 @@ class _TextActionDeckControlButtonState
       suffixColor = tone;
     } else if (singleTab != null && singleTab.capacity != null) {
       suffix = '${singleTab.items.length}/${singleTab.capacity}';
-      suffixColor = c.muted;
+      suffixColor = c.faint;
     }
+
+    final engaged = _hover || _open || stagedCount > 0;
+    final bgColor = isOver
+        ? c.error.withValues(alpha: (_hover || _open) ? .18 : .11)
+        : (stagedCount > 0
+              ? tone.withValues(alpha: (_hover || _open) ? .16 : .10)
+              : ((_hover || _open)
+                    ? TextStudioGlassStyle.segHoverFill(c)
+                    : Colors.transparent));
+    final border = isOver
+        ? Border.all(color: c.error.withValues(alpha: .46))
+        : (stagedCount > 0
+              ? Border.all(color: tone.withValues(alpha: .36))
+              : ((_hover || _open)
+                    ? Border.all(color: TextStudioGlassStyle.rim(c))
+                    : null));
 
     return Tooltip(
       message: deck.effectiveTitle,
@@ -195,25 +212,15 @@ class _TextActionDeckControlButtonState
           behavior: HitTestBehavior.opaque,
           onTap: _toggle,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 148),
+            constraints: const BoxConstraints(maxWidth: 152),
             child: Container(
               key: _anchorKey,
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              height: 26,
+              padding: const EdgeInsets.symmetric(horizontal: 7),
               decoration: BoxDecoration(
-                color: isOver
-                    ? c.error.withValues(alpha: (_hover || _open) ? .18 : .11)
-                    : ((_hover || _open)
-                          ? c.hover
-                          : (stagedCount > 0
-                                ? tone.withValues(alpha: .10)
-                                : Colors.transparent)),
-                borderRadius: BorderRadius.circular(6),
-                border: isOver
-                    ? Border.all(color: c.error.withValues(alpha: .46))
-                    : (_open
-                          ? Border.all(color: c.border)
-                          : null),
+                color: bgColor,
+                borderRadius: BorderRadius.circular(7),
+                border: border,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -223,7 +230,7 @@ class _TextActionDeckControlButtonState
                   TextPixelIcon(
                     iconKey: deck.effectiveIcon,
                     size: 14,
-                    color: isOver ? c.error : tone,
+                    color: isOver ? c.error : (engaged ? tone : c.muted),
                   ),
                   Flexible(
                     child: Text(
@@ -231,13 +238,11 @@ class _TextActionDeckControlButtonState
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: UiText.sans(
-                        12,
+                        11.5,
                         weight: FontWeight.w500,
                         color: isOver
                             ? c.error
-                            : ((_hover || _open || stagedCount > 0)
-                                  ? c.ink
-                                  : c.muted),
+                            : (engaged ? c.ink : c.muted),
                       ),
                     ),
                   ),
@@ -246,8 +251,12 @@ class _TextActionDeckControlButtonState
                       suffix,
                       key: const Key('text-studio-deck-btn-badge'),
                       style: UiText.mono(
-                        11,
-                        weight: isOver ? FontWeight.w700 : FontWeight.w500,
+                        10.5,
+                        weight: isOver
+                            ? FontWeight.w700
+                            : (stagedCount > 0
+                                  ? FontWeight.w600
+                                  : FontWeight.w400),
                         color: suffixColor,
                       ),
                     ),

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
@@ -23,6 +22,7 @@ import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
 import 'text_pixel_icon.dart';
+import 'text_studio_composer_fx.dart';
 import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_deck_ui.dart';
@@ -1125,6 +1125,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     required this.onCycleBranch,
     required this.onEditBlock,
     this.onEditAndResendBlock,
+    this.onRetryThis,
     required this.onRewindHere,
     this.onForkHere,
     required this.onAttachImage,
@@ -1150,6 +1151,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final ValueChanged<int> onCycleBranch;
   final ValueChanged<String> onEditBlock;
   final ValueChanged<String>? onEditAndResendBlock;
+  final VoidCallback? onRetryThis;
   final VoidCallback onRewindHere;
   final VoidCallback? onForkHere;
   final VoidCallback onAttachImage;
@@ -1439,11 +1441,21 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         trimmedProse.length <= 20 &&
         blk.illustration == null;
 
+    final isAiReply =
+        blk.source == TextBlockSource.ai || blk.source == TextBlockSource.oocAi;
+
     Widget buildActionRow() => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 2,
       children: [
         _TinyAction(label: l.textStudio_edit, onTap: _startEdit),
+        if (widget.isLast && isAiReply && widget.onRetryThis != null)
+          _TinyAction(
+            key: const Key('text-studio-block-retry-btn'),
+            icon: Icons.refresh_rounded,
+            label: l.textStudio_retry,
+            onTap: widget.onRetryThis!,
+          ),
         if (!widget.isLast)
           _TinyAction(
             label: l.textStudio_rewindHere,
@@ -1489,8 +1501,6 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final effectiveToolSteps = widget.isStreamingThis
         ? widget.liveToolSteps
         : blk.activeToolSteps;
-    final isAiReply =
-        blk.source == TextBlockSource.ai || blk.source == TextBlockSource.oocAi;
     final showHarnessThinking =
         widget.showInlineThinking &&
         isAiReply &&
@@ -2173,7 +2183,7 @@ class _SceneIllustrationCard extends StatelessWidget {
   }
 }
 
-/// 底部双层输入与生成动作条（上层纯无框全宽文本框 + 下层统一 28px 对齐操作条 + 渐隐托底）。
+/// 底部方案 C 悬浮单层磨砂输入框（无双色分层、无内部分隔线、外缘气息宿主 + 右侧紧凑模式菜单与语义圆钮）。
 class TextStudioComposerDock extends StatefulWidget {
   const TextStudioComposerDock({
     super.key,
@@ -2181,6 +2191,8 @@ class TextStudioComposerDock extends StatefulWidget {
     required this.actions,
     required this.onOpenContextModal,
     this.externalFillNotifier,
+    this.showScrollToBottom = false,
+    this.onScrollToBottom,
   });
 
   final TextStudioViewData data;
@@ -2188,6 +2200,8 @@ class TextStudioComposerDock extends StatefulWidget {
   final VoidCallback onOpenContextModal;
   final ValueNotifier<({String text, TextComposerMode mode})?>?
   externalFillNotifier;
+  final bool showScrollToBottom;
+  final VoidCallback? onScrollToBottom;
 
   @override
   State<TextStudioComposerDock> createState() => _TextStudioComposerDockState();
@@ -2330,42 +2344,51 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         ? TextComposerMode.sayAction
         : TextComposerMode.doAction;
     final suggestions = _effectiveAdventureSuggestions(story, scopedMode);
+    final enableFx = widget.data.readingPrefs.enableStageFx;
     final VoidCallback? onRefresh =
         widget.actions.onRefreshSuggestionsForMode != null
         ? () => widget.actions.onRefreshSuggestionsForMode!(scopedMode)
         : widget.actions.onRefreshSuggestions;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(5, 0, 6, 8),
+      padding: const EdgeInsets.fromLTRB(5, 0, 4, 0),
       child: Row(
-        spacing: 6,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: 7,
         children: [
-          Tooltip(
-            key: const Key('text-studio-suggestions-header'),
-            message: scopedMode == TextComposerMode.sayAction
-                ? '对话建议（Tab 切换行动 / 幕后）'
-                : '${l.textStudio_quickSuggestions}（Tab 切换对话 / 幕后）',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: _ComposerModePixelIcon(mode: scopedMode, size: 19),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
+            child: Tooltip(
+              key: const Key('text-studio-suggestions-header'),
+              message: scopedMode == TextComposerMode.sayAction
+                  ? '对话建议（Tab 切换行动 / 幕后）'
+                  : '${l.textStudio_quickSuggestions}（Tab 切换对话 / 幕后）',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: _ComposerModePixelIcon(mode: scopedMode, size: 19),
+              ),
             ),
           ),
           Flexible(
             child: _SuggestionStrip(
               key: ValueKey((story.id, scopedMode, suggestions)),
-              child: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _controller,
-                builder: (context, val, _) {
-                  final curText = val.text.trim();
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 5,
-                    children: [
-                      for (final sg in suggestions)
-                        _SuggestionChip(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 7,
+                  children: [
+                    for (var i = 0, animatedFxUsed = 0; i < suggestions.length; i++)
+                      () {
+                        final sg = suggestions[i];
+                        var allowAnim = false;
+                        if (sg.hasSpecialFx && animatedFxUsed < 2) {
+                          allowAnim = true;
+                          animatedFxUsed++;
+                        }
+                        return TextNarrativeChoiceChip(
                           suggestion: sg,
-                          selected:
-                              curText == sg.text.trim() &&
-                              scopedMode == sg.mode,
+                          enableStageFx: enableFx,
+                          allowAnimatedFx: allowAnim,
                           onTap: () {
                             widget.actions.onSetComposerMode(sg.mode);
                             _controller.value = TextEditingValue(
@@ -2376,20 +2399,23 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                             );
                             _focusNode.requestFocus();
                           },
-                        ),
-                    ],
-                  );
-                },
+                        );
+                      }(),
+                  ],
+                ),
               ),
             ),
           ),
           if (onRefresh != null)
-            _SuggestionRefreshBtn(
-              loading: widget.data.refreshingSuggestions,
-              tooltip: scopedMode == TextComposerMode.sayAction
-                  ? '换一批对话建议'
-                  : l.textStudio_refreshSuggestions,
-              onTap: onRefresh,
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 12),
+              child: _SuggestionRefreshBtn(
+                loading: widget.data.refreshingSuggestions,
+                tooltip: scopedMode == TextComposerMode.sayAction
+                    ? '换一批对话建议'
+                    : l.textStudio_refreshSuggestions,
+                onTap: onRefresh,
+              ),
             ),
         ],
       ),
@@ -2404,9 +2430,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     );
     return Padding(
       key: const Key('text-studio-director-macros-bar'),
-      padding: const EdgeInsets.fromLTRB(5, 0, 6, 8),
+      padding: const EdgeInsets.fromLTRB(5, 0, 4, 10),
       child: Row(
-        spacing: 6,
+        spacing: 7,
         children: [
           const Tooltip(
             key: Key('text-studio-director-macros-header'),
@@ -2424,7 +2450,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               maskKey: const Key('text-studio-director-macros-scroll'),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: 5,
+                spacing: 6,
                 children: [
                   for (final m in macros)
                     Tooltip(
@@ -2445,16 +2471,16 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                             _focusNode.requestFocus();
                           }
                         },
-                        borderRadius: BorderRadius.circular(99),
+                        borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          height: 26,
+                          height: 28,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: c.evo.withValues(alpha: .09),
-                            borderRadius: BorderRadius.circular(99),
+                            color: c.evo.withValues(alpha: .10),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: c.evo.withValues(alpha: .28),
+                              color: c.evo.withValues(alpha: .32),
                             ),
                           ),
                           child: Row(
@@ -2517,6 +2543,18 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         story.isThirdPartyEngine && story.params.keepThinkingHistory;
     final isThirdPartyOoc =
         story.isThirdPartyEngine && activeMode == TextComposerMode.ooc;
+    final enableFx = widget.data.readingPrefs.enableStageFx;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final useBlur = enableFx && !reducedMotion;
+    final activeAuraFx =
+        (!isThirdPartyOoc && enableFx)
+        ? story.stageState.composerFx
+        : TextComposerAuraFx.none;
+    final auraTone = TextComposerAuraHost.resolveActiveTone(
+      c,
+      activeAuraFx,
+      story.stageState.composerTone,
+    );
 
     return Container(
       key: const Key('text-studio-composer-dock-surface'),
@@ -2527,100 +2565,140 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
           maxWidth: widget.data.readingPrefs.columnWidth + 24,
         ),
         child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.data.generating &&
-                  widget.data.thinkingText.trim().isNotEmpty &&
-                  !useInlineThinking)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: TextStudioThinkingStrip(
-                    key: const Key('text-studio-thinking-strip'),
-                    thinkingText: widget.data.thinkingText,
-                    completed: widget.data.thinkingCompleted,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showScrollToBottom && widget.onScrollToBottom != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Align(
+                  alignment: Alignment.center,
+                  child: _ScrollToBottomPill(
+                    label: l.textStudio_scrollToBottom,
+                    useBlur: useBlur,
+                    onTap: widget.onScrollToBottom!,
                   ),
                 ),
-              if (story.isThirdPartyEngine &&
-                  isAdv &&
-                  widget.data.readingPrefs.showSuggestions &&
-                  !widget.data.generating &&
-                  !isThirdPartyOoc &&
-                  story.pendingRollCheck == null)
-                _buildQuickSuggestions(story, activeMode),
-              if (isThirdPartyOoc &&
-                  !widget.data.generating &&
-                  widget.data.directorMacros.isNotEmpty)
-                _buildDirectorMacrosStrip(c, story),
-              // 居上：居中非满行的待投掷检定卡（留白透气）
-              if (story.isThirdPartyEngine &&
-                  !isThirdPartyOoc &&
-                  story.pendingRollCheck != null)
-                TextPendingRollCheckCard(
-                  check: story.pendingRollCheck!,
-                  disabled: widget.data.generating,
-                  onResolved: (res) =>
-                      widget.actions.onRollCheckResolved?.call(res),
-                  onDismiss: () => widget.actions.onDismissRollCheck?.call(),
+              ),
+            if (widget.data.generating &&
+                widget.data.thinkingText.trim().isNotEmpty &&
+                !useInlineThinking)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextStudioThinkingStrip(
+                  key: const Key('text-studio-thinking-strip'),
+                  thinkingText: widget.data.thinkingText,
+                  completed: widget.data.thinkingCompleted,
                 ),
-              // 居下贴边：30px 纤细 A2 动态事件倒计时条紧贴 Composer 上沿
-              if (story.isThirdPartyEngine &&
-                  story.proactiveEnabled &&
-                  !isThirdPartyOoc &&
-                  story.activeDeadlineEvent != null)
-                TextProactiveDeadlineStrip(
-                  event: story.activeDeadlineEvent!,
-                  onTogglePause: () => widget.actions.onToggleDeadlinePaused
-                      ?.call(story.activeDeadlineEvent!.id),
-                  onDismiss: () => widget.actions.onDismissDeadlineEvent
-                      ?.call(story.activeDeadlineEvent!.id),
-                ),
-              ListenableBuilder(
+              ),
+            if (story.isThirdPartyEngine &&
+                isAdv &&
+                widget.data.readingPrefs.showSuggestions &&
+                !widget.data.generating &&
+                !isThirdPartyOoc &&
+                story.pendingRollCheck == null)
+              _buildQuickSuggestions(story, activeMode),
+            if (isThirdPartyOoc &&
+                !widget.data.generating &&
+                widget.data.directorMacros.isNotEmpty)
+              _buildDirectorMacrosStrip(c, story),
+            // 居上：居中非满行的待投掷检定卡（留白透气）
+            if (story.isThirdPartyEngine &&
+                !isThirdPartyOoc &&
+                story.pendingRollCheck != null)
+              TextPendingRollCheckCard(
+                check: story.pendingRollCheck!,
+                disabled: widget.data.generating,
+                onResolved: (res) =>
+                    widget.actions.onRollCheckResolved?.call(res),
+                onDismiss: () => widget.actions.onDismissRollCheck?.call(),
+              ),
+            // 居下贴边：30px 纤细 A2 动态事件倒计时条紧贴 Composer 上沿
+            if (story.isThirdPartyEngine &&
+                story.proactiveEnabled &&
+                !isThirdPartyOoc &&
+                story.activeDeadlineEvent != null)
+              TextProactiveDeadlineStrip(
+                event: story.activeDeadlineEvent!,
+                onTogglePause: () => widget.actions.onToggleDeadlinePaused
+                    ?.call(story.activeDeadlineEvent!.id),
+                onDismiss: () => widget.actions.onDismissDeadlineEvent
+                    ?.call(story.activeDeadlineEvent!.id),
+              ),
+            TextComposerAuraHost(
+              fx: activeAuraFx,
+              tone: story.stageState.composerTone,
+              enabled: enableFx && !isThirdPartyOoc,
+              borderRadius: 18,
+              child: ListenableBuilder(
                 listenable: _focusNode,
                 builder: (context, child) {
-                  Color cardBorder = _focusNode.hasFocus ? c.strong : c.border;
+                  final baseRim = TextStudioGlassStyle.rim(c);
+                  Color cardBorder = _focusNode.hasFocus
+                      ? c.strong
+                      : baseRim;
                   if (activeMode == TextComposerMode.sayAction) {
-                    cardBorder = c.warn.withValues(alpha: .42);
+                    cardBorder = Color.lerp(baseRim, c.warn, 0.38)!;
                   } else if (isThirdPartyOoc) {
-                    cardBorder = c.evo.withValues(alpha: .72);
+                    cardBorder = Color.lerp(baseRim, c.evo, 0.50)!;
                   } else if (activeMode == TextComposerMode.ooc ||
                       activeMode == TextComposerMode.instruct) {
-                    cardBorder = c.accent;
+                    cardBorder = c.accent.withValues(alpha: 0.65);
+                  } else if (auraTone != null) {
+                    cardBorder = Color.lerp(
+                      baseRim,
+                      auraTone,
+                      c.dark ? 0.36 : 0.44,
+                    )!;
                   }
+
+                  final innerWithTopHl = Stack(
+                    children: [
+                      child!,
+                      Positioned(
+                        top: 0,
+                        left: 10,
+                        right: 10,
+                        height: 1,
+                        child: IgnorePointer(
+                          child: ColoredBox(
+                            color: TextStudioGlassStyle.topHighlight(c),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+
+                  // T3 Code 性能铁律：仅在开启特效且非减少动态时挂载 BackdropFilter，关闭时彻底卸载。
+                  final body = useBlur
+                      ? BackdropFilter(
+                          key: const Key('text-studio-composer-backdrop'),
+                          filter: buildTextStudioGlassFilter(
+                            sigma: 20,
+                            saturation: 1.52,
+                          ),
+                          child: innerWithTopHl,
+                        )
+                      : innerWithTopHl;
+
                   return AnimatedContainer(
                     key: const Key('text-studio-composer-card'),
-                    duration: const Duration(milliseconds: 140),
+                    duration: const Duration(milliseconds: 160),
                     decoration: BoxDecoration(
-                      color: c.raised.withValues(alpha: c.dark ? 0.84 : 0.88),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: c.dark ? .44 : .11,
-                          ),
-                          blurRadius: 28,
-                          spreadRadius: -4,
-                          offset: const Offset(0, 10),
-                        ),
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: c.dark ? .24 : .05,
-                          ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      color: TextStudioGlassStyle.composerFill(
+                        c,
+                        frosted: useBlur,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: TextStudioGlassStyle.composerShadows(c),
                     ),
-                    // 11.2: 边框置于 foregroundDecoration，避免下排动作条在左下/右下圆角处吃断 1px 边框
+                    // 11.2: 边框置于 foregroundDecoration，避免圆角处被内层吃断 1px 边框
                     foregroundDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: cardBorder),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: child,
-                    ),
+                    child: body,
                   );
                 },
                 child: Column(
@@ -2642,7 +2720,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                               itemId,
                             ),
                       ),
-                    // 上层：全宽纯无框文本框（与原型一致，绝无内嵌灰框）
+                    // 上层：全宽纯无框文本框（与下排完全融为单一磨砂面，零分层、零横线）
                     Focus(
                       onKeyEvent: (_, event) {
                         if (event is! KeyDownEvent) {
@@ -2670,40 +2748,29 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                         return KeyEventResult.ignored;
                       },
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
+                        padding: const EdgeInsets.fromLTRB(16, 13, 16, 5),
                         child: TextField(
                           key: const Key('text-studio-composer-input'),
                           controller: _controller,
                           focusNode: _focusNode,
                           minLines: 2,
                           maxLines: 5,
-                          style: UiText.sans(13.5, color: c.ink, height: 1.65),
+                          style: UiText.sans(13.5, color: c.ink, height: 1.62),
                           decoration: uiBareDecoration(
                             hintText: _placeholder(context, activeMode),
                             hintStyle: UiText.sans(
                               13.5,
                               color: c.faint,
-                              height: 1.65,
+                              height: 1.62,
                             ),
                           ),
                         ),
                       ),
                     ),
 
-                    // 下层：统一 28px 齐平动作条（半透明以延续悬浮窗磨砂质感）
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.panel.withValues(alpha: c.dark ? 0.72 : 0.82),
-                        border: Border(
-                          top: BorderSide(
-                            color: c.border.withValues(alpha: .72),
-                          ),
-                        ),
-                      ),
+                    // 下层：方案 C 右重心极简动作条（完全透明融入单层磨砂壳，无顶线）
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 10, 10),
                       child: Row(
                         children: [
                           Expanded(
@@ -2711,35 +2778,8 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
                                 children: [
-                                  UiSegmented<TextComposerMode>(
-                                    values: modes,
-                                    selected: activeMode,
-                                    height: 28,
-                                    itemPadding: 9,
-                                    labelOf: (m) => _modeLabel(context, m),
-                                    onChanged: widget.actions.onSetComposerMode,
-                                  ),
-                                  Container(
-                                    width: 1,
-                                    height: 16,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                    ),
-                                    color: c.border,
-                                  ),
-                                  _GhostMiniButton(
-                                    icon: Icons.undo_rounded,
-                                    label: l.textStudio_undo,
-                                    onTap: widget.actions.onUndoLast,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  _GhostMiniButton(
-                                    icon: Icons.refresh_rounded,
-                                    label: l.textStudio_retry,
-                                    onTap: widget.actions.onRetryLast,
-                                  ),
-                                  const SizedBox(width: 4),
                                   TextStudioContextCapsule(
                                     assembly: ctx,
                                     thirdPartyStats: tpStats,
@@ -2752,8 +2792,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                         : null,
                                     onTap: widget.onOpenContextModal,
                                   ),
-                                  if (story.isThirdPartyEngine) ...[
-                                    const SizedBox(width: 2),
+                                  if (story.isThirdPartyEngine)
                                     TextProactiveControlButton(
                                       proactiveEnabled: story.proactiveEnabled,
                                       idleFallbackEnabled:
@@ -2776,59 +2815,65 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                                 idleFallbackSeconds,
                                           ),
                                     ),
-                                  ],
+                                  if (story.isThirdPartyEngine &&
+                                      !isThirdPartyOoc &&
+                                      story.actionDeck?.isVisible == true)
+                                    TextActionDeckControlButton(
+                                      deck: story.actionDeck,
+                                      stagedActions:
+                                          widget.data.stagedDeckActions,
+                                      pendingDiscards:
+                                          widget.data.pendingDeckDiscards,
+                                      onToggleStageItem: (tabId, itemId) =>
+                                          widget.actions.onToggleStageDeckItem
+                                              ?.call(tabId, itemId),
+                                      onDiscardItem: (tabId, itemId) => widget
+                                          .actions
+                                          .onDiscardDeckItem
+                                          ?.call(tabId, itemId),
+                                    ),
                                 ],
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          if (story.isThirdPartyEngine &&
-                              !isThirdPartyOoc &&
-                              story.actionDeck?.isVisible == true) ...[
-                            TextActionDeckControlButton(
-                              deck: story.actionDeck,
-                              stagedActions: widget.data.stagedDeckActions,
-                              pendingDiscards: widget.data.pendingDeckDiscards,
-                              onToggleStageItem: (tabId, itemId) => widget
-                                  .actions
-                                  .onToggleStageDeckItem
-                                  ?.call(tabId, itemId),
-                              onDiscardItem: (tabId, itemId) => widget
-                                  .actions
-                                  .onDiscardDeckItem
-                                  ?.call(tabId, itemId),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
                           if (widget.data.generating &&
                               widget.data.tokensPerSecond > 0)
-                            Container(
-                              margin: const EdgeInsets.only(right: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.accent.withValues(alpha: .13),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
                               child: Text(
-                                '${widget.data.tokensPerSecond.toStringAsFixed(0)} tok/s',
-                                style: UiText.mono(11, color: c.accent),
+                                '${widget.data.tokensPerSecond.toStringAsFixed(1)} t/s',
+                                key: const Key('text-studio-tps-label'),
+                                style: UiText.mono(11, color: c.faint),
                               ),
                             ),
-                          _BrandMiniButton(
-                            key: const Key('text-studio-generate-btn'),
-                            icon: widget.data.generating
-                                ? Icons.stop_rounded
-                                : (isThirdPartyOoc
-                                      ? Icons.send_rounded
-                                      : Icons.play_arrow_outlined),
-                            label: _actionButtonLabel(context, activeMode),
-                            shortcutHint: _actionShortcutHint(
-                              isAdv,
-                              activeMode,
+                          if (modes.length > 1) ...[
+                            _ComposerModeDropdownButton(
+                              modes: modes,
+                              activeMode: activeMode,
+                              isThirdParty: story.isThirdPartyEngine,
+                              useBlur: useBlur,
+                              labelOf: (m) => _modeLabel(context, m),
+                              onSelect: widget.actions.onSetComposerMode,
                             ),
+                            const SizedBox(width: 7),
+                          ],
+                          _ComposerRoundSendButton(
+                            key: const Key('text-studio-generate-btn'),
+                            mode: activeMode,
+                            isThirdParty: story.isThirdPartyEngine,
+                            generating: widget.data.generating,
+                            tooltip: () {
+                              final lbl = _actionButtonLabel(
+                                context,
+                                activeMode,
+                              );
+                              final hint = _actionShortcutHint(
+                                isAdv,
+                                activeMode,
+                              );
+                              return hint != null ? '$lbl ($hint)' : lbl;
+                            }(),
                             onTap: _submit,
                           ),
                         ],
@@ -2837,9 +2882,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
     );
   }
 
@@ -3328,68 +3374,635 @@ class _SuggestionRefreshBtnState extends State<_SuggestionRefreshBtn>
   }
 }
 
-class _SuggestionChip extends StatefulWidget {
-  const _SuggestionChip({
-    required this.suggestion,
+/// 悬浮在输入框正上方的磨砂「↓ 滚动到底部」胶囊（仅在向上翻阅距底超过阈值时显示）。
+class _ScrollToBottomPill extends StatefulWidget {
+  const _ScrollToBottomPill({
+    required this.label,
+    required this.useBlur,
     required this.onTap,
-    this.selected = false,
   });
 
-  final TextAdventureSuggestion suggestion;
+  final String label;
+  final bool useBlur;
   final VoidCallback onTap;
-  final bool selected;
 
   @override
-  State<_SuggestionChip> createState() => _SuggestionChipState();
+  State<_ScrollToBottomPill> createState() => _ScrollToBottomPillState();
 }
 
-class _SuggestionChipState extends State<_SuggestionChip> {
+class _ScrollToBottomPillState extends State<_ScrollToBottomPill> {
   var _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final isSay = widget.suggestion.mode == TextComposerMode.sayAction;
-    final activeBorder = isSay ? c.warn.withValues(alpha: .55) : c.strong;
-    final borderColor = widget.selected
-        ? activeBorder
-        : (_hover ? activeBorder : c.border);
-    final bgColor = widget.selected
-        ? c.control
-        : (_hover ? c.hover : c.raised);
+    final content = Container(
+      height: 27,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: TextStudioGlassStyle.pillFill(c, frosted: widget.useBlur),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: _hover ? c.strong : TextStudioGlassStyle.rim(c),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 14,
+            color: c.ink,
+          ),
+          Text(
+            widget.label,
+            style: UiText.sans(11.5, weight: FontWeight.w500, color: c.ink),
+          ),
+        ],
+      ),
+    );
+
+    final shell = ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: widget.useBlur
+          ? BackdropFilter(
+              filter: buildTextStudioGlassFilter(sigma: 18, saturation: 1.48),
+              child: content,
+            )
+          : content,
+    );
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        key: const Key('text-studio-scroll-to-bottom-btn'),
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedSlide(
+          duration: const Duration(milliseconds: 120),
+          offset: _hover ? const Offset(0, -0.04) : Offset.zero,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              boxShadow: TextStudioGlassStyle.pillShadows(c),
+            ),
+            child: shell,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 方案 C 右侧紧凑模式下拉触发器与悬浮磨砂菜单（兼容第三方 3 模式与官方 NAI 模式；Tab 键仍瞬间轮切）。
+class _ComposerModeDropdownButton extends StatefulWidget {
+  const _ComposerModeDropdownButton({
+    required this.modes,
+    required this.activeMode,
+    required this.isThirdParty,
+    required this.useBlur,
+    required this.labelOf,
+    required this.onSelect,
+  });
+
+  final List<TextComposerMode> modes;
+  final TextComposerMode activeMode;
+  final bool isThirdParty;
+  final bool useBlur;
+  final String Function(TextComposerMode mode) labelOf;
+  final ValueChanged<TextComposerMode> onSelect;
+
+  @override
+  State<_ComposerModeDropdownButton> createState() =>
+      _ComposerModeDropdownButtonState();
+}
+
+class _ComposerModeDropdownButtonState
+    extends State<_ComposerModeDropdownButton> {
+  final _anchorKey = GlobalKey();
+  OverlayEntry? _overlay;
+  var _hover = false;
+
+  bool get _open => _overlay != null;
+
+  @override
+  void dispose() {
+    _closeOverlay(notify: false);
+    super.dispose();
+  }
+
+  void _closeOverlay({bool notify = true}) {
+    _overlay?.remove();
+    _overlay = null;
+    if (notify && mounted) setState(() {});
+  }
+
+  void _toggleOverlay() {
+    if (_open) {
+      _closeOverlay();
+      return;
+    }
+    final box = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final overlay = Overlay.of(context);
+    final pos = box.localToGlobal(Offset.zero);
+    final screen = MediaQuery.sizeOf(context);
+    const popW = 216.0;
+    final left = (pos.dx + box.size.width - popW)
+        .clamp(12.0, math.max(12.0, screen.width - popW - 12.0))
+        .toDouble();
+    final bottom = (screen.height - pos.dy + 8.0)
+        .clamp(12.0, math.max(12.0, screen.height - 96.0))
+        .toDouble();
+
+    _overlay = OverlayEntry(
+      builder: (overlayCtx) {
+        final c = overlayCtx.ui;
+        final l = overlayCtx.l10n;
+        final panelContent = Container(
+          width: popW,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: TextStudioGlassStyle.pillFill(c, frosted: widget.useBlur),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: TextStudioGlassStyle.rim(c)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final m in widget.modes)
+                _ModePopoverItem(
+                  key: Key('text-studio-mode-opt-${m.name}'),
+                  mode: m,
+                  iconColor: _colorForMode(c, m, isThirdParty: widget.isThirdParty),
+                  label: widget.labelOf(m),
+                  subtitle: _descForMode(l, m),
+                  selected: m == widget.activeMode,
+                  onTap: () {
+                    _closeOverlay();
+                    widget.onSelect(m);
+                  },
+                ),
+            ],
+          ),
+        );
+
+        final clippedPanel = ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: widget.useBlur
+              ? BackdropFilter(
+                  filter: buildTextStudioGlassFilter(
+                    sigma: 22,
+                    saturation: 1.56,
+                  ),
+                  child: panelContent,
+                )
+              : panelContent,
+        );
+
+        return FocusScope(
+          autofocus: true,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _closeOverlay,
+            },
+            child: Focus(
+              autofocus: true,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _closeOverlay,
+                    ),
+                  ),
+                  Positioned(
+                    left: left,
+                    bottom: bottom,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: DecoratedBox(
+                        key: const Key('text-studio-composer-mode-popover'),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: TextStudioGlassStyle.composerShadows(c),
+                        ),
+                        child: clippedPanel,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    overlay.insert(_overlay!);
+    setState(() {});
+  }
+
+  static Color _colorForMode(
+    UiColors c,
+    TextComposerMode mode, {
+    required bool isThirdParty,
+  }) => switch (mode) {
+    TextComposerMode.sayAction => c.warn,
+    TextComposerMode.ooc => isThirdParty ? c.evo : c.accent,
+    TextComposerMode.instruct => c.accent,
+    TextComposerMode.doAction || TextComposerMode.story => c.ink,
+  };
+
+  static String _descForMode(AppLocalizations l, TextComposerMode mode) =>
+      switch (mode) {
+        TextComposerMode.doAction => l.textStudio_modeDescDo,
+        TextComposerMode.sayAction => l.textStudio_modeDescSay,
+        TextComposerMode.ooc => l.textStudio_modeDescOoc,
+        TextComposerMode.story => l.textStudio_modeDescStory,
+        TextComposerMode.instruct => l.textStudio_modeDescInstruct,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final tint = _colorForMode(
+      c,
+      widget.activeMode,
+      isThirdParty: widget.isThirdParty,
+    );
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        key: const Key('text-studio-composer-mode-trigger'),
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleOverlay,
+        child: Container(
+          key: _anchorKey,
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: (_hover || _open)
+                ? TextStudioGlassStyle.segHoverFill(c)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: (_hover || _open)
+                  ? TextStudioGlassStyle.rim(c)
+                  : Colors.transparent,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              _ComposerModeMenuIcon(
+                mode: widget.activeMode,
+                color: tint,
+                size: 14,
+              ),
+              Text(
+                widget.labelOf(widget.activeMode),
+                style: UiText.sans(12, weight: FontWeight.w500, color: tint),
+              ),
+              Text(
+                'Tab',
+                style: UiText.mono(10, color: c.faint),
+              ),
+              Icon(
+                _open
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 14,
+                color: c.faint,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 方案 C 模式触发器与浮层菜单专属微矩阵图标（直接承接上方 `_ComposerModePixelIcon` 的 7×7 意象：
+/// 行动双折角 `»` · 对话三点气泡 · 幕后四芒星火花 · 续写书页行 · 指令 `>_`，经小尺寸静态精修，零 Ticker）。
+class _ComposerModeMenuIcon extends StatelessWidget {
+  const _ComposerModeMenuIcon({
+    required this.mode,
+    required this.color,
+    this.size = 15,
+  });
+
+  final TextComposerMode mode;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(
+      painter: _ComposerModeMenuIconPainter(mode: mode, color: color),
+    ),
+  );
+}
+
+class _ComposerModeMenuIconPainter extends CustomPainter {
+  const _ComposerModeMenuIconPainter({
+    required this.mode,
+    required this.color,
+  });
+
+  final TextComposerMode mode;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 7;
+    const pad = 0.5;
+    final cell = (size.width - pad * 2) / n;
+    final gap = math.max(0.32, cell * 0.14);
+    final sq = math.max(1.0, cell - gap);
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    void dot(int row, int col, double alpha, {double dxCells = 0}) {
+      if (alpha <= 0.01) return;
+      paint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+      final x = pad + (col + dxCells) * cell + gap / 2;
+      final y = pad + row * cell + gap / 2;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, sq, sq),
+          const Radius.circular(0.42),
+        ),
+        paint,
+      );
+    }
+
+    switch (mode) {
+      case TextComposerMode.sayAction:
+        // 承接动态对白气泡：加深轮廓便于 14–16px 亮/暗清晰识别 + 三点渐隐涟漪
+        for (var r = 0; r < n; r++) {
+          for (var col = 0; col < n; col++) {
+            final isBorder =
+                ((r == 0 || r == 4) && col >= 1 && col <= 5) ||
+                ((r >= 1 && r <= 3) && (col == 0 || col == 6)) ||
+                (r == 5 && col == 1) ||
+                (r == 6 && col == 0);
+            if (isBorder) {
+              dot(r, col, 0.86);
+            }
+          }
+        }
+        dot(2, 2, 1.0);
+        dot(2, 3, 0.72);
+        dot(2, 4, 0.44);
+      case TextComposerMode.ooc:
+        // 承接动态幕后四芒星火花：中心高亮 + 四向射线柔和衰减 + 微弱斜角星屑
+        for (var r = 0; r < n; r++) {
+          for (var col = 0; col < n; col++) {
+            final dr = (r - 3).abs();
+            final dc = (col - 3).abs();
+            if (dr == 0 && dc == 0) {
+              dot(r, col, 1.0);
+            } else if (dr + dc == 1) {
+              dot(r, col, 0.86);
+            } else if ((dr == 0 && dc == 2) || (dc == 0 && dr == 2)) {
+              dot(r, col, 0.58);
+            } else if ((dr == 0 && dc == 3) || (dc == 0 && dr == 3)) {
+              dot(r, col, 0.28);
+            } else if (dr == 1 && dc == 1) {
+              dot(r, col, 0.24);
+            }
+          }
+        }
+      case TextComposerMode.story:
+        // 书页续写行 + 末行笔尖光标
+        for (var col = 0; col <= 5; col++) {
+          dot(1, col, 0.88);
+        }
+        for (var col = 0; col <= 6; col++) {
+          dot(3, col, 0.76);
+        }
+        for (var col = 0; col <= 3; col++) {
+          dot(5, col, 0.76);
+        }
+        dot(5, 5, 1.0);
+      case TextComposerMode.instruct:
+        // 指令终端 `>_`
+        dot(1, 0, 0.96);
+        dot(2, 1, 0.96);
+        dot(3, 2, 0.96);
+        dot(4, 1, 0.96);
+        dot(5, 0, 0.96);
+        dot(5, 3, 0.64);
+        dot(5, 4, 0.64);
+        dot(5, 5, 0.64);
+      case TextComposerMode.doAction:
+        // 承接动态双折角 `»`：紧凑排布并水平居中，前锋折角高亮、尾随折角微淡营造前进势能
+        const trailPts = [(1, 0), (2, 1), (3, 2), (4, 1), (5, 0)];
+        const leadPts = [(1, 3), (2, 4), (3, 5), (4, 4), (5, 3)];
+        for (final (r, col) in trailPts) {
+          dot(r, col, 0.48, dxCells: 0.5);
+        }
+        for (final (r, col) in leadPts) {
+          dot(r, col, 0.98, dxCells: 0.5);
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ComposerModeMenuIconPainter oldDelegate) =>
+      oldDelegate.mode != mode || oldDelegate.color != color;
+}
+
+class _ModePopoverItem extends StatefulWidget {
+  const _ModePopoverItem({
+    super.key,
+    required this.mode,
+    required this.iconColor,
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final TextComposerMode mode;
+  final Color iconColor;
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_ModePopoverItem> createState() => _ModePopoverItemState();
+}
+
+class _ModePopoverItemState extends State<_ModePopoverItem> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final bg = widget.selected
+        ? (c.dark
+              ? TextStudioGlassStyle.segActiveFill(c)
+              : const Color(0x100F172A))
+        : (_hover ? TextStudioGlassStyle.segHoverFill(c) : Colors.transparent);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 9,
+            children: [
+              _ComposerModeMenuIcon(
+                mode: widget.mode,
+                color: widget.iconColor,
+                size: 15.5,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.label,
+                      style: UiText.sans(
+                        12,
+                        weight: widget.selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: c.ink,
+                      ),
+                    ),
+                    Text(
+                      widget.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(10.5, color: c.faint),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.selected)
+                Icon(Icons.check_rounded, size: 13.5, color: c.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 方案 C 32×32 语义圆形发送 / 停止按钮（按模式自动切换单色 / 暖金 / 导演紫 / 停止红）。
+class _ComposerRoundSendButton extends StatefulWidget {
+  const _ComposerRoundSendButton({
+    super.key,
+    required this.mode,
+    required this.isThirdParty,
+    required this.generating,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final TextComposerMode mode;
+  final bool isThirdParty;
+  final bool generating;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  State<_ComposerRoundSendButton> createState() =>
+      _ComposerRoundSendButtonState();
+}
+
+class _ComposerRoundSendButtonState extends State<_ComposerRoundSendButton> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final Color bg;
+    final Color fg;
+    Border? border;
+    List<BoxShadow>? shadows;
+
+    if (widget.generating) {
+      bg = Color.alphaBlend(
+        c.error.withValues(alpha: c.dark ? 0.18 : 0.12),
+        c.control,
+      );
+      fg = c.error;
+      border = Border.all(color: c.error.withValues(alpha: 0.44));
+    } else {
+      shadows = const [
+        BoxShadow(
+          color: Color(0x38000000),
+          blurRadius: 10,
+          offset: Offset(0, 2),
+        ),
+      ];
+      switch (widget.mode) {
+        case TextComposerMode.sayAction:
+          bg = c.dark ? const Color(0xEBF1A10D) : const Color(0xFFC47600);
+          fg = c.dark ? const Color(0xFF171204) : Colors.white;
+        case TextComposerMode.ooc when widget.isThirdParty:
+          bg = c.dark ? const Color(0xEB9E8CFC) : const Color(0xFF6E56CF);
+          fg = c.dark ? const Color(0xFF130E24) : Colors.white;
+        case TextComposerMode.ooc:
+        case TextComposerMode.instruct:
+          bg = c.accent;
+          fg = Colors.white;
+        case TextComposerMode.doAction:
+        case TextComposerMode.story:
+          bg = c.dark ? const Color(0xFFEDEDED) : const Color(0xFF171717);
+          fg = c.dark ? const Color(0xFF111111) : Colors.white;
+      }
+    }
 
     return Tooltip(
-      message: widget.suggestion.text,
-      waitDuration: const Duration(milliseconds: 350),
-      preferBelow: false,
+      message: widget.tooltip,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: Container(
-            height: 26,
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: bgColor.withValues(alpha: c.dark ? 0.86 : 0.90),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: c.dark ? .34 : .07),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Text(
-              widget.suggestion.displayLabel,
-              style: UiText.sans(
-                11.5,
-                weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
-                color: widget.selected || _hover ? c.ink : c.muted,
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 120),
+            scale: _hover ? 1.05 : 1.0,
+            child: Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: bg,
+                shape: BoxShape.circle,
+                border: border,
+                boxShadow: shadows,
+              ),
+              child: Icon(
+                widget.generating
+                    ? Icons.stop_rounded
+                    : Icons.arrow_upward_rounded,
+                size: widget.generating ? 15.5 : 17,
+                color: fg,
               ),
             ),
           ),
@@ -7288,6 +7901,7 @@ class _HoverUnderlineTextButtonState extends State<_HoverUnderlineTextButton> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -7381,12 +7995,10 @@ class _OutlinedMiniButton extends StatelessWidget {
 class _GhostMiniButton extends StatefulWidget {
   const _GhostMiniButton({
     super.key,
-    this.icon,
     required this.label,
     required this.onTap,
   });
 
-  final IconData? icon;
   final String label;
   final VoidCallback onTap;
 
@@ -7405,6 +8017,7 @@ class _GhostMiniButtonState extends State<_GhostMiniButton> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
           height: 28,
@@ -7414,21 +8027,13 @@ class _GhostMiniButtonState extends State<_GhostMiniButton> {
             color: _hover ? c.hover : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              if (widget.icon != null)
-                Icon(widget.icon, size: 14, color: _hover ? c.ink : c.muted),
-              Text(
-                widget.label,
-                style: UiText.sans(
-                  12,
-                  weight: FontWeight.w500,
-                  color: _hover ? c.ink : c.muted,
-                ),
-              ),
-            ],
+          child: Text(
+            widget.label,
+            style: UiText.sans(
+              12,
+              weight: FontWeight.w500,
+              color: _hover ? c.ink : c.muted,
+            ),
           ),
         ),
       ),
@@ -7468,6 +8073,7 @@ class _BrandMiniButtonState extends State<_BrandMiniButton> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
           height: widget.height,
@@ -7508,13 +8114,16 @@ class _BrandMiniButtonState extends State<_BrandMiniButton> {
 
 class _TinyAction extends StatefulWidget {
   const _TinyAction({
+    super.key,
     required this.label,
     required this.onTap,
+    this.icon,
     this.accent = false,
   });
 
   final String label;
   final VoidCallback onTap;
+  final IconData? icon;
   final bool accent;
 
   @override
@@ -7527,11 +8136,13 @@ class _TinyActionState extends State<_TinyAction> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final color = widget.accent ? c.accent : (_hover ? c.ink : c.muted);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -7539,13 +8150,21 @@ class _TinyActionState extends State<_TinyAction> {
             color: _hover ? c.hover : Colors.transparent,
             borderRadius: BorderRadius.circular(5),
           ),
-          child: Text(
-            widget.label,
-            style: UiText.sans(
-              11,
-              weight: FontWeight.w500,
-              color: widget.accent ? c.accent : (_hover ? c.ink : c.muted),
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 3,
+            children: [
+              if (widget.icon != null)
+                Icon(widget.icon, size: 11.5, color: color),
+              Text(
+                widget.label,
+                style: UiText.sans(
+                  11,
+                  weight: FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -7579,6 +8198,7 @@ class _CustomPresetChipState extends State<_CustomPresetChip> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -7635,6 +8255,7 @@ class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 110),

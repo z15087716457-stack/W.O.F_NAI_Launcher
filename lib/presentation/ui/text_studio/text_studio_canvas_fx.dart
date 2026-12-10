@@ -41,7 +41,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
   String _activePulseTone = '';
   int _lastPulseSeq = -1;
 
-  bool get _hasAmbient => widget.enabled && widget.stageState.isActive;
+  bool get _hasAmbient => widget.enabled && widget.stageState.hasBgFx;
 
   @override
   void initState() {

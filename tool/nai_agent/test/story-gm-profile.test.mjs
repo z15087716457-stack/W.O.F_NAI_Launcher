@@ -48,6 +48,12 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
   assert.deepEqual(stageDef.parameters.properties.bg_fx.enum, ['none', 'vignette', 'mist', 'embers', 'rain', 'snow', 'static']);
   assert.deepEqual(stageDef.parameters.properties.bg_intensity.enum, ['low', 'mid', 'high']);
   assert.deepEqual(stageDef.parameters.properties.pulse_fx.enum, ['flash', 'quake', 'heartbeat']);
+  assert.deepEqual(stageDef.parameters.properties.composer_fx.enum, ['none', 'mist', 'embers', 'frost', 'pulse', 'sweep', 'glitch']);
+  assert.ok(stageDef.parameters.properties.composer_tone);
+  assert.ok(stageDef.parameters.properties.clear_composer_fx);
+  assert.ok(stageDef.parameters.properties.choices);
+  assert.deepEqual(stageDef.parameters.properties.choices.items.properties.shape.enum, ['clean', 'chamfer', 'seal', 'jagged']);
+  assert.deepEqual(stageDef.parameters.properties.choices.items.properties.fx.enum, ['none', 'blood', 'ember', 'glint', 'tremor', 'glitch', 'pulse']);
   assert.ok(stageDef.parameters.properties.subtitle);
   assert.ok(stageDef.parameters.properties.clear_bg_fx);
   const actions = storyBoardToolDefinition.parameters.properties.action.enum;

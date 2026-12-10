@@ -61,6 +61,7 @@ class TextStoryGmTools {
       TextStoryStageState? stageState,
       TextStagePulseFx? pulseFx,
       String? pulseTone,
+      List<TextAdventureSuggestion>? choices,
     })?
     updateStage,
     math.Random? random,
@@ -126,6 +127,7 @@ class TextStoryGmTools {
     TextStoryStageState? stageState,
     TextStagePulseFx? pulseFx,
     String? pulseTone,
+    List<TextAdventureSuggestion>? choices,
   })?
   _updateStage;
   final math.Random? _random;
@@ -1524,26 +1526,121 @@ class TextStoryGmTools {
         params.containsKey('bg_fx') ||
         params.containsKey('bg_tone') ||
         params.containsKey('bg_intensity');
+    final clearComposer = params['clear_composer_fx'] == true;
+    final hasComposerChange =
+        clearComposer ||
+        params.containsKey('composer_fx') ||
+        params.containsKey('composer_tone');
 
     TextStoryStageState? nextStage;
-    if (clearBg) {
-      nextStage = const TextStoryStageState();
-    } else if (hasBgChange) {
+    if (hasBgChange || hasComposerChange) {
       final cur = story.stageState;
-      final fx = params.containsKey('bg_fx')
-          ? TextStageBgFx.fromName(params['bg_fx']?.toString())
-          : cur.bgFx;
-      final tone = params.containsKey('bg_tone')
-          ? ((params['bg_tone']?.toString() ?? '').trim().isEmpty
-                ? ''
-                : _normalizeNarrativeTone(params['bg_tone']?.toString()))
-          : cur.bgTone;
-      final intensity = params.containsKey('bg_intensity')
-          ? TextStageBgIntensity.fromName(params['bg_intensity']?.toString())
-          : cur.bgIntensity;
-      nextStage = fx == TextStageBgFx.none
-          ? const TextStoryStageState()
-          : TextStoryStageState(bgFx: fx, bgTone: tone, bgIntensity: intensity);
+      var bgFx = cur.bgFx;
+      var bgTone = cur.bgTone;
+      var bgIntensity = cur.bgIntensity;
+      if (clearBg) {
+        bgFx = TextStageBgFx.none;
+        bgTone = '';
+        bgIntensity = TextStageBgIntensity.mid;
+      } else if (hasBgChange) {
+        if (params.containsKey('bg_fx')) {
+          bgFx = TextStageBgFx.fromName(params['bg_fx']?.toString());
+        }
+        if (params.containsKey('bg_tone')) {
+          final rawTone = (params['bg_tone']?.toString() ?? '').trim();
+          bgTone = rawTone.isEmpty ? '' : _normalizeNarrativeTone(rawTone);
+        }
+        if (params.containsKey('bg_intensity')) {
+          bgIntensity = TextStageBgIntensity.fromName(
+            params['bg_intensity']?.toString(),
+          );
+        }
+        if (bgFx == TextStageBgFx.none) {
+          bgTone = '';
+          bgIntensity = TextStageBgIntensity.mid;
+        }
+      }
+
+      var composerFx = cur.composerFx;
+      var composerTone = cur.composerTone;
+      if (clearComposer) {
+        composerFx = TextComposerAuraFx.none;
+        composerTone = '';
+      } else if (hasComposerChange) {
+        if (params.containsKey('composer_fx')) {
+          composerFx = TextComposerAuraFx.fromName(
+            params['composer_fx']?.toString(),
+          );
+        }
+        if (params.containsKey('composer_tone')) {
+          final rawTone = (params['composer_tone']?.toString() ?? '').trim();
+          composerTone = rawTone.isEmpty
+              ? ''
+              : _normalizeNarrativeTone(rawTone);
+        }
+        if (composerFx == TextComposerAuraFx.none) {
+          composerTone = '';
+        }
+      }
+
+      nextStage = TextStoryStageState(
+        bgFx: bgFx,
+        bgTone: bgTone,
+        bgIntensity: bgIntensity,
+        composerFx: composerFx,
+        composerTone: composerTone,
+      );
+    }
+
+    List<TextAdventureSuggestion>? parsedChoices;
+    if (params.containsKey('choices') && params['choices'] is List) {
+      final rawList = params['choices'] as List;
+      final out = <TextAdventureSuggestion>[];
+      var fxUsed = 0;
+      for (final item in rawList) {
+        if (out.length >= 4) break;
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final label = (m['label']?.toString() ?? '').trim();
+        final text = (m['text']?.toString() ?? '').trim();
+        if (label.isEmpty && text.isEmpty) continue;
+        final modeRaw = (m['mode']?.toString() ?? 'do').trim().toLowerCase();
+        final mode =
+            modeRaw == 'say' ||
+                modeRaw == 'sayaction' ||
+                modeRaw.contains('dialog')
+            ? TextComposerMode.sayAction
+            : TextComposerMode.doAction;
+        final rawIcon = (m['icon']?.toString() ?? '').trim();
+        final icon = rawIcon.isEmpty
+            ? ''
+            : resolveTextPixelIconKey(rawIcon, fallback: 'spark');
+        final rawTone = (m['tone']?.toString() ?? '').trim();
+        final tone = rawTone.isEmpty ? '' : _normalizeNarrativeTone(rawTone);
+        final shape = TextChoiceShape.fromName(m['shape']?.toString());
+        var fx = TextChoiceFx.fromName(m['fx']?.toString());
+        if (fx != TextChoiceFx.none) {
+          if (fxUsed >= 2) {
+            fx = TextChoiceFx.none;
+          } else {
+            fxUsed++;
+          }
+        }
+        final hint = (m['hint']?.toString() ?? '').trim();
+        out.add(
+          TextAdventureSuggestion(
+            mode: mode,
+            label: label.isEmpty ? text : label,
+            text: text.isEmpty ? label : text,
+            icon: icon,
+            tone: tone,
+            shape: shape,
+            fx: fx,
+            hint: hint,
+          ),
+        );
+      }
+      parsedChoices = List.unmodifiable(out);
     }
 
     final pulse = TextStagePulseFx.tryParse(params['pulse_fx']?.toString());
@@ -1559,12 +1656,14 @@ class TextStoryGmTools {
       stageState: nextStage,
       pulseFx: pulse,
       pulseTone: pulseTone,
+      choices: parsedChoices,
     );
     return naiAgentTextResult({
       'ok': true,
       if (hasSubtitle) 'subtitle': nextSubtitle,
       'stage': applied.toContextSummary(),
       if (pulse != null) 'pulse_fx': pulse.name,
+      if (parsedChoices != null) 'choices_count': parsedChoices.length,
     });
   }
 

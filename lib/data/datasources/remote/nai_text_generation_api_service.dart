@@ -886,29 +886,47 @@ class NaiTextGenerationApiService {
     final bool onlyDo = targetMode == TextComposerMode.doAction;
     final bool onlySay = targetMode == TextComposerMode.sayAction;
     final String systemPrompt;
+    const String styleHintZh =
+        '\n可选语义修饰（坚持极度克制：日常选项必须省略这些字段保持纯净；仅当某条选项具有明显致命危险/禁忌契约/神谕或强异象暗示时，同一模式内最多给 1 条附加）：'
+        '"icon"（像素图标键如 skull/eye/blade/flame/key/shield/magic/warn/anomaly）、'
+        '"tone"（danger/warn/mystic/emerald/accent 或 #RRGGBB）、'
+        '"shape"（clean/chamfer/seal/jagged）、'
+        '"fx"（none/blood/ember/glint/tremor/glitch/pulse）、'
+        '"hint"（悬停短提示）。';
+    const String styleHintEn =
+        '\nOptional visual cues (STRICT RESTRAINT: leave them omitted on normal turns; only when a choice clearly carries lethal peril, forbidden pact, oracle weight, or anomaly, attach them to at most ONE option per mode): '
+        '"icon" (pixel key e.g. skull/eye/blade/flame/key/shield/magic/warn/anomaly), '
+        '"tone" (danger/warn/mystic/emerald/accent or #RRGGBB), '
+        '"shape" (clean/chamfer/seal/jagged), '
+        '"fx" (none/blood/ember/glint/tremor/glitch/pulse), '
+        '"hint" (brief tooltip).';
     if (onlyDo) {
       systemPrompt = isZh
           ? '你是经典 CRPG 风格的文本冒险「行动」选项设计师。请根据当前剧情与状态，为玩家设计 3 到 4 个截然不同的纯行动（do）选项（不要输出对话/台词）。'
                 '每条都须标明 "mode":"do"，并包含：\n'
                 '1. "label"：简短动作方向标签（4到8个汉字，例如“提灯探查井底”“检查门沿刻痕”）；\n'
-                '2. "text"：点击后填入输入框的完整动作描写（16到44个汉字，不要以“你”开头）。\n'
+                '2. "text"：点击后填入输入框的完整动作描写（16到44个汉字，不要以“你”开头）。'
+                '$styleHintZh\n'
                 '严格只输出 JSON 数组：[{"mode":"do","label":"...","text":"..."}]'
           : 'You are a classic CRPG text-adventure ACTION designer. Design 3 to 4 distinct pure action ("do") choices based on the latest scene (no spoken dialogue). '
                 'Every item must use "mode":"do" and include:\n'
                 '1. "label": a short action intent tag (2 to 5 words);\n'
-                '2. "text": a vivid playable action without leading "You" (10 to 28 words).\n'
+                '2. "text": a vivid playable action without leading "You" (10 to 28 words).'
+                '$styleHintEn\n'
                 'Output only a strict JSON array: [{"mode":"do","label":"...","text":"..."}]';
     } else if (onlySay) {
       systemPrompt = isZh
           ? '你是经典 CRPG 风格的文本冒险「对话」选项设计师。请根据当前剧情与在场角色，为玩家设计 3 到 4 句语气、态度截然不同的纯台词（say）选项（若独处可设计自言自语或对外呼喊试探）。'
                 '每条都须标明 "mode":"say"，并包含：\n'
                 '1. "label"：简短台词方向/态度标签（4到8个汉字，例如“轻声试探”“强硬质问”“岔开话题”）；\n'
-                '2. "text"：角色直接说出的完整台词（12到40个汉字，不要带引号外框、不要夹杂动作旁白）。\n'
+                '2. "text"：角色直接说出的完整台词（12到40个汉字，不要带引号外框、不要夹杂动作旁白）。'
+                '$styleHintZh\n'
                 '严格只输出 JSON 数组：[{"mode":"say","label":"...","text":"..."}]'
           : 'You are a classic CRPG text-adventure DIALOGUE designer. Design 3 to 4 distinct spoken lines ("say") with varied tones/attitudes (if alone, design calling out or speaking aloud to oneself). '
                 'Every item must use "mode":"say" and include:\n'
                 '1. "label": a short intent/tone tag (2 to 5 words);\n'
-                '2. "text": pure spoken dialogue without surrounding quotes or stage directions (8 to 26 words).\n'
+                '2. "text": pure spoken dialogue without surrounding quotes or stage directions (8 to 26 words).'
+                '$styleHintEn\n'
                 'Output only a strict JSON array: [{"mode":"say","label":"...","text":"..."}]';
     } else {
       systemPrompt = isZh
@@ -916,13 +934,15 @@ class NaiTextGenerationApiService {
                 '每条都须包含以下字段：\n'
                 '1. "mode"："do" 或 "say"；\n'
                 '2. "label"：简短的方向或态度标签（4到8个汉字，例如“提灯探查井底”“强硬质问”“检查门沿刻痕”），用于显示在紧凑按钮上；\n'
-                '3. "text"：点击后填入输入框的完整演出文本（14到44个汉字，贴合当前场景细节）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。\n'
+                '3. "text"：点击后填入输入框的完整演出文本（14到44个汉字，贴合当前场景细节）。其中 do 类型写具体动作描写（不要以“你”开头），say 类型写角色直接说出的完整台词（不要带引号外框、不要夹杂动作旁白）。'
+                '$styleHintZh\n'
                 '严格只输出 JSON 数组，格式如 [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]'
           : 'You are a classic CRPG choice designer for a text adventure. Based on the latest scene, generate BOTH 2 to 4 distinct action choices ("mode":"do") AND 2 to 4 distinct spoken dialogue choices ("mode":"say"; if alone, use speaking aloud or calling out) in a single JSON array. '
                 'Each item must include:\n'
                 '1. "mode": "do" or "say";\n'
                 '2. "label": a short intent/direction tag (2 to 5 words) for a compact button;\n'
-                '3. "text": full playable action or spoken line (10 to 28 words). For "do", write concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.\n'
+                '3. "text": full playable action or spoken line (10 to 28 words). For "do", write concrete action without leading "You"; for "say", write pure spoken dialogue without surrounding quotes or stage directions.'
+                '$styleHintEn\n'
                 'Output only a strict JSON array: [{"mode":"do","label":"...","text":"..."},{"mode":"say","label":"...","text":"..."}]';
     }
 
@@ -1118,13 +1138,7 @@ class NaiTextGenerationApiService {
     }
     return List.unmodifiable([
       for (final s in parsed)
-        s.mode == forcedMode
-            ? s
-            : TextAdventureSuggestion(
-                mode: forcedMode,
-                label: s.label,
-                text: s.text,
-              ),
+        s.mode == forcedMode ? s : s.copyWith(mode: forcedMode),
     ]);
   }
 
@@ -1166,10 +1180,24 @@ class NaiTextGenerationApiService {
       return lb;
     }
 
+    String normalizeTone(String rawTone) {
+      final s = rawTone.trim();
+      if (s.isEmpty) return '';
+      final lower = s.toLowerCase();
+      const valid = {'accent', 'warn', 'danger', 'mystic', 'emerald', 'muted'};
+      if (valid.contains(lower)) return lower;
+      if (RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(s)) return s.toUpperCase();
+      if (RegExp(r'^#[0-9A-Fa-f]{3}$').hasMatch(s)) {
+        return '#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}'.toUpperCase();
+      }
+      return '';
+    }
+
     List<TextAdventureSuggestion> dedupeSuggestions(
       Iterable<TextAdventureSuggestion> items,
     ) {
       final seen = <String>{};
+      final fxCountByMode = <TextComposerMode, int>{};
       final out = <TextAdventureSuggestion>[];
       for (final item in items) {
         final t = normalizeText(item.text);
@@ -1177,7 +1205,22 @@ class NaiTextGenerationApiService {
         final key = t.toLowerCase();
         if (seen.add(key)) {
           final lb = normalizeLabel(item.label, t);
-          out.add(TextAdventureSuggestion(mode: item.mode, label: lb, text: t));
+          var fx = item.fx;
+          if (fx != TextChoiceFx.none) {
+            final used = fxCountByMode[item.mode] ?? 0;
+            if (used >= 1) {
+              fx = TextChoiceFx.none;
+            } else {
+              fxCountByMode[item.mode] = used + 1;
+            }
+          }
+          out.add(
+            item.copyWith(
+              label: lb,
+              text: t,
+              fx: fx,
+            ),
+          );
         }
       }
       return List.unmodifiable(out);
@@ -1225,11 +1268,24 @@ class NaiTextGenerationApiService {
                     modeRaw.contains('说')
                 ? TextComposerMode.sayAction
                 : TextComposerMode.doAction;
+            final rawIcon = (map['icon'] ?? '').toString().trim();
+            final icon = rawIcon.isEmpty
+                ? ''
+                : resolveTextPixelIconKey(rawIcon, fallback: 'spark');
+            final tone = normalizeTone((map['tone'] ?? '').toString());
+            final shape = TextChoiceShape.fromName(map['shape']?.toString());
+            final fx = TextChoiceFx.fromName(map['fx']?.toString());
+            final hint = (map['hint'] ?? '').toString().trim();
             parsed.add(
               TextAdventureSuggestion(
                 mode: mode,
                 label: labelRaw,
                 text: textRaw.trim().isNotEmpty ? textRaw : labelRaw,
+                icon: icon,
+                tone: tone,
+                shape: shape,
+                fx: fx,
+                hint: hint.length > 96 ? '${hint.substring(0, 95).trim()}…' : hint,
               ),
             );
           } else if (entry is String) {

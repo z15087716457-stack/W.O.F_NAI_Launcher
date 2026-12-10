@@ -20449,10 +20449,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_actionStop => '停止';
 
   @override
-  String get textStudio_undo => '回退';
+  String get textStudio_retry => '重试';
 
   @override
-  String get textStudio_retry => '重试';
+  String get textStudio_scrollToBottom => '滚动到底部';
+
+  @override
+  String get textStudio_modeDescDo => '描述动作推进当前剧情';
+
+  @override
+  String get textStudio_modeDescSay => '角色开口说出台词';
+
+  @override
+  String get textStudio_modeDescOoc => '戏外沟通规则、节奏或设定';
+
+  @override
+  String get textStudio_modeDescStory => '直接追加剧情正文并续写';
+
+  @override
+  String get textStudio_modeDescInstruct => '引导下一轮走向（不写入正文）';
 
   @override
   String get textStudio_edit => '编辑';
@@ -41809,10 +41824,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_actionStop => '停止';
 
   @override
-  String get textStudio_undo => '回退';
+  String get textStudio_retry => '重試';
 
   @override
-  String get textStudio_retry => '重試';
+  String get textStudio_scrollToBottom => '捲動至底部';
+
+  @override
+  String get textStudio_modeDescDo => '描述動作推進當前劇情';
+
+  @override
+  String get textStudio_modeDescSay => '角色開口說出臺詞';
+
+  @override
+  String get textStudio_modeDescOoc => '戲外溝通規則、節奏或設定';
+
+  @override
+  String get textStudio_modeDescStory => '直接追加劇情正文並續寫';
+
+  @override
+  String get textStudio_modeDescInstruct => '引導下一輪走向（不寫入正文）';
 
   @override
   String get textStudio_edit => '編輯';

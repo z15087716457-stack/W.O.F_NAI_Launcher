@@ -278,6 +278,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   bool _activePiCancelled = false;
   final Map<String, List<String>> _pendingBlockEdits = {};
   final Map<String, List<TextRollCheckResult>> _turnAutoRolls = {};
+  final Set<String> _turnCuratedChoicesStories = <String>{};
   ({
     String storyId,
     String? steeringInstruction,
@@ -691,6 +692,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         .toList();
     final loreChanged = nextLore.length != state.lorebooks.length;
     _turnAutoRolls.remove(storyId);
+    _turnCuratedChoicesStories.remove(storyId);
     final nextStaged =
         Map<String, List<TextInvokedActionRef>>.from(
           state.stagedDeckActionsByStory,
@@ -733,22 +735,27 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   int _stagePulseSeq = 0;
 
-  /// `#6` + `#12`：统一更新故事副标题、持久画布氛围状态并按需发射一次性瞬发演出信号。
+  /// `#6` + `#12` + 悬浮输入框气息与关键选项：统一更新故事副标题、画布/输入框氛围、瞬发信号与 GM 精选选项。
   TextStoryStageState updateStoryStage(
     String storyId, {
     String? subtitle,
     TextStoryStageState? stageState,
     TextStagePulseFx? pulseFx,
     String? pulseTone,
+    List<TextAdventureSuggestion>? choices,
   }) {
-    if (subtitle != null || stageState != null) {
+    if (subtitle != null || stageState != null || choices != null) {
       updateStoryById(
         storyId,
         (s) => s.copyWith(
           subtitle: subtitle ?? s.subtitle,
           stageState: stageState ?? s.stageState,
+          suggestions: choices != null ? List.unmodifiable(choices) : s.suggestions,
         ),
       );
+    }
+    if (choices != null) {
+      _turnCuratedChoicesStories.add(storyId);
     }
     if (pulseFx != null) {
       final story = state.stories.where((s) => s.id == storyId).firstOrNull;
@@ -1743,6 +1750,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _activePiStoryId = latestStory.id;
     _activePiCancelled = false;
     _turnAutoRolls.remove(latestStory.id);
+    _turnCuratedChoicesStories.remove(latestStory.id);
     _cancelSuggestionsRefresh();
 
     state = state.copyWith(
@@ -1914,8 +1922,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           clearGenerationError: true,
         );
         final active = state.activeStory;
+        final gmCuratedChoices = _turnCuratedChoicesStories.remove(
+          latestStory.id,
+        );
         if (!wasCancelled &&
             !isOocChat &&
+            !gmCuratedChoices &&
             active != null &&
             active.mode == TextStoryMode.adventure &&
             state.readingPrefs.showSuggestions) {
@@ -1931,6 +1943,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _activePiStoryId = null;
       _activePiCancelled = false;
       _turnAutoRolls.remove(latestStory.id);
+      _turnCuratedChoicesStories.remove(latestStory.id);
 
       final partial = textBuffer.toString().trim();
       if (partial.isEmpty) {

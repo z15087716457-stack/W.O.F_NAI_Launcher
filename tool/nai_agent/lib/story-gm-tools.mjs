@@ -201,13 +201,26 @@ export const deckManageToolDefinition = {
   }, { additionalProperties: false }),
 };
 
+const stageChoiceSchema = Type.Object({
+  mode: Type.Optional(E(['do', 'say'])),
+  label: Type.String({ minLength: 1, maxLength: 36 }),
+  text: Type.String({ minLength: 1, maxLength: 200 }),
+  icon: Type.Optional(Type.String({ maxLength: 40 })),
+  tone: Type.Optional(Type.String({ maxLength: 24 })),
+  shape: Type.Optional(E(['clean', 'chamfer', 'seal', 'jagged'])),
+  fx: Type.Optional(E(['none', 'blood', 'ember', 'glint', 'tremor', 'glitch', 'pulse'])),
+  hint: Type.Optional(Type.String({ maxLength: 96 })),
+}, { additionalProperties: false });
+
 export const storyStageToolDefinition = {
   name: 'story_stage',
   description: [
-    'Update the active story\'s optional book-header subtitle/epigraph and/or restrained reading-canvas ambient background FX.',
+    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
     '- `subtitle`: set or update the short caption under the story title (pass "" to clear).',
     '- `bg_fx`: persistent low-opacity ambient atmosphere behind prose (`none` | `vignette` | `mist` | `embers` | `rain` | `snow` | `static`), tinted by optional `bg_tone` (semantic color or `#RRGGBB`) and `bg_intensity` (`low` | `mid` | `high`). Clear back to `none` (or `clear_bg_fx: true`) when the scene calms down.',
     '- `pulse_fx`: one-shot dramatic canvas cue (`flash` lightning/camera, `quake` brief tremor, `heartbeat` crimson vignette throb) that plays once and does not persist.',
+    '- `composer_fx`: restrained outer-rim aura around the fixed floating composer (`none` | `mist` | `embers` | `frost` | `pulse` | `sweep` | `glitch`) with optional `composer_tone`. Clear back to `none` (or `clear_composer_fx: true`) when tension subsides.',
+    '- `choices`: optional curated list (up to 4) of pivotal player choices with optional `icon`, `tone`, `shape` (`clean`|`chamfer`|`seal`|`jagged`), `fx` (`none`|`blood`|`ember`|`glint`|`tremor`|`glitch`|`pulse`), and `hint`. Use sparingly—ordinary turns stay clean.',
   ].join(' '),
   parameters: Type.Object({
     subtitle: Type.Optional(Type.String({ maxLength: 160 })),
@@ -216,6 +229,10 @@ export const storyStageToolDefinition = {
     bg_intensity: Type.Optional(E(['low', 'mid', 'high'])),
     pulse_fx: Type.Optional(E(['flash', 'quake', 'heartbeat'])),
     clear_bg_fx: Type.Optional(Type.Boolean()),
+    composer_fx: Type.Optional(E(['none', 'mist', 'embers', 'frost', 'pulse', 'sweep', 'glitch'])),
+    composer_tone: Type.Optional(Type.String({ maxLength: 24 })),
+    clear_composer_fx: Type.Optional(Type.Boolean()),
+    choices: Type.Optional(Type.Array(stageChoiceSchema, { maxItems: 4 })),
   }, { additionalProperties: false }),
 };
 

@@ -20752,10 +20752,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_actionStop => '중지';
 
   @override
-  String get textStudio_undo => '되돌리기';
+  String get textStudio_retry => '재시도';
 
   @override
-  String get textStudio_retry => '재시도';
+  String get textStudio_scrollToBottom => '맨 아래로 스크롤';
+
+  @override
+  String get textStudio_modeDescDo => '행동을 묘사해 이야기를 진행';
+
+  @override
+  String get textStudio_modeDescSay => '캐릭터로서 대사를 말하기';
+
+  @override
+  String get textStudio_modeDescOoc => '규칙·전개·설정을 GM과 논의';
+
+  @override
+  String get textStudio_modeDescStory => '본문에 직접 이어 쓰기';
+
+  @override
+  String get textStudio_modeDescInstruct => '본문 없이 다음 전개만 지시';
 
   @override
   String get textStudio_edit => '편집';

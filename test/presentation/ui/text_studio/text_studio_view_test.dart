@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
@@ -1854,13 +1855,22 @@ void main() {
         ),
       );
 
-      // 1. Third-party Adventure has strictly 3 composer modes (行动/对话/幕后, NO 剧情)
+      // 1. Third-party Adventure has strictly 3 composer modes (行动/对话/幕后, NO 剧情) inside Scheme C mode popover
       await tester.pumpWidget(wrap());
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-composer-mode-trigger')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-composer-mode-trigger')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-mode-opt-doAction')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-sayAction')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-ooc')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-story')), findsNothing);
       expect(find.text('行动'), findsWidgets);
       expect(find.text('对话'), findsOneWidget);
       expect(find.text('幕后'), findsWidgets);
       expect(find.text('剧情'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
       // Bilateral OOC blocks render with distinct badges
       expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsOneWidget);
@@ -1880,12 +1890,18 @@ void main() {
       expect(boardAgentOpened, isTrue);
       expect(boardAgentFocus, isNull);
 
-      // 2. OOC composer mode uses OOC send label & hides OOC blocks when showOocBlocks == false
+      // 2. OOC composer mode uses OOC send tooltip on circular send button & hides OOC blocks when showOocBlocks == false
       await tester.pumpWidget(
         wrap(composerMode: TextComposerMode.ooc, showOocBlocks: false),
       );
       await tester.pumpAndSettle();
-      expect(find.text('发送'), findsOneWidget);
+      final sendTooltip = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-generate-btn')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(sendTooltip.message, contains('发送'));
       expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsNothing);
       expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsNothing);
       expect(find.text('雨声停了，雨还在下。'), findsWidgets);

@@ -71,11 +71,50 @@ class _TextStudioViewState extends State<TextStudioView> {
   double? _dragRightWidth;
   var _resizingSidebar = false;
   var _composerDockHeight = 180.0;
+  var _showScrollToBottom = false;
 
   @override
   void initState() {
     super.initState();
     _syncTitle();
+    _scrollController.addListener(_updateScrollToBottom);
+  }
+
+  void _updateScrollToBottom([ScrollMetrics? metrics]) {
+    final pos =
+        metrics ??
+        (_scrollController.hasClients ? _scrollController.position : null);
+    final shouldShow =
+        pos != null &&
+        pos.hasContentDimensions &&
+        (pos.maxScrollExtent - pos.pixels) > 80.0;
+    if (shouldShow != _showScrollToBottom && mounted) {
+      setState(() => _showScrollToBottom = shouldShow);
+    }
+  }
+
+  void _scrollToBottom() {
+    if (!_scrollController.hasClients) return;
+    final target = _scrollController.position.maxScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(target);
+      _updateScrollToBottom();
+    } else {
+      _scrollController
+          .animateTo(
+            target,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted || !_scrollController.hasClients) return;
+            final latestMax = _scrollController.position.maxScrollExtent;
+            if ((latestMax - _scrollController.position.pixels) > 2.0) {
+              _scrollController.jumpTo(latestMax);
+            }
+            _updateScrollToBottom();
+          });
+    }
   }
 
   @override
@@ -87,6 +126,10 @@ class _TextStudioViewState extends State<TextStudioView> {
       _activeSceneId = null;
       _scenePoppedOut = false;
       _scenePaused = false;
+      _showScrollToBottom = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _updateScrollToBottom();
+      });
     } else if (nextStory != null) {
       final sceneCards = nextStory.boardCards.where((c) => c.isScene).toList();
       if (sceneCards.isEmpty) {
@@ -142,6 +185,7 @@ class _TextStudioViewState extends State<TextStudioView> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_updateScrollToBottom);
     _scenarioSearchController.dispose();
     _titleController.dispose();
     _scrollController.dispose();
@@ -1726,15 +1770,21 @@ class _TextStudioViewState extends State<TextStudioView> {
                           child: Stack(
                             children: [
                               Positioned.fill(
-                                child: ListView(
-                                  controller: _scrollController,
-                                  padding: EdgeInsets.fromLTRB(
-                                    36,
-                                    32,
-                                    36,
-                                    _composerDockHeight + 24,
-                                  ),
-                                  children: [
+                                child: NotificationListener<ScrollMetricsNotification>(
+                                  onNotification: (notification) {
+                                    _updateScrollToBottom(notification.metrics);
+                                    return false;
+                                  },
+                                  child: ListView(
+                                    key: const Key('text-studio-story-scroll'),
+                                    controller: _scrollController,
+                                    padding: EdgeInsets.fromLTRB(
+                                      36,
+                                      32,
+                                      36,
+                                      _composerDockHeight + 24,
+                                    ),
+                                    children: [
                                 Center(
                                   child: ConstrainedBox(
                                     constraints: BoxConstraints(
@@ -1822,6 +1872,18 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       story.blocks[i].id,
                                                       text,
                                                     ),
+                                              onRetryThis:
+                                                  i == story.blocks.length - 1 &&
+                                                      (story.blocks[i].source ==
+                                                              TextBlockSource
+                                                                  .ai ||
+                                                          story
+                                                                  .blocks[i]
+                                                                  .source ==
+                                                              TextBlockSource
+                                                                  .oocAi)
+                                                  ? widget.actions.onRetryLast
+                                                  : null,
                                               onRewindHere: () => widget.actions
                                                   .onRewindToBlock(
                                                     story.blocks[i].id,
@@ -1893,7 +1955,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                     ),
                                   ),
                                 ),
-                                ],
+                                  ],
+                                  ),
                                 ),
                               ),
 
@@ -1917,6 +1980,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       onOpenContextModal: _openContextDialog,
                                       externalFillNotifier:
                                           _composerFillNotifier,
+                                      showScrollToBottom: _showScrollToBottom,
+                                      onScrollToBottom: _scrollToBottom,
                                     ),
                                   ),
                                 ),

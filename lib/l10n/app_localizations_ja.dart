@@ -20678,10 +20678,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_actionStop => '停止';
 
   @override
-  String get textStudio_undo => '戻す';
+  String get textStudio_retry => '再試行';
 
   @override
-  String get textStudio_retry => '再試行';
+  String get textStudio_scrollToBottom => '最下部へスクロール';
+
+  @override
+  String get textStudio_modeDescDo => '行動を描写して物語を進める';
+
+  @override
+  String get textStudio_modeDescSay => 'キャラクターとして台詞を話す';
+
+  @override
+  String get textStudio_modeDescOoc => 'ルールや展開をGMと相談する';
+
+  @override
+  String get textStudio_modeDescStory => '本文に直接追記して続きを生成';
+
+  @override
+  String get textStudio_modeDescInstruct => '本文に入れず次の展開を指示';
 
   @override
   String get textStudio_edit => '編集';
