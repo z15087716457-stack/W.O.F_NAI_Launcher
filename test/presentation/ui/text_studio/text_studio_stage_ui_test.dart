@@ -174,12 +174,20 @@ void main() {
     );
 
     testWidgets(
-      'Scheme A1 closing hairline hides while streaming unclosed <say> and aligns flush-right (max 320px) once closed',
+      'Scheme A1 closing hairline renders ONLY when <say> is followed by narration prose, skipping consecutive <say> and trailing <say>',
       (tester) async {
         const openScript =
             '<say name="阿柊" tone="#C39A5C" fx="flicker" sub="主频道">第三，那块黄铜门牌要是电镀过的';
-        const closedScript =
-            '<say name="阿柊" tone="#C39A5C" fx="flicker" sub="主频道">第三，那块黄铜门牌要是电镀过的。</say>\n\n指甲刮桌沿的声音又起来了。';
+        const pingPongScript = '''
+<say name="陈砚" tone="#9FB3C6">发烫了。关掉。</say>
+
+然后她才看你。
+
+<say name="陈砚" tone="#9FB3C6">报过名字没有。</say>
+
+<say name="阿柊" tone="#C39A5C" sub="主频道 · 抢话">门卡住了对吧？</say>
+
+<say name="陈砚" tone="#9FB3C6">先看地上。</say>''';
 
         // 1. Parser marks unclosed streaming <say> as isClosed=false, closed as true
         final openDoc = TextNarrativeStageParser.parse(
@@ -189,13 +197,7 @@ void main() {
         expect(openDoc.blocks.single, isA<TextStageSayBlock>());
         expect((openDoc.blocks.single as TextStageSayBlock).isClosed, isFalse);
 
-        final closedDoc = TextNarrativeStageParser.parse(
-          closedScript,
-          streaming: false,
-        );
-        expect((closedDoc.blocks.first as TextStageSayBlock).isClosed, isTrue);
-
-        // 2. While streaming unclosed, closing hairline opacity stays 0.0
+        // 2. Unclosed streaming <say> with no following prose renders no closing line
         await tester.pumpWidget(
           MaterialApp(
             theme: GeistTheme.dark,
@@ -214,12 +216,13 @@ void main() {
           ),
         );
         await tester.pump();
-        final openOpacity = tester.widget<AnimatedOpacity>(
+        expect(
           find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+          findsNothing,
         );
-        expect(openOpacity.opacity, 0.0);
 
-        // 3. Once </say> closes, closing hairline appears flush-right with width 320px
+        // 3. Mixed ping-pong + narration: ONLY the first 陈砚 (followed by prose) gets a closing line;
+        // consecutive 陈砚 -> 阿柊 -> 陈砚 and trailing 陈砚 get NONE.
         await tester.pumpWidget(
           MaterialApp(
             theme: GeistTheme.dark,
@@ -227,7 +230,7 @@ void main() {
               body: SizedBox(
                 width: 680,
                 child: TextStudioStageProseView(
-                  rawText: closedScript,
+                  rawText: pingPongScript,
                   baseStyle: TextStyle(fontSize: 15, color: Colors.white),
                   isStreaming: false,
                   revealSpeed: TextRevealSpeed.instant,
@@ -238,17 +241,22 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 250));
-        final closedOpacity = tester.widget<AnimatedOpacity>(
-          find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+
+        // Exactly 1 closing line for 陈砚 (the first block before "然后她才看你。"), 0 for 阿柊
+        final chenClosing = find.byKey(
+          const Key('text-studio-say-closing-line-陈砚'),
         );
-        expect(closedOpacity.opacity, 1.0);
+        expect(chenClosing, findsOneWidget);
+        expect(
+          find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+          findsNothing,
+        );
+        expect(tester.widget<AnimatedOpacity>(chenClosing).opacity, 1.0);
 
         final hostRect = tester.getRect(find.byType(TextStudioStageProseView));
-        final lineBoxFinder = find.descendant(
-          of: find.byKey(const Key('text-studio-say-closing-line-阿柊')),
-          matching: find.byType(CustomPaint),
+        final lineRect = tester.getRect(
+          find.descendant(of: chenClosing, matching: find.byType(CustomPaint)),
         );
-        final lineRect = tester.getRect(lineBoxFinder);
         expect(lineRect.width, closeTo(320.0, 0.5));
         expect(lineRect.right, closeTo(hostRect.right, 0.5));
       },

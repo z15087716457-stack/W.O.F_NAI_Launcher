@@ -332,7 +332,11 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
 
       final slicedOps = _sliceOps(blk.ops, take);
       if (blk is TextStageSayBlock) {
-        final showClosingLine = blk.isClosed && take >= blkTotal;
+        final followedByProse =
+            i + 1 < _doc.blocks.length &&
+            _doc.blocks[i + 1] is TextStageProseBlock;
+        final showClosingLine =
+            followedByProse && blk.isClosed && take >= blkTotal;
         rendered.add(
           TextStageCharacterSayBlock(
             block: blk,
@@ -340,6 +344,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
             baseStyle: widget.baseStyle,
             fxEnabled: fxLive,
             trailingCaret: effectiveCaret,
+            hasClosingLine: followedByProse,
             showClosingLine: showClosingLine,
           ),
         );
@@ -685,7 +690,8 @@ class TextStageCharacterSayBlock extends StatefulWidget {
     required this.baseStyle,
     required this.fxEnabled,
     this.trailingCaret,
-    this.showClosingLine = true,
+    this.hasClosingLine = false,
+    this.showClosingLine = false,
   });
 
   final TextStageSayBlock block;
@@ -693,6 +699,7 @@ class TextStageCharacterSayBlock extends StatefulWidget {
   final TextStyle baseStyle;
   final bool fxEnabled;
   final Widget? trailingCaret;
+  final bool hasClosingLine;
   final bool showClosingLine;
 
   @override
@@ -893,38 +900,42 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
       );
     }
 
-    // 方案 A1 底部收尾细线：贴齐整栏右沿、从右向左渐隐（比顶线轻一档、无光晕），闭合且吐字完毕后柔淡显现
-    final closingHairline = Padding(
-      padding: const EdgeInsets.only(top: 9),
-      child: AnimatedOpacity(
-        key: Key('text-studio-say-closing-line-${blk.name}'),
-        opacity: widget.showClosingLine ? 1.0 : 0.0,
-        duration: reduced
-            ? Duration.zero
-            : const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: SizedBox(
-              width: double.infinity,
-              height: 1,
-              child: CustomPaint(
-                painter: _SayClosingHairlinePainter(
-                  tone: tone,
-                  dark: c.dark,
+    // 方案 A1 底部收尾细线：仅在紧接非对话旁白时渲染（连续对话与回合末段保持干净无底线）
+    final closingHairline = widget.hasClosingLine
+        ? Padding(
+            padding: const EdgeInsets.only(top: 9),
+            child: AnimatedOpacity(
+              key: Key('text-studio-say-closing-line-${blk.name}'),
+              opacity: widget.showClosingLine ? 1.0 : 0.0,
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 1,
+                    child: CustomPaint(
+                      painter: _SayClosingHairlinePainter(
+                        tone: tone,
+                        dark: c.dark,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
+          )
+        : null;
 
     return Padding(
       key: Key('text-studio-say-block-${blk.name}'),
-      padding: const EdgeInsets.fromLTRB(0, 4, 0, 2),
+      padding: widget.hasClosingLine
+          ? const EdgeInsets.fromLTRB(0, 4, 0, 2)
+          : const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -940,7 +951,7 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
               trailingCaret: widget.trailingCaret,
             ),
           ),
-          closingHairline,
+          if (closingHairline != null) closingHairline,
         ],
       ),
     );
