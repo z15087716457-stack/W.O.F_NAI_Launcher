@@ -244,10 +244,9 @@ class Engine:
     def status(self):
         count = len(self.ann)
         total = self.sources.count()
-        row = self.db.execute("SELECT value FROM metadata WHERE key='complete_signature'").fetchone()
-        complete = bool(row and row[0] == self.sources.signature())
-        size = self.pool.collection_bytes(self.collection)
         metadata = dict(self.db.execute('SELECT key,value FROM metadata'))
+        complete = bool(metadata.get('complete_signature') == self.sources.signature())
+        size = self.pool.collection_bytes(self.collection)
         return {'indexed': count, 'total': total, 'complete': complete,
                 'auto_update_allowed': metadata.get('consented') == '1' and metadata.get('paused') != '1' and not metadata.get('build_error'),
                 'partial': bool(count and not complete), 'bytes': size,

@@ -174,31 +174,64 @@ class GalleryIndex:
     The live row catalogue is kept in memory. A restart checks the image files
     again, while existing document digests still avoid unnecessary embedding.
     """
+    check_batch_size = 1024
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._indexed = None
         self._indexed_roots = None
+        self._verified = {}
+        self._verified_roots = None
         self._skipped = set()
 
     def clear(self):
         super().clear()
         self._indexed = None
+        self._indexed_roots = None
+        self._verified.clear()
+        self._verified_roots = None
         self._skipped.clear()
 
-    def _batches(self, owners, records):
+    def _load_stored(self, owners=None):
+        stored_by_owner = {}
+        if owners is None:
+            rows = self.db.execute(
+                "SELECT id,name,digest FROM pool_documents "
+                "WHERE collection=? AND json_valid(name)",
+                (self.collection,),
+            )
+            for doc_id, name, digest in rows:
+                try:
+                    owner = json.loads(name)[0]
+                except (ValueError, TypeError, IndexError):
+                    continue
+                stored_by_owner.setdefault(owner, {})[name] = (doc_id, digest)
+            return stored_by_owner
+        if not owners:
+            return stored_by_owner
+        for offset in range(0, len(owners), 500):
+            chunk = owners[offset:offset + 500]
+            slots = ','.join('?' for _ in chunk)
+            rows = self.db.execute(
+                "SELECT id,name,digest,json_extract(name,'$[0]') FROM pool_documents "
+                f"WHERE collection=? AND json_valid(name) AND json_extract(name,'$[0]') IN ({slots})",
+                (self.collection, *chunk),
+            )
+            for doc_id, name, digest, owner in rows:
+                stored_by_owner.setdefault(owner, {})[name] = (doc_id, digest)
+        return stored_by_owner
+
+    def _batches(self, owners, records, stored_by_owner):
         plans = []
         pending = []
         for owner in owners:
             row = records.get(owner)
             expected = self.sources.documents(owner, row) if row is not None else []
-            stored = {name: (doc_id, digest) for doc_id, name, digest in self.db.execute(
-                "SELECT id,name,digest FROM pool_documents WHERE collection=? AND json_valid(name) "
-                "AND json_extract(name,'$[0]')=?", (self.collection, owner))}
+            stored = stored_by_owner.get(owner, {})
             plans.append((owner, row, expected, stored))
             pending.extend(item for item in expected
                            if item['name'] not in stored or stored[item['name']][1] != item['digest'])
-            if len(pending) >= self.batch_size or len(plans) >= 256:
+            if len(pending) >= self.batch_size or len(plans) >= self.check_batch_size:
                 yield plans, pending
                 plans = []
                 pending = []
@@ -206,6 +239,8 @@ class GalleryIndex:
             yield plans, pending
 
     def _write_batch(self, plans, vectors, signature):
+        if not vectors and all(len(stored) == len(expected) for _, _, expected, stored in plans):
+            return [], [], set()
         removed, added, skipped = [], [], set()
         with self.db:
             for owner, _, expected, stored in plans:
@@ -236,6 +271,8 @@ class GalleryIndex:
         return removed, added, skipped
 
     def _apply_batch(self, removed, added):
+        if not removed and not added:
+            return
         # The authoritative rows are committed before their in-memory graph.
         try:
             for doc_id in removed:
@@ -254,20 +291,47 @@ class GalleryIndex:
         roots = self.sources.roots()
         full = verify or self._indexed is None or self._indexed_roots != roots
         if full:
-            previous = {row[0] for row in self.db.execute(
-                "SELECT DISTINCT json_extract(name,'$[0]') FROM pool_documents "
-                "WHERE collection=? AND json_valid(name)", (self.collection,))}
-            owners = list(records)
+            stored_by_owner = self._load_stored(None)
+            previous = set(stored_by_owner)
             self._indexed = None
-            indexed, skipped = {}, set()
+            self._indexed_roots = None
+            reuse_verified = not verify and self._verified_roots == roots and bool(self._verified)
+            if not reuse_verified:
+                self._verified = {}
+                self._verified_roots = roots
+                self._skipped = set()
+            indexed = self._verified
+            skipped = self._skipped
+            deleted = [owner for owner in previous if owner not in records]
+            if verify:
+                unindexed = []
+                to_verify = list(records)
+                already_verified_size = 0
+            else:
+                unindexed = []
+                to_verify = []
+                already_verified_size = 0
+                for owner, row in records.items():
+                    if owner not in stored_by_owner or owner in skipped:
+                        unindexed.append(owner)
+                    elif reuse_verified and indexed.get(owner) == row:
+                        already_verified_size += self.sources.size(row)
+                    else:
+                        to_verify.append(owner)
+            # Prioritize deleting stale entries and encoding unindexed pictures first so
+            # resuming a partial gallery makes immediate forward progress before verifying
+            # previously indexed rows.
+            owners = deleted + unindexed + to_verify
+            processed = already_verified_size
         else:
             indexed, skipped = self._indexed, self._skipped
             previous = indexed.keys()
             owners = [owner for owner, row in records.items()
                       if indexed.get(owner) != row or owner in skipped]
-        owners.extend(owner for owner in previous if owner not in records)
-        processed = 0 if full else self.sources.count() - sum(
-            self.sources.size(records[owner]) for owner in owners if owner in records)
+            owners.extend(owner for owner in previous if owner not in records)
+            stored_by_owner = self._load_stored(owners if len(owners) <= 64 else None)
+            processed = self.sources.count() - sum(
+                self.sources.size(records[owner]) for owner in owners if owner in records)
         self.active = True
         self.writing = False
         with self.db:
@@ -275,14 +339,14 @@ class GalleryIndex:
                                 [('consented', '1'), ('paused', '0')])
             self.db.execute("DELETE FROM metadata WHERE key='build_error'")
         try:
-            for plans, pending in self._batches(owners, records):
+            for plans, pending in self._batches(owners, records, stored_by_owner):
                 if cancelled():
                     return
                 if self.sources.signature() != signature:
                     raise ValueError('source_changed')
                 self.writing = bool(pending)
                 if pending and progress:
-                    progress({'processed': processed, **self.status()})
+                    progress({'processed': processed})
                 vectors = {}
                 for offset in range(0, len(pending), self.batch_size):
                     batch = pending[offset:offset+self.batch_size]
@@ -294,14 +358,17 @@ class GalleryIndex:
                 for owner, row, expected, _ in plans:
                     if row is None:
                         indexed.pop(owner, None)
+                        self._verified.pop(owner, None)
                     else:
                         indexed[owner] = row
+                        self._verified[owner] = row
                     skipped.discard(owner)
                     if owner in failed:
                         skipped.add(owner)
                     processed += len(expected)
+                self._verified_roots = roots
                 self._apply_batch(removed, added)
-                yield {'processed': processed, **self.status()}
+                yield {'processed': processed}
             if cancelled():
                 return
             if self.sources.signature() != signature:
@@ -310,6 +377,7 @@ class GalleryIndex:
                 self.db.executemany('INSERT OR REPLACE INTO metadata VALUES(?,?)',
                                     [('complete_signature', signature), ('skipped', str(len(skipped)))])
             self._indexed, self._indexed_roots, self._skipped = records.copy(), roots, skipped
+            self._verified, self._verified_roots = records.copy(), roots
         finally:
             self.active = False
             self.writing = False
@@ -380,17 +448,22 @@ class GalleryEngine:
         self.visual = VisualEngine(Path(directory)/('images-v1-'+processor.hexdigest()[:16]),models,self.sources,pool=self.pool,collection='gallery-images-'+processor.hexdigest()[:16])
         self.text = ParameterEngine(Path(directory)/'nai-text-v1',models,GallerySources(database,roots_file,False),pool=self.pool,collection='gallery-parameters')
         self.plan = None
+        self._checked = None
 
     def status(self):
         visual = self.visual.status();text = self.text.status()
         complete = visual['complete'] and text['complete']
-        return {'indexed':visual['indexed']+text['indexed'],'total':visual['total']+text['total'],
+        result = {'indexed':visual['indexed']+text['indexed'],'total':visual['total']+text['total'],
             'error':visual['error'] or text['error'],
             'complete':complete,'partial':bool(visual['indexed']+text['indexed']) and not complete,
             'bytes':visual['bytes']+text['bytes'],'paused':visual['paused'] or text['paused'],
             'auto_update_allowed':(visual['auto_update_allowed'] or text['auto_update_allowed']) and not(visual['paused'] or text['paused'] or visual['error'] or text['error']),
             'building':visual['building'] or text['building'],'skipped':visual['skipped'],
             'images':visual['total'],'visual_indexed':visual['indexed'],'parameter_chunks':text['total'],'parameters_indexed':text['indexed']}
+        if self._checked is not None:
+            result['visual_checked'] = self._checked[0]
+            result['parameters_checked'] = self._checked[1]
+        return result
 
     def signature(self):
         return self.visual.sources.signature(), self.text.sources.signature()
@@ -415,10 +488,14 @@ class GalleryEngine:
         plan = self.plan
         self.plan = None
         processed = [0, 0]
+        self._checked = processed
+        def on_progress(idx, value):
+            processed[idx] = value['processed']
+            if progress:
+                progress({**self.status(), 'building': True, 'processed': sum(processed)})
         generators = [engine.build_pictures(signature, plan['verify'], cancelled,
-            (lambda value: progress({**self.status(), 'building': True,
-                'processed': sum(processed)})) if progress else None)
-            for engine, signature in zip((self.visual, self.text), plan['source_signature'])]
+            (lambda value, idx=i: on_progress(idx, value)) if progress else None)
+            for i, (engine, signature) in enumerate(zip((self.visual, self.text), plan['source_signature']))]
         active = {0, 1}
         closing = False
         self.pool.begin_build()
@@ -436,6 +513,7 @@ class GalleryEngine:
         finally:
             for generator in generators:
                 generator.close()
+            self._checked = None
             self.pool.end_build()
             if not closing and (self._owns_pool or plan['verify']):
                 self.pool.checkpoint()

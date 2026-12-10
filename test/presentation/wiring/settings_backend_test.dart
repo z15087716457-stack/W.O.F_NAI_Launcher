@@ -306,6 +306,73 @@ void main() {
     },
   );
 
+  test(
+    'gallery RAG checking phase surfaces forward checked counts without dropping below indexed',
+    () {
+      final checking = settingsRagData(
+        const RagSettings(enabled: true),
+        const RagStatus(
+          indexKnown: true,
+          sources: {
+            RagSource.gallery: RagStatus(
+              indexKnown: true,
+              indexed: 10,
+              total: 30,
+              phase: 'checking',
+              busy: true,
+              details: {
+                'images': 20,
+                'visual_indexed': 6,
+                'visual_checked': 14,
+                'parameter_chunks': 10,
+                'parameters_indexed': 4,
+                'parameters_checked': 8,
+              },
+            ),
+          },
+        ),
+        const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
+        const RagModelDownloadState(),
+        const SettingsRagSessionState(),
+        true,
+      );
+      final gallery = checking.sources.last;
+      expect(gallery.done, 14);
+      expect(gallery.total, 20);
+      expect(gallery.secondary, 8);
+
+      final earlyCheck = settingsRagData(
+        const RagSettings(enabled: true),
+        const RagStatus(
+          indexKnown: true,
+          sources: {
+            RagSource.gallery: RagStatus(
+              indexKnown: true,
+              indexed: 10,
+              total: 30,
+              phase: 'checking',
+              busy: true,
+              details: {
+                'images': 20,
+                'visual_indexed': 12,
+                'visual_checked': 3,
+                'parameter_chunks': 10,
+                'parameters_indexed': 5,
+                'parameters_checked': 1,
+              },
+            ),
+          },
+        ),
+        const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
+        const RagModelDownloadState(),
+        const SettingsRagSessionState(),
+        true,
+      );
+      expect(earlyCheck.sources.last.done, 12);
+      expect(earlyCheck.sources.last.secondary, 5);
+    },
+  );
+
   test('RAG cleanup failure preserves a ready source and a targeted retry', () {
     final data = settingsRagData(
       const RagSettings(enabled: true),

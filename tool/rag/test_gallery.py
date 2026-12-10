@@ -268,5 +268,98 @@ class GalleryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'invalid_embeddings'):
             Models._vectors(np.zeros((1,768),dtype=np.float32))
 
+    def _add_images(self, start_id, count):
+        db = sqlite3.connect(self.database)
+        paths = {}
+        try:
+            with db:
+                for image_id in range(start_id, start_id + count):
+                    path = self.library / f'extra_{image_id}.png'
+                    Image.new('RGB', (24, 24), (image_id * 17 % 255, 80, 140)).save(path)
+                    stat = path.stat()
+                    db.execute(
+                        'INSERT INTO gallery_images(id,file_path,is_deleted,file_size,modified_at) VALUES(?,?,0,?,?)',
+                        (image_id, str(path), stat.st_size, stat.st_mtime_ns // 1000000),
+                    )
+                    paths[str(image_id)] = str(path)
+        finally:
+            db.close()
+        return paths
+
+    def test_resume_after_partial_pause_and_edit_skips_verified_and_uses_bulk_query(self):
+        self.change('UPDATE gallery_images SET is_deleted=1 WHERE id=4')
+        self._add_images(10, 9)  # 3 existing + 9 extra = 12 valid images (> batch_size 8)
+        plan = self.engine.preview(verify=False)
+        gen = self.engine.build(plan['plan_id'], lambda: False)
+        first = next(gen)
+        self.assertEqual(first['visual_indexed'], 8)
+        self.assertEqual(first['visual_checked'], 8)
+        gen.close()
+
+        # Source changes while paused (new image added); resume must reuse the 8 verified
+        # owners in-process without re-stating them and load stored digests in 1 bulk query.
+        added = self._add_images(20, 1)
+        queries = []
+        self.engine.visual.db.set_trace_callback(queries.append)
+        try:
+            with patch('gallery.image_stamp', wraps=image_stamp) as stamps:
+                events = self.update(verify=False)
+        finally:
+            self.engine.visual.db.set_trace_callback(None)
+
+        checked_paths = {call.args[0] for call in stamps.call_args_list}
+        # Only the remaining 4 unindexed + 1 newly added image (5 total) should be stat'd.
+        self.assertEqual(len(checked_paths), 5)
+        self.assertIn(added['20'], checked_paths)
+        select_scans = [
+            sql for sql in queries
+            if 'SELECT' in sql and 'pool_documents' in sql
+        ]
+        self.assertEqual(len(select_scans), 1)
+        self.assertTrue(events)
+        self.assertEqual(self.engine.status()['visual_indexed'], 13)
+        self.assertTrue(self.engine.status()['complete'])
+
+    def test_resume_after_reopen_encodes_unindexed_first_and_still_catches_external_edits(self):
+        self.change('UPDATE gallery_images SET is_deleted=1 WHERE id=4')
+        self._add_images(10, 9)  # 12 valid images total
+        plan = self.engine.preview(verify=False)
+        gen = self.engine.build(plan['plan_id'], lambda: False)
+        first = next(gen)
+        self.assertEqual(first['visual_indexed'], 8)
+        gen.close()
+        self.engine.close()
+
+        # Modify an already-indexed image on disk outside SQLite while closed.
+        edited = self.library / '1.png'
+        Image.new('RGB', (48, 36), 'yellow').save(edited)
+        self.engine = GalleryEngine(self.root / 'index', self.models, self.database, self.roots)
+
+        queries = []
+        self.engine.visual.db.set_trace_callback(queries.append)
+        try:
+            resume_plan = self.engine.preview(verify=False)
+            resume_gen = self.engine.build(resume_plan['plan_id'], lambda: False)
+            step1 = next(resume_gen)
+            # First step immediately encodes the 4 unindexed pictures instead of waiting
+            # behind all 8 previously indexed ones.
+            self.assertEqual(step1['visual_indexed'], 12)
+            self.assertGreaterEqual(step1['visual_checked'], 4)
+            remaining = list(resume_gen)
+        finally:
+            self.engine.visual.db.set_trace_callback(None)
+
+        self.assertTrue(remaining)
+        select_scans = [
+            sql for sql in queries
+            if 'SELECT' in sql and 'pool_documents' in sql
+        ]
+        self.assertEqual(len(select_scans), 1)
+        status = self.engine.status()
+        self.assertTrue(status['complete'])
+        self.assertEqual(status['visual_indexed'], 12)
+        # External disk edit to 1.png was still caught during the verification phase.
+        self.assertIn('1', {hit['id'] for hit in self.search('visual')})
+
 
 if __name__=='__main__':unittest.main()

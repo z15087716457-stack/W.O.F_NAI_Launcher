@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -91,12 +93,31 @@ SettingsRagData settingsRagData(
             known: item.hasIndexStatus,
             searchable: settings.enabled && item.available,
             done: gallery
-                ? item.details['visual_indexed'] ?? 0
+                ? (item.busy && item.phase == 'checking'
+                      ? math.min(
+                          item.details['images'] ??
+                              math.max(
+                                item.details['visual_indexed'] ?? 0,
+                                item.details['visual_checked'] ?? 0,
+                              ),
+                          math.max(
+                            item.details['visual_indexed'] ?? 0,
+                            item.details['visual_checked'] ?? 0,
+                          ),
+                        )
+                      : item.details['visual_indexed'] ?? 0)
                 : item.busy && item.phase == 'building'
                 ? item.processed
                 : item.indexed,
             total: gallery ? item.details['images'] ?? 0 : item.total,
-            secondary: gallery ? item.details['parameters_indexed'] ?? 0 : null,
+            secondary: gallery
+                ? (item.busy && item.phase == 'checking'
+                      ? math.max(
+                          item.details['parameters_indexed'] ?? 0,
+                          item.details['parameters_checked'] ?? 0,
+                        )
+                      : item.details['parameters_indexed'] ?? 0)
+                : null,
             skipped: item.details['skipped'] ?? 0,
             error: item.error,
             upgradeAvailable: item.upgradeAvailable,

@@ -606,8 +606,10 @@ class RagController extends Notifier<RagStatus> {
           for (final key in [
             'images',
             'visual_indexed',
+            'visual_checked',
             'parameter_chunks',
             'parameters_indexed',
+            'parameters_checked',
             'skipped',
             'legacy_bytes',
           ])
