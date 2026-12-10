@@ -1535,12 +1535,24 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       if (generatedText.isEmpty) {
         _cleanupEmptyBranch(targetBlockId, branchIndex);
       } else {
-        _writeBlockBranchText(
-          targetBlockId,
-          branchIndex,
-          generatedText,
-          persist: true,
-        );
+        final finalThinking = thinkingBuffer.toString().trim();
+        if (finalThinking.isNotEmpty) {
+          _writeBlockBranchOutcome(
+            storyId: story.id,
+            blockId: targetBlockId,
+            branchIndex: branchIndex,
+            text: generatedText,
+            thinking: finalThinking,
+            toolSteps: const [],
+          );
+        } else {
+          _writeBlockBranchText(
+            targetBlockId,
+            branchIndex,
+            generatedText,
+            persist: true,
+          );
+        }
       }
       if (error != null) {
         _lastFailedRequest = (

@@ -1414,8 +1414,8 @@ void main() {
     );
     expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
 
-    // 3. When keepThinkingHistory == false, bottom floating strip shows during generation
-    //    and inline thinking header hides (while board cards render interactively)
+    // 3. Even when keepThinkingHistory == false (context-only toggle),
+    //    thinking strip ALWAYS stays inline inside the dialogue stream (never in composer dock)
     final populatedStory = emptyBoardStory.copyWith(
       params: const TextGenerationParams(keepThinkingHistory: false),
       boardCards: [
@@ -1433,10 +1433,20 @@ void main() {
       wrap(populatedStory, generating: true, thinkingText: 'Transient thought'),
     );
     await tester.pump();
-    expect(find.byKey(const Key('text-studio-thinking-strip')), findsOneWidget);
+    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
     expect(
       find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
-      findsNothing,
+      findsOneWidget,
+    );
+
+    // After generation finishes with keepThinkingHistory == false, persisted thinking
+    // still remains inspectable inline above the AI block in the dialogue stream.
+    await tester.pumpWidget(wrap(populatedStory, generating: false));
+    await tester.pump();
+    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
+    expect(
+      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+      findsOneWidget,
     );
 
     // Switch back to Board tab and toggle checklist item

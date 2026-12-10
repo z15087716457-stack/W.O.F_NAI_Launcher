@@ -1113,13 +1113,13 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     super.key,
     required this.block,
     required this.isAdventure,
+    this.isThirdPartyEngine = true,
     required this.isLast,
     required this.isStreamingThis,
     required this.prefs,
     required this.activeLorebooks,
     this.storyId,
     this.regexRules = const [],
-    this.showInlineThinking = false,
     this.liveThinkingText = '',
     this.liveThinkingCompleted = false,
     this.liveToolSteps = const [],
@@ -1139,13 +1139,13 @@ class TextStudioStoryBlockCard extends StatefulWidget {
 
   final TextStoryBlock block;
   final bool isAdventure;
+  final bool isThirdPartyEngine;
   final bool isLast;
   final bool isStreamingThis;
   final TextReadingPrefs prefs;
   final List<TextLorebookEntry> activeLorebooks;
   final String? storyId;
   final List<TextRegexRule> regexRules;
-  final bool showInlineThinking;
   final String liveThinkingText;
   final bool liveThinkingCompleted;
   final List<TextStoryToolStep> liveToolSteps;
@@ -1279,7 +1279,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final isPlayerAction =
         widget.block.source == TextBlockSource.doAction ||
         widget.block.source == TextBlockSource.sayAction;
-    if (!isPlayerAction) {
+    if (widget.isThirdPartyEngine && !isPlayerAction) {
       return TextStudioStageProseView(
         rawText: text,
         baseStyle: style,
@@ -1504,9 +1504,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         ? widget.liveToolSteps
         : blk.activeToolSteps;
     final showHarnessThinking =
-        widget.showInlineThinking &&
-        isAiReply &&
-        effectiveThinking.trim().isNotEmpty;
+        isAiReply && effectiveThinking.trim().isNotEmpty;
     final showHarnessTools = isAiReply && effectiveToolSteps.isNotEmpty;
 
     // B9-1：按行框半行距与 HarmonyOS Sans SC 字形上下偏移精确校准（顶部 0px、底端扣 1.8px 抵消基线偏下），
@@ -2546,8 +2544,6 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               tpStats?.contextWindow ??
               widget.data.activeModel.contextLimit)
         : (ctx?.contextBudget ?? 28672);
-    final useInlineThinking =
-        story.isThirdPartyEngine && story.params.keepThinkingHistory;
     final isThirdPartyOoc =
         story.isThirdPartyEngine && activeMode == TextComposerMode.ooc;
     final enableFx = widget.data.readingPrefs.enableStageFx;
@@ -2585,17 +2581,6 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                     useBlur: useBlur,
                     onTap: widget.onScrollToBottom!,
                   ),
-                ),
-              ),
-            if (widget.data.generating &&
-                widget.data.thinkingText.trim().isNotEmpty &&
-                !useInlineThinking)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TextStudioThinkingStrip(
-                  key: const Key('text-studio-thinking-strip'),
-                  thinkingText: widget.data.thinkingText,
-                  completed: widget.data.thinkingCompleted,
                 ),
               ),
             if (story.isThirdPartyEngine &&

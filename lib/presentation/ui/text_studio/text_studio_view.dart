@@ -1973,6 +1973,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                               isAdventure:
                                                   story.mode ==
                                                   TextStoryMode.adventure,
+                                              isThirdPartyEngine:
+                                                  story.isThirdPartyEngine,
                                               isLast:
                                                   i == story.blocks.length - 1,
                                               isStreamingThis:
@@ -1981,10 +1983,6 @@ class _TextStudioViewState extends State<TextStudioView> {
                                               prefs: widget.data.readingPrefs,
                                               activePersona:
                                                   widget.data.activePersona,
-                                              showInlineThinking:
-                                                  story.isThirdPartyEngine &&
-                                                  story.params
-                                                      .keepThinkingHistory,
                                               liveThinkingText:
                                                   widget.data.generating &&
                                                       i ==
