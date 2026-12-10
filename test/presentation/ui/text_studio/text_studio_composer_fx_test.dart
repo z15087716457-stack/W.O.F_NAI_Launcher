@@ -324,6 +324,8 @@ void main() {
           pulseFx,
           pulseTone,
           choices,
+          ambLayers,
+          clearAmb = false,
         }) {
           story = story.copyWith(
             subtitle: subtitle ?? story.subtitle,

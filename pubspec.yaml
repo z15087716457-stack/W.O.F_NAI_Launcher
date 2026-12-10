@@ -97,8 +97,9 @@ dependencies:
   screen_retriever: any
   tray_manager: ^0.2.3
 
-  # 音效
+  # 音效与沉浸声场引擎（SoLoud 原生跨平台多轨混音与实时 DSP）
   audioplayers: ^6.0.0
+  flutter_soloud: ^5.5.2
 
   # 视频播放
   video_player: ^2.8.0
@@ -172,6 +173,7 @@ flutter:
     - assets/data/
     - assets/data/tokenizers/
     - assets/sounds/
+    - assets/sounds/text_studio/
     - assets/databases/
     - assets/model3d_editor/
     - assets/model3d_editor/vendor/

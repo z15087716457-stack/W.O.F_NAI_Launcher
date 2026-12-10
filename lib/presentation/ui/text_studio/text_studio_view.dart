@@ -2093,6 +2093,31 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                   _highlightedLoreId = entry.id;
                                                 });
                                               },
+                                              onStageAudioCue:
+                                                  widget.actions.onStageAudioCue ==
+                                                      null
+                                                  ? null
+                                                  : (
+                                                      op, {
+                                                      required isReplay,
+                                                    }) => widget
+                                                        .actions
+                                                        .onStageAudioCue!(
+                                                      story.blocks[i].id,
+                                                      op,
+                                                      isReplay: isReplay,
+                                                    ),
+                                              onBeginReplay:
+                                                  widget
+                                                          .actions
+                                                          .onBeginBlockReplay ==
+                                                      null
+                                                  ? null
+                                                  : () => widget
+                                                        .actions
+                                                        .onBeginBlockReplay!(
+                                                      story.blocks[i].id,
+                                                    ),
                                             ),
                                           for (final cp in story.compactions)
                                             if (cp.upToBlockId ==

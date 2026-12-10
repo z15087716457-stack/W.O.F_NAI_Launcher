@@ -113,7 +113,7 @@ export const scheduleEventToolDefinition = {
     'Schedule, update, list, or cancel proactive world events in the active foreground story (only when dramatically warranted—never spam on calm turns).',
     '- kind="event": hidden delayed surprise (no countdown shown to the player; triggers once delay elapses while player is not actively typing). Use for sudden noises, incoming texts/calls, delayed NPC replies, or unfolding hazards.',
     '- kind="deadline": visible floating countdown strip above the composer (automatically cancelled if the player replies in time; triggers timeout consequence when it hits 0).',
-    '- Optional presentation fields match the genre: `icon` (any key from the 204-icon pixel library or synonym alias), `tone` (accent/warn/danger/mystic/emerald/muted or #RRGGBB), `fx` (sweep/pulse/tremor/glitch/beacon/none border animation), and `tag` (2-12 char eyebrow badge shown on the triggered prose).',
+    '- Optional presentation fields match the genre: `icon` (any key from the 204-icon pixel library or synonym alias), `tone` (accent/warn/danger/mystic/emerald/muted or #RRGGBB), `fx` (sweep/pulse/tremor/glitch/beacon/none border animation), `tag` (2-12 char eyebrow badge shown on the triggered prose), and optional trigger sound `sfx` (with `sfx_filter` and stereo `sfx_pan`).',
   ].join(' '),
   parameters: Type.Object({
     action: E(['set', 'cancel', 'list']),
@@ -125,6 +125,9 @@ export const scheduleEventToolDefinition = {
     icon: Type.Optional(Type.String({ maxLength: 40 })),
     tone: Type.Optional(Type.String({ maxLength: 24 })),
     fx: Type.Optional(E(['sweep', 'pulse', 'tremor', 'glitch', 'beacon', 'none'])),
+    sfx: Type.Optional(Type.String({ maxLength: 64 })),
+    sfx_filter: Type.Optional(E(['none', 'muffled', 'radio', 'echo'])),
+    sfx_pan: Type.Optional(Type.Number({ minimum: -1, maximum: 1 })),
     cancel_on_user_input: Type.Optional(Type.Boolean()),
     prompt: Type.Optional(Type.String({ maxLength: 1000 })),
   }, { additionalProperties: false }),
@@ -212,12 +215,22 @@ const stageChoiceSchema = Type.Object({
   hint: Type.Optional(Type.String({ maxLength: 96 })),
 }, { additionalProperties: false });
 
+const stageAmbLayerSchema = Type.Object({
+  id: Type.String({ minLength: 1, maxLength: 64 }),
+  vol: Type.Optional(Type.Number({ minimum: 0.05, maximum: 1.0 })),
+  fade: Type.Optional(Type.Integer({ minimum: 60, maximum: 6000 })),
+  filter: Type.Optional(E(['none', 'muffled', 'radio', 'echo'])),
+  pan: Type.Optional(Type.Number({ minimum: -1, maximum: 1 })),
+  pitch: Type.Optional(Type.Number({ minimum: 0.75, maximum: 1.3 })),
+}, { additionalProperties: false });
+
 export const storyStageToolDefinition = {
   name: 'story_stage',
   description: [
-    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
+    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, persistent ambient soundscape layers, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
     '- `subtitle`: set or update the short caption under the story title (pass "" to clear).',
     '- `bg_fx`: persistent low-opacity ambient atmosphere behind prose (`none` | `vignette` | `mist` | `embers` | `rain` | `snow` | `static`), tinted by optional `bg_tone` (semantic color or `#RRGGBB`) and `bg_intensity` (`low` | `mid` | `high`). Clear back to `none` (or `clear_bg_fx: true`) when the scene calms down.',
+    '- `amb_layers` / `clear_amb`: stack or adjust persistent ambient soundscape layers (`id` from built-in ambience library or `custom:<id>`, plus optional `vol`/`fade`/`filter`/`pan`/`pitch`); pass `clear_amb: true` to smoothly fade out existing ambient layers (alone to silence, or combined with `amb_layers` to replace).',
     '- `pulse_fx`: one-shot dramatic canvas cue (`flash` lightning/camera, `quake` brief tremor, `heartbeat` crimson vignette throb) that plays once and does not persist.',
     '- `composer_fx`: restrained outer-rim aura around the fixed floating composer (`none` | `mist` | `embers` | `frost` | `pulse` | `sweep` | `glitch`) with optional `composer_tone`. Clear back to `none` (or `clear_composer_fx: true`) when tension subsides.',
     '- `choices`: optional curated list (up to 4) of pivotal player choices with optional `icon`, `tone`, `shape` (`clean`|`chamfer`|`seal`|`jagged`), `fx` (`none`|`blood`|`ember`|`glint`|`tremor`|`glitch`|`pulse`), and `hint`. Use sparingly—ordinary turns stay clean.',
@@ -232,6 +245,8 @@ export const storyStageToolDefinition = {
     composer_fx: Type.Optional(E(['none', 'mist', 'embers', 'frost', 'pulse', 'sweep', 'glitch'])),
     composer_tone: Type.Optional(Type.String({ maxLength: 24 })),
     clear_composer_fx: Type.Optional(Type.Boolean()),
+    amb_layers: Type.Optional(Type.Array(stageAmbLayerSchema, { maxItems: 6 })),
+    clear_amb: Type.Optional(Type.Boolean()),
     choices: Type.Optional(Type.Array(stageChoiceSchema, { maxItems: 4 })),
   }, { additionalProperties: false }),
 };

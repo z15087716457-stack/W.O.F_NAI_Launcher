@@ -370,8 +370,22 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         story.stageState.toContextSummary(),
       ];
       dynamicNotes.add(
-        '[Story Stage — subtitle, canvas atmosphere & composer aura; update or clear via story_stage]\n'
+        '[Story Stage — subtitle, canvas atmosphere, composer aura & active soundscape; update or clear via story_stage or inline <amb/>]\n'
         '${stageParts.join(' | ')}',
+      );
+    }
+
+    if (!isOocChat && story.customAudioEntries.isNotEmpty) {
+      final audioLines = story.customAudioEntries
+          .map((e) {
+            final notePart = e.note.trim().isNotEmpty
+                ? ' — ${e.note.trim()}'
+                : '';
+            return '- ${e.customRef} (${e.name})$notePart';
+          })
+          .join('\n');
+      dynamicNotes.add(
+        '[Story Custom Audio Assets — user-uploaded tracks; invoke anytime via <amb id="custom:..."/> or <sfx id="custom:..."/>]\n$audioLines',
       );
     }
 
@@ -1053,11 +1067,13 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           final kind = (args['kind'] ?? 'event').toString();
           final sec = args['delay_seconds'];
           final label = (args['label'] ?? args['tag'] ?? '').toString().trim();
+          final sfx = (args['sfx'] ?? '').toString().trim();
           final parts = <String>[
             action,
             kind,
             if (sec != null) '${sec}s',
             if (label.isNotEmpty) label,
+            if (sfx.isNotEmpty) 'sfx=$sfx',
           ];
           return parts.join(' · ');
         }
@@ -1100,6 +1116,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           if (args['bg_fx'] != null) 'bg=${args['bg_fx']}',
           if (args['clear_composer_fx'] == true) 'clear_composer_fx',
           if (args['composer_fx'] != null) 'composer=${args['composer_fx']}',
+          if (args['clear_amb'] == true) 'clear_amb',
+          if (args['amb_layers'] is List)
+            'amb(${(args['amb_layers'] as List).length})',
           if (args['pulse_fx'] != null) 'pulse=${args['pulse_fx']}',
           if (args['subtitle'] != null) 'subtitle',
           if (args['choices'] is List)
@@ -1275,6 +1294,8 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
         pulseFx,
         pulseTone,
         choices,
+        ambLayers,
+        clearAmb = false,
       }) => ref
           .read(textStudioControllerProvider.notifier)
           .updateStoryStage(
@@ -1284,6 +1305,8 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
             pulseFx: pulseFx,
             pulseTone: pulseTone,
             choices: choices,
+            ambLayers: ambLayers,
+            clearAmb: clearAmb,
           ),
       isAlive: () => alive,
     ),

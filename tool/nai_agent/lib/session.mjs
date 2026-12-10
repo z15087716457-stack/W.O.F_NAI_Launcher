@@ -106,10 +106,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
       ? ['Tool map:',
         '- Dynamic Story Board & Visual Craft subagent: board_agent(message) — send plot/state changes, sorting requests, or SVG/interactive scene ideas in plain language; the subagent owns all panel cards and replies with a concise summary.',
         '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
-        '- Proactive world events & timed choices: schedule_event (set / cancel / list) — schedule hidden delayed events or visible countdown deadlines with genre-fitting icon, color tone, tag, and border fx.',
+        '- Proactive world events & timed choices: schedule_event (set / cancel / list) — schedule hidden delayed events or visible countdown deadlines with genre-fitting icon, color tone, tag, border fx, and optional trigger sfx.',
         '- True-RNG skill checks & interactive dice: roll_check (mode="interactive"|"auto", style="plaque"|"horizon"|"crest"|"ticket"|"tumbler"|"wheel"|"lot") — unrestricted cryptographic dice checks with fair normal odds.',
         '- Custom Player Action Deck: deck_manage (configure / upsert_tab / replace_tab_items / remove_tab / upsert_item / remove_item / get) — custom bottom-bar backpack, shop/ledger, terminal, or concept palette with optional capacity soft-overload.',
-        '- Story stage, composer aura & pivotal choices: story_stage (subtitle?, bg_fx?, bg_tone?, bg_intensity?, pulse_fx?, clear_bg_fx?, composer_fx?, composer_tone?, clear_composer_fx?, choices?) — update header subtitle, subtle reading-canvas atmosphere (vignette/mist/embers/rain/snow/static), one-shot cues (flash/quake/heartbeat), restrained composer outer-rim aura (mist/embers/frost/pulse/sweep/glitch), or up to 4 curated narrative choices.',
+        '- Story stage, soundscape, composer aura & pivotal choices: story_stage (subtitle?, bg_fx?, bg_tone?, bg_intensity?, pulse_fx?, clear_bg_fx?, amb_layers?, clear_amb?, composer_fx?, composer_tone?, clear_composer_fx?, choices?) — update header subtitle, subtle reading-canvas atmosphere, persistent multi-layer soundscape, one-shot cues, restrained composer outer-rim aura, or up to 4 curated narrative choices.',
         '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
       ].join('\n')
     : isTextProfile

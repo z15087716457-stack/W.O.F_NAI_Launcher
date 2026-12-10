@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'text_soundscape_models.dart';
+
 /// 全局基础吐字速度偏好（`#8`）。
 enum TextRevealSpeed {
   slow,
@@ -246,6 +248,57 @@ class TextStagePauseOp extends TextStageInlineOp {
   final int pauseIndex;
 }
 
+/// 零宽度隐形剧场音频指令基类（正文绝不渲染任何文字、图标或药丸）。
+sealed class TextStageAudioOp extends TextStageInlineOp {
+  const TextStageAudioOp({required this.opIndex});
+
+  final int opIndex;
+}
+
+/// 持续声场指令 `<amb id="..." vol="..." fade="..." filter="..." pan="..." pitch="..." off="true"/>`。
+@immutable
+class TextStageAmbOp extends TextStageAudioOp {
+  const TextStageAmbOp({
+    required super.opIndex,
+    required this.id,
+    this.vol = 0.60,
+    this.fadeMs = 900,
+    this.filter = TextAudioFilter.none,
+    this.pan = 0.0,
+    this.pitch = 1.0,
+    this.off = false,
+  });
+
+  final String id;
+  final double vol;
+  final int fadeMs;
+  final TextAudioFilter filter;
+  final double pan;
+  final double pitch;
+  final bool off;
+
+  bool get isStopAll => id == 'off';
+}
+
+/// 瞬发音效指令 `<sfx id="..." vol="..." filter="..." pan="..." pitch="..."/>`。
+@immutable
+class TextStageSfxOp extends TextStageAudioOp {
+  const TextStageSfxOp({
+    required super.opIndex,
+    required this.id,
+    this.vol = 0.85,
+    this.filter = TextAudioFilter.none,
+    this.pan = 0.0,
+    this.pitch = 1.0,
+  });
+
+  final String id;
+  final double vol;
+  final TextAudioFilter filter;
+  final double pan;
+  final double pitch;
+}
+
 sealed class TextStageBlock {
   const TextStageBlock({required this.ops});
 
@@ -287,12 +340,14 @@ class TextStageDocument {
     required this.blocks,
     required this.totalVisibleRunes,
     required this.hasStageMarkup,
+    required this.hasAudioMarkup,
     required this.hasUnclosedTail,
   });
 
   final List<TextStageBlock> blocks;
   final int totalVisibleRunes;
   final bool hasStageMarkup;
+  final bool hasAudioMarkup;
   final bool hasUnclosedTail;
 }
 
@@ -313,8 +368,9 @@ class TextStageRevealStep {
   final bool isPause;
 }
 
-/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11`）：
-/// - 白名单仅放行 4 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`；
+/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11` + 02 沉浸声场）：
+/// - 白名单仅放行 6 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<amb/>`、`<sfx/>`；
+/// - `<amb/>` 与 `<sfx/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
 /// - 绝不放行任意 HTML/CSS/JS；非白名单尖括号原样作为普通文本展示；
 /// - 流式接收期间自动暂留末尾 <= 96 字符的未闭合半截白名单标签，彻底杜绝标签闪露，超长自动回退原样输出永不卡死；
 /// - 支持未闭合 `<say>` 块在流式输出期间即刻展开角色名、名后特效与渐隐细线，台词实时逐字吐出。
@@ -327,19 +383,19 @@ class TextNarrativeStageParser {
   static const int defaultPauseMs = 450;
 
   static final RegExp _whitelistProbeRe = RegExp(
-    r'<(?:\/?(?:say|pace|tx)|pause)\b',
+    r'<(?:\/?(?:say|pace|tx|amb|sfx)|pause)\b',
     caseSensitive: false,
   );
 
   /// 匹配模型误造的非白名单**纯英文小写成对 XML 标签**（如 `<tone>...</tone>`、`<note>...</note>`）。
-  /// 严格排除 4 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
+  /// 严格排除 6 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
   static final RegExp _hallucinatedPairedXmlRe = RegExp(
-    r'<((?!say\b|pace\b|tx\b|pause\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
+    r'<((?!say\b|pace\b|tx\b|pause\b|amb\b|sfx\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
   );
 
-  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`）。
+  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`、`<amb id="ra`、`<sfx id="kn`）。
   static final RegExp _partialTailTagRe = RegExp(
-    r'<(?:\/?(?:s(?:a(?:y)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?)?(?:[\s\/][^>]*)?)?$',
+    r'<(?:\/?(?:s(?:a(?:y)?|f(?:x)?)?|a(?:m(?:b)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?)?(?:[\s\/][^>]*)?)?$',
     caseSensitive: false,
   );
 
@@ -353,13 +409,17 @@ class TextNarrativeStageParser {
   );
 
   static final RegExp _inlineTokenRe = RegExp(
-    r'<pause\b([^>]*?)\/?>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
+    r'<pause\b([^>]*?)\/?>|<amb\b([^>]*?)\/?>|<\/amb\s*>|<sfx\b([^>]*?)\/?>|<\/sfx\s*>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
     caseSensitive: false,
     dotAll: true,
   );
 
   static bool containsStageMarkup(String raw) =>
       raw.contains('<') && _whitelistProbeRe.hasMatch(raw);
+
+  /// 该段正文是否包含适合「重演」的剧场节奏/声场/音效/角色 연출标签。
+  static bool hasReplayableStagePerformance(String raw) =>
+      containsStageMarkup(raw);
 
   /// 静默剥离模型自造的非白名单纯英文小写成对标签外壳，原样保留内部正文。
   /// 仅开放 `<pace>`、`<pause/>`、`<tx>`、`<say>` 四个白名单标签，不引入任何隐藏别名样式。
@@ -424,12 +484,14 @@ class TextNarrativeStageParser {
             : [TextStageProseBlock(rawText: source, ops: ops)],
         totalVisibleRunes: source.runes.length,
         hasStageMarkup: false,
+        hasAudioMarkup: false,
         hasUnclosedTail: tailResult.withheldTail,
       );
     }
 
     final blocks = <TextStageBlock>[];
     var pauseCounter = 0;
+    var audioCounter = 0;
     var cursor = 0;
     Map<String, String>? openSayAttrs;
     int? openSayContentStart;
@@ -437,8 +499,10 @@ class TextNarrativeStageParser {
     void emitProse(String rawSegment) {
       final cleaned = _trimOuterBlankLines(rawSegment);
       if (cleaned.isEmpty) return;
-      final res = _tokenizeInline(cleaned, pauseCounter);
+      final res = _tokenizeInline(cleaned, pauseCounter, audioCounter);
       pauseCounter = res.nextPauseIndex;
+      audioCounter = res.nextAudioIndex;
+      if (res.ops.isEmpty) return;
       blocks.add(TextStageProseBlock(rawText: cleaned, ops: res.ops));
     }
 
@@ -448,8 +512,9 @@ class TextNarrativeStageParser {
       bool isClosed = true,
     }) {
       final cleaned = _trimOuterBlankLines(rawContent);
-      final res = _tokenizeInline(cleaned, pauseCounter);
+      final res = _tokenizeInline(cleaned, pauseCounter, audioCounter);
       pauseCounter = res.nextPauseIndex;
+      audioCounter = res.nextAudioIndex;
       final name = (attrs['name'] ?? '').trim();
       final fx = TextStageSayFx.fromName(attrs['fx']);
       final tintRaw = (attrs['tintspeech'] ?? attrs['tint'] ?? '')
@@ -524,18 +589,18 @@ class TextNarrativeStageParser {
       blocks: List.unmodifiable(blocks),
       totalVisibleRunes: totalRunes,
       hasStageMarkup: true,
+      hasAudioMarkup: audioCounter > 0,
       hasUnclosedTail: tailResult.withheldTail,
     );
   }
 
-  static ({List<TextStageInlineOp> ops, int nextPauseIndex}) _tokenizeInline(
-    String text,
-    int startPauseIndex,
-  ) {
+  static ({List<TextStageInlineOp> ops, int nextPauseIndex, int nextAudioIndex})
+  _tokenizeInline(String text, int startPauseIndex, int startAudioIndex) {
     final ops = <TextStageInlineOp>[];
     final paceStack = <TextStagePace>[TextStagePace.normal];
     final styleStack = <TextStageInlineStyle>[const TextStageInlineStyle()];
     var pauseIdx = startPauseIndex;
+    var audioIdx = startAudioIndex;
     var cursor = 0;
 
     TextStageInlineStyle currentStyle() {
@@ -565,7 +630,8 @@ class TextNarrativeStageParser {
         pushText(text.substring(cursor, m.start));
       }
       final full = m.group(0)!;
-      if (full.toLowerCase().startsWith('<pause')) {
+      final lower = full.toLowerCase();
+      if (lower.startsWith('<pause')) {
         final attrs = parseAttributes(m.group(1) ?? '');
         final parsedMs = int.tryParse(attrs['ms'] ?? '') ?? defaultPauseMs;
         ops.add(
@@ -574,21 +640,79 @@ class TextNarrativeStageParser {
             pauseIndex: pauseIdx++,
           ),
         );
-      } else if (m.group(3) != null) {
-        final closing = m.group(2) == '/';
-        final tag = m.group(3)!.toLowerCase();
+      } else if (lower.startsWith('<amb')) {
+        final attrs = parseAttributes(m.group(2) ?? '');
+        final resolved = TextSoundscapeCatalog.resolveAmbId(attrs['id']);
+        if (resolved != null) {
+          final vol = (double.tryParse(attrs['vol'] ?? '') ?? 0.60)
+              .clamp(0.05, 1.0)
+              .toDouble();
+          final fade = (int.tryParse(attrs['fade'] ?? attrs['fadems'] ?? '') ?? 900)
+              .clamp(60, 6000);
+          final filter = TextAudioFilter.fromName(attrs['filter']);
+          final pan = (double.tryParse(attrs['pan'] ?? '') ?? 0.0)
+              .clamp(-1.0, 1.0)
+              .toDouble();
+          final pitch = (double.tryParse(attrs['pitch'] ?? '') ?? 1.0)
+              .clamp(0.75, 1.30)
+              .toDouble();
+          final offRaw = (attrs['off'] ?? '').toLowerCase();
+          final off = offRaw == 'true' || offRaw == '1' || offRaw == 'yes';
+          ops.add(
+            TextStageAmbOp(
+              opIndex: audioIdx++,
+              id: resolved,
+              vol: vol,
+              fadeMs: fade,
+              filter: filter,
+              pan: pan,
+              pitch: pitch,
+              off: off,
+            ),
+          );
+        }
+      } else if (lower.startsWith('</amb') || lower.startsWith('</sfx')) {
+        // 静默忽略误写闭合尾标
+      } else if (lower.startsWith('<sfx')) {
+        final attrs = parseAttributes(m.group(3) ?? '');
+        final resolved = TextSoundscapeCatalog.resolveSfxId(attrs['id']);
+        if (resolved != null) {
+          final vol = (double.tryParse(attrs['vol'] ?? '') ?? 0.85)
+              .clamp(0.05, 1.0)
+              .toDouble();
+          final filter = TextAudioFilter.fromName(attrs['filter']);
+          final pan = (double.tryParse(attrs['pan'] ?? '') ?? 0.0)
+              .clamp(-1.0, 1.0)
+              .toDouble();
+          final pitch = (double.tryParse(attrs['pitch'] ?? '') ?? 1.0)
+              .clamp(0.75, 1.30)
+              .toDouble();
+          ops.add(
+            TextStageSfxOp(
+              opIndex: audioIdx++,
+              id: resolved,
+              vol: vol,
+              filter: filter,
+              pan: pan,
+              pitch: pitch,
+            ),
+          );
+        }
+      } else if (m.group(5) != null) {
+        final closing = m.group(4) == '/';
+        final tag = m.group(5)!.toLowerCase();
         if (tag == 'pace') {
           if (closing) {
             if (paceStack.length > 1) paceStack.removeLast();
           } else {
-            final attrs = parseAttributes(m.group(4) ?? '');
+            final attrs = parseAttributes(m.group(6) ?? '');
             paceStack.add(TextStagePace.fromName(attrs['v'] ?? attrs['speed']));
           }
         } else if (tag == 'tx') {
           if (closing) {
             if (styleStack.length > 1) styleStack.removeLast();
           } else {
-            final attrs = parseAttributes(m.group(4) ?? '');
+            final attrs = parseAttributes(m.group(6) ?? '');
             styleStack.add(
               TextStageInlineStyle(
                 color: (attrs['color'] ?? attrs['tone'] ?? '').trim(),
@@ -599,19 +723,19 @@ class TextNarrativeStageParser {
             );
           }
         }
-      } else if (m.group(5) != null) {
+      } else if (m.group(7) != null) {
         // **bold**
-        pushText(m.group(5)!, extraStyle: const TextStageInlineStyle(bold: true));
-      } else if (m.group(6) != null) {
+        pushText(m.group(7)!, extraStyle: const TextStageInlineStyle(bold: true));
+      } else if (m.group(8) != null) {
         // ~~strike~~
         pushText(
-          m.group(6)!,
+          m.group(8)!,
           extraStyle: const TextStageInlineStyle(strike: true),
         );
-      } else if (m.group(7) != null) {
+      } else if (m.group(9) != null) {
         // *italic*
         pushText(
-          m.group(7)!,
+          m.group(9)!,
           extraStyle: const TextStageInlineStyle(italic: true),
         );
       }
@@ -621,7 +745,80 @@ class TextNarrativeStageParser {
       pushText(text.substring(cursor));
     }
 
-    return (ops: List.unmodifiable(ops), nextPauseIndex: pauseIdx);
+    return (
+      ops: List.unmodifiable(ops),
+      nextPauseIndex: pauseIdx,
+      nextAudioIndex: audioIdx,
+    );
+  }
+
+  /// 收集截至 `revealedRunes`（含当前字符边界）尚未触发的全部音频指令，严格保持原文出现顺序。
+  static List<TextStageAudioOp> collectDueAudioOps(
+    TextStageDocument doc, {
+    required int revealedRunes,
+    required Set<int> consumedAudioOps,
+  }) {
+    if (!doc.hasAudioMarkup) return const [];
+    final due = <TextStageAudioOp>[];
+    var seenRunes = 0;
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is TextStageAudioOp) {
+          if (seenRunes <= revealedRunes &&
+              !consumedAudioOps.contains(op.opIndex)) {
+            due.add(op);
+          }
+        } else if (op is TextStageTextOp) {
+          seenRunes += op.runeLength;
+          if (seenRunes > revealedRunes) {
+            return due;
+          }
+        }
+      }
+    }
+    return due;
+  }
+
+  /// 模拟整段正文中的所有 `<amb/>` 指令，计算该段结束后的最终持续声场快照（供段落快照持久化与回档恢复）。
+  static List<TextSoundAmbLayer> extractFinalAmbSnapshot(
+    String raw, {
+    List<TextSoundAmbLayer> baseLayers = const [],
+    int maxLayers = 6,
+  }) {
+    final doc = parse(raw, streaming: false);
+    if (!doc.hasAudioMarkup) return List.unmodifiable(baseLayers);
+    final layers = [...baseLayers];
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is! TextStageAmbOp) continue;
+        if (op.isStopAll) {
+          layers.clear();
+          continue;
+        }
+        if (op.off) {
+          layers.removeWhere((l) => l.id == op.id);
+          continue;
+        }
+        final nextLayer = TextSoundAmbLayer(
+          id: op.id,
+          vol: op.vol,
+          fadeMs: op.fadeMs,
+          filter: op.filter,
+          pan: op.pan,
+          pitch: op.pitch,
+        );
+        final idx = layers.indexWhere((l) => l.id == op.id);
+        if (idx >= 0) {
+          layers[idx] = nextLayer;
+        } else {
+          while (layers.length >= maxLayers) {
+            layers.removeAt(0);
+          }
+          layers.add(nextLayer);
+        }
+      }
+    }
+    return List.unmodifiable(layers);
   }
 
   /// 剥离所有剧场演出标签及误造小写成对标签，还原洁净可读纯文本（用于复制、导出、字数统计、摘要与检索）。
@@ -629,7 +826,7 @@ class TextNarrativeStageParser {
     var out = stripHallucinatedXmlShells(raw);
     if (!containsStageMarkup(out)) return out;
     out = out.replaceAll(
-      RegExp(r'<pause\b[^>]*?\/?>', caseSensitive: false),
+      RegExp(r'<(?:pause|amb|sfx)\b[^>]*?\/?>|<\/(?:amb|sfx)\s*>', caseSensitive: false),
       '',
     );
     out = out.replaceAllMapped(

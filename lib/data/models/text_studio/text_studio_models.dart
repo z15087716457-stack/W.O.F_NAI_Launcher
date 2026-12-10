@@ -10,11 +10,13 @@ import 'text_action_deck_models.dart';
 import 'text_dice_engine.dart';
 import 'text_lorebook_evaluator.dart';
 import 'text_pixel_icons_data.dart';
+import 'text_soundscape_models.dart';
 
 export 'text_action_deck_models.dart';
 export 'text_dice_engine.dart';
 export 'text_lorebook_evaluator.dart';
 export 'text_pixel_icons_data.dart';
+export 'text_soundscape_models.dart';
 
 /// 新一代 NovelAI 文本模型常量（OpenAI 兼容接口 `text.novelai.net/oa/v1`）。
 class TextModels {
@@ -971,6 +973,9 @@ class TextScheduledEvent {
     this.icon = '',
     this.tone = '',
     this.fx = TextProactiveFx.sweep,
+    this.sfx = '',
+    this.sfxFilter = TextAudioFilter.none,
+    this.sfxPan = 0.0,
     this.cancelOnUserInput = true,
     this.paused = false,
     required this.createdAt,
@@ -989,6 +994,9 @@ class TextScheduledEvent {
   final String icon;
   final String tone;
   final TextProactiveFx fx;
+  final String sfx;
+  final TextAudioFilter sfxFilter;
+  final double sfxPan;
   final bool cancelOnUserInput;
   final bool paused;
   final DateTime createdAt;
@@ -1023,6 +1031,9 @@ class TextScheduledEvent {
     String? icon,
     String? tone,
     TextProactiveFx? fx,
+    String? sfx,
+    TextAudioFilter? sfxFilter,
+    double? sfxPan,
     bool? cancelOnUserInput,
     bool? paused,
     DateTime? createdAt,
@@ -1037,6 +1048,9 @@ class TextScheduledEvent {
     icon: icon ?? this.icon,
     tone: tone ?? this.tone,
     fx: fx ?? this.fx,
+    sfx: sfx ?? this.sfx,
+    sfxFilter: sfxFilter ?? this.sfxFilter,
+    sfxPan: (sfxPan ?? this.sfxPan).clamp(-1.0, 1.0).toDouble(),
     cancelOnUserInput: cancelOnUserInput ?? this.cancelOnUserInput,
     paused: paused ?? this.paused,
     createdAt: createdAt ?? this.createdAt,
@@ -1053,6 +1067,9 @@ class TextScheduledEvent {
     if (icon.trim().isNotEmpty) 'icon': icon.trim(),
     if (tone.trim().isNotEmpty) 'tone': tone.trim(),
     if (fx != TextProactiveFx.sweep) 'fx': fx.name,
+    if (sfx.trim().isNotEmpty) 'sfx': sfx.trim(),
+    if (sfxFilter != TextAudioFilter.none) 'sfxFilter': sfxFilter.name,
+    if (sfxPan.abs() > 0.01) 'sfxPan': double.parse(sfxPan.toStringAsFixed(2)),
     if (!cancelOnUserInput) 'cancelOnUserInput': false,
     if (paused) 'paused': true,
     'createdAt': createdAt.toIso8601String(),
@@ -1087,6 +1104,13 @@ class TextScheduledEvent {
         kind: kind,
       ),
       fx: TextProactiveFx.fromName(json['fx'] as String?),
+      sfx: (json['sfx'] as String? ?? '').trim(),
+      sfxFilter: TextAudioFilter.fromName(
+        (json['sfxFilter'] ?? json['sfx_filter']) as String?,
+      ),
+      sfxPan: (((json['sfxPan'] ?? json['sfx_pan']) as num?)?.toDouble() ?? 0.0)
+          .clamp(-1.0, 1.0)
+          .toDouble(),
       cancelOnUserInput: kind == TextProactiveEventKind.deadline
           ? true
           : json['cancelOnUserInput'] != false,
@@ -1116,6 +1140,7 @@ class TextStoryBlock {
     this.invokedActions = const [],
     this.discardedActions = const [],
     this.deckSnapshotAfter,
+    this.soundscapeSnapshotAfter,
     required this.createdAt,
   });
 
@@ -1133,6 +1158,9 @@ class TextStoryBlock {
   final List<TextInvokedActionRef> invokedActions;
   final List<TextDiscardedActionRef> discardedActions;
   final TextActionDeck? deckSnapshotAfter;
+
+  /// 该段落完成时刻的活跃持续声场快照（支持回档、切分支与重开旧故事平滑恢复声场）。
+  final List<TextSoundAmbLayer>? soundscapeSnapshotAfter;
   final DateTime createdAt;
 
   String get activeText {
@@ -1180,6 +1208,8 @@ class TextStoryBlock {
     List<TextDiscardedActionRef>? discardedActions,
     TextActionDeck? deckSnapshotAfter,
     bool clearDeckSnapshotAfter = false,
+    List<TextSoundAmbLayer>? soundscapeSnapshotAfter,
+    bool clearSoundscapeSnapshotAfter = false,
     DateTime? createdAt,
   }) => TextStoryBlock(
     id: id ?? this.id,
@@ -1202,6 +1232,9 @@ class TextStoryBlock {
     deckSnapshotAfter: clearDeckSnapshotAfter
         ? null
         : (deckSnapshotAfter ?? this.deckSnapshotAfter),
+    soundscapeSnapshotAfter: clearSoundscapeSnapshotAfter
+        ? null
+        : (soundscapeSnapshotAfter ?? this.soundscapeSnapshotAfter),
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -1230,6 +1263,10 @@ class TextStoryBlock {
       'discardedActions': discardedActions.map((d) => d.toJson()).toList(),
     if (deckSnapshotAfter != null)
       'deckSnapshotAfter': deckSnapshotAfter!.toJson(),
+    if (soundscapeSnapshotAfter != null)
+      'soundscapeSnapshotAfter': soundscapeSnapshotAfter!
+          .map((l) => l.toJson())
+          .toList(),
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -1294,6 +1331,14 @@ class TextStoryBlock {
       deckSnapshotAfter: json['deckSnapshotAfter'] is Map<String, dynamic>
           ? TextActionDeck.fromJson(
               json['deckSnapshotAfter'] as Map<String, dynamic>,
+            )
+          : null,
+      soundscapeSnapshotAfter: json['soundscapeSnapshotAfter'] is List
+          ? List.unmodifiable(
+              (json['soundscapeSnapshotAfter'] as List)
+                  .whereType<Map<String, dynamic>>()
+                  .map(TextSoundAmbLayer.tryFromJson)
+                  .whereType<TextSoundAmbLayer>(),
             )
           : null,
       createdAt:
@@ -2206,7 +2251,7 @@ enum TextComposerAuraFx {
   }
 }
 
-/// `#12` 故事主画布持续氛围与输入框外缘气息状态（由 `story_stage` 统一管理）。
+/// `#12` 故事主画布持续氛围、输入框外缘气息与声场定调状态（由 `story_stage` 统一管理）。
 @immutable
 class TextStoryStageState {
   const TextStoryStageState({
@@ -2215,6 +2260,7 @@ class TextStoryStageState {
     this.bgIntensity = TextStageBgIntensity.mid,
     this.composerFx = TextComposerAuraFx.none,
     this.composerTone = '',
+    this.ambLayers = const [],
   });
 
   final TextStageBgFx bgFx;
@@ -2222,13 +2268,15 @@ class TextStoryStageState {
   final TextStageBgIntensity bgIntensity;
   final TextComposerAuraFx composerFx;
   final String composerTone;
+  final List<TextSoundAmbLayer> ambLayers;
 
   bool get hasBgFx => bgFx != TextStageBgFx.none;
   bool get hasComposerFx => composerFx != TextComposerAuraFx.none;
-  bool get isActive => hasBgFx || hasComposerFx;
+  bool get hasAmbLayers => ambLayers.isNotEmpty;
+  bool get isActive => hasBgFx || hasComposerFx || hasAmbLayers;
 
   String toContextSummary() {
-    if (!isActive) return 'bg_fx=none, composer_fx=none';
+    if (!isActive) return 'bg_fx=none, composer_fx=none, amb=none';
     final parts = <String>[
       if (hasBgFx) ...[
         'bg_fx=${bgFx.wireName}',
@@ -2241,6 +2289,8 @@ class TextStoryStageState {
         if (composerTone.trim().isNotEmpty)
           'composer_tone=${composerTone.trim()}',
       ],
+      if (hasAmbLayers)
+        'amb=[${ambLayers.map((l) => l.toCompactSummary()).join("; ")}]',
     ];
     return parts.join(', ');
   }
@@ -2251,12 +2301,14 @@ class TextStoryStageState {
     TextStageBgIntensity? bgIntensity,
     TextComposerAuraFx? composerFx,
     String? composerTone,
+    List<TextSoundAmbLayer>? ambLayers,
   }) => TextStoryStageState(
     bgFx: bgFx ?? this.bgFx,
     bgTone: bgTone ?? this.bgTone,
     bgIntensity: bgIntensity ?? this.bgIntensity,
     composerFx: composerFx ?? this.composerFx,
     composerTone: composerTone ?? this.composerTone,
+    ambLayers: ambLayers ?? this.ambLayers,
   );
 
   Map<String, dynamic> toJson() => {
@@ -2267,6 +2319,8 @@ class TextStoryStageState {
     if (composerFx != TextComposerAuraFx.none)
       'composerFx': composerFx.wireName,
     if (composerTone.isNotEmpty) 'composerTone': composerTone,
+    if (ambLayers.isNotEmpty)
+      'ambLayers': ambLayers.map((l) => l.toJson()).toList(),
   };
 
   factory TextStoryStageState.fromJson(Map<String, dynamic> json) =>
@@ -2284,6 +2338,12 @@ class TextStoryStageState {
         composerTone:
             ((json['composerTone'] ?? json['composer_tone']) as String? ?? '')
                 .trim(),
+        ambLayers: List.unmodifiable(
+          (((json['ambLayers'] ?? json['amb_layers']) as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(TextSoundAmbLayer.tryFromJson)
+              .whereType<TextSoundAmbLayer>(),
+        ),
       );
 
   @override
@@ -2293,11 +2353,18 @@ class TextStoryStageState {
       other.bgTone == bgTone &&
       other.bgIntensity == bgIntensity &&
       other.composerFx == composerFx &&
-      other.composerTone == composerTone;
+      other.composerTone == composerTone &&
+      listEquals(other.ambLayers, ambLayers);
 
   @override
-  int get hashCode =>
-      Object.hash(bgFx, bgTone, bgIntensity, composerFx, composerTone);
+  int get hashCode => Object.hash(
+    bgFx,
+    bgTone,
+    bgIntensity,
+    composerFx,
+    composerTone,
+    Object.hashAll(ambLayers),
+  );
 }
 
 /// 一次性瞬发画布演出信号（通过自增 `sequence` 保证连续触发也能可靠重播）。
@@ -2361,6 +2428,7 @@ class TextStory {
     this.initialActionDeck,
     this.pendingRollCheck,
     this.stageState = const TextStoryStageState(),
+    this.customAudioEntries = const [],
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
@@ -2410,6 +2478,7 @@ class TextStory {
   final TextActionDeck? initialActionDeck;
   final TextPendingRollCheck? pendingRollCheck;
   final TextStoryStageState stageState;
+  final List<TextCustomAudioEntry> customAudioEntries;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -2526,6 +2595,7 @@ class TextStory {
     TextPendingRollCheck? pendingRollCheck,
     bool clearPendingRollCheck = false,
     TextStoryStageState? stageState,
+    List<TextCustomAudioEntry>? customAudioEntries,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -2581,6 +2651,7 @@ class TextStory {
         ? null
         : (pendingRollCheck ?? this.pendingRollCheck),
     stageState: stageState ?? this.stageState,
+    customAudioEntries: customAudioEntries ?? this.customAudioEntries,
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2643,6 +2714,8 @@ class TextStory {
     if (pendingRollCheck != null)
       'pendingRollCheck': pendingRollCheck!.toJson(),
     if (stageState.isActive) 'stageState': stageState.toJson(),
+    if (customAudioEntries.isNotEmpty)
+      'customAudioEntries': customAudioEntries.map((e) => e.toJson()).toList(),
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
@@ -2772,6 +2845,12 @@ class TextStory {
               json['stageState'] as Map<String, dynamic>,
             )
           : const TextStoryStageState(),
+      customAudioEntries: List.unmodifiable(
+        ((json['customAudioEntries'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextCustomAudioEntry.fromJson)
+            .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+      ),
       params: json['params'] is Map<String, dynamic>
           ? TextGenerationParams.fromJson(
               json['params'] as Map<String, dynamic>,
@@ -2799,6 +2878,10 @@ class TextReadingPrefs {
     this.showOocBlocks = true,
     this.textRevealSpeed = TextRevealSpeed.normal,
     this.enableStageFx = true,
+    this.soundscapeMuted = false,
+    this.ambVolume = 0.45,
+    this.sfxVolume = 0.75,
+    this.voiceVolume = 0.85,
     this.leftSidebarWidth = 262.0,
     this.rightInspectorWidth = 320.0,
     this.suggestionsModelKey = '',
@@ -2821,6 +2904,10 @@ class TextReadingPrefs {
   final bool showOocBlocks;
   final TextRevealSpeed textRevealSpeed;
   final bool enableStageFx;
+  final bool soundscapeMuted;
+  final double ambVolume;
+  final double sfxVolume;
+  final double voiceVolume;
   final double leftSidebarWidth;
   final double rightInspectorWidth;
 
@@ -2842,6 +2929,10 @@ class TextReadingPrefs {
     bool? showOocBlocks,
     TextRevealSpeed? textRevealSpeed,
     bool? enableStageFx,
+    bool? soundscapeMuted,
+    double? ambVolume,
+    double? sfxVolume,
+    double? voiceVolume,
     double? leftSidebarWidth,
     double? rightInspectorWidth,
     String? suggestionsModelKey,
@@ -2856,6 +2947,10 @@ class TextReadingPrefs {
     showOocBlocks: showOocBlocks ?? this.showOocBlocks,
     textRevealSpeed: textRevealSpeed ?? this.textRevealSpeed,
     enableStageFx: enableStageFx ?? this.enableStageFx,
+    soundscapeMuted: soundscapeMuted ?? this.soundscapeMuted,
+    ambVolume: (ambVolume ?? this.ambVolume).clamp(0.0, 1.0).toDouble(),
+    sfxVolume: (sfxVolume ?? this.sfxVolume).clamp(0.0, 1.0).toDouble(),
+    voiceVolume: (voiceVolume ?? this.voiceVolume).clamp(0.0, 1.0).toDouble(),
     leftSidebarWidth: (leftSidebarWidth ?? this.leftSidebarWidth)
         .clamp(minLeftSidebarWidth, maxLeftSidebarWidth)
         .toDouble(),
@@ -2878,6 +2973,13 @@ class TextReadingPrefs {
     if (textRevealSpeed != TextRevealSpeed.normal)
       'textRevealSpeed': textRevealSpeed.name,
     if (!enableStageFx) 'enableStageFx': false,
+    if (soundscapeMuted) 'soundscapeMuted': true,
+    if ((ambVolume - 0.45).abs() > 0.005)
+      'ambVolume': double.parse(ambVolume.toStringAsFixed(2)),
+    if ((sfxVolume - 0.75).abs() > 0.005)
+      'sfxVolume': double.parse(sfxVolume.toStringAsFixed(2)),
+    if ((voiceVolume - 0.85).abs() > 0.005)
+      'voiceVolume': double.parse(voiceVolume.toStringAsFixed(2)),
     if (leftSidebarWidth != defaultLeftSidebarWidth)
       'leftSidebarWidth': leftSidebarWidth,
     if (rightInspectorWidth != defaultRightInspectorWidth)
@@ -2902,6 +3004,16 @@ class TextReadingPrefs {
           json['textRevealSpeed'] as String?,
         ),
         enableStageFx: json['enableStageFx'] != false,
+        soundscapeMuted: json['soundscapeMuted'] == true,
+        ambVolume: ((json['ambVolume'] as num?)?.toDouble() ?? 0.45)
+            .clamp(0.0, 1.0)
+            .toDouble(),
+        sfxVolume: ((json['sfxVolume'] as num?)?.toDouble() ?? 0.75)
+            .clamp(0.0, 1.0)
+            .toDouble(),
+        voiceVolume: ((json['voiceVolume'] as num?)?.toDouble() ?? 0.85)
+            .clamp(0.0, 1.0)
+            .toDouble(),
         leftSidebarWidth:
             ((json['leftSidebarWidth'] as num?)?.toDouble() ??
                     defaultLeftSidebarWidth)

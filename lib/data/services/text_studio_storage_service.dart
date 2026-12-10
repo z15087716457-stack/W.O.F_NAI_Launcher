@@ -113,6 +113,52 @@ class TextStudioStorageService {
     return dir;
   }
 
+  /// 每个故事专属的本地自定义音频目录（`.mp3 / .ogg / .wav`，供 `custom:*` 声场/音效调用）。
+  Future<Directory> resolveStoryAudioDir(String storyId) async {
+    final base = await _resolveDir();
+    final safeId = storyId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+    final dir = Directory(p.join(base.path, 'stories', safeId, 'audio'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 将用户选择的本地音频文件复制到指定故事的专属音频目录，返回落盘文件名。
+  Future<String> copyStoryCustomAudioFile(
+    String storyId,
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final src = File(sourceFilePath);
+    if (!await src.exists()) {
+      throw FileSystemException('Audio file not found', sourceFilePath);
+    }
+    final dir = await resolveStoryAudioDir(storyId);
+    final ext = p.extension(sourceFilePath).toLowerCase();
+    final safeExt = const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
+        ? ext
+        : '.ogg';
+    final fileName = '$slugId$safeExt';
+    final target = File(p.join(dir.path, fileName));
+    await src.copy(target.path);
+    return fileName;
+  }
+
+  Future<void> deleteStoryCustomAudioFile(
+    String storyId,
+    String fileName,
+  ) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveStoryAudioDir(storyId);
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
   Future<TextStudioSnapshot> loadAll() async {
     final storiesFile = await _file('stories.json');
     final foldersFile = await _file('story_folders.json');

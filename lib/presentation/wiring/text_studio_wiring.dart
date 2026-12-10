@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
+import '../../data/services/text_studio_soundscape_engine.dart';
 import '../providers/auth_provider.dart';
 import '../providers/generation/generation_params_notifier.dart';
 import '../providers/nai_agent/nai_agent_questions.dart';
@@ -44,8 +45,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   final Set<String> _shownApprovalIds = {};
   ValueListenable<bool>? _visibility;
   TextStudioController? _proactiveController;
+  TextSoundscapeController? _soundscapeController;
   bool _appResumed = true;
   bool _lastForegroundActive = false;
+  bool _lastSoundscapeSuspended = true;
 
   @override
   void initState() {
@@ -55,6 +58,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       if (!mounted) return;
       final ctrl = ref.read(textStudioControllerProvider.notifier);
       _proactiveController = ctrl;
+      _soundscapeController = ref.read(
+        textSoundscapeControllerProvider.notifier,
+      );
       unawaited(ctrl.ensureLoaded());
       _syncProactiveForeground();
     });
@@ -85,17 +91,29 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (!mounted) return;
     final workspace = ref.read(studioWorkspaceModeProvider);
     final subPage = ref.read(textStudioSubPageProvider);
-    final active =
+    final inStoriesVisible =
         workspace == StudioWorkspaceMode.text &&
         subPage == TextStudioSubPage.stories &&
-        _appResumed &&
         (_visibility?.value ?? true);
-    if (active == _lastForegroundActive) return;
-    _lastForegroundActive = active;
-    final TextStudioController ctrl =
-        _proactiveController ?? ref.read(textStudioControllerProvider.notifier);
-    _proactiveController = ctrl;
-    ctrl.setProactiveForegroundActive(active);
+    final active = inStoriesVisible && _appResumed;
+    if (active != _lastForegroundActive) {
+      _lastForegroundActive = active;
+      final TextStudioController ctrl =
+          _proactiveController ??
+          ref.read(textStudioControllerProvider.notifier);
+      _proactiveController = ctrl;
+      ctrl.setProactiveForegroundActive(active);
+    }
+    // 声场仅在最小化/隐藏、切回图像工作区或离开故事页时淡出暂停；普通未最小化失焦继续播放
+    final soundscapeSuspended = !inStoriesVisible;
+    if (soundscapeSuspended != _lastSoundscapeSuspended) {
+      _lastSoundscapeSuspended = soundscapeSuspended;
+      final TextSoundscapeController sc =
+          _soundscapeController ??
+          ref.read(textSoundscapeControllerProvider.notifier);
+      _soundscapeController = sc;
+      sc.setSuspended(soundscapeSuspended);
+    }
   }
 
   @override
@@ -103,6 +121,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     WidgetsBinding.instance.removeObserver(this);
     _visibility?.removeListener(_syncProactiveForeground);
     _proactiveController?.setProactiveForegroundActive(false);
+    _soundscapeController?.setSuspended(true);
     super.dispose();
   }
 
@@ -325,6 +344,25 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
   }
 
+  Future<void> _importCustomAudio() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp3', 'ogg', 'wav', 'flac', 'm4a'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    try {
+      final entry = await ref
+          .read(textStudioControllerProvider.notifier)
+          .importStoryCustomAudio(sourcePath: path);
+      if (entry != null) {
+        _showSnack('已导入音频「${entry.name}」(${entry.customRef})');
+      }
+    } catch (e) {
+      _showSnack(e.toString());
+    }
+  }
+
   Future<void> _attachImageToBlock(String blockId) async {
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
     final path = result?.files.single.path;
@@ -362,18 +400,28 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   Widget build(BuildContext context) {
     final state = ref.watch(textStudioControllerProvider);
     final controller = ref.read(textStudioControllerProvider.notifier);
+    final soundscapeState = ref.watch(textSoundscapeControllerProvider);
+    final soundscapeCtrl = ref.read(textSoundscapeControllerProvider.notifier);
     _proactiveController = controller;
+    _soundscapeController = soundscapeCtrl;
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
     final subPage = ref.watch(textStudioSubPageProvider);
-    final foregroundActive =
+    final inStoriesVisible =
         workspaceMode == StudioWorkspaceMode.text &&
         subPage == TextStudioSubPage.stories &&
-        _appResumed &&
         (_visibility?.value ?? true);
+    final foregroundActive = inStoriesVisible && _appResumed;
     if (foregroundActive != _lastForegroundActive) {
       _lastForegroundActive = foregroundActive;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) controller.setProactiveForegroundActive(foregroundActive);
+      });
+    }
+    final soundscapeSuspended = !inStoriesVisible;
+    if (soundscapeSuspended != _lastSoundscapeSuspended) {
+      _lastSoundscapeSuspended = soundscapeSuspended;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) soundscapeCtrl.setSuspended(soundscapeSuspended);
       });
     }
     final models = ref.watch(textStudioAvailableModelsProvider);
@@ -488,6 +536,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           agentOpen: agentOpen,
           boardAgentOpen: boardAgentOpen,
           agentBadge: agentBadge,
+          soundscape: soundscapeState,
         ),
         actions: TextStudioActions(
           onToggleAgent: () {
@@ -875,6 +924,52 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             controller.discardDeckItem(tabId: tabId, itemId: itemId),
         onUndoDiscardDeckItem: (tabId, itemId) =>
             controller.undoDiscardDeckItem(tabId: tabId, itemId: itemId),
+        onStageAudioCue: controller.handleStageAudioCue,
+        onBeginBlockReplay: controller.beginBlockReplay,
+        onSoundscapeSetMuted: controller.setSoundscapeMuted,
+        onSoundscapeSetAmbVolume: controller.setSoundscapeAmbVolume,
+        onSoundscapeSetSfxVolume: controller.setSoundscapeSfxVolume,
+        onSoundscapeToggleAmbLayer:
+            (
+              id, {
+              vol = 0.60,
+              filter = TextAudioFilter.none,
+              pan = 0.0,
+              pitch = 1.0,
+            }) => unawaited(
+              controller.toggleSoundscapeAmbLayer(
+                id,
+                vol: vol,
+                filter: filter,
+                pan: pan,
+                pitch: pitch,
+              ),
+            ),
+        onSoundscapeSetLayerVol: (id, vol) =>
+            unawaited(controller.setSoundscapeLayerVolume(id, vol)),
+        onSoundscapeStopLayer: (id) =>
+            unawaited(controller.stopSoundscapeLayer(id)),
+        onSoundscapeFadeAll: () => unawaited(controller.fadeAllSoundscape()),
+        onSoundscapePlaySfx:
+            (
+              id, {
+              vol = 0.85,
+              filter = TextAudioFilter.none,
+              pan = 0.0,
+              pitch = 1.0,
+            }) => unawaited(
+              controller.playSoundscapeSfx(
+                id,
+                vol: vol,
+                filter: filter,
+                pan: pan,
+                pitch: pitch,
+              ),
+            ),
+        onImportCustomAudio: () => unawaited(_importCustomAudio()),
+        onUpdateCustomAudioNote: controller.updateStoryCustomAudioNote,
+        onDeleteCustomAudio: (audioId) =>
+            unawaited(controller.deleteStoryCustomAudio(audioId)),
       ),
       ),
     );

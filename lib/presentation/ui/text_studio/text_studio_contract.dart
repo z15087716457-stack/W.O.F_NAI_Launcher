@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../agent/agent_mark.dart';
 import '../nav/nav_contract.dart';
@@ -51,6 +52,7 @@ class TextStudioViewData {
     this.stagedDeckActions = const [],
     this.pendingDeckDiscards = const [],
     this.lastStagePulse,
+    this.soundscape = const TextSoundscapeLiveState(),
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -90,6 +92,7 @@ class TextStudioViewData {
   final List<TextInvokedActionRef> stagedDeckActions;
   final List<TextDiscardedActionRef> pendingDeckDiscards;
   final TextStoryStagePulseEvent? lastStagePulse;
+  final TextSoundscapeLiveState soundscape;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -211,6 +214,19 @@ class TextStudioActions {
     this.onUnstageDeckItem,
     this.onDiscardDeckItem,
     this.onUndoDiscardDeckItem,
+    this.onStageAudioCue,
+    this.onBeginBlockReplay,
+    this.onSoundscapeSetMuted,
+    this.onSoundscapeSetAmbVolume,
+    this.onSoundscapeSetSfxVolume,
+    this.onSoundscapeToggleAmbLayer,
+    this.onSoundscapeSetLayerVol,
+    this.onSoundscapeStopLayer,
+    this.onSoundscapeFadeAll,
+    this.onSoundscapePlaySfx,
+    this.onImportCustomAudio,
+    this.onUpdateCustomAudioNote,
+    this.onDeleteCustomAudio,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -423,4 +439,32 @@ class TextStudioActions {
   final void Function(String tabId, String itemId)? onUnstageDeckItem;
   final void Function(String tabId, String itemId)? onDiscardDeckItem;
   final void Function(String tabId, String itemId)? onUndoDiscardDeckItem;
+  final void Function(String blockId, TextStageAudioOp op, {required bool isReplay})?
+  onStageAudioCue;
+  final ValueChanged<String>? onBeginBlockReplay;
+  final ValueChanged<bool>? onSoundscapeSetMuted;
+  final ValueChanged<double>? onSoundscapeSetAmbVolume;
+  final ValueChanged<double>? onSoundscapeSetSfxVolume;
+  final void Function(
+    String id, {
+    double vol,
+    TextAudioFilter filter,
+    double pan,
+    double pitch,
+  })?
+  onSoundscapeToggleAmbLayer;
+  final void Function(String id, double vol)? onSoundscapeSetLayerVol;
+  final ValueChanged<String>? onSoundscapeStopLayer;
+  final VoidCallback? onSoundscapeFadeAll;
+  final void Function(
+    String id, {
+    double vol,
+    TextAudioFilter filter,
+    double pan,
+    double pitch,
+  })?
+  onSoundscapePlaySfx;
+  final VoidCallback? onImportCustomAudio;
+  final void Function(String audioId, String note)? onUpdateCustomAudioNote;
+  final ValueChanged<String>? onDeleteCustomAudio;
 }

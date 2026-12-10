@@ -21,6 +21,9 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
   assert.ok(scheduleDef.parameters.properties.tag);
   assert.ok(scheduleDef.parameters.properties.tone);
   assert.ok(scheduleDef.parameters.properties.delay_seconds);
+  assert.ok(scheduleDef.parameters.properties.sfx);
+  assert.deepEqual(scheduleDef.parameters.properties.sfx_filter.enum, ['none', 'muffled', 'radio', 'echo']);
+  assert.ok(scheduleDef.parameters.properties.sfx_pan);
 
   const rollDef = defs.find(d => d.name === 'roll_check');
   assert.deepEqual(rollDef.parameters.properties.mode.enum, ['interactive', 'auto']);
@@ -56,6 +59,9 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
   assert.deepEqual(stageDef.parameters.properties.choices.items.properties.fx.enum, ['none', 'blood', 'ember', 'glint', 'tremor', 'glitch', 'pulse']);
   assert.ok(stageDef.parameters.properties.subtitle);
   assert.ok(stageDef.parameters.properties.clear_bg_fx);
+  assert.ok(stageDef.parameters.properties.amb_layers);
+  assert.deepEqual(stageDef.parameters.properties.amb_layers.items.properties.filter.enum, ['none', 'muffled', 'radio', 'echo']);
+  assert.ok(stageDef.parameters.properties.clear_amb);
   const actions = storyBoardToolDefinition.parameters.properties.action.enum;
   assert.deepEqual(actions, [
     'list',

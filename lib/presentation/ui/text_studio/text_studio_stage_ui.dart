@@ -75,10 +75,10 @@ Color resolveStageColor(UiColors c, String rawColor, {bool deepenInLight = true}
   return base;
 }
 
-/// 流式剧场正文主渲染组件（`#8`–`#11`）：
-/// - 历史段打开即静帧完整呈现，零定时器开销；
-/// - 仅当前正在生成的流式末段激活轻量化 `RevealQueue`，严格遵守 `<pace>` 与 `<pause/>` 呼吸节奏；
-/// - 玩家点击正在吐字的段落可瞬间全显；关闭 `enableStageFx` 时自动剥离演出标签退化为纯净书页。
+/// 流式剧场正文主渲染组件（`#8`–`#11` + 02 沉浸声场流式卡点与段落重演）：
+/// - 历史段打开即静帧完整呈现，零定时器开销，绝不自动重播旧音效；
+/// - 仅当前正在生成的流式末段或用户显式点击「重演」时激活 `RevealQueue`，严格遵守 `<pace>`、`<pause/>`、`<amb/>`、`<sfx/>`；
+/// - 玩家点击正在吐字的段落或「跳过重演」可瞬间全显并平滑落定声场；关闭 `enableStageFx` 时退化为纯净书页。
 class TextStudioStageProseView extends StatefulWidget {
   const TextStudioStageProseView({
     super.key,
@@ -87,6 +87,10 @@ class TextStudioStageProseView extends StatefulWidget {
     this.isStreaming = false,
     this.revealSpeed = TextRevealSpeed.normal,
     this.enableStageFx = true,
+    this.replayToken = 0,
+    this.skipReplayToken = 0,
+    this.onReplayActiveChanged,
+    this.onStageAudioCue,
     this.trailingCaret,
     this.activeLorebooks = const [],
     this.onTapLoreKeyword,
@@ -97,6 +101,11 @@ class TextStudioStageProseView extends StatefulWidget {
   final bool isStreaming;
   final TextRevealSpeed revealSpeed;
   final bool enableStageFx;
+  final int replayToken;
+  final int skipReplayToken;
+  final ValueChanged<bool>? onReplayActiveChanged;
+  final void Function(TextStageAudioOp op, {required bool isReplay})?
+  onStageAudioCue;
   final Widget? trailingCaret;
   final List<TextLorebookEntry> activeLorebooks;
   final ValueChanged<TextLorebookEntry>? onTapLoreKeyword;
@@ -110,9 +119,56 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
   Timer? _revealTimer;
   int _revealedRunes = 0;
   bool _activelyRevealing = false;
+  bool _isUserReplay = false;
   bool _skippedByUser = false;
   final Set<int> _consumedPauses = <int>{};
+  final Set<int> _consumedAudioOps = <int>{};
   late TextStageDocument _doc;
+
+  TextRevealSpeed get _effectiveRevealSpeed =>
+      _isUserReplay && widget.revealSpeed == TextRevealSpeed.instant
+          ? TextRevealSpeed.normal
+          : widget.revealSpeed;
+
+  void _notifyReplayState(bool active) {
+    final cb = widget.onReplayActiveChanged;
+    if (cb == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) cb(active);
+    });
+  }
+
+  void _flushDueAudioOps({
+    required bool isReplay,
+    bool ambOnly = false,
+  }) {
+    if (!widget.enableStageFx || !_doc.hasAudioMarkup) return;
+    final cb = widget.onStageAudioCue;
+    if (cb == null) return;
+    final due = TextNarrativeStageParser.collectDueAudioOps(
+      _doc,
+      revealedRunes: _revealedRunes,
+      consumedAudioOps: _consumedAudioOps,
+    );
+    for (final op in due) {
+      _consumedAudioOps.add(op.opIndex);
+      if (ambOnly && op is! TextStageAmbOp) continue;
+      cb(op, isReplay: isReplay);
+    }
+  }
+
+  void _startUserReplay() {
+    _cancelTimer();
+    _consumedPauses.clear();
+    _consumedAudioOps.clear();
+    _skippedByUser = false;
+    _isUserReplay = true;
+    _activelyRevealing = true;
+    _revealedRunes = 0;
+    _notifyReplayState(true);
+    _flushDueAudioOps(isReplay: true);
+    _scheduleNextTick();
+  }
 
   @override
   void initState() {
@@ -121,12 +177,17 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       widget.rawText,
       streaming: widget.isStreaming,
     );
-    if (widget.isStreaming &&
-        widget.enableStageFx &&
-        widget.revealSpeed != TextRevealSpeed.instant) {
-      _activelyRevealing = true;
-      _revealedRunes = 0;
-      _scheduleNextTick();
+    if (widget.isStreaming && widget.enableStageFx) {
+      if (widget.revealSpeed != TextRevealSpeed.instant) {
+        _activelyRevealing = true;
+        _revealedRunes = 0;
+        _flushDueAudioOps(isReplay: false);
+        _scheduleNextTick();
+      } else {
+        _revealedRunes = _doc.totalVisibleRunes;
+        _activelyRevealing = false;
+        _flushDueAudioOps(isReplay: false, ambOnly: true);
+      }
     } else {
       _revealedRunes = _doc.totalVisibleRunes;
       _activelyRevealing = false;
@@ -146,28 +207,56 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       if (widget.rawText.length < oldWidget.rawText.length) {
         // 切换分支或重生成：重置游标
         _consumedPauses.clear();
+        _consumedAudioOps.clear();
         _skippedByUser = false;
+        _isUserReplay = false;
         _revealedRunes = widget.isStreaming ? 0 : _doc.totalVisibleRunes;
       }
     }
 
-    if (!widget.enableStageFx || widget.revealSpeed == TextRevealSpeed.instant) {
+    if (widget.replayToken != oldWidget.replayToken &&
+        widget.replayToken > 0 &&
+        !widget.isStreaming &&
+        widget.enableStageFx) {
+      _startUserReplay();
+      return;
+    }
+
+    if (widget.skipReplayToken != oldWidget.skipReplayToken &&
+        widget.skipReplayToken > 0) {
+      _skipToFull(inDidUpdate: true);
+      return;
+    }
+
+    if (!widget.enableStageFx ||
+        (!_isUserReplay && widget.revealSpeed == TextRevealSpeed.instant)) {
       _cancelTimer();
+      final wasReplay = _isUserReplay;
       _activelyRevealing = false;
+      _isUserReplay = false;
       _revealedRunes = _doc.totalVisibleRunes;
+      if (widget.isStreaming && widget.enableStageFx) {
+        _flushDueAudioOps(isReplay: false, ambOnly: true);
+      }
+      if (wasReplay) _notifyReplayState(false);
       return;
     }
 
     if (widget.isStreaming && !_skippedByUser) {
       _activelyRevealing = true;
+      _flushDueAudioOps(isReplay: false);
       if (_revealTimer == null && _revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
       }
     } else if (_activelyRevealing && !_skippedByUser) {
-      // 流刚结束但慢吐字余韵尚未播完：继续平滑播完余下字数（玩家可点击瞬间全显）
+      // 流刚结束或重演进行中：平滑播完余下字数（玩家可点击瞬间全显）
       if (_revealedRunes >= _doc.totalVisibleRunes) {
+        _flushDueAudioOps(isReplay: _isUserReplay);
         _cancelTimer();
+        final wasReplay = _isUserReplay;
         _activelyRevealing = false;
+        _isUserReplay = false;
+        if (wasReplay) _notifyReplayState(false);
       } else if (_revealTimer == null) {
         _scheduleNextTick();
       }
@@ -188,32 +277,56 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
     _revealTimer = null;
   }
 
-  void _skipToFull() {
-    if (!_activelyRevealing && _revealedRunes >= _doc.totalVisibleRunes) return;
+  void _skipToFull({bool inDidUpdate = false}) {
+    final wasReplay = _isUserReplay;
+    if (!_activelyRevealing && _revealedRunes >= _doc.totalVisibleRunes) {
+      if (wasReplay) {
+        _isUserReplay = false;
+        _notifyReplayState(false);
+      }
+      return;
+    }
     _cancelTimer();
-    setState(() {
+    void applySkip() {
       _skippedByUser = true;
       _activelyRevealing = false;
+      _isUserReplay = false;
       _revealedRunes = _doc.totalVisibleRunes;
-    });
+    }
+
+    if (inDidUpdate) {
+      applySkip();
+    } else {
+      setState(applySkip);
+    }
+    _flushDueAudioOps(isReplay: wasReplay, ambOnly: true);
+    if (wasReplay) _notifyReplayState(false);
   }
 
   void _scheduleNextTick() {
     _cancelTimer();
     if (!mounted) return;
+    _flushDueAudioOps(isReplay: _isUserReplay);
     final step = TextNarrativeStageParser.nextRevealStep(
       _doc,
       revealedRunes: _revealedRunes,
       consumedPauses: _consumedPauses,
-      speed: widget.revealSpeed,
+      speed: _effectiveRevealSpeed,
     );
     if (step == null) {
       if (!widget.isStreaming && _activelyRevealing) {
-        setState(() => _activelyRevealing = false);
+        final wasReplay = _isUserReplay;
+        setState(() {
+          _activelyRevealing = false;
+          _isUserReplay = false;
+        });
+        if (wasReplay) _notifyReplayState(false);
       }
       return;
     }
     if (step.delayMs <= 0) {
+      final wasReplay = _isUserReplay;
+      var endedReplay = false;
       setState(() {
         if (step.consumedPauseIndex != null) {
           _consumedPauses.add(step.consumedPauseIndex!);
@@ -221,8 +334,12 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         _revealedRunes = step.nextVisibleRunes;
         if (!widget.isStreaming && _revealedRunes >= _doc.totalVisibleRunes) {
           _activelyRevealing = false;
+          _isUserReplay = false;
+          endedReplay = wasReplay;
         }
       });
+      _flushDueAudioOps(isReplay: wasReplay);
+      if (endedReplay) _notifyReplayState(false);
       if (_revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
       }
@@ -231,6 +348,8 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
     _revealTimer = Timer(Duration(milliseconds: step.delayMs), () {
       if (!mounted) return;
       _revealTimer = null;
+      final wasReplay = _isUserReplay;
+      var endedReplay = false;
       setState(() {
         if (step.consumedPauseIndex != null) {
           _consumedPauses.add(step.consumedPauseIndex!);
@@ -238,8 +357,12 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         _revealedRunes = step.nextVisibleRunes;
         if (!widget.isStreaming && _revealedRunes >= _doc.totalVisibleRunes) {
           _activelyRevealing = false;
+          _isUserReplay = false;
+          endedReplay = wasReplay;
         }
       });
+      _flushDueAudioOps(isReplay: wasReplay);
+      if (endedReplay) _notifyReplayState(false);
       if (_revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
       }

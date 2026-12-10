@@ -4,13 +4,16 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
+import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/sillytavern_interop_service.dart';
+import '../../../data/services/text_studio_soundscape_engine.dart';
 import '../../../data/services/text_studio_storage_service.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -236,6 +239,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     )?
     readModelRequestOverrides,
     TextStoryPiEngineBridge? piBridge,
+    TextSoundscapeController? soundscape,
     DateTime Function()? now,
   }) : _storage = storage,
        _api = api,
@@ -244,6 +248,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
        _readExternalHeaders = readExternalHeaders,
        _readModelRequestOverrides = readModelRequestOverrides,
        _piBridge = piBridge,
+       _soundscape = soundscape,
        _now = now ?? DateTime.now,
        super(const TextStudioState());
 
@@ -257,6 +262,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   Function(String providerId, String modelId)?
   _readModelRequestOverrides;
   final TextStoryPiEngineBridge? _piBridge;
+  final TextSoundscapeController? _soundscape;
   final DateTime Function() _now;
   final _uuid = const Uuid();
 
@@ -271,6 +277,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   double _idleElapsedSeconds = 0;
   bool _idleFiredSinceLastInput = false;
   bool _proactiveDirtyRemaining = false;
+  final Map<String, int> _lastDeadlineTickSecond = {};
   String? _activeTargetBlockId;
   int? _activeTargetBranchIndex;
   bool _activeHasWrittenContent = false;
@@ -323,6 +330,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             ? TextComposerMode.story
             : TextComposerMode.doAction,
       );
+      _soundscape?.applyPreferences(
+        muted: snap.readingPrefs.soundscapeMuted,
+        ambVolume: snap.readingPrefs.ambVolume,
+        sfxVolume: snap.readingPrefs.sfxVolume,
+        voiceVolume: snap.readingPrefs.voiceVolume,
+      );
+      _syncSoundscapeForActiveStory(forceRestore: true);
       _syncProactiveTicker();
     } catch (e, s) {
       AppLogger.e('TextStudio load failed', e, s);
@@ -445,6 +459,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _lastFailedRequest = null;
     _idleElapsedSeconds = 0;
     _idleFiredSinceLastInput = false;
+    _lastDeadlineTickSecond.clear();
     state = state.copyWith(
       activeStoryId: target.id,
       composerMode: nextMode,
@@ -453,6 +468,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearError: true,
       clearGenerationError: true,
     );
+    _syncSoundscapeForActiveStory(forceRestore: true);
     _syncProactiveTicker();
     unawaited(
       _storage.saveStories(state.stories, lastActiveStoryId: target.id),
@@ -619,6 +635,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearGenerationError: true,
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: id));
+    _syncSoundscapeForActiveStory(forceRestore: true);
     return story;
   }
 
@@ -701,6 +718,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         Map<String, List<TextDiscardedActionRef>>.from(
           state.pendingDeckDiscardsByStory,
         )..remove(storyId);
+    final wasActive = state.activeStoryId == storyId;
     state = state.copyWith(
       stories: List.unmodifiable(next),
       lorebooks: loreChanged ? List.unmodifiable(nextLore) : state.lorebooks,
@@ -708,8 +726,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearActiveStoryId: nextActive == null,
       stagedDeckActionsByStory: Map.unmodifiable(nextStaged),
       pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscards),
-      clearGenerationError: state.activeStoryId == storyId,
+      clearGenerationError: wasActive,
     );
+    if (wasActive) {
+      _lastDeadlineTickSecond.clear();
+      _syncSoundscapeForActiveStory(forceRestore: true);
+    }
     unawaited(_storage.saveStories(next, lastActiveStoryId: nextActive));
     if (loreChanged) {
       unawaited(_storage.saveLorebooks(nextLore));
@@ -735,7 +757,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   int _stagePulseSeq = 0;
 
-  /// `#6` + `#12` + 悬浮输入框气息与关键选项：统一更新故事副标题、画布/输入框氛围、瞬发信号与 GM 精选选项。
+  /// `#6` + `#12` + 悬浮输入框气息、关键选项与三路联动持续声场：
+  /// 统一更新故事副标题、画布/输入框氛围、瞬发信号、GM 精选选项及 `amb_layers`/`clear_amb`。
   TextStoryStageState updateStoryStage(
     String storyId, {
     String? subtitle,
@@ -743,16 +766,58 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStagePulseFx? pulseFx,
     String? pulseTone,
     List<TextAdventureSuggestion>? choices,
+    List<TextSoundAmbLayer>? ambLayers,
+    bool clearAmb = false,
   }) {
-    if (subtitle != null || stageState != null || choices != null) {
-      updateStoryById(
-        storyId,
-        (s) => s.copyWith(
+    List<TextSoundAmbLayer>? resolvedAmb;
+    if (subtitle != null ||
+        stageState != null ||
+        choices != null ||
+        ambLayers != null ||
+        clearAmb) {
+      updateStoryById(storyId, (s) {
+        var nextStage = stageState ?? s.stageState;
+        if (clearAmb || ambLayers != null) {
+          final merged = <TextSoundAmbLayer>[
+            if (!clearAmb) ...nextStage.ambLayers,
+          ];
+          if (ambLayers != null) {
+            for (final layer in ambLayers) {
+              if (layer.id == 'off') {
+                merged.clear();
+                continue;
+              }
+              final idx = merged.indexWhere((e) => e.id == layer.id);
+              if (idx >= 0) {
+                merged[idx] = layer;
+              } else {
+                while (merged.length >=
+                    TextSoundscapeController.maxConcurrentAmbLayers) {
+                  merged.removeAt(0);
+                }
+                merged.add(layer);
+              }
+            }
+          }
+          resolvedAmb = List.unmodifiable(merged);
+          nextStage = nextStage.copyWith(ambLayers: resolvedAmb);
+        }
+        return s.copyWith(
           subtitle: subtitle ?? s.subtitle,
-          stageState: stageState ?? s.stageState,
+          stageState: nextStage,
           suggestions: choices != null ? List.unmodifiable(choices) : s.suggestions,
-        ),
-      );
+        );
+      });
+    }
+    if (resolvedAmb != null && storyId == state.activeStoryId) {
+      final sc = _soundscape;
+      if (sc != null) {
+        if (resolvedAmb!.isEmpty) {
+          unawaited(sc.stopAllAmb(fadeMs: 900));
+        } else {
+          unawaited(sc.applyAmbSnapshot(resolvedAmb!, fadeMs: 900));
+        }
+      }
     }
     if (choices != null) {
       _turnCuratedChoicesStories.add(storyId);
@@ -1066,6 +1131,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void updateReadingPrefs(TextReadingPrefs prefs) {
     state = state.copyWith(readingPrefs: prefs);
+    _soundscape?.applyPreferences(
+      muted: prefs.soundscapeMuted,
+      ambVolume: prefs.ambVolume,
+      sfxVolume: prefs.sfxVolume,
+      voiceVolume: prefs.voiceVolume,
+    );
     unawaited(_storage.saveReadingPrefs(prefs));
   }
 
@@ -2013,8 +2084,24 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? userPiEntryId,
     String? sessionFile,
   }) {
+    List<TextSoundAmbLayer>? committedAmbLayers;
     updateStoryById(storyId, (current) {
       final deckSnap = _snapshotDeckForBlock(current);
+      final targetBlock =
+          current.blocks.where((b) => b.id == blockId).firstOrNull;
+      final isNarrativeAi =
+          targetBlock != null &&
+          targetBlock.source == TextBlockSource.ai &&
+          !targetBlock.source.isOoc;
+      final nextAmb = isNarrativeAi
+          ? List<TextSoundAmbLayer>.unmodifiable(
+              TextNarrativeStageParser.extractFinalAmbSnapshot(
+                text,
+                baseLayers: current.stageState.ambLayers,
+              ),
+            )
+          : null;
+      committedAmbLayers = nextAmb;
       final nextBlocks = [
         for (final b in current.blocks)
           if (b.id == blockId && branchIndex < b.branches.length)
@@ -2052,6 +2139,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                   ? List.unmodifiable(rollChecks)
                   : b.rollChecks,
               deckSnapshotAfter: deckSnap,
+              soundscapeSnapshotAfter: nextAmb ?? b.soundscapeSnapshotAfter,
             )
           else if (playerBlockId != null &&
               b.id == playerBlockId &&
@@ -2063,11 +2151,21 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return current.copyWith(
         blocks: List.unmodifiable(nextBlocks),
+        stageState: nextAmb != null
+            ? current.stageState.copyWith(ambLayers: nextAmb)
+            : current.stageState,
         piSessionFile: (sessionFile != null && sessionFile.isNotEmpty)
             ? sessionFile
             : current.piSessionFile,
       );
     });
+    if (committedAmbLayers != null &&
+        storyId == state.activeStoryId &&
+        _soundscape != null) {
+      unawaited(
+        _soundscape.applyAmbSnapshot(committedAmbLayers!, fadeMs: 650),
+      );
+    }
   }
 
   void _writeBlockBranchText(
@@ -2455,6 +2553,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       remaining,
       story.initialActionDeck,
     );
+    final restoredAmb = resolveStorySoundscapeLayers(
+      story,
+      upToBlockIndex: remaining.length - 1,
+    );
+    _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
@@ -2462,11 +2565,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         compactions: List.unmodifiable(keptCompactions),
         scheduledEvents: const [],
         proactiveBurstCount: 0,
+        stageState: s.stageState.copyWith(
+          ambLayers: List.unmodifiable(restoredAmb),
+        ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
         clearPendingRollCheck: true,
       ),
     );
+    _syncSoundscapeForActiveStory(forceRestore: true);
     _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
@@ -2491,6 +2598,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       remaining,
       story.initialActionDeck,
     );
+    final restoredAmb = resolveStorySoundscapeLayers(
+      story,
+      upToBlockIndex: idx,
+    );
+    _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
@@ -2498,11 +2610,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         compactions: List.unmodifiable(keptCompactions),
         scheduledEvents: const [],
         proactiveBurstCount: 0,
+        stageState: s.stageState.copyWith(
+          ambLayers: List.unmodifiable(restoredAmb),
+        ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
         clearPendingRollCheck: true,
       ),
     );
+    _syncSoundscapeForActiveStory(forceRestore: true);
     _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
@@ -2547,17 +2663,46 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void cycleBlockBranch(String blockId, int delta) {
     _updateActiveStory((s) {
+      final targetIdx = s.blocks.indexWhere((b) => b.id == blockId);
+      final baseBefore = targetIdx > 0
+          ? resolveStorySoundscapeLayers(s, upToBlockIndex: targetIdx - 1)
+          : const <TextSoundAmbLayer>[];
+      List<TextSoundAmbLayer>? updatedStageAmb;
       final next = [
-        for (final b in s.blocks)
-          if (b.id == blockId && b.branches.length > 1)
-            b.copyWith(
-              branchIndex: (b.branchIndex + delta) % b.branches.length,
-            )
+        for (var i = 0; i < s.blocks.length; i++)
+          if (i == targetIdx && s.blocks[i].branches.length > 1)
+            (() {
+              final b = s.blocks[i];
+              final nextBranchIdx = (b.branchIndex + delta) % b.branches.length;
+              final nextText = b.branches[nextBranchIdx];
+              final nextSnap =
+                  b.source == TextBlockSource.ai && !b.source.isOoc
+                  ? List<TextSoundAmbLayer>.unmodifiable(
+                      TextNarrativeStageParser.extractFinalAmbSnapshot(
+                        nextText,
+                        baseLayers: baseBefore,
+                      ),
+                    )
+                  : b.soundscapeSnapshotAfter;
+              if (i == s.blocks.length - 1 && nextSnap != null) {
+                updatedStageAmb = nextSnap;
+              }
+              return b.copyWith(
+                branchIndex: nextBranchIdx,
+                soundscapeSnapshotAfter: nextSnap,
+              );
+            })()
           else
-            b,
+            s.blocks[i],
       ];
-      return s.copyWith(blocks: List.unmodifiable(next));
+      return s.copyWith(
+        blocks: List.unmodifiable(next),
+        stageState: updatedStageAmb != null
+            ? s.stageState.copyWith(ambLayers: updatedStageAmb)
+            : s.stageState,
+      );
     }, touchUpdatedAt: false);
+    _syncSoundscapeForActiveStory(forceRestore: true);
 
     final updated = state.activeStory;
     if (updated == null ||
@@ -2869,6 +3014,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       [...prefix, updatedUserBlock],
       story.initialActionDeck,
     );
+    final restoredAmb = resolveStorySoundscapeLayers(
+      story,
+      upToBlockIndex: prefix.length - 1,
+    );
+    _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
@@ -2876,11 +3026,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         compactions: List.unmodifiable(keptCompactions),
         scheduledEvents: const [],
         proactiveBurstCount: 0,
+        stageState: s.stageState.copyWith(
+          ambLayers: List.unmodifiable(restoredAmb),
+        ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
         clearPendingRollCheck: true,
       ),
     );
+    _syncSoundscapeForActiveStory(forceRestore: true);
     _syncProactiveTicker();
 
     await _runStreamingIntoBlock(
@@ -3689,10 +3843,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       forkBlocks,
       source.initialActionDeck,
     );
+    final forkedAmb = resolveStorySoundscapeLayers(
+      source,
+      upToBlockIndex: blockIdx,
+    );
     final forkedStory = TextStory(
       id: newStoryId,
       mode: source.mode,
       title: resolvedTitle,
+      subtitle: source.subtitle,
       engine: source.engine,
       folder: source.folder,
       folderId: source.folderId,
@@ -3718,6 +3877,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       proactiveEnabled: source.proactiveEnabled,
       idleFallbackEnabled: source.idleFallbackEnabled,
       idleFallbackSeconds: source.idleFallbackSeconds,
+      stageState: source.stageState.copyWith(
+        ambLayers: List.unmodifiable(forkedAmb),
+      ),
       actionDeck: forkedDeck,
       initialActionDeck: source.initialActionDeck,
       params: source.params,
@@ -3755,6 +3917,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (clonedLore.isNotEmpty) {
       unawaited(_storage.saveLorebooks(nextLore));
     }
+    _syncSoundscapeForActiveStory(forceRestore: true);
 
     // 若为第三方 Pi 故事且复制了会话文件，将新会话的活跃叶节点精确对齐到分叉点
     if (forkedStory.isThirdPartyEngine &&
@@ -3940,6 +4103,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           : TextComposerMode.story,
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: imported.id));
+    _syncSoundscapeForActiveStory(forceRestore: true);
     return imported;
   }
 
@@ -4228,6 +4392,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         if ((nextRem - ev.remainingSeconds).abs() > 0.0001) {
           changed = true;
         }
+        // 明牌限时事件最后 5 秒心跳/秒表渐强滴答提示
+        if (ev.isDeadline && !isOocMode && nextRem > 0.001) {
+          final prevSec = ev.remainingSeconds.ceil();
+          final nextSec = nextRem.ceil();
+          if (nextSec >= 1 &&
+              nextSec <= 5 &&
+              nextSec < prevSec &&
+              _lastDeadlineTickSecond[ev.id] != nextSec) {
+            _lastDeadlineTickSecond[ev.id] = nextSec;
+            final step = 5 - nextSec;
+            unawaited(
+              _soundscape?.playSfx(
+                'tick',
+                vol: (0.48 + step * 0.08).clamp(0.45, 0.85),
+                pitch: (0.94 + step * 0.045).clamp(0.90, 1.15),
+              ),
+            );
+          }
+        }
         final ticked = ev.copyWith(remainingSeconds: nextRem);
         final canFireNow =
             readyToFire == null &&
@@ -4242,6 +4425,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
 
       if (readyToFire != null) {
+        _lastDeadlineTickSecond.remove(readyToFire.id);
+        if (readyToFire.sfx.trim().isNotEmpty) {
+          unawaited(
+            _soundscape?.playSfx(
+              readyToFire.sfx,
+              vol: 0.88,
+              filter: readyToFire.sfxFilter,
+              pan: readyToFire.sfxPan,
+            ),
+          );
+        }
         _proactiveDirtyRemaining = false;
         _updateActiveStory(
           (s) => s.copyWith(scheduledEvents: List.unmodifiable(updated)),
@@ -4693,6 +4887,314 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
   }
 
+  // ==================== SOUNDSCAPE & CUSTOM AUDIO ====================
+
+  /// 解析故事在指定段落位置（默认末尾）的持续声场快照；优先取段落快照，否则静态提取含 `<amb/>` 段落。
+  List<TextSoundAmbLayer> resolveStorySoundscapeLayers(
+    TextStory story, {
+    int? upToBlockIndex,
+  }) {
+    final maxIdx = upToBlockIndex == null
+        ? story.blocks.length - 1
+        : upToBlockIndex.clamp(-1, story.blocks.length - 1);
+    for (var i = maxIdx; i >= 0; i--) {
+      final snap = story.blocks[i].soundscapeSnapshotAfter;
+      if (snap != null) return snap;
+    }
+    if (maxIdx >= 0) {
+      var layers = <TextSoundAmbLayer>[];
+      var touched = false;
+      for (var i = 0; i <= maxIdx; i++) {
+        final b = story.blocks[i];
+        if ((b.source == TextBlockSource.ai ||
+                b.source == TextBlockSource.prompt) &&
+            !b.source.isOoc) {
+          final doc = TextNarrativeStageParser.parse(b.activeText);
+          if (doc.hasAudioMarkup) {
+            layers = TextNarrativeStageParser.extractFinalAmbSnapshot(
+              b.activeText,
+              baseLayers: layers,
+            );
+            touched = true;
+          }
+        }
+      }
+      if (touched) return List.unmodifiable(layers);
+    }
+    return story.stageState.ambLayers;
+  }
+
+  void _syncSoundscapeForActiveStory({bool forceRestore = false}) {
+    final sc = _soundscape;
+    if (sc == null) return;
+    final story = state.activeStory;
+    if (story == null) {
+      unawaited(
+        sc.syncStoryContext(
+          storyId: null,
+          customEntries: const [],
+          restoreLayers: const [],
+          forceRestore: forceRestore,
+        ),
+      );
+      return;
+    }
+    final layers = resolveStorySoundscapeLayers(story);
+    unawaited(
+      sc.syncStoryContext(
+        storyId: story.id,
+        customEntries: story.customAudioEntries,
+        restoreLayers: layers,
+        forceRestore: forceRestore,
+      ),
+    );
+  }
+
+  void _persistActiveAmbLayers(List<TextSoundAmbLayer> layers) {
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageState: s.stageState.copyWith(ambLayers: List.unmodifiable(layers)),
+      ),
+      touchUpdatedAt: false,
+    );
+  }
+
+  void setSoundscapeMuted(bool muted) {
+    updateReadingPrefs(state.readingPrefs.copyWith(soundscapeMuted: muted));
+  }
+
+  void setSoundscapeAmbVolume(double volume) {
+    updateReadingPrefs(
+      state.readingPrefs.copyWith(ambVolume: volume.clamp(0.0, 1.0)),
+    );
+  }
+
+  void setSoundscapeSfxVolume(double volume) {
+    updateReadingPrefs(
+      state.readingPrefs.copyWith(sfxVolume: volume.clamp(0.0, 1.0)),
+    );
+  }
+
+  Future<void> toggleSoundscapeAmbLayer(
+    String id, {
+    double vol = 0.60,
+    TextAudioFilter filter = TextAudioFilter.none,
+    double pan = 0.0,
+    double pitch = 1.0,
+  }) async {
+    final sc = _soundscape;
+    if (sc == null) return;
+    final resolved = TextSoundscapeCatalog.resolveAmbId(id);
+    if (resolved == null) return;
+    final exists = sc.state.activeLayers.any((l) => l.id == resolved);
+    if (exists) {
+      await sc.stopAmbLayer(resolved, fadeMs: 500);
+    } else {
+      await sc.setAmbLayer(
+        resolved,
+        vol: vol,
+        fadeMs: 650,
+        filter: filter,
+        pan: pan,
+        pitch: pitch,
+      );
+    }
+    _persistActiveAmbLayers(sc.state.activeLayers);
+  }
+
+  Future<void> setSoundscapeLayerVolume(String id, double vol) async {
+    final sc = _soundscape;
+    if (sc == null) return;
+    await sc.setAmbLayerVolume(id, vol);
+    _persistActiveAmbLayers(sc.state.activeLayers);
+  }
+
+  Future<void> stopSoundscapeLayer(String id) async {
+    final sc = _soundscape;
+    if (sc == null) return;
+    await sc.stopAmbLayer(id, fadeMs: 450);
+    _persistActiveAmbLayers(sc.state.activeLayers);
+  }
+
+  Future<void> fadeAllSoundscape() async {
+    final sc = _soundscape;
+    if (sc == null) return;
+    await sc.stopAllAmb(fadeMs: 700);
+    _persistActiveAmbLayers(const []);
+  }
+
+  Future<void> playSoundscapeSfx(
+    String id, {
+    double vol = 0.85,
+    TextAudioFilter filter = TextAudioFilter.none,
+    double pan = 0.0,
+    double pitch = 1.0,
+  }) async {
+    await _soundscape?.playSfx(
+      id,
+      vol: vol,
+      filter: filter,
+      pan: pan,
+      pitch: pitch,
+    );
+  }
+
+  void handleStageAudioCue(
+    String blockId,
+    TextStageAudioOp op, {
+    required bool isReplay,
+  }) {
+    final sc = _soundscape;
+    if (sc == null) return;
+    if (op is TextStageAmbOp) {
+      unawaited(
+        sc.setAmbLayer(
+          op.id,
+          vol: op.vol,
+          fadeMs: op.fadeMs,
+          filter: op.filter,
+          pan: op.pan,
+          pitch: op.pitch,
+          off: op.off,
+        ),
+      );
+    } else if (op is TextStageSfxOp) {
+      unawaited(
+        sc.playSfx(
+          op.id,
+          vol: op.vol,
+          filter: op.filter,
+          pan: op.pan,
+          pitch: op.pitch,
+          fromAutoStream: !isReplay,
+          turnKey: isReplay ? 'replay_$blockId' : 'stream_$blockId',
+        ),
+      );
+    }
+  }
+
+  void beginBlockReplay(String blockId) {
+    final sc = _soundscape;
+    final story = state.activeStory;
+    if (sc == null || story == null) return;
+    final idx = story.blocks.indexWhere((b) => b.id == blockId);
+    if (idx < 0) return;
+    final beforeLayers = resolveStorySoundscapeLayers(
+      story,
+      upToBlockIndex: idx - 1,
+    );
+    sc.beginTurnAudioGuard(
+      'replay_${blockId}_${_now().millisecondsSinceEpoch}',
+    );
+    unawaited(sc.applyAmbSnapshot(beforeLayers, fadeMs: 280));
+  }
+
+  Future<TextCustomAudioEntry?> importStoryCustomAudio({
+    required String sourcePath,
+    String? name,
+    String note = '',
+  }) async {
+    final story = state.activeStory;
+    if (story == null) return null;
+    final baseName = (name ?? p.basenameWithoutExtension(sourcePath)).trim();
+    final displayName = baseName.isEmpty ? '自定义音频' : baseName;
+    final asciiSlug = displayName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final suffix = _uuid.v4().substring(0, 6);
+    final slugId = asciiSlug.isNotEmpty
+        ? '${asciiSlug.substring(0, math.min(20, asciiSlug.length))}_$suffix'
+        : 'track_$suffix';
+    final fileName = await _storage.copyStoryCustomAudioFile(
+      story.id,
+      sourcePath,
+      slugId: slugId,
+    );
+    final entry = TextCustomAudioEntry(
+      id: slugId,
+      name: displayName,
+      fileName: fileName,
+      note: note.trim(),
+      createdAt: _now(),
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        customAudioEntries: List.unmodifiable([
+          ...s.customAudioEntries,
+          entry,
+        ]),
+      ),
+    );
+    final latest = state.activeStory;
+    if (latest != null && _soundscape != null) {
+      await _soundscape.syncStoryContext(
+        storyId: latest.id,
+        customEntries: latest.customAudioEntries,
+        forceRestore: false,
+      );
+    }
+    return entry;
+  }
+
+  void updateStoryCustomAudioNote(String audioId, String note) {
+    final story = state.activeStory;
+    if (story == null) return;
+    _updateActiveStory(
+      (s) => s.copyWith(
+        customAudioEntries: List.unmodifiable([
+          for (final e in s.customAudioEntries)
+            e.id == audioId ? e.copyWith(note: note.trim()) : e,
+        ]),
+      ),
+      touchUpdatedAt: false,
+    );
+    final latest = state.activeStory;
+    if (latest != null && _soundscape != null) {
+      unawaited(
+        _soundscape.syncStoryContext(
+          storyId: latest.id,
+          customEntries: latest.customAudioEntries,
+          forceRestore: false,
+        ),
+      );
+    }
+  }
+
+  Future<void> deleteStoryCustomAudio(String audioId) async {
+    final story = state.activeStory;
+    if (story == null) return;
+    final target = story.customAudioEntries
+        .where((e) => e.id == audioId)
+        .firstOrNull;
+    if (target == null) return;
+    await _soundscape?.stopAmbLayer(target.customRef, fadeMs: 250);
+    _updateActiveStory(
+      (s) => s.copyWith(
+        customAudioEntries: List.unmodifiable(
+          s.customAudioEntries.where((e) => e.id != audioId).toList(),
+        ),
+        stageState: s.stageState.copyWith(
+          ambLayers: List.unmodifiable(
+            s.stageState.ambLayers
+                .where((l) => l.id != target.customRef)
+                .toList(),
+          ),
+        ),
+      ),
+      touchUpdatedAt: false,
+    );
+    await _storage.deleteStoryCustomAudioFile(story.id, target.fileName);
+    final latest = state.activeStory;
+    if (latest != null && _soundscape != null) {
+      await _soundscape.syncStoryContext(
+        storyId: latest.id,
+        customEntries: latest.customAudioEntries,
+        forceRestore: false,
+      );
+    }
+  }
+
   @override
   void dispose() {
     _proactiveTickTimer?.cancel();
@@ -4931,5 +5433,6 @@ textStudioControllerProvider =
         },
         readAvailableModels: () => ref.read(textStudioAvailableModelsProvider),
         piBridge: ref.read(textStoryPiBridgeProvider),
+        soundscape: ref.read(textSoundscapeControllerProvider.notifier),
       );
     });

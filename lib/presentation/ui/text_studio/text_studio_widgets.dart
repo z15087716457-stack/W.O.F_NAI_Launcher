@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/scene_html_sanitizer.dart';
+import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
@@ -30,6 +31,7 @@ import 'text_studio_dice_ui.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
 import 'text_studio_proactive_ui.dart';
+import 'text_studio_soundscape_panel.dart';
 import 'text_studio_stage_ui.dart';
 import 'text_studio_v2_dialogs.dart';
 
@@ -1135,6 +1137,8 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     required this.onRemoveIllus,
     required this.onSendToImage,
     required this.onTapLoreKeyword,
+    this.onStageAudioCue,
+    this.onBeginReplay,
   });
 
   final TextStoryBlock block;
@@ -1161,6 +1165,9 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final VoidCallback onRemoveIllus;
   final VoidCallback onSendToImage;
   final ValueChanged<TextLorebookEntry> onTapLoreKeyword;
+  final void Function(TextStageAudioOp op, {required bool isReplay})?
+  onStageAudioCue;
+  final VoidCallback? onBeginReplay;
 
   @override
   State<TextStudioStoryBlockCard> createState() =>
@@ -1170,6 +1177,9 @@ class TextStudioStoryBlockCard extends StatefulWidget {
 class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
   var _hover = false;
   var _editing = false;
+  var _replayToken = 0;
+  var _skipReplayToken = 0;
+  var _replaying = false;
   late TextEditingController _editController;
 
   @override
@@ -1183,6 +1193,26 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     super.didUpdateWidget(oldWidget);
     if (!_editing && oldWidget.block.activeText != widget.block.activeText) {
       _editController.text = widget.block.activeText;
+    }
+    if (oldWidget.block.id != widget.block.id ||
+        oldWidget.block.branchIndex != widget.block.branchIndex) {
+      _replaying = false;
+    }
+  }
+
+  void _toggleReplay() {
+    if (widget.isStreamingThis) return;
+    if (_replaying) {
+      setState(() {
+        _skipReplayToken++;
+        _replaying = false;
+      });
+    } else {
+      widget.onBeginReplay?.call();
+      setState(() {
+        _replayToken++;
+        _replaying = true;
+      });
     }
   }
 
@@ -1286,6 +1316,14 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         isStreaming: widget.isStreamingThis,
         revealSpeed: widget.prefs.textRevealSpeed,
         enableStageFx: widget.prefs.enableStageFx,
+        replayToken: _replayToken,
+        skipReplayToken: _skipReplayToken,
+        onReplayActiveChanged: (active) {
+          if (mounted && _replaying != active) {
+            setState(() => _replaying = active);
+          }
+        },
+        onStageAudioCue: widget.onStageAudioCue,
         activeLorebooks: widget.activeLorebooks,
         onTapLoreKeyword: widget.onTapLoreKeyword,
         trailingCaret: caret,
@@ -1432,7 +1470,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
             storyId: widget.storyId,
           );
     final trimmedProse = displayProse.replaceFirst(RegExp(r'^[\r\n]+'), '');
-    final showActions = _hover && !widget.isStreamingThis;
+    final showActions = (_hover || _replaying) && !widget.isStreamingThis;
     final showPlayerSayHeader =
         isSay &&
         widget.activePersona != null &&
@@ -1445,11 +1483,28 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
 
     final isAiReply =
         blk.source == TextBlockSource.ai || blk.source == TextBlockSource.oocAi;
+    final canReplay =
+        widget.isThirdPartyEngine &&
+        !isOoc &&
+        (blk.source == TextBlockSource.ai ||
+            blk.source == TextBlockSource.prompt) &&
+        widget.prefs.enableStageFx &&
+        TextNarrativeStageParser.hasReplayableStagePerformance(blk.activeText);
 
     Widget buildActionRow() => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 2,
       children: [
+        if (canReplay)
+          _TinyAction(
+            key: const Key('text-studio-block-replay-btn'),
+            icon: _replaying
+                ? Icons.skip_next_rounded
+                : Icons.replay_rounded,
+            label: _replaying ? '跳过重演' : '重演',
+            accent: _replaying,
+            onTap: _toggleReplay,
+          ),
         _TinyAction(label: l.textStudio_edit, onTap: _startEdit),
         if (widget.isLast && isAiReply && widget.onRetryThis != null)
           _TinyAction(
@@ -2601,6 +2656,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               TextPendingRollCheckCard(
                 check: story.pendingRollCheck!,
                 disabled: widget.data.generating,
+                onPlayRollSfx: widget.actions.onSoundscapePlaySfx == null
+                    ? null
+                    : (sfxId) =>
+                        widget.actions.onSoundscapePlaySfx!(sfxId, vol: 0.85),
                 onResolved: (res) =>
                     widget.actions.onRollCheckResolved?.call(res),
                 onDismiss: () => widget.actions.onDismissRollCheck?.call(),
@@ -6009,6 +6068,13 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
+          // 0. 沉浸声场与瞬发音效混音台（专驻右侧参数面板，零侵入主画布与底部输入框）
+          TextStudioSoundscapePanel(
+            story: story,
+            state: widget.data.soundscape,
+            actions: widget.actions,
+          ),
+
           // 1. 本故事前置提示词（内置提示词前）+ 补充系统提示词
           _InspectorCard(
             key: const Key('text-studio-third-party-prompt-card'),
@@ -6289,6 +6355,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
+        TextStudioSoundscapePanel(
+          story: story,
+          state: widget.data.soundscape,
+          actions: widget.actions,
+        ),
         _InspectorCard(
           key: const Key('text-studio-nai-presets-card'),
           title: l.textStudio_samplingPresets,

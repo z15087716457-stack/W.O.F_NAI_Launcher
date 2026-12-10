@@ -62,6 +62,8 @@ class TextStoryGmTools {
       TextStagePulseFx? pulseFx,
       String? pulseTone,
       List<TextAdventureSuggestion>? choices,
+      List<TextSoundAmbLayer>? ambLayers,
+      bool clearAmb,
     })?
     updateStage,
     math.Random? random,
@@ -128,6 +130,8 @@ class TextStoryGmTools {
     TextStagePulseFx? pulseFx,
     String? pulseTone,
     List<TextAdventureSuggestion>? choices,
+    List<TextSoundAmbLayer>? ambLayers,
+    bool clearAmb,
   })?
   _updateStage;
   final math.Random? _random;
@@ -859,6 +863,10 @@ class TextStoryGmTools {
       'icon': e.effectiveIcon,
       'tone': e.effectiveTone,
       'fx': e.fx.name,
+      if (e.sfx.isNotEmpty) 'sfx': e.sfx,
+      if (e.sfx.isNotEmpty && e.sfxFilter != TextAudioFilter.none)
+        'sfx_filter': e.sfxFilter.name,
+      if (e.sfx.isNotEmpty && e.sfxPan.abs() > 0.01) 'sfx_pan': e.sfxPan,
       'cancel_on_user_input': e.cancelOnUserInput,
       if (e.paused) 'paused': true,
       'prompt': e.prompt,
@@ -948,6 +956,15 @@ class TextStoryGmTools {
             : (kind == TextProactiveEventKind.deadline
                   ? 'deadline'
                   : 'ev_${DateTime.now().millisecondsSinceEpoch}');
+        final rawSfx = (params['sfx'] as String? ?? '').trim();
+        final resolvedSfx = rawSfx.isEmpty
+            ? ''
+            : (TextSoundscapeCatalog.resolveSfxId(rawSfx) ?? '');
+        final sfxFilter = TextAudioFilter.fromName(
+          params['sfx_filter'] as String?,
+        );
+        final sfxPan =
+            ((params['sfx_pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
         final event = TextScheduledEvent(
           id: id,
           kind: kind,
@@ -965,6 +982,9 @@ class TextStoryGmTools {
             kind: kind,
           ),
           fx: TextProactiveFx.fromName(params['fx'] as String?),
+          sfx: resolvedSfx,
+          sfxFilter: sfxFilter,
+          sfxPan: sfxPan,
           cancelOnUserInput: kind == TextProactiveEventKind.deadline
               ? true
               : params['cancel_on_user_input'] != false,
@@ -1589,7 +1609,37 @@ class TextStoryGmTools {
         bgIntensity: bgIntensity,
         composerFx: composerFx,
         composerTone: composerTone,
+        ambLayers: cur.ambLayers,
       );
+    }
+
+    final clearAmb = params['clear_amb'] == true;
+    List<TextSoundAmbLayer>? parsedAmbLayers;
+    if (params.containsKey('amb_layers') && params['amb_layers'] is List) {
+      final rawAmb = params['amb_layers'] as List;
+      final out = <TextSoundAmbLayer>[];
+      for (final item in rawAmb) {
+        if (out.length >= 6) break;
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rawId = (m['id']?.toString() ?? '').trim();
+        final resolvedId = TextSoundscapeCatalog.resolveAmbId(rawId);
+        if (resolvedId == null) continue;
+        out.add(
+          TextSoundAmbLayer(
+            id: resolvedId,
+            vol: ((m['vol'] as num?)?.toDouble() ?? 0.60).clamp(0.05, 1.0),
+            fadeMs: ((m['fade'] as num?)?.toInt() ??
+                    (m['fadeMs'] as num?)?.toInt() ??
+                    900)
+                .clamp(60, 6000),
+            filter: TextAudioFilter.fromName(m['filter']?.toString()),
+            pan: ((m['pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+            pitch: ((m['pitch'] as num?)?.toDouble() ?? 1.0).clamp(0.75, 1.30),
+          ),
+        );
+      }
+      parsedAmbLayers = List.unmodifiable(out);
     }
 
     List<TextAdventureSuggestion>? parsedChoices;
@@ -1657,6 +1707,8 @@ class TextStoryGmTools {
       pulseFx: pulse,
       pulseTone: pulseTone,
       choices: parsedChoices,
+      ambLayers: parsedAmbLayers,
+      clearAmb: clearAmb,
     );
     return naiAgentTextResult({
       'ok': true,
@@ -1664,6 +1716,8 @@ class TextStoryGmTools {
       'stage': applied.toContextSummary(),
       if (pulse != null) 'pulse_fx': pulse.name,
       if (parsedChoices != null) 'choices_count': parsedChoices.length,
+      if (clearAmb) 'clear_amb': true,
+      if (parsedAmbLayers != null) 'amb_layers_count': parsedAmbLayers.length,
     });
   }
 

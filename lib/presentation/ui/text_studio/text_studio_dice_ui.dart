@@ -83,6 +83,7 @@ class TextPendingRollCheckCard extends StatefulWidget {
     this.reducedMotion = false,
     this.random,
     this.previewResolved,
+    this.onPlayRollSfx,
   });
 
   final TextPendingRollCheck check;
@@ -94,6 +95,9 @@ class TextPendingRollCheckCard extends StatefulWidget {
 
   /// 仅供视觉回归 / 预览直接展示落定盖章态，不影响真实运行交互。
   final TextRollCheckResult? previewResolved;
+
+  /// 触发检定卡物理滚动音与大成功/大失败尾音。
+  final ValueChanged<String>? onPlayRollSfx;
 
   @override
   State<TextPendingRollCheckCard> createState() =>
@@ -149,11 +153,29 @@ class _TextPendingRollCheckCardState extends State<TextPendingRollCheckCard>
     super.dispose();
   }
 
+  String _startSfxForStyle(TextRollCheckStyle style) => switch (style) {
+    TextRollCheckStyle.plaque || TextRollCheckStyle.horizon => 'dice',
+    TextRollCheckStyle.crest || TextRollCheckStyle.tumbler => 'tumbler',
+    TextRollCheckStyle.wheel => 'wheel',
+    TextRollCheckStyle.ticket || TextRollCheckStyle.lot => 'card_shuffle',
+  };
+
+  void _emitVerdictSfx(TextRollCheckResult res) {
+    final play = widget.onPlayRollSfx;
+    if (play == null) return;
+    if (res.verdict == TextRollVerdict.critSuccess) {
+      play('crit');
+    } else if (res.verdict == TextRollVerdict.critFailure) {
+      play('fumble');
+    }
+  }
+
   void _onAnimStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
     final res = _resolved;
     if (res == null) return;
     setState(() => _phase = _RollPhase.settled);
+    _emitVerdictSfx(res);
     _commitTimer?.cancel();
     _commitTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) widget.onResolved(res);
@@ -170,6 +192,7 @@ class _TextPendingRollCheckCardState extends State<TextPendingRollCheckCard>
     );
     _resolved = result;
     _scrambleSeed = (result.total.abs() + 13) % 97 + 3;
+    widget.onPlayRollSfx?.call(_startSfxForStyle(widget.check.style));
     final skipAnim =
         widget.reducedMotion || MediaQuery.disableAnimationsOf(context);
     if (skipAnim) {
@@ -177,6 +200,7 @@ class _TextPendingRollCheckCardState extends State<TextPendingRollCheckCard>
         _phase = _RollPhase.settled;
         _anim.value = 1.0;
       });
+      _emitVerdictSfx(result);
       widget.onResolved(result);
       return;
     }
