@@ -21,6 +21,7 @@ import 'presentation/providers/new_badge_provider.dart';
 import 'presentation/router/app_router.dart';
 import 'presentation/providers/theme_provider.dart';
 import 'presentation/widgets/common/app_ui_scale.dart';
+import 'presentation/widgets/common/middle_click_auto_scroll.dart';
 import 'presentation/widgets/common/numpad_editing_shortcuts.dart';
 import 'presentation/widgets/common/text_editing_shortcuts.dart';
 import 'presentation/providers/locale_provider.dart';
@@ -204,6 +205,7 @@ class NAILauncherApp extends ConsumerWidget {
         child: MaterialApp.router(
           title: studioWindowTitle(Brand.name),
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const StudioScrollBehavior(),
 
           theme: ref.watch(studioLightThemeProvider),
           darkTheme: ref.watch(studioDarkThemeProvider),

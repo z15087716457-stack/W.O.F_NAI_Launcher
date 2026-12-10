@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter/services.dart';
 
+import '../../common/middle_click_auto_scroll.dart';
 import '../core/editor_state.dart';
 import '../core/input_handler.dart';
 import 'layer_painter.dart';
@@ -183,6 +184,9 @@ class _EditorCanvasState extends State<EditorCanvas>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    if ((event.buttons & kMiddleMouseButton) != 0) {
+      MiddleClickAutoScroll.suppressPointer(event);
+    }
     if ((event.buttons & kPrimaryButton) != 0 &&
         _shouldSuppressPointer(event)) {
       _suppressedPointers.add(event.pointer);

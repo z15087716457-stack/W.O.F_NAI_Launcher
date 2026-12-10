@@ -20,6 +20,7 @@ import '../../../../providers/generation/preview_selection_provider.dart';
 import '../../../../providers/image_generation_provider.dart';
 import '../../../../providers/tips_provider.dart';
 import '../../../../widgets/common/image_detail/image_detail_data.dart';
+import '../../../../widgets/common/middle_click_auto_scroll.dart';
 import '../../services/generation_save_service.dart';
 import 'canvas_feed_layout.dart';
 import 'canvas_world_viewport.dart';
@@ -1228,6 +1229,9 @@ class _GenerationCanvasViewState extends ConsumerState<GenerationCanvasView>
               HardwareKeyboard.instance.isShiftPressed));
 
   void _onPointerDown(PointerDownEvent e) {
+    if ((e.buttons & kMiddleMouseButton) != 0) {
+      MiddleClickAutoScroll.suppressPointer(e);
+    }
     _suppressTileTap = false;
     _pointers.add(e.pointer);
     _consumedUiPointers.remove(e.pointer);

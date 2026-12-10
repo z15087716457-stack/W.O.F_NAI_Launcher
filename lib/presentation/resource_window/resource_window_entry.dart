@@ -17,6 +17,7 @@ import '../ui/resource_window/resource_window_page.dart';
 import 'resource_window_controller.dart';
 import 'resource_gallery_viewer.dart';
 import 'resource_gallery_timeline.dart';
+import '../widgets/common/middle_click_auto_scroll.dart';
 import '../widgets/gallery/local_gallery_filter_bar.dart';
 
 /// No ProviderScope, data-directory resolution, Hive/SQLite, migration, logging,
@@ -137,6 +138,7 @@ class _ResourceWindowAppState extends State<ResourceWindowApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    scrollBehavior: const StudioScrollBehavior(),
     builder: (context, child) => ListenableBuilder(
       listenable: widget.controller,
       builder: (_, _) =>
