@@ -320,6 +320,9 @@ class _BlockDropPaths extends PathProviderPlatform {
   final Directory directory;
 
   @override
+  Future<String?> getApplicationSupportPath() async => directory.path;
+
+  @override
   Future<String?> getApplicationDocumentsPath() async => directory.path;
 }
 

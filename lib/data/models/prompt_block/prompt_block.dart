@@ -134,7 +134,7 @@ class PromptBlock with _$PromptBlock {
     /// 自定义图标名（预设表键，见 prompt_block_icons.dart）；null 用默认图标。
     @JsonKey(includeIfNull: false) String? iconName,
 
-    /// 预览图路径（应用文档目录 prompt_block_thumbnails/ 内的 PNG）；null 无图。
+    /// 预览图路径（用户数据目录 prompt_block_thumbnails/ 内的压缩预览图）；null 无图。
     @JsonKey(includeIfNull: false) String? thumbnail,
 
     /// 预览图水平偏移（-1.0 ~ 1.0），与词库条目同坐标系。

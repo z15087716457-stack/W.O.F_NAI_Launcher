@@ -186,12 +186,10 @@ class TagLibraryMigrationService {
     }
   }
 
-  /// 默认缩略图导入：字节级复制进 `prompt_block_thumbnails/`。
+  /// 默认缩略图导入：压缩并写入启动器 `user-data/prompt_block_thumbnails/`。
   ///
-  /// 词库缩略图与块缩略图同管线产出，直接复制避免 472 张图在主
-  /// isolate 里逐张解码重编码（首次打开块库卡顿），且像素零损失。
-  /// 文件名取 `<blockId><源扩展名>`，重试幂等覆盖。源文件缺失返回
-  /// null；复制失败退回原路径（退役清理不删磁盘目录故不会断图）。
+  /// 文件名取 `<blockId>.jpg`/`.png`，重试幂等覆盖；若无法解码则回退字节复制。
+  /// 源文件缺失返回 null；复制失败退回原路径保证可见。
   static Future<String?> _importThumbnailFile(
     String sourcePath,
     String blockId,
@@ -199,14 +197,19 @@ class TagLibraryMigrationService {
     final source = File(sourcePath);
     if (!await source.exists()) return null;
     try {
-      final dir = await promptBlockThumbnailDirectory();
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
+      final bytes = await source.readAsBytes();
+      try {
+        return await savePromptBlockThumbnail(bytes, fileStem: blockId);
+      } on FormatException {
+        final dir = await promptBlockThumbnailDirectory();
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+        final ext = p.extension(sourcePath);
+        final target = File(p.join(dir.path, '$blockId$ext'));
+        await source.copy(target.path);
+        return target.path;
       }
-      final ext = p.extension(sourcePath);
-      final target = File(p.join(dir.path, '$blockId$ext'));
-      await source.copy(target.path);
-      return target.path;
     } catch (_) {
       return sourcePath;
     }

@@ -13,6 +13,7 @@ import '../../data/models/prompt_block/prompt_block_collection.dart';
 import '../../data/models/prompt_block/prompt_block_folder.dart';
 import '../../data/repositories/prompt_block_repository.dart';
 import '../../data/services/fixed_tag_migration_service.dart';
+import '../../data/services/prompt_block_thumbnail_migration_service.dart';
 import '../../data/services/tag_library_migration_service.dart';
 import '../../core/utils/localization_extension.dart';
 
@@ -219,6 +220,10 @@ class PromptBlockLibraryNotifier extends _$PromptBlockLibraryNotifier {
     await TagLibraryMigrationService(
       blockStorage: ref.watch(promptBlockStorageProvider),
       localStorage: ref.watch(localStorageServiceProvider),
+    ).run();
+    // 块预览图从 Documents 压缩迁移至启动器 user-data（幂等；整包挪盘时自动重绑）。
+    await PromptBlockThumbnailMigrationService(
+      blockStorage: ref.watch(promptBlockStorageProvider),
     ).run();
     final data = await ref.watch(promptBlockRepositoryProvider).load();
     return PromptBlockLibraryState(

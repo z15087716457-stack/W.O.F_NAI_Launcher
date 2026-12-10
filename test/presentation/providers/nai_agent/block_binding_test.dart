@@ -43,6 +43,8 @@ class _PreviewPaths extends PathProviderPlatform {
   _PreviewPaths(this.root);
   final String root;
   @override
+  Future<String?> getApplicationSupportPath() async => root;
+  @override
   Future<String?> getApplicationDocumentsPath() async => root;
 }
 
@@ -2233,7 +2235,7 @@ void main() {
       final firstPath = value['thumbnail'] as String;
       expect(firstPath, contains('prompt_block_thumbnails'));
       expect(firstPath, isNot(source.path));
-      expect(img.decodePng(await File(firstPath).readAsBytes()), isNotNull);
+      expect(img.decodeImage(await File(firstPath).readAsBytes()), isNotNull);
       expect(value['thumbnailOffsetX'], .4);
       expect(value['thumbnailScale'], 1.8);
       await source.delete();
@@ -2270,7 +2272,7 @@ void main() {
       final secondPath = value['thumbnail'] as String;
       expect(secondPath, isNot(firstPath));
       expect(await File(firstPath).exists(), false);
-      expect(img.decodePng(await File(secondPath).readAsBytes())!.width, 160);
+      expect(img.decodeImage(await File(secondPath).readAsBytes())!.width, 160);
       expect(value['thumbnailOffsetX'], 0);
       expect(value['thumbnailOffsetY'], 0);
       expect(value['thumbnailScale'], 1);
@@ -2380,7 +2382,7 @@ void main() {
       expect(
         [
           for (final image in saved.thumbnails)
-            img.decodePng(await File(image.path).readAsBytes())!.width,
+            img.decodeImage(await File(image.path).readAsBytes())!.width,
         ],
         [90, 160, 160, 90],
       );

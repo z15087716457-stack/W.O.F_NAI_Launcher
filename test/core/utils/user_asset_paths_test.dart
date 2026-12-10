@@ -8,6 +8,7 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/utils/gallery_storage_layout.dart';
 import 'package:nai_launcher/core/utils/image_save_utils.dart';
 import 'package:nai_launcher/core/utils/precise_ref_library_path_helper.dart';
+import 'package:nai_launcher/core/utils/prompt_block_thumbnails.dart';
 import 'package:nai_launcher/core/utils/vibe_library_path_helper.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
@@ -66,6 +67,10 @@ void main() {
       expect(
         await PreciseRefLibraryPathHelper.instance.getPath(),
         p.join(temp.path, 'user-data', 'precise_refs'),
+      );
+      expect(
+        (await promptBlockThumbnailDirectory()).path,
+        p.join(temp.path, 'user-data', 'prompt_block_thumbnails'),
       );
       expect(await Directory(images).exists(), isFalse);
       final saved = await ImageSaveUtils.saveBytesToGalleryPath(
