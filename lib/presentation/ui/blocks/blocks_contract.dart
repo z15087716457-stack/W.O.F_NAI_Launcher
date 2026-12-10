@@ -901,6 +901,8 @@ class BlocksDockFilter {
   int get hashCode => Object.hash(favorites, folderId);
 }
 
+enum BlockInsertMode { block, text }
+
 @immutable
 class BlocksDockViewData {
   const BlocksDockViewData({
@@ -908,6 +910,7 @@ class BlocksDockViewData {
     this.loading = false,
     this.query = '',
     this.filter = const BlocksDockFilter.all(),
+    this.insertMode = BlockInsertMode.block,
     this.chips = const [],
     this.favorites = const [],
     this.recent = const [],
@@ -920,6 +923,9 @@ class BlocksDockViewData {
   final bool loading;
   final String query;
   final BlocksDockFilter filter;
+
+  /// 点击或从侧栏拖入提示词框时的插入模式：默认以块插入，可切换为直接展开纯文本插入。
+  final BlockInsertMode insertMode;
   final List<BlocksDockChip> chips;
 
   /// “全部”时置顶的两段：收藏、最近使用（最多 20 个，新的在前；SharedPreferences 里的最近插入 ID）。
@@ -940,6 +946,8 @@ class BlocksDockActions {
     required this.onQueryChanged,
     required this.onFilterChanged,
     required this.onInsert,
+    this.onInsertWithMode,
+    this.onInsertModeChanged,
     required this.dragDataOf,
     required this.onCreate,
     required this.onOpenLibrary,
@@ -954,8 +962,14 @@ class BlocksDockActions {
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<BlocksDockFilter> onFilterChanged;
 
-  /// 点药丸：插到最近光标处（`pillActiveEditorTargetProvider` + `insertPromptBlockBundle`，计使用次数、记最近使用）。
+  /// 点药丸：按当前模式插到最近光标处（计使用次数、记最近使用）。
   final ValueChanged<String> onInsert;
+
+  /// 右键菜单临时按指定模式插入（不改变当前常驻开关）。
+  final void Function(String id, BlockInsertMode mode)? onInsertWithMode;
+
+  /// 顶栏「块 / 文本」模式切换回调；非 null 时显示切换小胶囊。
+  final ValueChanged<BlockInsertMode>? onInsertModeChanged;
 
   /// 拖药丸进提示词时的拖拽数据（`PromptBlockDragData`）。
   final Object Function(String id) dragDataOf;

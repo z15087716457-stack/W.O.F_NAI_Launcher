@@ -27,9 +27,11 @@ class BlocksDockWiring extends ConsumerStatefulWidget {
     super.key,
     this.fallbackScope = PillScopes.main,
     this.onInsert,
+    this.onInsertWithMode,
   });
   final String fallbackScope;
   final Future<void> Function(String id)? onInsert;
+  final Future<void> Function(String id, BlockInsertMode mode)? onInsertWithMode;
   @override
   ConsumerState<BlocksDockWiring> createState() => _BlocksDockWiringState();
 }
@@ -168,6 +170,7 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
           loading: state.isLoading,
           query: _query,
           filter: filter,
+          insertMode: prefs.dockInsertMode,
           chips: [
             for (final f in data.folders.where((folder) => folder.depth == 0))
               BlocksDockChip(id: f.id, name: f.name, count: f.count),
@@ -190,15 +193,36 @@ class _BlocksDockWiringState extends ConsumerState<BlocksDockWiring> {
             _query = '';
           }),
           onInsert: (id) => host.run(() {
+            final byMode = widget.onInsertWithMode;
+            if (byMode != null) return byMode(id, prefs.dockInsertMode);
             final insert = widget.onInsert;
             if (insert != null) return insert(id);
             return insertGenerationDockBlock(
               ref,
               id,
               fallbackScope: widget.fallbackScope,
+              asText: prefs.dockInsertMode == BlockInsertMode.text,
             );
           }),
-          dragDataOf: (id) => PromptBlockDragData(blockId: id),
+          onInsertWithMode: (id, mode) => host.run(() {
+            final byMode = widget.onInsertWithMode;
+            if (byMode != null) return byMode(id, mode);
+            final insert = widget.onInsert;
+            if (insert != null) return insert(id);
+            return insertGenerationDockBlock(
+              ref,
+              id,
+              fallbackScope: widget.fallbackScope,
+              asText: mode == BlockInsertMode.text,
+            );
+          }),
+          onInsertModeChanged: (mode) => host.preference(
+            (p) => p.copyWith(dockInsertMode: mode),
+          ),
+          dragDataOf: (id) => PromptBlockDragData(
+            blockId: id,
+            insertAsText: prefs.dockInsertMode == BlockInsertMode.text,
+          ),
           onCreate: () => host.run(() => edit(null)),
           onEdit: (id) => host.run(() => edit(id)),
           onOpenLibrary: () => host.showInLibrary(null),

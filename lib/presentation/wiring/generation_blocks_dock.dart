@@ -10,6 +10,7 @@ Future<void> insertGenerationDockBlock(
   WidgetRef ref,
   String id, {
   required String fallbackScope,
+  bool asText = false,
 }) async {
   final recent = ref.read(blocksPreferencesProvider.notifier);
   final target = ref.read(pillActiveEditorTargetProvider);
@@ -28,7 +29,22 @@ Future<void> insertGenerationDockBlock(
       0,
       ref.read(lane).document.text.length,
     );
-    insertPromptBlockBundle(ref, scope: scope, offset: offset, blockId: id);
+    if (asText) {
+      final nextCaret = insertPromptBlockAsText(
+        ref,
+        scope: scope,
+        offset: offset,
+        blockId: id,
+      );
+      if (target != null) {
+        ref.read(pillActiveEditorTargetProvider.notifier).state = (
+          scope: scope,
+          caret: nextCaret,
+        );
+      }
+    } else {
+      insertPromptBlockBundle(ref, scope: scope, offset: offset, blockId: id);
+    }
     ref
         .read(pillRollCoordinatorProvider)
         .syncLaneProjection(scope, ref.read(lane).projection);
@@ -42,6 +58,22 @@ Future<void> insertGenerationDockBlock(
             scope == PillScopes.main ? PillScopes.negative : PillScopes.main,
             ref.read(paired).projection,
           );
+    } else {
+      final match = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
+      if (match != null) {
+        final charId = match.group(1)!;
+        final otherScope = match.group(2) == 'pos'
+            ? PillScopes.charNeg(charId)
+            : PillScopes.charPos(charId);
+        if (ref.exists(pillWorkspaceProvider(otherScope))) {
+          ref
+              .read(pillRollCoordinatorProvider)
+              .syncLaneProjection(
+                otherScope,
+                ref.read(pillWorkspaceProvider(otherScope)).projection,
+              );
+        }
+      }
     }
   });
   await recent.recordUse(id);

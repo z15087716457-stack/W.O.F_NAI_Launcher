@@ -33,6 +33,8 @@ import 'package:nai_launcher/data/services/image_metadata_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
+import 'package:nai_launcher/presentation/utils/prompt_block_bundle_insertion.dart';
+import 'package:nai_launcher/presentation/widgets/prompt/blocks/prompt_block_drag_data.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_edit.dart';
@@ -47,6 +49,7 @@ import 'package:nai_launcher/presentation/wiring/blocks_library_backend.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_platform.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_preferences.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_quick_save_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/generation_backend.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/widgets/drop/global_drop_handler.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_image_drop_overlay.dart';
@@ -315,6 +318,11 @@ class TestPlatform extends BlocksPlatform {
   }
 }
 
+class _MemoryGenerationPlatform extends GenerationPlatform {
+  @override
+  Future<void> backupDraft(Map<String, dynamic> snapshot) async {}
+}
+
 class _BlockDropPaths extends PathProviderPlatform {
   _BlockDropPaths(this.directory);
   final Directory directory;
@@ -342,6 +350,7 @@ void main() {
       localStorageServiceProvider.overrideWithValue(MemorySettings()),
       characterPromptNotifierProvider.overrideWith(MemoryCharacters.new),
       blocksPlatformProvider.overrideWithValue(platform),
+      generationPlatformProvider.overrideWithValue(_MemoryGenerationPlatform()),
       ragSettingsProvider.overrideWith(MemoryRagSettings.new),
       ragControllerProvider.overrideWith(MemoryRag.new),
       tipEpochProvider.overrideWith((ref) => const Stream.empty()),
@@ -1513,6 +1522,166 @@ void main() {
       expect(find.text('块已删除'), findsNothing);
       expect(find.byKey(const Key('block-temp-revert')), findsNothing);
       expect(find.byKey(const Key('block-temp-compare')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('formatPromptTextInsertion handles commas, spaces, and mid-text insertion cleanly', () {
+    final r1 = formatPromptTextInsertion('', 0, 'silver hair');
+    expect(''.replaceRange(r1.start, r1.end, r1.text), 'silver hair');
+
+    final r2 = formatPromptTextInsertion('masterpiece', 11, 'silver hair');
+    expect(
+      'masterpiece'.replaceRange(r2.start, r2.end, r2.text),
+      'masterpiece, silver hair',
+    );
+
+    final r3 = formatPromptTextInsertion('masterpiece, ', 13, 'silver hair');
+    expect(
+      'masterpiece, '.replaceRange(r3.start, r3.end, r3.text),
+      'masterpiece, silver hair',
+    );
+
+    final r4 = formatPromptTextInsertion('left right', 5, 'mid');
+    expect(
+      'left right'.replaceRange(r4.start, r4.end, r4.text),
+      'left, mid, right',
+    );
+  });
+
+  testWidgets(
+    'BlocksDock header toggle switches between block and plain-text insertion (including dual-sided blocks & drag data)',
+    (tester) async {
+      late PromptBlock dual;
+      await tester.runAsync(() async {
+        dual = await backend.save(
+          const BlockDraft(
+            title: '雨夜巨构',
+            atoms: ['rain', 'neon reflection'],
+            negativeAtoms: ['flat lighting', 'washed out'],
+          ),
+        );
+      });
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .setText('masterpiece');
+      container
+          .read(pillWorkspaceProvider(PillScopes.negative).notifier)
+          .setText('lowres');
+
+      await mount(
+        tester,
+        const SizedBox(width: 300, height: 640, child: BlocksDockWiring()),
+      );
+      await flush(tester);
+
+      // Expand uncategorized root so our dual block pill is visible
+      await tester.tap(find.byKey(const Key('dock-group-toggle-')));
+      await flush(tester);
+
+      final toggle = find.byKey(const Key('dock-insert-mode-toggle'));
+      expect(toggle, findsOneWidget);
+      expect(find.descendant(of: toggle, matching: find.text('块')), findsOneWidget);
+
+      // Default drag data has insertAsText == false
+      Draggable<Object> dragFor(String id) => tester.widget<Draggable<Object>>(
+        find.descendant(
+          of: find.byKey(Key('dock-pill-$id')).first,
+          matching: find.byType(Draggable<Object>),
+        ),
+      );
+      expect((dragFor(dual.id).data as PromptBlockDragData).insertAsText, isFalse);
+
+      // Right-click in block mode -> temporary plain-text insert does NOT flip toggle
+      await tester.tap(
+        find.byKey(Key('dock-pill-${dual.id}')).first,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('临时以纯文本插入'), findsOneWidget);
+      await tester.tap(find.text('临时以纯文本插入'));
+      await flush(tester);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
+        'masterpiece, rain, neon reflection',
+      );
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        isEmpty,
+      );
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).document.text,
+        'lowres, flat lighting, washed out',
+      );
+      expect(
+        container.read(blocksPreferencesProvider).requireValue.dockInsertMode,
+        BlockInsertMode.block,
+      );
+
+      // Reset lanes before testing persistent plain-text mode toggle
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .setText('masterpiece');
+      container
+          .read(pillWorkspaceProvider(PillScopes.negative).notifier)
+          .setText('lowres');
+
+      // Switch to Plain Text mode
+      await tester.tap(toggle);
+      await flush(tester);
+      expect(
+        find.descendant(of: toggle, matching: find.text('文本')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('单击 / 拖拽：直接展开纯文本插入 · 右键更多'),
+        findsOneWidget,
+      );
+      expect(
+        container.read(blocksPreferencesProvider).requireValue.dockInsertMode,
+        BlockInsertMode.text,
+      );
+      expect((dragFor(dual.id).data as PromptBlockDragData).insertAsText, isTrue);
+
+      // Clicking the dual-sided block expands BOTH positive & negative as plain text (zero pill instances!)
+      await tester.tap(find.byKey(Key('dock-pill-${dual.id}')).first);
+      await flush(tester);
+
+      final mainLane = container.read(pillWorkspaceProvider(PillScopes.main));
+      final negLane = container.read(
+        pillWorkspaceProvider(PillScopes.negative),
+      );
+      expect(mainLane.document.instances, isEmpty);
+      expect(negLane.document.instances, isEmpty);
+      expect(mainLane.document.text, 'masterpiece, rain, neon reflection');
+      expect(negLane.document.text, 'lowres, flat lighting, washed out');
+
+      // Single-step undo restores main text cleanly
+      container.read(pillWorkspaceProvider(PillScopes.main).notifier).undo();
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
+        'masterpiece',
+      );
+
+      // Right-click in text mode -> temporary block insert creates a real pill instance without flipping toggle
+      await tester.tap(
+        find.byKey(Key('dock-pill-${dual.id}')).first,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('临时以块插入'), findsOneWidget);
+      await tester.tap(find.text('临时以块插入'));
+      await flush(tester);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        isNotEmpty,
+      );
+      expect(
+        container.read(blocksPreferencesProvider).requireValue.dockInsertMode,
+        BlockInsertMode.text,
+      );
+      // Flush GenerationParamsNotifier._schedulePromptPersist (300ms debounce)
+      await tester.pump(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull);
     },
   );

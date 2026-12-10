@@ -15,6 +15,7 @@ import '../../data/models/prompt_block/pill_document.dart';
 import 'prompt_block_library_provider.dart';
 import 'pill_roll_coordinator.dart';
 import 'style_explore/deep_round_roll_guard.dart';
+import '../utils/prompt_block_bundle_insertion.dart';
 import '../utils/prompt_block_instance_bundle.dart';
 
 /// 药丸工作区状态：文档 + 最近一次投影结果。
@@ -305,6 +306,29 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
             .onError((_, __) {}),
       );
     }
+  }
+
+  /// 在 [offset] 处以纯文本展开插入提示词，自动处理前后逗号与空格，单步入撤销历史；返回插入后的新光标位置。
+  int insertPlainTextAt({
+    required int offset,
+    required String content,
+    String? blockId,
+    bool countUse = true,
+  }) {
+    final before = state.document;
+    final ins = formatPromptTextInsertion(before.text, offset, content);
+    if (ins.text.isEmpty) return offset.clamp(0, before.text.length);
+    final nextText = before.text.replaceRange(ins.start, ins.end, ins.text);
+    _apply(PillDocumentEditor.reconcile(before, nextText));
+    if (countUse && blockId != null && blockId.isNotEmpty) {
+      unawaited(
+        ref
+            .read(promptBlockLibraryNotifierProvider.notifier)
+            .incrementUseCount(blockId)
+            .onError((_, __) {}),
+      );
+    }
+    return ins.start + ins.text.length;
   }
 
   void insertTranslationAt({

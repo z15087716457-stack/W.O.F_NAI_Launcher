@@ -21,6 +21,7 @@ Future<int?> insertStyleExploreBlock(
   String? scope,
   int? offset,
   bool Function()? alive,
+  bool asText = false,
 }) async {
   try {
     final original = ref
@@ -58,12 +59,28 @@ Future<int?> insertStyleExploreBlock(
         );
     var inserted = 0;
     await write(() {
-      inserted = insertPromptBlockBundle(
-        ref,
-        scope: lane,
-        offset: caret,
-        blockId: id,
-      );
+      if (asText) {
+        final nextCaret = insertPromptBlockAsText(
+          ref,
+          scope: lane,
+          offset: caret,
+          blockId: id,
+        );
+        inserted = nextCaret - caret;
+        if (target != null && scope == null) {
+          ref.read(pillActiveEditorTargetProvider.notifier).state = (
+            scope: lane,
+            caret: nextCaret,
+          );
+        }
+      } else {
+        inserted = insertPromptBlockBundle(
+          ref,
+          scope: lane,
+          offset: caret,
+          blockId: id,
+        );
+      }
       final coordinator = ref.read(pillRollCoordinatorProvider);
       if (ref.exists(pillWorkspaceProvider(PillScopes.main))) {
         coordinator.syncLaneProjection(

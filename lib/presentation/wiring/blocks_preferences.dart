@@ -28,6 +28,7 @@ class BlocksPreferences {
     this.recentIds = const [],
     this.quickColor = 0xFF8E24AA,
     this.replaceSelection = true,
+    this.dockInsertMode = BlockInsertMode.block,
   });
 
   final BlocksScope scope;
@@ -42,6 +43,7 @@ class BlocksPreferences {
   final List<String> recentIds;
   final int quickColor;
   final bool replaceSelection;
+  final BlockInsertMode dockInsertMode;
 
   factory BlocksPreferences.read(SharedPreferences prefs) {
     BlocksScope scope = const BlocksScope.all();
@@ -94,6 +96,11 @@ class BlocksPreferences {
       recentIds: prefs.getStringList('blocks_recent_ids') ?? [],
       quickColor: prefs.getInt('blocks_quick_color') ?? 0xFF8E24AA,
       replaceSelection: prefs.getBool('blocks_quick_replace') ?? true,
+      dockInsertMode:
+          BlockInsertMode.values.asNameMap()[prefs.getString(
+            'blocks_dock_insert_mode',
+          )] ??
+          BlockInsertMode.block,
     );
   }
 
@@ -110,6 +117,7 @@ class BlocksPreferences {
     List<String>? recentIds,
     int? quickColor,
     bool? replaceSelection,
+    BlockInsertMode? dockInsertMode,
   }) => BlocksPreferences(
     scope: scope ?? this.scope,
     sort: sort ?? this.sort,
@@ -123,6 +131,7 @@ class BlocksPreferences {
     recentIds: recentIds ?? this.recentIds,
     quickColor: quickColor ?? this.quickColor,
     replaceSelection: replaceSelection ?? this.replaceSelection,
+    dockInsertMode: dockInsertMode ?? this.dockInsertMode,
   );
 
   Future<void> save(SharedPreferences prefs) async {
@@ -142,6 +151,7 @@ class BlocksPreferences {
       prefs.setStringList('blocks_recent_ids', recentIds),
       prefs.setInt('blocks_quick_color', quickColor),
       prefs.setBool('blocks_quick_replace', replaceSelection),
+      prefs.setString('blocks_dock_insert_mode', dockInsertMode.name),
     ]);
     if (results.any((saved) => !saved)) {
       throw StateError('Cannot persist block preferences');

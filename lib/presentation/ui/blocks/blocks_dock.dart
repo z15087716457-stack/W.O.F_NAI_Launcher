@@ -87,15 +87,28 @@ class _BlocksDockState extends State<BlocksDock> {
 
   void _openMenu(BlockData b, Offset at) {
     final l10n = context.l10n;
+    final isZh = l10n.localeName.startsWith('zh');
+    final isText = d.insertMode == BlockInsertMode.text;
+    final altMode = isText ? BlockInsertMode.block : BlockInsertMode.text;
     _exit();
     setState(() {
       _menu = UiPopoverAnchor(at);
       _menuItems = [
         UiMenuItem(
           glyph: UiGlyphs.plus,
-          label: l10n.blocks_insertAtCursor,
+          label: isText
+              ? (isZh ? '以纯文本插到光标处' : 'Insert as plain text')
+              : l10n.blocks_insertAtCursor,
           onTap: () => a.onInsert(b.id),
         ),
+        if (a.onInsertWithMode case final insertWithMode?)
+          UiMenuItem(
+            glyph: isText ? UiGlyphs.box : UiGlyphs.pencil,
+            label: isText
+                ? (isZh ? '临时以块插入' : 'Insert as block')
+                : (isZh ? '临时以纯文本插入' : 'Insert as plain text'),
+            onTap: () => insertWithMode(b.id, altMode),
+          ),
         UiMenuItem(
           glyph: UiGlyphs.pencil,
           label: l10n.blocks_edit,
@@ -451,43 +464,139 @@ class _BlocksDockState extends State<BlocksDock> {
           SizedBox(
             height: 44,
             child: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 4),
+              padding: const EdgeInsets.only(left: 11, right: 4),
               child: Row(
                 spacing: 6,
                 children: [
-                  Icon(StudioIcons.promptBlocks, size: 16, color: c.muted),
-                  Text(
-                    l10n.blocks_title,
-                    style: UiText.sans(
-                      13.5,
-                      weight: FontWeight.w700,
-                      color: c.ink,
+                  Expanded(
+                    child: Row(
+                      spacing: 5,
+                      children: [
+                        Icon(
+                          StudioIcons.promptBlocks,
+                          size: 16,
+                          color: c.muted,
+                        ),
+                        Flexible(
+                          child: Text(
+                            l10n.blocks_title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              13.5,
+                              weight: FontWeight.w700,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        _Count(d.total),
+                      ],
                     ),
                   ),
-                  _Count(d.total),
-                  const Spacer(),
-                  UiIconBox(
-                    key: const Key('dock-create'),
-                    glyph: UiGlyphs.plus,
-                    glyphSize: 17,
-                    size: 28,
-                    tooltip: l10n.blocks_newBlock,
-                    onTap: a.onCreate,
-                  ),
-                  UiIconBox(
-                    key: const Key('dock-library'),
-                    glyph: UiGlyphs.external,
-                    size: 28,
-                    tooltip: l10n.blocks_openLibrary,
-                    onTap: a.onOpenLibrary,
-                  ),
-                  UiIconBox(
-                    key: const Key('dock-close'),
-                    glyph: UiGlyphs.close,
-                    glyphSize: 16,
-                    size: 28,
-                    tooltip: l10n.blocks_close,
-                    onTap: a.onClose,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      if (a.onInsertModeChanged case final onModeChanged?)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 3),
+                          child: Builder(
+                            builder: (context) {
+                              final isText =
+                                  d.insertMode == BlockInsertMode.text;
+                              final isZh = l10n.localeName.startsWith('zh');
+                              return Tooltip(
+                                message: isText
+                                    ? (isZh
+                                          ? '当前：纯文本插入（直接展开词条，附带参数仅块模式生效；点击切回块）'
+                                          : 'Mode: Plain text (expands prompt directly; click to switch to block)')
+                                    : (isZh
+                                          ? '当前：块插入（点击切换为直接展开纯文本插入）'
+                                          : 'Mode: Block pill (click to switch to plain text insertion)'),
+                                child: UiPressable(
+                                  key: const Key('dock-insert-mode-toggle'),
+                                  onTap: () => onModeChanged(
+                                    isText
+                                        ? BlockInsertMode.block
+                                        : BlockInsertMode.text,
+                                  ),
+                                  builder: (context, hover) => Container(
+                                    height: 24,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isText
+                                          ? c.accent.withValues(
+                                              alpha: hover ? .22 : .14,
+                                            )
+                                          : (hover ? c.hover : c.control),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isText
+                                            ? c.accent.withValues(alpha: .48)
+                                            : c.line,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 3,
+                                      children: [
+                                        isText
+                                            ? Icon(
+                                                Icons.title_rounded,
+                                                size: 12.5,
+                                                color: c.accent,
+                                              )
+                                            : Icon(
+                                                StudioIcons.promptBlocks,
+                                                size: 12,
+                                                color: c.muted,
+                                              ),
+                                        Text(
+                                          isText
+                                              ? (isZh ? '文本' : 'Text')
+                                              : (isZh ? '块' : 'Block'),
+                                          style: UiText.sans(
+                                            11,
+                                            weight: isText
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: isText ? c.accent : c.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      UiIconBox(
+                        key: const Key('dock-create'),
+                        glyph: UiGlyphs.plus,
+                        glyphSize: 17,
+                        size: 26,
+                        tooltip: l10n.blocks_newBlock,
+                        onTap: a.onCreate,
+                      ),
+                      UiIconBox(
+                        key: const Key('dock-library'),
+                        glyph: UiGlyphs.external,
+                        size: 26,
+                        tooltip: l10n.blocks_openLibrary,
+                        onTap: a.onOpenLibrary,
+                      ),
+                      UiIconBox(
+                        key: const Key('dock-close'),
+                        glyph: UiGlyphs.close,
+                        glyphSize: 16,
+                        size: 26,
+                        tooltip: l10n.blocks_close,
+                        onTap: a.onClose,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -538,10 +647,19 @@ class _BlocksDockState extends State<BlocksDock> {
             ),
             alignment: Alignment.centerLeft,
             child: Text(
-              l10n.blocks_dockHint,
+              d.insertMode == BlockInsertMode.text
+                  ? (l10n.localeName.startsWith('zh')
+                        ? '单击 / 拖拽：直接展开纯文本插入 · 右键更多'
+                        : 'Click / drag to insert plain text · Right-click for more')
+                  : l10n.blocks_dockHint,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: UiText.sans(11.5, color: c.faint),
+              style: UiText.sans(
+                11.5,
+                color: d.insertMode == BlockInsertMode.text
+                    ? c.accent
+                    : c.faint,
+              ),
             ),
           ),
         ],

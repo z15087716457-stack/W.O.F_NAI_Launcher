@@ -124,6 +124,7 @@ class BlocksActions {
     bool propagateErrors = false,
     ({String scope, int caret})? at,
     ValueChanged<int>? onInserted,
+    bool asText = false,
   }) async {
     final guard = ref.read(blocksGenerationTargetProvider);
     final recent = ref.read(blocksPreferencesProvider.notifier);
@@ -176,21 +177,40 @@ class BlocksActions {
                     ref.read(pillWorkspaceProvider(scope)).document.text.length,
                   );
           if (temporary != null) {
-            caret += insertPromptBlockBundle(
-              ref,
-              scope: scope,
-              offset: caret,
-              blockId: '',
-              temp: temporary,
-            );
+            if (asText) {
+              caret = insertPromptBlockAsText(
+                ref,
+                scope: scope,
+                offset: caret,
+                blockId: '',
+                temp: temporary,
+              );
+            } else {
+              caret += insertPromptBlockBundle(
+                ref,
+                scope: scope,
+                offset: caret,
+                blockId: '',
+                temp: temporary,
+              );
+            }
           }
           for (final b in blocks) {
-            caret += insertPromptBlockBundle(
-              ref,
-              scope: scope,
-              offset: caret,
-              blockId: b.id,
-            );
+            if (asText) {
+              caret = insertPromptBlockAsText(
+                ref,
+                scope: scope,
+                offset: caret,
+                blockId: b.id,
+              );
+            } else {
+              caret += insertPromptBlockBundle(
+                ref,
+                scope: scope,
+                offset: caret,
+                blockId: b.id,
+              );
+            }
           }
           ref.read(pillActiveEditorTargetProvider.notifier).state = (
             scope: scope,

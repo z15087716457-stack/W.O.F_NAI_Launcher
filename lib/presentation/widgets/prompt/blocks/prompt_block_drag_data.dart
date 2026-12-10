@@ -13,6 +13,7 @@ class PromptBlockDragData {
     this.blockIds,
     this.sourceCollectionId,
     this.sourceFavorites = false,
+    this.insertAsText = false,
   });
 
   final String blockId;
@@ -26,6 +27,9 @@ class PromptBlockDragData {
   final List<String>? blockIds;
   final String? sourceCollectionId;
   final bool sourceFavorites;
+
+  /// 为 true 时拖放进提示词框直接展开插入纯文本，而不插入块胶囊实例。
+  final bool insertAsText;
 
   List<String> get transferIds => blockIds ?? [blockId];
 

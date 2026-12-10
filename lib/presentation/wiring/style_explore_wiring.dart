@@ -26,6 +26,7 @@ import '../providers/subscription_provider.dart';
 import '../screens/generation/widgets/generation_controls/generation_controls.dart';
 import '../utils/explore_auto_run_name.dart';
 import '../utils/explore_display_data.dart';
+import '../ui/blocks/blocks_contract.dart';
 import '../ui/explore/explore_contract.dart';
 import '../ui/explore/explore_page.dart';
 import '../utils/asset_protection_guard.dart';
@@ -621,8 +622,13 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
             actions: actions,
             dock: layoutSnap.dockExpanded
                 ? BlocksDockWiring(
-                    onInsert: (id) async {
-                      await insertStyleExploreBlock(context, ref, id);
+                    onInsertWithMode: (id, mode) async {
+                      await insertStyleExploreBlock(
+                        context,
+                        ref,
+                        id,
+                        asText: mode == BlockInsertMode.text,
+                      );
                     },
                   )
                 : null,

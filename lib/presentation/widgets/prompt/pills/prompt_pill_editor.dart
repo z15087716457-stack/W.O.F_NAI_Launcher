@@ -917,6 +917,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
         temporary: data.temp,
         at: (scope: scope, caret: offset),
         onInserted: _placeCaretAfter,
+        asText: data.insertAsText,
       );
     } else {
       ref
