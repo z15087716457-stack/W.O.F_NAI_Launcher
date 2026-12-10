@@ -20581,9 +20581,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_fontSerif => '衬线';
 
   @override
-  String get textStudio_showProvenance => '来源着色';
-
-  @override
   String get textStudio_showIllustrations => '显示场景插图';
 
   @override
@@ -20600,18 +20597,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_missingExternalKeyError => '所选外部服务商尚未配置 API Key。';
-
-  @override
-  String get textStudio_provenancePrompt => '开篇';
-
-  @override
-  String get textStudio_provenanceUser => '你写的';
-
-  @override
-  String get textStudio_provenanceAi => 'AI 续写';
-
-  @override
-  String get textStudio_provenanceEdited => '已修订';
 
   @override
   String get textStudio_quickSuggestions => '行动';
@@ -20654,23 +20639,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get textStudio_endpointSummary =>
       '基础 28,672 + 滚动 8,192 tok · text.novelai.net/oa/v1';
-
-  @override
-  String get textStudio_loreKeywordLegend => '世界书关键词';
-
-  @override
-  String get textStudio_adventureActionLegend => '> 行动';
-
-  @override
-  String get textStudio_adventureSayLegend => '“” 对话';
-
-  @override
-  String get textStudio_adventureAiLegend => 'AI 推演';
-
-  @override
-  String textStudio_turnsCount(int count) {
-    return '第 $count 回合';
-  }
 
   @override
   String textStudio_turnsShort(int count) {
@@ -21040,9 +21008,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_sceneForgeBtn => '组件维护';
 
   @override
-  String get textStudio_sceneForgeTooltip => '打开右侧组件维护侧栏一对一调整此组件';
-
-  @override
   String get textStudio_sceneRollbackTooltip => '回退到上一版组件源码';
 
   @override
@@ -21137,6 +21102,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_scenarioNoMatches => '没有匹配的开局剧本';
 
   @override
+  String get textStudio_scenariosEmpty => '暂无开局剧本';
+
+  @override
+  String get textStudio_restoreDefaultScenarios => '恢复默认示例';
+
+  @override
   String get textStudio_scenarioLaunchPi => '以 Pi 开局';
 
   @override
@@ -21221,6 +21192,176 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_presetPiCompactOff => '自动压缩 关';
+
+  @override
+  String get textStudio_proactiveTitle => '主动世界';
+
+  @override
+  String get textStudio_proactiveShort => '主动';
+
+  @override
+  String get textStudio_proactiveOffShort => '主动关';
+
+  @override
+  String get textStudio_proactiveForegroundScope => '仅当前前台故事';
+
+  @override
+  String get textStudio_proactiveGmToggle => 'GM 主动预约事件';
+
+  @override
+  String get textStudio_proactiveGmHint => '按剧情预约突发事件、延迟回信与限时抉择';
+
+  @override
+  String get textStudio_proactiveIdleToggle => '空闲冷场兜底';
+
+  @override
+  String get textStudio_proactiveIdleHint => '长时间无输入时由环境轻推一次剧情';
+
+  @override
+  String get textStudio_proactiveIdleWait => '静默等待时长';
+
+  @override
+  String get textStudio_proactiveBurstCap => '无回应连续上限';
+
+  @override
+  String get textStudio_proactiveTagEvent => '突发事件';
+
+  @override
+  String get textStudio_proactiveTagDeadline => '超时结算';
+
+  @override
+  String get textStudio_proactiveTagIdle => '环境推进';
+
+  @override
+  String get textStudio_proactivePaused => '已暂停';
+
+  @override
+  String get textStudio_proactivePauseTip => '暂停倒计时';
+
+  @override
+  String get textStudio_proactiveResumeTip => '继续倒计时';
+
+  @override
+  String get textStudio_proactiveCancelTip => '取消事件';
+
+  @override
+  String get textStudio_rollActionRoll => '掷骰';
+
+  @override
+  String get textStudio_rollActionFate => '掷出命运';
+
+  @override
+  String get textStudio_rollActionTear => '撕开掷骰';
+
+  @override
+  String get textStudio_rollActionLot => '摇签';
+
+  @override
+  String get textStudio_rollActionSpin => '拨动';
+
+  @override
+  String get textStudio_rollActionRolling => '掷骰中…';
+
+  @override
+  String get textStudio_rollSkipTip => '跳过检定';
+
+  @override
+  String textStudio_rollWinRate(String percent) {
+    return '胜率 $percent';
+  }
+
+  @override
+  String get textStudio_rollVerdictCritSuccess => '大成功';
+
+  @override
+  String get textStudio_rollVerdictExtremeSuccess => '极难成功';
+
+  @override
+  String get textStudio_rollVerdictHardSuccess => '困难成功';
+
+  @override
+  String get textStudio_rollVerdictSuccess => '成功';
+
+  @override
+  String get textStudio_rollVerdictPartialSuccess => '代价成功';
+
+  @override
+  String get textStudio_rollVerdictFailure => '失败';
+
+  @override
+  String get textStudio_rollVerdictCritFailure => '大失败';
+
+  @override
+  String get textStudio_rollVerdictRaw => '结果';
+
+  @override
+  String textStudio_rollRawFaces(String faces) {
+    return '原始骰面 [$faces]';
+  }
+
+  @override
+  String get textStudio_rollNoModifiers => '无额外修正';
+
+  @override
+  String textStudio_deckOverloaded(int excess) {
+    return '超出 $excess';
+  }
+
+  @override
+  String textStudio_deckOverloadHint(int excess) {
+    return '超出容量 $excess 格 · 请丢弃多余物品';
+  }
+
+  @override
+  String get textStudio_deckFooterHint => '点击插入本轮行动 · 可不打字直发';
+
+  @override
+  String textStudio_deckPendingDiscardHint(int count) {
+    return '已丢弃 $count 件（发送前点输入栏 ↺ 可撤销）';
+  }
+
+  @override
+  String textStudio_deckStagedCount(int count, int max) {
+    return '已插 $count / $max';
+  }
+
+  @override
+  String get textStudio_deckConfirmDiscard => '确认丢弃';
+
+  @override
+  String get textStudio_deckDiscardTip => '丢弃';
+
+  @override
+  String get textStudio_deckDiscardTag => '丢弃';
+
+  @override
+  String get textStudio_deckUndoDiscardTip => '撤销丢弃，放回原处';
+
+  @override
+  String get textStudio_deckTabEmpty => '当前栏目为空';
+
+  @override
+  String textStudio_deckTabsCount(int count) {
+    return '$count 个栏目';
+  }
+
+  @override
+  String get textStudio_revealSpeed => '吐字速度';
+
+  @override
+  String get textStudio_speedSlow => '慢';
+
+  @override
+  String get textStudio_speedNormal => '中';
+
+  @override
+  String get textStudio_speedFast => '快';
+
+  @override
+  String get textStudio_speedInstant => '直出';
+
+  @override
+  String get textStudio_enableStageFx => '剧场演出特效';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -41800,9 +41941,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_fontSerif => '襯線';
 
   @override
-  String get textStudio_showProvenance => '來源著色';
-
-  @override
   String get textStudio_showIllustrations => '顯示場景插圖';
 
   @override
@@ -41819,18 +41957,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_missingExternalKeyError => '所選外部服務商尚未配置 API Key。';
-
-  @override
-  String get textStudio_provenancePrompt => '開篇';
-
-  @override
-  String get textStudio_provenanceUser => '你寫的';
-
-  @override
-  String get textStudio_provenanceAi => 'AI 續寫';
-
-  @override
-  String get textStudio_provenanceEdited => '已修訂';
 
   @override
   String get textStudio_quickSuggestions => '行動';
@@ -41873,23 +41999,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get textStudio_endpointSummary =>
       '基礎 28,672 + 滾動 8,192 tok · text.novelai.net/oa/v1';
-
-  @override
-  String get textStudio_loreKeywordLegend => '世界書關鍵詞';
-
-  @override
-  String get textStudio_adventureActionLegend => '> 行動';
-
-  @override
-  String get textStudio_adventureSayLegend => '“” 對話';
-
-  @override
-  String get textStudio_adventureAiLegend => 'AI 推演';
-
-  @override
-  String textStudio_turnsCount(int count) {
-    return '第 $count 回合';
-  }
 
   @override
   String textStudio_turnsShort(int count) {
@@ -42259,9 +42368,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_sceneForgeBtn => '元件維護';
 
   @override
-  String get textStudio_sceneForgeTooltip => '開啟右側元件維護側欄一對一調整此元件';
-
-  @override
   String get textStudio_sceneRollbackTooltip => '回退到上一版元件原始碼';
 
   @override
@@ -42356,6 +42462,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_scenarioNoMatches => '沒有匹配的開局劇本';
 
   @override
+  String get textStudio_scenariosEmpty => '暫無開局劇本';
+
+  @override
+  String get textStudio_restoreDefaultScenarios => '恢復預設示例';
+
+  @override
   String get textStudio_scenarioLaunchPi => '以 Pi 開局';
 
   @override
@@ -42440,4 +42552,174 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_presetPiCompactOff => '自動壓縮 關';
+
+  @override
+  String get textStudio_proactiveTitle => '主動世界';
+
+  @override
+  String get textStudio_proactiveShort => '主動';
+
+  @override
+  String get textStudio_proactiveOffShort => '主動關';
+
+  @override
+  String get textStudio_proactiveForegroundScope => '僅當前前臺故事';
+
+  @override
+  String get textStudio_proactiveGmToggle => 'GM 主動預約事件';
+
+  @override
+  String get textStudio_proactiveGmHint => '按劇情預約突發事件、延遲迴信與限時抉擇';
+
+  @override
+  String get textStudio_proactiveIdleToggle => '空閒冷場兜底';
+
+  @override
+  String get textStudio_proactiveIdleHint => '長時間無輸入時由環境輕推一次劇情';
+
+  @override
+  String get textStudio_proactiveIdleWait => '靜默等待時長';
+
+  @override
+  String get textStudio_proactiveBurstCap => '無回應連續上限';
+
+  @override
+  String get textStudio_proactiveTagEvent => '突發事件';
+
+  @override
+  String get textStudio_proactiveTagDeadline => '逾時結算';
+
+  @override
+  String get textStudio_proactiveTagIdle => '環境推進';
+
+  @override
+  String get textStudio_proactivePaused => '已暫停';
+
+  @override
+  String get textStudio_proactivePauseTip => '暫停倒計時';
+
+  @override
+  String get textStudio_proactiveResumeTip => '繼續倒計時';
+
+  @override
+  String get textStudio_proactiveCancelTip => '取消事件';
+
+  @override
+  String get textStudio_rollActionRoll => '擲骰';
+
+  @override
+  String get textStudio_rollActionFate => '擲出命運';
+
+  @override
+  String get textStudio_rollActionTear => '撕開擲骰';
+
+  @override
+  String get textStudio_rollActionLot => '搖籤';
+
+  @override
+  String get textStudio_rollActionSpin => '撥動';
+
+  @override
+  String get textStudio_rollActionRolling => '擲骰中…';
+
+  @override
+  String get textStudio_rollSkipTip => '跳過檢定';
+
+  @override
+  String textStudio_rollWinRate(String percent) {
+    return '勝率 $percent';
+  }
+
+  @override
+  String get textStudio_rollVerdictCritSuccess => '大成功';
+
+  @override
+  String get textStudio_rollVerdictExtremeSuccess => '極難成功';
+
+  @override
+  String get textStudio_rollVerdictHardSuccess => '困難成功';
+
+  @override
+  String get textStudio_rollVerdictSuccess => '成功';
+
+  @override
+  String get textStudio_rollVerdictPartialSuccess => '代價成功';
+
+  @override
+  String get textStudio_rollVerdictFailure => '失敗';
+
+  @override
+  String get textStudio_rollVerdictCritFailure => '大失敗';
+
+  @override
+  String get textStudio_rollVerdictRaw => '結果';
+
+  @override
+  String textStudio_rollRawFaces(String faces) {
+    return '原始骰面 [$faces]';
+  }
+
+  @override
+  String get textStudio_rollNoModifiers => '無額外修正';
+
+  @override
+  String textStudio_deckOverloaded(int excess) {
+    return '超出 $excess';
+  }
+
+  @override
+  String textStudio_deckOverloadHint(int excess) {
+    return '超出容量 $excess 格 · 請丟棄多餘物品';
+  }
+
+  @override
+  String get textStudio_deckFooterHint => '點選插入本輪行動 · 可不打字直髮';
+
+  @override
+  String textStudio_deckPendingDiscardHint(int count) {
+    return '已丟棄 $count 件（傳送前點輸入欄 ↺ 可復原）';
+  }
+
+  @override
+  String textStudio_deckStagedCount(int count, int max) {
+    return '已插 $count / $max';
+  }
+
+  @override
+  String get textStudio_deckConfirmDiscard => '確認丟棄';
+
+  @override
+  String get textStudio_deckDiscardTip => '丟棄';
+
+  @override
+  String get textStudio_deckDiscardTag => '丟棄';
+
+  @override
+  String get textStudio_deckUndoDiscardTip => '復原丟棄，放回原處';
+
+  @override
+  String get textStudio_deckTabEmpty => '當前欄目為空';
+
+  @override
+  String textStudio_deckTabsCount(int count) {
+    return '$count 個欄目';
+  }
+
+  @override
+  String get textStudio_revealSpeed => '吐字速度';
+
+  @override
+  String get textStudio_speedSlow => '慢';
+
+  @override
+  String get textStudio_speedNormal => '中';
+
+  @override
+  String get textStudio_speedFast => '快';
+
+  @override
+  String get textStudio_speedInstant => '直出';
+
+  @override
+  String get textStudio_enableStageFx => '劇場演出特效';
 }

@@ -22,8 +22,10 @@ const readActions = {
   scenario_manage: new Set(['list', 'read']),
   story_blocks_manage: new Set(['read_blocks', 'list_folders']),
   preset_manage: new Set(['list']),
+  schedule_event: new Set(['list']),
+  deck_manage: new Set(['get']),
 };
-const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage']);
+const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 
 export async function canonical(path) {
@@ -61,8 +63,8 @@ export function createNaiPermissions({ cwd, mode = 'auto', labels = {}, redact =
       if (outside.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) || outside === '..' || isAbsolute(outside)) return name === 'read' ? 'external-read' : 'unknown';
     }
     if (reads.has(name) || readActions[name]?.has(action)) return 'read';
-    // Dynamic Story Board card removal is a routine narrative state update, not destructive filesystem deletion.
-    if (name === 'story_board') return 'edit';
+    // Dynamic Story Board, Action Deck, and dice check mutations are routine narrative state updates, not destructive filesystem deletions.
+    if (name === 'story_board' || name === 'deck_manage' || name === 'roll_check' || name === 'story_stage') return 'edit';
     if (name === 'generation_run' || (['image_generate', 'image_tool', 'explore_manage'].includes(name) && action === 'run')) return 'native-confirmation';
     if (name === 'bash' || name === 'powershell' || destructive.test(action ?? '') ||
         (name === 'agent_manage' && ['install','uninstall','update'].includes(action) && event.input.resource === 'packages')) return 'danger';

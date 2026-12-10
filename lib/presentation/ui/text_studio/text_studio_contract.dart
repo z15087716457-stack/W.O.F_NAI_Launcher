@@ -48,6 +48,9 @@ class TextStudioViewData {
     this.thinkingText = '',
     this.thinkingCompleted = false,
     this.activeToolSteps = const [],
+    this.stagedDeckActions = const [],
+    this.pendingDeckDiscards = const [],
+    this.lastStagePulse,
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -84,6 +87,9 @@ class TextStudioViewData {
   final String thinkingText;
   final bool thinkingCompleted;
   final List<TextStoryToolStep> activeToolSteps;
+  final List<TextInvokedActionRef> stagedDeckActions;
+  final List<TextDiscardedActionRef> pendingDeckDiscards;
+  final TextStoryStagePulseEvent? lastStagePulse;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -103,6 +109,7 @@ class TextStudioActions {
     required this.onCreateFromScenario,
     required this.onDeleteStory,
     required this.onRenameStory,
+    this.onUpdateSubtitle,
     required this.onToggleStoryMode,
     required this.onSelectModel,
     required this.onUpdateMemory,
@@ -157,6 +164,7 @@ class TextStudioActions {
     this.onDeleteCustomPreset,
     this.onSaveCustomScenario,
     this.onDeleteCustomScenario,
+    this.onRestoreDefaultScenarios,
     this.onToggleAgent,
     this.onUpsertBoardCard,
     this.onRemoveBoardCard,
@@ -193,6 +201,16 @@ class TextStudioActions {
     this.onUpsertDirectorMacro,
     this.onDeleteDirectorMacro,
     this.onResetDirectorMacros,
+    this.onUpdateProactiveSettings,
+    this.onToggleDeadlinePaused,
+    this.onDismissDeadlineEvent,
+    this.onReportComposerActivity,
+    this.onRollCheckResolved,
+    this.onDismissRollCheck,
+    this.onToggleStageDeckItem,
+    this.onUnstageDeckItem,
+    this.onDiscardDeckItem,
+    this.onUndoDiscardDeckItem,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -207,6 +225,7 @@ class TextStudioActions {
   onCreateFromScenario;
   final ValueChanged<String> onDeleteStory;
   final ValueChanged<String> onRenameStory;
+  final ValueChanged<String>? onUpdateSubtitle;
   final VoidCallback onToggleStoryMode;
   final ValueChanged<TextModelOption> onSelectModel;
   final ValueChanged<String> onUpdateMemory;
@@ -310,6 +329,7 @@ class TextStudioActions {
   })?
   onSaveCustomScenario;
   final ValueChanged<String>? onDeleteCustomScenario;
+  final VoidCallback? onRestoreDefaultScenarios;
   final VoidCallback? onToggleAgent;
   final ValueChanged<TextStoryBoardCard>? onUpsertBoardCard;
   final ValueChanged<String>? onRemoveBoardCard;
@@ -387,4 +407,20 @@ class TextStudioActions {
   final ValueChanged<TextDirectorMacro>? onUpsertDirectorMacro;
   final ValueChanged<String>? onDeleteDirectorMacro;
   final VoidCallback? onResetDirectorMacros;
+  final void Function({
+    bool? proactiveEnabled,
+    bool? idleFallbackEnabled,
+    int? idleFallbackSeconds,
+  })?
+  onUpdateProactiveSettings;
+  final ValueChanged<String?>? onToggleDeadlinePaused;
+  final ValueChanged<String?>? onDismissDeadlineEvent;
+  final void Function({required bool hasDraft, bool typed})?
+  onReportComposerActivity;
+  final ValueChanged<TextRollCheckResult>? onRollCheckResolved;
+  final VoidCallback? onDismissRollCheck;
+  final void Function(String tabId, String itemId)? onToggleStageDeckItem;
+  final void Function(String tabId, String itemId)? onUnstageDeckItem;
+  final void Function(String tabId, String itemId)? onDiscardDeckItem;
+  final void Function(String tabId, String itemId)? onUndoDiscardDeckItem;
 }

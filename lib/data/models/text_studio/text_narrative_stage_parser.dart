@@ -1,0 +1,684 @@
+import 'package:flutter/foundation.dart';
+
+/// 全局基础吐字速度偏好（`#8`）。
+enum TextRevealSpeed {
+  slow,
+  normal,
+  fast,
+  instant;
+
+  double get multiplier => switch (this) {
+    TextRevealSpeed.slow => 1.55,
+    TextRevealSpeed.normal => 1.0,
+    TextRevealSpeed.fast => 0.5,
+    TextRevealSpeed.instant => 0.0,
+  };
+
+  static TextRevealSpeed fromName(String? raw) {
+    for (final v in values) {
+      if (v.name == raw?.trim().toLowerCase()) return v;
+    }
+    return TextRevealSpeed.normal;
+  }
+}
+
+/// 局部 `<pace v="...">` 吐字节奏档位（`#8`）。
+enum TextStagePace {
+  slow,
+  normal,
+  fast,
+  instant;
+
+  int get baseMsPerChar => switch (this) {
+    TextStagePace.slow => 92,
+    TextStagePace.normal => 26,
+    TextStagePace.fast => 10,
+    TextStagePace.instant => 0,
+  };
+
+  static TextStagePace fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'slow':
+        return TextStagePace.slow;
+      case 'fast':
+        return TextStagePace.fast;
+      case 'instant':
+        return TextStagePace.instant;
+      default:
+        return TextStagePace.normal;
+    }
+  }
+}
+
+/// 局部 `<tx size="...">` 字号倍率（钳位 0.85x–1.42x，防止撑爆排版）。
+enum TextStageSize {
+  xs,
+  sm,
+  md,
+  lg,
+  xl;
+
+  double get scale => switch (this) {
+    TextStageSize.xs => 0.84,
+    TextStageSize.sm => 0.92,
+    TextStageSize.md => 1.0,
+    TextStageSize.lg => 1.18,
+    TextStageSize.xl => 1.42,
+  };
+
+  static TextStageSize? tryParse(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'xs':
+        return TextStageSize.xs;
+      case 'sm':
+        return TextStageSize.sm;
+      case 'md':
+        return TextStageSize.md;
+      case 'lg':
+        return TextStageSize.lg;
+      case 'xl':
+        return TextStageSize.xl;
+      default:
+        return null;
+    }
+  }
+}
+
+/// 局部 `<tx font="...">` 6 套零额外包体叙事字体键（`#9`）。
+enum TextStageFont {
+  sans,
+  serif,
+  mono,
+  kai,
+  pixel,
+  display;
+
+  static TextStageFont? tryParse(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'sans':
+        return TextStageFont.sans;
+      case 'serif':
+        return TextStageFont.serif;
+      case 'mono':
+        return TextStageFont.mono;
+      case 'kai':
+        return TextStageFont.kai;
+      case 'pixel':
+        return TextStageFont.pixel;
+      case 'display':
+        return TextStageFont.display;
+      default:
+        return null;
+    }
+  }
+}
+
+/// 局部 `<tx fx="...">` 文字微效（`#9`）。
+enum TextStageTextFx {
+  none,
+  whisper,
+  tremor,
+  glitch,
+  glow;
+
+  static TextStageTextFx? tryParse(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'none':
+        return TextStageTextFx.none;
+      case 'whisper':
+        return TextStageTextFx.whisper;
+      case 'tremor':
+        return TextStageTextFx.tremor;
+      case 'glitch':
+        return TextStageTextFx.glitch;
+      case 'glow':
+        return TextStageTextFx.glow;
+      default:
+        return null;
+    }
+  }
+}
+
+/// 角色名后特效 `<say fx="...">`（`#10` + `#11`）。
+enum TextStageSayFx {
+  none,
+  glow,
+  mist,
+  flicker;
+
+  static TextStageSayFx fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'glow':
+        return TextStageSayFx.glow;
+      case 'mist':
+        return TextStageSayFx.mist;
+      case 'flicker':
+        return TextStageSayFx.flicker;
+      default:
+        return TextStageSayFx.none;
+    }
+  }
+}
+
+@immutable
+class TextStageInlineStyle {
+  const TextStageInlineStyle({
+    this.color = '',
+    this.size,
+    this.font,
+    this.fx = TextStageTextFx.none,
+    this.bold = false,
+    this.italic = false,
+    this.strike = false,
+  });
+
+  final String color;
+  final TextStageSize? size;
+  final TextStageFont? font;
+  final TextStageTextFx fx;
+  final bool bold;
+  final bool italic;
+  final bool strike;
+
+  bool get isPlain =>
+      color.isEmpty &&
+      size == null &&
+      font == null &&
+      fx == TextStageTextFx.none &&
+      !bold &&
+      !italic &&
+      !strike;
+
+  TextStageInlineStyle merge(TextStageInlineStyle other) =>
+      TextStageInlineStyle(
+        color: other.color.isNotEmpty ? other.color : color,
+        size: other.size ?? size,
+        font: other.font ?? font,
+        fx: other.fx != TextStageTextFx.none ? other.fx : fx,
+        bold: bold || other.bold,
+        italic: italic || other.italic,
+        strike: strike || other.strike,
+      );
+
+  TextStageInlineStyle copyWith({
+    String? color,
+    TextStageSize? size,
+    TextStageFont? font,
+    TextStageTextFx? fx,
+    bool? bold,
+    bool? italic,
+    bool? strike,
+  }) => TextStageInlineStyle(
+    color: color ?? this.color,
+    size: size ?? this.size,
+    font: font ?? this.font,
+    fx: fx ?? this.fx,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    strike: strike ?? this.strike,
+  );
+}
+
+sealed class TextStageInlineOp {
+  const TextStageInlineOp();
+}
+
+@immutable
+class TextStageTextOp extends TextStageInlineOp {
+  const TextStageTextOp({
+    required this.text,
+    this.style = const TextStageInlineStyle(),
+    this.pace = TextStagePace.normal,
+  });
+
+  final String text;
+  final TextStageInlineStyle style;
+  final TextStagePace pace;
+
+  int get runeLength => text.runes.length;
+}
+
+@immutable
+class TextStagePauseOp extends TextStageInlineOp {
+  const TextStagePauseOp({required this.ms, required this.pauseIndex});
+
+  final int ms;
+  final int pauseIndex;
+}
+
+sealed class TextStageBlock {
+  const TextStageBlock({required this.ops});
+
+  final List<TextStageInlineOp> ops;
+}
+
+@immutable
+class TextStageProseBlock extends TextStageBlock {
+  const TextStageProseBlock({required this.rawText, required super.ops});
+
+  final String rawText;
+}
+
+@immutable
+class TextStageSayBlock extends TextStageBlock {
+  const TextStageSayBlock({
+    required this.name,
+    this.tone = '',
+    this.fx = TextStageSayFx.none,
+    this.sub = '',
+    this.icon = '',
+    this.tintSpeech = false,
+    required super.ops,
+  });
+
+  final String name;
+  final String tone;
+  final TextStageSayFx fx;
+  final String sub;
+  final String icon;
+  final bool tintSpeech;
+}
+
+@immutable
+class TextStageDocument {
+  const TextStageDocument({
+    required this.blocks,
+    required this.totalVisibleRunes,
+    required this.hasStageMarkup,
+    required this.hasUnclosedTail,
+  });
+
+  final List<TextStageBlock> blocks;
+  final int totalVisibleRunes;
+  final bool hasStageMarkup;
+  final bool hasUnclosedTail;
+}
+
+@immutable
+class TextStageRevealStep {
+  const TextStageRevealStep({
+    required this.nextVisibleRunes,
+    required this.delayMs,
+    this.consumedPauseIndex,
+    this.activePace = TextStagePace.normal,
+    this.isPause = false,
+  });
+
+  final int nextVisibleRunes;
+  final int delayMs;
+  final int? consumedPauseIndex;
+  final TextStagePace activePace;
+  final bool isPause;
+}
+
+/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11`）：
+/// - 白名单仅放行 4 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`；
+/// - 绝不放行任意 HTML/CSS/JS；非白名单尖括号原样作为普通文本展示；
+/// - 流式接收期间自动暂留末尾 <= 96 字符的未闭合半截白名单标签，彻底杜绝标签闪露，超长自动回退原样输出永不卡死；
+/// - 支持未闭合 `<say>` 块在流式输出期间即刻展开角色名、名后特效与渐隐细线，台词实时逐字吐出。
+class TextNarrativeStageParser {
+  const TextNarrativeStageParser._();
+
+  static const int maxUnclosedTagTailLength = 96;
+  static const int minPauseMs = 150;
+  static const int maxPauseMs = 2000;
+  static const int defaultPauseMs = 450;
+
+  static final RegExp _whitelistProbeRe = RegExp(
+    r'<(?:\/?(?:say|pace|tx)|pause)\b',
+    caseSensitive: false,
+  );
+
+  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`）。
+  static final RegExp _partialTailTagRe = RegExp(
+    r'<(?:\/?(?:s(?:a(?:y)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?)?(?:[\s\/][^>]*)?)?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _attrRe = RegExp(
+    r'''([a-zA-Z][a-zA-Z0-9_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')''',
+  );
+
+  static final RegExp _topSayTagRe = RegExp(
+    r'<(\/?)say\b([^>]*)>',
+    caseSensitive: false,
+  );
+
+  static final RegExp _inlineTokenRe = RegExp(
+    r'<pause\b([^>]*?)\/?>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
+    caseSensitive: false,
+    dotAll: true,
+  );
+
+  static bool containsStageMarkup(String raw) =>
+      raw.contains('<') && _whitelistProbeRe.hasMatch(raw);
+
+  /// 流式接收时剥离末尾尚未闭合的白名单半截标签（超 96 字符或非白名单前缀则保留原样）。
+  static ({String safeText, bool withheldTail}) stripUnclosedStreamingTail(
+    String raw,
+  ) {
+    final lastLt = raw.lastIndexOf('<');
+    if (lastLt < 0) return (safeText: raw, withheldTail: false);
+    final lastGt = raw.lastIndexOf('>');
+    if (lastGt > lastLt) return (safeText: raw, withheldTail: false);
+    final tail = raw.substring(lastLt);
+    if (tail.length > maxUnclosedTagTailLength) {
+      return (safeText: raw, withheldTail: false);
+    }
+    if (_partialTailTagRe.hasMatch(tail)) {
+      return (safeText: raw.substring(0, lastLt), withheldTail: true);
+    }
+    return (safeText: raw, withheldTail: false);
+  }
+
+  static Map<String, String> parseAttributes(String raw) {
+    final out = <String, String>{};
+    for (final m in _attrRe.allMatches(raw)) {
+      final k = m.group(1)!.toLowerCase();
+      final v = (m.group(2) ?? m.group(3) ?? '').trim();
+      out[k] = v;
+    }
+    return out;
+  }
+
+  /// 解析完整或流式进行中的叙事文本。
+  static TextStageDocument parse(String raw, {bool streaming = false}) {
+    final trimmedStart = raw.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    final tailResult = streaming
+        ? stripUnclosedStreamingTail(trimmedStart)
+        : (safeText: trimmedStart, withheldTail: false);
+    final source = tailResult.safeText;
+    final hasMarkup = containsStageMarkup(source);
+
+    if (!hasMarkup) {
+      final ops = source.isEmpty
+          ? const <TextStageInlineOp>[]
+          : <TextStageInlineOp>[TextStageTextOp(text: source)];
+      return TextStageDocument(
+        blocks: source.isEmpty
+            ? const []
+            : [TextStageProseBlock(rawText: source, ops: ops)],
+        totalVisibleRunes: source.runes.length,
+        hasStageMarkup: false,
+        hasUnclosedTail: tailResult.withheldTail,
+      );
+    }
+
+    final blocks = <TextStageBlock>[];
+    var pauseCounter = 0;
+    var cursor = 0;
+    Map<String, String>? openSayAttrs;
+    int? openSayContentStart;
+
+    void emitProse(String rawSegment) {
+      final cleaned = _trimOuterBlankLines(rawSegment);
+      if (cleaned.isEmpty) return;
+      final res = _tokenizeInline(cleaned, pauseCounter);
+      pauseCounter = res.nextPauseIndex;
+      blocks.add(TextStageProseBlock(rawText: cleaned, ops: res.ops));
+    }
+
+    void emitSay(Map<String, String> attrs, String rawContent) {
+      final cleaned = _trimOuterBlankLines(rawContent);
+      final res = _tokenizeInline(cleaned, pauseCounter);
+      pauseCounter = res.nextPauseIndex;
+      final name = (attrs['name'] ?? '').trim();
+      final fx = TextStageSayFx.fromName(attrs['fx']);
+      final tintRaw = (attrs['tintspeech'] ?? attrs['tint'] ?? '')
+          .toLowerCase();
+      final tintSpeech = tintRaw == 'true' || tintRaw == '1' || tintRaw == 'yes';
+      blocks.add(
+        TextStageSayBlock(
+          name: name.isEmpty ? '???' : name,
+          tone: (attrs['tone'] ?? attrs['color'] ?? '').trim(),
+          fx: fx,
+          sub: (attrs['sub'] ?? '').trim(),
+          icon: (attrs['icon'] ?? '').trim(),
+          tintSpeech: tintSpeech,
+          ops: res.ops,
+        ),
+      );
+    }
+
+    for (final m in _topSayTagRe.allMatches(source)) {
+      final isClosing = m.group(1) == '/';
+      if (!isClosing) {
+        if (openSayAttrs == null) {
+          if (m.start > cursor) {
+            emitProse(source.substring(cursor, m.start));
+          }
+          openSayAttrs = parseAttributes(m.group(2) ?? '');
+          openSayContentStart = m.end;
+          cursor = m.end;
+        } else {
+          // 容错：模型忘记写前一个 </say> 就直接开了新 <say>，自动闭合前一块
+          emitSay(openSayAttrs, source.substring(openSayContentStart!, m.start));
+          openSayAttrs = parseAttributes(m.group(2) ?? '');
+          openSayContentStart = m.end;
+          cursor = m.end;
+        }
+      } else {
+        if (openSayAttrs != null) {
+          emitSay(openSayAttrs, source.substring(openSayContentStart!, m.start));
+          openSayAttrs = null;
+          openSayContentStart = null;
+          cursor = m.end;
+        } else {
+          // 孤立的 </say>，忽略其标签文本，保留前文
+          if (m.start > cursor) {
+            emitProse(source.substring(cursor, m.start));
+          }
+          cursor = m.end;
+        }
+      }
+    }
+
+    if (openSayAttrs != null) {
+      // 流式输出中尚未收到 </say>：直接展开当前角色块并实时渲染已到达台词
+      emitSay(openSayAttrs, source.substring(openSayContentStart!));
+    } else if (cursor < source.length) {
+      emitProse(source.substring(cursor));
+    }
+
+    var totalRunes = 0;
+    for (final b in blocks) {
+      for (final op in b.ops) {
+        if (op is TextStageTextOp) totalRunes += op.runeLength;
+      }
+    }
+
+    return TextStageDocument(
+      blocks: List.unmodifiable(blocks),
+      totalVisibleRunes: totalRunes,
+      hasStageMarkup: true,
+      hasUnclosedTail: tailResult.withheldTail,
+    );
+  }
+
+  static ({List<TextStageInlineOp> ops, int nextPauseIndex}) _tokenizeInline(
+    String text,
+    int startPauseIndex,
+  ) {
+    final ops = <TextStageInlineOp>[];
+    final paceStack = <TextStagePace>[TextStagePace.normal];
+    final styleStack = <TextStageInlineStyle>[const TextStageInlineStyle()];
+    var pauseIdx = startPauseIndex;
+    var cursor = 0;
+
+    TextStageInlineStyle currentStyle() {
+      var acc = const TextStageInlineStyle();
+      for (final s in styleStack) {
+        acc = acc.merge(s);
+      }
+      return acc;
+    }
+
+    void pushText(String chunk, {TextStageInlineStyle? extraStyle}) {
+      if (chunk.isEmpty) return;
+      final merged = extraStyle == null
+          ? currentStyle()
+          : currentStyle().merge(extraStyle);
+      ops.add(
+        TextStageTextOp(
+          text: chunk,
+          style: merged,
+          pace: paceStack.last,
+        ),
+      );
+    }
+
+    for (final m in _inlineTokenRe.allMatches(text)) {
+      if (m.start > cursor) {
+        pushText(text.substring(cursor, m.start));
+      }
+      final full = m.group(0)!;
+      if (full.toLowerCase().startsWith('<pause')) {
+        final attrs = parseAttributes(m.group(1) ?? '');
+        final parsedMs = int.tryParse(attrs['ms'] ?? '') ?? defaultPauseMs;
+        ops.add(
+          TextStagePauseOp(
+            ms: parsedMs.clamp(minPauseMs, maxPauseMs),
+            pauseIndex: pauseIdx++,
+          ),
+        );
+      } else if (m.group(3) != null) {
+        final closing = m.group(2) == '/';
+        final tag = m.group(3)!.toLowerCase();
+        if (tag == 'pace') {
+          if (closing) {
+            if (paceStack.length > 1) paceStack.removeLast();
+          } else {
+            final attrs = parseAttributes(m.group(4) ?? '');
+            paceStack.add(TextStagePace.fromName(attrs['v'] ?? attrs['speed']));
+          }
+        } else if (tag == 'tx') {
+          if (closing) {
+            if (styleStack.length > 1) styleStack.removeLast();
+          } else {
+            final attrs = parseAttributes(m.group(4) ?? '');
+            styleStack.add(
+              TextStageInlineStyle(
+                color: (attrs['color'] ?? attrs['tone'] ?? '').trim(),
+                size: TextStageSize.tryParse(attrs['size']),
+                font: TextStageFont.tryParse(attrs['font']),
+                fx: TextStageTextFx.tryParse(attrs['fx']) ?? TextStageTextFx.none,
+              ),
+            );
+          }
+        }
+      } else if (m.group(5) != null) {
+        // **bold**
+        pushText(m.group(5)!, extraStyle: const TextStageInlineStyle(bold: true));
+      } else if (m.group(6) != null) {
+        // ~~strike~~
+        pushText(
+          m.group(6)!,
+          extraStyle: const TextStageInlineStyle(strike: true),
+        );
+      } else if (m.group(7) != null) {
+        // *italic*
+        pushText(
+          m.group(7)!,
+          extraStyle: const TextStageInlineStyle(italic: true),
+        );
+      }
+      cursor = m.end;
+    }
+    if (cursor < text.length) {
+      pushText(text.substring(cursor));
+    }
+
+    return (ops: List.unmodifiable(ops), nextPauseIndex: pauseIdx);
+  }
+
+  /// 剥离所有剧场演出标签，还原洁净可读纯文本（用于复制、导出、字数统计、摘要与检索）。
+  static String stripNarrativeStageMarkup(String raw) {
+    if (!containsStageMarkup(raw)) return raw;
+    var out = raw.replaceAll(
+      RegExp(r'<pause\b[^>]*?\/?>', caseSensitive: false),
+      '',
+    );
+    out = out.replaceAllMapped(
+      RegExp(r'<say\b([^>]*)>', caseSensitive: false),
+      (m) {
+        final attrs = parseAttributes(m.group(1) ?? '');
+        final name = (attrs['name'] ?? '').trim();
+        return name.isNotEmpty ? '\n$name：\n' : '\n';
+      },
+    );
+    out = out.replaceAll(
+      RegExp(r'<\/?(?:say|pace|tx)\b[^>]*>', caseSensitive: false),
+      '',
+    );
+    out = out.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    return out.trim();
+  }
+
+  /// 计算流式吐字缓冲队列的下一步推进量与延时（纯函数，便于全覆盖单测）。
+  static TextStageRevealStep? nextRevealStep(
+    TextStageDocument doc, {
+    required int revealedRunes,
+    required Set<int> consumedPauses,
+    required TextRevealSpeed speed,
+  }) {
+    if (revealedRunes >= doc.totalVisibleRunes) return null;
+    if (speed == TextRevealSpeed.instant) {
+      return TextStageRevealStep(
+        nextVisibleRunes: doc.totalVisibleRunes,
+        delayMs: 0,
+        activePace: TextStagePace.instant,
+      );
+    }
+
+    var seenRunes = 0;
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is TextStagePauseOp) {
+          if (seenRunes == revealedRunes &&
+              !consumedPauses.contains(op.pauseIndex)) {
+            final waitMs = (op.ms * speed.multiplier).round().clamp(60, 3100);
+            return TextStageRevealStep(
+              nextVisibleRunes: revealedRunes,
+              delayMs: waitMs,
+              consumedPauseIndex: op.pauseIndex,
+              isPause: true,
+            );
+          }
+          continue;
+        }
+        if (op is TextStageTextOp) {
+          final endRunes = seenRunes + op.runeLength;
+          if (revealedRunes < endRunes) {
+            if (op.pace == TextStagePace.instant) {
+              return TextStageRevealStep(
+                nextVisibleRunes: endRunes,
+                delayMs: 12,
+                activePace: TextStagePace.instant,
+              );
+            }
+            final delay = (op.pace.baseMsPerChar * speed.multiplier)
+                .round()
+                .clamp(6, 220);
+            return TextStageRevealStep(
+              nextVisibleRunes: revealedRunes + 1,
+              delayMs: delay,
+              activePace: op.pace,
+            );
+          }
+          seenRunes = endRunes;
+        }
+      }
+    }
+    return TextStageRevealStep(
+      nextVisibleRunes: doc.totalVisibleRunes,
+      delayMs: 0,
+    );
+  }
+
+  static String _trimOuterBlankLines(String s) {
+    var out = s;
+    out = out.replaceFirst(RegExp(r'^(?:[ \t]*\r?\n)+'), '');
+    out = out.replaceFirst(RegExp(r'(?:\r?\n[ \t]*)+$'), '');
+    return out;
+  }
+}

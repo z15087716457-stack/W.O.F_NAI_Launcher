@@ -6,7 +6,6 @@ import 'package:uuid/uuid.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/text_tool_catalog.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
-import '../../../data/services/text_studio_storage_service.dart';
 import '../text_studio/text_story_gm_tools.dart';
 import '../text_studio/text_studio_provider.dart';
 
@@ -845,7 +844,7 @@ class NaiTextAgentTools {
           .toList(),
       'lorebook_groups': state.lorebookGroups.length,
         'custom_presets': state.customPresets.length,
-        'built_in_scenarios': TextStudioStorageService.builtInScenarios.length,
+        'scenarios': state.customScenarios.length,
         'custom_scenarios': state.customScenarios.length,
       },
     };
@@ -1500,10 +1499,7 @@ class NaiTextAgentTools {
     final ctrl = _readController();
     final state = _readState();
     final action = (params['action'] as String? ?? '').trim();
-    final all = [
-      ...TextStudioStorageService.builtInScenarios,
-      ...state.customScenarios,
-    ];
+    final all = state.customScenarios;
 
     switch (action) {
       case 'list':
@@ -1535,7 +1531,7 @@ class NaiTextAgentTools {
           if (existing == null) {
             throw NaiAgentToolError(
               'not_found',
-              'Custom scenario not found (built-in scenarios are read-only): $id',
+              'Scenario not found: $id',
             );
           }
         }
@@ -1628,7 +1624,7 @@ class NaiTextAgentTools {
         if (!state.customScenarios.any((s) => s.id == id)) {
           throw NaiAgentToolError(
             'not_found',
-            'Custom scenario not found (built-in scenarios cannot be deleted): $id',
+            'Scenario not found: $id',
           );
         }
         ctrl.deleteCustomScenario(id);

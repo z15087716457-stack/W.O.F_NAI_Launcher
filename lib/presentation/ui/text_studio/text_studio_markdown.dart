@@ -214,23 +214,9 @@ class TextStudioProseMarkdown extends StatelessWidget {
       );
     }
 
-    final keywordMap = <String, TextLorebookEntry>{};
-    for (final entry in activeLorebooks) {
-      if (!entry.shouldHighlightInProse || entry.useRegex) continue;
-      for (final k in entry.keys) {
-        final trimmed = k.trim();
-        if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
-      }
-    }
-    RegExp? keywordPattern;
-    if (keywordMap.isNotEmpty) {
-      final sortedKeys = keywordMap.keys.toList()
-        ..sort((a, b) => b.length.compareTo(a.length));
-      keywordPattern = RegExp(
-        sortedKeys.map(RegExp.escape).join('|'),
-        caseSensitive: false,
-      );
-    }
+    // #4 画布净化：正文不再渲染世界书绿框高亮（后台关键词触发与上下文注入保持 100% 正常）。
+    const keywordMap = <String, TextLorebookEntry>{};
+    const RegExp? keywordPattern = null;
 
     final doc = md.Document(
       extensionSet: md.ExtensionSet.gitHubFlavored,
@@ -547,61 +533,7 @@ class TextStudioProseMarkdown extends StatelessWidget {
     RegExp? keywordPattern,
   ) {
     if (text.isEmpty) return const [];
-    if (keywordPattern == null) {
-      return [TextSpan(text: text, style: style)];
-    }
-    final spans = <InlineSpan>[];
-    var cursor = 0;
-    for (final match in keywordPattern.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(
-          TextSpan(text: text.substring(cursor, match.start), style: style),
-        );
-      }
-      final matched = match.group(0)!;
-      final matchedEntry = keywordMap.entries
-          .firstWhere(
-            (e) => e.key.toLowerCase() == matched.toLowerCase(),
-            orElse: () => keywordMap.entries.first,
-          )
-          .value;
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => onTapLoreKeyword(matchedEntry),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(
-                  color: c.ok.withValues(alpha: c.dark ? .07 : .06),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(2),
-                  ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: c.ok.withValues(alpha: .42),
-                      width: 1.2,
-                    ),
-                  ),
-                ),
-                child: Text(
-                  matched,
-                  style: style.copyWith(height: 1.28),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      cursor = match.end;
-    }
-    if (cursor < text.length) {
-      spans.add(TextSpan(text: text.substring(cursor), style: style));
-    }
-    return spans;
+    return [TextSpan(text: text, style: style)];
   }
 
   Widget _buildRichParagraph(

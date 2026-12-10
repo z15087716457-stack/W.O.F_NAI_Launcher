@@ -11792,17 +11792,12 @@
   "textStudio_readingPrefsTitle": "읽기 및 표시",
   "textStudio_fontSans": "고딕",
   "textStudio_fontSerif": "명조",
-  "textStudio_showProvenance": "출처 색상",
   "textStudio_showIllustrations": "장면 삽화 표시",
   "textStudio_showSuggestions": "모험 행동 제안",
   "textStudio_scenariosTitle": "빠른 시작 시나리오",
   "textStudio_startFromScenario": "이 시나리오로 시작",
   "textStudio_missingTokenError": "NovelAI 계정에 로그인하거나 외부 공급자를 선택하세요.",
   "textStudio_missingExternalKeyError": "선택한 외부 공급자의 API 키가 설정되지 않았습니다.",
-  "textStudio_provenancePrompt": "도입",
-  "textStudio_provenanceUser": "작성",
-  "textStudio_provenanceAi": "AI 생성",
-  "textStudio_provenanceEdited": "수정됨",
   "textStudio_quickSuggestions": "행동",
   "textStudio_zenMode": "집중 모드",
   "textStudio_saveEdit": "저장",
@@ -11816,11 +11811,6 @@
   "textStudio_endpointWindow": "엔드포인트 및 컨텍스트",
   "textStudio_endpointQuota": "Opus 전체",
   "textStudio_endpointSummary": "기본 28,672 + 롤링 8,192 tok · text.novelai.net/oa/v1",
-  "textStudio_loreKeywordLegend": "로어북 키워드",
-  "textStudio_adventureActionLegend": "> 행동",
-  "textStudio_adventureSayLegend": "\"\" 대사",
-  "textStudio_adventureAiLegend": "AI 전개",
-  "textStudio_turnsCount": "{count}턴",
   "textStudio_turnsShort": "{count}턴",
   "textStudio_blocksChars": "{blocks} 문단 · {chars} 자",
   "textStudio_fontLabel": "본문 글꼴",
@@ -11843,13 +11833,6 @@
         "type": "int"
       },
       "tokens": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_turnsCount": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }
@@ -11982,7 +11965,6 @@
   "set_agTextStoryEnginePrompt": "스토리 엔진 기본 프롬프트 (Pi GM)",
   "textStudio_sceneForgeModelLabel": "위젯 유지보수 모델",
   "textStudio_sceneForgeBtn": "위젯 유지보수",
-  "textStudio_sceneForgeTooltip": "오른쪽 위젯 유지보수 사이드바에서 이 위젯을 1:1로 미세 조정",
   "textStudio_sceneRollbackTooltip": "이전 장면 버전으로 되돌리기",
   "textStudio_scenePopout": "독립 창으로 팝아웃",
   "textStudio_sceneDockBack": "패널로 도킹",
@@ -12027,6 +12009,8 @@
   "textStudio_scenarioFilterAll": "전체",
   "textStudio_scenarioSearchHint": "시나리오 제목이나 장르 검색…",
   "textStudio_scenarioNoMatches": "일치하는 시나리오가 없습니다",
+  "textStudio_scenariosEmpty": "아직 시나리오가 없습니다",
+  "textStudio_restoreDefaultScenarios": "기본 예시 복원",
   "textStudio_scenarioLaunchPi": "Pi로 시작",
   "textStudio_scenarioLaunchNai": "NAI로 시작",
   "textStudio_scenarioPreviewTooltip": "시나리오 미리보기",
@@ -12059,5 +12043,109 @@
       }
     }
   },
-  "textStudio_presetPiCompactOff": "자동 압축 꺼짐"
+  "textStudio_presetPiCompactOff": "자동 압축 꺼짐",
+  "textStudio_proactiveTitle": "능동 세계",
+  "textStudio_proactiveShort": "능동",
+  "textStudio_proactiveOffShort": "능동 꺼짐",
+  "textStudio_proactiveForegroundScope": "현재 활성 이야기만",
+  "textStudio_proactiveGmToggle": "GM 이벤트 예약",
+  "textStudio_proactiveGmHint": "전개에 따라 돌발 이벤트, 지연 회신, 시간제한 선택 예약",
+  "textStudio_proactiveIdleToggle": "대기 중 환경 진행",
+  "textStudio_proactiveIdleHint": "오랜 무입력 시 환경 쪽에서 한 차례 전개를 이끔",
+  "textStudio_proactiveIdleWait": "대기 시간",
+  "textStudio_proactiveBurstCap": "무응답 연속 한도",
+  "textStudio_proactiveTagEvent": "돌발 이벤트",
+  "textStudio_proactiveTagDeadline": "시간 초과",
+  "textStudio_proactiveTagIdle": "환경 진행",
+  "textStudio_proactivePaused": "일시정지",
+  "textStudio_proactivePauseTip": "타이머 일시정지",
+  "textStudio_proactiveResumeTip": "타이머 재개",
+  "textStudio_proactiveCancelTip": "이벤트 취소",
+  "textStudio_rollActionRoll": "굴리기",
+  "textStudio_rollActionFate": "운명 굴리기",
+  "textStudio_rollActionTear": "뜯어 판정",
+  "textStudio_rollActionLot": "점괘 뽑기",
+  "textStudio_rollActionSpin": "돌리기",
+  "textStudio_rollActionRolling": "굴리는 중…",
+  "textStudio_rollSkipTip": "판정 건너뛰기",
+  "textStudio_rollWinRate": "승률 {percent}",
+  "@textStudio_rollWinRate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollVerdictCritSuccess": "대성공",
+  "textStudio_rollVerdictExtremeSuccess": "극단적 성공",
+  "textStudio_rollVerdictHardSuccess": "어려운 성공",
+  "textStudio_rollVerdictSuccess": "성공",
+  "textStudio_rollVerdictPartialSuccess": "대가 있는 성공",
+  "textStudio_rollVerdictFailure": "실패",
+  "textStudio_rollVerdictCritFailure": "대실패",
+  "textStudio_rollVerdictRaw": "결과",
+  "textStudio_rollRawFaces": "주사위 [{faces}]",
+  "@textStudio_rollRawFaces": {
+    "placeholders": {
+      "faces": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollNoModifiers": "보정 없음",
+  "textStudio_deckOverloaded": "{excess} 초과",
+  "@textStudio_deckOverloaded": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckOverloadHint": "용량 {excess}칸 초과 · 여분 항목을 버려 정리하세요",
+  "@textStudio_deckOverloadHint": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckFooterHint": "클릭해 이번 턴에 삽입 · 입력 없이 바로 전송 가능",
+  "textStudio_deckPendingDiscardHint": "{count}개 버림 대기 (전송 전 ↺로 복구)",
+  "@textStudio_deckPendingDiscardHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckStagedCount": "삽입 {count} / {max}",
+  "@textStudio_deckStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckConfirmDiscard": "버리기 확인",
+  "textStudio_deckDiscardTip": "버리기",
+  "textStudio_deckDiscardTag": "버림",
+  "textStudio_deckUndoDiscardTip": "버리기 취소",
+  "textStudio_deckTabEmpty": "항목이 비어 있습니다",
+  "textStudio_deckTabsCount": "{count}개 탭",
+  "@textStudio_deckTabsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_revealSpeed": "출력 속도",
+  "textStudio_speedSlow": "느림",
+  "textStudio_speedNormal": "보통",
+  "textStudio_speedFast": "빠름",
+  "textStudio_speedInstant": "즉시",
+  "textStudio_enableStageFx": "무대 연출 효과"
 }

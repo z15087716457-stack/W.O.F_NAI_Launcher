@@ -20810,9 +20810,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_fontSerif => '明朝';
 
   @override
-  String get textStudio_showProvenance => '由来カラー';
-
-  @override
   String get textStudio_showIllustrations => '挿絵を表示';
 
   @override
@@ -20831,18 +20828,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_missingExternalKeyError =>
       '選択した外部プロバイダーの API キーが未設定です。';
-
-  @override
-  String get textStudio_provenancePrompt => '冒頭';
-
-  @override
-  String get textStudio_provenanceUser => '自分';
-
-  @override
-  String get textStudio_provenanceAi => 'AI生成';
-
-  @override
-  String get textStudio_provenanceEdited => '編集済';
 
   @override
   String get textStudio_quickSuggestions => '行動';
@@ -20885,23 +20870,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_endpointSummary =>
       '基本 28,672 + ローリング 8,192 tok · text.novelai.net/oa/v1';
-
-  @override
-  String get textStudio_loreKeywordLegend => 'ロアブック語句';
-
-  @override
-  String get textStudio_adventureActionLegend => '> 行動';
-
-  @override
-  String get textStudio_adventureSayLegend => '「」 セリフ';
-
-  @override
-  String get textStudio_adventureAiLegend => 'AI 応答';
-
-  @override
-  String textStudio_turnsCount(int count) {
-    return '第 $count ターン';
-  }
 
   @override
   String textStudio_turnsShort(int count) {
@@ -21284,9 +21252,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_sceneForgeBtn => '部品保守';
 
   @override
-  String get textStudio_sceneForgeTooltip => '右側のウィジェット保守サイドバーでこのコンポーネントを個別調整';
-
-  @override
   String get textStudio_sceneRollbackTooltip => '直前のシーンバージョンに戻す';
 
   @override
@@ -21382,6 +21347,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_scenarioNoMatches => '一致するシナリオがありません';
 
   @override
+  String get textStudio_scenariosEmpty => 'シナリオがまだありません';
+
+  @override
+  String get textStudio_restoreDefaultScenarios => 'サンプルを復元';
+
+  @override
   String get textStudio_scenarioLaunchPi => 'Pi で開始';
 
   @override
@@ -21466,4 +21437,174 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_presetPiCompactOff => '自動圧縮 OFF';
+
+  @override
+  String get textStudio_proactiveTitle => 'プロアクティブ世界';
+
+  @override
+  String get textStudio_proactiveShort => '能動';
+
+  @override
+  String get textStudio_proactiveOffShort => '能動OFF';
+
+  @override
+  String get textStudio_proactiveForegroundScope => '表示中の物語のみ';
+
+  @override
+  String get textStudio_proactiveGmToggle => 'GMイベント予約';
+
+  @override
+  String get textStudio_proactiveGmHint => '展開に応じて突発イベント・遅延返信・時間制限を予約';
+
+  @override
+  String get textStudio_proactiveIdleToggle => '待機時の環境進行';
+
+  @override
+  String get textStudio_proactiveIdleHint => '無入力が続いた際に環境側から一度だけ展開を促す';
+
+  @override
+  String get textStudio_proactiveIdleWait => '待機時間';
+
+  @override
+  String get textStudio_proactiveBurstCap => '連続能動上限';
+
+  @override
+  String get textStudio_proactiveTagEvent => '突発イベント';
+
+  @override
+  String get textStudio_proactiveTagDeadline => 'タイムアウト';
+
+  @override
+  String get textStudio_proactiveTagIdle => '環境進行';
+
+  @override
+  String get textStudio_proactivePaused => '一時停止';
+
+  @override
+  String get textStudio_proactivePauseTip => 'カウントダウンを一時停止';
+
+  @override
+  String get textStudio_proactiveResumeTip => 'カウントダウンを再開';
+
+  @override
+  String get textStudio_proactiveCancelTip => 'イベントをキャンセル';
+
+  @override
+  String get textStudio_rollActionRoll => 'ダイス';
+
+  @override
+  String get textStudio_rollActionFate => '運命を振る';
+
+  @override
+  String get textStudio_rollActionTear => 'ちぎって判定';
+
+  @override
+  String get textStudio_rollActionLot => 'おみくじ';
+
+  @override
+  String get textStudio_rollActionSpin => '回す';
+
+  @override
+  String get textStudio_rollActionRolling => '判定中…';
+
+  @override
+  String get textStudio_rollSkipTip => '判定をスキップ';
+
+  @override
+  String textStudio_rollWinRate(String percent) {
+    return '勝率 $percent';
+  }
+
+  @override
+  String get textStudio_rollVerdictCritSuccess => 'クリティカル';
+
+  @override
+  String get textStudio_rollVerdictExtremeSuccess => 'イクストリーム';
+
+  @override
+  String get textStudio_rollVerdictHardSuccess => 'ハード成功';
+
+  @override
+  String get textStudio_rollVerdictSuccess => '成功';
+
+  @override
+  String get textStudio_rollVerdictPartialSuccess => '代償付き成功';
+
+  @override
+  String get textStudio_rollVerdictFailure => '失敗';
+
+  @override
+  String get textStudio_rollVerdictCritFailure => 'ファンブル';
+
+  @override
+  String get textStudio_rollVerdictRaw => '出目';
+
+  @override
+  String textStudio_rollRawFaces(String faces) {
+    return '出目 [$faces]';
+  }
+
+  @override
+  String get textStudio_rollNoModifiers => '補正なし';
+
+  @override
+  String textStudio_deckOverloaded(int excess) {
+    return '$excess 超過';
+  }
+
+  @override
+  String textStudio_deckOverloadHint(int excess) {
+    return '容量を $excess 超過中 · 整理のため破棄してください';
+  }
+
+  @override
+  String get textStudio_deckFooterHint => 'クリックして本ターンに挿入 · そのまま送信可';
+
+  @override
+  String textStudio_deckPendingDiscardHint(int count) {
+    return '$count 件破棄予定（送信前に ↺ で戻せます）';
+  }
+
+  @override
+  String textStudio_deckStagedCount(int count, int max) {
+    return '挿入 $count / $max';
+  }
+
+  @override
+  String get textStudio_deckConfirmDiscard => '破棄を確定';
+
+  @override
+  String get textStudio_deckDiscardTip => '破棄';
+
+  @override
+  String get textStudio_deckDiscardTag => '破棄';
+
+  @override
+  String get textStudio_deckUndoDiscardTip => '破棄を取り消して戻す';
+
+  @override
+  String get textStudio_deckTabEmpty => 'この項目は空です';
+
+  @override
+  String textStudio_deckTabsCount(int count) {
+    return '$count タブ';
+  }
+
+  @override
+  String get textStudio_revealSpeed => '表示速度';
+
+  @override
+  String get textStudio_speedSlow => '遅い';
+
+  @override
+  String get textStudio_speedNormal => '標準';
+
+  @override
+  String get textStudio_speedFast => '速い';
+
+  @override
+  String get textStudio_speedInstant => '即時';
+
+  @override
+  String get textStudio_enableStageFx => '演出エフェクト';
 }

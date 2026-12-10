@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/nai_agent/attachment_image.dart';
 import '../../../core/nai_agent/attachment_manifest.dart';
 import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/file_name_sanitizer.dart';
@@ -34,10 +36,14 @@ import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/text_studio/scene_forge_icon.dart';
+import 'agent_image_info.dart';
 import 'agent_quick.dart';
+import '../../utils/dropped_file_reader.dart';
 import '../../utils/nai_agent_file_link.dart';
+import '../../utils/nai_agent_image_reader.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/drop/global_drop_handler.dart';
+import '../../widgets/nai_agent/nai_agent_image_input.dart';
 import 'agent_history_mapper.dart';
 import 'agent_pending_mapper.dart';
 import 'agent_resources.dart';
@@ -63,6 +69,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     onRulesChanged: _rulesChanged,
   );
   late final _mapper = AgentThreadMapper(_resources);
+  final _readingTargets = <AgentChatRuntime>{};
   var _revision = 0;
   List<Map<String, dynamic>>? _historyIndexSource;
   (String, Locale)? _historyIndexContext;
@@ -121,6 +128,211 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         if (mounted) AppToast.error(context, context.l10n.naiAgent_error);
       }),
     );
+  }
+
+  Future<bool> _importTextAgentImages(
+    AgentChatRuntime target,
+    List<Future<DroppedFileData?> Function()> sources,
+  ) async {
+    final report = await importAgentImageSources(controller, target, sources);
+    if (mounted && identical(controller.selected, target)) {
+      presentAgentImageImport(context, report);
+    }
+    return true;
+  }
+
+  Future<bool> _pickTextAgentImages() async {
+    final target = controller.selected;
+    if (target == null) return false;
+    await controller.importImages(target, () async {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+        allowMultiple: true,
+      );
+      if (result == null) return;
+      await _importTextAgentImages(target, [
+        for (final file in result.files)
+          () async {
+            if (file.path != null) return readAgentImageFile(file.path!);
+            if (file.bytes == null) {
+              throw const AgentImageInputException('unreadable');
+            }
+            return DroppedFileData(fileName: file.name, bytes: file.bytes!);
+          },
+      ]);
+    });
+    return true;
+  }
+
+  Future<String?> _pasteTextAgentImages() async {
+    final target = controller.selected;
+    if (target == null || !_readingTargets.add(target)) return null;
+    try {
+      return await controller.importImages(target, () async {
+        var readers = <DataReader>[];
+        try {
+          readers = await ref.read(naiAgentClipboardReadersProvider)();
+        } catch (_) {
+          // Native clipboard failure must not swallow ordinary text.
+        }
+        controller.checkImageImportTarget(target);
+        final fileReaders = readers.where((r) => r.canProvide(Formats.fileUri));
+        final paths = <String>{};
+        for (final reader in fileReaders) {
+          paths.add((await readAgentFileUri(reader)).toFilePath());
+        }
+        controller.checkImageImportTarget(target);
+        final textPaths = paths
+            .where((path) => !isAgentImagePath(path))
+            .toList();
+        final report = await importAgentImageSources(controller, target, [
+          if (paths.isNotEmpty)
+            for (final path in paths.where(isAgentImagePath))
+              () => readAgentImageFile(path)
+          else
+            for (final reader in readers.where(
+              (reader) =>
+                  agentImageReadFormats.any(reader.canProvide) ||
+                  reader.rawReader != null,
+            ))
+              () => readAgentImage(reader, clipboard: true),
+        ]);
+        if (textPaths.isNotEmpty) {
+          if (!mounted || !identical(controller.selected, target)) return null;
+          presentAgentImageImport(context, report);
+          return textPaths.join('\n');
+        }
+        if (report.added > 0 || report.failures.isNotEmpty) {
+          if (mounted && identical(controller.selected, target)) {
+            presentAgentImageImport(context, report);
+          }
+          return null;
+        }
+        final data = await Clipboard.getData(Clipboard.kTextPlain);
+        controller.checkImageImportTarget(target);
+        if (!mounted || !identical(controller.selected, target)) return null;
+        return data?.text;
+      });
+    } catch (error) {
+      if (mounted &&
+          (error is! AgentImageInputException || error.code != 'closed')) {
+        presentAgentImageImport(
+          context,
+          AgentImageImportReport()..failures.add('unreadable'),
+        );
+      }
+      return null;
+    } finally {
+      _readingTargets.remove(target);
+    }
+  }
+
+  Future<AgentImageImportReport> _importForgeImageSources(
+    TextSceneForgeSessionController session,
+    AgentChatRuntime target,
+    List<Future<DroppedFileData?> Function()> sources,
+  ) => importAgentImageSourcesWith(
+    runImport: (action, {required imageCount}) =>
+        session.importImages(target, action, imageCount: imageCount),
+    checkTarget: () => session.checkImageImportTarget(target),
+    attach: (data, mime) =>
+        session.attachImage(data.fileName, data.bytes, mime, target: target),
+    sources: sources,
+  );
+
+  Future<bool> _pickForgeImages(
+    TextSceneForgeSessionController session,
+  ) async {
+    final target = session.runtime;
+    if (target == null) return false;
+    await session.importImages(target, () async {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+        allowMultiple: true,
+      );
+      if (result == null) return;
+      final report = await _importForgeImageSources(session, target, [
+        for (final file in result.files)
+          () async {
+            if (file.path != null) return readAgentImageFile(file.path!);
+            if (file.bytes == null) {
+              throw const AgentImageInputException('unreadable');
+            }
+            return DroppedFileData(fileName: file.name, bytes: file.bytes!);
+          },
+      ]);
+      if (mounted && identical(session.runtime, target)) {
+        presentAgentImageImport(context, report);
+      }
+    });
+    return true;
+  }
+
+  Future<String?> _pasteForgeImages(
+    TextSceneForgeSessionController session,
+  ) async {
+    final target = session.runtime;
+    if (target == null || !_readingTargets.add(target)) return null;
+    try {
+      return await session.importImages(target, () async {
+        var readers = <DataReader>[];
+        try {
+          readers = await ref.read(naiAgentClipboardReadersProvider)();
+        } catch (_) {
+          // Native clipboard failure must not swallow ordinary text.
+        }
+        session.checkImageImportTarget(target);
+        final fileReaders = readers.where((r) => r.canProvide(Formats.fileUri));
+        final paths = <String>{};
+        for (final reader in fileReaders) {
+          paths.add((await readAgentFileUri(reader)).toFilePath());
+        }
+        session.checkImageImportTarget(target);
+        final textPaths = paths
+            .where((path) => !isAgentImagePath(path))
+            .toList();
+        final report = await _importForgeImageSources(session, target, [
+          if (paths.isNotEmpty)
+            for (final path in paths.where(isAgentImagePath))
+              () => readAgentImageFile(path)
+          else
+            for (final reader in readers.where(
+              (reader) =>
+                  agentImageReadFormats.any(reader.canProvide) ||
+                  reader.rawReader != null,
+            ))
+              () => readAgentImage(reader, clipboard: true),
+        ]);
+        if (textPaths.isNotEmpty) {
+          if (!mounted || !identical(session.runtime, target)) return null;
+          presentAgentImageImport(context, report);
+          return textPaths.join('\n');
+        }
+        if (report.added > 0 || report.failures.isNotEmpty) {
+          if (mounted && identical(session.runtime, target)) {
+            presentAgentImageImport(context, report);
+          }
+          return null;
+        }
+        final data = await Clipboard.getData(Clipboard.kTextPlain);
+        session.checkImageImportTarget(target);
+        if (!mounted || !identical(session.runtime, target)) return null;
+        return data?.text;
+      });
+    } catch (error) {
+      if (mounted &&
+          (error is! AgentImageInputException || error.code != 'closed')) {
+        presentAgentImageImport(
+          context,
+          AgentImageImportReport()..failures.add('unreadable'),
+        );
+      }
+      return null;
+    } finally {
+      _readingTargets.remove(target);
+    }
   }
 
   Future<bool> _export() async {
@@ -362,7 +574,18 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       composer: AgentComposerData(
         suggestion: r?.composer.text.isEmpty == true ? r?.suggestion : null,
         text: r?.composer.text ?? '',
-        attachments: const [],
+        attachments: [
+          if (r != null)
+            for (final a in r.composer.attachments)
+              AgentAttachment(
+                id: a.id,
+                name: a.name,
+                image: _resources.attachment(c.store, r.workspace, a),
+                width: a.width,
+                height: a.height,
+                metadata: agentImageInfo(a.metadata),
+              ),
+        ],
         queue: [
           if (r != null)
             for (final q in r.composer.pending)
@@ -382,9 +605,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             blocked == null &&
             r != null &&
             !r.compacting &&
-            r.composer.text.trim().isNotEmpty,
-        importing: 0,
+            (r.composer.text.trim().isNotEmpty ||
+                r.composer.attachments.isNotEmpty),
+        importing: r?.pendingImageCount ?? 0,
         canAttachCanvas: false,
+        showAttachCanvas: false,
         enterSends: c.settings.enterToSend,
       ),
       thread: turns,
@@ -689,20 +914,17 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       },
       onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: () => _run(c.stop),
-      onPickImages: () async => false,
+      onPickImages: _pickTextAgentImages,
       onAttachCanvas: () async => false,
       onAttachImage: (_) async => false,
       onImageAction: (_, _) async => false,
-      onPaste: () async {
-        final clip = await Clipboard.getData(Clipboard.kTextPlain);
-        return clip?.text;
-      },
+      onPaste: _pasteTextAgentImages,
       onRemoveAttachment: (id) => _run(() => c.removeAttachment(id)),
       onEditQueued: (id, text) => _run(() => c.editQueue(id, text: text)),
       onSteerQueued: (id) => _run(() => c.editQueue(id, steer: true)),
       onWithdrawQueued: (id) => _run(() => c.editQueue(id, remove: true)),
       onRestoreQueued: (id) => _run(() => c.restorePending(id)),
-      onResendFrom: (entryId, text, _) async {
+      onResendFrom: (entryId, text, keep) async {
         if (r == null ||
             !identical(c.selected, r) ||
             r.running ||
@@ -710,11 +932,13 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             r.pendingSends > 0) {
           return false;
         }
+        final indexes = agentUserImagePartIndexes(r, entryId, keep);
+        if (indexes == null) return false;
         return _run(
           () => c.resendFrom(
             entryId,
             text,
-            keepImagePartIndexes: const [],
+            keepImagePartIndexes: indexes,
           ),
         );
       },
@@ -849,6 +1073,14 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         slots: AgentSlots(
           headerMark: AgentStatusMark(badge: badge),
           draftCard: const _TextAgentStoryCard(),
+          dropTarget: (_, hover, child) => r == null
+              ? child
+              : NaiAgentDropTarget(
+                  controller: c,
+                  runtime: r,
+                  onHighlight: hover,
+                  child: child,
+                ),
         ),
       ),
     );
@@ -987,7 +1219,18 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       chats: [forgeChat],
       composer: AgentComposerData(
         text: rt?.composer.text ?? '',
-        attachments: const [],
+        attachments: [
+          if (rt != null)
+            for (final a in rt.composer.attachments)
+              AgentAttachment(
+                id: a.id,
+                name: a.name,
+                image: session.attachmentPreview(a.id),
+                width: a.width,
+                height: a.height,
+                metadata: agentImageInfo(a.metadata),
+              ),
+        ],
         queue: const [],
         pending: const [],
         blocked: blocked,
@@ -995,9 +1238,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             blocked == null &&
             rt != null &&
             !rt.running &&
-            rt.composer.text.trim().isNotEmpty,
-        importing: 0,
+            (rt.composer.text.trim().isNotEmpty ||
+                rt.composer.attachments.isNotEmpty),
+        importing: rt?.pendingImageCount ?? 0,
         canAttachCanvas: false,
+        showAttachCanvas: false,
         enterSends: enterToSend,
       ),
       thread: turns,
@@ -1114,15 +1359,12 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onContinue: () => session.send(overrideText: l.ag_continueMessage),
       onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: session.stop,
-      onPickImages: () async => false,
+      onPickImages: () => _pickForgeImages(session),
       onAttachCanvas: () async => false,
       onAttachImage: (_) async => false,
       onImageAction: (_, _) async => false,
-      onPaste: () async {
-        final clip = await Clipboard.getData(Clipboard.kTextPlain);
-        return clip?.text;
-      },
-      onRemoveAttachment: (_) async => false,
+      onPaste: () => _pasteForgeImages(session),
+      onRemoveAttachment: (id) => _run(() => session.removeAttachment(id)),
       onEditQueued: (_, _) async => false,
       onSteerQueued: (_) async => false,
       onWithdrawQueued: (_) async => false,
@@ -1198,6 +1440,15 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             },
             onExit: exitForgeMode,
           ),
+          dropTarget: (_, hover, child) => rt == null
+              ? child
+              : NaiAgentGenericDropTarget(
+                  onImportSources: (sources) =>
+                      _importForgeImageSources(session, rt, sources),
+                  isStillActive: () => identical(session.runtime, rt),
+                  onHighlight: hover,
+                  child: child,
+                ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
@@ -16,7 +17,7 @@ import '../kit/ui_popover.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
-import 'scene_forge_icon.dart';
+import 'text_studio_canvas_fx.dart';
 import 'text_studio_codex_page.dart';
 import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
@@ -69,6 +70,7 @@ class _TextStudioViewState extends State<TextStudioView> {
   double? _dragLeftWidth;
   double? _dragRightWidth;
   var _resizingSidebar = false;
+  var _composerDockHeight = 180.0;
 
   @override
   void initState() {
@@ -1145,6 +1147,30 @@ class _TextStudioViewState extends State<TextStudioView> {
               ),
             ],
           ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Text(
+                l.textStudio_revealSpeed,
+                style: UiText.sans(11.5, color: c.muted),
+              ),
+              UiSegmented<TextRevealSpeed>(
+                key: const Key('text-studio-reveal-speed-seg'),
+                values: TextRevealSpeed.values,
+                selected: prefs.textRevealSpeed,
+                labelOf: (s) => switch (s) {
+                  TextRevealSpeed.slow => l.textStudio_speedSlow,
+                  TextRevealSpeed.normal => l.textStudio_speedNormal,
+                  TextRevealSpeed.fast => l.textStudio_speedFast,
+                  TextRevealSpeed.instant => l.textStudio_speedInstant,
+                },
+                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                  prefs.copyWith(textRevealSpeed: v),
+                ),
+              ),
+            ],
+          ),
           Container(
             padding: const EdgeInsets.only(top: 10),
             decoration: BoxDecoration(
@@ -1154,10 +1180,11 @@ class _TextStudioViewState extends State<TextStudioView> {
               spacing: 6,
               children: [
                 _SwitchRow(
-                  label: l.textStudio_showProvenance,
-                  value: prefs.showProvenance,
+                  key: const Key('text-studio-stage-fx-switch'),
+                  label: l.textStudio_enableStageFx,
+                  value: prefs.enableStageFx,
                   onChanged: (v) => widget.actions.onUpdateReadingPrefs(
-                    prefs.copyWith(showProvenance: v),
+                    prefs.copyWith(enableStageFx: v),
                   ),
                 ),
                 _SwitchRow(
@@ -1691,18 +1718,23 @@ class _TextStudioViewState extends State<TextStudioView> {
                             ],
                           ),
                         )
-                      : Column(
-                          children: [
-                            Expanded(
-                              child: ListView(
-                                controller: _scrollController,
-                                padding: const EdgeInsets.fromLTRB(
-                                  36,
-                                  32,
-                                  36,
-                                  28,
-                                ),
-                                children: [
+                      : TextStoryCanvasFxStage(
+                          storyId: story.id,
+                          stageState: story.stageState,
+                          enabled: widget.data.readingPrefs.enableStageFx,
+                          pulseEvent: widget.data.lastStagePulse,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: ListView(
+                                  controller: _scrollController,
+                                  padding: EdgeInsets.fromLTRB(
+                                    36,
+                                    32,
+                                    36,
+                                    _composerDockHeight + 24,
+                                  ),
+                                  children: [
                                 Center(
                                   child: ConstrainedBox(
                                     constraints: BoxConstraints(
@@ -1738,6 +1770,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                   widget.data.generating &&
                                                   i == story.blocks.length - 1,
                                               prefs: widget.data.readingPrefs,
+                                              activePersona:
+                                                  widget.data.activePersona,
                                               showInlineThinking:
                                                   story.isThirdPartyEngine &&
                                                   story.params
@@ -1859,18 +1893,36 @@ class _TextStudioViewState extends State<TextStudioView> {
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                            ),
+                                ],
+                                ),
+                              ),
 
-                            // 底部输入条（纯实色 c.bg 与画布零色差、零透明渐变条纹）
-                            TextStudioComposerDock(
-                              data: widget.data,
-                              actions: widget.actions,
-                              onOpenContextModal: _openContextDialog,
-                              externalFillNotifier: _composerFillNotifier,
-                            ),
-                          ],
+                              // 底部磨砂悬浮输入岛（外层透明让背景氛围全高无缝打通至窗口底沿）
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: _FloatingDockSizeObserver(
+                                    onHeightChanged: (h) {
+                                      if ((h - _composerDockHeight).abs() > 1 &&
+                                          mounted) {
+                                        setState(() => _composerDockHeight = h);
+                                      }
+                                    },
+                                    child: TextStudioComposerDock(
+                                      data: widget.data,
+                                      actions: widget.actions,
+                                      onOpenContextModal: _openContextDialog,
+                                      externalFillNotifier:
+                                          _composerFillNotifier,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                 ),
               ],
@@ -1969,21 +2021,65 @@ class _TextStudioViewState extends State<TextStudioView> {
                   paused: _scenePaused,
                   hiddenForModal: hiddenForModal,
                   viewportBuilder: widget.sceneViewportBuilder,
-                  onMove: (nextOffset) =>
-                      setState(() => _popoutOffset = nextOffset),
-                  onResize: (nextSize) => setState(() => _popoutSize = nextSize),
+                  onMoveDelta: (delta) => setState(() {
+                    final bounds = constraints.biggest;
+                    final maxW = math.max(
+                      360.0,
+                      math.min(1080.0, bounds.width - 24),
+                    );
+                    final maxH = math.max(
+                      260.0,
+                      math.min(760.0, bounds.height - 24),
+                    );
+                    final w = _popoutSize.width.clamp(
+                      math.min(440.0, maxW),
+                      maxW,
+                    );
+                    final h = _popoutSize.height.clamp(
+                      math.min(300.0, maxH),
+                      maxH,
+                    );
+                    final maxLeft = math.max(8.0, bounds.width - w - 8);
+                    final maxTop = math.max(8.0, bounds.height - h - 8);
+                    _popoutOffset = Offset(
+                      (_popoutOffset.dx.clamp(8.0, maxLeft) + delta.dx)
+                          .clamp(8.0, maxLeft)
+                          .toDouble(),
+                      (_popoutOffset.dy.clamp(8.0, maxTop) + delta.dy)
+                          .clamp(8.0, maxTop)
+                          .toDouble(),
+                    );
+                  }),
+                  onResizeDelta: (delta) => setState(() {
+                    final bounds = constraints.biggest;
+                    final maxW = math.max(
+                      360.0,
+                      math.min(1080.0, bounds.width - 24),
+                    );
+                    final maxH = math.max(
+                      260.0,
+                      math.min(760.0, bounds.height - 24),
+                    );
+                    final minW = math.min(440.0, maxW);
+                    final minH = math.min(300.0, maxH);
+                    final nextW = (_popoutSize.width.clamp(minW, maxW) + delta.dx)
+                        .clamp(minW, maxW)
+                        .toDouble();
+                    final nextH = (_popoutSize.height.clamp(minH, maxH) + delta.dy)
+                        .clamp(minH, maxH)
+                        .toDouble();
+                    _popoutSize = Size(nextW, nextH);
+                    final maxLeft = math.max(8.0, bounds.width - nextW - 8);
+                    final maxTop = math.max(8.0, bounds.height - nextH - 8);
+                    _popoutOffset = Offset(
+                      _popoutOffset.dx.clamp(8.0, maxLeft).toDouble(),
+                      _popoutOffset.dy.clamp(8.0, maxTop).toDouble(),
+                    );
+                  }),
                   onSelectScene: (id) => setState(() => _activeSceneId = id),
                   onDockBack: () => setState(() => _scenePoppedOut = false),
                   onTogglePaused: () =>
                       setState(() => _scenePaused = !_scenePaused),
-                  onOpenForge: widget.actions.onOpenBoardAgent != null
-                      ? () => widget.actions.onOpenBoardAgent!(
-                          focusCard: activeScene,
-                        )
-                      : (widget.actions.onOpenSceneForge == null
-                            ? null
-                            : () =>
-                                  widget.actions.onOpenSceneForge!(activeScene)),
                   onRollback:
                       activeScene.canRollbackScene &&
                           widget.actions.onRollbackBoardScene != null
@@ -2006,146 +2102,10 @@ class _TextStudioViewState extends State<TextStudioView> {
   }
 
   Widget _buildStoryCanvasHeader(BuildContext context, TextStory story) {
-    final c = context.ui;
-    final l = context.l10n;
-    final proseBlockCount = story.blocks.where((b) => !b.source.isOoc).length;
-    final isAdv = story.mode == TextStoryMode.adventure;
-    return Container(
-      padding: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: c.border),
-                ),
-                child: Text(
-                  isAdv
-                      ? '${l.textStudio_modeAdventure} · ${l.textStudio_turnsCount(story.turnCount)}'
-                      : (story.genre.isNotEmpty
-                            ? story.genre.split(RegExp(r'[,，]')).first.trim()
-                            : l.textStudio_modeStory),
-                  style: UiText.mono(
-                    11,
-                    color: c.muted,
-                    weight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              if (story.isForked) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.accent.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: c.accent.withValues(alpha: .28)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Icon(
-                        Icons.call_split_rounded,
-                        size: 11,
-                        color: c.accent,
-                      ),
-                      Text(
-                        story.forkedFromStoryTitle != null
-                            ? '分支自「${story.forkedFromStoryTitle}」'
-                            : '平行分支',
-                        style: UiText.sans(10.5, color: c.accent),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const Spacer(),
-              Text(
-                l.textStudio_blocksChars(
-                  proseBlockCount,
-                  story.totalCharacters,
-                ),
-                style: UiText.mono(11, color: c.faint),
-              ),
-            ],
-          ),
-          Text(
-            story.title,
-            style: UiText.sans(
-              22,
-              weight: FontWeight.w700,
-              color: c.ink,
-              height: 1.3,
-            ).copyWith(letterSpacing: -0.3),
-          ),
-          if (widget.data.readingPrefs.showProvenance)
-            Wrap(
-              spacing: 16,
-              runSpacing: 6,
-              children: isAdv
-                  ? [
-                      _LegendItem(
-                        color: c.ink.withValues(alpha: .28),
-                        label: l.textStudio_adventureActionLegend,
-                      ),
-                      _LegendItem(
-                        color: c.warn.withValues(alpha: .6),
-                        label: l.textStudio_adventureSayLegend,
-                      ),
-                      _LegendItem(
-                        color: c.accent.withValues(alpha: .7),
-                        label: l.textStudio_adventureAiLegend,
-                      ),
-                      _LegendItem(
-                        color: c.ok.withValues(alpha: .7),
-                        label: l.textStudio_loreKeywordLegend,
-                        thick: true,
-                      ),
-                      if (story.isThirdPartyEngine)
-                        _LegendItem(
-                          color: c.evo.withValues(alpha: .72),
-                          label: l.textStudio_composerOoc,
-                        ),
-                    ]
-                  : [
-                      _LegendItem(
-                        color: c.evo,
-                        label: l.textStudio_provenancePrompt,
-                      ),
-                      _LegendItem(
-                        color: c.ink.withValues(alpha: .35),
-                        label: l.textStudio_provenanceUser,
-                      ),
-                      _LegendItem(
-                        color: c.accent,
-                        label: l.textStudio_provenanceAi,
-                      ),
-                      _LegendItem(
-                        color: c.warn,
-                        label: l.textStudio_provenanceEdited,
-                      ),
-                      if (story.isThirdPartyEngine)
-                        _LegendItem(
-                          color: c.evo.withValues(alpha: .72),
-                          label: l.textStudio_composerOoc,
-                        ),
-                    ],
-            ),
-        ],
-      ),
+    return _StoryCanvasBookHeader(
+      key: ValueKey('story-book-header-${story.id}'),
+      story: story,
+      onUpdateSubtitle: widget.actions.onUpdateSubtitle,
     );
   }
 
@@ -3917,19 +3877,19 @@ class _TextStudioViewState extends State<TextStudioView> {
                       hasThirdParty: hasThirdParty,
                     ),
                   ),
-                  if (tpl.isCustom &&
-                      widget.actions.onSaveCustomScenario != null) ...[
+                  if (widget.actions.onSaveCustomScenario != null) ...[
                     const SizedBox(width: 2),
                     _CardTinyIconBtn(
+                      key: Key('scenario-edit-${tpl.id}'),
                       icon: Icons.edit_outlined,
                       tooltip: l.textStudio_editScenarioTitle,
                       onTap: () => _openScenarioDialog(editing: tpl),
                     ),
                   ],
-                  if (tpl.isCustom &&
-                      widget.actions.onDeleteCustomScenario != null) ...[
+                  if (widget.actions.onDeleteCustomScenario != null) ...[
                     const SizedBox(width: 2),
                     _CardTinyIconBtn(
+                      key: Key('scenario-delete-${tpl.id}'),
                       icon: Icons.delete_outline,
                       tooltip: l.common_delete,
                       danger: true,
@@ -4375,10 +4335,50 @@ class _TextStudioViewState extends State<TextStudioView> {
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: c.border),
                                 ),
-                                child: Text(
-                                  l.textStudio_scenarioNoMatches,
-                                  style: UiText.sans(12.5, color: c.faint),
-                                ),
+                                child: scenarios.isEmpty
+                                    ? Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 12,
+                                        children: [
+                                          Text(
+                                            l.textStudio_scenariosEmpty,
+                                            style: UiText.sans(
+                                              12.5,
+                                              color: c.faint,
+                                            ),
+                                          ),
+                                          if (widget
+                                                  .actions
+                                                  .onRestoreDefaultScenarios !=
+                                              null)
+                                            UiChipButton(
+                                              key: const Key(
+                                                'text-studio-restore-default-scenarios-btn',
+                                              ),
+                                              height: 30,
+                                              onPressed: widget
+                                                  .actions
+                                                  .onRestoreDefaultScenarios!,
+                                              children: [
+                                                Icon(
+                                                  Icons.restore_rounded,
+                                                  size: 13.5,
+                                                  color: c.muted,
+                                                ),
+                                                Text(
+                                                  l.textStudio_restoreDefaultScenarios,
+                                                ),
+                                              ],
+                                            ),
+                                        ],
+                                      )
+                                    : Text(
+                                        l.textStudio_scenarioNoMatches,
+                                        style: UiText.sans(
+                                          12.5,
+                                          color: c.faint,
+                                        ),
+                                      ),
                               )
                             else if (wide)
                               Column(
@@ -5838,34 +5838,204 @@ class _ToolbarTextBtnState extends State<_ToolbarTextBtn> {
   }
 }
 
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({
-    required this.color,
-    required this.label,
-    this.thick = false,
+/// #4 + #6 书页化极简画布顶栏：去除回合胶囊、字数与图例噪音，
+/// 在大标题正下方、横线上方提供可选副标/题记槽位（空则零占位，点击或悬停可随时编辑）。
+class _StoryCanvasBookHeader extends StatefulWidget {
+  const _StoryCanvasBookHeader({
+    super.key,
+    required this.story,
+    this.onUpdateSubtitle,
   });
 
-  final Color color;
-  final String label;
-  final bool thick;
+  final TextStory story;
+  final ValueChanged<String>? onUpdateSubtitle;
+
+  @override
+  State<_StoryCanvasBookHeader> createState() => _StoryCanvasBookHeaderState();
+}
+
+class _StoryCanvasBookHeaderState extends State<_StoryCanvasBookHeader> {
+  bool _hover = false;
+  bool _editingSubtitle = false;
+  late final TextEditingController _subtitleCtrl = TextEditingController(
+    text: widget.story.subtitle,
+  );
+  final FocusNode _subtitleFocus = FocusNode();
+
+  @override
+  void didUpdateWidget(covariant _StoryCanvasBookHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_editingSubtitle && oldWidget.story.subtitle != widget.story.subtitle) {
+      _subtitleCtrl.text = widget.story.subtitle;
+    }
+  }
+
+  @override
+  void dispose() {
+    _subtitleCtrl.dispose();
+    _subtitleFocus.dispose();
+    super.dispose();
+  }
+
+  void _beginEdit() {
+    if (widget.onUpdateSubtitle == null) return;
+    setState(() {
+      _editingSubtitle = true;
+      _subtitleCtrl.text = widget.story.subtitle;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _subtitleFocus.requestFocus();
+    });
+  }
+
+  void _commitSubtitle() {
+    if (!_editingSubtitle) return;
+    final next = _subtitleCtrl.text.trim();
+    setState(() => _editingSubtitle = false);
+    if (next != widget.story.subtitle.trim()) {
+      widget.onUpdateSubtitle?.call(next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 5,
-      children: [
-        Container(
-          width: 10,
-          height: thick ? 4 : 2,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
+    final story = widget.story;
+    final hasSubtitle = story.subtitle.trim().isNotEmpty;
+    final canEdit = widget.onUpdateSubtitle != null;
+    final isZh = Localizations.localeOf(context).languageCode.startsWith('zh');
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        key: const Key('text-studio-canvas-header'),
+        padding: const EdgeInsets.only(bottom: 18),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.border)),
         ),
-        Text(label, style: UiText.sans(11, color: c.faint)),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (story.isForked)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Icon(Icons.call_split_rounded, size: 11, color: c.faint),
+                    Text(
+                      story.forkedFromStoryTitle != null
+                          ? '分支自「${story.forkedFromStoryTitle}」'
+                          : '平行分支',
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(
+                    story.title,
+                    style: UiText.sans(
+                      23,
+                      weight: FontWeight.w700,
+                      color: c.ink,
+                      height: 1.3,
+                    ).copyWith(letterSpacing: -0.35),
+                  ),
+                ),
+                if (canEdit && !hasSubtitle && !_editingSubtitle)
+                  AnimatedOpacity(
+                    opacity: _hover ? 1 : 0,
+                    duration: const Duration(milliseconds: 140),
+                    child: IgnorePointer(
+                      ignoring: !_hover,
+                      child: InkWell(
+                        key: const Key('text-studio-add-subtitle-btn'),
+                        onTap: _beginEdit,
+                        borderRadius: BorderRadius.circular(5),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            isZh ? '+ 副标/题记' : '+ Subtitle',
+                            style: UiText.sans(11, color: c.faint),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (_editingSubtitle)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Focus(
+                  onFocusChange: (focused) {
+                    if (!focused) _commitSubtitle();
+                  },
+                  child: TextField(
+                    key: const Key('text-studio-subtitle-input'),
+                    controller: _subtitleCtrl,
+                    focusNode: _subtitleFocus,
+                    maxLines: 3,
+                    minLines: 1,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _commitSubtitle(),
+                    style: UiText.sans(12.5, color: c.muted, height: 1.55),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: isZh
+                          ? '输入副标、卷首题记或时间地点（清空即可隐藏）'
+                          : 'Add an optional subtitle or epigraph (empty to hide)',
+                      hintStyle: UiText.sans(12.5, color: c.faint),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      filled: true,
+                      fillColor: c.panel,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide(color: c.strong),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide(color: c.accent),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else if (hasSubtitle)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: MouseRegion(
+                  cursor: canEdit
+                      ? SystemMouseCursors.text
+                      : SystemMouseCursors.basic,
+                  child: GestureDetector(
+                    onTap: canEdit ? _beginEdit : null,
+                    child: Text(
+                      story.subtitle.trim(),
+                      key: const Key('text-studio-story-subtitle'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(12.5, color: c.muted, height: 1.55),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -6017,6 +6187,7 @@ class _ModeChoiceCard extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.label,
     required this.value,
     required this.onChanged,
@@ -6246,12 +6417,11 @@ class _StoryScenePopoutWindow extends StatelessWidget {
     required this.paused,
     required this.hiddenForModal,
     required this.viewportBuilder,
-    required this.onMove,
-    required this.onResize,
+    required this.onMoveDelta,
+    required this.onResizeDelta,
     required this.onSelectScene,
     required this.onDockBack,
     required this.onTogglePaused,
-    this.onOpenForge,
     this.onRollback,
     required this.onSetState,
     required this.onSendAction,
@@ -6267,12 +6437,11 @@ class _StoryScenePopoutWindow extends StatelessWidget {
   final bool paused;
   final bool hiddenForModal;
   final TextSceneViewportBuilder? viewportBuilder;
-  final ValueChanged<Offset> onMove;
-  final ValueChanged<Size> onResize;
+  final ValueChanged<Offset> onMoveDelta;
+  final ValueChanged<Offset> onResizeDelta;
   final ValueChanged<String> onSelectScene;
   final VoidCallback onDockBack;
   final VoidCallback onTogglePaused;
-  final VoidCallback? onOpenForge;
   final VoidCallback? onRollback;
   final void Function(Map<String, dynamic> patch) onSetState;
   final void Function(String text, TextComposerMode mode) onSendAction;
@@ -6322,15 +6491,9 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                 children: [
                   // 可拖拽标题栏
                   GestureDetector(
+                    key: const Key('text-studio-scene-popout-drag-handle'),
                     behavior: HitTestBehavior.opaque,
-                    onPanUpdate: (details) {
-                      onMove(
-                        Offset(
-                          (left + details.delta.dx).clamp(8.0, maxLeft),
-                          (top + details.delta.dy).clamp(8.0, maxTop),
-                        ),
-                      );
-                    },
+                    onPanUpdate: (details) => onMoveDelta(details.delta),
                     child: MouseRegion(
                       cursor: SystemMouseCursors.grab,
                       child: Container(
@@ -6343,22 +6506,16 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                         child: Row(
                           spacing: 6,
                           children: [
-                            SceneForgeIcon(
-                              size: 15,
-                              color: maintenanceAccentColor(c),
-                            ),
                             Expanded(
                               child: sceneCards.length <= 1
-                                  ? Text(
-                                      activeCard.title.isEmpty
-                                          ? l.textStudio_scenePopoutTitle
-                                          : activeCard.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: UiText.sans(
-                                        12,
-                                        weight: FontWeight.w600,
-                                        color: c.ink,
+                                  ? Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextBoardCardTitleBadge(
+                                        card: activeCard,
+                                        active: true,
+                                        fontSize: 12,
+                                        fallbackTitle:
+                                            l.textStudio_scenePopoutTitle,
                                       ),
                                     )
                                   : SingleChildScrollView(
@@ -6371,54 +6528,17 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                                               onTap: () => onSelectScene(sc.id),
                                               borderRadius:
                                                   BorderRadius.circular(5),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 3,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: sc.id == activeCard.id
-                                                      ? c.raised
-                                                      : Colors.transparent,
-                                                  borderRadius:
-                                                      BorderRadius.circular(5),
-                                                  border: Border.all(
-                                                    color: sc.id == activeCard.id
-                                                        ? c.strong
-                                                        : Colors.transparent,
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  sc.title,
-                                                  style: UiText.sans(
-                                                    11,
-                                                    weight:
-                                                        sc.id == activeCard.id
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w500,
-                                                    color: sc.id == activeCard.id
-                                                        ? c.ink
-                                                        : c.muted,
-                                                  ),
-                                                ),
+                                              child: TextBoardCardTitleBadge(
+                                                card: sc,
+                                                active: sc.id == activeCard.id,
+                                                isTab: true,
+                                                fontSize: 11.5,
                                               ),
                                             ),
                                         ],
                                       ),
                                     ),
                             ),
-                            if (onOpenForge != null)
-                              Tooltip(
-                                message: l.textStudio_sceneForgeTooltip,
-                                child: MaintenanceHazardButton(
-                                  key: const Key(
-                                    'text-studio-scene-popout-forge',
-                                  ),
-                                  label: l.textStudio_sceneForgeBtn,
-                                  onTap: onOpenForge!,
-                                ),
-                              ),
                             if (onRollback != null)
                               KeyedSubtree(
                                 key: const Key(
@@ -6516,15 +6636,9 @@ class _StoryScenePopoutWindow extends StatelessWidget {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.resizeUpLeftDownRight,
                   child: GestureDetector(
+                    key: const Key('text-studio-scene-popout-resize-handle'),
                     behavior: HitTestBehavior.opaque,
-                    onPanUpdate: (details) {
-                      onResize(
-                        Size(
-                          (w + details.delta.dx).clamp(minW, maxW),
-                          (h + details.delta.dy).clamp(minH, maxH),
-                        ),
-                      );
-                    },
+                    onPanUpdate: (details) => onResizeDelta(details.delta),
                     child: SizedBox(
                       width: 18,
                       height: 18,
@@ -6623,5 +6737,46 @@ class _SidebarResizeDividerState extends State<_SidebarResizeDivider> {
         ),
       ),
     );
+  }
+}
+
+/// 轻量监听底部悬浮输入岛的实际渲染高度，自动同步 `ListView` 底部留白，避免遮挡末段正文。
+class _FloatingDockSizeObserver extends SingleChildRenderObjectWidget {
+  const _FloatingDockSizeObserver({
+    required this.onHeightChanged,
+    required super.child,
+  });
+
+  final ValueChanged<double> onHeightChanged;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFloatingDockSizeObserver(onHeightChanged);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderFloatingDockSizeObserver renderObject,
+  ) {
+    renderObject.onHeightChanged = onHeightChanged;
+  }
+}
+
+class _RenderFloatingDockSizeObserver extends RenderProxyBox {
+  _RenderFloatingDockSizeObserver(this.onHeightChanged);
+
+  ValueChanged<double> onHeightChanged;
+  double? _lastReported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final h = size.height;
+    if (h > 0 && (_lastReported == null || (h - _lastReported!).abs() > 1.0)) {
+      _lastReported = h;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        onHeightChanged(h);
+      });
+    }
   }
 }

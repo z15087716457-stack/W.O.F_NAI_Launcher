@@ -8,7 +8,8 @@ import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
-import '../../ui/text_studio/scene_forge_icon.dart';
+import '../../ui/text_studio/scene_forge_icon.dart' show buildStudioThemeCssVars;
+import '../../ui/text_studio/text_pixel_icon.dart';
 
 /// 动态面板 2.0 `scene` 卡片的真实离线 WebView2 沙盒视口：
 /// - 严格离线 CSP + 注入 Geist 深浅色 CSS 变量与 `window.storyHost` 双向桥接；
@@ -194,7 +195,14 @@ class _StorySceneWebViewportState extends State<StorySceneWebViewport> {
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            SceneForgeIcon(size: 18, color: c.faint),
+            if (widget.card.icon.trim().isNotEmpty)
+              TextPixelIcon(
+                iconKey: widget.card.icon.trim(),
+                size: 18,
+                color: c.faint,
+              )
+            else
+              Icon(Icons.layers_outlined, size: 18, color: c.faint),
             Text(
               widget.card.title,
               maxLines: 1,

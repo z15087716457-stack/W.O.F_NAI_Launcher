@@ -98,6 +98,7 @@ class AgentScope extends InheritedModel<String> {
         ca.blocked != cb.blocked ||
         ca.importing != cb.importing ||
         ca.canAttachCanvas != cb.canAttachCanvas ||
+        ca.showAttachCanvas != cb.showAttachCanvas ||
         ca.enterSends != cb.enterSends ||
         ca.suggestion != cb.suggestion ||
         (slots.readBlock == null) != (old.slots.readBlock == null) ||

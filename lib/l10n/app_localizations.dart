@@ -37368,12 +37368,6 @@ abstract class AppLocalizations {
   /// **'Serif'**
   String get textStudio_fontSerif;
 
-  /// No description provided for @textStudio_showProvenance.
-  ///
-  /// In en, this message translates to:
-  /// **'Source colors'**
-  String get textStudio_showProvenance;
-
   /// No description provided for @textStudio_showIllustrations.
   ///
   /// In en, this message translates to:
@@ -37409,30 +37403,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected external provider has no API key configured.'**
   String get textStudio_missingExternalKeyError;
-
-  /// No description provided for @textStudio_provenancePrompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Opening'**
-  String get textStudio_provenancePrompt;
-
-  /// No description provided for @textStudio_provenanceUser.
-  ///
-  /// In en, this message translates to:
-  /// **'You'**
-  String get textStudio_provenanceUser;
-
-  /// No description provided for @textStudio_provenanceAi.
-  ///
-  /// In en, this message translates to:
-  /// **'AI'**
-  String get textStudio_provenanceAi;
-
-  /// No description provided for @textStudio_provenanceEdited.
-  ///
-  /// In en, this message translates to:
-  /// **'Edited'**
-  String get textStudio_provenanceEdited;
 
   /// No description provided for @textStudio_quickSuggestions.
   ///
@@ -37511,36 +37481,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Base 28,672 + Rolling 8,192 tok · text.novelai.net/oa/v1'**
   String get textStudio_endpointSummary;
-
-  /// No description provided for @textStudio_loreKeywordLegend.
-  ///
-  /// In en, this message translates to:
-  /// **'Lorebook Key'**
-  String get textStudio_loreKeywordLegend;
-
-  /// No description provided for @textStudio_adventureActionLegend.
-  ///
-  /// In en, this message translates to:
-  /// **'> Do'**
-  String get textStudio_adventureActionLegend;
-
-  /// No description provided for @textStudio_adventureSayLegend.
-  ///
-  /// In en, this message translates to:
-  /// **'\"\" Say'**
-  String get textStudio_adventureSayLegend;
-
-  /// No description provided for @textStudio_adventureAiLegend.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Turn'**
-  String get textStudio_adventureAiLegend;
-
-  /// No description provided for @textStudio_turnsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn {count}'**
-  String textStudio_turnsCount(int count);
 
   /// No description provided for @textStudio_turnsShort.
   ///
@@ -38244,12 +38184,6 @@ abstract class AppLocalizations {
   /// **'Maintain'**
   String get textStudio_sceneForgeBtn;
 
-  /// No description provided for @textStudio_sceneForgeTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the Widget Maintenance sidebar to fine-tune this widget 1-on-1'**
-  String get textStudio_sceneForgeTooltip;
-
   /// No description provided for @textStudio_sceneRollbackTooltip.
   ///
   /// In en, this message translates to:
@@ -38430,6 +38364,18 @@ abstract class AppLocalizations {
   /// **'No matching scenarios'**
   String get textStudio_scenarioNoMatches;
 
+  /// No description provided for @textStudio_scenariosEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scenarios yet'**
+  String get textStudio_scenariosEmpty;
+
+  /// No description provided for @textStudio_restoreDefaultScenarios.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore starter scenarios'**
+  String get textStudio_restoreDefaultScenarios;
+
   /// No description provided for @textStudio_scenarioLaunchPi.
   ///
   /// In en, this message translates to:
@@ -38585,6 +38531,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-compact Off'**
   String get textStudio_presetPiCompactOff;
+
+  /// No description provided for @textStudio_proactiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proactive World'**
+  String get textStudio_proactiveTitle;
+
+  /// No description provided for @textStudio_proactiveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get textStudio_proactiveShort;
+
+  /// No description provided for @textStudio_proactiveOffShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Off'**
+  String get textStudio_proactiveOffShort;
+
+  /// No description provided for @textStudio_proactiveForegroundScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Active story only'**
+  String get textStudio_proactiveForegroundScope;
+
+  /// No description provided for @textStudio_proactiveGmToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'GM Scheduled Events'**
+  String get textStudio_proactiveGmToggle;
+
+  /// No description provided for @textStudio_proactiveGmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the GM schedule sudden events, delayed replies, and timed choices'**
+  String get textStudio_proactiveGmHint;
+
+  /// No description provided for @textStudio_proactiveIdleToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle World Nudge'**
+  String get textStudio_proactiveIdleToggle;
+
+  /// No description provided for @textStudio_proactiveIdleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Gently nudge the scene once after extended silence'**
+  String get textStudio_proactiveIdleHint;
+
+  /// No description provided for @textStudio_proactiveIdleWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle wait'**
+  String get textStudio_proactiveIdleWait;
+
+  /// No description provided for @textStudio_proactiveBurstCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Unanswered streak'**
+  String get textStudio_proactiveBurstCap;
+
+  /// No description provided for @textStudio_proactiveTagEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sudden Event'**
+  String get textStudio_proactiveTagEvent;
+
+  /// No description provided for @textStudio_proactiveTagDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed Out'**
+  String get textStudio_proactiveTagDeadline;
+
+  /// No description provided for @textStudio_proactiveTagIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'World Shift'**
+  String get textStudio_proactiveTagIdle;
+
+  /// No description provided for @textStudio_proactivePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get textStudio_proactivePaused;
+
+  /// No description provided for @textStudio_proactivePauseTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause timer'**
+  String get textStudio_proactivePauseTip;
+
+  /// No description provided for @textStudio_proactiveResumeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume timer'**
+  String get textStudio_proactiveResumeTip;
+
+  /// No description provided for @textStudio_proactiveCancelTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss event'**
+  String get textStudio_proactiveCancelTip;
+
+  /// No description provided for @textStudio_rollActionRoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll'**
+  String get textStudio_rollActionRoll;
+
+  /// No description provided for @textStudio_rollActionFate.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll Fate'**
+  String get textStudio_rollActionFate;
+
+  /// No description provided for @textStudio_rollActionTear.
+  ///
+  /// In en, this message translates to:
+  /// **'Tear & Roll'**
+  String get textStudio_rollActionTear;
+
+  /// No description provided for @textStudio_rollActionLot.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw Lot'**
+  String get textStudio_rollActionLot;
+
+  /// No description provided for @textStudio_rollActionSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin'**
+  String get textStudio_rollActionSpin;
+
+  /// No description provided for @textStudio_rollActionRolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling…'**
+  String get textStudio_rollActionRolling;
+
+  /// No description provided for @textStudio_rollSkipTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip check'**
+  String get textStudio_rollSkipTip;
+
+  /// No description provided for @textStudio_rollWinRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Odds {percent}'**
+  String textStudio_rollWinRate(String percent);
+
+  /// No description provided for @textStudio_rollVerdictCritSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical Success'**
+  String get textStudio_rollVerdictCritSuccess;
+
+  /// No description provided for @textStudio_rollVerdictExtremeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Extreme Success'**
+  String get textStudio_rollVerdictExtremeSuccess;
+
+  /// No description provided for @textStudio_rollVerdictHardSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard Success'**
+  String get textStudio_rollVerdictHardSuccess;
+
+  /// No description provided for @textStudio_rollVerdictSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get textStudio_rollVerdictSuccess;
+
+  /// No description provided for @textStudio_rollVerdictPartialSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Success at Cost'**
+  String get textStudio_rollVerdictPartialSuccess;
+
+  /// No description provided for @textStudio_rollVerdictFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure'**
+  String get textStudio_rollVerdictFailure;
+
+  /// No description provided for @textStudio_rollVerdictCritFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical Failure'**
+  String get textStudio_rollVerdictCritFailure;
+
+  /// No description provided for @textStudio_rollVerdictRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get textStudio_rollVerdictRaw;
+
+  /// No description provided for @textStudio_rollRawFaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Faces [{faces}]'**
+  String textStudio_rollRawFaces(String faces);
+
+  /// No description provided for @textStudio_rollNoModifiers.
+  ///
+  /// In en, this message translates to:
+  /// **'No modifiers'**
+  String get textStudio_rollNoModifiers;
+
+  /// No description provided for @textStudio_deckOverloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Over by {excess}'**
+  String textStudio_deckOverloaded(int excess);
+
+  /// No description provided for @textStudio_deckOverloadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Over capacity by {excess} · discard items to restore'**
+  String textStudio_deckOverloadHint(int excess);
+
+  /// No description provided for @textStudio_deckFooterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to stage for this turn · send directly'**
+  String get textStudio_deckFooterHint;
+
+  /// No description provided for @textStudio_deckPendingDiscardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} discarded (click ↺ above composer to undo)'**
+  String textStudio_deckPendingDiscardHint(int count);
+
+  /// No description provided for @textStudio_deckStagedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged {count} / {max}'**
+  String textStudio_deckStagedCount(int count, int max);
+
+  /// No description provided for @textStudio_deckConfirmDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm discard'**
+  String get textStudio_deckConfirmDiscard;
+
+  /// No description provided for @textStudio_deckDiscardTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard item'**
+  String get textStudio_deckDiscardTip;
+
+  /// No description provided for @textStudio_deckDiscardTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get textStudio_deckDiscardTag;
+
+  /// No description provided for @textStudio_deckUndoDiscardTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore discarded item'**
+  String get textStudio_deckUndoDiscardTip;
+
+  /// No description provided for @textStudio_deckTabEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in this tab yet'**
+  String get textStudio_deckTabEmpty;
+
+  /// No description provided for @textStudio_deckTabsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tabs'**
+  String textStudio_deckTabsCount(int count);
+
+  /// No description provided for @textStudio_revealSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal speed'**
+  String get textStudio_revealSpeed;
+
+  /// No description provided for @textStudio_speedSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow'**
+  String get textStudio_speedSlow;
+
+  /// No description provided for @textStudio_speedNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get textStudio_speedNormal;
+
+  /// No description provided for @textStudio_speedFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get textStudio_speedFast;
+
+  /// No description provided for @textStudio_speedInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get textStudio_speedInstant;
+
+  /// No description provided for @textStudio_enableStageFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage & canvas FX'**
+  String get textStudio_enableStageFx;
 }
 
 class _AppLocalizationsDelegate

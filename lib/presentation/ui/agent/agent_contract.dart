@@ -1121,6 +1121,7 @@ class AgentComposerData {
     this.blocked,
     this.importing = 0,
     this.canAttachCanvas = false,
+    this.showAttachCanvas = true,
     this.enterSends = true,
     this.suggestion,
   });
@@ -1146,6 +1147,9 @@ class AgentComposerData {
 
   /// 画布上当前有选中的图，可以「附上当前图片」。
   final bool canAttachCanvas;
+
+  /// 是否在附件菜单中展示「附上画布当前图片」（文本工坊等无画布场景应隐藏）。
+  final bool showAttachCanvas;
 
   /// Enter 发送（否则 Ctrl+Enter 发送）。
   final bool enterSends;

@@ -2,9 +2,19 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import 'text_lorebook_evaluator.dart';
+import 'text_narrative_stage_parser.dart';
 
+export 'text_narrative_stage_parser.dart' show TextRevealSpeed;
+
+import 'text_action_deck_models.dart';
+import 'text_dice_engine.dart';
+import 'text_lorebook_evaluator.dart';
+import 'text_pixel_icons_data.dart';
+
+export 'text_action_deck_models.dart';
+export 'text_dice_engine.dart';
 export 'text_lorebook_evaluator.dart';
+export 'text_pixel_icons_data.dart';
 
 /// 新一代 NovelAI 文本模型常量（OpenAI 兼容接口 `text.novelai.net/oa/v1`）。
 class TextModels {
@@ -277,6 +287,10 @@ class TextStoryBoardCard {
     this.stateSchema = const {},
     this.actionsEmitted = const [],
     this.forgeSessionFile,
+    this.icon = '',
+    this.tone = '',
+    this.titleBorder = false,
+    this.titleFill = false,
     this.collapsed = false,
     this.pinToContext = true,
     required this.updatedAt,
@@ -298,6 +312,19 @@ class TextStoryBoardCard {
   final Map<String, String> stateSchema;
   final List<String> actionsEmitted;
   final String? forgeSessionFile;
+
+  /// 可选 204 像素图标键（空 = 纯文字标题，不显示图标）。
+  final String icon;
+
+  /// 可选标题自定义主色（空 = 中性文字；支持语义色或任意 `#RRGGBB`）。
+  final String tone;
+
+  /// 是否在卡片标题外叠加 1px 主题色细框。
+  final bool titleBorder;
+
+  /// 是否在卡片标题底面叠加低饱和主题色柔和填充。
+  final bool titleFill;
+
   final bool collapsed;
   final bool pinToContext;
   final DateTime updatedAt;
@@ -384,6 +411,10 @@ class TextStoryBoardCard {
     List<String>? actionsEmitted,
     String? forgeSessionFile,
     bool clearForgeSessionFile = false,
+    String? icon,
+    String? tone,
+    bool? titleBorder,
+    bool? titleFill,
     bool? collapsed,
     bool? pinToContext,
     DateTime? updatedAt,
@@ -406,6 +437,10 @@ class TextStoryBoardCard {
     forgeSessionFile: clearForgeSessionFile
         ? null
         : (forgeSessionFile ?? this.forgeSessionFile),
+    icon: icon ?? this.icon,
+    tone: tone ?? this.tone,
+    titleBorder: titleBorder ?? this.titleBorder,
+    titleFill: titleFill ?? this.titleFill,
     collapsed: collapsed ?? this.collapsed,
     pinToContext: pinToContext ?? this.pinToContext,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -429,6 +464,10 @@ class TextStoryBoardCard {
     if (actionsEmitted.isNotEmpty) 'actionsEmitted': actionsEmitted,
     if (forgeSessionFile != null && forgeSessionFile!.isNotEmpty)
       'forgeSessionFile': forgeSessionFile,
+    if (icon.isNotEmpty) 'icon': icon,
+    if (tone.isNotEmpty) 'tone': tone,
+    if (titleBorder) 'titleBorder': true,
+    if (titleFill) 'titleFill': true,
     if (collapsed) 'collapsed': true,
     if (!pinToContext) 'pinToContext': false,
     'updatedAt': updatedAt.toIso8601String(),
@@ -489,6 +528,10 @@ class TextStoryBoardCard {
       forgeSessionFile: (rawForgeSession != null && rawForgeSession.isNotEmpty)
           ? rawForgeSession
           : null,
+      icon: (json['icon'] as String? ?? '').trim(),
+      tone: (json['tone'] as String? ?? '').trim(),
+      titleBorder: json['titleBorder'] == true || json['title_border'] == true,
+      titleFill: json['titleFill'] == true || json['title_fill'] == true,
       collapsed: json['collapsed'] == true,
       pinToContext: json['pinToContext'] != false,
       updatedAt:
@@ -755,6 +798,306 @@ class TextLorebookGroup {
       );
 }
 
+/// 主动世界事件类型：
+/// - `event`：暗线突发事件（计时期间对玩家隐形，到点后静默触发并呈现 B1 眉标）；
+/// - `deadline`：明牌限时事件（输入栏上方呈现 A2 独立实时事件条，支持暂停/取消与边框动效）；
+/// - `idle`：空闲冷场兜底（故事内手动开启，长时间无输入时由环境轻推一次）。
+enum TextProactiveEventKind {
+  event,
+  deadline,
+  idle;
+
+  static TextProactiveEventKind fromName(String? raw) =>
+      switch (raw?.trim().toLowerCase()) {
+        'deadline' => TextProactiveEventKind.deadline,
+        'idle' => TextProactiveEventKind.idle,
+        _ => TextProactiveEventKind.event,
+      };
+}
+
+/// A2 实时事件条边框动效（纯 GPU 矢量绘制，暂停 / reducedMotion 时自动静止）。
+enum TextProactiveFx {
+  sweep,
+  pulse,
+  tremor,
+  glitch,
+  beacon,
+  none;
+
+  static TextProactiveFx fromName(String? raw) =>
+      switch (raw?.trim().toLowerCase()) {
+        'pulse' => TextProactiveFx.pulse,
+        'tremor' => TextProactiveFx.tremor,
+        'glitch' => TextProactiveFx.glitch,
+        'beacon' => TextProactiveFx.beacon,
+        'none' => TextProactiveFx.none,
+        _ => TextProactiveFx.sweep,
+      };
+}
+
+/// 主动世界图标、语义色与短签规范化工具。
+class TextProactiveVisuals {
+  TextProactiveVisuals._();
+
+  static const List<String> iconKeys = [
+    'timer',
+    'hourglass',
+    'message',
+    'phone',
+    'door',
+    'eye',
+    'warning',
+    'quake',
+    'flame',
+    'bolt',
+    'shield',
+    'skull',
+    'heart',
+    'radio',
+    'weather',
+    'spark',
+  ];
+
+  static const List<String> toneKeys = [
+    'accent',
+    'warn',
+    'danger',
+    'mystic',
+    'emerald',
+    'muted',
+  ];
+
+  static final RegExp _hex6Re = RegExp(r'^#[0-9A-Fa-f]{6}$');
+  static final RegExp _hex3Re = RegExp(r'^#[0-9A-Fa-f]{3}$');
+
+  static String defaultIconFor(TextProactiveEventKind kind) => switch (kind) {
+    TextProactiveEventKind.deadline => 'timer',
+    TextProactiveEventKind.idle => 'weather',
+    TextProactiveEventKind.event => 'bolt',
+  };
+
+  static String defaultToneFor(TextProactiveEventKind kind) => switch (kind) {
+    TextProactiveEventKind.deadline => 'accent',
+    TextProactiveEventKind.idle => 'muted',
+    TextProactiveEventKind.event => 'accent',
+  };
+
+  static String normalizeIcon(
+    String? raw, {
+    required TextProactiveEventKind kind,
+  }) => resolveTextPixelIconKey(raw, fallback: defaultIconFor(kind));
+
+  static String normalizeTone(
+    String? raw, {
+    required TextProactiveEventKind kind,
+  }) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return defaultToneFor(kind);
+    final lower = s.toLowerCase();
+    if (toneKeys.contains(lower)) return lower;
+    if (_hex6Re.hasMatch(s)) return s.toUpperCase();
+    if (_hex3Re.hasMatch(s)) {
+      final r = s[1];
+      final g = s[2];
+      final b = s[3];
+      return '#$r$r$g$g$b$b'.toUpperCase();
+    }
+    return defaultToneFor(kind);
+  }
+
+  static String normalizeTag(String? raw) {
+    final cleaned = (raw ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (cleaned.length <= 12) return cleaned;
+    return cleaned.substring(0, 12).trim();
+  }
+}
+
+/// 挂接在主动触发正文段落上的 B1 极轻眉标元信息（段落仍保持标准 `TextBlockSource.ai`）。
+@immutable
+class TextProactiveBlockMeta {
+  const TextProactiveBlockMeta({
+    required this.kind,
+    this.tag = '',
+    this.icon = '',
+    this.tone = '',
+  });
+
+  final TextProactiveEventKind kind;
+  final String tag;
+  final String icon;
+  final String tone;
+
+  String get effectiveIcon =>
+      TextProactiveVisuals.normalizeIcon(icon, kind: kind);
+
+  String get effectiveTone =>
+      TextProactiveVisuals.normalizeTone(tone, kind: kind);
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind.name,
+    if (tag.trim().isNotEmpty) 'tag': tag.trim(),
+    if (icon.trim().isNotEmpty) 'icon': icon.trim(),
+    if (tone.trim().isNotEmpty) 'tone': tone.trim(),
+  };
+
+  factory TextProactiveBlockMeta.fromJson(Map<String, dynamic> json) {
+    final kind = TextProactiveEventKind.fromName(json['kind'] as String?);
+    return TextProactiveBlockMeta(
+      kind: kind,
+      tag: TextProactiveVisuals.normalizeTag(json['tag'] as String?),
+      icon: TextProactiveVisuals.normalizeIcon(
+        json['icon'] as String?,
+        kind: kind,
+      ),
+      tone: TextProactiveVisuals.normalizeTone(
+        json['tone'] as String?,
+        kind: kind,
+      ),
+    );
+  }
+}
+
+/// GM 通过 `schedule_event` 预约的待触发世界事件（仅当前前台活跃故事计时，切走自动冻结剩余秒数）。
+@immutable
+class TextScheduledEvent {
+  const TextScheduledEvent({
+    required this.id,
+    required this.kind,
+    required this.delaySeconds,
+    required this.remainingSeconds,
+    required this.prompt,
+    this.label = '',
+    this.tag = '',
+    this.icon = '',
+    this.tone = '',
+    this.fx = TextProactiveFx.sweep,
+    this.cancelOnUserInput = true,
+    this.paused = false,
+    required this.createdAt,
+  });
+
+  static const int minDelaySeconds = 10;
+  static const int maxDelaySeconds = 600;
+
+  final String id;
+  final TextProactiveEventKind kind;
+  final int delaySeconds;
+  final double remainingSeconds;
+  final String prompt;
+  final String label;
+  final String tag;
+  final String icon;
+  final String tone;
+  final TextProactiveFx fx;
+  final bool cancelOnUserInput;
+  final bool paused;
+  final DateTime createdAt;
+
+  bool get isDeadline => kind == TextProactiveEventKind.deadline;
+
+  String get effectiveIcon =>
+      TextProactiveVisuals.normalizeIcon(icon, kind: kind);
+
+  String get effectiveTone =>
+      TextProactiveVisuals.normalizeTone(tone, kind: kind);
+
+  double get progressFraction => delaySeconds <= 0
+      ? 0.0
+      : (remainingSeconds / delaySeconds).clamp(0.0, 1.0);
+
+  TextProactiveBlockMeta toBlockMeta() => TextProactiveBlockMeta(
+    kind: kind,
+    tag: tag,
+    icon: effectiveIcon,
+    tone: effectiveTone,
+  );
+
+  TextScheduledEvent copyWith({
+    String? id,
+    TextProactiveEventKind? kind,
+    int? delaySeconds,
+    double? remainingSeconds,
+    String? prompt,
+    String? label,
+    String? tag,
+    String? icon,
+    String? tone,
+    TextProactiveFx? fx,
+    bool? cancelOnUserInput,
+    bool? paused,
+    DateTime? createdAt,
+  }) => TextScheduledEvent(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    delaySeconds: delaySeconds ?? this.delaySeconds,
+    remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+    prompt: prompt ?? this.prompt,
+    label: label ?? this.label,
+    tag: tag ?? this.tag,
+    icon: icon ?? this.icon,
+    tone: tone ?? this.tone,
+    fx: fx ?? this.fx,
+    cancelOnUserInput: cancelOnUserInput ?? this.cancelOnUserInput,
+    paused: paused ?? this.paused,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind.name,
+    'delaySeconds': delaySeconds,
+    'remainingSeconds': double.parse(remainingSeconds.toStringAsFixed(1)),
+    'prompt': prompt,
+    if (label.trim().isNotEmpty) 'label': label.trim(),
+    if (tag.trim().isNotEmpty) 'tag': tag.trim(),
+    if (icon.trim().isNotEmpty) 'icon': icon.trim(),
+    if (tone.trim().isNotEmpty) 'tone': tone.trim(),
+    if (fx != TextProactiveFx.sweep) 'fx': fx.name,
+    if (!cancelOnUserInput) 'cancelOnUserInput': false,
+    if (paused) 'paused': true,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory TextScheduledEvent.fromJson(Map<String, dynamic> json) {
+    final rawKind = TextProactiveEventKind.fromName(json['kind'] as String?);
+    final kind = rawKind == TextProactiveEventKind.deadline
+        ? TextProactiveEventKind.deadline
+        : TextProactiveEventKind.event;
+    final delay = ((json['delaySeconds'] as num?)?.toInt() ?? 20).clamp(
+      minDelaySeconds,
+      maxDelaySeconds,
+    );
+    final rem = ((json['remainingSeconds'] as num?)?.toDouble() ??
+            delay.toDouble())
+        .clamp(0.0, delay.toDouble());
+    return TextScheduledEvent(
+      id: (json['id'] as String? ?? '').trim(),
+      kind: kind,
+      delaySeconds: delay,
+      remainingSeconds: rem,
+      prompt: (json['prompt'] as String? ?? '').trim(),
+      label: (json['label'] as String? ?? '').trim(),
+      tag: TextProactiveVisuals.normalizeTag(json['tag'] as String?),
+      icon: TextProactiveVisuals.normalizeIcon(
+        json['icon'] as String?,
+        kind: kind,
+      ),
+      tone: TextProactiveVisuals.normalizeTone(
+        json['tone'] as String?,
+        kind: kind,
+      ),
+      fx: TextProactiveFx.fromName(json['fx'] as String?),
+      cancelOnUserInput: kind == TextProactiveEventKind.deadline
+          ? true
+          : json['cancelOnUserInput'] != false,
+      paused: json['paused'] == true,
+      createdAt:
+          DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
 /// 故事中的一个段落节点，支持多分支（重试不丢旧世界线）。
 @immutable
 class TextStoryBlock {
@@ -768,6 +1111,11 @@ class TextStoryBlock {
     this.branchPiEntryIds = const [],
     this.piUserEntryId,
     this.illustration,
+    this.proactive,
+    this.rollChecks = const [],
+    this.invokedActions = const [],
+    this.discardedActions = const [],
+    this.deckSnapshotAfter,
     required this.createdAt,
   });
 
@@ -780,6 +1128,11 @@ class TextStoryBlock {
   final List<String?> branchPiEntryIds;
   final String? piUserEntryId;
   final TextSceneIllustration? illustration;
+  final TextProactiveBlockMeta? proactive;
+  final List<TextRollCheckResult> rollChecks;
+  final List<TextInvokedActionRef> invokedActions;
+  final List<TextDiscardedActionRef> discardedActions;
+  final TextActionDeck? deckSnapshotAfter;
   final DateTime createdAt;
 
   String get activeText {
@@ -820,6 +1173,13 @@ class TextStoryBlock {
     bool clearPiUserEntryId = false,
     TextSceneIllustration? illustration,
     bool clearIllustration = false,
+    TextProactiveBlockMeta? proactive,
+    bool clearProactive = false,
+    List<TextRollCheckResult>? rollChecks,
+    List<TextInvokedActionRef>? invokedActions,
+    List<TextDiscardedActionRef>? discardedActions,
+    TextActionDeck? deckSnapshotAfter,
+    bool clearDeckSnapshotAfter = false,
     DateTime? createdAt,
   }) => TextStoryBlock(
     id: id ?? this.id,
@@ -835,6 +1195,13 @@ class TextStoryBlock {
     illustration: clearIllustration
         ? null
         : (illustration ?? this.illustration),
+    proactive: clearProactive ? null : (proactive ?? this.proactive),
+    rollChecks: rollChecks ?? this.rollChecks,
+    invokedActions: invokedActions ?? this.invokedActions,
+    discardedActions: discardedActions ?? this.discardedActions,
+    deckSnapshotAfter: clearDeckSnapshotAfter
+        ? null
+        : (deckSnapshotAfter ?? this.deckSnapshotAfter),
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -854,6 +1221,15 @@ class TextStoryBlock {
     if (piUserEntryId != null && piUserEntryId!.isNotEmpty)
       'piUserEntryId': piUserEntryId,
     if (illustration != null) 'illustration': illustration!.toJson(),
+    if (proactive != null) 'proactive': proactive!.toJson(),
+    if (rollChecks.isNotEmpty)
+      'rollChecks': rollChecks.map((r) => r.toJson()).toList(),
+    if (invokedActions.isNotEmpty)
+      'invokedActions': invokedActions.map((a) => a.toJson()).toList(),
+    if (discardedActions.isNotEmpty)
+      'discardedActions': discardedActions.map((d) => d.toJson()).toList(),
+    if (deckSnapshotAfter != null)
+      'deckSnapshotAfter': deckSnapshotAfter!.toJson(),
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -890,6 +1266,34 @@ class TextStoryBlock {
       illustration: json['illustration'] is Map<String, dynamic>
           ? TextSceneIllustration.fromJson(
               json['illustration'] as Map<String, dynamic>,
+            )
+          : null,
+      proactive: json['proactive'] is Map<String, dynamic>
+          ? TextProactiveBlockMeta.fromJson(
+              json['proactive'] as Map<String, dynamic>,
+            )
+          : null,
+      rollChecks: List.unmodifiable(
+        ((json['rollChecks'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextRollCheckResult.fromJson)
+            .where((r) => r.label.isNotEmpty || r.expr.isNotEmpty),
+      ),
+      invokedActions: List.unmodifiable(
+        ((json['invokedActions'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextInvokedActionRef.fromJson)
+            .where((a) => a.name.isNotEmpty),
+      ),
+      discardedActions: List.unmodifiable(
+        ((json['discardedActions'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextDiscardedActionRef.fromJson)
+            .where((d) => d.item.name.isNotEmpty),
+      ),
+      deckSnapshotAfter: json['deckSnapshotAfter'] is Map<String, dynamic>
+          ? TextActionDeck.fromJson(
+              json['deckSnapshotAfter'] as Map<String, dynamic>,
             )
           : null,
       createdAt:
@@ -1562,6 +1966,147 @@ class TextLorebookEntry {
   }
 }
 
+/// `#12` 主画布背景氛围特效类型（持久化于 `TextStory.stageState`，默认 `none`）。
+enum TextStageBgFx {
+  none('none'),
+  vignette('vignette'),
+  mist('mist'),
+  embers('embers'),
+  rain('rain'),
+  snow('snow'),
+  staticNoise('static');
+
+  const TextStageBgFx(this.wireName);
+
+  final String wireName;
+
+  static TextStageBgFx fromName(String? raw) {
+    final k = raw?.trim().toLowerCase() ?? '';
+    for (final v in values) {
+      if (v.wireName == k || v.name.toLowerCase() == k) return v;
+    }
+    return TextStageBgFx.none;
+  }
+}
+
+/// `#12` 背景氛围浓度强度档位。
+enum TextStageBgIntensity {
+  low,
+  mid,
+  high;
+
+  static TextStageBgIntensity fromName(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'low':
+        return TextStageBgIntensity.low;
+      case 'high':
+        return TextStageBgIntensity.high;
+      default:
+        return TextStageBgIntensity.mid;
+    }
+  }
+}
+
+/// `#12` 一次性瞬发画布演出（不持久化，触发瞬间播放 0.4–1.1s 后自动归静）。
+enum TextStagePulseFx {
+  flash,
+  quake,
+  heartbeat;
+
+  static TextStagePulseFx? tryParse(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'flash':
+        return TextStagePulseFx.flash;
+      case 'quake':
+        return TextStagePulseFx.quake;
+      case 'heartbeat':
+        return TextStagePulseFx.heartbeat;
+      default:
+        return null;
+    }
+  }
+}
+
+/// `#12` 故事主画布持续氛围状态（由 `story_stage` 管理）。
+@immutable
+class TextStoryStageState {
+  const TextStoryStageState({
+    this.bgFx = TextStageBgFx.none,
+    this.bgTone = '',
+    this.bgIntensity = TextStageBgIntensity.mid,
+  });
+
+  final TextStageBgFx bgFx;
+  final String bgTone;
+  final TextStageBgIntensity bgIntensity;
+
+  bool get isActive => bgFx != TextStageBgFx.none;
+
+  String toContextSummary() {
+    if (!isActive) return 'bg_fx=none';
+    final parts = <String>[
+      'bg_fx=${bgFx.wireName}',
+      if (bgTone.trim().isNotEmpty) 'bg_tone=${bgTone.trim()}',
+      'bg_intensity=${bgIntensity.name}',
+    ];
+    return parts.join(', ');
+  }
+
+  TextStoryStageState copyWith({
+    TextStageBgFx? bgFx,
+    String? bgTone,
+    TextStageBgIntensity? bgIntensity,
+  }) => TextStoryStageState(
+    bgFx: bgFx ?? this.bgFx,
+    bgTone: bgTone ?? this.bgTone,
+    bgIntensity: bgIntensity ?? this.bgIntensity,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (bgFx != TextStageBgFx.none) 'bgFx': bgFx.wireName,
+    if (bgTone.isNotEmpty) 'bgTone': bgTone,
+    if (bgIntensity != TextStageBgIntensity.mid)
+      'bgIntensity': bgIntensity.name,
+  };
+
+  factory TextStoryStageState.fromJson(Map<String, dynamic> json) =>
+      TextStoryStageState(
+        bgFx: TextStageBgFx.fromName(
+          (json['bgFx'] ?? json['bg_fx']) as String?,
+        ),
+        bgTone: ((json['bgTone'] ?? json['bg_tone']) as String? ?? '').trim(),
+        bgIntensity: TextStageBgIntensity.fromName(
+          (json['bgIntensity'] ?? json['bg_intensity']) as String?,
+        ),
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextStoryStageState &&
+      other.bgFx == bgFx &&
+      other.bgTone == bgTone &&
+      other.bgIntensity == bgIntensity;
+
+  @override
+  int get hashCode => Object.hash(bgFx, bgTone, bgIntensity);
+}
+
+/// 一次性瞬发画布演出信号（通过自增 `sequence` 保证连续触发也能可靠重播）。
+@immutable
+class TextStoryStagePulseEvent {
+  const TextStoryStagePulseEvent({
+    required this.storyId,
+    required this.kind,
+    required this.sequence,
+    this.tone = '',
+  });
+
+  final String storyId;
+  final TextStagePulseFx kind;
+  final int sequence;
+  final String tone;
+}
+
 /// 一篇完整的本地故事（文本冒险或小说续写；创建即锁定驱动引擎）。
 @immutable
 class TextStory {
@@ -1569,6 +2114,7 @@ class TextStory {
     required this.id,
     required this.mode,
     required this.title,
+    this.subtitle = '',
     this.engine = TextStoryEngine.officialNai,
     this.folder = '',
     this.folderId,
@@ -1597,14 +2143,27 @@ class TextStory {
     this.forkedFromStoryTitle,
     this.forkedAtBlockIndex,
     this.forkedAt,
+    this.proactiveEnabled = true,
+    this.idleFallbackEnabled = false,
+    this.idleFallbackSeconds = 120,
+    this.proactiveBurstCount = 0,
+    this.scheduledEvents = const [],
+    this.actionDeck,
+    this.initialActionDeck,
+    this.pendingRollCheck,
+    this.stageState = const TextStoryStageState(),
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
   });
 
+  static const int maxProactiveBurstCount = 5;
+  static const int maxScheduledEvents = 2;
+
   final String id;
   final TextStoryMode mode;
   final String title;
+  final String subtitle;
   final TextStoryEngine engine;
   final String folder;
   final String? folderId;
@@ -1633,6 +2192,15 @@ class TextStory {
   final String? forkedFromStoryTitle;
   final int? forkedAtBlockIndex;
   final DateTime? forkedAt;
+  final bool proactiveEnabled;
+  final bool idleFallbackEnabled;
+  final int idleFallbackSeconds;
+  final int proactiveBurstCount;
+  final List<TextScheduledEvent> scheduledEvents;
+  final TextActionDeck? actionDeck;
+  final TextActionDeck? initialActionDeck;
+  final TextPendingRollCheck? pendingRollCheck;
+  final TextStoryStageState stageState;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1642,12 +2210,27 @@ class TextStory {
 
   bool get isOfficialEngine => engine == TextStoryEngine.officialNai;
   bool get isThirdPartyEngine => engine == TextStoryEngine.thirdParty;
+  bool get proactiveBurstLimitReached =>
+      proactiveBurstCount >= maxProactiveBurstCount;
+  TextScheduledEvent? get activeDeadlineEvent {
+    for (final ev in scheduledEvents) {
+      if (ev.isDeadline) return ev;
+    }
+    return null;
+  }
   TextStoryCompactionCheckpoint? get latestCompaction =>
       compactions.isEmpty ? null : compactions.last;
 
   int get totalCharacters => blocks
       .where((b) => !b.source.isOoc)
-      .fold<int>(0, (sum, b) => sum + b.activeText.length);
+      .fold<int>(
+        0,
+        (sum, b) =>
+            sum +
+            TextNarrativeStageParser.stripNarrativeStageMarkup(
+              b.activeText,
+            ).length,
+      );
 
   int get turnCount => mode == TextStoryMode.adventure
       ? blocks
@@ -1667,7 +2250,9 @@ class TextStory {
   String get excerpt {
     for (final b in blocks.reversed) {
       if (b.source.isOoc) continue;
-      final t = b.activeText.trim();
+      final t = TextNarrativeStageParser.stripNarrativeStageMarkup(
+        b.activeText,
+      ).trim();
       if (t.isNotEmpty) {
         return t
             .replaceAll(_mdHeadingOrQuoteRe, '')
@@ -1686,6 +2271,7 @@ class TextStory {
     String? id,
     TextStoryMode? mode,
     String? title,
+    String? subtitle,
     TextStoryEngine? engine,
     String? folder,
     String? folderId,
@@ -1719,6 +2305,18 @@ class TextStory {
     String? forkedFromStoryTitle,
     int? forkedAtBlockIndex,
     DateTime? forkedAt,
+    bool? proactiveEnabled,
+    bool? idleFallbackEnabled,
+    int? idleFallbackSeconds,
+    int? proactiveBurstCount,
+    List<TextScheduledEvent>? scheduledEvents,
+    TextActionDeck? actionDeck,
+    bool clearActionDeck = false,
+    TextActionDeck? initialActionDeck,
+    bool clearInitialActionDeck = false,
+    TextPendingRollCheck? pendingRollCheck,
+    bool clearPendingRollCheck = false,
+    TextStoryStageState? stageState,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1726,6 +2324,7 @@ class TextStory {
     id: id ?? this.id,
     mode: mode ?? this.mode,
     title: title ?? this.title,
+    subtitle: subtitle ?? this.subtitle,
     engine: engine ?? this.engine,
     folder: folder ?? this.folder,
     folderId: clearFolderId ? null : (folderId ?? this.folderId),
@@ -1760,6 +2359,19 @@ class TextStory {
     forkedFromStoryTitle: forkedFromStoryTitle ?? this.forkedFromStoryTitle,
     forkedAtBlockIndex: forkedAtBlockIndex ?? this.forkedAtBlockIndex,
     forkedAt: forkedAt ?? this.forkedAt,
+    proactiveEnabled: proactiveEnabled ?? this.proactiveEnabled,
+    idleFallbackEnabled: idleFallbackEnabled ?? this.idleFallbackEnabled,
+    idleFallbackSeconds: idleFallbackSeconds ?? this.idleFallbackSeconds,
+    proactiveBurstCount: proactiveBurstCount ?? this.proactiveBurstCount,
+    scheduledEvents: scheduledEvents ?? this.scheduledEvents,
+    actionDeck: clearActionDeck ? null : (actionDeck ?? this.actionDeck),
+    initialActionDeck: clearInitialActionDeck
+        ? null
+        : (initialActionDeck ?? this.initialActionDeck),
+    pendingRollCheck: clearPendingRollCheck
+        ? null
+        : (pendingRollCheck ?? this.pendingRollCheck),
+    stageState: stageState ?? this.stageState,
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1769,6 +2381,7 @@ class TextStory {
     'id': id,
     'mode': mode.name,
     'title': title,
+    if (subtitle.isNotEmpty) 'subtitle': subtitle,
     'engine': engine.name,
     'folder': folder,
     if (folderId != null && folderId!.isNotEmpty) 'folderId': folderId,
@@ -1807,6 +2420,20 @@ class TextStory {
       'forkedFromStoryTitle': forkedFromStoryTitle,
     if (forkedAtBlockIndex != null) 'forkedAtBlockIndex': forkedAtBlockIndex,
     if (forkedAt != null) 'forkedAt': forkedAt!.toIso8601String(),
+    if (!proactiveEnabled) 'proactiveEnabled': false,
+    if (idleFallbackEnabled) 'idleFallbackEnabled': true,
+    if (idleFallbackSeconds != 120)
+      'idleFallbackSeconds': idleFallbackSeconds,
+    if (proactiveBurstCount > 0) 'proactiveBurstCount': proactiveBurstCount,
+    if (scheduledEvents.isNotEmpty)
+      'scheduledEvents': scheduledEvents.map((e) => e.toJson()).toList(),
+    if (actionDeck != null && actionDeck!.isVisible)
+      'actionDeck': actionDeck!.toJson(),
+    if (initialActionDeck != null && initialActionDeck!.isVisible)
+      'initialActionDeck': initialActionDeck!.toJson(),
+    if (pendingRollCheck != null)
+      'pendingRollCheck': pendingRollCheck!.toJson(),
+    if (stageState.isActive) 'stageState': stageState.toJson(),
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
@@ -1819,6 +2446,7 @@ class TextStory {
       id: (json['id'] as String?) ?? '',
       mode: TextStoryMode.fromName(json['mode'] as String?),
       title: (json['title'] as String?) ?? '',
+      subtitle: (json['subtitle'] as String?) ?? '',
       engine: TextStoryEngine.fromName(
         json['engine'] as String?,
         fallbackModelId: modelId,
@@ -1898,6 +2526,43 @@ class TextStory {
       forkedFromStoryTitle: json['forkedFromStoryTitle'] as String?,
       forkedAtBlockIndex: (json['forkedAtBlockIndex'] as num?)?.toInt(),
       forkedAt: DateTime.tryParse((json['forkedAt'] as String?) ?? ''),
+      proactiveEnabled: json['proactiveEnabled'] != false,
+      idleFallbackEnabled: json['idleFallbackEnabled'] == true,
+      idleFallbackSeconds:
+          ((json['idleFallbackSeconds'] as num?)?.toInt() ?? 120).clamp(
+            30,
+            600,
+          ),
+      proactiveBurstCount:
+          ((json['proactiveBurstCount'] as num?)?.toInt() ?? 0).clamp(
+            0,
+            maxProactiveBurstCount,
+          ),
+      scheduledEvents: List.unmodifiable(
+        ((json['scheduledEvents'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextScheduledEvent.fromJson)
+            .where((e) => e.id.isNotEmpty && e.prompt.isNotEmpty)
+            .take(maxScheduledEvents),
+      ),
+      actionDeck: json['actionDeck'] is Map<String, dynamic>
+          ? TextActionDeck.fromJson(json['actionDeck'] as Map<String, dynamic>)
+          : null,
+      initialActionDeck: json['initialActionDeck'] is Map<String, dynamic>
+          ? TextActionDeck.fromJson(
+              json['initialActionDeck'] as Map<String, dynamic>,
+            )
+          : null,
+      pendingRollCheck: json['pendingRollCheck'] is Map<String, dynamic>
+          ? TextPendingRollCheck.fromJson(
+              json['pendingRollCheck'] as Map<String, dynamic>,
+            )
+          : null,
+      stageState: json['stageState'] is Map<String, dynamic>
+          ? TextStoryStageState.fromJson(
+              json['stageState'] as Map<String, dynamic>,
+            )
+          : const TextStoryStageState(),
       params: json['params'] is Map<String, dynamic>
           ? TextGenerationParams.fromJson(
               json['params'] as Map<String, dynamic>,
@@ -1920,10 +2585,11 @@ class TextReadingPrefs {
     this.serifFont = false,
     this.fontSize = 15.5,
     this.columnWidth = 700,
-    this.showProvenance = true,
     this.showIllustrations = true,
     this.showSuggestions = true,
     this.showOocBlocks = true,
+    this.textRevealSpeed = TextRevealSpeed.normal,
+    this.enableStageFx = true,
     this.leftSidebarWidth = 262.0,
     this.rightInspectorWidth = 320.0,
     this.suggestionsModelKey = '',
@@ -1941,10 +2607,11 @@ class TextReadingPrefs {
   final bool serifFont;
   final double fontSize;
   final double columnWidth;
-  final bool showProvenance;
   final bool showIllustrations;
   final bool showSuggestions;
   final bool showOocBlocks;
+  final TextRevealSpeed textRevealSpeed;
+  final bool enableStageFx;
   final double leftSidebarWidth;
   final double rightInspectorWidth;
 
@@ -1961,10 +2628,11 @@ class TextReadingPrefs {
     bool? serifFont,
     double? fontSize,
     double? columnWidth,
-    bool? showProvenance,
     bool? showIllustrations,
     bool? showSuggestions,
     bool? showOocBlocks,
+    TextRevealSpeed? textRevealSpeed,
+    bool? enableStageFx,
     double? leftSidebarWidth,
     double? rightInspectorWidth,
     String? suggestionsModelKey,
@@ -1974,10 +2642,11 @@ class TextReadingPrefs {
     serifFont: serifFont ?? this.serifFont,
     fontSize: fontSize ?? this.fontSize,
     columnWidth: columnWidth ?? this.columnWidth,
-    showProvenance: showProvenance ?? this.showProvenance,
     showIllustrations: showIllustrations ?? this.showIllustrations,
     showSuggestions: showSuggestions ?? this.showSuggestions,
     showOocBlocks: showOocBlocks ?? this.showOocBlocks,
+    textRevealSpeed: textRevealSpeed ?? this.textRevealSpeed,
+    enableStageFx: enableStageFx ?? this.enableStageFx,
     leftSidebarWidth: (leftSidebarWidth ?? this.leftSidebarWidth)
         .clamp(minLeftSidebarWidth, maxLeftSidebarWidth)
         .toDouble(),
@@ -1994,10 +2663,12 @@ class TextReadingPrefs {
     'serifFont': serifFont,
     'fontSize': fontSize,
     'columnWidth': columnWidth,
-    'showProvenance': showProvenance,
     'showIllustrations': showIllustrations,
     'showSuggestions': showSuggestions,
     if (!showOocBlocks) 'showOocBlocks': false,
+    if (textRevealSpeed != TextRevealSpeed.normal)
+      'textRevealSpeed': textRevealSpeed.name,
+    if (!enableStageFx) 'enableStageFx': false,
     if (leftSidebarWidth != defaultLeftSidebarWidth)
       'leftSidebarWidth': leftSidebarWidth,
     if (rightInspectorWidth != defaultRightInspectorWidth)
@@ -2015,10 +2686,13 @@ class TextReadingPrefs {
         serifFont: json['serifFont'] == true,
         fontSize: (json['fontSize'] as num?)?.toDouble() ?? 15.5,
         columnWidth: (json['columnWidth'] as num?)?.toDouble() ?? 700,
-        showProvenance: json['showProvenance'] != false,
         showIllustrations: json['showIllustrations'] != false,
         showSuggestions: json['showSuggestions'] != false,
         showOocBlocks: json['showOocBlocks'] != false,
+        textRevealSpeed: TextRevealSpeed.fromName(
+          json['textRevealSpeed'] as String?,
+        ),
+        enableStageFx: json['enableStageFx'] != false,
         leftSidebarWidth:
             ((json['leftSidebarWidth'] as num?)?.toDouble() ??
                     defaultLeftSidebarWidth)
@@ -2235,6 +2909,7 @@ class TextScenarioTemplate {
     required this.id,
     required this.mode,
     required this.title,
+    this.subtitle = '',
     required this.description,
     required this.folder,
     required this.genre,
@@ -2249,6 +2924,7 @@ class TextScenarioTemplate {
       TextStoryEngine.thirdParty,
     ],
     this.boardBlueprint = '',
+    this.initialActionDeck,
     this.alternateOpenings = const [],
     this.coverPath,
     this.characterName = '',
@@ -2263,6 +2939,7 @@ class TextScenarioTemplate {
   final String id;
   final TextStoryMode mode;
   final String title;
+  final String subtitle;
   final String description;
   final String folder;
   final String genre;
@@ -2274,6 +2951,7 @@ class TextScenarioTemplate {
   final List<TextAdventureSuggestion> initialSuggestions;
   final List<TextStoryEngine> supportedEngines;
   final String boardBlueprint;
+  final TextActionDeck? initialActionDeck;
   final List<String> alternateOpenings;
   final String? coverPath;
   final String characterName;
@@ -2298,6 +2976,7 @@ class TextScenarioTemplate {
     String? id,
     TextStoryMode? mode,
     String? title,
+    String? subtitle,
     String? description,
     String? folder,
     String? genre,
@@ -2309,6 +2988,8 @@ class TextScenarioTemplate {
     List<TextAdventureSuggestion>? initialSuggestions,
     List<TextStoryEngine>? supportedEngines,
     String? boardBlueprint,
+    TextActionDeck? initialActionDeck,
+    bool clearInitialActionDeck = false,
     List<String>? alternateOpenings,
     String? coverPath,
     bool clearCoverPath = false,
@@ -2324,6 +3005,7 @@ class TextScenarioTemplate {
     id: id ?? this.id,
     mode: mode ?? this.mode,
     title: title ?? this.title,
+    subtitle: subtitle ?? this.subtitle,
     description: description ?? this.description,
     folder: folder ?? this.folder,
     genre: genre ?? this.genre,
@@ -2335,6 +3017,9 @@ class TextScenarioTemplate {
     initialSuggestions: initialSuggestions ?? this.initialSuggestions,
     supportedEngines: supportedEngines ?? this.supportedEngines,
     boardBlueprint: boardBlueprint ?? this.boardBlueprint,
+    initialActionDeck: clearInitialActionDeck
+        ? null
+        : (initialActionDeck ?? this.initialActionDeck),
     alternateOpenings: alternateOpenings ?? this.alternateOpenings,
     coverPath: clearCoverPath ? null : (coverPath ?? this.coverPath),
     characterName: characterName ?? this.characterName,
@@ -2352,6 +3037,7 @@ class TextScenarioTemplate {
     'id': id,
     'mode': mode.name,
     'title': title,
+    if (subtitle.isNotEmpty) 'subtitle': subtitle,
     'description': description,
     'folder': folder,
     'genre': genre,
@@ -2364,6 +3050,8 @@ class TextScenarioTemplate {
       'initialSuggestions': initialSuggestions.map((s) => s.toJson()).toList(),
     'supportedEngines': supportedEngines.map((e) => e.name).toList(),
     if (boardBlueprint.isNotEmpty) 'boardBlueprint': boardBlueprint,
+    if (initialActionDeck != null && initialActionDeck!.isVisible)
+      'initialActionDeck': initialActionDeck!.toJson(),
     if (alternateOpenings.isNotEmpty) 'alternateOpenings': alternateOpenings,
     if (coverPath != null && coverPath!.isNotEmpty) 'coverPath': coverPath,
     if (characterName.isNotEmpty) 'characterName': characterName,
@@ -2400,6 +3088,7 @@ class TextScenarioTemplate {
       id: (json['id'] as String?) ?? '',
       mode: TextStoryMode.fromName(json['mode'] as String?),
       title: (json['title'] as String?) ?? '',
+      subtitle: (json['subtitle'] as String?) ?? '',
       description: (json['description'] as String?) ?? '',
       folder: (json['folder'] as String?) ?? '',
       genre: (json['genre'] as String?) ?? '',
@@ -2420,6 +3109,11 @@ class TextScenarioTemplate {
       ),
       supportedEngines: List.unmodifiable(parsedEngines),
       boardBlueprint: (json['boardBlueprint'] as String?) ?? '',
+      initialActionDeck: json['initialActionDeck'] is Map<String, dynamic>
+          ? TextActionDeck.fromJson(
+              json['initialActionDeck'] as Map<String, dynamic>,
+            )
+          : null,
       alternateOpenings: List.unmodifiable(
         ((json['alternateOpenings'] as List?) ?? const [])
             .map((e) => e.toString())

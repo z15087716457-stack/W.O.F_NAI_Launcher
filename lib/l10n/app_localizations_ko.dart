@@ -20884,9 +20884,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_fontSerif => '명조';
 
   @override
-  String get textStudio_showProvenance => '출처 색상';
-
-  @override
   String get textStudio_showIllustrations => '장면 삽화 표시';
 
   @override
@@ -20905,18 +20902,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_missingExternalKeyError =>
       '선택한 외부 공급자의 API 키가 설정되지 않았습니다.';
-
-  @override
-  String get textStudio_provenancePrompt => '도입';
-
-  @override
-  String get textStudio_provenanceUser => '작성';
-
-  @override
-  String get textStudio_provenanceAi => 'AI 생성';
-
-  @override
-  String get textStudio_provenanceEdited => '수정됨';
 
   @override
   String get textStudio_quickSuggestions => '행동';
@@ -20959,23 +20944,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_endpointSummary =>
       '기본 28,672 + 롤링 8,192 tok · text.novelai.net/oa/v1';
-
-  @override
-  String get textStudio_loreKeywordLegend => '로어북 키워드';
-
-  @override
-  String get textStudio_adventureActionLegend => '> 행동';
-
-  @override
-  String get textStudio_adventureSayLegend => '\"\" 대사';
-
-  @override
-  String get textStudio_adventureAiLegend => 'AI 전개';
-
-  @override
-  String textStudio_turnsCount(int count) {
-    return '$count턴';
-  }
 
   @override
   String textStudio_turnsShort(int count) {
@@ -21360,10 +21328,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_sceneForgeBtn => '위젯 유지보수';
 
   @override
-  String get textStudio_sceneForgeTooltip =>
-      '오른쪽 위젯 유지보수 사이드바에서 이 위젯을 1:1로 미세 조정';
-
-  @override
   String get textStudio_sceneRollbackTooltip => '이전 장면 버전으로 되돌리기';
 
   @override
@@ -21460,6 +21424,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_scenarioNoMatches => '일치하는 시나리오가 없습니다';
 
   @override
+  String get textStudio_scenariosEmpty => '아직 시나리오가 없습니다';
+
+  @override
+  String get textStudio_restoreDefaultScenarios => '기본 예시 복원';
+
+  @override
   String get textStudio_scenarioLaunchPi => 'Pi로 시작';
 
   @override
@@ -21544,4 +21514,174 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_presetPiCompactOff => '자동 압축 꺼짐';
+
+  @override
+  String get textStudio_proactiveTitle => '능동 세계';
+
+  @override
+  String get textStudio_proactiveShort => '능동';
+
+  @override
+  String get textStudio_proactiveOffShort => '능동 꺼짐';
+
+  @override
+  String get textStudio_proactiveForegroundScope => '현재 활성 이야기만';
+
+  @override
+  String get textStudio_proactiveGmToggle => 'GM 이벤트 예약';
+
+  @override
+  String get textStudio_proactiveGmHint => '전개에 따라 돌발 이벤트, 지연 회신, 시간제한 선택 예약';
+
+  @override
+  String get textStudio_proactiveIdleToggle => '대기 중 환경 진행';
+
+  @override
+  String get textStudio_proactiveIdleHint => '오랜 무입력 시 환경 쪽에서 한 차례 전개를 이끔';
+
+  @override
+  String get textStudio_proactiveIdleWait => '대기 시간';
+
+  @override
+  String get textStudio_proactiveBurstCap => '무응답 연속 한도';
+
+  @override
+  String get textStudio_proactiveTagEvent => '돌발 이벤트';
+
+  @override
+  String get textStudio_proactiveTagDeadline => '시간 초과';
+
+  @override
+  String get textStudio_proactiveTagIdle => '환경 진행';
+
+  @override
+  String get textStudio_proactivePaused => '일시정지';
+
+  @override
+  String get textStudio_proactivePauseTip => '타이머 일시정지';
+
+  @override
+  String get textStudio_proactiveResumeTip => '타이머 재개';
+
+  @override
+  String get textStudio_proactiveCancelTip => '이벤트 취소';
+
+  @override
+  String get textStudio_rollActionRoll => '굴리기';
+
+  @override
+  String get textStudio_rollActionFate => '운명 굴리기';
+
+  @override
+  String get textStudio_rollActionTear => '뜯어 판정';
+
+  @override
+  String get textStudio_rollActionLot => '점괘 뽑기';
+
+  @override
+  String get textStudio_rollActionSpin => '돌리기';
+
+  @override
+  String get textStudio_rollActionRolling => '굴리는 중…';
+
+  @override
+  String get textStudio_rollSkipTip => '판정 건너뛰기';
+
+  @override
+  String textStudio_rollWinRate(String percent) {
+    return '승률 $percent';
+  }
+
+  @override
+  String get textStudio_rollVerdictCritSuccess => '대성공';
+
+  @override
+  String get textStudio_rollVerdictExtremeSuccess => '극단적 성공';
+
+  @override
+  String get textStudio_rollVerdictHardSuccess => '어려운 성공';
+
+  @override
+  String get textStudio_rollVerdictSuccess => '성공';
+
+  @override
+  String get textStudio_rollVerdictPartialSuccess => '대가 있는 성공';
+
+  @override
+  String get textStudio_rollVerdictFailure => '실패';
+
+  @override
+  String get textStudio_rollVerdictCritFailure => '대실패';
+
+  @override
+  String get textStudio_rollVerdictRaw => '결과';
+
+  @override
+  String textStudio_rollRawFaces(String faces) {
+    return '주사위 [$faces]';
+  }
+
+  @override
+  String get textStudio_rollNoModifiers => '보정 없음';
+
+  @override
+  String textStudio_deckOverloaded(int excess) {
+    return '$excess 초과';
+  }
+
+  @override
+  String textStudio_deckOverloadHint(int excess) {
+    return '용량 $excess칸 초과 · 여분 항목을 버려 정리하세요';
+  }
+
+  @override
+  String get textStudio_deckFooterHint => '클릭해 이번 턴에 삽입 · 입력 없이 바로 전송 가능';
+
+  @override
+  String textStudio_deckPendingDiscardHint(int count) {
+    return '$count개 버림 대기 (전송 전 ↺로 복구)';
+  }
+
+  @override
+  String textStudio_deckStagedCount(int count, int max) {
+    return '삽입 $count / $max';
+  }
+
+  @override
+  String get textStudio_deckConfirmDiscard => '버리기 확인';
+
+  @override
+  String get textStudio_deckDiscardTip => '버리기';
+
+  @override
+  String get textStudio_deckDiscardTag => '버림';
+
+  @override
+  String get textStudio_deckUndoDiscardTip => '버리기 취소';
+
+  @override
+  String get textStudio_deckTabEmpty => '항목이 비어 있습니다';
+
+  @override
+  String textStudio_deckTabsCount(int count) {
+    return '$count개 탭';
+  }
+
+  @override
+  String get textStudio_revealSpeed => '출력 속도';
+
+  @override
+  String get textStudio_speedSlow => '느림';
+
+  @override
+  String get textStudio_speedNormal => '보통';
+
+  @override
+  String get textStudio_speedFast => '빠름';
+
+  @override
+  String get textStudio_speedInstant => '즉시';
+
+  @override
+  String get textStudio_enableStageFx => '무대 연출 효과';
 }

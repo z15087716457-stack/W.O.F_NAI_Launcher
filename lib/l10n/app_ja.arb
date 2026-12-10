@@ -11792,17 +11792,12 @@
   "textStudio_readingPrefsTitle": "表示と組版",
   "textStudio_fontSans": "ゴシック",
   "textStudio_fontSerif": "明朝",
-  "textStudio_showProvenance": "由来カラー",
   "textStudio_showIllustrations": "挿絵を表示",
   "textStudio_showSuggestions": "行動候補を表示",
   "textStudio_scenariosTitle": "スターターシナリオ",
   "textStudio_startFromScenario": "このシナリオで開始",
   "textStudio_missingTokenError": "NovelAI にログインするか、外部プロバイダーを選択してください。",
   "textStudio_missingExternalKeyError": "選択した外部プロバイダーの API キーが未設定です。",
-  "textStudio_provenancePrompt": "冒頭",
-  "textStudio_provenanceUser": "自分",
-  "textStudio_provenanceAi": "AI生成",
-  "textStudio_provenanceEdited": "編集済",
   "textStudio_quickSuggestions": "行動",
   "textStudio_zenMode": "集中モード",
   "textStudio_saveEdit": "保存",
@@ -11816,11 +11811,6 @@
   "textStudio_endpointWindow": "エンドポイントと枠",
   "textStudio_endpointQuota": "Opus 最大",
   "textStudio_endpointSummary": "基本 28,672 + ローリング 8,192 tok · text.novelai.net/oa/v1",
-  "textStudio_loreKeywordLegend": "ロアブック語句",
-  "textStudio_adventureActionLegend": "> 行動",
-  "textStudio_adventureSayLegend": "「」 セリフ",
-  "textStudio_adventureAiLegend": "AI 応答",
-  "textStudio_turnsCount": "第 {count} ターン",
   "textStudio_turnsShort": "{count} ターン",
   "textStudio_blocksChars": "{blocks} 段落 · {chars} 文字",
   "textStudio_fontLabel": "本文フォント",
@@ -11843,13 +11833,6 @@
         "type": "int"
       },
       "tokens": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_turnsCount": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }
@@ -11982,7 +11965,6 @@
   "set_agTextStoryEnginePrompt": "物語エンジン内蔵プロンプト（Pi GM）",
   "textStudio_sceneForgeModelLabel": "ウィジェット保守モデル",
   "textStudio_sceneForgeBtn": "部品保守",
-  "textStudio_sceneForgeTooltip": "右側のウィジェット保守サイドバーでこのコンポーネントを個別調整",
   "textStudio_sceneRollbackTooltip": "直前のシーンバージョンに戻す",
   "textStudio_scenePopout": "独立ウィンドウで開く",
   "textStudio_sceneDockBack": "パネルへ戻す",
@@ -12027,6 +12009,8 @@
   "textStudio_scenarioFilterAll": "すべて",
   "textStudio_scenarioSearchHint": "シナリオ名やジャンルで検索…",
   "textStudio_scenarioNoMatches": "一致するシナリオがありません",
+  "textStudio_scenariosEmpty": "シナリオがまだありません",
+  "textStudio_restoreDefaultScenarios": "サンプルを復元",
   "textStudio_scenarioLaunchPi": "Pi で開始",
   "textStudio_scenarioLaunchNai": "NAI で開始",
   "textStudio_scenarioPreviewTooltip": "冒頭をプレビュー",
@@ -12059,5 +12043,109 @@
       }
     }
   },
-  "textStudio_presetPiCompactOff": "自動圧縮 OFF"
+  "textStudio_presetPiCompactOff": "自動圧縮 OFF",
+  "textStudio_proactiveTitle": "プロアクティブ世界",
+  "textStudio_proactiveShort": "能動",
+  "textStudio_proactiveOffShort": "能動OFF",
+  "textStudio_proactiveForegroundScope": "表示中の物語のみ",
+  "textStudio_proactiveGmToggle": "GMイベント予約",
+  "textStudio_proactiveGmHint": "展開に応じて突発イベント・遅延返信・時間制限を予約",
+  "textStudio_proactiveIdleToggle": "待機時の環境進行",
+  "textStudio_proactiveIdleHint": "無入力が続いた際に環境側から一度だけ展開を促す",
+  "textStudio_proactiveIdleWait": "待機時間",
+  "textStudio_proactiveBurstCap": "連続能動上限",
+  "textStudio_proactiveTagEvent": "突発イベント",
+  "textStudio_proactiveTagDeadline": "タイムアウト",
+  "textStudio_proactiveTagIdle": "環境進行",
+  "textStudio_proactivePaused": "一時停止",
+  "textStudio_proactivePauseTip": "カウントダウンを一時停止",
+  "textStudio_proactiveResumeTip": "カウントダウンを再開",
+  "textStudio_proactiveCancelTip": "イベントをキャンセル",
+  "textStudio_rollActionRoll": "ダイス",
+  "textStudio_rollActionFate": "運命を振る",
+  "textStudio_rollActionTear": "ちぎって判定",
+  "textStudio_rollActionLot": "おみくじ",
+  "textStudio_rollActionSpin": "回す",
+  "textStudio_rollActionRolling": "判定中…",
+  "textStudio_rollSkipTip": "判定をスキップ",
+  "textStudio_rollWinRate": "勝率 {percent}",
+  "@textStudio_rollWinRate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollVerdictCritSuccess": "クリティカル",
+  "textStudio_rollVerdictExtremeSuccess": "イクストリーム",
+  "textStudio_rollVerdictHardSuccess": "ハード成功",
+  "textStudio_rollVerdictSuccess": "成功",
+  "textStudio_rollVerdictPartialSuccess": "代償付き成功",
+  "textStudio_rollVerdictFailure": "失敗",
+  "textStudio_rollVerdictCritFailure": "ファンブル",
+  "textStudio_rollVerdictRaw": "出目",
+  "textStudio_rollRawFaces": "出目 [{faces}]",
+  "@textStudio_rollRawFaces": {
+    "placeholders": {
+      "faces": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollNoModifiers": "補正なし",
+  "textStudio_deckOverloaded": "{excess} 超過",
+  "@textStudio_deckOverloaded": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckOverloadHint": "容量を {excess} 超過中 · 整理のため破棄してください",
+  "@textStudio_deckOverloadHint": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckFooterHint": "クリックして本ターンに挿入 · そのまま送信可",
+  "textStudio_deckPendingDiscardHint": "{count} 件破棄予定（送信前に ↺ で戻せます）",
+  "@textStudio_deckPendingDiscardHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckStagedCount": "挿入 {count} / {max}",
+  "@textStudio_deckStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckConfirmDiscard": "破棄を確定",
+  "textStudio_deckDiscardTip": "破棄",
+  "textStudio_deckDiscardTag": "破棄",
+  "textStudio_deckUndoDiscardTip": "破棄を取り消して戻す",
+  "textStudio_deckTabEmpty": "この項目は空です",
+  "textStudio_deckTabsCount": "{count} タブ",
+  "@textStudio_deckTabsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_revealSpeed": "表示速度",
+  "textStudio_speedSlow": "遅い",
+  "textStudio_speedNormal": "標準",
+  "textStudio_speedFast": "速い",
+  "textStudio_speedInstant": "即時",
+  "textStudio_enableStageFx": "演出エフェクト"
 }

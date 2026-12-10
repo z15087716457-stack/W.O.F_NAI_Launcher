@@ -423,32 +423,57 @@ void main() {
       final importedLoreCount = controller.importLorebookJson(exportedLore);
       expect(importedLoreCount, greaterThan(0));
 
-      // 7. Custom sampling presets & custom scenarios CRUD + persistence
+      // 7. Custom sampling presets & scenarios CRUD + starter seeding/deletion persistence
       final preset = controller.saveCustomPreset(
         name: '冷峻悬疑',
         description: '低温度强连贯',
         params: TextGenerationParams.balanced.copyWith(temperature: 0.72),
       );
       expect(controller.state.customPresets.length, 1);
+      // Fresh storage seeds the 3 editable/deletable starter scenarios once.
+      expect(
+        controller.state.customScenarios.length,
+        TextStudioStorageService.builtInScenarios.length,
+      );
       final scenario = controller.saveCustomScenario(
         mode: TextStoryMode.adventure,
         title: '深海潜艇 · 失联信号',
         description: '密闭空间科幻探索',
         opening: '声呐屏幕突然跳出一个不该存在的轮廓。',
       );
-      expect(controller.state.customScenarios.length, 1);
+      expect(
+        controller.state.customScenarios.length,
+        TextStudioStorageService.builtInScenarios.length + 1,
+      );
 
       await storage.flush();
       final reloaded = await storage.loadAll();
       expect(reloaded.customPresets.single.id, preset.id);
       expect(reloaded.customPresets.single.params.temperature, 0.72);
-      expect(reloaded.customScenarios.single.id, scenario.id);
-      expect(reloaded.customScenarios.single.isCustom, isTrue);
+      expect(
+        reloaded.customScenarios.any((s) => s.id == scenario.id && s.isCustom),
+        isTrue,
+      );
 
       controller.deleteCustomPreset(preset.id);
-      controller.deleteCustomScenario(scenario.id);
+      // Delete every scenario including the 3 seeded starter scenarios.
+      for (final s in List.of(controller.state.customScenarios)) {
+        controller.deleteCustomScenario(s.id);
+      }
       expect(controller.state.customPresets, isEmpty);
       expect(controller.state.customScenarios, isEmpty);
+
+      // Reloading after deleting all scenarios must stay empty (never resurrect).
+      await storage.flush();
+      final reloadedEmpty = await storage.loadAll();
+      expect(reloadedEmpty.customScenarios, isEmpty);
+
+      // Restoring starter scenarios brings back the 3 defaults cleanly.
+      controller.restoreDefaultScenarios();
+      expect(
+        controller.state.customScenarios.map((s) => s.id),
+        TextStudioStorageService.builtInScenarios.map((s) => s.id),
+      );
 
       controller.dispose();
     });

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,11 +25,17 @@ class _FakeBoardPiClient implements PiHostClient {
     this._state, {
     this.onNavigate,
     this.onPrompt,
+    this.onPromptWithImages,
   });
 
   final Map<String, dynamic> _state;
   final Future<Map<String, dynamic>> Function(String entryId)? onNavigate;
   final Future<Map<String, dynamic>> Function(String text, bool steer)? onPrompt;
+  final Future<Map<String, dynamic>> Function(
+    String text,
+    List<Map<String, dynamic>>? images,
+    bool steer,
+  )? onPromptWithImages;
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   var _closed = false;
 
@@ -57,6 +64,9 @@ class _FakeBoardPiClient implements PiHostClient {
     String? queueId,
     bool steer = false,
   }) async {
+    if (onPromptWithImages != null) {
+      return onPromptWithImages!(text, images, steer);
+    }
     if (onPrompt != null) return onPrompt!(text, steer);
     return Map.of(_state);
   }
@@ -86,6 +96,10 @@ class _SlowFakePiBridge implements TextStoryPiEngineBridge {
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
     List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
@@ -1126,6 +1140,154 @@ void main() {
       expect(resent, isTrue);
       expect(navigatedIds, ['u_entry_1', 'u_entry_2']);
       expect(promptedTexts.last, '改为暗金高对比度风格');
+    });
+
+    test('A1 #3 & A2 #1: TextSceneForgeSessionController attaches/sends multimodal images and board_set_card persists icon/tone/border/fill', () async {
+      final story = controller.state.activeStory!;
+      final fakeNode = File('${tmpDir.path}/fake_node_img.exe');
+      final fakeHost = File('${tmpDir.path}/fake_host_img.mjs');
+      await fakeNode.writeAsString('');
+      await fakeHost.writeAsString('');
+
+      // 1x1 transparent PNG
+      final pngBytes = Uint8List.fromList(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        ),
+      );
+
+      List<Map<String, dynamic>>? receivedImages;
+      String? receivedText;
+
+      final forgeSession = TextSceneForgeSessionController(
+        storage: storage,
+        textAgentStore: AgentWorkspaceStore(Directory('${tmpDir.path}/agent_img')),
+        runtimePaths: NaiAgentRuntimePaths(
+          node: fakeNode.path,
+          host: fakeHost.path,
+        ),
+        sessionStarter: ({
+          required providerId,
+          required modelId,
+          required workspaceId,
+          chatId,
+          required workspace,
+          required data,
+          required nodeExecutable,
+          required hostScript,
+          required systemPrompt,
+          sessionDirectory,
+          sessionFile,
+          sessionName,
+          maxRequestsPerRun,
+          reasoningEffort,
+          permissionMode,
+          cacheWarming,
+          nextSuggestion,
+          keepThinkingHistory,
+          autoCompactionEnabled,
+          compactionKeepRecentTokens,
+          extraBodyOverrides,
+          agentProfile = 'image',
+          executeDomainTool,
+          domainToolNames,
+          executeExtraTool,
+          extraToolNames,
+          extensionPaths,
+          mcp,
+          skills,
+          prompts,
+          packages,
+        }) async => _FakeBoardPiClient(
+          {
+            'model': {'vision': true},
+            'messages': const [],
+            'historyMessages': const [],
+          },
+          onPromptWithImages: (text, images, steer) async {
+            receivedText = text;
+            receivedImages = images;
+            return {
+              'model': {'vision': true},
+              'messages': const [],
+              'historyMessages': const [],
+            };
+          },
+        ),
+        readStory: (id) =>
+            controller.state.stories.where((s) => s.id == id).firstOrNull,
+        resolveForgeModel: (_) => millionModel,
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (sid, cid) =>
+            controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
+        setBoardAgentSessionFile: controller.setBoardAgentSessionFile,
+        readFallbackModel: () => ('prov_google', 'gemini-3-pro'),
+      );
+      addTearDown(forgeSession.dispose);
+
+      await forgeSession.openTarget(
+        TextSceneForgeTarget(storyId: story.id, storyTitle: story.title),
+      );
+      await forgeSession.attachImage('ref.png', pngBytes, 'image/png');
+      expect(forgeSession.runtime!.composer.attachments.length, 1);
+      final attId = forgeSession.runtime!.composer.attachments.first.id;
+      expect(forgeSession.attachmentPreview(attId), isNotNull);
+
+      forgeSession.updateComposerDraft('照着这张参考图配色');
+      final ok = await forgeSession.send();
+      expect(ok, isTrue);
+      expect(receivedText, contains('照着这张参考图配色'));
+      expect(receivedImages, isNotNull);
+      expect(receivedImages!.length, 1);
+      expect(receivedImages!.first['type'], 'image');
+      expect(forgeSession.runtime!.composer.attachments, isEmpty);
+
+      // A2 #1: board_set_card persists icon/tone/title_border/title_fill + JSON roundtrip
+      final res = TextSceneForgeService.executeBoardAgentTool(
+        toolName: 'board_set_card',
+        params: {
+          'id': 'styled_card',
+          'title': '案件档案',
+          'kind': 'kv',
+          'entries': [
+            {'key': '地点', 'value': '雾隐公寓'},
+          ],
+          'icon': 'scroll',
+          'tone': '#D4B475',
+          'title_border': true,
+          'title_fill': true,
+        },
+        storyId: story.id,
+        readStory: (id) =>
+            controller.state.stories.where((s) => s.id == id).firstOrNull,
+        upsertBoardCard: (sid, card, {position, afterId}) =>
+            controller.upsertBoardCard(
+              card,
+              storyId: sid,
+              position: position,
+              afterId: afterId,
+            ),
+        removeBoardCard: (sid, cid) =>
+            controller.removeBoardCard(cid, storyId: sid),
+        reorderBoardCards: (sid, ids) =>
+            controller.reorderBoardCards(ids, storyId: sid),
+      );
+      expect(res, isNotNull);
+      final saved = controller.state.activeStory!.boardCards
+          .firstWhere((c) => c.id == 'styled_card');
+      final roundtrip = TextStoryBoardCard.fromJson(saved.toJson());
+      expect(roundtrip.icon, 'scroll');
+      expect(roundtrip.tone, '#D4B475');
+      expect(roundtrip.titleBorder, isTrue);
+      expect(roundtrip.titleFill, isTrue);
     });
   });
 }

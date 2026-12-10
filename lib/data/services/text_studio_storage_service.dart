@@ -225,7 +225,8 @@ class TextStudioStorageService {
     }
 
     List<TextScenarioTemplate> customScenarios = [];
-    if (await scenariosFile.exists()) {
+    final scenariosExist = await scenariosFile.exists();
+    if (scenariosExist) {
       try {
         final raw = jsonDecode(await scenariosFile.readAsString());
         if (raw is List) {
@@ -238,6 +239,10 @@ class TextStudioStorageService {
       } catch (e, s) {
         AppLogger.e('Failed to parse text_studio/scenarios.json', e, s);
       }
+    } else {
+      // 首次初始化写入默认示例剧本，后续完全以 scenarios.json 为准（用户可自由编辑或全删，重启不再复活）
+      customScenarios = List<TextScenarioTemplate>.of(builtInScenarios);
+      await saveCustomScenarios(customScenarios);
     }
 
     List<TextPersona> personas = [];
@@ -612,7 +617,7 @@ class TextStudioStorageService {
     ),
   ];
 
-  /// 内置快速开局剧本模板（预设剧本页可直接一键开局）。
+  /// 默认示例开局剧本（仅在首次初始化 `scenarios.json` 或用户点击「恢复默认示例」时写入，均可自由编辑或删除）。
   static const List<TextScenarioTemplate> builtInScenarios = [
     TextScenarioTemplate(
       id: 'tpl_cyber_clinic',
@@ -650,6 +655,7 @@ class TextStudioStorageService {
           text: '右手按住腰间旧式左轮，放轻脚步绕过前台柜台，贴着墙沿查看通往里间手术室的门缝',
         ),
       ],
+      isCustom: true,
     ),
     TextScenarioTemplate(
       id: 'tpl_snow_fortress',
@@ -687,6 +693,7 @@ class TextStudioStorageService {
           text: '先退回壁炉火光旁摊开残缺羊皮地图，对照石堡地窖的通道标记，确认下方结构与紧急退路',
         ),
       ],
+      isCustom: true,
     ),
     TextScenarioTemplate(
       id: 'tpl_blank_story',
@@ -699,6 +706,7 @@ class TextStudioStorageService {
       memory: '',
       authorsNote: '',
       opening: '',
+      isCustom: true,
     ),
   ];
 }

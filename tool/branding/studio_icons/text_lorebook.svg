@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path id="cover" d="M4.5 18.5V5.2Q4.5 3.2 6.5 3.2H18.2Q19.6 3.2 19.6 4.6V16.8H6.8Q4.5 16.8 4.5 18.8Q4.5 20.8 6.8 20.8H19.2"/>
+  <path id="spine" stroke-width="1.35" d="M7.8 3.5V16.5"/>
+  <path id="star" stroke="none" fill="currentColor" d="M13.7 6.7L14.6 9.1L17 10L14.6 10.9L13.7 13.3L12.8 10.9L10.4 10L12.8 9.1Z"/>
+</svg>

@@ -10,6 +10,7 @@ import '../kit/ui_text.dart';
 import 'nav_contract.dart';
 import 'nav_labels.dart';
 import 'nav_rail.dart';
+import 'nav_text_icons.dart';
 import 'nav_update.dart';
 import 'nav_workspace_switch.dart';
 
@@ -178,25 +179,34 @@ class NavPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final tp in NavTextPage.values)
+                    for (final (idx, tp) in NavTextPage.values.indexed) ...[
+                      if (idx == 1)
+                        Container(
+                          key: const Key('main-nav-panel-text-line'),
+                          height: 1,
+                          margin: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                          color: c.line,
+                        ),
                       _PanelRow(
                         rowKey: Key('main-nav-panel-text-${tp.name}'),
                         inList: true,
                         selected:
                             data.current != NavPage.settings &&
                             ws.textPage == tp,
-                        leading: Icon(
-                          tp.icon,
-                          size: 18,
+                        leading: TextNavAnimatedIcon(
+                          page: tp,
+                          size: 19,
                           color:
                               data.current != NavPage.settings &&
                                   ws.textPage == tp
                               ? c.accent
                               : c.ink.withValues(alpha: .7),
+                          reducedMotion: data.reducedMotion,
                         ),
                         label: tp.label(context),
                         onTap: () => onOpenTextPage?.call(tp),
                       ),
+                    ],
                   ] else ...[
                     for (final g in data.visibleGroups) ...[
                       Padding(

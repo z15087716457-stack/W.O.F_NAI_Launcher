@@ -11792,17 +11792,12 @@
   "textStudio_readingPrefsTitle": "閱讀與顯示",
   "textStudio_fontSans": "無襯線",
   "textStudio_fontSerif": "襯線",
-  "textStudio_showProvenance": "來源著色",
   "textStudio_showIllustrations": "顯示場景插圖",
   "textStudio_showSuggestions": "冒險行動建議",
   "textStudio_scenariosTitle": "快速開局劇本",
   "textStudio_startFromScenario": "以此劇本開局",
   "textStudio_missingTokenError": "請先登入 NovelAI 帳號，或切換為已配置的外部模型服務商。",
   "textStudio_missingExternalKeyError": "所選外部服務商尚未配置 API Key。",
-  "textStudio_provenancePrompt": "開篇",
-  "textStudio_provenanceUser": "你寫的",
-  "textStudio_provenanceAi": "AI 續寫",
-  "textStudio_provenanceEdited": "已修訂",
   "textStudio_quickSuggestions": "行動",
   "textStudio_zenMode": "專注模式",
   "textStudio_saveEdit": "儲存修訂",
@@ -11816,11 +11811,6 @@
   "textStudio_endpointWindow": "介面與視窗",
   "textStudio_endpointQuota": "Opus 全額",
   "textStudio_endpointSummary": "基礎 28,672 + 滾動 8,192 tok · text.novelai.net/oa/v1",
-  "textStudio_loreKeywordLegend": "世界書關鍵詞",
-  "textStudio_adventureActionLegend": "> 行動",
-  "textStudio_adventureSayLegend": "“” 對話",
-  "textStudio_adventureAiLegend": "AI 推演",
-  "textStudio_turnsCount": "第 {count} 回合",
   "textStudio_turnsShort": "{count} 回合",
   "textStudio_blocksChars": "{blocks} 段 · {chars} 字",
   "textStudio_fontLabel": "正文字型",
@@ -11843,13 +11833,6 @@
         "type": "int"
       },
       "tokens": {
-        "type": "int"
-      }
-    }
-  },
-  "@textStudio_turnsCount": {
-    "placeholders": {
-      "count": {
         "type": "int"
       }
     }
@@ -11982,7 +11965,6 @@
   "set_agTextStoryEnginePrompt": "故事主引擎內建提示詞（Pi GM）",
   "textStudio_sceneForgeModelLabel": "元件維護模型",
   "textStudio_sceneForgeBtn": "元件維護",
-  "textStudio_sceneForgeTooltip": "開啟右側元件維護側欄一對一調整此元件",
   "textStudio_sceneRollbackTooltip": "回退到上一版元件原始碼",
   "textStudio_scenePopout": "彈出獨立大窗",
   "textStudio_sceneDockBack": "收回面板",
@@ -12027,6 +12009,8 @@
   "textStudio_scenarioFilterAll": "全部",
   "textStudio_scenarioSearchHint": "搜尋劇本標題或題材…",
   "textStudio_scenarioNoMatches": "沒有匹配的開局劇本",
+  "textStudio_scenariosEmpty": "暫無開局劇本",
+  "textStudio_restoreDefaultScenarios": "恢復預設示例",
   "textStudio_scenarioLaunchPi": "以 Pi 開局",
   "textStudio_scenarioLaunchNai": "以 NAI 開局",
   "textStudio_scenarioPreviewTooltip": "預覽開局內容",
@@ -12059,5 +12043,109 @@
       }
     }
   },
-  "textStudio_presetPiCompactOff": "自動壓縮 關"
+  "textStudio_presetPiCompactOff": "自動壓縮 關",
+  "textStudio_proactiveTitle": "主動世界",
+  "textStudio_proactiveShort": "主動",
+  "textStudio_proactiveOffShort": "主動關",
+  "textStudio_proactiveForegroundScope": "僅當前前臺故事",
+  "textStudio_proactiveGmToggle": "GM 主動預約事件",
+  "textStudio_proactiveGmHint": "按劇情預約突發事件、延遲迴信與限時抉擇",
+  "textStudio_proactiveIdleToggle": "空閒冷場兜底",
+  "textStudio_proactiveIdleHint": "長時間無輸入時由環境輕推一次劇情",
+  "textStudio_proactiveIdleWait": "靜默等待時長",
+  "textStudio_proactiveBurstCap": "無回應連續上限",
+  "textStudio_proactiveTagEvent": "突發事件",
+  "textStudio_proactiveTagDeadline": "逾時結算",
+  "textStudio_proactiveTagIdle": "環境推進",
+  "textStudio_proactivePaused": "已暫停",
+  "textStudio_proactivePauseTip": "暫停倒計時",
+  "textStudio_proactiveResumeTip": "繼續倒計時",
+  "textStudio_proactiveCancelTip": "取消事件",
+  "textStudio_rollActionRoll": "擲骰",
+  "textStudio_rollActionFate": "擲出命運",
+  "textStudio_rollActionTear": "撕開擲骰",
+  "textStudio_rollActionLot": "搖籤",
+  "textStudio_rollActionSpin": "撥動",
+  "textStudio_rollActionRolling": "擲骰中…",
+  "textStudio_rollSkipTip": "跳過檢定",
+  "textStudio_rollWinRate": "勝率 {percent}",
+  "@textStudio_rollWinRate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollVerdictCritSuccess": "大成功",
+  "textStudio_rollVerdictExtremeSuccess": "極難成功",
+  "textStudio_rollVerdictHardSuccess": "困難成功",
+  "textStudio_rollVerdictSuccess": "成功",
+  "textStudio_rollVerdictPartialSuccess": "代價成功",
+  "textStudio_rollVerdictFailure": "失敗",
+  "textStudio_rollVerdictCritFailure": "大失敗",
+  "textStudio_rollVerdictRaw": "結果",
+  "textStudio_rollRawFaces": "原始骰面 [{faces}]",
+  "@textStudio_rollRawFaces": {
+    "placeholders": {
+      "faces": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollNoModifiers": "無額外修正",
+  "textStudio_deckOverloaded": "超出 {excess}",
+  "@textStudio_deckOverloaded": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckOverloadHint": "超出容量 {excess} 格 · 請丟棄多餘物品",
+  "@textStudio_deckOverloadHint": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckFooterHint": "點選插入本輪行動 · 可不打字直髮",
+  "textStudio_deckPendingDiscardHint": "已丟棄 {count} 件（傳送前點輸入欄 ↺ 可復原）",
+  "@textStudio_deckPendingDiscardHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckStagedCount": "已插 {count} / {max}",
+  "@textStudio_deckStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckConfirmDiscard": "確認丟棄",
+  "textStudio_deckDiscardTip": "丟棄",
+  "textStudio_deckDiscardTag": "丟棄",
+  "textStudio_deckUndoDiscardTip": "復原丟棄，放回原處",
+  "textStudio_deckTabEmpty": "當前欄目為空",
+  "textStudio_deckTabsCount": "{count} 個欄目",
+  "@textStudio_deckTabsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_revealSpeed": "吐字速度",
+  "textStudio_speedSlow": "慢",
+  "textStudio_speedNormal": "中",
+  "textStudio_speedFast": "快",
+  "textStudio_speedInstant": "直出",
+  "textStudio_enableStageFx": "劇場演出特效"
 }

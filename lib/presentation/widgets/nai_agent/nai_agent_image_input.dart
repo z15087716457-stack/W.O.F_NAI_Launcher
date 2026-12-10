@@ -98,6 +98,108 @@ Future<void> attachAgentImage(
   await controller.attach(data.fileName, data.bytes, mime, target: target);
 }
 
+Future<AgentImageImportReport> importAgentImageSourcesWith({
+  required Future<AgentImageImportReport> Function(
+    Future<AgentImageImportReport> Function() action, {
+    required int imageCount,
+  })
+  runImport,
+  required VoidCallback checkTarget,
+  required Future<void> Function(DroppedFileData data, String mime) attach,
+  required List<Future<DroppedFileData?> Function()> sources,
+}) => runImport(() async {
+  final result = AgentImageImportReport();
+  for (final source in sources) {
+    try {
+      checkTarget();
+      final data = await source();
+      checkTarget();
+      if (data == null) {
+        result.skipped++;
+        continue;
+      }
+      final mime = agentAttachmentMime(data.bytes);
+      if (mime == null) throw const FormatException('Unsupported image');
+      await attach(data, mime);
+      result.added++;
+    } catch (error) {
+      if (error is AgentImageInputException && error.code == 'closed') rethrow;
+      result.failures.add(
+        error is AgentImageInputException ? error.code : 'unreadable',
+      );
+    }
+  }
+  return result;
+}, imageCount: sources.length);
+
+/// 通用图片拖拽落点（适用于常规文本 Agent 以外的独立会话，如组件维护 `board_agent`）。
+class NaiAgentGenericDropTarget extends ConsumerStatefulWidget {
+  const NaiAgentGenericDropTarget({
+    super.key,
+    required this.child,
+    required this.onImportSources,
+    this.isStillActive,
+    this.onHighlight,
+  });
+
+  final Widget child;
+  final Future<AgentImageImportReport> Function(
+    List<Future<DroppedFileData?> Function()> sources,
+  )
+  onImportSources;
+  final bool Function()? isStillActive;
+  final ValueChanged<bool>? onHighlight;
+
+  @override
+  ConsumerState<NaiAgentGenericDropTarget> createState() =>
+      _GenericDropTargetState();
+}
+
+class _GenericDropTargetState extends ConsumerState<NaiAgentGenericDropTarget> {
+  Future<void> _drop(PerformDropEvent event) async {
+    widget.onHighlight?.call(false);
+    try {
+      final sources = <Future<DroppedFileData?> Function()>[];
+      for (final item in event.session.items) {
+        final reader = item.dataReader;
+        if (reader == null) continue;
+        final pending = readAgentImage(reader, dropping: true);
+        pending.ignore();
+        sources.add(() => pending);
+      }
+      final report = await widget.onImportSources(sources);
+      if (mounted && (widget.isStillActive?.call() ?? true)) {
+        presentAgentImageImport(context, report, dropping: true);
+      }
+    } catch (error) {
+      if (mounted && error is! AgentImageInputException) {
+        AppToast.error(context, context.l10n.naiAgent_invalidImage);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ref.watch(naiAgentNativeDragEnabledProvider)) return widget.child;
+    return DropRegion(
+      formats: Formats.standardFormats,
+      onDropOver: (event) {
+        if (!event.session.allowedOperations.contains(DropOperation.copy)) {
+          return DropOperation.none;
+        }
+        widget.onHighlight?.call(true);
+        return DropOperation.copy;
+      },
+      onDropLeave: (_) => widget.onHighlight?.call(false),
+      onDropEnded: (_) => widget.onHighlight?.call(false),
+      onPerformDrop: (event) async {
+        unawaited(_drop(event));
+      },
+      child: widget.child,
+    );
+  }
+}
+
 /// Native attachment drop target supplied to the composer.
 class NaiAgentDropTarget extends ConsumerStatefulWidget {
   const NaiAgentDropTarget({

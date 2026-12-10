@@ -11796,17 +11796,12 @@
   "textStudio_readingPrefsTitle": "Reading & Display",
   "textStudio_fontSans": "Sans",
   "textStudio_fontSerif": "Serif",
-  "textStudio_showProvenance": "Source colors",
   "textStudio_showIllustrations": "Scene images",
   "textStudio_showSuggestions": "Action suggestions",
   "textStudio_scenariosTitle": "Starter Scenarios",
   "textStudio_startFromScenario": "Start this scenario",
   "textStudio_missingTokenError": "Please sign in with a NovelAI account or select a configured external provider.",
   "textStudio_missingExternalKeyError": "Selected external provider has no API key configured.",
-  "textStudio_provenancePrompt": "Opening",
-  "textStudio_provenanceUser": "You",
-  "textStudio_provenanceAi": "AI",
-  "textStudio_provenanceEdited": "Edited",
   "textStudio_quickSuggestions": "Actions",
   "textStudio_zenMode": "Focus mode",
   "textStudio_saveEdit": "Save",
@@ -11833,18 +11828,6 @@
   "textStudio_endpointWindow": "Endpoint & Window",
   "textStudio_endpointQuota": "Opus Full",
   "textStudio_endpointSummary": "Base 28,672 + Rolling 8,192 tok · text.novelai.net/oa/v1",
-  "textStudio_loreKeywordLegend": "Lorebook Key",
-  "textStudio_adventureActionLegend": "> Do",
-  "textStudio_adventureSayLegend": "\"\" Say",
-  "textStudio_adventureAiLegend": "AI Turn",
-  "textStudio_turnsCount": "Turn {count}",
-  "@textStudio_turnsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "textStudio_turnsShort": "{count} turns",
   "@textStudio_turnsShort": {
     "placeholders": {
@@ -11986,7 +11969,6 @@
   "set_agTextStoryEnginePrompt": "Story Engine Built-in Prompt (Pi GM)",
   "textStudio_sceneForgeModelLabel": "Widget Maintenance Model",
   "textStudio_sceneForgeBtn": "Maintain",
-  "textStudio_sceneForgeTooltip": "Open the Widget Maintenance sidebar to fine-tune this widget 1-on-1",
   "textStudio_sceneRollbackTooltip": "Roll back to previous scene snapshot",
   "textStudio_scenePopout": "Pop out floating window",
   "textStudio_sceneDockBack": "Dock back",
@@ -12031,6 +12013,8 @@
   "textStudio_scenarioFilterAll": "All",
   "textStudio_scenarioSearchHint": "Search scenarios or genre…",
   "textStudio_scenarioNoMatches": "No matching scenarios",
+  "textStudio_scenariosEmpty": "No scenarios yet",
+  "textStudio_restoreDefaultScenarios": "Restore starter scenarios",
   "textStudio_scenarioLaunchPi": "Start with Pi",
   "textStudio_scenarioLaunchNai": "Start with NAI",
   "textStudio_scenarioPreviewTooltip": "Preview scenario",
@@ -12063,5 +12047,109 @@
       }
     }
   },
-  "textStudio_presetPiCompactOff": "Auto-compact Off"
+  "textStudio_presetPiCompactOff": "Auto-compact Off",
+  "textStudio_proactiveTitle": "Proactive World",
+  "textStudio_proactiveShort": "Live",
+  "textStudio_proactiveOffShort": "Live Off",
+  "textStudio_proactiveForegroundScope": "Active story only",
+  "textStudio_proactiveGmToggle": "GM Scheduled Events",
+  "textStudio_proactiveGmHint": "Let the GM schedule sudden events, delayed replies, and timed choices",
+  "textStudio_proactiveIdleToggle": "Idle World Nudge",
+  "textStudio_proactiveIdleHint": "Gently nudge the scene once after extended silence",
+  "textStudio_proactiveIdleWait": "Idle wait",
+  "textStudio_proactiveBurstCap": "Unanswered streak",
+  "textStudio_proactiveTagEvent": "Sudden Event",
+  "textStudio_proactiveTagDeadline": "Timed Out",
+  "textStudio_proactiveTagIdle": "World Shift",
+  "textStudio_proactivePaused": "Paused",
+  "textStudio_proactivePauseTip": "Pause timer",
+  "textStudio_proactiveResumeTip": "Resume timer",
+  "textStudio_proactiveCancelTip": "Dismiss event",
+  "textStudio_rollActionRoll": "Roll",
+  "textStudio_rollActionFate": "Roll Fate",
+  "textStudio_rollActionTear": "Tear & Roll",
+  "textStudio_rollActionLot": "Draw Lot",
+  "textStudio_rollActionSpin": "Spin",
+  "textStudio_rollActionRolling": "Rolling…",
+  "textStudio_rollSkipTip": "Skip check",
+  "textStudio_rollWinRate": "Odds {percent}",
+  "@textStudio_rollWinRate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollVerdictCritSuccess": "Critical Success",
+  "textStudio_rollVerdictExtremeSuccess": "Extreme Success",
+  "textStudio_rollVerdictHardSuccess": "Hard Success",
+  "textStudio_rollVerdictSuccess": "Success",
+  "textStudio_rollVerdictPartialSuccess": "Success at Cost",
+  "textStudio_rollVerdictFailure": "Failure",
+  "textStudio_rollVerdictCritFailure": "Critical Failure",
+  "textStudio_rollVerdictRaw": "Result",
+  "textStudio_rollRawFaces": "Faces [{faces}]",
+  "@textStudio_rollRawFaces": {
+    "placeholders": {
+      "faces": {
+        "type": "String"
+      }
+    }
+  },
+  "textStudio_rollNoModifiers": "No modifiers",
+  "textStudio_deckOverloaded": "Over by {excess}",
+  "@textStudio_deckOverloaded": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckOverloadHint": "Over capacity by {excess} · discard items to restore",
+  "@textStudio_deckOverloadHint": {
+    "placeholders": {
+      "excess": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckFooterHint": "Click to stage for this turn · send directly",
+  "textStudio_deckPendingDiscardHint": "{count} discarded (click ↺ above composer to undo)",
+  "@textStudio_deckPendingDiscardHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckStagedCount": "Staged {count} / {max}",
+  "@textStudio_deckStagedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_deckConfirmDiscard": "Confirm discard",
+  "textStudio_deckDiscardTip": "Discard item",
+  "textStudio_deckDiscardTag": "Discard",
+  "textStudio_deckUndoDiscardTip": "Restore discarded item",
+  "textStudio_deckTabEmpty": "Nothing in this tab yet",
+  "textStudio_deckTabsCount": "{count} tabs",
+  "@textStudio_deckTabsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_revealSpeed": "Reveal speed",
+  "textStudio_speedSlow": "Slow",
+  "textStudio_speedNormal": "Normal",
+  "textStudio_speedFast": "Fast",
+  "textStudio_speedInstant": "Instant",
+  "textStudio_enableStageFx": "Stage & canvas FX"
 }

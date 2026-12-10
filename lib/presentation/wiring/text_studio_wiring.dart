@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/utils/localization_extension.dart';
+import '../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
-import '../../data/services/text_studio_storage_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/generation/generation_params_notifier.dart';
 import '../providers/nai_agent/nai_agent_questions.dart';
@@ -17,6 +18,7 @@ import '../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../providers/text_studio/text_story_pi_bridge.dart';
 import '../providers/text_studio/text_studio_provider.dart';
 import '../ui/agent/agent_mark.dart';
+import '../ui/kit/app_visibility_scope.dart';
 import '../ui/nav/nav_contract.dart';
 import '../ui/text_studio/text_studio_contract.dart';
 import '../ui/text_studio/text_studio_view.dart';
@@ -37,16 +39,71 @@ class TextStudioWiring extends ConsumerStatefulWidget {
   ConsumerState<TextStudioWiring> createState() => _TextStudioWiringState();
 }
 
-class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
+class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
+    with WidgetsBindingObserver {
   final Set<String> _shownApprovalIds = {};
+  ValueListenable<bool>? _visibility;
+  TextStudioController? _proactiveController;
+  bool _appResumed = true;
+  bool _lastForegroundActive = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ref.read(textStudioControllerProvider.notifier).ensureLoaded());
+      final ctrl = ref.read(textStudioControllerProvider.notifier);
+      _proactiveController = ctrl;
+      unawaited(ctrl.ensureLoaded());
+      _syncProactiveForeground();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visibility = AppVisibilityScope.maybeOf(context);
+    if (_visibility != visibility) {
+      _visibility?.removeListener(_syncProactiveForeground);
+      _visibility = visibility;
+      visibility?.addListener(_syncProactiveForeground);
+    }
+    _syncProactiveForeground();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appResumed != resumed) {
+      _appResumed = resumed;
+      _syncProactiveForeground();
+    }
+  }
+
+  void _syncProactiveForeground() {
+    if (!mounted) return;
+    final workspace = ref.read(studioWorkspaceModeProvider);
+    final subPage = ref.read(textStudioSubPageProvider);
+    final active =
+        workspace == StudioWorkspaceMode.text &&
+        subPage == TextStudioSubPage.stories &&
+        _appResumed &&
+        (_visibility?.value ?? true);
+    if (active == _lastForegroundActive) return;
+    _lastForegroundActive = active;
+    final TextStudioController ctrl =
+        _proactiveController ?? ref.read(textStudioControllerProvider.notifier);
+    _proactiveController = ctrl;
+    ctrl.setProactiveForegroundActive(active);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _visibility?.removeListener(_syncProactiveForeground);
+    _proactiveController?.setProactiveForegroundActive(false);
+    super.dispose();
   }
 
   Future<void> _showApprovalDialog(
@@ -274,7 +331,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
     if (path == null) return;
     final story = ref.read(textStudioControllerProvider).activeStory;
     final blk = story?.blocks.where((b) => b.id == blockId).firstOrNull;
-    final snippet = (blk?.activeText ?? '').trim();
+    final snippet = TextNarrativeStageParser.stripNarrativeStageMarkup(
+      blk?.activeText ?? '',
+    ).trim();
     ref.read(textStudioControllerProvider.notifier).attachIllustration(
       blockId,
       TextSceneIllustration(
@@ -288,7 +347,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
   void _sendBlockToImageStudio(String blockId) {
     final story = ref.read(textStudioControllerProvider).activeStory;
     final blk = story?.blocks.where((b) => b.id == blockId).firstOrNull;
-    final text = blk?.activeText.trim() ?? '';
+    final text = TextNarrativeStageParser.stripNarrativeStageMarkup(
+      blk?.activeText ?? '',
+    ).trim();
     if (text.isEmpty) return;
     ref.read(generationParamsNotifierProvider.notifier).updatePrompt(text);
     _showSnack(context.l10n.textStudio_sentToImageDraft);
@@ -301,7 +362,20 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
   Widget build(BuildContext context) {
     final state = ref.watch(textStudioControllerProvider);
     final controller = ref.read(textStudioControllerProvider.notifier);
+    _proactiveController = controller;
+    final workspaceMode = ref.watch(studioWorkspaceModeProvider);
     final subPage = ref.watch(textStudioSubPageProvider);
+    final foregroundActive =
+        workspaceMode == StudioWorkspaceMode.text &&
+        subPage == TextStudioSubPage.stories &&
+        _appResumed &&
+        (_visibility?.value ?? true);
+    if (foregroundActive != _lastForegroundActive) {
+      _lastForegroundActive = foregroundActive;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) controller.setProactiveForegroundActive(foregroundActive);
+      });
+    }
     final models = ref.watch(textStudioAvailableModelsProvider);
     final auth = ref.watch(authNotifierProvider);
     final activeStory = state.activeStory;
@@ -393,10 +467,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           thirdPartyContextStats: thirdPartyContextStats,
           readingPrefs: state.readingPrefs,
           composerMode: state.composerMode,
-          scenarios: List.unmodifiable([
-            ...TextStudioStorageService.builtInScenarios,
-            ...state.customScenarios,
-          ]),
+          scenarios: state.customScenarios,
           customPresets: state.customPresets,
           loading: state.loading,
           generating: state.generating,
@@ -406,6 +477,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
           thinkingText: state.thinkingText,
           thinkingCompleted: state.thinkingCompleted,
           activeToolSteps: state.activeToolSteps,
+          stagedDeckActions: state.activeStagedDeckActions,
+          pendingDeckDiscards: state.activePendingDeckDiscards,
+          lastStagePulse: state.lastStagePulse,
           piContextTokens: state.piContextTokens,
           piContextWindow: state.piContextWindow,
           generationError: state.generationError,
@@ -447,6 +521,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         },
         onDeleteStory: controller.deleteStory,
         onRenameStory: controller.renameActiveStory,
+        onUpdateSubtitle: controller.updateActiveStorySubtitle,
         onToggleStoryMode: controller.toggleActiveStoryMode,
         onSelectModel: controller.selectModelForActiveStory,
         onUpdateMemory: controller.updateMemory,
@@ -596,6 +671,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
               boardBlueprint: boardBlueprint,
             ),
         onDeleteCustomScenario: controller.deleteCustomScenario,
+        onRestoreDefaultScenarios: controller.restoreDefaultScenarios,
         onUpsertBoardCard: (card) => controller.upsertBoardCard(card),
         onRemoveBoardCard: (id) => controller.removeBoardCard(id),
         onReorderBoardCards: (ids) => controller.reorderBoardCards(ids),
@@ -783,6 +859,22 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring> {
         onUpsertDirectorMacro: controller.upsertDirectorMacro,
         onDeleteDirectorMacro: controller.deleteDirectorMacro,
         onResetDirectorMacros: controller.resetDirectorMacrosToDefault,
+        onUpdateProactiveSettings: controller.updateProactiveSettings,
+        onToggleDeadlinePaused: controller.toggleDeadlinePaused,
+        onDismissDeadlineEvent: controller.dismissDeadlineEvent,
+        onReportComposerActivity: controller.reportComposerActivity,
+        onRollCheckResolved: (result) => unawaited(
+          controller.executePendingRollCheck(precomputedResult: result),
+        ),
+        onDismissRollCheck: controller.dismissPendingRollCheck,
+        onToggleStageDeckItem: (tabId, itemId) =>
+            controller.toggleStageDeckItem(tabId: tabId, itemId: itemId),
+        onUnstageDeckItem: (tabId, itemId) =>
+            controller.unstageDeckItem(tabId: tabId, itemId: itemId),
+        onDiscardDeckItem: (tabId, itemId) =>
+            controller.discardDeckItem(tabId: tabId, itemId: itemId),
+        onUndoDiscardDeckItem: (tabId, itemId) =>
+            controller.undoDiscardDeckItem(tabId: tabId, itemId: itemId),
       ),
       ),
     );

@@ -12,6 +12,7 @@ import '../kit/ui_text.dart';
 import '../kit/ui_tip.dart';
 import 'nav_contract.dart';
 import 'nav_labels.dart';
+import 'nav_text_icons.dart';
 import 'nav_tips.dart';
 import 'nav_update.dart';
 import 'nav_workspace_switch.dart';
@@ -136,24 +137,34 @@ class NavRail extends StatelessWidget {
                   children: [
                     if (data.workspace case final ws?
                         when ws.mode == NavWorkspaceMode.text) ...[
-                      for (final tp in NavTextPage.values)
+                      for (final (idx, tp) in NavTextPage.values.indexed) ...[
+                        // 第一个图标（故事工坊）下方加同款分隔线，暗示其为文本主工作区。
+                        if (idx == 1)
+                          const _GroupLine(key: Key('main-nav-text-line')),
                         NavRailButton(
                           key: Key('main-nav-text-${tp.name}'),
                           selected:
                               data.current != NavPage.settings &&
                               ws.textPage == tp,
                           reducedMotion: data.reducedMotion,
-                          icon: tp.icon,
-                          iconSize: 19,
                           semanticLabel: tp.label(context),
                           tipsEnabled: tipsEnabled,
                           tip: () => NavSimpleTip(label: tp.label(context)),
                           onTap: () => onOpenTextPage?.call(tp),
+                          animatedChild: (color, trigger) => TextNavAnimatedIcon(
+                            key: Key('main-nav-text-icon-${tp.name}'),
+                            page: tp,
+                            trigger: trigger,
+                            size: 20,
+                            color: color,
+                            reducedMotion: data.reducedMotion,
+                          ),
                           badges: [
                             if (tp == NavTextPage.stories && ws.generatingText)
                               _Dot(color: c.accent),
                           ],
                         ),
+                      ],
                     ] else ...[
                       for (final (i, g) in groups.indexed) ...[
                         if (i > 0) _GroupLine(key: Key('main-nav-line-$i')),
@@ -270,6 +281,7 @@ class NavRailButton extends StatefulWidget {
     this.iconSize = 20,
     this.plateSize = 36,
     this.child,
+    this.animatedChild,
     this.selected = false,
     this.muted = false,
     this.plain = false,
@@ -284,11 +296,12 @@ class NavRailButton extends StatefulWidget {
     this.tint,
   });
 
-  /// 页面图标（带点击动效）；和 [child] 二选一。
+  /// 页面图标（带点击动效）；和 [child] / [animatedChild] 互斥。
   final IconData? icon;
   final double iconSize;
   final double plateSize;
   final Widget Function(Color color)? child;
+  final Widget Function(Color color, int trigger)? animatedChild;
   final bool selected;
   final Color? tint;
 
@@ -380,7 +393,9 @@ class _NavRailButtonState extends State<NavRailButton> {
             : Colors.transparent);
     final reduce =
         widget.reducedMotion || MediaQuery.disableAnimationsOf(context);
-    final glyph = widget.icon != null
+    final glyph = widget.animatedChild != null
+        ? widget.animatedChild!(fg, _motion)
+        : widget.icon != null
         ? StudioAnimatedIcon(
             icon: widget.icon!,
             trigger: _motion,

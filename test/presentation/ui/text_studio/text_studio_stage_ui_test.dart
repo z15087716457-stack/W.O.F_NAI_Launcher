@@ -1,0 +1,331 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
+import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_stage_ui.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
+
+import '../../../helpers/studio_capture_fonts.dart';
+
+TextStudioActions _noopActions({
+  ValueChanged<TextReadingPrefs>? onUpdateReadingPrefs,
+}) => TextStudioActions(
+  onSelectStory: (_) {},
+  onCreateStory: ({required mode, required title, required opening, engine}) {},
+  onCreateFromScenario: (tpl, {engine}) {},
+  onDeleteStory: (_) {},
+  onRenameStory: (_) {},
+  onToggleStoryMode: () {},
+  onSelectModel: (_) {},
+  onUpdateMemory: (_) {},
+  onUpdateAuthorsNote: (_) {},
+  onUpdateGenreTags: ({genre, tags}) {},
+  onUpdateAdventureNotes: (_) {},
+  onUpdateParams: (_) {},
+  onUpdateReadingPrefs: onUpdateReadingPrefs ?? (_) {},
+  onSetComposerMode: (_) {},
+  onCycleComposerMode: () {},
+  onSubmitGenerate: (_) {},
+  onStopGeneration: () {},
+  onRetryLast: () {},
+  onUndoLast: () {},
+  onRewindToBlock: (_) {},
+  onCycleBranch: (_, _) {},
+  onEditBlock: (_, _) {},
+  onAttachImageToBlock: (_) {},
+  onToggleIllusCollapsed: (_) {},
+  onRemoveIllus: (_) {},
+  onSendBlockToImageStudio: (_) {},
+  onAddLorebook: ({
+    required name,
+    required keys,
+    required content,
+    storyId,
+    groupId,
+  }) {},
+  onUpdateLorebook: (_) {},
+  onToggleLorebook: (_) {},
+  onDeleteLorebook: (_) {},
+  onImportStory: () {},
+  onExportStory: () {},
+  onImportLorebook: () {},
+  onExportLorebook: () {},
+  onDismissError: () {},
+);
+
+void main() {
+  setUpAll(loadStudioCaptureFonts);
+
+  group('TextStudioStageProseView & TextStageCharacterSayBlock (#8-#11)', () {
+    testWidgets(
+      'streaming RevealQueue paces slowly, pauses, bursts instant, and skips to full on tap',
+      (tester) async {
+        const script =
+            '<pace v="slow">慢字</pace><pause ms="300"/><pace v="instant">瞬出完结</pace>';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            home: const Scaffold(
+              body: Padding(
+                padding: EdgeInsets.all(20),
+                child: TextStudioStageProseView(
+                  rawText: script,
+                  baseStyle: TextStyle(fontSize: 15.5, color: Colors.white),
+                  isStreaming: true,
+                  revealSpeed: TextRevealSpeed.normal,
+                  enableStageFx: true,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Initially 0 chars revealed
+        expect(find.textContaining('瞬出完结'), findsNothing);
+
+        // After 110ms, first slow char revealed, still not the instant burst
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(find.textContaining('瞬出完结'), findsNothing);
+
+        // Clicking anywhere on the streaming block skips instantaneously to full text
+        await tester.tap(find.byType(TextStudioStageProseView));
+        await tester.pump();
+        expect(find.textContaining('瞬出完结'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'enableStageFx=false strips stage markup into calm plain prose',
+      (tester) async {
+        const script = '''
+<say name="特莉波卡" tone="#DC2626" fx="glow" sub="终末审判" tintSpeech="true">
+<pace v="slow">死与恶衔接黑暗之环。</pace>
+</say>
+''';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            home: const Scaffold(
+              body: TextStudioStageProseView(
+                rawText: script,
+                baseStyle: TextStyle(fontSize: 15.5, color: Colors.white),
+                enableStageFx: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(TextStageCharacterSayBlock), findsNothing);
+        expect(find.textContaining('特莉波卡：'), findsOneWidget);
+        expect(find.textContaining('死与恶衔接黑暗之环。'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders multi-character <say> aura blocks, symmetric player say header, Aa speed/fx controls, and captures Dark & Light QC PNGs',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final now = DateTime(2026, 12, 10, 10, 30);
+        final persona = TextPersona(
+          id: 'p_linye',
+          name: '林夜',
+          description: '外勤调查员',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final story = TextStory(
+          id: 'story_stage_qc',
+          mode: TextStoryMode.adventure,
+          title: '黑曜石神谕 · 终末之环',
+          subtitle: '“凡凝视烟镜者，终将听见黑日敲响自己的名讳。”',
+          engine: TextStoryEngine.thirdParty,
+          modelId: 'deepseek-v4.1',
+          providerId: 'prov_opencode',
+          personaId: persona.id,
+          boardCards: [
+            TextStoryBoardCard(
+              id: 'case_card',
+              title: '案件档案 · A-1147',
+              kind: TextStoryBoardCardKind.kv,
+              entries: const {
+                '地点': '雾隐公寓 · 临江路 88 号',
+                '异级': 'B-（十三层未登记）',
+              },
+              icon: 'scroll',
+              tone: '#D4B475',
+              titleBorder: true,
+              titleFill: false,
+              updatedAt: now,
+            ),
+            TextStoryBoardCard(
+              id: 'vitals_card',
+              title: '调查员状态',
+              kind: TextStoryBoardCardKind.meters,
+              meters: const [
+                TextStoryBoardMeter(
+                  label: '理智 SAN',
+                  value: 68,
+                  max: 100,
+                  tone: 'accent',
+                ),
+                TextStoryBoardMeter(
+                  label: '雾蚀污染',
+                  value: 24,
+                  max: 100,
+                  tone: 'err',
+                ),
+              ],
+              icon: 'heart',
+              tone: '#3DD68C',
+              titleBorder: false,
+              titleFill: true,
+              updatedAt: now,
+            ),
+          ],
+          blocks: [
+            TextStoryBlock(
+              id: 'st_open',
+              source: TextBlockSource.prompt,
+              branches: const [
+                '''黑曜石大厅的穹顶裂开一道赤红缝隙，灰烬如逆流的雪缓缓浮向高空。
+
+<say name="特莉波卡" tone="#DC2626" fx="glow" sub="终末审判" tintSpeech="true">
+死与恶衔接黑暗之环。
+生与善敲响末日之钟。
+<tx color="#EF4444" size="lg" font="serif" fx="glow">**我手持镰刀收割万物——而你的名字，正在今夜的簿册之首。**</tx>
+</say>
+
+<say name="阿柊" tone="#60A5FA" fx="mist" sub="耳机频道 · 杂音" icon="radio">
+新人，听得到吗？传感器多报了一层，<tx font="mono" color="#38BDF8">[ERR_13F]</tx> 千万别一个人上去！
+</say>''',
+              ],
+              createdAt: now,
+            ),
+            TextStoryBlock(
+              id: 'st_player_say',
+              source: TextBlockSource.sayAction,
+              branches: const ['“阿柊？频道里刚才是谁在说话——镜子里的门牌号为什么是十三？”'],
+              createdAt: now,
+            ),
+            TextStoryBlock(
+              id: 'st_proactive',
+              source: TextBlockSource.ai,
+              proactive: const TextProactiveBlockMeta(
+                kind: TextProactiveEventKind.event,
+                tag: '突发异象 · 门后敲击',
+                icon: 'skull',
+                tone: 'danger',
+              ),
+              branches: const [
+                '''电梯轿厢的灯光猛地暗下去半秒，紧接着传来缓慢的第十三下敲门声。
+
+<say name="未登记住户" tone="#DC2626" fx="glow" sub="来自 13F · 极近距离" icon="eye" tintSpeech="true">
+你已经听见了。
+<tx color="#DC2626" size="xl" font="serif" fx="tremor">**不 要 回 头 。**</tx>
+</say>
+
+<tx color="muted" size="sm" fx="whisper">（镜面上的雾气正一寸寸化开，倒影里的你，嘴角比现实慢了半拍。）</tx>''',
+              ],
+              createdAt: now,
+            ),
+          ],
+          createdAt: now,
+          updatedAt: now,
+        );
+        const model = TextModelOption(
+          modelId: 'deepseek-v4.1',
+          displayName: 'DeepSeek V4.1',
+          badge: 'Pi',
+          subtitle: 'OpenCode',
+          providerId: 'prov_opencode',
+          isOfficialNai: false,
+        );
+
+        final qcPath = Platform.environment['TEXT_STUDIO_STAGE_QC_DIR'];
+        final qcDir = (qcPath != null && qcPath.isNotEmpty)
+            ? Directory(qcPath)
+            : null;
+        TextReadingPrefs? updatedPrefs;
+
+        for (final dark in [true, false]) {
+          final boundaryKey = GlobalKey();
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey('stage-qc-app-$dark'),
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: dark ? GeistTheme.dark : GeistTheme.light,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: child!,
+              ),
+              home: RepaintBoundary(
+                key: boundaryKey,
+                child: Scaffold(
+                  body: TextStudioView(
+                    data: TextStudioViewData(
+                      subPage: NavTextPage.stories,
+                      stories: [story],
+                      activeStory: story,
+                      activePersona: persona,
+                      lorebooks: const [],
+                      availableModels: const [model],
+                      activeModel: model,
+                      contextAssembly: null,
+                      readingPrefs: const TextReadingPrefs(),
+                      composerMode: TextComposerMode.sayAction,
+                      scenarios: const [],
+                    ),
+                    actions: _noopActions(
+                      onUpdateReadingPrefs: (p) => updatedPrefs = p,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 120));
+
+          expect(find.byKey(const Key('text-studio-say-block-特莉波卡')), findsOneWidget);
+          expect(find.byKey(const Key('text-studio-say-block-阿柊')), findsOneWidget);
+          expect(find.byKey(const Key('text-studio-say-block-未登记住户')), findsOneWidget);
+          expect(find.byKey(const Key('text-studio-player-say-header')), findsOneWidget);
+
+          if (qcDir != null) {
+            await tester.runAsync(() async {
+              await qcDir.create(recursive: true);
+              final boundary = boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+              final img = await boundary.toImage(pixelRatio: 1.0);
+              final data = await img.toByteData(format: ui.ImageByteFormat.png);
+              final out = File(
+                '${qcDir.path}/stage-batch-ab-${dark ? 'dark' : 'light'}.png',
+              );
+              await out.writeAsBytes(data!.buffer.asUint8List());
+            });
+          }
+        }
+
+        // Verify Aa popover exposes textRevealSpeed & enableStageFx toggles
+        await tester.tap(find.text('Aa'));
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(find.byKey(const Key('text-studio-reveal-speed-seg')), findsOneWidget);
+        expect(find.byKey(const Key('text-studio-stage-fx-switch')), findsOneWidget);
+        await tester.tap(find.text('快'));
+        await tester.pump();
+        expect(updatedPrefs?.textRevealSpeed, TextRevealSpeed.fast);
+      },
+    );
+  });
+}

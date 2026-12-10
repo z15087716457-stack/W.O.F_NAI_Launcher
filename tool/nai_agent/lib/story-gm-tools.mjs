@@ -55,6 +55,10 @@ export const storyBoardToolDefinition = {
     position: Type.Optional(E(['top', 'bottom'])),
     after_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     card_ids: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { minItems: 1, maxItems: 64 })),
+    icon: Type.Optional(Type.String({ maxLength: 40 })),
+    tone: Type.Optional(Type.String({ maxLength: 24 })),
+    title_border: Type.Optional(Type.Boolean()),
+    title_fill: Type.Optional(Type.Boolean()),
     pinned: Type.Optional(Type.Boolean()),
   }, { additionalProperties: false }),
 };
@@ -103,9 +107,125 @@ export const lorebookManageToolDefinition = {
   }, { additionalProperties: false }),
 };
 
+export const scheduleEventToolDefinition = {
+  name: 'schedule_event',
+  description: [
+    'Schedule, update, list, or cancel proactive world events in the active foreground story (only when dramatically warranted—never spam on calm turns).',
+    '- kind="event": hidden delayed surprise (no countdown shown to the player; triggers once delay elapses while player is not actively typing). Use for sudden noises, incoming texts/calls, delayed NPC replies, or unfolding hazards.',
+    '- kind="deadline": visible floating countdown strip above the composer (automatically cancelled if the player replies in time; triggers timeout consequence when it hits 0).',
+    '- Optional presentation fields match the genre: `icon` (any key from the 204-icon pixel library or synonym alias), `tone` (accent/warn/danger/mystic/emerald/muted or #RRGGBB), `fx` (sweep/pulse/tremor/glitch/beacon/none border animation), and `tag` (2-12 char eyebrow badge shown on the triggered prose).',
+  ].join(' '),
+  parameters: Type.Object({
+    action: E(['set', 'cancel', 'list']),
+    id: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+    delay_seconds: Type.Optional(Type.Integer({ minimum: 10, maximum: 600 })),
+    kind: Type.Optional(E(['event', 'deadline'])),
+    label: Type.Optional(Type.String({ maxLength: 80 })),
+    tag: Type.Optional(Type.String({ maxLength: 16 })),
+    icon: Type.Optional(Type.String({ maxLength: 40 })),
+    tone: Type.Optional(Type.String({ maxLength: 24 })),
+    fx: Type.Optional(E(['sweep', 'pulse', 'tremor', 'glitch', 'beacon', 'none'])),
+    cancel_on_user_input: Type.Optional(Type.Boolean()),
+    prompt: Type.Optional(Type.String({ maxLength: 1000 })),
+  }, { additionalProperties: false }),
+};
+
+const diceModifierSchema = Type.Object({
+  label: Type.String({ minLength: 1, maxLength: 48 }),
+  value: Type.Integer(),
+}, { additionalProperties: false });
+
+export const rollCheckToolDefinition = {
+  name: 'roll_check',
+  description: [
+    'Execute a true-RNG dice check (backed by cryptographic Random.secure()) with unrestricted dice/DC rules.',
+    '- mode="interactive": pauses after your dramatic setup prose and mounts a centered pending check card above the composer for the player to roll. Once rolled, the true result is automatically sent back to you in `<roll_result>` so you narrate the outcome. Choose `style` to match the scene: `plaque` (default tabletop card), `horizon` (probability ruler for high-stakes/extreme odds), `crest` (octagonal seal for lockpicking/wards/mechanisms), `ticket` (tear-off slip for checkpoints/contracts/lots), `tumbler` (mechanical reel for gambling/safes/hacking), `wheel` (radial fate dial for roulette/rituals), `lot` (Eastern bamboo divination tally).',
+    '- mode="auto": resolves immediately mid-turn and returns the real roll result to you so you weave it directly into this reply. `hidden=false` (default) displays a compact expandable result tag above your prose; `hidden=true` keeps it GM-secret.',
+    '- `expr` supports arbitrary NdM, advantage/disadvantage (`2d20kh1`/`2d20kl1`), dice pools (`5d6>=5`), inline constants (`2d6+1`), and O(1) theatrical extremes (`99999999d1`, `10000d6`). Keep normal gameplay DCs fair and reserve extremes for intentional dramatic beats.',
+  ].join(' '),
+  parameters: Type.Object({
+    mode: E(['interactive', 'auto']),
+    style: Type.Optional(E(['plaque', 'horizon', 'crest', 'ticket', 'tumbler', 'wheel', 'lot'])),
+    expr: Type.String({ minLength: 1, maxLength: 64 }),
+    modifiers: Type.Optional(Type.Array(diceModifierSchema, { maxItems: 12 })),
+    compare: Type.Optional(E(['gte', 'gt', 'lte', 'lt', 'tiered', 'pool', 'raw'])),
+    dc: Type.Optional(Type.Integer()),
+    partial_dc: Type.Optional(Type.Integer()),
+    coc_tiers: Type.Optional(Type.Boolean()),
+    crit_success: Type.Optional(Type.Integer()),
+    crit_fail: Type.Optional(Type.Integer()),
+    label: Type.String({ minLength: 1, maxLength: 96 }),
+    icon: Type.Optional(Type.String({ maxLength: 40 })),
+    tone: Type.Optional(Type.String({ maxLength: 24 })),
+    hidden: Type.Optional(Type.Boolean()),
+  }, { additionalProperties: false }),
+};
+
+const deckItemSchema = Type.Object({
+  id: Type.String({ minLength: 1, maxLength: 64 }),
+  name: Type.String({ minLength: 1, maxLength: 64 }),
+  hint: Type.Optional(Type.String({ maxLength: 160 })),
+  icon: Type.Optional(Type.String({ maxLength: 40 })),
+  tone: Type.Optional(Type.String({ maxLength: 24 })),
+  meta: Type.Optional(Type.String({ maxLength: 24 })),
+  verb: Type.Optional(Type.String({ maxLength: 20 })),
+  enabled: Type.Optional(Type.Boolean()),
+  discardable: Type.Optional(Type.Boolean()),
+}, { additionalProperties: false });
+
+export const deckManageToolDefinition = {
+  name: 'deck_manage',
+  description: [
+    'Manage this story\'s custom on-demand Player Action Deck (a bottom-bar interactive menu hidden until populated; can be a survival backpack, business ledger/shop, cyber terminal, spellbook, or surreal palette of colors/memories/concepts).',
+    '- `configure`: set entry `title`, `icon`, `tone`, and popover `size` (sm/md/lg/xl or custom `width`/`max_height`/`columns`).',
+    '- `upsert_tab` / `replace_tab_items` / `remove_tab`: manage 1 or more tabs (single tab automatically hides the tab bar; multi-tab displays mouse-wheel scrollable tabs). Set optional `capacity` for backpacks/storage; adding beyond `capacity` puts the tab into red soft-overload (`over_capacity: true`) so the player can compare and discard items.',
+    '- `upsert_item` / `remove_item` / `get`: add/update/remove items (`meta` holds any price/count/cooldown text; `verb` holds optional action prefix like 购买/划燃/执行).',
+  ].join(' '),
+  parameters: Type.Object({
+    action: E(['get', 'configure', 'upsert_tab', 'replace_tab_items', 'remove_tab', 'upsert_item', 'remove_item']),
+    title: Type.Optional(Type.String({ maxLength: 48 })),
+    icon: Type.Optional(Type.String({ maxLength: 40 })),
+    tone: Type.Optional(Type.String({ maxLength: 24 })),
+    size: Type.Optional(E(['sm', 'md', 'lg', 'xl'])),
+    width: Type.Optional(Type.Number({ minimum: 300, maximum: 640 })),
+    max_height: Type.Optional(Type.Number({ minimum: 220, maximum: 520 })),
+    columns: Type.Optional(E([1, 2])),
+    tab_id: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+    tab_title: Type.Optional(Type.String({ minLength: 1, maxLength: 48 })),
+    tab_icon: Type.Optional(Type.String({ maxLength: 40 })),
+    tab_tone: Type.Optional(Type.String({ maxLength: 24 })),
+    capacity: Type.Optional(Type.Union([Type.Integer({ minimum: 1, maximum: 999 }), Type.Null()])),
+    item: Type.Optional(deckItemSchema),
+    items: Type.Optional(Type.Array(deckItemSchema, { maxItems: 64 })),
+    item_id: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+  }, { additionalProperties: false }),
+};
+
+export const storyStageToolDefinition = {
+  name: 'story_stage',
+  description: [
+    'Update the active story\'s optional book-header subtitle/epigraph and/or restrained reading-canvas ambient background FX.',
+    '- `subtitle`: set or update the short caption under the story title (pass "" to clear).',
+    '- `bg_fx`: persistent low-opacity ambient atmosphere behind prose (`none` | `vignette` | `mist` | `embers` | `rain` | `snow` | `static`), tinted by optional `bg_tone` (semantic color or `#RRGGBB`) and `bg_intensity` (`low` | `mid` | `high`). Clear back to `none` (or `clear_bg_fx: true`) when the scene calms down.',
+    '- `pulse_fx`: one-shot dramatic canvas cue (`flash` lightning/camera, `quake` brief tremor, `heartbeat` crimson vignette throb) that plays once and does not persist.',
+  ].join(' '),
+  parameters: Type.Object({
+    subtitle: Type.Optional(Type.String({ maxLength: 160 })),
+    bg_fx: Type.Optional(E(['none', 'vignette', 'mist', 'embers', 'rain', 'snow', 'static'])),
+    bg_tone: Type.Optional(Type.String({ maxLength: 24 })),
+    bg_intensity: Type.Optional(E(['low', 'mid', 'high'])),
+    pulse_fx: Type.Optional(E(['flash', 'quake', 'heartbeat'])),
+    clear_bg_fx: Type.Optional(Type.Boolean()),
+  }, { additionalProperties: false }),
+};
+
 export const storyGmToolDefinitions = [
   boardAgentBridgeToolDefinition,
   lorebookManageToolDefinition,
+  scheduleEventToolDefinition,
+  rollCheckToolDefinition,
+  deckManageToolDefinition,
+  storyStageToolDefinition,
 ];
 
 /// 故事专属组件子代理（`agentProfile: 'board_agent'`）的独立工具集：全权管理面板卡片、排序、SVG 与离线沙盒微场景。
@@ -138,6 +258,10 @@ export const boardAgentToolDefinitions = [
       summary: Type.Optional(Type.String({ maxLength: 600 })),
       position: Type.Optional(E(['top', 'bottom'])),
       after_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+      icon: Type.Optional(Type.String({ maxLength: 40 })),
+      tone: Type.Optional(Type.String({ maxLength: 24 })),
+      title_border: Type.Optional(Type.Boolean()),
+      title_fill: Type.Optional(Type.Boolean()),
       pinned: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },
@@ -162,6 +286,10 @@ export const boardAgentToolDefinitions = [
       state_schema: Type.Optional(Type.Record(Type.String(), Type.String())),
       actions_emitted: Type.Optional(Type.Array(Type.String({ maxLength: 200 }), { maxItems: 24 })),
       position: Type.Optional(E(['top', 'bottom'])),
+      icon: Type.Optional(Type.String({ maxLength: 40 })),
+      tone: Type.Optional(Type.String({ maxLength: 24 })),
+      title_border: Type.Optional(Type.Boolean()),
+      title_fill: Type.Optional(Type.Boolean()),
       pinned: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },

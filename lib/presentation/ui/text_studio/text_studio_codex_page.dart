@@ -736,19 +736,19 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: 16,
                               children: [
-                                // 顶部标题 + 按组操作按钮（空白处纳入拖拽热区）
+                                // 顶部两行结构（#7）：首行标题 + 按钮组，次行简介占满全宽多行舒展展示
                                 WindowHeaderDragSurface(
-                                  child: Row(
+                                  child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.center,
+                                        CrossAxisAlignment.stretch,
+                                    spacing: 8,
                                     children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          spacing: 3,
-                                          children: [
-                                            Row(
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.center,
@@ -786,32 +786,12 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                   ),
                                               ],
                                             ),
-                                            Text(
-                                              _bucketKind ==
-                                                      _CodexBucketKind.personas
-                                                  ? '独立管理玩家主角人设与 {{user}} 替换名，随时在任意故事中切换绑定且不破坏前缀缓存'
-                                                  : (selectedGroup != null &&
-                                                            selectedGroup
-                                                                .description
-                                                                .isNotEmpty
-                                                        ? selectedGroup
-                                                              .description
-                                                        : l.textStudio_loreLibrarySubtitle),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: UiText.sans(
-                                                12,
-                                                color: c.muted,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        spacing: 8,
-                                        children: [
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            spacing: 8,
+                                            children: [
                                           if (_bucketKind ==
                                               _CodexBucketKind.personas) ...[
                                             UiChipButton(
@@ -1030,6 +1010,22 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                   widget.actions.onToggleAgent!,
                                             ),
                                         ],
+                                      ),
+                                        ],
+                                      ),
+                                      _CodexExpandableDescription(
+                                        key: ValueKey(
+                                          'codex-desc-${_bucketKind.name}-${_selectedId ?? "none"}',
+                                        ),
+                                        text: _bucketKind ==
+                                                _CodexBucketKind.personas
+                                            ? '独立管理玩家主角人设与 {{user}} 替换名，随时在任意故事中切换绑定且不破坏前缀缓存'
+                                            : (selectedGroup != null &&
+                                                      selectedGroup
+                                                          .description
+                                                          .isNotEmpty
+                                                  ? selectedGroup.description
+                                                  : l.textStudio_loreLibrarySubtitle),
                                       ),
                                     ],
                                   ),
@@ -2290,6 +2286,79 @@ class _MountGroupChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// #7 故事设定库顶部全宽多行简介（默认舒展展示最多 3 行，超长自动显示「展开全部 / 收起」）。
+class _CodexExpandableDescription extends StatefulWidget {
+  const _CodexExpandableDescription({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<_CodexExpandableDescription> createState() =>
+      _CodexExpandableDescriptionState();
+}
+
+class _CodexExpandableDescriptionState
+    extends State<_CodexExpandableDescription> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = widget.text.trim();
+    if (trimmed.isEmpty) return const SizedBox.shrink();
+    final c = context.ui;
+    final style = UiText.sans(12.5, color: c.muted, height: 1.55);
+    final isZh = Localizations.localeOf(context).languageCode.startsWith('zh');
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: trimmed, style: style),
+          maxLines: 3,
+          textDirection: Directionality.of(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(
+              trimmed,
+              key: const Key('codex-header-description'),
+              maxLines: _expanded ? null : 3,
+              overflow: _expanded
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
+              style: style,
+            ),
+            if (overflows)
+              InkWell(
+                key: const Key('codex-header-description-toggle'),
+                onTap: () => setState(() => _expanded = !_expanded),
+                borderRadius: BorderRadius.circular(4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 1,
+                  ),
+                  child: Text(
+                    _expanded
+                        ? (isZh ? '收起简介' : 'Show less')
+                        : (isZh ? '展开全部' : 'Show more'),
+                    style: UiText.sans(
+                      11.5,
+                      weight: FontWeight.w500,
+                      color: c.accent,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

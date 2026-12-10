@@ -152,6 +152,7 @@ Board Craft & Organization Rules:
    - `kv` / `meters` / `list` / `tags` / `text`: crisp native cards via `board_set_card` for statuses, vitals/countdowns, clues, inventory, objectives, or notes.
    - `svg`: compact, bespoke inline vector props/emblems/sketches via `board_set_card` (always include a concise `summary`; use `var(--bg)`, `var(--panel)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--ok)`, `var(--warn)`, `var(--err)`, `var(--border)` so it adapts automatically to both dark and light themes).
    - `scene`: rich offline interactive HTML/CSS/SVG/Canvas/JS micro-scenes (maps, radar, ambient pixel scenes, locks, custom interactive game UIs) via `board_commit_scene`. Drive existing scenes on later turns using fast `board_patch_state` unless visual redesign is requested!
+   - Optional title styling on any card (`board_set_card` / `board_commit_scene`): `icon` (any key from the 204-icon pixel library, e.g. `scroll`, `heart`, `tower`, `eye`, `skull`, `key`, `sword`, `radio`, `lantern`, `compass`, or `""` for plain text), `tone` (semantic color or `#RRGGBB`), `title_border` (bool), `title_fill` (bool). Keep defaults clean and match the story's palette tastefully.
 3. Clean visual ordering:
    - Keep high-priority glanceable cards (vitals/meters, core status) near the top, active clues/inventory in the middle, and secondary reference items below.
    - Respect existing user-arranged card order: update existing cards in place without jumping positions; use `position` (`"top"`/`"bottom"`), `after_id`, or `board_reorder` only when placing new cards thoughtfully or tidying a cluttered board.
@@ -189,6 +190,10 @@ Board Craft & Organization Rules:
     'id': card.id,
     'title': card.title,
     'kind': card.kind.name,
+    if (card.icon.isNotEmpty) 'icon': card.icon,
+    if (card.tone.isNotEmpty) 'tone': card.tone,
+    if (card.titleBorder) 'title_border': true,
+    if (card.titleFill) 'title_fill': true,
     if (card.kind == TextStoryBoardCardKind.text) 'content': card.text,
     if (card.kind == TextStoryBoardCardKind.tags) 'tags': card.items,
     if (card.kind == TextStoryBoardCardKind.kv)
@@ -436,6 +441,21 @@ Board Craft & Organization Rules:
         final pinned = params.containsKey('pinned')
             ? params['pinned'] != false
             : (existing?.pinToContext ?? true);
+        final nextIcon = params.containsKey('icon')
+            ? (params['icon']?.toString() ?? '').trim()
+            : (existing?.icon ?? '');
+        final nextTone = params.containsKey('tone')
+            ? (params['tone']?.toString() ?? '').trim()
+            : (existing?.tone ?? '');
+        final nextBorder =
+            params.containsKey('title_border') ||
+                params.containsKey('titleBorder')
+            ? (params['title_border'] == true || params['titleBorder'] == true)
+            : (existing?.titleBorder ?? false);
+        final nextFill =
+            params.containsKey('title_fill') || params.containsKey('titleFill')
+            ? (params['title_fill'] == true || params['titleFill'] == true)
+            : (existing?.titleFill ?? false);
         final card = TextStoryBoardCard(
           id: id,
           title: title,
@@ -447,6 +467,10 @@ Board Craft & Organization Rules:
           meters: List.unmodifiable(meters),
           svg: svg,
           summary: summary,
+          icon: nextIcon,
+          tone: nextTone,
+          titleBorder: nextBorder,
+          titleFill: nextFill,
           collapsed: existing?.collapsed ?? false,
           pinToContext: pinned,
           updatedAt: DateTime.now(),
@@ -546,6 +570,21 @@ Board Craft & Organization Rules:
         final pinned = params.containsKey('pinned')
             ? params['pinned'] != false
             : (existing?.pinToContext ?? true);
+        final nextIcon = params.containsKey('icon')
+            ? (params['icon']?.toString() ?? '').trim()
+            : (existing?.icon ?? '');
+        final nextTone = params.containsKey('tone')
+            ? (params['tone']?.toString() ?? '').trim()
+            : (existing?.tone ?? '');
+        final nextBorder =
+            params.containsKey('title_border') ||
+                params.containsKey('titleBorder')
+            ? (params['title_border'] == true || params['titleBorder'] == true)
+            : (existing?.titleBorder ?? false);
+        final nextFill =
+            params.containsKey('title_fill') || params.containsKey('titleFill')
+            ? (params['title_fill'] == true || params['titleFill'] == true)
+            : (existing?.titleFill ?? false);
         final committed = TextStoryBoardCard(
           id: id,
           title: rawTitle,
@@ -560,6 +599,10 @@ Board Craft & Organization Rules:
               (boardSessionFile != null && boardSessionFile.trim().isNotEmpty)
               ? boardSessionFile.trim()
               : existing?.forgeSessionFile,
+          icon: nextIcon,
+          tone: nextTone,
+          titleBorder: nextBorder,
+          titleFill: nextFill,
           collapsed: existing?.collapsed ?? false,
           pinToContext: pinned,
           updatedAt: DateTime.now(),

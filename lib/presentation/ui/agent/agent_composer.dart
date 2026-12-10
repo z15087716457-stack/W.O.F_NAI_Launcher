@@ -1030,14 +1030,15 @@ class AgentComposerState extends State<AgentComposer> {
               l.ag_attachFile,
               () => s.run(s.actions.onPickImages),
             ),
-            row(
-              const Key('agent-attach-canvas'),
-              AgentGlyphs.image,
-              l.ag_attachCanvas,
-              s.data.composer.canAttachCanvas
-                  ? () => s.run(s.actions.onAttachCanvas)
-                  : null,
-            ),
+            if (s.data.composer.showAttachCanvas)
+              row(
+                const Key('agent-attach-canvas'),
+                AgentGlyphs.image,
+                l.ag_attachCanvas,
+                s.data.composer.canAttachCanvas
+                    ? () => s.run(s.actions.onAttachCanvas)
+                    : null,
+              ),
             row(
               const Key('agent-attach-paste'),
               AgentGlyphs.copy,

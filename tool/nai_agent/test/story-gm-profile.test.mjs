@@ -9,10 +9,47 @@ import {
 import { stripHistoricalThinking } from '../lib/thinking-context.mjs';
 import { hostFixture, finishReply } from './fixture-host.mjs';
 
-test('storyGmTools exposes clean two-agent bridge (board_agent + lorebook_manage) while story_board keeps reorder schema', () => {
+test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage + schedule_event + roll_check + deck_manage + story_stage) while story_board keeps reorder schema', () => {
   const defs = storyGmTools(async () => ({ content: [] }));
   const names = defs.map(d => d.name);
-  assert.deepEqual(names, ['board_agent', 'lorebook_manage']);
+  assert.deepEqual(names, ['board_agent', 'lorebook_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
+  const scheduleDef = defs.find(d => d.name === 'schedule_event');
+  assert.deepEqual(scheduleDef.parameters.properties.action.enum, ['set', 'cancel', 'list']);
+  assert.deepEqual(scheduleDef.parameters.properties.kind.enum, ['event', 'deadline']);
+  assert.deepEqual(scheduleDef.parameters.properties.fx.enum, ['sweep', 'pulse', 'tremor', 'glitch', 'beacon', 'none']);
+  assert.equal(scheduleDef.parameters.properties.icon.type, 'string');
+  assert.ok(scheduleDef.parameters.properties.tag);
+  assert.ok(scheduleDef.parameters.properties.tone);
+  assert.ok(scheduleDef.parameters.properties.delay_seconds);
+
+  const rollDef = defs.find(d => d.name === 'roll_check');
+  assert.deepEqual(rollDef.parameters.properties.mode.enum, ['interactive', 'auto']);
+  assert.deepEqual(rollDef.parameters.properties.style.enum, ['plaque', 'horizon', 'crest', 'ticket', 'tumbler', 'wheel', 'lot']);
+  assert.deepEqual(rollDef.parameters.properties.compare.enum, ['gte', 'gt', 'lte', 'lt', 'tiered', 'pool', 'raw']);
+  assert.ok(rollDef.parameters.properties.expr);
+  assert.ok(rollDef.parameters.properties.modifiers);
+  assert.ok(rollDef.parameters.properties.dc);
+
+  const deckDef = defs.find(d => d.name === 'deck_manage');
+  assert.deepEqual(deckDef.parameters.properties.action.enum, [
+    'get',
+    'configure',
+    'upsert_tab',
+    'replace_tab_items',
+    'remove_tab',
+    'upsert_item',
+    'remove_item',
+  ]);
+  assert.deepEqual(deckDef.parameters.properties.size.enum, ['sm', 'md', 'lg', 'xl']);
+  assert.ok(deckDef.parameters.properties.capacity);
+  assert.ok(deckDef.parameters.properties.item);
+  assert.ok(deckDef.parameters.properties.items);
+  const stageDef = defs.find(d => d.name === 'story_stage');
+  assert.deepEqual(stageDef.parameters.properties.bg_fx.enum, ['none', 'vignette', 'mist', 'embers', 'rain', 'snow', 'static']);
+  assert.deepEqual(stageDef.parameters.properties.bg_intensity.enum, ['low', 'mid', 'high']);
+  assert.deepEqual(stageDef.parameters.properties.pulse_fx.enum, ['flash', 'quake', 'heartbeat']);
+  assert.ok(stageDef.parameters.properties.subtitle);
+  assert.ok(stageDef.parameters.properties.clear_bg_fx);
   const actions = storyBoardToolDefinition.parameters.properties.action.enum;
   assert.deepEqual(actions, [
     'list',
@@ -107,7 +144,7 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
     assert.equal(fixture.requests.length, 1);
 
     const declaredTools = (fixture.requests[0].tools ?? []).map(t => t.function?.name ?? t.name).sort();
-    assert.deepEqual(declaredTools, ['bash', 'board_agent', 'edit', 'lorebook_manage', 'read', 'write']);
+    assert.deepEqual(declaredTools, ['bash', 'board_agent', 'deck_manage', 'edit', 'lorebook_manage', 'read', 'roll_check', 'schedule_event', 'story_stage', 'write']);
     assert.equal(declaredTools.includes('story_board'), false);
     assert.equal(declaredTools.includes('codemode'), false);
     assert.equal(declaredTools.includes('agent_manage'), false);
@@ -203,6 +240,10 @@ test('board_agent (and legacy scene_forge alias) isolates strictly to 7 board to
         'story_board',
         'board_agent',
         'lorebook_manage',
+        'schedule_event',
+        'roll_check',
+        'deck_manage',
+        'story_stage',
         'studio_context',
       ]) {
         assert.equal(declaredTools.includes(forbidden), false, `unexpected tool ${forbidden} in ${profile}`);

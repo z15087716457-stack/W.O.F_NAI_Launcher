@@ -21560,9 +21560,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_fontSerif => 'Serif';
 
   @override
-  String get textStudio_showProvenance => 'Source colors';
-
-  @override
   String get textStudio_showIllustrations => 'Scene images';
 
   @override
@@ -21581,18 +21578,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_missingExternalKeyError =>
       'Selected external provider has no API key configured.';
-
-  @override
-  String get textStudio_provenancePrompt => 'Opening';
-
-  @override
-  String get textStudio_provenanceUser => 'You';
-
-  @override
-  String get textStudio_provenanceAi => 'AI';
-
-  @override
-  String get textStudio_provenanceEdited => 'Edited';
 
   @override
   String get textStudio_quickSuggestions => 'Actions';
@@ -21635,23 +21620,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_endpointSummary =>
       'Base 28,672 + Rolling 8,192 tok · text.novelai.net/oa/v1';
-
-  @override
-  String get textStudio_loreKeywordLegend => 'Lorebook Key';
-
-  @override
-  String get textStudio_adventureActionLegend => '> Do';
-
-  @override
-  String get textStudio_adventureSayLegend => '\"\" Say';
-
-  @override
-  String get textStudio_adventureAiLegend => 'AI Turn';
-
-  @override
-  String textStudio_turnsCount(int count) {
-    return 'Turn $count';
-  }
 
   @override
   String textStudio_turnsShort(int count) {
@@ -22050,10 +22018,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_sceneForgeBtn => 'Maintain';
 
   @override
-  String get textStudio_sceneForgeTooltip =>
-      'Open the Widget Maintenance sidebar to fine-tune this widget 1-on-1';
-
-  @override
   String get textStudio_sceneRollbackTooltip =>
       'Roll back to previous scene snapshot';
 
@@ -22154,6 +22118,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_scenarioNoMatches => 'No matching scenarios';
 
   @override
+  String get textStudio_scenariosEmpty => 'No scenarios yet';
+
+  @override
+  String get textStudio_restoreDefaultScenarios => 'Restore starter scenarios';
+
+  @override
   String get textStudio_scenarioLaunchPi => 'Start with Pi';
 
   @override
@@ -22241,4 +22211,177 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_presetPiCompactOff => 'Auto-compact Off';
+
+  @override
+  String get textStudio_proactiveTitle => 'Proactive World';
+
+  @override
+  String get textStudio_proactiveShort => 'Live';
+
+  @override
+  String get textStudio_proactiveOffShort => 'Live Off';
+
+  @override
+  String get textStudio_proactiveForegroundScope => 'Active story only';
+
+  @override
+  String get textStudio_proactiveGmToggle => 'GM Scheduled Events';
+
+  @override
+  String get textStudio_proactiveGmHint =>
+      'Let the GM schedule sudden events, delayed replies, and timed choices';
+
+  @override
+  String get textStudio_proactiveIdleToggle => 'Idle World Nudge';
+
+  @override
+  String get textStudio_proactiveIdleHint =>
+      'Gently nudge the scene once after extended silence';
+
+  @override
+  String get textStudio_proactiveIdleWait => 'Idle wait';
+
+  @override
+  String get textStudio_proactiveBurstCap => 'Unanswered streak';
+
+  @override
+  String get textStudio_proactiveTagEvent => 'Sudden Event';
+
+  @override
+  String get textStudio_proactiveTagDeadline => 'Timed Out';
+
+  @override
+  String get textStudio_proactiveTagIdle => 'World Shift';
+
+  @override
+  String get textStudio_proactivePaused => 'Paused';
+
+  @override
+  String get textStudio_proactivePauseTip => 'Pause timer';
+
+  @override
+  String get textStudio_proactiveResumeTip => 'Resume timer';
+
+  @override
+  String get textStudio_proactiveCancelTip => 'Dismiss event';
+
+  @override
+  String get textStudio_rollActionRoll => 'Roll';
+
+  @override
+  String get textStudio_rollActionFate => 'Roll Fate';
+
+  @override
+  String get textStudio_rollActionTear => 'Tear & Roll';
+
+  @override
+  String get textStudio_rollActionLot => 'Draw Lot';
+
+  @override
+  String get textStudio_rollActionSpin => 'Spin';
+
+  @override
+  String get textStudio_rollActionRolling => 'Rolling…';
+
+  @override
+  String get textStudio_rollSkipTip => 'Skip check';
+
+  @override
+  String textStudio_rollWinRate(String percent) {
+    return 'Odds $percent';
+  }
+
+  @override
+  String get textStudio_rollVerdictCritSuccess => 'Critical Success';
+
+  @override
+  String get textStudio_rollVerdictExtremeSuccess => 'Extreme Success';
+
+  @override
+  String get textStudio_rollVerdictHardSuccess => 'Hard Success';
+
+  @override
+  String get textStudio_rollVerdictSuccess => 'Success';
+
+  @override
+  String get textStudio_rollVerdictPartialSuccess => 'Success at Cost';
+
+  @override
+  String get textStudio_rollVerdictFailure => 'Failure';
+
+  @override
+  String get textStudio_rollVerdictCritFailure => 'Critical Failure';
+
+  @override
+  String get textStudio_rollVerdictRaw => 'Result';
+
+  @override
+  String textStudio_rollRawFaces(String faces) {
+    return 'Faces [$faces]';
+  }
+
+  @override
+  String get textStudio_rollNoModifiers => 'No modifiers';
+
+  @override
+  String textStudio_deckOverloaded(int excess) {
+    return 'Over by $excess';
+  }
+
+  @override
+  String textStudio_deckOverloadHint(int excess) {
+    return 'Over capacity by $excess · discard items to restore';
+  }
+
+  @override
+  String get textStudio_deckFooterHint =>
+      'Click to stage for this turn · send directly';
+
+  @override
+  String textStudio_deckPendingDiscardHint(int count) {
+    return '$count discarded (click ↺ above composer to undo)';
+  }
+
+  @override
+  String textStudio_deckStagedCount(int count, int max) {
+    return 'Staged $count / $max';
+  }
+
+  @override
+  String get textStudio_deckConfirmDiscard => 'Confirm discard';
+
+  @override
+  String get textStudio_deckDiscardTip => 'Discard item';
+
+  @override
+  String get textStudio_deckDiscardTag => 'Discard';
+
+  @override
+  String get textStudio_deckUndoDiscardTip => 'Restore discarded item';
+
+  @override
+  String get textStudio_deckTabEmpty => 'Nothing in this tab yet';
+
+  @override
+  String textStudio_deckTabsCount(int count) {
+    return '$count tabs';
+  }
+
+  @override
+  String get textStudio_revealSpeed => 'Reveal speed';
+
+  @override
+  String get textStudio_speedSlow => 'Slow';
+
+  @override
+  String get textStudio_speedNormal => 'Normal';
+
+  @override
+  String get textStudio_speedFast => 'Fast';
+
+  @override
+  String get textStudio_speedInstant => 'Instant';
+
+  @override
+  String get textStudio_enableStageFx => 'Stage & canvas FX';
 }

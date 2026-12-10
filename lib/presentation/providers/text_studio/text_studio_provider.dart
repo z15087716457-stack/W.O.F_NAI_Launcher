@@ -59,6 +59,9 @@ class TextStudioState {
     this.thinkingText = '',
     this.thinkingCompleted = false,
     this.activeToolSteps = const [],
+    this.stagedDeckActionsByStory = const {},
+    this.pendingDeckDiscardsByStory = const {},
+    this.lastStagePulse,
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -87,6 +90,9 @@ class TextStudioState {
   final String thinkingText;
   final bool thinkingCompleted;
   final List<TextStoryToolStep> activeToolSteps;
+  final Map<String, List<TextInvokedActionRef>> stagedDeckActionsByStory;
+  final Map<String, List<TextDiscardedActionRef>> pendingDeckDiscardsByStory;
+  final TextStoryStagePulseEvent? lastStagePulse;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -121,6 +127,18 @@ class TextStudioState {
 
   TextPersona? get activePersona => resolvePersonaFor(activeStory);
 
+  List<TextInvokedActionRef> get activeStagedDeckActions {
+    final id = activeStory?.id;
+    if (id == null) return const [];
+    return stagedDeckActionsByStory[id] ?? const [];
+  }
+
+  List<TextDiscardedActionRef> get activePendingDeckDiscards {
+    final id = activeStory?.id;
+    if (id == null) return const [];
+    return pendingDeckDiscardsByStory[id] ?? const [];
+  }
+
   TextStudioState copyWith({
     bool? loaded,
     bool? loading,
@@ -144,6 +162,10 @@ class TextStudioState {
     String? thinkingText,
     bool? thinkingCompleted,
     List<TextStoryToolStep>? activeToolSteps,
+    Map<String, List<TextInvokedActionRef>>? stagedDeckActionsByStory,
+    Map<String, List<TextDiscardedActionRef>>? pendingDeckDiscardsByStory,
+    TextStoryStagePulseEvent? lastStagePulse,
+    bool clearLastStagePulse = false,
     int? piContextTokens,
     int? piContextWindow,
     bool clearPiContextUsage = false,
@@ -178,6 +200,13 @@ class TextStudioState {
     thinkingText: thinkingText ?? this.thinkingText,
     thinkingCompleted: thinkingCompleted ?? this.thinkingCompleted,
     activeToolSteps: activeToolSteps ?? this.activeToolSteps,
+    stagedDeckActionsByStory:
+        stagedDeckActionsByStory ?? this.stagedDeckActionsByStory,
+    pendingDeckDiscardsByStory:
+        pendingDeckDiscardsByStory ?? this.pendingDeckDiscardsByStory,
+    lastStagePulse: clearLastStagePulse
+        ? null
+        : (lastStagePulse ?? this.lastStagePulse),
     piContextTokens: clearPiContextUsage
         ? null
         : (piContextTokens ?? this.piContextTokens),
@@ -207,6 +236,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     )?
     readModelRequestOverrides,
     TextStoryPiEngineBridge? piBridge,
+    DateTime Function()? now,
   }) : _storage = storage,
        _api = api,
        _readExternalApiKey = readExternalApiKey,
@@ -214,6 +244,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
        _readExternalHeaders = readExternalHeaders,
        _readModelRequestOverrides = readModelRequestOverrides,
        _piBridge = piBridge,
+       _now = now ?? DateTime.now,
        super(const TextStudioState());
 
   final TextStudioStorageService _storage;
@@ -226,17 +257,27 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   Function(String providerId, String modelId)?
   _readModelRequestOverrides;
   final TextStoryPiEngineBridge? _piBridge;
+  final DateTime Function() _now;
   final _uuid = const Uuid();
 
   CancelToken? _activeCancelToken;
   StreamSubscription<TextStreamChunk>? _activeSubscription;
   CancelToken? _suggestionsCancelToken;
+  Timer? _proactiveTickTimer;
+  bool _proactiveForegroundActive = false;
+  bool _proactiveTriggerInFlight = false;
+  bool _composerHasDraft = false;
+  DateTime? _lastComposerTypedAt;
+  double _idleElapsedSeconds = 0;
+  bool _idleFiredSinceLastInput = false;
+  bool _proactiveDirtyRemaining = false;
   String? _activeTargetBlockId;
   int? _activeTargetBranchIndex;
   bool _activeHasWrittenContent = false;
   String? _activePiStoryId;
   bool _activePiCancelled = false;
   final Map<String, List<String>> _pendingBlockEdits = {};
+  final Map<String, List<TextRollCheckResult>> _turnAutoRolls = {};
   ({
     String storyId,
     String? steeringInstruction,
@@ -245,6 +286,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? playerBlockId,
     bool isOocChat,
     TextComposerMode? inputMode,
+    List<TextInvokedActionRef> invokedActions,
+    List<TextDiscardedActionRef> discardedActions,
+    TextRollCheckResult? rollResultTrigger,
   })?
   _lastFailedRequest;
 
@@ -278,6 +322,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             ? TextComposerMode.story
             : TextComposerMode.doAction,
       );
+      _syncProactiveTicker();
     } catch (e, s) {
       AppLogger.e('TextStudio load failed', e, s);
       state = state.copyWith(
@@ -386,6 +431,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   void selectStory(String storyId) {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
+    _flushProactiveRemainingToDisk();
     final target = state.stories.where((s) => s.id == storyId).firstOrNull;
     if (target == null) return;
     final allowed = TextComposerMode.forStoryMode(
@@ -396,6 +442,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         ? state.composerMode
         : allowed.first;
     _lastFailedRequest = null;
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
     state = state.copyWith(
       activeStoryId: target.id,
       composerMode: nextMode,
@@ -404,6 +452,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearError: true,
       clearGenerationError: true,
     );
+    _syncProactiveTicker();
     unawaited(
       _storage.saveStories(state.stories, lastActiveStoryId: target.id),
     );
@@ -428,6 +477,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextStory createStory({
     required TextStoryMode mode,
     required String title,
+    String subtitle = '',
     TextStoryEngine? engine,
     String opening = '',
     String folder = '',
@@ -442,6 +492,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     bool bindDefaultPersona = true,
     String characterName = '',
     List<String> attachedLoreGroupIds = const [],
+    TextActionDeck? initialActionDeck,
   }) {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
@@ -494,12 +545,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                 resolvedCharName.isNotEmpty ? resolvedCharName : resolvedTitle,
           ).expand(opening.trim())
         : opening.trim();
+    final effectiveInitialDeck =
+        initialActionDeck != null && initialActionDeck.isVisible
+        ? initialActionDeck
+        : null;
     final blocks = <TextStoryBlock>[
       if (expandedOpening.isNotEmpty)
         TextStoryBlock(
           id: 'blk_${_uuid.v4()}',
           source: TextBlockSource.prompt,
           branches: [expandedOpening],
+          deckSnapshotAfter: effectiveInitialDeck,
           createdAt: now,
         ),
     ];
@@ -529,6 +585,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       id: id,
       mode: mode,
       title: resolvedTitle,
+      subtitle: subtitle.trim(),
       engine: targetEngine,
       folder: folder,
       folderId: effectiveFolderId,
@@ -544,6 +601,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       characterName: resolvedCharName,
       blocks: List.unmodifiable(blocks),
       suggestions: List.unmodifiable(suggestions),
+      actionDeck: effectiveInitialDeck,
+      initialActionDeck: effectiveInitialDeck,
       createdAt: now,
       updatedAt: now,
     );
@@ -595,6 +654,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return createStory(
       mode: template.mode,
       title: template.title,
+      subtitle: template.subtitle,
       engine: targetEngine,
       opening: chosenOpening,
       folder: template.folder,
@@ -609,6 +669,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       bindDefaultPersona: bindDefaultPersona,
       characterName: template.characterName,
       attachedLoreGroupIds: attachedGroups,
+      initialActionDeck: template.initialActionDeck,
     );
   }
 
@@ -629,11 +690,22 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         .where((e) => e.storyId != storyId)
         .toList();
     final loreChanged = nextLore.length != state.lorebooks.length;
+    _turnAutoRolls.remove(storyId);
+    final nextStaged =
+        Map<String, List<TextInvokedActionRef>>.from(
+          state.stagedDeckActionsByStory,
+        )..remove(storyId);
+    final nextDiscards =
+        Map<String, List<TextDiscardedActionRef>>.from(
+          state.pendingDeckDiscardsByStory,
+        )..remove(storyId);
     state = state.copyWith(
       stories: List.unmodifiable(next),
       lorebooks: loreChanged ? List.unmodifiable(nextLore) : state.lorebooks,
       activeStoryId: nextActive,
       clearActiveStoryId: nextActive == null,
+      stagedDeckActionsByStory: Map.unmodifiable(nextStaged),
+      pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscards),
       clearGenerationError: state.activeStoryId == storyId,
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: nextActive));
@@ -649,6 +721,48 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
     _updateActiveStory((s) => s.copyWith(title: trimmed));
+  }
+
+  void updateActiveStorySubtitle(String subtitle) {
+    _updateActiveStory((s) => s.copyWith(subtitle: subtitle.trim()));
+  }
+
+  void setStorySubtitle(String storyId, String subtitle) {
+    updateStoryById(storyId, (s) => s.copyWith(subtitle: subtitle.trim()));
+  }
+
+  int _stagePulseSeq = 0;
+
+  /// `#6` + `#12`：统一更新故事副标题、持久画布氛围状态并按需发射一次性瞬发演出信号。
+  TextStoryStageState updateStoryStage(
+    String storyId, {
+    String? subtitle,
+    TextStoryStageState? stageState,
+    TextStagePulseFx? pulseFx,
+    String? pulseTone,
+  }) {
+    if (subtitle != null || stageState != null) {
+      updateStoryById(
+        storyId,
+        (s) => s.copyWith(
+          subtitle: subtitle ?? s.subtitle,
+          stageState: stageState ?? s.stageState,
+        ),
+      );
+    }
+    if (pulseFx != null) {
+      final story = state.stories.where((s) => s.id == storyId).firstOrNull;
+      state = state.copyWith(
+        lastStagePulse: TextStoryStagePulseEvent(
+          storyId: storyId,
+          kind: pulseFx,
+          sequence: ++_stagePulseSeq,
+          tone: (pulseTone ?? story?.stageState.bgTone ?? '').trim(),
+        ),
+      );
+    }
+    final latest = state.stories.where((s) => s.id == storyId).firstOrNull;
+    return latest?.stageState ?? stageState ?? const TextStoryStageState();
   }
 
   void toggleActiveStoryMode() {
@@ -965,10 +1079,51 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     // 第三方「幕后」为纯戏外双边沟通频道：空输入不发请求
     if (isThirdPartyOoc && trimmed.isEmpty) return;
 
+    final stagedActions = isThirdPartyOoc
+        ? const <TextInvokedActionRef>[]
+        : List<TextInvokedActionRef>.unmodifiable(state.activeStagedDeckActions);
+    final discardedActions = isThirdPartyOoc
+        ? const <TextDiscardedActionRef>[]
+        : List<TextDiscardedActionRef>.unmodifiable(
+            state.activePendingDeckDiscards,
+          );
+    final hasDeckActions =
+        stagedActions.isNotEmpty || discardedActions.isNotEmpty;
+
+    // 任意戏内新发言都会解除未回复连发计数、重置冷场计时、清理随输入作废的预约事件与未投掷检定
+    if (!isThirdPartyOoc) {
+      if (story.isThirdPartyEngine) {
+        _idleElapsedSeconds = 0;
+        _idleFiredSinceLastInput = false;
+        final keptEvents = story.scheduledEvents
+            .where((e) => !e.cancelOnUserInput)
+            .toList(growable: false);
+        if (story.proactiveBurstCount != 0 ||
+            keptEvents.length != story.scheduledEvents.length ||
+            story.pendingRollCheck != null) {
+          _updateActiveStory(
+            (s) => s.copyWith(
+              proactiveBurstCount: 0,
+              scheduledEvents: List.unmodifiable(keptEvents),
+              clearPendingRollCheck: true,
+            ),
+          );
+        }
+        _syncProactiveTicker();
+      } else if (story.pendingRollCheck != null) {
+        _updateActiveStory((s) => s.copyWith(clearPendingRollCheck: true));
+      }
+      if (hasDeckActions) {
+        _clearComposerDeckTransient(story.id);
+      }
+    }
+
     String? steering;
     String userInputText = '';
     String? playerBlockId;
     TextComposerMode? inputMode;
+    final latestBeforePlayer = state.activeStory ?? story;
+    final playerDeckSnapshot = _snapshotDeckForBlock(latestBeforePlayer);
 
     if (trimmed.isNotEmpty) {
       if (isThirdPartyOoc) {
@@ -1006,6 +1161,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           id: 'blk_${_uuid.v4()}',
           source: source,
           branches: [formatted],
+          invokedActions: stagedActions,
+          discardedActions: discardedActions,
+          deckSnapshotAfter: playerDeckSnapshot,
           createdAt: DateTime.now(),
         );
         playerBlockId = playerBlock.id;
@@ -1013,6 +1171,27 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, playerBlock])),
         );
       }
+    } else if (!isThirdPartyOoc && hasDeckActions) {
+      // 挂载了交互盒出牌或 2A 丢弃胶囊时，允许玩家不打字直接发送本轮行动
+      inputMode = mode == TextComposerMode.ooc || mode == TextComposerMode.instruct
+          ? TextComposerMode.doAction
+          : mode;
+      final source = story.mode == TextStoryMode.adventure
+          ? TextBlockSource.doAction
+          : TextBlockSource.user;
+      final playerBlock = TextStoryBlock(
+        id: 'blk_${_uuid.v4()}',
+        source: source,
+        branches: const [''],
+        invokedActions: stagedActions,
+        discardedActions: discardedActions,
+        deckSnapshotAfter: playerDeckSnapshot,
+        createdAt: DateTime.now(),
+      );
+      playerBlockId = playerBlock.id;
+      _updateActiveStory(
+        (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, playerBlock])),
+      );
     }
 
     _lastFailedRequest = null;
@@ -1034,6 +1213,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         playerBlockId: playerBlockId,
         isOocChat: isThirdPartyOoc,
         inputMode: inputMode,
+        invokedActions: stagedActions,
+        discardedActions: discardedActions,
       );
       return;
     }
@@ -1056,6 +1237,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       playerBlockId: playerBlockId,
       isOocChat: isThirdPartyOoc,
       inputMode: inputMode,
+      invokedActions: stagedActions,
+      discardedActions: discardedActions,
     );
   }
 
@@ -1076,6 +1259,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           playerBlockId: failed.playerBlockId,
           isOocChat: failed.isOocChat,
           inputMode: failed.inputMode,
+          invokedActions: failed.invokedActions,
+          discardedActions: failed.discardedActions,
+          rollResultTrigger: failed.rollResultTrigger,
         );
         return;
       }
@@ -1105,6 +1291,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           playerBlockId: failed.playerBlockId,
           isOocChat: failed.isOocChat,
           inputMode: failed.inputMode,
+          invokedActions: failed.invokedActions,
+          discardedActions: failed.discardedActions,
+          rollResultTrigger: failed.rollResultTrigger,
         );
         return;
       }
@@ -1155,6 +1344,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? playerBlockId,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
   }) async {
     final story = state.activeStory;
     if (story == null) return;
@@ -1173,6 +1365,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         playerBlockId: playerBlockId,
         isOocChat: isOocChat,
         inputMode: inputMode,
+        invokedActions: invokedActions,
+        discardedActions: discardedActions,
+        rollResultTrigger: rollResultTrigger,
       );
       return;
     }
@@ -1180,6 +1375,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       id: 'blk_${_uuid.v4()}',
       source: targetSource,
       branches: const [''],
+      rollChecks: rollResultTrigger != null
+          ? List.unmodifiable([rollResultTrigger])
+          : const [],
       createdAt: DateTime.now(),
     );
     _updateActiveStory(
@@ -1193,6 +1391,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       playerBlockId: playerBlockId,
       isOocChat: isOocChat,
       inputMode: inputMode,
+      invokedActions: invokedActions,
+      discardedActions: discardedActions,
+      rollResultTrigger: rollResultTrigger,
     );
   }
 
@@ -1206,6 +1407,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? playerBlockId,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
   }) async {
     final story = state.activeStory;
     if (story == null) return;
@@ -1221,6 +1425,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         playerBlockId: playerBlockId,
         isOocChat: isOocChat,
         inputMode: inputMode,
+        invokedActions: invokedActions,
+        discardedActions: discardedActions,
+        rollResultTrigger: rollResultTrigger,
       );
       return;
     }
@@ -1337,6 +1544,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           playerBlockId: playerBlockId,
           isOocChat: false,
           inputMode: inputMode,
+          invokedActions: invokedActions,
+          discardedActions: discardedActions,
+          rollResultTrigger: rollResultTrigger,
         );
       } else {
         _lastFailedRequest = null;
@@ -1436,6 +1646,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? playerBlockId,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
   }) async {
     final bridge = _piBridge!;
 
@@ -1528,6 +1742,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _activeHasWrittenContent = false;
     _activePiStoryId = latestStory.id;
     _activePiCancelled = false;
+    _turnAutoRolls.remove(latestStory.id);
     _cancelSuggestionsRefresh();
 
     state = state.copyWith(
@@ -1555,6 +1770,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         steeringInstruction: steeringInstruction,
         isOocChat: isOocChat,
         inputMode: effectiveInputMode,
+        proactiveTrigger: proactiveTrigger,
+        invokedActions: invokedActions,
+        discardedActions: discardedActions,
+        rollResultTrigger: rollResultTrigger,
         pendingEdits: pendingEdits,
         branchBeforeRun: branchBeforeRun,
         branchParentEntryId: branchParentEntryId,
@@ -1625,8 +1844,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ? result.toolSteps
           : latestToolSteps;
 
+      final collectedRolls = <TextRollCheckResult>[
+        if (rollResultTrigger != null) rollResultTrigger,
+        ...?_turnAutoRolls.remove(latestStory.id),
+      ];
+
       if (finalText.isEmpty) {
         _cleanupEmptyBranch(targetBlockId, branchIndex);
+        if (proactiveTrigger != null) {
+          _rollbackProactiveBurst(latestStory.id);
+        }
         if (!wasCancelled) {
           _lastFailedRequest = (
             storyId: latestStory.id,
@@ -1636,6 +1863,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             playerBlockId: effectivePlayerBlockId,
             isOocChat: isOocChat,
             inputMode: effectiveInputMode,
+            invokedActions: invokedActions,
+            discardedActions: discardedActions,
+            rollResultTrigger: rollResultTrigger,
           );
         }
         if (mounted) {
@@ -1661,6 +1891,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         text: finalText,
         thinking: finalThinking,
         toolSteps: finalTools,
+        rollChecks: collectedRolls,
         assistantPiEntryId: result.assistantEntryId,
         playerBlockId: effectivePlayerBlockId,
         userPiEntryId: result.userEntryId,
@@ -1690,6 +1921,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             state.readingPrefs.showSuggestions) {
           unawaited(refreshSuggestions());
         }
+        _syncProactiveTicker();
       }
     } catch (e, s) {
       final wasCancelled = _activePiCancelled;
@@ -1698,10 +1930,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _activeHasWrittenContent = false;
       _activePiStoryId = null;
       _activePiCancelled = false;
+      _turnAutoRolls.remove(latestStory.id);
 
       final partial = textBuffer.toString().trim();
       if (partial.isEmpty) {
         _cleanupEmptyBranch(targetBlockId, branchIndex);
+        if (proactiveTrigger != null) {
+          _rollbackProactiveBurst(latestStory.id);
+        }
       } else {
         _writeBlockBranchText(
           targetBlockId,
@@ -1720,6 +1956,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           playerBlockId: effectivePlayerBlockId,
           isOocChat: isOocChat,
           inputMode: effectiveInputMode,
+          invokedActions: invokedActions,
+          discardedActions: discardedActions,
+          rollResultTrigger: rollResultTrigger,
         );
       }
       if (mounted) {
@@ -1743,12 +1982,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required String text,
     required String thinking,
     required List<TextStoryToolStep> toolSteps,
+    List<TextRollCheckResult> rollChecks = const [],
     String? assistantPiEntryId,
     String? playerBlockId,
     String? userPiEntryId,
     String? sessionFile,
   }) {
     updateStoryById(storyId, (current) {
+      final deckSnap = _snapshotDeckForBlock(current);
       final nextBlocks = [
         for (final b in current.blocks)
           if (b.id == blockId && branchIndex < b.branches.length)
@@ -1782,6 +2023,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                             ? b.branchPiEntryIds[i]
                             : null),
               ]),
+              rollChecks: rollChecks.isNotEmpty
+                  ? List.unmodifiable(rollChecks)
+                  : b.rollChecks,
+              deckSnapshotAfter: deckSnap,
             )
           else if (playerBlockId != null &&
               b.id == playerBlockId &&
@@ -2179,12 +2424,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final keptCompactions = story.compactions
         .where((c) => remainingIds.contains(c.upToBlockId))
         .toList();
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
+    final restoredDeck = _restoreDeckSnapshot(
+      remaining,
+      story.initialActionDeck,
+    );
+    _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable(remaining),
         compactions: List.unmodifiable(keptCompactions),
+        scheduledEvents: const [],
+        proactiveBurstCount: 0,
+        actionDeck: restoredDeck,
+        clearActionDeck: restoredDeck == null,
+        clearPendingRollCheck: true,
       ),
     );
+    _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
 
@@ -2202,12 +2460,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final keptCompactions = story.compactions
         .where((c) => remainingIds.contains(c.upToBlockId))
         .toList();
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
+    final restoredDeck = _restoreDeckSnapshot(
+      remaining,
+      story.initialActionDeck,
+    );
+    _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable(remaining),
         compactions: List.unmodifiable(keptCompactions),
+        scheduledEvents: const [],
+        proactiveBurstCount: 0,
+        actionDeck: restoredDeck,
+        clearActionDeck: restoredDeck == null,
+        clearPendingRollCheck: true,
       ),
     );
+    _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
 
@@ -2567,12 +2838,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       createdAt: DateTime.now(),
     );
 
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
+    final restoredDeck = _restoreDeckSnapshot(
+      [...prefix, updatedUserBlock],
+      story.initialActionDeck,
+    );
+    _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
         compactions: List.unmodifiable(keptCompactions),
+        scheduledEvents: const [],
+        proactiveBurstCount: 0,
+        actionDeck: restoredDeck,
+        clearActionDeck: restoredDeck == null,
+        clearPendingRollCheck: true,
       ),
     );
+    _syncProactiveTicker();
 
     await _runStreamingIntoBlock(
       targetBlockId: aiBlock.id,
@@ -2581,6 +2865,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       playerBlockId: updatedUserBlock.id,
       isOocChat: isThirdPartyOoc,
       inputMode: inputMode,
+      invokedActions: updatedUserBlock.invokedActions,
+      discardedActions: updatedUserBlock.discardedActions,
     );
   }
 
@@ -3168,6 +3454,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
+  /// 恢复默认示例开局剧本（仅补回当前列表中缺失的默认示例，不覆盖已有同 ID 或自建剧本）。
+  void restoreDefaultScenarios() {
+    final existingIds = {for (final s in state.customScenarios) s.id};
+    final missing = TextStudioStorageService.builtInScenarios
+        .where((s) => !existingIds.contains(s.id))
+        .toList();
+    if (missing.isEmpty) return;
+    final next = [...state.customScenarios, ...missing];
+    state = state.copyWith(customScenarios: List.unmodifiable(next));
+    unawaited(_storage.saveCustomScenarios(next));
+  }
+
   // ==================== PLAYER PERSONA LIBRARY ====================
   TextPersona createPersona({
     required String name,
@@ -3362,6 +3660,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         ? title.trim()
         : '${source.title} · 分支 #${blockIdx + 1}';
 
+    final forkedDeck = _restoreDeckSnapshot(
+      forkBlocks,
+      source.initialActionDeck,
+    );
     final forkedStory = TextStory(
       id: newStoryId,
       mode: source.mode,
@@ -3388,6 +3690,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       forkedFromStoryTitle: source.title,
       forkedAtBlockIndex: blockIdx,
       forkedAt: now,
+      proactiveEnabled: source.proactiveEnabled,
+      idleFallbackEnabled: source.idleFallbackEnabled,
+      idleFallbackSeconds: source.idleFallbackSeconds,
+      actionDeck: forkedDeck,
+      initialActionDeck: source.initialActionDeck,
       params: source.params,
       blocks: forkBlocks,
       suggestions: const [],
@@ -3665,8 +3972,706 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String name = 'W.O.F Lorebook',
   }) => _storage.exportWorldInfoJson(entries ?? state.lorebooks, name: name);
 
+  // ── 主动世界系统（仅第三方 Pi 前台活跃故事计时，切走自动冻结，支持防打字保护与 5 次连发熔断） ──
+
+  /// 由界面生命周期接线同步当前是否处于「文本工作区故事页 + 窗口前台可见」。
+  void setProactiveForegroundActive(bool active) {
+    if (_proactiveForegroundActive == active) return;
+    _proactiveForegroundActive = active;
+    if (!active) {
+      _proactiveTickTimer?.cancel();
+      _proactiveTickTimer = null;
+      _flushProactiveRemainingToDisk();
+    } else {
+      _syncProactiveTicker();
+    }
+  }
+
+  /// 上报输入框草稿非空与最近击键时间，用于暗线突发与冷场兜底防打断保护。
+  void reportComposerActivity({required bool hasDraft, bool typed = false}) {
+    _composerHasDraft = hasDraft;
+    if (typed) {
+      _lastComposerTypedAt = _now();
+      _idleElapsedSeconds = 0;
+    }
+  }
+
+  /// 更新当前故事的主动世界开关与空闲冷场兜底时长。
+  void updateProactiveSettings({
+    bool? proactiveEnabled,
+    bool? idleFallbackEnabled,
+    int? idleFallbackSeconds,
+  }) {
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine) return;
+    final nextEnabled = proactiveEnabled ?? story.proactiveEnabled;
+    final nextIdle = idleFallbackEnabled ?? story.idleFallbackEnabled;
+    final nextIdleSec = (idleFallbackSeconds ?? story.idleFallbackSeconds)
+        .clamp(30, 600);
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
+    _updateActiveStory(
+      (s) => s.copyWith(
+        proactiveEnabled: nextEnabled,
+        idleFallbackEnabled: nextIdle,
+        idleFallbackSeconds: nextIdleSec,
+        scheduledEvents: nextEnabled ? s.scheduledEvents : const [],
+      ),
+    );
+    _syncProactiveTicker();
+  }
+
+  /// 由 `story_gm` 工具 `schedule_event(action="set")` 写入或更新预约事件。
+  TextScheduledEvent upsertScheduledEvent(
+    String storyId,
+    TextScheduledEvent event,
+  ) {
+    final normalized = event.copyWith(
+      delaySeconds: event.delaySeconds.clamp(
+        TextScheduledEvent.minDelaySeconds,
+        TextScheduledEvent.maxDelaySeconds,
+      ),
+      remainingSeconds: event.remainingSeconds.clamp(
+        0.0,
+        event.delaySeconds
+            .clamp(
+              TextScheduledEvent.minDelaySeconds,
+              TextScheduledEvent.maxDelaySeconds,
+            )
+            .toDouble(),
+      ),
+      cancelOnUserInput: event.isDeadline ? true : event.cancelOnUserInput,
+    );
+    updateStoryById(storyId, (s) {
+      final next = [...s.scheduledEvents];
+      final existingIdx = next.indexWhere((e) => e.id == normalized.id);
+      if (existingIdx >= 0) {
+        next[existingIdx] = normalized;
+      } else if (normalized.isDeadline) {
+        final deadlineIdx = next.indexWhere((e) => e.isDeadline);
+        if (deadlineIdx >= 0) {
+          next[deadlineIdx] = normalized;
+        } else {
+          next.add(normalized);
+        }
+      } else {
+        next.add(normalized);
+      }
+      while (next.length > TextStory.maxScheduledEvents) {
+        final dropIdx = next.indexWhere((e) => e.id != normalized.id && !e.isDeadline);
+        if (dropIdx >= 0) {
+          next.removeAt(dropIdx);
+        } else {
+          final fallbackIdx = next.indexWhere((e) => e.id != normalized.id);
+          next.removeAt(fallbackIdx >= 0 ? fallbackIdx : 0);
+        }
+      }
+      return s.copyWith(scheduledEvents: List.unmodifiable(next));
+    });
+    _syncProactiveTicker();
+    return normalized;
+  }
+
+  /// 取消指定或全部预约事件，返回移除条数。
+  int cancelScheduledEvent(String storyId, {String? eventId}) {
+    var removed = 0;
+    updateStoryById(storyId, (s) {
+      if (s.scheduledEvents.isEmpty) return s;
+      final next = eventId == null
+          ? const <TextScheduledEvent>[]
+          : s.scheduledEvents.where((e) => e.id != eventId).toList();
+      removed = s.scheduledEvents.length - next.length;
+      if (removed == 0) return s;
+      return s.copyWith(scheduledEvents: List.unmodifiable(next));
+    });
+    if (removed > 0) _syncProactiveTicker();
+    return removed;
+  }
+
+  /// 切换当前故事明牌限时条的暂停 / 继续状态。
+  void toggleDeadlinePaused([String? eventId]) {
+    final story = state.activeStory;
+    if (story == null) return;
+    final targetId = eventId ?? story.activeDeadlineEvent?.id;
+    if (targetId == null) return;
+    _updateActiveStory((s) {
+      final next = [
+        for (final e in s.scheduledEvents)
+          e.id == targetId ? e.copyWith(paused: !e.paused) : e,
+      ];
+      return s.copyWith(scheduledEvents: List.unmodifiable(next));
+    });
+    _proactiveDirtyRemaining = false;
+    _syncProactiveTicker();
+  }
+
+  /// 玩家手动取消当前故事的明牌限时事件。
+  void dismissDeadlineEvent([String? eventId]) {
+    final story = state.activeStory;
+    if (story == null) return;
+    final targetId = eventId ?? story.activeDeadlineEvent?.id;
+    if (targetId == null) return;
+    cancelScheduledEvent(story.id, eventId: targetId);
+  }
+
+  bool _shouldRunProactiveTicker() {
+    if (!mounted || !_proactiveForegroundActive) return false;
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine) return false;
+    if (story.proactiveBurstLimitReached) return false;
+    final hasTickingScheduled =
+        story.proactiveEnabled &&
+        story.scheduledEvents.any((e) => !e.paused);
+    final hasTickingIdle =
+        story.idleFallbackEnabled &&
+        !_idleFiredSinceLastInput &&
+        story.blocks.isNotEmpty;
+    return hasTickingScheduled || hasTickingIdle;
+  }
+
+  void _syncProactiveTicker() {
+    if (!_shouldRunProactiveTicker()) {
+      _proactiveTickTimer?.cancel();
+      _proactiveTickTimer = null;
+      return;
+    }
+    if (_proactiveTickTimer != null) return;
+    _proactiveTickTimer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => unawaited(_onProactiveTick(0.5)),
+    );
+  }
+
+  void _flushProactiveRemainingToDisk() {
+    if (!_proactiveDirtyRemaining || !mounted) return;
+    _proactiveDirtyRemaining = false;
+    unawaited(
+      _storage.saveStories(state.stories, lastActiveStoryId: state.activeStoryId),
+    );
+  }
+
+  void _rollbackProactiveBurst(String storyId) {
+    updateStoryById(storyId, (s) {
+      if (s.proactiveBurstCount <= 0) return s;
+      return s.copyWith(proactiveBurstCount: s.proactiveBurstCount - 1);
+    });
+  }
+
+  @visibleForTesting
+  Future<void> tickProactiveForTest(double deltaSeconds) =>
+      _onProactiveTick(deltaSeconds);
+
+  Future<void> _onProactiveTick(double dt) async {
+    if (!mounted ||
+        !_proactiveForegroundActive ||
+        state.generating ||
+        state.compacting ||
+        _proactiveTriggerInFlight) {
+      return;
+    }
+    final story = state.activeStory;
+    if (story == null || !story.isThirdPartyEngine) {
+      _syncProactiveTicker();
+      return;
+    }
+    if (story.proactiveBurstLimitReached) {
+      _syncProactiveTicker();
+      return;
+    }
+
+    final isOocMode = state.composerMode == TextComposerMode.ooc;
+    final recentlyTyped =
+        _lastComposerTypedAt != null &&
+        _now().difference(_lastComposerTypedAt!) < const Duration(seconds: 4);
+    final isTypingProtected = _composerHasDraft || recentlyTyped;
+
+    // 1. 推进 GM 预约事件
+    if (story.proactiveEnabled && story.scheduledEvents.isNotEmpty) {
+      final updated = <TextScheduledEvent>[];
+      TextScheduledEvent? readyToFire;
+      var changed = false;
+
+      for (final ev in story.scheduledEvents) {
+        if (ev.paused) {
+          updated.add(ev);
+          continue;
+        }
+        final nextRem = (ev.remainingSeconds - dt).clamp(
+          0.0,
+          ev.delaySeconds.toDouble(),
+        );
+        if ((nextRem - ev.remainingSeconds).abs() > 0.0001) {
+          changed = true;
+        }
+        final ticked = ev.copyWith(remainingSeconds: nextRem);
+        final canFireNow =
+            readyToFire == null &&
+            nextRem <= 0.001 &&
+            !isOocMode &&
+            (ev.isDeadline || !isTypingProtected);
+        if (canFireNow) {
+          readyToFire = ticked;
+        } else {
+          updated.add(ticked);
+        }
+      }
+
+      if (readyToFire != null) {
+        _proactiveDirtyRemaining = false;
+        _updateActiveStory(
+          (s) => s.copyWith(scheduledEvents: List.unmodifiable(updated)),
+        );
+        await _triggerProactiveTurn(storyId: story.id, event: readyToFire);
+        return;
+      }
+
+      if (changed) {
+        _proactiveDirtyRemaining = true;
+        final nextStories = [
+          for (final s in state.stories)
+            s.id == story.id
+                ? s.copyWith(scheduledEvents: List.unmodifiable(updated))
+                : s,
+        ];
+        state = state.copyWith(stories: List.unmodifiable(nextStories));
+      }
+    }
+
+    // 2. 推进可选空闲冷场兜底（默认关；已有明牌倒计时、正在打字或幕后模式时绝不插队）
+    if (story.idleFallbackEnabled &&
+        !_idleFiredSinceLastInput &&
+        story.blocks.isNotEmpty) {
+      if (isTypingProtected) {
+        _idleElapsedSeconds = 0;
+        return;
+      }
+      if (isOocMode || story.activeDeadlineEvent != null) {
+        return;
+      }
+      _idleElapsedSeconds += dt;
+      if (_idleElapsedSeconds >= story.idleFallbackSeconds) {
+        _idleElapsedSeconds = 0;
+        _idleFiredSinceLastInput = true;
+        await _triggerProactiveTurn(
+          storyId: story.id,
+          idlePrompt:
+              'The player remained silent for ${story.idleFallbackSeconds} seconds. Gently advance the ambient world once (a subtle sensory shift or brief NPC reaction) without speaking or acting for the player.',
+        );
+      }
+    }
+  }
+
+  Future<void> _triggerProactiveTurn({
+    required String storyId,
+    TextScheduledEvent? event,
+    String? idlePrompt,
+  }) async {
+    if (_proactiveTriggerInFlight ||
+        state.generating ||
+        state.compacting ||
+        !mounted) {
+      return;
+    }
+    final story = state.activeStory;
+    if (story == null ||
+        story.id != storyId ||
+        !story.isThirdPartyEngine ||
+        story.proactiveBurstLimitReached) {
+      return;
+    }
+    if (_piBridge == null) return;
+
+    final promptText = (event?.prompt ?? idlePrompt ?? '').trim();
+    if (promptText.isEmpty) return;
+
+    _proactiveTriggerInFlight = true;
+    try {
+      final nextBurst = (story.proactiveBurstCount + 1).clamp(
+        1,
+        TextStory.maxProactiveBurstCount,
+      );
+      final remainingAfter = TextStory.maxProactiveBurstCount - nextBurst;
+      final meta = event != null
+          ? event.toBlockMeta()
+          : const TextProactiveBlockMeta(
+              kind: TextProactiveEventKind.idle,
+              icon: 'weather',
+              tone: 'muted',
+            );
+      final aiBlock = TextStoryBlock(
+        id: 'blk_${_uuid.v4()}',
+        source: TextBlockSource.ai,
+        branches: const [''],
+        proactive: meta,
+        createdAt: _now(),
+      );
+      _updateActiveStory(
+        (s) => s.copyWith(
+          blocks: List.unmodifiable([...s.blocks, aiBlock]),
+          proactiveBurstCount: nextBurst,
+        ),
+      );
+      final refreshed = state.activeStory;
+      if (refreshed == null || refreshed.id != storyId) return;
+
+      await _runPiTurnIntoBlock(
+        story: refreshed,
+        targetBlockId: aiBlock.id,
+        branchIndex: 0,
+        isRetry: false,
+        userInputText: '',
+        isOocChat: false,
+        proactiveTrigger: TextProactiveTurnTrigger(
+          kind: meta.kind,
+          prompt: promptText,
+          label: event?.label ?? '',
+          tag: meta.tag,
+          remainingBurstAfterThis: remainingAfter,
+        ),
+      );
+    } finally {
+      _proactiveTriggerInFlight = false;
+      _syncProactiveTicker();
+    }
+  }
+
+  // ==================== TRUE-RNG DICE & ACTION DECK ====================
+
+  static const int maxStagedDeckActions = 3;
+
+  TextActionDeck? _snapshotDeckForBlock(TextStory story) {
+    if (story.actionDeck != null && story.actionDeck!.isVisible) {
+      return story.actionDeck;
+    }
+    final everHadDeck =
+        story.initialActionDeck != null ||
+        story.blocks.any((b) => b.deckSnapshotAfter != null);
+    return everHadDeck ? const TextActionDeck() : null;
+  }
+
+  TextActionDeck? _restoreDeckSnapshot(
+    List<TextStoryBlock> blocks,
+    TextActionDeck? initialDeck,
+  ) {
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      final snap = blocks[i].deckSnapshotAfter;
+      if (snap != null) {
+        return snap.isVisible ? snap : null;
+      }
+    }
+    return (initialDeck != null && initialDeck.isVisible) ? initialDeck : null;
+  }
+
+  void _clearComposerDeckTransient(String storyId) {
+    final hasStaged =
+        state.stagedDeckActionsByStory[storyId]?.isNotEmpty == true;
+    final hasDiscards =
+        state.pendingDeckDiscardsByStory[storyId]?.isNotEmpty == true;
+    if (!hasStaged && !hasDiscards) return;
+    final nextStaged =
+        Map<String, List<TextInvokedActionRef>>.from(
+          state.stagedDeckActionsByStory,
+        )..remove(storyId);
+    final nextDiscards =
+        Map<String, List<TextDiscardedActionRef>>.from(
+          state.pendingDeckDiscardsByStory,
+        )..remove(storyId);
+    state = state.copyWith(
+      stagedDeckActionsByStory: Map.unmodifiable(nextStaged),
+      pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscards),
+    );
+  }
+
+  /// 由 `story_gm` 工具 `roll_check(mode="interactive")` 写入当前待掷检定。
+  void setPendingRollCheck(String storyId, TextPendingRollCheck check) {
+    updateStoryById(
+      storyId,
+      (s) => s.copyWith(pendingRollCheck: check),
+    );
+  }
+
+  /// 玩家跳过或取消当前待掷检定卡。
+  void dismissPendingRollCheck([String? storyId]) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    updateStoryById(
+      targetId,
+      (s) => s.pendingRollCheck == null
+          ? s
+          : s.copyWith(clearPendingRollCheck: true),
+    );
+  }
+
+  /// 由 `story_gm` 工具 `roll_check(mode="auto")` 记录本轮后台瞬时检定，回合结束自动附挂至 AI 段落块。
+  void recordAutoRollResult(String storyId, TextRollCheckResult result) {
+    _turnAutoRolls.putIfAbsent(storyId, () => []).add(result);
+  }
+
+  /// 玩家点击待掷检定卡完成真随机掷骰：清卡并立即将不可篡改结果通过 `<roll_result>` 送回 GM 续写。
+  Future<TextRollCheckResult?> executePendingRollCheck({
+    TextRollCheckResult? precomputedResult,
+    math.Random? random,
+  }) async {
+    if (state.generating) return null;
+    final story = state.activeStory;
+    final pending = story?.pendingRollCheck;
+    if (story == null || pending == null) return null;
+
+    final result =
+        precomputedResult ??
+        TextDiceEngine.evaluate(
+          pending,
+          isAuto: false,
+          hidden: false,
+          random: random,
+          now: _now(),
+        );
+
+    _idleElapsedSeconds = 0;
+    _idleFiredSinceLastInput = false;
+    final keptEvents = story.scheduledEvents
+        .where((e) => !e.cancelOnUserInput)
+        .toList(growable: false);
+    _updateActiveStory(
+      (s) => s.copyWith(
+        clearPendingRollCheck: true,
+        proactiveBurstCount: 0,
+        scheduledEvents: List.unmodifiable(keptEvents),
+      ),
+    );
+    _syncProactiveTicker();
+
+    _lastFailedRequest = null;
+    await _startFreshAiContinuation(
+      steeringInstruction: story.isThirdPartyEngine && _piBridge != null
+          ? null
+          : '[Dice Check Result: ${result.toModelSummary()}]',
+      rollResultTrigger: result,
+    );
+    return result;
+  }
+
+  /// 由 `story_gm` 工具 `deck_manage` 写入或清空自定义「玩家交互盒」。
+  TextActionDeck updateActionDeck(String storyId, TextActionDeck deck) {
+    final isCompletelyEmpty =
+        !deck.isVisible &&
+        deck.title.trim().isEmpty &&
+        deck.size == TextActionDeckSize.md &&
+        deck.width == null &&
+        deck.maxHeight == null &&
+        deck.columns == null;
+    updateStoryById(
+      storyId,
+      (s) => s.copyWith(
+        actionDeck: isCompletelyEmpty ? null : deck,
+        clearActionDeck: isCompletelyEmpty,
+      ),
+    );
+    // 清理已移除或被锁定的挂起出牌胶囊
+    final currentStaged = state.stagedDeckActionsByStory[storyId];
+    if (currentStaged != null && currentStaged.isNotEmpty) {
+      final filtered = <TextInvokedActionRef>[];
+      for (final ref in currentStaged) {
+        final tab = deck.tabs.where((t) => t.id == ref.tabId).firstOrNull;
+        final item = tab?.items.where((i) => i.id == ref.itemId).firstOrNull;
+        if (item != null && item.enabled) {
+          filtered.add(
+            TextInvokedActionRef(
+              tabId: tab!.id,
+              tabTitle: tab.title,
+              itemId: item.id,
+              name: item.name,
+              icon: item.effectiveIcon,
+              tone: item.tone,
+              verb: item.verb,
+              meta: item.meta,
+            ),
+          );
+        }
+      }
+      final nextStaged = Map<String, List<TextInvokedActionRef>>.from(
+        state.stagedDeckActionsByStory,
+      );
+      if (filtered.isEmpty) {
+        nextStaged.remove(storyId);
+      } else {
+        nextStaged[storyId] = List.unmodifiable(filtered);
+      }
+      state = state.copyWith(
+        stagedDeckActionsByStory: Map.unmodifiable(nextStaged),
+      );
+    }
+    return deck;
+  }
+
+  /// 点击交互盒条目：切换挂载/卸载到本轮输入栏出牌区（单轮最多 3 枚）。
+  void toggleStageDeckItem({required String tabId, required String itemId}) {
+    final story = state.activeStory;
+    final deck = story?.actionDeck;
+    if (story == null || deck == null) return;
+    final tab = deck.tabs.where((t) => t.id == tabId).firstOrNull;
+    final item = tab?.items.where((i) => i.id == itemId).firstOrNull;
+    if (tab == null || item == null || !item.enabled) return;
+
+    final current = [
+      ...(state.stagedDeckActionsByStory[story.id] ??
+          const <TextInvokedActionRef>[]),
+    ];
+    final existingIdx = current.indexWhere(
+      (r) => r.tabId == tabId && r.itemId == itemId,
+    );
+    if (existingIdx >= 0) {
+      current.removeAt(existingIdx);
+    } else {
+      if (current.length >= maxStagedDeckActions) return;
+      current.add(
+        TextInvokedActionRef(
+          tabId: tab.id,
+          tabTitle: tab.title,
+          itemId: item.id,
+          name: item.name,
+          icon: item.effectiveIcon,
+          tone: item.tone,
+          verb: item.verb,
+          meta: item.meta,
+        ),
+      );
+    }
+    final nextMap = Map<String, List<TextInvokedActionRef>>.from(
+      state.stagedDeckActionsByStory,
+    );
+    if (current.isEmpty) {
+      nextMap.remove(story.id);
+    } else {
+      nextMap[story.id] = List.unmodifiable(current);
+    }
+    state = state.copyWith(stagedDeckActionsByStory: Map.unmodifiable(nextMap));
+  }
+
+  void unstageDeckItem({required String tabId, required String itemId}) {
+    final story = state.activeStory;
+    if (story == null) return;
+    final current = state.stagedDeckActionsByStory[story.id];
+    if (current == null || current.isEmpty) return;
+    final kept = current
+        .where((r) => !(r.tabId == tabId && r.itemId == itemId))
+        .toList(growable: false);
+    if (kept.length == current.length) return;
+    final nextMap = Map<String, List<TextInvokedActionRef>>.from(
+      state.stagedDeckActionsByStory,
+    );
+    if (kept.isEmpty) {
+      nextMap.remove(story.id);
+    } else {
+      nextMap[story.id] = List.unmodifiable(kept);
+    }
+    state = state.copyWith(stagedDeckActionsByStory: Map.unmodifiable(nextMap));
+  }
+
+  /// 2A 延后同步丢弃：原地立刻移除腾格，并在输入栏上方挂载可撤销 `↺` 胶囊。
+  void discardDeckItem({required String tabId, required String itemId}) {
+    final story = state.activeStory;
+    final deck = story?.actionDeck;
+    if (story == null || deck == null) return;
+    final tabIdx = deck.tabs.indexWhere((t) => t.id == tabId);
+    if (tabIdx < 0) return;
+    final tab = deck.tabs[tabIdx];
+    final itemIdx = tab.items.indexWhere((i) => i.id == itemId);
+    if (itemIdx < 0) return;
+    final item = tab.items[itemIdx];
+    if (!item.discardable) return;
+
+    final nextItems = [...tab.items]..removeAt(itemIdx);
+    final nextTabs = [...deck.tabs];
+    nextTabs[tabIdx] = tab.copyWith(items: List.unmodifiable(nextItems));
+    final nextDeck = deck.copyWith(tabs: List.unmodifiable(nextTabs));
+
+    updateStoryById(story.id, (s) => s.copyWith(actionDeck: nextDeck));
+
+    // 同时移除若已挂载的同条目出牌胶囊，并登记到本轮待同步丢弃队列
+    final staged = (state.stagedDeckActionsByStory[story.id] ??
+            const <TextInvokedActionRef>[])
+        .where((r) => !(r.tabId == tabId && r.itemId == itemId))
+        .toList(growable: false);
+    final nextStagedMap = Map<String, List<TextInvokedActionRef>>.from(
+      state.stagedDeckActionsByStory,
+    );
+    if (staged.isEmpty) {
+      nextStagedMap.remove(story.id);
+    } else {
+      nextStagedMap[story.id] = List.unmodifiable(staged);
+    }
+
+    final discards = [
+      ...(state.pendingDeckDiscardsByStory[story.id] ??
+          const <TextDiscardedActionRef>[]),
+      TextDiscardedActionRef(
+        tabId: tab.id,
+        tabTitle: tab.title,
+        item: item,
+        originalIndex: itemIdx,
+      ),
+    ];
+    final nextDiscardsMap = Map<String, List<TextDiscardedActionRef>>.from(
+      state.pendingDeckDiscardsByStory,
+    )..[story.id] = List.unmodifiable(discards);
+
+    state = state.copyWith(
+      stagedDeckActionsByStory: Map.unmodifiable(nextStagedMap),
+      pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscardsMap),
+    );
+  }
+
+  /// 撤销 2A 待同步丢弃胶囊：将物品放回原栏目原位置。
+  void undoDiscardDeckItem({required String tabId, required String itemId}) {
+    final story = state.activeStory;
+    final deck = story?.actionDeck;
+    if (story == null || deck == null) return;
+    final currentDiscards = [
+      ...(state.pendingDeckDiscardsByStory[story.id] ??
+          const <TextDiscardedActionRef>[]),
+    ];
+    final idx = currentDiscards.indexWhere(
+      (d) => d.tabId == tabId && d.item.id == itemId,
+    );
+    if (idx < 0) return;
+    final entry = currentDiscards.removeAt(idx);
+
+    final tabIdx = deck.tabs.indexWhere((t) => t.id == entry.tabId);
+    if (tabIdx >= 0) {
+      final tab = deck.tabs[tabIdx];
+      if (!tab.items.any((i) => i.id == entry.item.id)) {
+        final nextItems = [...tab.items];
+        final insertAt = entry.originalIndex.clamp(0, nextItems.length);
+        nextItems.insert(insertAt, entry.item);
+        final nextTabs = [...deck.tabs];
+        nextTabs[tabIdx] = tab.copyWith(items: List.unmodifiable(nextItems));
+        updateStoryById(
+          story.id,
+          (s) => s.copyWith(
+            actionDeck: deck.copyWith(tabs: List.unmodifiable(nextTabs)),
+          ),
+        );
+      }
+    }
+
+    final nextDiscardsMap = Map<String, List<TextDiscardedActionRef>>.from(
+      state.pendingDeckDiscardsByStory,
+    );
+    if (currentDiscards.isEmpty) {
+      nextDiscardsMap.remove(story.id);
+    } else {
+      nextDiscardsMap[story.id] = List.unmodifiable(currentDiscards);
+    }
+    state = state.copyWith(
+      pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscardsMap),
+    );
+  }
+
   @override
   void dispose() {
+    _proactiveTickTimer?.cancel();
+    _proactiveTickTimer = null;
     stopGeneration();
     _cancelSuggestionsRefresh();
     super.dispose();

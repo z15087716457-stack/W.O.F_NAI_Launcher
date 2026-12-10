@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
@@ -21,10 +22,15 @@ import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
+import 'text_pixel_icon.dart';
 import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
+import 'text_studio_deck_ui.dart';
+import 'text_studio_dice_ui.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
+import 'text_studio_proactive_ui.dart';
+import 'text_studio_stage_ui.dart';
 import 'text_studio_v2_dialogs.dart';
 
 export 'text_studio_context_ui.dart' show formatTextStudioTokens;
@@ -1115,6 +1121,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     this.liveThinkingText = '',
     this.liveThinkingCompleted = false,
     this.liveToolSteps = const [],
+    this.activePersona,
     required this.onCycleBranch,
     required this.onEditBlock,
     this.onEditAndResendBlock,
@@ -1139,6 +1146,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final String liveThinkingText;
   final bool liveThinkingCompleted;
   final List<TextStoryToolStep> liveToolSteps;
+  final TextPersona? activePersona;
   final ValueChanged<int> onCycleBranch;
   final ValueChanged<String> onEditBlock;
   final ValueChanged<String>? onEditAndResendBlock;
@@ -1268,103 +1276,34 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         widget.block.source == TextBlockSource.doAction ||
         widget.block.source == TextBlockSource.sayAction;
     if (!isPlayerAction) {
-      return TextStudioProseMarkdown(
+      return TextStudioStageProseView(
         rawText: text,
         baseStyle: style,
+        isStreaming: widget.isStreamingThis,
+        revealSpeed: widget.prefs.textRevealSpeed,
+        enableStageFx: widget.prefs.enableStageFx,
         activeLorebooks: widget.activeLorebooks,
         onTapLoreKeyword: widget.onTapLoreKeyword,
         trailingCaret: caret,
       );
     }
 
-    final keywordMap = <String, TextLorebookEntry>{};
-    for (final entry in widget.activeLorebooks) {
-      if (!entry.shouldHighlightInProse || entry.useRegex) continue;
-      for (final k in entry.keys) {
-        final trimmed = k.trim();
-        if (trimmed.isNotEmpty) keywordMap[trimmed] = entry;
+    // #4 画布净化：玩家行动/对话不再高亮世界书绿框，保持干净书页阅读感。
+    if (caret == null) {
+      if (shrinkWrapWidth) {
+        return SelectionArea(child: Text(text, style: style));
       }
+      return SelectableText(text, style: style);
     }
-    if (keywordMap.isEmpty) {
-      if (caret == null) {
-        if (shrinkWrapWidth) {
-          return SelectionArea(child: Text(text, style: style));
-        }
-        return SelectableText(text, style: style);
-      }
-      return Text.rich(
-        TextSpan(
-          style: style,
-          children: [
-            if (text.isNotEmpty) TextSpan(text: text),
-            WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
-          ],
-        ),
-      );
-    }
-
-    final sortedKeys = keywordMap.keys.toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
-    final pattern = RegExp(
-      sortedKeys.map(RegExp.escape).join('|'),
-      caseSensitive: false,
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          if (text.isNotEmpty) TextSpan(text: text),
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
+        ],
+      ),
     );
-
-    final spans = <InlineSpan>[];
-    var cursor = 0;
-    for (final match in pattern.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
-      }
-      final matched = match.group(0)!;
-      final matchedEntry = keywordMap.entries
-          .firstWhere(
-            (e) => e.key.toLowerCase() == matched.toLowerCase(),
-            orElse: () => keywordMap.entries.first,
-          )
-          .value;
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => widget.onTapLoreKeyword(matchedEntry),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(
-                  color: c.ok.withValues(alpha: c.dark ? .07 : .06),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(2),
-                  ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: c.ok.withValues(alpha: .42),
-                      width: 1.2,
-                    ),
-                  ),
-                ),
-                child: Text(matched, style: style.copyWith(height: 1.28)),
-              ),
-            ),
-          ),
-        ),
-      );
-      cursor = match.end;
-    }
-    if (cursor < text.length) {
-      spans.add(TextSpan(text: text.substring(cursor)));
-    }
-    if (caret != null) {
-      spans.add(
-        WidgetSpan(alignment: PlaceholderAlignment.middle, child: caret),
-      );
-    }
-    final rich = Text.rich(TextSpan(style: style, children: spans));
-    return (shrinkWrapWidth && caret == null)
-        ? SelectionArea(child: rich)
-        : rich;
   }
 
   @override
@@ -1378,6 +1317,12 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final isOocAi = blk.source == TextBlockSource.oocAi;
     final isOoc = blk.source.isOoc;
 
+    // #5 语义竖线收窄：
+    // - 玩家侧（行动/对话/幕后）保留右侧竖线；
+    // - 剧情侧仅特殊块（幕后 AI 紫线 + 主动事件主题色线）保留左侧竖线，
+    //   常规正文/开场白/修订/小说续写去左线并与大标题左缘严丝合缝对齐。
+    final isRightUserBlock = isDo || isSay || isOocUser;
+    final hasLeftSpecialBar = isOocAi || blk.proactive != null;
     Color barColor = Colors.transparent;
     if (isOocUser) {
       barColor = c.evo.withValues(alpha: _hover ? .92 : .72);
@@ -1387,22 +1332,12 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       barColor = c.ink.withValues(alpha: _hover ? .32 : (c.dark ? .18 : .16));
     } else if (isSay) {
       barColor = c.warn.withValues(alpha: _hover ? .62 : .42);
-    } else if (widget.prefs.showProvenance) {
-      switch (blk.source) {
-        case TextBlockSource.prompt:
-          barColor = c.evo.withValues(alpha: _hover ? .68 : .46);
-        case TextBlockSource.ai:
-          barColor = c.accent.withValues(alpha: _hover ? .60 : .38);
-        case TextBlockSource.edited:
-          barColor = c.warn.withValues(alpha: _hover ? .70 : .50);
-        case TextBlockSource.user:
-          barColor = c.ink.withValues(alpha: _hover ? .38 : .22);
-        case TextBlockSource.doAction:
-        case TextBlockSource.sayAction:
-        case TextBlockSource.oocUser:
-        case TextBlockSource.oocAi:
-          break;
-      }
+    } else if (blk.proactive != null) {
+      final pTone = resolveProactiveToneColor(
+        c,
+        blk.proactive!.effectiveTone,
+      );
+      barColor = pTone.withValues(alpha: _hover ? .72 : .48);
     }
 
     if (_editing) {
@@ -1494,8 +1429,12 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           );
     final trimmedProse = displayProse.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final showActions = _hover && !widget.isStreamingThis;
+    final showPlayerSayHeader =
+        isSay &&
+        widget.activePersona != null &&
+        widget.activePersona!.name.trim().isNotEmpty;
     final inlineRightActions =
-        (isDo || isSay) &&
+        (isDo || (isSay && !showPlayerSayHeader)) &&
         !trimmedProse.contains('\n') &&
         trimmedProse.length <= 20 &&
         blk.illustration == null;
@@ -1565,13 +1504,24 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final proseVisualInset = (proseFs * (1.88 - 0.90) / 2.0).clamp(3.0, 12.0);
     final oocFs = (proseFs - 1.0).clamp(12.5, 16.0);
     final oocVisualInset = (oocFs * (1.68 - 0.90) / 2.0).clamp(2.5, 9.0);
-    final barTopInset = isOoc ? 1.0 : proseVisualInset;
+    final hasVisibleRolls = blk.rollChecks.any((r) => !r.hidden);
+    final hasBlockActions =
+        blk.invokedActions.isNotEmpty || blk.discardedActions.isNotEmpty;
+    final barTopInset =
+        (isOoc ||
+            blk.proactive != null ||
+            hasVisibleRolls ||
+            hasBlockActions ||
+            showPlayerSayHeader)
+        ? 2.0
+        : proseVisualInset;
     final barBottomInset = isOoc
         ? (oocVisualInset - 1.6).clamp(1.0, 8.0)
         : (proseVisualInset - 1.8).clamp(1.5, 11.0);
 
-    final isRightUserBlock = isDo || isSay || isOocUser;
-    final barLeftPad = isRightUserBlock ? 6.0 : 14.0;
+    final barLeftPad = isRightUserBlock
+        ? 6.0
+        : (hasLeftSpecialBar ? 14.0 : 0.0);
     final barRightPad = isRightUserBlock ? 14.0 : 6.0;
 
     Widget buildOocBadge() => Container(
@@ -1611,7 +1561,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           ),
         );
       }
-      if (isSay) {
+      if (isSay && !showPlayerSayHeader) {
         return Padding(
           padding: EdgeInsets.only(
             right: 6,
@@ -1694,24 +1644,45 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                             ),
                                           ),
                                           Flexible(
-                                            child: Row(
+                                            child: Column(
                                               key: Key(
                                                 'text-studio-user-bubble-${blk.id}',
                                               ),
                                               mainAxisSize: MainAxisSize.min,
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  CrossAxisAlignment.end,
                                               children: [
-                                                if (prefixWidget != null)
-                                                  prefixWidget,
-                                                Flexible(
-                                                  child: _buildRichProse(
-                                                    c,
-                                                    displayProse,
-                                                    isOoc: isOoc,
-                                                    shrinkWrapWidth: true,
+                                                if (hasBlockActions)
+                                                  TextBlockActionChips(
+                                                    invokedActions:
+                                                        blk.invokedActions,
+                                                    discardedActions:
+                                                        blk.discardedActions,
+                                                    alignEnd: true,
                                                   ),
-                                                ),
+                                                if (displayProse
+                                                        .trim()
+                                                        .isNotEmpty ||
+                                                    !hasBlockActions)
+                                                  Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      if (prefixWidget != null)
+                                                        prefixWidget,
+                                                      Flexible(
+                                                        child: _buildRichProse(
+                                                          c,
+                                                          displayProse,
+                                                          isOoc: isOoc,
+                                                          shrinkWrapWidth: true,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                               ],
                                             ),
                                           ),
@@ -1735,23 +1706,53 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                                 buildOocBadge(),
                                                 const SizedBox(height: 5),
                                               ],
-                                              Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  if (prefixWidget != null)
-                                                    prefixWidget,
-                                                  Flexible(
-                                                    child: _buildRichProse(
-                                                      c,
-                                                      displayProse,
-                                                      isOoc: isOoc,
-                                                      shrinkWrapWidth: true,
+                                              if (showPlayerSayHeader)
+                                                TextPlayerSayHeader(
+                                                  name: widget.activePersona!
+                                                      .name
+                                                      .trim(),
+                                                  subtitle:
+                                                      _compactPersonaSubtitle(
+                                                        widget.activePersona!
+                                                            .description,
+                                                      ),
+                                                  lineWidth:
+                                                      _estimatePlayerSayLineWidth(
+                                                        displayProse,
+                                                        widget.prefs.fontSize,
+                                                        rightMaxContentW,
+                                                      ),
+                                                ),
+                                              if (hasBlockActions)
+                                                TextBlockActionChips(
+                                                  invokedActions:
+                                                      blk.invokedActions,
+                                                  discardedActions:
+                                                      blk.discardedActions,
+                                                  alignEnd: true,
+                                                ),
+                                              if (displayProse
+                                                      .trim()
+                                                      .isNotEmpty ||
+                                                  !hasBlockActions)
+                                                Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    if (prefixWidget != null)
+                                                      prefixWidget,
+                                                    Flexible(
+                                                      child: _buildRichProse(
+                                                        c,
+                                                        displayProse,
+                                                        isOoc: isOoc,
+                                                        shrinkWrapWidth: true,
+                                                      ),
                                                     ),
-                                                  ),
-                                                ],
-                                              ),
+                                                  ],
+                                                ),
                                             ],
                                           ),
                                         ),
@@ -1765,40 +1766,59 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                         children: [buildOocBadge()],
                                       ),
                                       const SizedBox(height: 5),
-                                    ],
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (prefixWidget != null) prefixWidget,
-                                        Expanded(
-                                          child: _buildRichProse(
-                                            c,
-                                            displayProse,
-                                            isOoc: isOoc,
-                                          ),
+                                    ] else if (blk.proactive != null)
+                                      TextProactiveBlockEyebrow(
+                                        key: Key(
+                                          'text-studio-proactive-eyebrow-${blk.id}',
                                         ),
-                                        if (useInlineActions) ...[
-                                          const SizedBox(width: 8),
-                                          Padding(
-                                            padding: EdgeInsets.only(
-                                              top: (proseVisualInset - 3.0)
-                                                  .clamp(1.0, 6.0),
+                                        meta: blk.proactive!,
+                                      ),
+                                    if (hasVisibleRolls)
+                                      TextRollResultStrip(
+                                        results: blk.rollChecks,
+                                      ),
+                                    if (hasBlockActions)
+                                      TextBlockActionChips(
+                                        invokedActions: blk.invokedActions,
+                                        discardedActions: blk.discardedActions,
+                                        alignEnd: false,
+                                      ),
+                                    if (displayProse.trim().isNotEmpty ||
+                                        (!hasBlockActions && !hasVisibleRolls))
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (prefixWidget != null)
+                                            prefixWidget,
+                                          Expanded(
+                                            child: _buildRichProse(
+                                              c,
+                                              displayProse,
+                                              isOoc: isOoc,
                                             ),
-                                            child: IgnorePointer(
-                                              ignoring: !showActions,
-                                              child: AnimatedOpacity(
-                                                opacity: showActions ? 1 : 0,
-                                                duration: const Duration(
-                                                  milliseconds: 130,
+                                          ),
+                                          if (useInlineActions) ...[
+                                            const SizedBox(width: 8),
+                                            Padding(
+                                              padding: EdgeInsets.only(
+                                                top: (proseVisualInset - 3.0)
+                                                    .clamp(1.0, 6.0),
+                                              ),
+                                              child: IgnorePointer(
+                                                ignoring: !showActions,
+                                                child: AnimatedOpacity(
+                                                  opacity: showActions ? 1 : 0,
+                                                  duration: const Duration(
+                                                    milliseconds: 130,
+                                                  ),
+                                                  child: buildActionRow(),
                                                 ),
-                                                child: buildActionRow(),
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ],
-                                      ],
-                                    ),
+                                      ),
                                   ],
                                 ),
                         ),
@@ -1913,6 +1933,31 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
         proseCard,
       ],
     );
+  }
+
+  static String _compactPersonaSubtitle(String description) {
+    final trimmed = description.trim();
+    if (trimmed.isEmpty) return '';
+    // 仅取首行/首段简短身份标签，不把长人设说明塞进抬头
+    final firstLine = trimmed.split(RegExp(r'[\r\n。！？.!?]')).first.trim();
+    if (firstLine.isEmpty) return '';
+    final runes = firstLine.runes.toList();
+    if (runes.length <= 18) return firstLine;
+    return '${String.fromCharCodes(runes.take(16))}…';
+  }
+
+  static double _estimatePlayerSayLineWidth(
+    String prose,
+    double fontSize,
+    double maxWidth,
+  ) {
+    final firstLine = prose.trim().split('\n').first;
+    var units = 0.0;
+    for (final r in firstLine.runes) {
+      units += r > 0x7F ? 1.0 : 0.56;
+    }
+    final est = units * fontSize + 12.0;
+    return est.clamp(160.0, math.max(160.0, maxWidth));
   }
 }
 
@@ -2151,11 +2196,23 @@ class TextStudioComposerDock extends StatefulWidget {
 class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
+  String _lastReportedText = '';
 
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_onComposerTextChanged);
     widget.externalFillNotifier?.addListener(_onExternalFill);
+  }
+
+  void _onComposerTextChanged() {
+    final current = _controller.text;
+    if (current == _lastReportedText) return;
+    _lastReportedText = current;
+    widget.actions.onReportComposerActivity?.call(
+      hasDraft: current.trim().isNotEmpty,
+      typed: current.isNotEmpty,
+    );
   }
 
   @override
@@ -2181,6 +2238,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   @override
   void dispose() {
+    _controller.removeListener(_onComposerTextChanged);
     widget.externalFillNotifier?.removeListener(_onExternalFill);
     _controller.dispose();
     _focusNode.dispose();
@@ -2462,14 +2520,13 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
     return Container(
       key: const Key('text-studio-composer-dock-surface'),
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
-      color: c.bg,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: widget.data.readingPrefs.columnWidth + 24,
-          ),
-          child: Column(
+      padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: widget.data.readingPrefs.columnWidth + 24,
+        ),
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2488,12 +2545,36 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                   isAdv &&
                   widget.data.readingPrefs.showSuggestions &&
                   !widget.data.generating &&
-                  !isThirdPartyOoc)
+                  !isThirdPartyOoc &&
+                  story.pendingRollCheck == null)
                 _buildQuickSuggestions(story, activeMode),
               if (isThirdPartyOoc &&
                   !widget.data.generating &&
                   widget.data.directorMacros.isNotEmpty)
                 _buildDirectorMacrosStrip(c, story),
+              // 居上：居中非满行的待投掷检定卡（留白透气）
+              if (story.isThirdPartyEngine &&
+                  !isThirdPartyOoc &&
+                  story.pendingRollCheck != null)
+                TextPendingRollCheckCard(
+                  check: story.pendingRollCheck!,
+                  disabled: widget.data.generating,
+                  onResolved: (res) =>
+                      widget.actions.onRollCheckResolved?.call(res),
+                  onDismiss: () => widget.actions.onDismissRollCheck?.call(),
+                ),
+              // 居下贴边：30px 纤细 A2 动态事件倒计时条紧贴 Composer 上沿
+              if (story.isThirdPartyEngine &&
+                  story.proactiveEnabled &&
+                  !isThirdPartyOoc &&
+                  story.activeDeadlineEvent != null)
+                TextProactiveDeadlineStrip(
+                  event: story.activeDeadlineEvent!,
+                  onTogglePause: () => widget.actions.onToggleDeadlinePaused
+                      ?.call(story.activeDeadlineEvent!.id),
+                  onDismiss: () => widget.actions.onDismissDeadlineEvent
+                      ?.call(story.activeDeadlineEvent!.id),
+                ),
               ListenableBuilder(
                 listenable: _focusNode,
                 builder: (context, child) {
@@ -2510,30 +2591,57 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                     key: const Key('text-studio-composer-card'),
                     duration: const Duration(milliseconds: 140),
                     decoration: BoxDecoration(
-                      color: c.raised,
-                      borderRadius: BorderRadius.circular(12),
+                      color: c.raised.withValues(alpha: c.dark ? 0.84 : 0.88),
+                      borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(
-                            alpha: c.dark ? .16 : .05,
+                            alpha: c.dark ? .44 : .11,
                           ),
-                          blurRadius: 10,
+                          blurRadius: 28,
+                          spreadRadius: -4,
+                          offset: const Offset(0, 10),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .24 : .05,
+                          ),
+                          blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    // 11.2: 边框置于 foregroundDecoration，避免下排动作条不透明背景在左下/右下圆角处吃断 1px 边框
+                    // 11.2: 边框置于 foregroundDecoration，避免下排动作条在左下/右下圆角处吃断 1px 边框
                     foregroundDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: cardBorder),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: child,
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: child,
+                    ),
                   );
                 },
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (story.isThirdPartyEngine && !isThirdPartyOoc)
+                      TextComposerDeckStagedBar(
+                        stagedActions: widget.data.stagedDeckActions,
+                        pendingDiscards: widget.data.pendingDeckDiscards,
+                        onUnstageItem: (tabId, itemId) =>
+                            widget.actions.onUnstageDeckItem?.call(
+                              tabId,
+                              itemId,
+                            ),
+                        onUndoDiscardItem: (tabId, itemId) =>
+                            widget.actions.onUndoDiscardDeckItem?.call(
+                              tabId,
+                              itemId,
+                            ),
+                      ),
                     // 上层：全宽纯无框文本框（与原型一致，绝无内嵌灰框）
                     Focus(
                       onKeyEvent: (_, event) {
@@ -2582,14 +2690,14 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                       ),
                     ),
 
-                    // 下层：统一 28px 齐平动作条
+                    // 下层：统一 28px 齐平动作条（半透明以延续悬浮窗磨砂质感）
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: c.panel,
+                        color: c.panel.withValues(alpha: c.dark ? 0.72 : 0.82),
                         border: Border(
                           top: BorderSide(
                             color: c.border.withValues(alpha: .72),
@@ -2644,11 +2752,54 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                         : null,
                                     onTap: widget.onOpenContextModal,
                                   ),
+                                  if (story.isThirdPartyEngine) ...[
+                                    const SizedBox(width: 2),
+                                    TextProactiveControlButton(
+                                      proactiveEnabled: story.proactiveEnabled,
+                                      idleFallbackEnabled:
+                                          story.idleFallbackEnabled,
+                                      idleFallbackSeconds:
+                                          story.idleFallbackSeconds,
+                                      burstCount: story.proactiveBurstCount,
+                                      onUpdateSettings: ({
+                                        proactiveEnabled,
+                                        idleFallbackEnabled,
+                                        idleFallbackSeconds,
+                                      }) => widget
+                                          .actions
+                                          .onUpdateProactiveSettings
+                                          ?.call(
+                                            proactiveEnabled: proactiveEnabled,
+                                            idleFallbackEnabled:
+                                                idleFallbackEnabled,
+                                            idleFallbackSeconds:
+                                                idleFallbackSeconds,
+                                          ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
+                          if (story.isThirdPartyEngine &&
+                              !isThirdPartyOoc &&
+                              story.actionDeck?.isVisible == true) ...[
+                            TextActionDeckControlButton(
+                              deck: story.actionDeck,
+                              stagedActions: widget.data.stagedDeckActions,
+                              pendingDiscards: widget.data.pendingDeckDiscards,
+                              onToggleStageItem: (tabId, itemId) => widget
+                                  .actions
+                                  .onToggleStageDeckItem
+                                  ?.call(tabId, itemId),
+                              onDiscardItem: (tabId, itemId) => widget
+                                  .actions
+                                  .onDiscardDeckItem
+                                  ?.call(tabId, itemId),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           if (widget.data.generating &&
                               widget.data.tokensPerSecond > 0)
                             Container(
@@ -2689,7 +2840,6 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -3223,14 +3373,14 @@ class _SuggestionChipState extends State<_SuggestionChip> {
             padding: const EdgeInsets.symmetric(horizontal: 11),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: bgColor,
+              color: bgColor.withValues(alpha: c.dark ? 0.86 : 0.90),
               borderRadius: BorderRadius.circular(99),
               border: Border.all(color: borderColor),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: c.dark ? .30 : .05),
-                  blurRadius: 3,
-                  offset: const Offset(0, 1),
+                  color: Colors.black.withValues(alpha: c.dark ? .34 : .07),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
@@ -7998,29 +8148,11 @@ class _StorySceneDockedStage extends StatelessWidget {
                                   onTap: () => onSelectScene(sc.id),
                                   child: Container(
                                     key: Key('text-studio-scene-tab-${sc.id}'),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: sc.id == activeScene.id
-                                          ? c.accent.withValues(alpha: .16)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                    child: Text(
-                                      sc.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: UiText.sans(
-                                        11,
-                                        weight: sc.id == activeScene.id
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
-                                        color: sc.id == activeScene.id
-                                            ? c.accent
-                                            : c.muted,
-                                      ),
+                                    child: TextBoardCardTitleBadge(
+                                      card: sc,
+                                      active: sc.id == activeScene.id,
+                                      isTab: scenes.length > 1,
+                                      fontSize: 11.5,
                                     ),
                                   ),
                                 ),
@@ -8261,7 +8393,13 @@ class _SceneFallbackPreview extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          SceneForgeIcon(size: 20, color: maintenanceAccentColor(c)),
+          TextPixelIcon(
+            iconKey: card.icon.isNotEmpty ? card.icon : 'layers',
+            size: 20,
+            color: card.tone.isNotEmpty
+                ? resolveNarrativeToneColor(c, card.tone)
+                : c.muted,
+          ),
           Text(
             card.title,
             maxLines: 1,
@@ -8278,6 +8416,97 @@ class _SceneFallbackPreview extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 卡片自定义标题徽章（#1）：统一支持 204 像素图标、任意主色、可选细框与柔和填充；
+/// 未配置样式时保持纯中性简洁文字，彻底取消写死的蓝底蓝字胶囊。
+class TextBoardCardTitleBadge extends StatelessWidget {
+  const TextBoardCardTitleBadge({
+    super.key,
+    required this.card,
+    this.active = true,
+    this.isTab = false,
+    this.fontSize = 12,
+    this.fallbackTitle,
+  });
+
+  final TextStoryBoardCard card;
+  final bool active;
+  final bool isTab;
+  final double fontSize;
+  final String? fallbackTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final hasTone = card.tone.trim().isNotEmpty;
+    final resolvedTone = hasTone ? resolveStageColor(c, card.tone) : c.ink;
+    final hasChrome = card.titleBorder || card.titleFill;
+    final showNeutralTab = isTab && !hasChrome && active;
+    final fg = active
+        ? resolvedTone
+        : (hasTone ? resolvedTone.withValues(alpha: .72) : c.muted);
+    final label = card.title.isEmpty ? (fallbackTitle ?? '') : card.title;
+
+    final inner = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        if (card.icon.trim().isNotEmpty)
+          TextPixelIcon(
+            iconKey: card.icon.trim(),
+            size: fontSize + 1.5,
+            color: fg,
+          ),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.sans(
+              fontSize,
+              weight: active ? FontWeight.w600 : FontWeight.w500,
+              color: fg,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (!hasChrome && !showNeutralTab) {
+      return Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: isTab ? 6 : 0,
+          vertical: isTab ? 2.5 : 0,
+        ),
+        child: inner,
+      );
+    }
+
+    final borderColor = hasChrome && card.titleBorder
+        ? (hasTone ? resolvedTone : c.strong).withValues(
+            alpha: active ? (c.dark ? .52 : .44) : .26,
+          )
+        : (showNeutralTab ? c.strong : Colors.transparent);
+    final fillColor = hasChrome && card.titleFill
+        ? (hasTone ? resolvedTone : c.ink).withValues(
+            alpha: active ? (c.dark ? .15 : .10) : .05,
+          )
+        : (showNeutralTab ? c.control : Colors.transparent);
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 7,
+        vertical: isTab ? 2.5 : 2,
+      ),
+      decoration: BoxDecoration(
+        color: fillColor,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: borderColor),
+      ),
+      child: inner,
     );
   }
 }
@@ -8360,15 +8589,10 @@ class _StoryBoardCardTile extends StatelessWidget {
                         ),
                         const SizedBox(width: 3),
                         Flexible(
-                          child: Text(
-                            card.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.sans(
-                              12,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
+                          child: TextBoardCardTitleBadge(
+                            card: card,
+                            active: true,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -9177,9 +9401,41 @@ class _BoardCardEditDialog extends StatefulWidget {
 }
 
 class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
+  static const _quickIcons = [
+    '',
+    'scroll',
+    'heart',
+    'tower',
+    'key',
+    'eye',
+    'skull',
+    'lantern',
+    'sword',
+    'shield',
+    'compass',
+    'pouch',
+    'book',
+    'bolt',
+    'flame',
+    'radio',
+  ];
+  static const _quickTones = [
+    '',
+    '#D4B475',
+    '#E5484D',
+    '#3B82F6',
+    '#3DD68C',
+    '#9E8CFC',
+    '#F59E0B',
+  ];
+
   late TextStoryBoardCardKind _kind =
       widget.editing?.kind ?? TextStoryBoardCardKind.text;
   late bool _pinned = widget.editing?.pinToContext ?? true;
+  late String _icon = widget.editing?.icon ?? '';
+  late String _tone = widget.editing?.tone ?? '';
+  late bool _titleBorder = widget.editing?.titleBorder ?? false;
+  late bool _titleFill = widget.editing?.titleFill ?? false;
   late final TextEditingController _titleCtrl = TextEditingController(
     text: widget.editing?.title ?? '',
   );
@@ -9333,6 +9589,10 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         stateSchema: editing?.stateSchema ?? const {},
         actionsEmitted: editing?.actionsEmitted ?? const [],
         forgeSessionFile: editing?.forgeSessionFile,
+        icon: _icon,
+        tone: _tone,
+        titleBorder: _titleBorder,
+        titleFill: _titleFill,
         collapsed: editing?.collapsed ?? false,
         pinToContext: _pinned,
         updatedAt: DateTime.now(),
@@ -9407,6 +9667,147 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
               hint: hint,
               minLines: 4,
               maxLines: 7,
+            ),
+            // #1 可选像素图标、颜色、边框与填充自定义
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: c.panel,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final key in _quickIcons)
+                        InkWell(
+                          onTap: () => setState(() => _icon = key),
+                          borderRadius: BorderRadius.circular(5),
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _icon == key
+                                  ? c.accent.withValues(alpha: .16)
+                                  : c.control,
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: _icon == key ? c.accent : c.border,
+                              ),
+                            ),
+                            child: key.isEmpty
+                                ? Icon(
+                                    Icons.block_rounded,
+                                    size: 12,
+                                    color: c.faint,
+                                  )
+                                : TextPixelIcon(
+                                    iconKey: key,
+                                    size: 13,
+                                    color: _tone.isNotEmpty
+                                        ? resolveNarrativeToneColor(c, _tone)
+                                        : c.ink,
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      for (final hex in _quickTones)
+                        InkWell(
+                          onTap: () => setState(() => _tone = hex),
+                          borderRadius: BorderRadius.circular(5),
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: hex.isEmpty
+                                  ? c.control
+                                  : resolveNarrativeToneColor(c, hex),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: _tone == hex ? c.ink : c.border,
+                                width: _tone == hex ? 1.8 : 1,
+                              ),
+                            ),
+                            child: hex.isEmpty
+                                ? Icon(
+                                    Icons.format_color_reset_rounded,
+                                    size: 11,
+                                    color: c.muted,
+                                  )
+                                : null,
+                          ),
+                        ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () =>
+                            setState(() => _titleBorder = !_titleBorder),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _titleBorder
+                                ? c.accent.withValues(alpha: .16)
+                                : c.control,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: _titleBorder ? c.accent : c.border,
+                            ),
+                          ),
+                          child: Text(
+                            'B',
+                            style: UiText.mono(
+                              10.5,
+                              weight: FontWeight.w600,
+                              color: _titleBorder ? c.ink : c.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setState(() => _titleFill = !_titleFill),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _titleFill
+                                ? c.accent.withValues(alpha: .16)
+                                : c.control,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: _titleFill ? c.accent : c.border,
+                            ),
+                          ),
+                          child: Text(
+                            'F',
+                            style: UiText.mono(
+                              10.5,
+                              weight: FontWeight.w600,
+                              color: _titleFill ? c.ink : c.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             MouseRegion(
               cursor: SystemMouseCursors.click,

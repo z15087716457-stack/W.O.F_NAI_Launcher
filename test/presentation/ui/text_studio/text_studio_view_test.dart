@@ -92,6 +92,9 @@ void main() {
     void Function(String storyId, String groupId)? onToggleStoryLoreGroup,
     void Function(String blockId, String text)? onEditBlock,
     void Function(String blockId, String text)? onEditAndResendBlock,
+    ValueChanged<String>? onDeleteCustomScenario,
+    VoidCallback? onRestoreDefaultScenarios,
+    ValueChanged<String>? onUpdateSubtitle,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -103,6 +106,7 @@ void main() {
     onCreateFromScenario: onCreateFromScenario ?? (_, {engine}) {},
     onDeleteStory: (_) {},
     onRenameStory: (_) {},
+    onUpdateSubtitle: onUpdateSubtitle,
     onToggleStoryMode: onToggleMode ?? () {},
     onSelectModel: (_) {},
     onUpdateMemory: (_) {},
@@ -113,6 +117,8 @@ void main() {
     onApplyPresetForEngine: onApplyPresetForEngine,
     onSaveCustomPreset: onSaveCustomPreset,
     onSaveCustomScenario: onSaveCustomScenario,
+    onDeleteCustomScenario: onDeleteCustomScenario,
+    onRestoreDefaultScenarios: onRestoreDefaultScenarios,
     onUpdateReadingPrefs: onUpdateReadingPrefs ?? (_) {},
     onSetComposerMode: onSetComposer ?? (_) {},
     onCycleComposerMode: () {},
@@ -1641,6 +1647,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: TextStudioView(
               sceneViewportBuilder:
@@ -2115,6 +2125,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: WindowChromeScope(
               enabled: true,
@@ -2246,6 +2260,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: TextStudioView(
               data: TextStudioViewData(
@@ -2441,14 +2459,14 @@ void main() {
         ),
       );
 
-      // 1. B7·11.2 & 11.7: Main composer card paints border via foregroundDecoration, and dock surface is pure opaque c.bg (zero gradient banding)
+      // 1. B7·11.2 & 11.7 + Floating Island: Main composer card paints border via foregroundDecoration, and floating dock wrapper stays transparent with zero gradient banding
       await tester.pumpWidget(wrap(NavTextPage.stories));
       await tester.pumpAndSettle();
       final dockSurface = tester.widget<Container>(
         find.byKey(const Key('text-studio-composer-dock-surface')),
       );
       expect(dockSurface.decoration, isNull);
-      expect(dockSurface.color, isNotNull);
+      expect(dockSurface.color, Colors.transparent);
       final composerCard = tester.widget<AnimatedContainer>(
         find.byKey(const Key('text-studio-composer-card')),
       );
@@ -2685,12 +2703,9 @@ void main() {
       expect(find.byKey(const Key('text-studio-board-persona-card')), findsOneWidget);
       final barFinder = find.byKey(const Key('text-studio-block-bar-b1'));
       final cardFinder = find.byType(TextStudioStoryBlockCard);
-      expect(barFinder, findsOneWidget);
+      // #5 语义竖线收窄：常规 AI 正文不再展示左侧竖线，保持干净书页感
+      expect(barFinder, findsNothing);
       expect(cardFinder, findsOneWidget);
-      // Bar height should be strictly smaller than outer card height (reserved 18px bottom action row sits outside bar)
-      final barRect = tester.getRect(barFinder);
-      final cardRect = tester.getRect(cardFinder);
-      expect(barRect.height, lessThan(cardRect.height - 14));
       // displayOnly regex stripped <status>HP:100</status> from rendered view
       expect(find.textContaining('HP:100'), findsNothing);
       expect(find.textContaining('坡道下面有个'), findsOneWidget);
@@ -2827,6 +2842,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: Scaffold(
             body: RepaintBoundary(
               key: officialBoundaryKey,
@@ -3894,11 +3913,14 @@ void main() {
       Rect bubbleOf(String id) =>
           tester.getRect(find.byKey(Key('text-studio-user-bubble-$id')));
 
-      // Left-aligned narrative & GM blocks keep their vertical bar at the left edge
-      for (final id in ['b_open', 'b_ai_1', 'b_ooc_a', 'b_novel_user']) {
-        final s = surfaceOf(id);
-        final b = barOf(id);
-        expect((b.left - s.left).abs(), lessThanOrEqualTo(0.5), reason: id);
+      // #5 常规正文/开场白/小说续写去左线；仅对方幕后（oocAi）与主动事件留左侧竖线
+      for (final id in ['b_open', 'b_ai_1', 'b_novel_user']) {
+        expect(find.byKey(Key('text-studio-block-bar-$id')), findsNothing, reason: id);
+      }
+      {
+        final s = surfaceOf('b_ooc_a');
+        final b = barOf('b_ooc_a');
+        expect((b.left - s.left).abs(), lessThanOrEqualTo(0.5), reason: 'b_ooc_a');
       }
 
       // Right-aligned player blocks place their vertical bar at the right edge
@@ -3945,6 +3967,328 @@ void main() {
       await tester.tap(find.textContaining('顺着防波堤朝灯塔走去'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('text-studio-edit-field-b_do_short')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'starter scenarios expose edit & delete buttons and empty scenarios state offers restore action',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      String? deletedId;
+      var restored = false;
+      const fallbackModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: 'NovelAI',
+        isOfficialNai: true,
+      );
+      var scenarios = List<TextScenarioTemplate>.of(
+        TextStudioStorageService.builtInScenarios,
+      );
+
+      Future<void> pumpPresets() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.presets,
+                  stories: const [],
+                  activeStory: null,
+                  lorebooks: const [],
+                  availableModels: const [fallbackModel],
+                  activeModel: fallbackModel,
+                  contextAssembly: null,
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: scenarios,
+                ),
+                actions: noopActions(
+                  onSaveCustomScenario: ({
+                    String? id,
+                    required TextStoryMode mode,
+                    required String title,
+                    String description = '',
+                    String genre = '',
+                    String tags = '',
+                    String memory = '',
+                    String authorsNote = '',
+                    String opening = '',
+                    TextAdventureNotes adventureNotes =
+                        const TextAdventureNotes(),
+                    List<TextStoryEngine> supportedEngines = const [
+                      TextStoryEngine.officialNai,
+                      TextStoryEngine.thirdParty,
+                    ],
+                    String boardBlueprint = '',
+                  }) {},
+                  onDeleteCustomScenario: (id) => deletedId = id,
+                  onRestoreDefaultScenarios: () => restored = true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpPresets();
+      // Every starter scenario shows both edit and delete icons
+      for (final tpl in TextStudioStorageService.builtInScenarios) {
+        expect(find.byKey(Key('scenario-edit-${tpl.id}')), findsOneWidget);
+        expect(find.byKey(Key('scenario-delete-${tpl.id}')), findsOneWidget);
+      }
+
+      await tester.tap(find.byKey(const Key('scenario-delete-tpl_cyber_clinic')));
+      await tester.pumpAndSettle();
+      expect(deletedId, 'tpl_cyber_clinic');
+
+      // When all scenarios are deleted, show empty message + restore starter button
+      scenarios = const [];
+      await pumpPresets();
+      expect(find.text('暂无开局剧本'), findsOneWidget);
+      final restoreBtn = find.byKey(
+        const Key('text-studio-restore-default-scenarios-btn'),
+      );
+      expect(restoreBtn, findsOneWidget);
+      await tester.tap(restoreBtn);
+      await tester.pumpAndSettle();
+      expect(restored, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Batch A (#1/#2/#4/#5/#6/#7): 1:1 popout drag/resize, clean popout & custom board headers, book header subtitle, and expandable codex description',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime(2026, 12, 10, 10, 0);
+      final sceneCard = TextStoryBoardCard(
+        id: 'apt_13f',
+        title: '雾隐公寓 · 剖面',
+        kind: TextStoryBoardCardKind.scene,
+        html: '<div>13F</div>',
+        summary: '十三层剖面微场景',
+        icon: 'tower',
+        tone: '#D4B475',
+        titleBorder: true,
+        titleFill: false,
+        updatedAt: now,
+      );
+      final kvCard = TextStoryBoardCard(
+        id: 'case_info',
+        title: '案件档案',
+        kind: TextStoryBoardCardKind.kv,
+        entries: const {'地点': '雾隐公寓'},
+        icon: 'scroll',
+        tone: '#3DD68C',
+        titleBorder: true,
+        titleFill: true,
+        updatedAt: now,
+      );
+      final story = TextStory(
+        id: 'story_batch_a',
+        mode: TextStoryMode.adventure,
+        title: '雾港夜班档案 · 第十三层',
+        subtitle: '案卷编号 A-1147 · 凌晨 02:17 · 不要在深雾期按下不存在的楼层。',
+        engine: TextStoryEngine.thirdParty,
+        modelId: 'deepseek-v4.1',
+        providerId: 'prov_opencode',
+        boardCards: [sceneCard, kvCard],
+        blocks: [
+          TextStoryBlock(
+            id: 'ba_open',
+            source: TextBlockSource.prompt,
+            branches: const ['凌晨两点十七分，雾隐公寓的雾涨到了六楼窗台。'],
+            createdAt: now,
+          ),
+          TextStoryBlock(
+            id: 'ba_pro',
+            source: TextBlockSource.ai,
+            branches: const ['电梯门在你身后无声滑开。'],
+            proactive: const TextProactiveBlockMeta(
+              kind: TextProactiveEventKind.event,
+              tag: '突发异象',
+              icon: 'skull',
+              tone: 'danger',
+            ),
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+      const model = TextModelOption(
+        modelId: 'deepseek-v4.1',
+        displayName: 'DeepSeek V4.1',
+        badge: 'Pi',
+        subtitle: 'OpenCode',
+        providerId: 'prov_opencode',
+        isOfficialNai: false,
+      );
+      final longGroup = TextLorebookGroup(
+        id: 'grp_long',
+        name: '雾港 · 异常调查科',
+        description:
+            '雾港市半公开部门「异常调查科」及其处理的错层现象。'
+            '可复用的都市悬疑怪谈世界观包：组织架构、夜班规程、错层规则、特殊地点、拾音器与雾灯装备、'
+            '关键外勤调查员档案、历史清空事件记录以及十三层电梯井未登记建筑图纸说明，'
+            '支持跨多篇调查故事共享挂载并自动按触发词与粘性规则注入上下文，超长简介在此验证展开与收起交互。'
+            '补充更多世界观说明以确保在宽屏 1024px 布局下也稳定超过三行阈值，从而可靠展示展开全部按钮。'
+            '第五行补充：所有进入十三层错层的调查员必须在出发前登记随身拾音器编号与黄铜钥匙去向，'
+            '若深雾期结束后仍未收到回传信号，夜班调度须立即封存当夜全部原始磁带并向城市测绘档案馆报备。'
+            '第六行补充：本世界观包兼容官方与第三方引擎，支持关键词触发、粘性保持与递归扫描全部高级规则。',
+        createdAt: now,
+      );
+
+      String? updatedSubtitle;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+                sceneViewportBuilder: (_, {
+                  required card,
+                  required generating,
+                  required paused,
+                  required hiddenForModal,
+                  required onSetState,
+                  required onSendAction,
+                  required onFillInput,
+                }) => Center(child: Text('SCENE:${card.id}')),
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [story],
+                  activeStory: story,
+                  lorebooks: const [],
+                  lorebookGroups: [longGroup],
+                  availableModels: const [model],
+                  activeModel: model,
+                  contextAssembly: null,
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: const [],
+                ),
+                actions: noopActions(
+                  onOpenBoardAgent: ({focusCard}) {},
+                  onUpdateSubtitle: (v) => updatedSubtitle = v,
+                ),
+              ),
+            ),
+          ),
+      );
+      await tester.pumpAndSettle();
+
+      // #4 & #6: clean book header with subtitle, no round badge or legend, barless prompt + proactive left bar
+      expect(find.byKey(const Key('text-studio-story-subtitle')), findsOneWidget);
+      expect(find.textContaining('第 1 回合'), findsNothing);
+      expect(find.textContaining('世界书关键词'), findsNothing);
+      expect(find.byKey(const Key('text-studio-block-bar-ba_open')), findsNothing);
+      expect(find.byKey(const Key('text-studio-block-bar-ba_pro')), findsOneWidget);
+
+      // #6 inline subtitle edit
+      await tester.tap(find.byKey(const Key('text-studio-story-subtitle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('text-studio-subtitle-input')),
+        '案卷 A-1147 · 十三层已开启',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(updatedSubtitle, '案卷 A-1147 · 十三层已开启');
+
+      // #1: single maintenance entry in Board top bar; popping out scene has NO duplicate forge button or wrench
+      expect(find.byKey(const Key('text-studio-board-forge-btn')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('text-studio-scene-popout-apt_13f')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-scene-popout')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-scene-popout-forge')), findsNothing);
+      expect(find.byType(SceneForgeIcon), findsOneWidget); // ONLY the top-right Board button!
+
+      // #2: high-rate multi-delta drag tracks 1:1 without dropping 3/4 of deltas!
+      final popoutBefore = tester.getRect(
+        find.byKey(const Key('text-studio-scene-popout')),
+      );
+      final dragHandle = find.byKey(
+        const Key('text-studio-scene-popout-drag-handle'),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(dragHandle));
+      // Simulate 4 rapid pointer moves BEFORE pumping a frame (1000Hz polling inside 1 60Hz frame!)
+      await gesture.moveBy(const Offset(30, 20));
+      await gesture.moveBy(const Offset(30, 20));
+      await gesture.moveBy(const Offset(30, 20));
+      await gesture.moveBy(const Offset(30, 20));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final popoutAfter = tester.getRect(
+        find.byKey(const Key('text-studio-scene-popout')),
+      );
+      expect(popoutAfter.left - popoutBefore.left, greaterThan(90));
+      expect(popoutAfter.top - popoutBefore.top, greaterThan(55));
+
+      // #7: Codex header renders full-width expandable description cleanly
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.lorebook,
+                stories: const [],
+                activeStory: null,
+                lorebooks: const [],
+                lorebookGroups: [longGroup],
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('雾港 · 异常调查科').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-header-description')), findsOneWidget);
+      expect(
+        find.byKey(const Key('codex-header-description-toggle')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('codex-header-description-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('收起简介'), findsOneWidget);
     },
   );
 }

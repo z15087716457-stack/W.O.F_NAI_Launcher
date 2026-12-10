@@ -1,14 +1,24 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
+import '../../../core/nai_agent/agent_tool.dart';
+import '../../../core/nai_agent/attachment_image.dart';
+import '../../../core/nai_agent/attachment_manifest.dart';
 import '../../../core/nai_agent/pi_host_client.dart';
+import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import '../../../data/services/text_studio_storage_service.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import '../../prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
 import '../text_studio/text_scene_forge_service.dart';
 import '../text_studio/text_studio_provider.dart';
 import 'nai_agent_session_provider.dart';
@@ -131,12 +141,108 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   Timer? _streamNotifyTimer;
   var _disposed = false;
   var _openingGeneration = 0;
+  final _attachmentBytes = <String, Uint8List>{};
+  final _attachmentPreviews = <String, MemoryImage>{};
 
   TextSceneForgeTarget? get target => _target;
   AgentChatRuntime? get runtime => _runtime;
   String get providerId => _providerId;
   String get modelId => _modelId;
   String? get reasoningEffort => _reasoningEffort;
+
+  MemoryImage? attachmentPreview(String id) => _attachmentPreviews[id];
+
+  void checkImageImportTarget(AgentChatRuntime target) {
+    if (_disposed || !identical(_runtime, target)) {
+      throw const AgentImageInputException('closed');
+    }
+  }
+
+  Future<T> importImages<T>(
+    AgentChatRuntime target,
+    Future<T> Function() action, {
+    int imageCount = 0,
+  }) async {
+    checkImageImportTarget(target);
+    target.importingImages++;
+    target.pendingImageCount += imageCount;
+    _notifyNow();
+    try {
+      return await action();
+    } finally {
+      target.importingImages = (target.importingImages - 1).clamp(0, 999);
+      target.pendingImageCount = (target.pendingImageCount - imageCount).clamp(
+        0,
+        999,
+      );
+      _notifyNow();
+    }
+  }
+
+  Future<void> attachImage(
+    String name,
+    Uint8List bytes,
+    String mimeType, {
+    AgentChatRuntime? target,
+  }) async {
+    final rt = target ?? _runtime;
+    if (rt == null) throw const AgentImageInputException('closed');
+    checkImageImportTarget(rt);
+    final info = await inspectAgentAttachment(bytes);
+    checkImageImportTarget(rt);
+    final visualBytes = await agentAttachmentVisualBytes(bytes, info.mimeType);
+    checkImageImportTarget(rt);
+    final id = const Uuid().v4();
+    final ext = switch (info.mimeType) {
+      'image/png' => 'png',
+      'image/jpeg' => 'jpg',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      'image/bmp' => 'bmp',
+      _ => 'bin',
+    };
+    final relativePath = '.board-attachments/$id.$ext';
+    final dir = Directory(
+      p.join(rt.workspace.directory.path, '.board-attachments'),
+    );
+    await dir.create(recursive: true);
+    await File(p.join(dir.path, '$id.$ext')).writeAsBytes(bytes, flush: true);
+    checkImageImportTarget(rt);
+    final attachment = AgentAttachment(
+      id: id,
+      name: name,
+      relativePath: relativePath,
+      mimeType: info.mimeType,
+      bytes: bytes.length,
+      sha256Hex: sha256.convert(bytes).toString(),
+      width: info.width,
+      height: info.height,
+      metadata: info.metadata,
+    );
+    _attachmentBytes[id] = bytes;
+    _attachmentPreviews[id] = MemoryImage(visualBytes);
+    rt.composer = AgentComposerState(
+      text: rt.composer.text,
+      attachments: [...rt.composer.attachments, attachment],
+      pending: rt.composer.pending,
+      interrupted: rt.composer.interrupted,
+    );
+    _notifyNow();
+  }
+
+  Future<void> removeAttachment(String id) async {
+    final rt = _runtime;
+    if (rt == null) return;
+    _attachmentBytes.remove(id);
+    _attachmentPreviews.remove(id);
+    rt.composer = AgentComposerState(
+      text: rt.composer.text,
+      attachments: rt.composer.attachments.where((a) => a.id != id).toList(),
+      pending: rt.composer.pending,
+      interrupted: rt.composer.interrupted,
+    );
+    _notifyNow();
+  }
 
   void _notifyNow() {
     _streamNotifyTimer?.cancel();
@@ -217,6 +323,8 @@ class TextSceneForgeSessionController extends ChangeNotifier {
       sessionFile: existingSession,
     );
     final rt = AgentChatRuntime(workspace, chat, const AgentComposerState());
+    _attachmentBytes.clear();
+    _attachmentPreviews.clear();
     _runtime = rt;
     _notifyNow();
 
@@ -291,6 +399,8 @@ class TextSceneForgeSessionController extends ChangeNotifier {
   Future<void> closeSession() async {
     _openingGeneration++;
     await _closeClientOnly();
+    _attachmentBytes.clear();
+    _attachmentPreviews.clear();
     _target = null;
     _runtime = null;
     _notifyNow();
@@ -356,14 +466,25 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     final tgt = _target;
     if (rt == null || tgt == null) return false;
     final rawText = (overrideText ?? rt.composer.text).trim();
-    if (rawText.isEmpty) return false;
+    final attachments = overrideText == null
+        ? List<AgentAttachment>.from(rt.composer.attachments)
+        : const <AgentAttachment>[];
+    if (rawText.isEmpty && attachments.isEmpty) return false;
     if (_providerId.isEmpty || _modelId.isEmpty) {
       rt.error = 'Missing third-party model for Board & Scene Craft subagent.';
       _notifyNow();
       return false;
     }
 
+    final snapshotBytes = <String, Uint8List>{
+      for (final a in attachments)
+        if (_attachmentBytes[a.id] != null) a.id: _attachmentBytes[a.id]!,
+    };
     if (overrideText == null) {
+      for (final a in attachments) {
+        _attachmentBytes.remove(a.id);
+        _attachmentPreviews.remove(a.id);
+      }
       rt.composer = const AgentComposerState();
     }
     rt.error = null;
@@ -376,10 +497,70 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         final client = await _ensureClient(rt);
         if (_disposed || !identical(_runtime, rt)) return false;
 
-        final payload = (tgt.cardId != null && tgt.cardId!.isNotEmpty)
+        final vision = (client.initialState['model'] as Map?)?['vision'] == true;
+        final imageParts = <Map<String, dynamic>>[];
+        final manifestRows = <Map<String, dynamic>>[];
+        for (final a in attachments) {
+          var bytes = snapshotBytes[a.id];
+          if (bytes == null) {
+            final file = File(p.join(rt.workspace.directory.path, a.relativePath));
+            if (await file.exists()) {
+              bytes = await file.readAsBytes();
+            }
+          }
+          if (bytes != null) {
+            final dimensions = NaiResolutionAdapter.readImageSize(bytes);
+            if (dimensions == null ||
+                dimensions.$1 * dimensions.$2 > 64000000) {
+              throw const NaiAgentToolError(
+                'image_size',
+                'Invalid image or more than 64 million pixels',
+              );
+            }
+            if (vision) {
+              final visual = await agentAttachmentVisualBytes(bytes, a.mimeType);
+              final optimized = await optimizePromptAssistantImagePartForUpload(
+                PromptAssistantImagePart(
+                  bytes: visual,
+                  mimeType: a.mimeType == 'image/bmp' ? 'image/png' : a.mimeType,
+                ),
+              );
+              if (optimized.bytes.length > promptAssistantImageUploadMaxBytes) {
+                throw const NaiAgentToolError(
+                  'image_size',
+                  'Image exceeds model upload limit',
+                );
+              }
+              imageParts.add({
+                'type': 'image',
+                'mimeType': optimized.mimeType,
+                'data': base64Encode(optimized.bytes),
+              });
+            }
+          }
+          manifestRows.add({
+            'name': a.name,
+            'path': a.relativePath,
+            if (a.width != null) 'width': a.width,
+            if (a.height != null) 'height': a.height,
+          });
+        }
+        if (!vision && attachments.isNotEmpty) {
+          rt.visionNotice = client.visionAccess.skippedAttachmentsNotice(
+            attachments.length,
+          );
+        }
+
+        final focusedBase = (tgt.cardId != null && tgt.cardId!.isNotEmpty)
             ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$rawText'
             : rawText;
-        final response = await client.prompt(payload, steer: steer);
+        final payload =
+            '$focusedBase${agentAttachmentManifest(manifestRows, vision: vision)}';
+        final response = await client.prompt(
+          payload,
+          images: imageParts.isEmpty ? null : imageParts,
+          steer: steer,
+        );
         if (_disposed || !identical(_runtime, rt)) return false;
 
         _applyState(rt, response);

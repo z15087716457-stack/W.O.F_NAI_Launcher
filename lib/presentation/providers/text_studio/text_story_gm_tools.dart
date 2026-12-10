@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
@@ -44,6 +46,24 @@ class TextStoryGmTools {
     required void Function(String id) deleteLorebook,
     BoardAgentExecutor? delegateBoard,
     SceneForgeExecutor? forgeScene,
+    TextScheduledEvent Function(String storyId, TextScheduledEvent event)?
+    upsertScheduledEvent,
+    int Function(String storyId, {String? eventId})? cancelScheduledEvent,
+    void Function(String storyId, TextPendingRollCheck check)?
+    setPendingRollCheck,
+    void Function(String storyId, TextRollCheckResult result)?
+    recordAutoRollResult,
+    TextActionDeck Function(String storyId, TextActionDeck deck)?
+    updateActionDeck,
+    TextStoryStageState Function(
+      String storyId, {
+      String? subtitle,
+      TextStoryStageState? stageState,
+      TextStagePulseFx? pulseFx,
+      String? pulseTone,
+    })?
+    updateStage,
+    math.Random? random,
     bool Function()? isAlive,
   }) : _readStory = readStory,
        _readLorebooks = readLorebooks,
@@ -55,6 +75,13 @@ class TextStoryGmTools {
        _deleteLorebook = deleteLorebook,
        _delegateBoard = delegateBoard,
        _forgeScene = forgeScene,
+       _upsertScheduledEvent = upsertScheduledEvent,
+       _cancelScheduledEvent = cancelScheduledEvent,
+       _setPendingRollCheck = setPendingRollCheck,
+       _recordAutoRollResult = recordAutoRollResult,
+       _updateActionDeck = updateActionDeck,
+       _updateStage = updateStage,
+       _random = random,
        _isAlive = isAlive ?? _alwaysAlive;
 
   static bool _alwaysAlive() => true;
@@ -84,6 +111,24 @@ class TextStoryGmTools {
   final void Function(String id) _deleteLorebook;
   final BoardAgentExecutor? _delegateBoard;
   final SceneForgeExecutor? _forgeScene;
+  final TextScheduledEvent Function(String storyId, TextScheduledEvent event)?
+  _upsertScheduledEvent;
+  final int Function(String storyId, {String? eventId})? _cancelScheduledEvent;
+  final void Function(String storyId, TextPendingRollCheck check)?
+  _setPendingRollCheck;
+  final void Function(String storyId, TextRollCheckResult result)?
+  _recordAutoRollResult;
+  final TextActionDeck Function(String storyId, TextActionDeck deck)?
+  _updateActionDeck;
+  final TextStoryStageState Function(
+    String storyId, {
+    String? subtitle,
+    TextStoryStageState? stageState,
+    TextStagePulseFx? pulseFx,
+    String? pulseTone,
+  })?
+  _updateStage;
+  final math.Random? _random;
   final bool Function()? _isAlive;
 
   Future<Map<String, dynamic>> execute(
@@ -106,6 +151,10 @@ class TextStoryGmTools {
       'board_agent' => _handleBoardAgent(story, params, cancellation),
       'story_board' => _handleStoryBoard(story, params, cancellation),
       'lorebook_manage' => Future.value(_handleLorebookManage(story, params)),
+      'schedule_event' => Future.value(_handleScheduleEvent(story, params)),
+      'roll_check' => Future.value(_handleRollCheck(story, params)),
+      'deck_manage' => Future.value(_handleDeckManage(story, params)),
+      'story_stage' => Future.value(_handleStoryStage(story, params)),
       _ => throw NaiAgentToolError(
         'unknown_tool',
         'Unknown story_gm tool: $name',
@@ -148,6 +197,10 @@ class TextStoryGmTools {
     'id': card.id,
     'title': card.title,
     'kind': card.kind.name,
+    if (card.icon.isNotEmpty) 'icon': card.icon,
+    if (card.tone.isNotEmpty) 'tone': card.tone,
+    if (card.titleBorder) 'title_border': true,
+    if (card.titleFill) 'title_fill': true,
     if (card.kind == TextStoryBoardCardKind.text) 'content': card.text,
     if (card.kind == TextStoryBoardCardKind.tags) 'tags': card.items,
     if (card.kind == TextStoryBoardCardKind.kv)
@@ -485,6 +538,22 @@ class TextStoryGmTools {
                   ? params['pin_to_context'] != false
                   : (existing?.pinToContext ?? true));
 
+        final nextIcon = params.containsKey('icon')
+            ? (params['icon']?.toString() ?? '').trim()
+            : (existing?.icon ?? '');
+        final nextTone = params.containsKey('tone')
+            ? (params['tone']?.toString() ?? '').trim()
+            : (existing?.tone ?? '');
+        final nextBorder =
+            params.containsKey('title_border') ||
+                params.containsKey('titleBorder')
+            ? (params['title_border'] == true || params['titleBorder'] == true)
+            : (existing?.titleBorder ?? false);
+        final nextFill =
+            params.containsKey('title_fill') || params.containsKey('titleFill')
+            ? (params['title_fill'] == true || params['titleFill'] == true)
+            : (existing?.titleFill ?? false);
+
         final card = TextStoryBoardCard(
           id: id,
           title: title,
@@ -496,6 +565,10 @@ class TextStoryGmTools {
           meters: meters,
           svg: svg,
           summary: summary,
+          icon: nextIcon,
+          tone: nextTone,
+          titleBorder: nextBorder,
+          titleFill: nextFill,
           collapsed: existing?.collapsed ?? false,
           pinToContext: pinned,
           updatedAt: DateTime.now(),
@@ -767,6 +840,745 @@ class TextStoryGmTools {
           'Unsupported lorebook_manage action: $action',
         );
     }
+  }
+
+  Map<String, dynamic> _handleScheduleEvent(
+    TextStory story,
+    Map<String, dynamic> params,
+  ) {
+    final action = (params['action'] as String? ?? '').trim().toLowerCase();
+    Map<String, dynamic> serializeEvent(TextScheduledEvent e) => {
+      'id': e.id,
+      'kind': e.kind.name,
+      'delay_seconds': e.delaySeconds,
+      'remaining_seconds': double.parse(e.remainingSeconds.toStringAsFixed(1)),
+      if (e.label.isNotEmpty) 'label': e.label,
+      if (e.tag.isNotEmpty) 'tag': e.tag,
+      'icon': e.effectiveIcon,
+      'tone': e.effectiveTone,
+      'fx': e.fx.name,
+      'cancel_on_user_input': e.cancelOnUserInput,
+      if (e.paused) 'paused': true,
+      'prompt': e.prompt,
+    };
+
+    switch (action) {
+      case 'list':
+        return naiAgentTextResult({
+          'ok': true,
+          'proactive_enabled': story.proactiveEnabled,
+          'burst_count': story.proactiveBurstCount,
+          'max_burst': TextStory.maxProactiveBurstCount,
+          'events': story.scheduledEvents.map(serializeEvent).toList(),
+        });
+
+      case 'cancel':
+        final cancelFn = _cancelScheduledEvent;
+        if (cancelFn == null) {
+          throw const NaiAgentToolError(
+            'unavailable',
+            'Proactive event scheduler is not configured in this runtime.',
+          );
+        }
+        final rawId = (params['id'] as String? ?? '').trim();
+        final eventId = (rawId.isEmpty || rawId.toLowerCase() == 'all')
+            ? null
+            : rawId;
+        final removed = cancelFn(story.id, eventId: eventId);
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'cancelled',
+          'removed_count': removed,
+          if (eventId != null) 'id': eventId,
+        });
+
+      case 'set':
+        final upsertFn = _upsertScheduledEvent;
+        if (upsertFn == null) {
+          throw const NaiAgentToolError(
+            'unavailable',
+            'Proactive event scheduler is not configured in this runtime.',
+          );
+        }
+        if (!story.proactiveEnabled) {
+          return naiAgentTextResult({
+            'ok': false,
+            'reason': 'disabled',
+            'message': 'Proactive world events are disabled by the player for this story.',
+          });
+        }
+        if (story.proactiveBurstLimitReached) {
+          return naiAgentTextResult({
+            'ok': false,
+            'reason': 'burst_limit_reached',
+            'burst_count': story.proactiveBurstCount,
+            'max_burst': TextStory.maxProactiveBurstCount,
+            'message':
+                'Reached the consecutive unanswered proactive turn limit (${TextStory.maxProactiveBurstCount}). Wait for the player to respond before scheduling further events.',
+          });
+        }
+        final prompt = (params['prompt'] as String? ?? '').trim();
+        if (prompt.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'schedule_event set requires a non-empty prompt.',
+          );
+        }
+        final rawKind = TextProactiveEventKind.fromName(
+          params['kind'] as String?,
+        );
+        final kind = rawKind == TextProactiveEventKind.deadline
+            ? TextProactiveEventKind.deadline
+            : TextProactiveEventKind.event;
+        final delay = ((params['delay_seconds'] as num?)?.toInt() ?? 20).clamp(
+          TextScheduledEvent.minDelaySeconds,
+          TextScheduledEvent.maxDelaySeconds,
+        );
+        final rawLabel = (params['label'] as String? ?? '').trim();
+        final label = kind == TextProactiveEventKind.deadline
+            ? (rawLabel.isNotEmpty
+                  ? rawLabel
+                  : (prompt.length <= 36 ? prompt : '${prompt.substring(0, 35)}…'))
+            : rawLabel;
+        final rawId = (params['id'] as String? ?? '').trim();
+        final id = rawId.isNotEmpty
+            ? rawId
+            : (kind == TextProactiveEventKind.deadline
+                  ? 'deadline'
+                  : 'ev_${DateTime.now().millisecondsSinceEpoch}');
+        final event = TextScheduledEvent(
+          id: id,
+          kind: kind,
+          delaySeconds: delay,
+          remainingSeconds: delay.toDouble(),
+          prompt: prompt,
+          label: label,
+          tag: TextProactiveVisuals.normalizeTag(params['tag'] as String?),
+          icon: TextProactiveVisuals.normalizeIcon(
+            params['icon'] as String?,
+            kind: kind,
+          ),
+          tone: TextProactiveVisuals.normalizeTone(
+            params['tone'] as String?,
+            kind: kind,
+          ),
+          fx: TextProactiveFx.fromName(params['fx'] as String?),
+          cancelOnUserInput: kind == TextProactiveEventKind.deadline
+              ? true
+              : params['cancel_on_user_input'] != false,
+          createdAt: DateTime.now(),
+        );
+        final saved = upsertFn(story.id, event);
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'scheduled',
+          'event': serializeEvent(saved),
+        });
+
+      default:
+        throw NaiAgentToolError(
+          'invalid_args',
+          'Unsupported schedule_event action: $action',
+        );
+    }
+  }
+
+  Map<String, dynamic> _handleRollCheck(
+    TextStory story,
+    Map<String, dynamic> params,
+  ) {
+    final expr = (params['expr'] as String? ?? '1d20').trim();
+    if (expr.isEmpty) {
+      throw const NaiAgentToolError(
+        'invalid_args',
+        'roll_check requires a non-empty dice expression (expr).',
+      );
+    }
+    final rawLabel = (params['label'] as String? ?? '').trim();
+    final label = rawLabel.isNotEmpty ? rawLabel : expr;
+    final rawMode = (params['mode'] as String? ?? 'interactive')
+        .trim()
+        .toLowerCase();
+    final isAuto = rawMode == 'auto';
+    final parsedExpr = TextDiceEngine.parse(expr);
+    final dc = (params['dc'] as num?)?.toInt();
+    final partialDc = (params['partial_dc'] as num?)?.toInt();
+    final rawCompare = (params['compare'] as String? ?? '').trim();
+    final compare = rawCompare.isNotEmpty
+        ? TextRollCompareMode.fromName(rawCompare)
+        : (parsedExpr.isPool
+              ? TextRollCompareMode.pool
+              : (dc == null
+                    ? TextRollCompareMode.raw
+                    : TextRollCompareMode.gte));
+
+    final modifiers = <TextDiceModifier>[];
+    final rawMods = params['modifiers'];
+    if (rawMods is List) {
+      for (final m in rawMods) {
+        if (m is! Map) continue;
+        final mLabel = (m['label'] ?? '').toString().trim();
+        final mVal = (m['value'] as num?)?.toInt() ?? 0;
+        if (mLabel.isNotEmpty || mVal != 0) {
+          modifiers.add(TextDiceModifier(label: mLabel, value: mVal));
+        }
+      }
+    }
+
+    final check = TextPendingRollCheck(
+      id: 'roll_${DateTime.now().microsecondsSinceEpoch}',
+      label: label,
+      expr: expr,
+      style: TextRollCheckStyle.fromName(params['style'] as String?),
+      compare: compare,
+      dc: dc,
+      partialDc: partialDc,
+      cocTiers: params['coc_tiers'] == true,
+      critSuccess: (params['crit_success'] as num?)?.toInt(),
+      critFail: (params['crit_fail'] as num?)?.toInt(),
+      modifiers: List.unmodifiable(modifiers),
+      icon: resolveTextPixelIconKey(
+        params['icon'] as String?,
+        fallback: 'dice',
+      ),
+      tone: _normalizeNarrativeTone(params['tone'] as String?),
+      createdAt: DateTime.now(),
+    );
+
+    if (isAuto) {
+      final hidden = params['hidden'] == true;
+      final result = TextDiceEngine.evaluate(
+        check,
+        isAuto: true,
+        hidden: hidden,
+        random: _random,
+      );
+      _recordAutoRollResult?.call(story.id, result);
+      return naiAgentTextResult({
+        'ok': true,
+        'mode': 'auto',
+        'hidden': hidden,
+        'result': result.toJson(),
+        'summary': result.toModelSummary(),
+      });
+    }
+
+    final setPending = _setPendingRollCheck;
+    if (setPending == null) {
+      throw const NaiAgentToolError(
+        'unavailable',
+        'Interactive roll_check is not configured in this runtime.',
+      );
+    }
+    setPending(story.id, check);
+    return naiAgentTextResult({
+      'ok': true,
+      'mode': 'interactive',
+      'status': 'pending_player_roll',
+      'check': check.toJson(),
+      'estimated_win_probability': double.parse(
+        check.estimatedWinProbability.toStringAsFixed(4),
+      ),
+      'instruction':
+          'Finish your brief setup prose inviting the player to roll, then stop this turn and wait for <roll_result> before narrating the outcome.',
+    });
+  }
+
+  Map<String, dynamic> _handleDeckManage(
+    TextStory story,
+    Map<String, dynamic> params,
+  ) {
+    final action = (params['action'] as String? ?? '').trim().toLowerCase();
+    final current = story.actionDeck ?? const TextActionDeck();
+
+    TextActionDeck saveDeck(TextActionDeck next) {
+      final updater = _updateActionDeck;
+      if (updater == null) {
+        throw const NaiAgentToolError(
+          'unavailable',
+          'Player Action Deck is not configured in this runtime.',
+        );
+      }
+      return updater(story.id, next);
+    }
+
+    switch (action) {
+      case 'get':
+        return naiAgentTextResult({
+          'ok': true,
+          'visible': current.isVisible,
+          'deck': current.toJson(),
+        });
+
+      case 'configure':
+        final hasWidth = params.containsKey('width');
+        final rawWidth = (params['width'] as num?)?.toDouble();
+        final hasMaxHeight = params.containsKey('max_height');
+        final rawMaxHeight = (params['max_height'] as num?)?.toDouble();
+        final hasCols = params.containsKey('columns');
+        final rawCols = (params['columns'] as num?)?.toInt();
+
+        final next = current.copyWith(
+          title: params.containsKey('title')
+              ? (params['title'] as String? ?? '').trim()
+              : null,
+          icon: params.containsKey('icon')
+              ? resolveTextPixelIconKey(
+                  params['icon'] as String?,
+                  fallback: 'backpack',
+                )
+              : null,
+          tone: params.containsKey('tone')
+              ? _normalizeNarrativeTone(params['tone'] as String?)
+              : null,
+          size: params.containsKey('size')
+              ? TextActionDeckSize.fromName(params['size'] as String?)
+              : null,
+          width: hasWidth && rawWidth != null && rawWidth > 0
+              ? rawWidth
+                    .clamp(
+                      TextActionDeck.minCustomWidth,
+                      TextActionDeck.maxCustomWidth,
+                    )
+                    .toDouble()
+              : null,
+          clearWidth: hasWidth && (rawWidth == null || rawWidth <= 0),
+          maxHeight: hasMaxHeight && rawMaxHeight != null && rawMaxHeight > 0
+              ? rawMaxHeight
+                    .clamp(
+                      TextActionDeck.minCustomMaxHeight,
+                      TextActionDeck.maxCustomMaxHeight,
+                    )
+                    .toDouble()
+              : null,
+          clearMaxHeight:
+              hasMaxHeight && (rawMaxHeight == null || rawMaxHeight <= 0),
+          columns: hasCols && rawCols != null && rawCols > 0
+              ? rawCols.clamp(1, 2)
+              : null,
+          clearColumns: hasCols && (rawCols == null || rawCols <= 0),
+        );
+        final saved = saveDeck(next);
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'configured',
+          'visible': saved.isVisible,
+          'deck': saved.toJson(),
+        });
+
+      case 'upsert_tab':
+        final rawTabTitle =
+            (params['tab_title'] as String? ?? params['title'] as String? ?? '')
+                .trim();
+        final rawTabId = (params['tab_id'] as String? ?? '').trim();
+        final tabId = rawTabId.isNotEmpty
+            ? rawTabId
+            : _slugifyCardId(rawTabTitle);
+        if (tabId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage upsert_tab requires tab_id or tab_title.',
+          );
+        }
+        final existingIdx = current.tabs.indexWhere((t) => t.id == tabId);
+        final existing = existingIdx >= 0 ? current.tabs[existingIdx] : null;
+        final tabTitle = rawTabTitle.isNotEmpty
+            ? rawTabTitle
+            : (existing?.title ?? tabId);
+        final hasCap = params.containsKey('capacity');
+        final rawCap = (params['capacity'] as num?)?.toInt();
+        final tabIconParam =
+            (params['tab_icon'] as String? ?? params['icon'] as String?);
+        final tabToneParam =
+            (params['tab_tone'] as String? ?? params['tone'] as String?);
+        final nextItems = params['items'] is List
+            ? _parseActionItemsList(params['items'] as List)
+            : (existing?.items ?? const <TextActionItem>[]);
+        final updatedTab = TextActionTab(
+          id: tabId,
+          title: tabTitle,
+          icon: tabIconParam != null && tabIconParam.trim().isNotEmpty
+              ? resolveTextPixelIconKey(tabIconParam, fallback: 'backpack')
+              : (existing?.icon ?? 'backpack'),
+          tone: tabToneParam != null
+              ? (tabToneParam.trim().isEmpty
+                    ? ''
+                    : _normalizeNarrativeTone(tabToneParam))
+              : (existing?.tone ?? ''),
+          capacity: hasCap
+              ? (rawCap != null && rawCap > 0 ? rawCap : null)
+              : existing?.capacity,
+          items: List.unmodifiable(nextItems),
+        );
+        final tabs = [...current.tabs];
+        if (existingIdx >= 0) {
+          tabs[existingIdx] = updatedTab;
+        } else {
+          tabs.add(updatedTab);
+        }
+        final saved = saveDeck(current.copyWith(tabs: List.unmodifiable(tabs)));
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'tab_upserted',
+          'visible': saved.isVisible,
+          'tab': updatedTab.toJson(),
+          'used': updatedTab.items.length,
+          if (updatedTab.capacity != null) 'capacity': updatedTab.capacity,
+          'over_capacity': updatedTab.isOverCapacity,
+          if (updatedTab.isOverCapacity) 'excess': updatedTab.overflowCount,
+        });
+
+      case 'replace_tab_items':
+        final rawTabId = (params['tab_id'] as String? ?? '').trim();
+        final tabId = rawTabId.isNotEmpty
+            ? rawTabId
+            : (current.tabs.length == 1 ? current.tabs.first.id : '');
+        if (tabId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage replace_tab_items requires tab_id.',
+          );
+        }
+        final existingIdx = current.tabs.indexWhere((t) => t.id == tabId);
+        final newItems = params['items'] is List
+            ? _parseActionItemsList(params['items'] as List)
+            : const <TextActionItem>[];
+        final tabs = [...current.tabs];
+        final TextActionTab updatedTab;
+        if (existingIdx >= 0) {
+          final existing = tabs[existingIdx];
+          final rawTabTitle = (params['tab_title'] as String? ?? '').trim();
+          final rawCap = (params['capacity'] as num?)?.toInt();
+          updatedTab = existing.copyWith(
+            title: rawTabTitle.isNotEmpty ? rawTabTitle : null,
+            capacity: params.containsKey('capacity') && rawCap != null && rawCap > 0
+                ? rawCap
+                : null,
+            clearCapacity:
+                params.containsKey('capacity') && (rawCap == null || rawCap <= 0),
+            items: List.unmodifiable(newItems),
+          );
+          tabs[existingIdx] = updatedTab;
+        } else {
+          final rawTabTitle =
+              (params['tab_title'] as String? ?? params['title'] as String? ?? '')
+                  .trim();
+          final rawCap = (params['capacity'] as num?)?.toInt();
+          updatedTab = TextActionTab(
+            id: tabId,
+            title: rawTabTitle.isNotEmpty ? rawTabTitle : tabId,
+            icon: resolveTextPixelIconKey(
+              params['tab_icon'] as String?,
+              fallback: 'backpack',
+            ),
+            tone: (params['tab_tone'] as String? ?? '').trim().isEmpty
+                ? ''
+                : _normalizeNarrativeTone(params['tab_tone'] as String?),
+            capacity: rawCap != null && rawCap > 0 ? rawCap : null,
+            items: List.unmodifiable(newItems),
+          );
+          tabs.add(updatedTab);
+        }
+        saveDeck(current.copyWith(tabs: List.unmodifiable(tabs)));
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'tab_items_replaced',
+          'tab_id': updatedTab.id,
+          'count': updatedTab.items.length,
+          if (updatedTab.capacity != null) 'capacity': updatedTab.capacity,
+          'over_capacity': updatedTab.isOverCapacity,
+          if (updatedTab.isOverCapacity) 'excess': updatedTab.overflowCount,
+        });
+
+      case 'remove_tab':
+        final tabId = (params['tab_id'] as String? ?? '').trim();
+        if (tabId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage remove_tab requires tab_id.',
+          );
+        }
+        final remaining = current.tabs
+            .where((t) => t.id != tabId)
+            .toList(growable: false);
+        final removed = remaining.length != current.tabs.length;
+        final saved = saveDeck(
+          current.copyWith(tabs: List.unmodifiable(remaining)),
+        );
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'tab_removed',
+          'tab_id': tabId,
+          'removed': removed,
+          'visible': saved.isVisible,
+        });
+
+      case 'upsert_item':
+        final rawItem = params['item'] is Map
+            ? Map<String, dynamic>.from(params['item'] as Map)
+            : params;
+        final rawTabId = (params['tab_id'] as String? ?? '').trim();
+        final tabId = rawTabId.isNotEmpty
+            ? rawTabId
+            : (current.tabs.length == 1
+                  ? current.tabs.first.id
+                  : _slugifyCardId(
+                      (params['tab_title'] as String? ??
+                              current.title)
+                          .trim(),
+                    ));
+        if (tabId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage upsert_item requires tab_id (or an existing single tab).',
+          );
+        }
+        final tabs = [...current.tabs];
+        var tabIdx = tabs.indexWhere((t) => t.id == tabId);
+        if (tabIdx < 0) {
+          final fallbackTitle = (params['tab_title'] as String? ?? '').trim();
+          final rawCap = (params['capacity'] as num?)?.toInt();
+          tabs.add(
+            TextActionTab(
+              id: tabId,
+              title: fallbackTitle.isNotEmpty
+                  ? fallbackTitle
+                  : (current.title.isNotEmpty ? current.title : tabId),
+              icon: resolveTextPixelIconKey(
+                params['tab_icon'] as String?,
+                fallback: current.effectiveIcon,
+              ),
+              capacity: rawCap != null && rawCap > 0 ? rawCap : null,
+            ),
+          );
+          tabIdx = tabs.length - 1;
+        }
+        final tab = tabs[tabIdx];
+        final candidateId =
+            (rawItem['id'] as String? ?? params['item_id'] as String? ?? '')
+                .trim();
+        final existingItemIdx = candidateId.isEmpty
+            ? -1
+            : tab.items.indexWhere((i) => i.id == candidateId);
+        final parsedItem = _parseActionItem(
+          rawItem,
+          fallbackId: candidateId,
+          existing: existingItemIdx >= 0 ? tab.items[existingItemIdx] : null,
+        );
+        if (parsedItem == null) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage upsert_item requires item.name (and item.id or name).',
+          );
+        }
+        final nextItems = [...tab.items];
+        if (existingItemIdx >= 0) {
+          nextItems[existingItemIdx] = parsedItem;
+        } else {
+          final byId = nextItems.indexWhere((i) => i.id == parsedItem.id);
+          if (byId >= 0) {
+            nextItems[byId] = parsedItem;
+          } else {
+            nextItems.add(parsedItem);
+          }
+        }
+        final updatedTab = tab.copyWith(items: List.unmodifiable(nextItems));
+        tabs[tabIdx] = updatedTab;
+        saveDeck(current.copyWith(tabs: List.unmodifiable(tabs)));
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'item_upserted',
+          'tab_id': updatedTab.id,
+          'item': parsedItem.toJson(),
+          'used': updatedTab.items.length,
+          if (updatedTab.capacity != null) 'capacity': updatedTab.capacity,
+          'over_capacity': updatedTab.isOverCapacity,
+          if (updatedTab.isOverCapacity) 'excess': updatedTab.overflowCount,
+        });
+
+      case 'remove_item':
+        final itemId =
+            (params['item_id'] as String? ??
+                    params['id'] as String? ??
+                    (params['item'] is Map
+                        ? (params['item'] as Map)['id'] as String?
+                        : null) ??
+                    '')
+                .trim();
+        if (itemId.isEmpty) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'deck_manage remove_item requires item_id.',
+          );
+        }
+        final rawTabId = (params['tab_id'] as String? ?? '').trim();
+        final tabs = [...current.tabs];
+        String? foundTabId;
+        var removed = false;
+        for (var i = 0; i < tabs.length; i++) {
+          final t = tabs[i];
+          if (rawTabId.isNotEmpty && t.id != rawTabId) continue;
+          final kept = t.items.where((it) => it.id != itemId).toList();
+          if (kept.length != t.items.length) {
+            tabs[i] = t.copyWith(items: List.unmodifiable(kept));
+            foundTabId = t.id;
+            removed = true;
+            if (rawTabId.isNotEmpty) break;
+          }
+        }
+        if (removed) {
+          saveDeck(current.copyWith(tabs: List.unmodifiable(tabs)));
+        }
+        return naiAgentTextResult({
+          'ok': true,
+          'action': 'item_removed',
+          if (foundTabId != null) 'tab_id': foundTabId,
+          'item_id': itemId,
+          'removed': removed,
+        });
+
+      default:
+        throw NaiAgentToolError(
+          'invalid_args',
+          'Unsupported deck_manage action: $action',
+        );
+    }
+  }
+
+  static List<TextActionItem> _parseActionItemsList(List<dynamic> rawList) {
+    final result = <TextActionItem>[];
+    final seenIds = <String>{};
+    for (final entry in rawList) {
+      if (entry is! Map) continue;
+      final parsed = _parseActionItem(Map<String, dynamic>.from(entry));
+      if (parsed == null) continue;
+      if (seenIds.add(parsed.id)) {
+        result.add(parsed);
+      }
+    }
+    return result;
+  }
+
+  static TextActionItem? _parseActionItem(
+    Map<String, dynamic> raw, {
+    String fallbackId = '',
+    TextActionItem? existing,
+  }) {
+    final name = (raw['name'] as String? ?? existing?.name ?? '').trim();
+    if (name.isEmpty) return null;
+    final rawId = (raw['id'] as String? ?? fallbackId).trim();
+    final id = rawId.isNotEmpty
+        ? rawId
+        : (existing?.id.isNotEmpty == true
+              ? existing!.id
+              : _slugifyCardId(name));
+    if (id.isEmpty) return null;
+    return TextActionItem(
+      id: id,
+      name: name,
+      hint: raw.containsKey('hint')
+          ? (raw['hint'] as String? ?? '').trim()
+          : (existing?.hint ?? ''),
+      icon: raw.containsKey('icon')
+          ? resolveTextPixelIconKey(
+              raw['icon'] as String?,
+              fallback: existing?.icon ?? 'spark',
+            )
+          : (existing?.icon ?? 'spark'),
+      tone: raw.containsKey('tone')
+          ? _normalizeNarrativeTone(raw['tone'] as String?)
+          : (existing?.tone ?? 'accent'),
+      meta: raw.containsKey('meta')
+          ? (raw['meta'] as String? ?? '').trim()
+          : (existing?.meta ?? ''),
+      verb: raw.containsKey('verb')
+          ? (raw['verb'] as String? ?? '').trim()
+          : (existing?.verb ?? ''),
+      enabled: raw.containsKey('enabled')
+          ? raw['enabled'] != false
+          : (existing?.enabled ?? true),
+      discardable: raw.containsKey('discardable')
+          ? raw['discardable'] == true
+          : (existing?.discardable ?? false),
+    );
+  }
+
+  Map<String, dynamic> _handleStoryStage(
+    TextStory story,
+    Map<String, dynamic> params,
+  ) {
+    final updater = _updateStage;
+    if (updater == null) {
+      throw const NaiAgentToolError(
+        'unavailable',
+        'story_stage is not configured in this runtime.',
+      );
+    }
+    final hasSubtitle = params.containsKey('subtitle');
+    final nextSubtitle = hasSubtitle
+        ? (params['subtitle']?.toString() ?? '').trim()
+        : null;
+    final clearBg = params['clear_bg_fx'] == true;
+    final hasBgChange =
+        clearBg ||
+        params.containsKey('bg_fx') ||
+        params.containsKey('bg_tone') ||
+        params.containsKey('bg_intensity');
+
+    TextStoryStageState? nextStage;
+    if (clearBg) {
+      nextStage = const TextStoryStageState();
+    } else if (hasBgChange) {
+      final cur = story.stageState;
+      final fx = params.containsKey('bg_fx')
+          ? TextStageBgFx.fromName(params['bg_fx']?.toString())
+          : cur.bgFx;
+      final tone = params.containsKey('bg_tone')
+          ? ((params['bg_tone']?.toString() ?? '').trim().isEmpty
+                ? ''
+                : _normalizeNarrativeTone(params['bg_tone']?.toString()))
+          : cur.bgTone;
+      final intensity = params.containsKey('bg_intensity')
+          ? TextStageBgIntensity.fromName(params['bg_intensity']?.toString())
+          : cur.bgIntensity;
+      nextStage = fx == TextStageBgFx.none
+          ? const TextStoryStageState()
+          : TextStoryStageState(bgFx: fx, bgTone: tone, bgIntensity: intensity);
+    }
+
+    final pulse = TextStagePulseFx.tryParse(params['pulse_fx']?.toString());
+    final pulseTone = params.containsKey('bg_tone')
+        ? _normalizeNarrativeTone(params['bg_tone']?.toString())
+        : (nextStage?.bgTone.isNotEmpty == true
+              ? nextStage!.bgTone
+              : story.stageState.bgTone);
+
+    final applied = updater(
+      story.id,
+      subtitle: nextSubtitle,
+      stageState: nextStage,
+      pulseFx: pulse,
+      pulseTone: pulseTone,
+    );
+    return naiAgentTextResult({
+      'ok': true,
+      if (hasSubtitle) 'subtitle': nextSubtitle,
+      'stage': applied.toContextSummary(),
+      if (pulse != null) 'pulse_fx': pulse.name,
+    });
+  }
+
+  static String _normalizeNarrativeTone(String? raw) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return 'accent';
+    final lower = s.toLowerCase();
+    const valid = {'accent', 'warn', 'danger', 'mystic', 'emerald', 'muted'};
+    if (valid.contains(lower)) return lower;
+    if (RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(s)) return s.toUpperCase();
+    if (RegExp(r'^#[0-9A-Fa-f]{3}$').hasMatch(s)) {
+      return '#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}'.toUpperCase();
+    }
+    return 'accent';
   }
 
   static TextStoryBoardCardKind _inferCardKind(

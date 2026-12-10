@@ -20,6 +20,7 @@
 功能图标母版在 `studio_icons/`，`generate_studio_icons.py` 同时生成 `assets/fonts/StudioIcons.ttf`、参考面板 SVG 和 `studio_icon_paths.dart`；码位不重排，不复用仍有调用者的字位。修改母版后完整生成并检查旧字形 / 度量，不把生成参考图切成控件位图。
 
 - Agent 桥接专用母版为 `agent_bridge_link.svg`，由 `BridgeLinkIcon` 原生绘制运动分段，不加入字体码位或改变设置集成字形。24 网格、2.7 描边，实际 16px / 1.8px；只在执行时微动，遵守减少动态效果与 TickerMode。绿色代表内容确认，灰色等待 / 内容变化，橙色失败；固定 24px 槽无背景、阴影或点击水波。
+- 文本工作区导航三枚原创图标母版为 `studio_icons/text_stories.svg`（故事工坊 · 稿纸页框与钢笔尖）、`text_lorebook.svg`（故事设定库 · 星徽典籍）、`text_presets.svg`（预设与剧本 · 叠层剧本推子卡），遵循 24 网格、1.7 描边、圆端帽规范，由 `lib/presentation/ui/nav/nav_text_icons.dart` 的 `TextNavAnimatedIcon` 原生矢量绘制并承接点击分部件动效（不改动 `StudioIcons.ttf` 码位，遵守 `reducedMotion` / `disableAnimations` / `TickerMode`）；`NavRail` 与 `NavPanel` 在「故事工坊」下方加主工作区分隔线。
 - 导航、块库、积木、遗传与参考卡片使用现有 StudioIcons 和 Flutter 点击动效。积木为双凸点轻量砖块，开关弹窗与关闭动效保留；常规按钮继续用 Material 图标。
 - 本地画廊使用 `gallery_*.svg` 细线图标（`0xe919`–`0xe944`），24 网格、1.7 描边、圆端；选择圈勾加粗、收藏心形实心。网格 / 瀑布流视图为 `galleryViewGrid` / `galleryViewMasonry`；火车流单独保留 Material `view_day_outlined`。末尾未使用的 rows 字形已删除，不重新添加。
 - 参考卡片继续使用图生图、风格迁移与精准参考字形（`0xe90b`–`0xe90d`）；点击时立即展开 / 收起，随后播放既有分阶段动效，Reduced Motion 降为静态。

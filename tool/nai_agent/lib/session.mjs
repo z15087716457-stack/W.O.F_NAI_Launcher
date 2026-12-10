@@ -106,6 +106,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
       ? ['Tool map:',
         '- Dynamic Story Board & Visual Craft subagent: board_agent(message) — send plot/state changes, sorting requests, or SVG/interactive scene ideas in plain language; the subagent owns all panel cards and replies with a concise summary.',
         '- Story-exclusive Lorebook: lorebook_manage (list / get / upsert / delete) for persistent world canon in this story.',
+        '- Proactive world events & timed choices: schedule_event (set / cancel / list) — schedule hidden delayed events or visible countdown deadlines with genre-fitting icon, color tone, tag, and border fx.',
+        '- True-RNG skill checks & interactive dice: roll_check (mode="interactive"|"auto", style="plaque"|"horizon"|"crest"|"ticket"|"tumbler"|"wheel"|"lot") — unrestricted cryptographic dice checks with fair normal odds.',
+        '- Custom Player Action Deck: deck_manage (configure / upsert_tab / replace_tab_items / remove_tab / upsert_item / remove_item / get) — custom bottom-bar backpack, shop/ledger, terminal, or concept palette with optional capacity soft-overload.',
+        '- Story subtitle & canvas stage atmosphere: story_stage (subtitle?, bg_fx?, bg_tone?, bg_intensity?, pulse_fx?, clear_bg_fx?) — update the header subtitle/epigraph or set subtle reading-canvas atmosphere (vignette/mist/embers/rain/snow/static) and one-shot cues (flash/quake/heartbeat).',
         '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
       ].join('\n')
     : isTextProfile

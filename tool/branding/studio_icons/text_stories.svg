@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path id="page" d="M9.2 20.5H5Q3 20.5 3 18.5V5Q3 3 5 3H16.5Q18.5 3 18.5 5V8.8"/>
+  <path id="lines" stroke-width="1.55" d="M6.4 7.6H14.6 M6.4 11.4H12.2"/>
+  <path id="ink" stroke-width="1.55" d="M6.4 15.2H10.2"/>
+  <path id="nib" stroke-width="1.65" d="M11.6 21L13.5 15.3L18.1 10.7L20.9 13.5L16.3 18.1Z M11.6 21L15.6 17"/>
+</svg>

@@ -83,6 +83,24 @@ class TextStoryPiCompactionResult {
   final String? sessionFile;
 }
 
+/// 主动世界系统触发一轮 GM 主动演出的上下文载荷。
+@immutable
+class TextProactiveTurnTrigger {
+  const TextProactiveTurnTrigger({
+    required this.kind,
+    required this.prompt,
+    this.label = '',
+    this.tag = '',
+    this.remainingBurstAfterThis = 0,
+  });
+
+  final TextProactiveEventKind kind;
+  final String prompt;
+  final String label;
+  final String tag;
+  final int remainingBurstAfterThis;
+}
+
 /// 第三方故事 Pi 引擎桥接抽象（便于单测注入假桥接，生产环境由 `TextStoryPiBridge` 实现）。
 abstract class TextStoryPiEngineBridge {
   Future<TextStoryPiTurnResult> runTurn({
@@ -95,6 +113,10 @@ abstract class TextStoryPiEngineBridge {
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
     List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
@@ -250,6 +272,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
     List<String> pendingEdits = const [],
   }) {
     final expander = TextStudioMacroExpander.forStory(story, persona: persona);
@@ -318,6 +344,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     final extraScan = [
       userInputText,
       if (steeringInstruction != null) steeringInstruction,
+      for (final a in invokedActions) '${a.name} ${a.verb}'.trim(),
     ].where((s) => s.trim().isNotEmpty).join('\n');
     final loreEval = TextLorebookEvaluator.evaluate(
       story: story,
@@ -336,6 +363,60 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     }
 
     if (!isOocChat &&
+        (story.subtitle.trim().isNotEmpty || story.stageState.isActive)) {
+      final stageParts = <String>[
+        if (story.subtitle.trim().isNotEmpty)
+          'subtitle="${story.subtitle.trim()}"',
+        story.stageState.toContextSummary(),
+      ];
+      dynamicNotes.add(
+        '[Story Stage — subtitle & canvas atmosphere; update or clear via story_stage]\n'
+        '${stageParts.join(' | ')}',
+      );
+    }
+
+    if (!isOocChat && story.actionDeck != null && story.actionDeck!.isVisible) {
+      dynamicNotes.add(
+        '[Player Action Deck — custom interactive controls visible to player; maintain via deck_manage]\n'
+        '${story.actionDeck!.toContextSummary()}',
+      );
+    }
+
+    if (!isOocChat && invokedActions.isNotEmpty) {
+      final actionLines = invokedActions
+          .map((a) => '- ${a.toContextLine()}')
+          .join('\n');
+      dynamicNotes.add('[Player Invoked Actions This Turn]\n$actionLines');
+    }
+
+    if (!isOocChat && discardedActions.isNotEmpty) {
+      final discardLines = discardedActions
+          .map((d) => '- ${d.toContextLine()}')
+          .join('\n');
+      dynamicNotes.add(
+        '[Player Discarded Items This Turn — already removed from player deck]\n$discardLines',
+      );
+    }
+
+    if (!isOocChat && story.scheduledEvents.isNotEmpty) {
+      final evLines = story.scheduledEvents
+          .map((e) {
+            final sec = e.remainingSeconds.ceil();
+            final cancelFlag = e.cancelOnUserInput
+                ? 'cancel_on_input=true'
+                : 'cancel_on_input=false';
+            final memo = e.prompt.length > 140
+                ? '${e.prompt.substring(0, 140)}…'
+                : e.prompt;
+            return '- [${e.id}] kind=${e.kind.name}, ~${sec}s left, $cancelFlag: $memo';
+          })
+          .join('\n');
+      dynamicNotes.add(
+        '[Pending World Events — cancel or update via schedule_event if the player already changed the situation]\n$evLines',
+      );
+    }
+
+    if (!isOocChat &&
         steeringInstruction != null &&
         steeringInstruction.trim().isNotEmpty) {
       dynamicNotes.add(
@@ -351,7 +432,36 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     }
 
     final trimmedInput = userInputText.trim();
-    if (isOocChat) {
+    if (rollResultTrigger != null) {
+      sections.add(
+        '<roll_result>\n'
+        'The player completed the interactive dice check:\n'
+        '${rollResultTrigger.toModelSummary()}\n'
+        'Narrate the immediate outcome directly in pure, immersive story prose based strictly on this verified result. '
+        'Never repeat dice math, tool names, or raw JSON in prose; honor criticals, partial successes, and failures faithfully.\n'
+        '</roll_result>',
+      );
+    } else if (proactiveTrigger != null) {
+      final kindName = proactiveTrigger.kind.name;
+      final limitNote = proactiveTrigger.remainingBurstAfterThis <= 0
+          ? 'This is the final consecutive unanswered proactive turn (limit reached); do NOT call schedule_event again until the player responds.'
+          : 'You may follow up with schedule_event only if genuinely warranted (${proactiveTrigger.remainingBurstAfterThis} consecutive proactive turn(s) remaining before auto-pause).';
+      final header = switch (proactiveTrigger.kind) {
+        TextProactiveEventKind.deadline =>
+          'A timed story deadline just expired before the player acted.',
+        TextProactiveEventKind.idle =>
+          'The player remained silent for a stretch; gently advance the ambient world or let an NPC react without forcing the player\'s choices.',
+        TextProactiveEventKind.event =>
+          'A scheduled world event just occurred while the scene unfolded.',
+      };
+      sections.add(
+        '<proactive_event kind="$kindName">\n'
+        '$header Write the unfolding consequence directly in pure, immersive story prose (never mention timers, schedules, or tools). '
+        'Respect player agency in Adventure mode—do not write actions or dialogue for the player. $limitNote\n\n'
+        '${expander.expand(proactiveTrigger.prompt.trim())}\n'
+        '</proactive_event>',
+      );
+    } else if (isOocChat) {
       sections.add(
         '<ooc_chat>\n'
         'The player is speaking to you OUT OF CHARACTER (behind the scenes). '
@@ -369,6 +479,13 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         _ => expandedInput,
       };
       sections.add(labeled);
+    } else if (!isOocChat &&
+        (invokedActions.isNotEmpty || discardedActions.isNotEmpty)) {
+      final parts = <String>[
+        for (final a in invokedActions) a.toContextLine(),
+        for (final d in discardedActions) d.toContextLine(),
+      ];
+      sections.add('[Player Action]\n${parts.join('\n')}');
     } else {
       sections.add('Continue the story directly from where it left off.');
     }
@@ -592,6 +709,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
     List<String> pendingEdits = const [],
     bool branchBeforeRun = false,
     String? branchParentEntryId,
@@ -615,6 +736,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       steeringInstruction: steeringInstruction,
       isOocChat: isOocChat,
       inputMode: inputMode,
+      proactiveTrigger: proactiveTrigger,
+      invokedActions: invokedActions,
+      discardedActions: discardedActions,
+      rollResultTrigger: rollResultTrigger,
       pendingEdits: pendingEdits,
     );
 
@@ -922,6 +1047,61 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         final name = (args['name'] ?? args['query'] ?? args['id'] ?? '')
             .toString();
         return name.isNotEmpty ? '$action · $name' : action;
+      case 'schedule_event':
+        final action = (args['action'] ?? '').toString();
+        if (action == 'set') {
+          final kind = (args['kind'] ?? 'event').toString();
+          final sec = args['delay_seconds'];
+          final label = (args['label'] ?? args['tag'] ?? '').toString().trim();
+          final parts = <String>[
+            action,
+            kind,
+            if (sec != null) '${sec}s',
+            if (label.isNotEmpty) label,
+          ];
+          return parts.join(' · ');
+        }
+        final id = (args['id'] ?? '').toString().trim();
+        return id.isNotEmpty ? '$action · $id' : action;
+      case 'roll_check':
+        final mode = (args['mode'] ?? 'interactive').toString().trim();
+        final expr = (args['expr'] ?? '').toString().trim();
+        final label = (args['label'] ?? '').toString().trim();
+        final dc = args['dc'];
+        final parts = <String>[
+          mode,
+          if (expr.isNotEmpty) expr,
+          if (dc != null) 'DC $dc',
+          if (label.isNotEmpty) label,
+        ];
+        return parts.join(' · ');
+      case 'deck_manage':
+        final action = (args['action'] ?? '').toString().trim();
+        final itemName = args['item'] is Map
+            ? ((args['item'] as Map)['name'] ??
+                      (args['item'] as Map)['id'] ??
+                      '')
+                  .toString()
+                  .trim()
+            : '';
+        final titleOrTab = (args['title'] ?? args['tab_title'] ?? '')
+            .toString()
+            .trim();
+        final fallbackId = (args['tab_id'] ?? args['item_id'] ?? '')
+            .toString()
+            .trim();
+        final target = titleOrTab.isNotEmpty
+            ? titleOrTab
+            : (itemName.isNotEmpty ? itemName : fallbackId);
+        return target.isNotEmpty ? '$action · $target' : action;
+      case 'story_stage':
+        final parts = <String>[
+          if (args['clear_bg_fx'] == true) 'clear_bg_fx',
+          if (args['bg_fx'] != null) 'bg=${args['bg_fx']}',
+          if (args['pulse_fx'] != null) 'pulse=${args['pulse_fx']}',
+          if (args['subtitle'] != null) 'subtitle',
+        ];
+        return parts.join(' · ');
       case 'bash':
         final cmd = (args['command'] ?? '').toString().trim().replaceAll(
           RegExp(r'\s+'),
@@ -1069,6 +1249,36 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
                 cancellation: cancellation,
               ),
       forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
+      upsertScheduledEvent: (id, event) => ref
+          .read(textStudioControllerProvider.notifier)
+          .upsertScheduledEvent(id, event),
+      cancelScheduledEvent: (id, {eventId}) => ref
+          .read(textStudioControllerProvider.notifier)
+          .cancelScheduledEvent(id, eventId: eventId),
+      setPendingRollCheck: (id, check) => ref
+          .read(textStudioControllerProvider.notifier)
+          .setPendingRollCheck(id, check),
+      recordAutoRollResult: (id, result) => ref
+          .read(textStudioControllerProvider.notifier)
+          .recordAutoRollResult(id, result),
+      updateActionDeck: (id, deck) => ref
+          .read(textStudioControllerProvider.notifier)
+          .updateActionDeck(id, deck),
+      updateStage: (
+        id, {
+        subtitle,
+        stageState,
+        pulseFx,
+        pulseTone,
+      }) => ref
+          .read(textStudioControllerProvider.notifier)
+          .updateStoryStage(
+            id,
+            subtitle: subtitle,
+            stageState: stageState,
+            pulseFx: pulseFx,
+            pulseTone: pulseTone,
+          ),
       isAlive: () => alive,
     ),
   );
