@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'text_soundscape_models.dart';
+import 'text_stage_visual_models.dart';
 
 /// 全局基础吐字速度偏好（`#8`）。
 enum TextRevealSpeed {
@@ -231,11 +232,15 @@ class TextStageTextOp extends TextStageInlineOp {
     required this.text,
     this.style = const TextStageInlineStyle(),
     this.pace = TextStagePace.normal,
+    this.visualOpIndex,
   });
 
   final String text;
   final TextStageInlineStyle style;
   final TextStagePace pace;
+
+  /// 该段文字关联的视觉舞台指令序号（用于点击历史台词/节点精确还原当时画面；无视觉节点时为 null）。
+  final int? visualOpIndex;
 
   int get runeLength => text.runes.length;
 }
@@ -299,6 +304,65 @@ class TextStageSfxOp extends TextStageAudioOp {
   final double pitch;
 }
 
+/// 零宽度隐形视觉舞台指令基类（正文绝不渲染任何标签或表情胶囊）。
+sealed class TextStageVisualOp extends TextStageInlineOp {
+  const TextStageVisualOp({required this.opIndex});
+
+  final int opIndex;
+}
+
+/// 场景背景图流式指令 `<bg id="..." transition="fade|black" blur="true|false"/>`。
+@immutable
+class TextStageBgOp extends TextStageVisualOp {
+  const TextStageBgOp({
+    required super.opIndex,
+    this.id,
+    this.transition,
+    this.blur,
+  });
+
+  final String? id;
+  final TextStageBgTransition? transition;
+  final bool? blur;
+}
+
+/// 实体上台 / 换槽 / 换身体 / 切表情 / 水平镜像 / 动作 / 退场流式指令（来自 `<cue/>`、`<expr/>` 或 `<say>`）。
+@immutable
+class TextStageCueOp extends TextStageVisualOp {
+  const TextStageCueOp({
+    required super.opIndex,
+    required this.id,
+    this.pose,
+    this.expr,
+    this.slot,
+    this.scale,
+    this.flip,
+    this.glow,
+    this.hasGlowAttr = false,
+    this.kine,
+    this.fx,
+    this.solo = false,
+    this.isLeave = false,
+    this.isClearAll = false,
+    this.fromSay = false,
+  });
+
+  final String id;
+  final String? pose;
+  final String? expr;
+  final TextStageSlot? slot;
+  final double? scale;
+  final bool? flip;
+  final String? glow;
+  final bool hasGlowAttr;
+  final TextStageBodyKine? kine;
+  final TextStageSpriteFx? fx;
+  final bool solo;
+  final bool isLeave;
+  final bool isClearAll;
+  final bool fromSay;
+}
+
 sealed class TextStageBlock {
   const TextStageBlock({required this.ops});
 
@@ -322,6 +386,7 @@ class TextStageSayBlock extends TextStageBlock {
     this.icon = '',
     this.tintSpeech = false,
     this.isClosed = true,
+    this.entryVisualOpIndex,
     required super.ops,
   });
 
@@ -332,6 +397,9 @@ class TextStageSayBlock extends TextStageBlock {
   final String icon;
   final bool tintSpeech;
   final bool isClosed;
+
+  /// 该 `<say>` 块开场对应的视觉舞台指令序号（点击角色名或台词可回看当时舞台）。
+  final int? entryVisualOpIndex;
 }
 
 @immutable
@@ -341,6 +409,7 @@ class TextStageDocument {
     required this.totalVisibleRunes,
     required this.hasStageMarkup,
     required this.hasAudioMarkup,
+    this.hasVisualMarkup = false,
     required this.hasUnclosedTail,
   });
 
@@ -348,6 +417,7 @@ class TextStageDocument {
   final int totalVisibleRunes;
   final bool hasStageMarkup;
   final bool hasAudioMarkup;
+  final bool hasVisualMarkup;
   final bool hasUnclosedTail;
 }
 
@@ -368,9 +438,9 @@ class TextStageRevealStep {
   final bool isPause;
 }
 
-/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11` + 02 沉浸声场）：
-/// - 白名单仅放行 6 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<amb/>`、`<sfx/>`；
-/// - `<amb/>` 与 `<sfx/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
+/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11` + 02 沉浸声场 + 05 通用视觉舞台）：
+/// - 白名单仅放行 9 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>`；
+/// - `<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
 /// - 绝不放行任意 HTML/CSS/JS；非白名单尖括号原样作为普通文本展示；
 /// - 流式接收期间自动暂留末尾 <= 96 字符的未闭合半截白名单标签，彻底杜绝标签闪露，超长自动回退原样输出永不卡死；
 /// - 支持未闭合 `<say>` 块在流式输出期间即刻展开角色名、名后特效与渐隐细线，台词实时逐字吐出。
@@ -383,19 +453,19 @@ class TextNarrativeStageParser {
   static const int defaultPauseMs = 450;
 
   static final RegExp _whitelistProbeRe = RegExp(
-    r'<(?:\/?(?:say|pace|tx|amb|sfx)|pause)\b',
+    r'<(?:\/?(?:say|pace|tx|amb|sfx|bg|cue|expr)|pause)\b',
     caseSensitive: false,
   );
 
   /// 匹配模型误造的非白名单**纯英文小写成对 XML 标签**（如 `<tone>...</tone>`、`<note>...</note>`）。
-  /// 严格排除 6 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
+  /// 严格排除 9 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
   static final RegExp _hallucinatedPairedXmlRe = RegExp(
-    r'<((?!say\b|pace\b|tx\b|pause\b|amb\b|sfx\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
+    r'<((?!say\b|pace\b|tx\b|pause\b|amb\b|sfx\b|bg\b|cue\b|expr\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
   );
 
-  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`、`<amb id="ra`、`<sfx id="kn`）。
+  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`、`<amb id="ra`、`<sfx id="kn`、`<bg id="co`、`<cue id="ah`、`<expr id="sh`）。
   static final RegExp _partialTailTagRe = RegExp(
-    r'<(?:\/?(?:s(?:a(?:y)?|f(?:x)?)?|a(?:m(?:b)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?)?(?:[\s\/][^>]*)?)?$',
+    r'<(?:\/?(?:s(?:a(?:y)?|f(?:x)?)?|a(?:m(?:b)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?|b(?:g)?|c(?:u(?:e)?)?|e(?:x(?:p(?:r)?)?)?)?(?:[\s\/][^>]*)?)?$',
     caseSensitive: false,
   );
 
@@ -409,7 +479,7 @@ class TextNarrativeStageParser {
   );
 
   static final RegExp _inlineTokenRe = RegExp(
-    r'<pause\b([^>]*?)\/?>|<amb\b([^>]*?)\/?>|<\/amb\s*>|<sfx\b([^>]*?)\/?>|<\/sfx\s*>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
+    r'<pause\b([^>]*?)\/?>|<amb\b([^>]*?)\/?>|<\/amb\s*>|<sfx\b([^>]*?)\/?>|<\/sfx\s*>|<bg\b([^>]*?)\/?>|<\/bg\s*>|<cue\b([^>]*?)\/?>|<\/cue\s*>|<expr\b([^>]*?)\/?>|<\/expr\s*>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
     caseSensitive: false,
     dotAll: true,
   );
@@ -492,6 +562,7 @@ class TextNarrativeStageParser {
     final blocks = <TextStageBlock>[];
     var pauseCounter = 0;
     var audioCounter = 0;
+    var visualCounter = 0;
     var cursor = 0;
     Map<String, String>? openSayAttrs;
     int? openSayContentStart;
@@ -499,9 +570,15 @@ class TextNarrativeStageParser {
     void emitProse(String rawSegment) {
       final cleaned = _trimOuterBlankLines(rawSegment);
       if (cleaned.isEmpty) return;
-      final res = _tokenizeInline(cleaned, pauseCounter, audioCounter);
+      final res = _tokenizeInline(
+        cleaned,
+        pauseCounter,
+        audioCounter,
+        visualCounter,
+      );
       pauseCounter = res.nextPauseIndex;
       audioCounter = res.nextAudioIndex;
+      visualCounter = res.nextVisualIndex;
       if (res.ops.isEmpty) return;
       blocks.add(TextStageProseBlock(rawText: cleaned, ops: res.ops));
     }
@@ -512,14 +589,55 @@ class TextNarrativeStageParser {
       bool isClosed = true,
     }) {
       final cleaned = _trimOuterBlankLines(rawContent);
-      final res = _tokenizeInline(cleaned, pauseCounter, audioCounter);
-      pauseCounter = res.nextPauseIndex;
-      audioCounter = res.nextAudioIndex;
       final name = (attrs['name'] ?? '').trim();
-      final fx = TextStageSayFx.fromName(attrs['fx']);
+      final rawFx = (attrs['fx'] ?? '').trim();
+      final fx = TextStageSayFx.fromName(rawFx);
       final tintRaw = (attrs['tintspeech'] ?? attrs['tint'] ?? '')
           .toLowerCase();
       final tintSpeech = tintRaw == 'true' || tintRaw == '1' || tintRaw == 'yes';
+
+      final preOps = <TextStageInlineOp>[];
+      int? entryVisualOpIndex;
+      final visualTarget = (attrs['id'] ?? attrs['actor'] ?? name).trim();
+      if (visualTarget.isNotEmpty) {
+        final spriteMotion =
+            TextStageSpriteFx.tryParse(
+              attrs['motion'] ?? attrs['sprite_fx'] ?? attrs['spritefx'],
+            ) ??
+            (fx == TextStageSayFx.none
+                ? TextStageSpriteFx.tryParse(rawFx)
+                : null);
+        entryVisualOpIndex = visualCounter++;
+        preOps.add(
+          TextStageCueOp(
+            opIndex: entryVisualOpIndex,
+            id: visualTarget,
+            pose: _nonEmpty(attrs['pose']),
+            expr: _nonEmpty(attrs['expr'] ?? attrs['state']),
+            slot: TextStageSlot.tryParse(attrs['slot']),
+            scale: _tryParseScale(attrs['scale']),
+            flip: _tryParseBool(attrs['flip']),
+            glow: attrs['glow'],
+            hasGlowAttr: attrs.containsKey('glow'),
+            kine: TextStageBodyKine.tryParse(attrs['kine']),
+            fx: spriteMotion,
+            solo: _parseBoolFlag(attrs['solo']),
+            fromSay: true,
+          ),
+        );
+      }
+
+      final res = _tokenizeInline(
+        cleaned,
+        pauseCounter,
+        audioCounter,
+        visualCounter,
+        defaultVisualActor: visualTarget.isNotEmpty ? visualTarget : null,
+        initialVisualOpIndex: entryVisualOpIndex,
+      );
+      pauseCounter = res.nextPauseIndex;
+      audioCounter = res.nextAudioIndex;
+      visualCounter = res.nextVisualIndex;
       blocks.add(
         TextStageSayBlock(
           name: name.isEmpty ? '???' : name,
@@ -529,7 +647,8 @@ class TextNarrativeStageParser {
           icon: (attrs['icon'] ?? '').trim(),
           tintSpeech: tintSpeech,
           isClosed: isClosed,
-          ops: res.ops,
+          entryVisualOpIndex: entryVisualOpIndex,
+          ops: List.unmodifiable([...preOps, ...res.ops]),
         ),
       );
     }
@@ -590,17 +709,57 @@ class TextNarrativeStageParser {
       totalVisibleRunes: totalRunes,
       hasStageMarkup: true,
       hasAudioMarkup: audioCounter > 0,
+      hasVisualMarkup: visualCounter > 0,
       hasUnclosedTail: tailResult.withheldTail,
     );
   }
 
-  static ({List<TextStageInlineOp> ops, int nextPauseIndex, int nextAudioIndex})
-  _tokenizeInline(String text, int startPauseIndex, int startAudioIndex) {
+  static String? _nonEmpty(String? s) {
+    final v = s?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  static bool _parseBoolFlag(String? raw) {
+    final s = (raw ?? '').trim().toLowerCase();
+    return s == 'true' || s == '1' || s == 'yes';
+  }
+
+  static bool? _tryParseBool(String? raw) {
+    if (raw == null) return null;
+    final s = raw.trim().toLowerCase();
+    if (s == 'true' || s == '1' || s == 'yes') return true;
+    if (s == 'false' || s == '0' || s == 'no') return false;
+    return null;
+  }
+
+  static double? _tryParseScale(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final v = double.tryParse(raw.trim());
+    if (v == null || v.isNaN || v.isInfinite) return null;
+    return v.clamp(0.4, 2.4).toDouble();
+  }
+
+  static ({
+    List<TextStageInlineOp> ops,
+    int nextPauseIndex,
+    int nextAudioIndex,
+    int nextVisualIndex,
+  })
+  _tokenizeInline(
+    String text,
+    int startPauseIndex,
+    int startAudioIndex,
+    int startVisualIndex, {
+    String? defaultVisualActor,
+    int? initialVisualOpIndex,
+  }) {
     final ops = <TextStageInlineOp>[];
     final paceStack = <TextStagePace>[TextStagePace.normal];
     final styleStack = <TextStageInlineStyle>[const TextStageInlineStyle()];
     var pauseIdx = startPauseIndex;
     var audioIdx = startAudioIndex;
+    var visualIdx = startVisualIndex;
+    var activeVisualOpIndex = initialVisualOpIndex;
     var cursor = 0;
 
     TextStageInlineStyle currentStyle() {
@@ -621,6 +780,7 @@ class TextNarrativeStageParser {
           text: chunk,
           style: merged,
           pace: paceStack.last,
+          visualOpIndex: activeVisualOpIndex,
         ),
       );
     }
@@ -671,7 +831,11 @@ class TextNarrativeStageParser {
             ),
           );
         }
-      } else if (lower.startsWith('</amb') || lower.startsWith('</sfx')) {
+      } else if (lower.startsWith('</amb') ||
+          lower.startsWith('</sfx') ||
+          lower.startsWith('</bg') ||
+          lower.startsWith('</cue') ||
+          lower.startsWith('</expr')) {
         // 静默忽略误写闭合尾标
       } else if (lower.startsWith('<sfx')) {
         final attrs = parseAttributes(m.group(3) ?? '');
@@ -698,21 +862,112 @@ class TextNarrativeStageParser {
             ),
           );
         }
-      } else if (m.group(5) != null) {
-        final closing = m.group(4) == '/';
-        final tag = m.group(5)!.toLowerCase();
+      } else if (lower.startsWith('<bg')) {
+        final attrs = parseAttributes(m.group(4) ?? '');
+        final bgId = _nonEmpty(attrs['id'] ?? attrs['image']);
+        final transitionRaw = _nonEmpty(attrs['transition'] ?? attrs['tr']);
+        final transition = transitionRaw != null
+            ? TextStageBgTransition.fromName(transitionRaw)
+            : null;
+        final blur = _tryParseBool(attrs['blur']);
+        if (bgId != null || transition != null || blur != null) {
+          final idx = visualIdx++;
+          activeVisualOpIndex = idx;
+          ops.add(
+            TextStageBgOp(
+              opIndex: idx,
+              id: bgId,
+              transition: transition,
+              blur: blur,
+            ),
+          );
+        }
+      } else if (lower.startsWith('<cue')) {
+        final attrs = parseAttributes(m.group(5) ?? '');
+        final rawId = _nonEmpty(
+          attrs['id'] ?? attrs['actor'] ?? attrs['entity'] ?? defaultVisualActor,
+        );
+        final isClearAll =
+            _parseBoolFlag(attrs['clear']) ||
+            (_parseBoolFlag(attrs['leave']) &&
+                (rawId?.toLowerCase() == 'all' ||
+                    (attrs['slot']?.trim().toLowerCase() == 'all')));
+        final isLeave = _parseBoolFlag(attrs['leave']) || isClearAll;
+        if (isClearAll || rawId != null) {
+          final idx = visualIdx++;
+          activeVisualOpIndex = idx;
+          ops.add(
+            TextStageCueOp(
+              opIndex: idx,
+              id: rawId ?? 'all',
+              pose: _nonEmpty(attrs['pose']),
+              expr: _nonEmpty(attrs['expr'] ?? attrs['state']),
+              slot: TextStageSlot.tryParse(attrs['slot']),
+              scale: _tryParseScale(attrs['scale']),
+              flip: _tryParseBool(attrs['flip']),
+              glow: attrs['glow'],
+              hasGlowAttr: attrs.containsKey('glow'),
+              kine: TextStageBodyKine.tryParse(attrs['kine']),
+              fx: TextStageSpriteFx.tryParse(attrs['fx'] ?? attrs['motion']),
+              solo: _parseBoolFlag(attrs['solo']),
+              isLeave: isLeave,
+              isClearAll: isClearAll,
+            ),
+          );
+        }
+      } else if (lower.startsWith('<expr')) {
+        final attrs = parseAttributes(m.group(6) ?? '');
+        final actor = _nonEmpty(
+          attrs['actor'] ?? attrs['entity'] ?? attrs['who'] ?? defaultVisualActor,
+        );
+        final expr = _nonEmpty(attrs['id'] ?? attrs['expr'] ?? attrs['state']);
+        final pose = _nonEmpty(attrs['pose']);
+        final kine = TextStageBodyKine.tryParse(attrs['kine']);
+        final fx = TextStageSpriteFx.tryParse(attrs['fx'] ?? attrs['motion']);
+        final flip = _tryParseBool(attrs['flip']);
+        final slot = TextStageSlot.tryParse(attrs['slot']);
+        if (actor != null &&
+            (expr != null ||
+                pose != null ||
+                kine != null ||
+                fx != null ||
+                flip != null ||
+                slot != null ||
+                attrs.containsKey('glow'))) {
+          final idx = visualIdx++;
+          activeVisualOpIndex = idx;
+          ops.add(
+            TextStageCueOp(
+              opIndex: idx,
+              id: actor,
+              pose: pose,
+              expr: expr,
+              slot: slot,
+              scale: _tryParseScale(attrs['scale']),
+              flip: flip,
+              glow: attrs['glow'],
+              hasGlowAttr: attrs.containsKey('glow'),
+              kine: kine,
+              fx: fx,
+              fromSay: defaultVisualActor != null,
+            ),
+          );
+        }
+      } else if (m.group(8) != null) {
+        final closing = m.group(7) == '/';
+        final tag = m.group(8)!.toLowerCase();
         if (tag == 'pace') {
           if (closing) {
             if (paceStack.length > 1) paceStack.removeLast();
           } else {
-            final attrs = parseAttributes(m.group(6) ?? '');
+            final attrs = parseAttributes(m.group(9) ?? '');
             paceStack.add(TextStagePace.fromName(attrs['v'] ?? attrs['speed']));
           }
         } else if (tag == 'tx') {
           if (closing) {
             if (styleStack.length > 1) styleStack.removeLast();
           } else {
-            final attrs = parseAttributes(m.group(6) ?? '');
+            final attrs = parseAttributes(m.group(9) ?? '');
             styleStack.add(
               TextStageInlineStyle(
                 color: (attrs['color'] ?? attrs['tone'] ?? '').trim(),
@@ -723,19 +978,19 @@ class TextNarrativeStageParser {
             );
           }
         }
-      } else if (m.group(7) != null) {
+      } else if (m.group(10) != null) {
         // **bold**
-        pushText(m.group(7)!, extraStyle: const TextStageInlineStyle(bold: true));
-      } else if (m.group(8) != null) {
+        pushText(m.group(10)!, extraStyle: const TextStageInlineStyle(bold: true));
+      } else if (m.group(11) != null) {
         // ~~strike~~
         pushText(
-          m.group(8)!,
+          m.group(11)!,
           extraStyle: const TextStageInlineStyle(strike: true),
         );
-      } else if (m.group(9) != null) {
+      } else if (m.group(12) != null) {
         // *italic*
         pushText(
-          m.group(9)!,
+          m.group(12)!,
           extraStyle: const TextStageInlineStyle(italic: true),
         );
       }
@@ -749,6 +1004,7 @@ class TextNarrativeStageParser {
       ops: List.unmodifiable(ops),
       nextPauseIndex: pauseIdx,
       nextAudioIndex: audioIdx,
+      nextVisualIndex: visualIdx,
     );
   }
 
@@ -821,12 +1077,133 @@ class TextNarrativeStageParser {
     return List.unmodifiable(layers);
   }
 
+  /// 收集截至 `revealedRunes`（含当前字符边界）尚未触发的全部视觉舞台指令，严格保持原文出现顺序。
+  static List<TextStageVisualOp> collectDueVisualOps(
+    TextStageDocument doc, {
+    required int revealedRunes,
+    required Set<int> consumedVisualOps,
+  }) {
+    if (!doc.hasVisualMarkup) return const [];
+    final due = <TextStageVisualOp>[];
+    var seenRunes = 0;
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is TextStageVisualOp) {
+          if (seenRunes <= revealedRunes &&
+              !consumedVisualOps.contains(op.opIndex)) {
+            due.add(op);
+          }
+        } else if (op is TextStageTextOp) {
+          seenRunes += op.runeLength;
+          if (seenRunes > revealedRunes) {
+            return due;
+          }
+        }
+      }
+    }
+    return due;
+  }
+
+  /// 将单条流式视觉指令归约到视觉舞台快照上。
+  static TextStageVisualSnapshot applyVisualOp(
+    TextStageVisualSnapshot snapshot,
+    TextStageVisualOp op, {
+    required List<TextStageEntity> entities,
+    required List<TextStageBackdropAsset> backdrops,
+    int fxSeq = 0,
+  }) {
+    if (op is TextStageBgOp) {
+      return TextStageVisualReducer.applyBackdrop(
+        snapshot,
+        id: op.id,
+        transition: op.transition,
+        blur: op.blur,
+        backdrops: backdrops,
+      );
+    }
+    if (op is TextStageCueOp) {
+      return TextStageVisualReducer.applyEntityCue(
+        snapshot,
+        rawId: op.id,
+        pose: op.pose,
+        expr: op.expr,
+        slot: op.slot,
+        scale: op.scale,
+        flip: op.flip,
+        glow: op.glow,
+        hasGlowAttr: op.hasGlowAttr,
+        kine: op.kine,
+        fx: op.fx,
+        solo: op.solo,
+        isLeave: op.isLeave,
+        isClearAll: op.isClearAll,
+        fromSay: op.fromSay,
+        fxSeq: fxSeq,
+        entities: entities,
+      );
+    }
+    return snapshot;
+  }
+
+  /// 确定性折叠整段正文内的全部视觉舞台指令（供段落落盘快照、回档、切分支与重启恢复）。
+  static TextStageVisualSnapshot extractFinalVisualSnapshot(
+    String raw, {
+    TextStageVisualSnapshot baseSnapshot = TextStageVisualSnapshot.empty,
+    required List<TextStageEntity> entities,
+    required List<TextStageBackdropAsset> backdrops,
+  }) {
+    if (entities.isEmpty && backdrops.isEmpty) {
+      return baseSnapshot.withoutTransientFx();
+    }
+    final doc = parse(raw, streaming: false);
+    if (!doc.hasVisualMarkup) return baseSnapshot.withoutTransientFx();
+    var acc = baseSnapshot.withoutTransientFx();
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is TextStageVisualOp) {
+          acc = applyVisualOp(acc, op, entities: entities, backdrops: backdrops);
+        }
+      }
+    }
+    return acc.withoutTransientFx();
+  }
+
+  /// 确定性折叠截至 `targetOpIndex`（含）的视觉舞台指令（点击历史台词/节点 100% 精确还原当时背景与立绘，绝不残留未来角色）。
+  static TextStageVisualSnapshot extractVisualSnapshotAtOp(
+    String raw, {
+    required int targetOpIndex,
+    TextStageVisualSnapshot baseSnapshot = TextStageVisualSnapshot.empty,
+    required List<TextStageEntity> entities,
+    required List<TextStageBackdropAsset> backdrops,
+  }) {
+    if (entities.isEmpty && backdrops.isEmpty) {
+      return baseSnapshot.withoutTransientFx();
+    }
+    final doc = parse(raw, streaming: false);
+    if (!doc.hasVisualMarkup) return baseSnapshot.withoutTransientFx();
+    var acc = baseSnapshot.withoutTransientFx();
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is TextStageVisualOp) {
+          if (op.opIndex > targetOpIndex) {
+            return acc.withoutTransientFx();
+          }
+          acc = applyVisualOp(acc, op, entities: entities, backdrops: backdrops);
+        }
+      }
+    }
+    return acc.withoutTransientFx();
+  }
+
   /// 剥离所有剧场演出标签及误造小写成对标签，还原洁净可读纯文本（用于复制、导出、字数统计、摘要与检索）。
   static String stripNarrativeStageMarkup(String raw) {
     var out = stripHallucinatedXmlShells(raw);
     if (!containsStageMarkup(out)) return out;
     out = out.replaceAll(
-      RegExp(r'<(?:pause|amb|sfx)\b[^>]*?\/?>|<\/(?:amb|sfx)\s*>', caseSensitive: false),
+      RegExp(
+        r'<(?:pause|amb|sfx|bg|cue|expr)\b[^>]*?\/?>|<\/(?:amb|sfx|bg|cue|expr)\s*>',
+        caseSensitive: false,
+      ),
       '',
     );
     out = out.replaceAllMapped(

@@ -1546,6 +1546,12 @@ class TextStoryGmTools {
         params.containsKey('bg_fx') ||
         params.containsKey('bg_tone') ||
         params.containsKey('bg_intensity');
+    final clearBgImage = params['clear_bg_image'] == true;
+    final hasBgImageChange =
+        clearBgImage ||
+        params.containsKey('bg_image') ||
+        params.containsKey('bg_transition') ||
+        params.containsKey('bg_blur');
     final clearComposer = params['clear_composer_fx'] == true;
     final hasComposerChange =
         clearComposer ||
@@ -1553,7 +1559,7 @@ class TextStoryGmTools {
         params.containsKey('composer_tone');
 
     TextStoryStageState? nextStage;
-    if (hasBgChange || hasComposerChange) {
+    if (hasBgChange || hasBgImageChange || hasComposerChange) {
       final cur = story.stageState;
       var bgFx = cur.bgFx;
       var bgTone = cur.bgTone;
@@ -1579,6 +1585,30 @@ class TextStoryGmTools {
           bgTone = '';
           bgIntensity = TextStageBgIntensity.mid;
         }
+      }
+
+      var visualStage = cur.visualStage;
+      if (hasBgImageChange) {
+        final rawBgId = clearBgImage
+            ? 'none'
+            : (params.containsKey('bg_image')
+                  ? (params['bg_image']?.toString() ?? '').trim()
+                  : null);
+        final bgTrans = params.containsKey('bg_transition')
+            ? TextStageBgTransition.fromName(
+                params['bg_transition']?.toString(),
+              )
+            : null;
+        final bgBlur = params.containsKey('bg_blur')
+            ? params['bg_blur'] == true
+            : null;
+        visualStage = TextStageVisualReducer.applyBackdrop(
+          visualStage,
+          id: rawBgId,
+          transition: bgTrans,
+          blur: bgBlur,
+          backdrops: story.stageBackdrops,
+        );
       }
 
       var composerFx = cur.composerFx;
@@ -1610,6 +1640,7 @@ class TextStoryGmTools {
         composerFx: composerFx,
         composerTone: composerTone,
         ambLayers: cur.ambLayers,
+        visualStage: visualStage,
       );
     }
 

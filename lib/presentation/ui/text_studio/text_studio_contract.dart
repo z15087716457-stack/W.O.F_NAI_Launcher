@@ -4,6 +4,7 @@ import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../agent/agent_mark.dart';
 import '../nav/nav_contract.dart';
+import 'text_studio_visual_stage.dart';
 
 /// 沙盒微场景（`scene` 卡片）视图构建器契约：由接线层注入真实 WebView2 沙盒，
 /// 保持 `lib/presentation/ui/` 纯 Flutter 零平台插件依赖，同时方便组件测试直接替身验证。
@@ -53,6 +54,9 @@ class TextStudioViewData {
     this.pendingDeckDiscards = const [],
     this.lastStagePulse,
     this.soundscape = const TextSoundscapeLiveState(),
+    this.visualStageLive = TextStageVisualSnapshot.empty,
+    this.visualStageRewinding = false,
+    this.visualImageResolver,
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -93,6 +97,9 @@ class TextStudioViewData {
   final List<TextDiscardedActionRef> pendingDeckDiscards;
   final TextStoryStagePulseEvent? lastStagePulse;
   final TextSoundscapeLiveState soundscape;
+  final TextStageVisualSnapshot visualStageLive;
+  final bool visualStageRewinding;
+  final TextStageImageResolver? visualImageResolver;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -227,6 +234,18 @@ class TextStudioActions {
     this.onImportCustomAudio,
     this.onUpdateCustomAudioNote,
     this.onDeleteCustomAudio,
+    this.onStageVisualCue,
+    this.onInspectVisualTimeline,
+    this.onResumeLiveVisualStage,
+    this.onUpsertStageEntity,
+    this.onDeleteStageEntity,
+    this.onImportStageEntityVariant,
+    this.onImportStageEntityPose,
+    this.onImportStageBackdrop,
+    this.onUpdateStageBackdrop,
+    this.onDeleteStageBackdrop,
+    this.onPreviewStageVisual,
+    this.onClearStageVisual,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -467,4 +486,31 @@ class TextStudioActions {
   final VoidCallback? onImportCustomAudio;
   final void Function(String audioId, String note)? onUpdateCustomAudioNote;
   final ValueChanged<String>? onDeleteCustomAudio;
+  final void Function(
+    String blockId,
+    TextStageVisualOp op, {
+    required bool isReplay,
+  })?
+  onStageVisualCue;
+  final void Function(String blockId, int opIndex)? onInspectVisualTimeline;
+  final VoidCallback? onResumeLiveVisualStage;
+  final ValueChanged<TextStageEntity>? onUpsertStageEntity;
+  final ValueChanged<String>? onDeleteStageEntity;
+  final Future<String?> Function(
+    String entityId, {
+    required String suggestedSlug,
+    required bool layered,
+  })?
+  onImportStageEntityVariant;
+  final Future<String?> Function(
+    String entityId, {
+    required String suggestedSlug,
+  })?
+  onImportStageEntityPose;
+  final Future<TextStageBackdropAsset?> Function({String? name, String? note})?
+  onImportStageBackdrop;
+  final ValueChanged<TextStageBackdropAsset>? onUpdateStageBackdrop;
+  final ValueChanged<String>? onDeleteStageBackdrop;
+  final ValueChanged<TextStageVisualOp>? onPreviewStageVisual;
+  final VoidCallback? onClearStageVisual;
 }

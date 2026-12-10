@@ -59,6 +59,10 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
   assert.deepEqual(stageDef.parameters.properties.choices.items.properties.fx.enum, ['none', 'blood', 'ember', 'glint', 'tremor', 'glitch', 'pulse']);
   assert.ok(stageDef.parameters.properties.subtitle);
   assert.ok(stageDef.parameters.properties.clear_bg_fx);
+  assert.ok(stageDef.parameters.properties.bg_image);
+  assert.deepEqual(stageDef.parameters.properties.bg_transition.enum, ['fade', 'black']);
+  assert.ok(stageDef.parameters.properties.bg_blur);
+  assert.ok(stageDef.parameters.properties.clear_bg_image);
   assert.ok(stageDef.parameters.properties.amb_layers);
   assert.deepEqual(stageDef.parameters.properties.amb_layers.items.properties.filter.enum, ['none', 'muffled', 'radio', 'echo']);
   assert.ok(stageDef.parameters.properties.clear_amb);

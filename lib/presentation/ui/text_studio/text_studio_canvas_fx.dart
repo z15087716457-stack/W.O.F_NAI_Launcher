@@ -55,6 +55,7 @@ class TextStoryCanvasFxStage extends StatefulWidget {
     required this.stageState,
     required this.enabled,
     this.pulseEvent,
+    this.backdropLayer,
     required this.child,
   });
 
@@ -62,6 +63,7 @@ class TextStoryCanvasFxStage extends StatefulWidget {
   final TextStoryStageState stageState;
   final bool enabled;
   final TextStoryStagePulseEvent? pulseEvent;
+  final Widget? backdropLayer;
   final Widget child;
 
   @override
@@ -179,7 +181,18 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     }
 
     if (!_hasAmbient && _activePulse == null) {
-      return widget.child;
+      if (widget.backdropLayer == null) {
+        return widget.child;
+      }
+      return ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: widget.backdropLayer!),
+            widget.child,
+          ],
+        ),
+      );
     }
 
     final baseTone = widget.stageState.bgTone.isNotEmpty
@@ -239,6 +252,8 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     Widget content = Stack(
       fit: StackFit.expand,
       children: [
+        if (widget.backdropLayer != null)
+          Positioned.fill(child: widget.backdropLayer!),
         if (ambientLayer != null) ambientLayer,
         widget.child,
         if (activePulse != null &&

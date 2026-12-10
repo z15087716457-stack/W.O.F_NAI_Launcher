@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
@@ -91,6 +92,9 @@ class TextStudioStageProseView extends StatefulWidget {
     this.skipReplayToken = 0,
     this.onReplayActiveChanged,
     this.onStageAudioCue,
+    this.hasVisualAssets = false,
+    this.onStageVisualCue,
+    this.onInspectVisualOp,
     this.trailingCaret,
     this.activeLorebooks = const [],
     this.onTapLoreKeyword,
@@ -106,6 +110,10 @@ class TextStudioStageProseView extends StatefulWidget {
   final ValueChanged<bool>? onReplayActiveChanged;
   final void Function(TextStageAudioOp op, {required bool isReplay})?
   onStageAudioCue;
+  final bool hasVisualAssets;
+  final void Function(TextStageVisualOp op, {required bool isReplay})?
+  onStageVisualCue;
+  final ValueChanged<int>? onInspectVisualOp;
   final Widget? trailingCaret;
   final List<TextLorebookEntry> activeLorebooks;
   final ValueChanged<TextLorebookEntry>? onTapLoreKeyword;
@@ -123,6 +131,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
   bool _skippedByUser = false;
   final Set<int> _consumedPauses = <int>{};
   final Set<int> _consumedAudioOps = <int>{};
+  final Set<int> _consumedVisualOps = <int>{};
   late TextStageDocument _doc;
 
   TextRevealSpeed get _effectiveRevealSpeed =>
@@ -157,16 +166,59 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
     }
   }
 
+  void _flushDueVisualOps({
+    required bool isReplay,
+    bool suppressFx = false,
+  }) {
+    if (!widget.enableStageFx || !_doc.hasVisualMarkup) return;
+    final cb = widget.onStageVisualCue;
+    if (cb == null) return;
+    final due = TextNarrativeStageParser.collectDueVisualOps(
+      _doc,
+      revealedRunes: _revealedRunes,
+      consumedVisualOps: _consumedVisualOps,
+    );
+    for (final op in due) {
+      _consumedVisualOps.add(op.opIndex);
+      if (suppressFx && op is TextStageCueOp && op.fx != null) {
+        cb(
+          TextStageCueOp(
+            opIndex: op.opIndex,
+            id: op.id,
+            pose: op.pose,
+            expr: op.expr,
+            slot: op.slot,
+            scale: op.scale,
+            flip: op.flip,
+            glow: op.glow,
+            hasGlowAttr: op.hasGlowAttr,
+            kine: op.kine,
+            fx: null,
+            solo: op.solo,
+            isLeave: op.isLeave,
+            isClearAll: op.isClearAll,
+            fromSay: op.fromSay,
+          ),
+          isReplay: isReplay,
+        );
+      } else {
+        cb(op, isReplay: isReplay);
+      }
+    }
+  }
+
   void _startUserReplay() {
     _cancelTimer();
     _consumedPauses.clear();
     _consumedAudioOps.clear();
+    _consumedVisualOps.clear();
     _skippedByUser = false;
     _isUserReplay = true;
     _activelyRevealing = true;
     _revealedRunes = 0;
     _notifyReplayState(true);
     _flushDueAudioOps(isReplay: true);
+    _flushDueVisualOps(isReplay: true);
     _scheduleNextTick();
   }
 
@@ -182,11 +234,13 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         _activelyRevealing = true;
         _revealedRunes = 0;
         _flushDueAudioOps(isReplay: false);
+        _flushDueVisualOps(isReplay: false);
         _scheduleNextTick();
       } else {
         _revealedRunes = _doc.totalVisibleRunes;
         _activelyRevealing = false;
         _flushDueAudioOps(isReplay: false, ambOnly: true);
+        _flushDueVisualOps(isReplay: false, suppressFx: true);
       }
     } else {
       _revealedRunes = _doc.totalVisibleRunes;
@@ -208,6 +262,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         // 切换分支或重生成：重置游标
         _consumedPauses.clear();
         _consumedAudioOps.clear();
+        _consumedVisualOps.clear();
         _skippedByUser = false;
         _isUserReplay = false;
         _revealedRunes = widget.isStreaming ? 0 : _doc.totalVisibleRunes;
@@ -237,6 +292,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       _revealedRunes = _doc.totalVisibleRunes;
       if (widget.isStreaming && widget.enableStageFx) {
         _flushDueAudioOps(isReplay: false, ambOnly: true);
+        _flushDueVisualOps(isReplay: false, suppressFx: true);
       }
       if (wasReplay) _notifyReplayState(false);
       return;
@@ -245,6 +301,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
     if (widget.isStreaming && !_skippedByUser) {
       _activelyRevealing = true;
       _flushDueAudioOps(isReplay: false);
+      _flushDueVisualOps(isReplay: false);
       if (_revealTimer == null && _revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
       }
@@ -252,6 +309,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       // 流刚结束或重演进行中：平滑播完余下字数（玩家可点击瞬间全显）
       if (_revealedRunes >= _doc.totalVisibleRunes) {
         _flushDueAudioOps(isReplay: _isUserReplay);
+        _flushDueVisualOps(isReplay: _isUserReplay);
         _cancelTimer();
         final wasReplay = _isUserReplay;
         _activelyRevealing = false;
@@ -300,6 +358,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       setState(applySkip);
     }
     _flushDueAudioOps(isReplay: wasReplay, ambOnly: true);
+    _flushDueVisualOps(isReplay: wasReplay, suppressFx: true);
     if (wasReplay) _notifyReplayState(false);
   }
 
@@ -307,6 +366,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
     _cancelTimer();
     if (!mounted) return;
     _flushDueAudioOps(isReplay: _isUserReplay);
+    _flushDueVisualOps(isReplay: _isUserReplay);
     final step = TextNarrativeStageParser.nextRevealStep(
       _doc,
       revealedRunes: _revealedRunes,
@@ -339,6 +399,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         }
       });
       _flushDueAudioOps(isReplay: wasReplay);
+      _flushDueVisualOps(isReplay: wasReplay);
       if (endedReplay) _notifyReplayState(false);
       if (_revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
@@ -362,6 +423,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         }
       });
       _flushDueAudioOps(isReplay: wasReplay);
+      _flushDueVisualOps(isReplay: wasReplay);
       if (endedReplay) _notifyReplayState(false);
       if (_revealedRunes < _doc.totalVisibleRunes) {
         _scheduleNextTick();
@@ -454,6 +516,13 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
       if (showCaretHere) caretPlaced = true;
 
       final slicedOps = _sliceOps(blk.ops, take);
+      final inspectOpCb =
+          (widget.hasVisualAssets &&
+              !widget.isStreaming &&
+              !stillRevealing &&
+              widget.onInspectVisualOp != null)
+          ? widget.onInspectVisualOp
+          : null;
       if (blk is TextStageSayBlock) {
         final followedByProse =
             i + 1 < _doc.blocks.length &&
@@ -469,11 +538,15 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
             trailingCaret: effectiveCaret,
             hasClosingLine: followedByProse,
             showClosingLine: showClosingLine,
+            onInspectVisualOp: inspectOpCb,
           ),
         );
       } else if (blk is TextStageProseBlock) {
+        final hasVisualCueLink =
+            inspectOpCb != null &&
+            slicedOps.any((op) => op.visualOpIndex != null);
         final isPlainProse = slicedOps.every((op) => op.style.isPlain);
-        if (isPlainProse && !_doc.hasStageMarkup) {
+        if (isPlainProse && !_doc.hasStageMarkup && !hasVisualCueLink) {
           final visibleText = slicedOps.map((e) => e.text).join();
           rendered.add(
             TextStudioProseMarkdown(
@@ -491,6 +564,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
               baseStyle: widget.baseStyle,
               fxEnabled: fxLive,
               trailingCaret: effectiveCaret,
+              onInspectVisualOp: inspectOpCb,
             ),
           );
         }
@@ -533,6 +607,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
             text: String.fromCharCodes(runes.take(left)),
             style: op.style,
             pace: op.pace,
+            visualOpIndex: op.visualOpIndex,
           ),
         );
         left = 0;
@@ -543,26 +618,66 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
   }
 }
 
-/// 渲染一组带局部染色 / 字号 / 字体 / 震颤 / 故障 / 柔光微效的段落。
-class _StageOpsParagraphs extends StatelessWidget {
+/// 渲染一组带局部染色 / 字号 / 字体 / 震颤 / 故障 / 柔光微效的段落，
+/// 并在存在视觉舞台资产时为关联分镜句提供极轻中性单色 hover 回看（默认零蓝框零胶囊零痕迹）。
+class _StageOpsParagraphs extends StatefulWidget {
   const _StageOpsParagraphs({
     required this.ops,
     required this.baseStyle,
     required this.fxEnabled,
     this.trailingCaret,
+    this.onInspectVisualOp,
   });
 
   final List<TextStageTextOp> ops;
   final TextStyle baseStyle;
   final bool fxEnabled;
   final Widget? trailingCaret;
+  final ValueChanged<int>? onInspectVisualOp;
+
+  @override
+  State<_StageOpsParagraphs> createState() => _StageOpsParagraphsState();
+}
+
+class _StageOpsParagraphsState extends State<_StageOpsParagraphs> {
+  int? _hoveredVisualOp;
+  final Map<int, TapGestureRecognizer> _tapRecognizers = {};
+
+  TapGestureRecognizer _recognizerFor(int opIndex) {
+    return _tapRecognizers.putIfAbsent(opIndex, () {
+      return TapGestureRecognizer()
+        ..onTap = () => widget.onInspectVisualOp?.call(opIndex);
+    });
+  }
+
+  void _disposeRecognizers() {
+    for (final r in _tapRecognizers.values) {
+      r.dispose();
+    }
+    _tapRecognizers.clear();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StageOpsParagraphs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onInspectVisualOp == null && _tapRecognizers.isNotEmpty) {
+      _disposeRecognizers();
+      _hoveredVisualOp = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     // 按空行 \n\n 分拆段落，保留段内单个 \n
     final paragraphs = <List<TextStageTextOp>>[<TextStageTextOp>[]];
-    for (final op in ops) {
+    for (final op in widget.ops) {
       final parts = op.text.split(RegExp(r'\r?\n\r?\n'));
       for (var i = 0; i < parts.length; i++) {
         if (i > 0) paragraphs.add(<TextStageTextOp>[]);
@@ -572,6 +687,7 @@ class _StageOpsParagraphs extends StatelessWidget {
               text: parts[i],
               style: op.style,
               pace: op.pace,
+              visualOpIndex: op.visualOpIndex,
             ),
           );
         }
@@ -580,14 +696,14 @@ class _StageOpsParagraphs extends StatelessWidget {
 
     final nonEmpty = paragraphs.where((p) => p.isNotEmpty).toList();
     if (nonEmpty.isEmpty) {
-      if (trailingCaret == null) return const SizedBox.shrink();
+      if (widget.trailingCaret == null) return const SizedBox.shrink();
       return Text.rich(
         TextSpan(
-          style: baseStyle,
+          style: widget.baseStyle,
           children: [
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: trailingCaret!,
+              child: widget.trailingCaret!,
             ),
           ],
         ),
@@ -601,15 +717,15 @@ class _StageOpsParagraphs extends StatelessWidget {
       for (final op in nonEmpty[i]) {
         spans.addAll(_buildOpSpans(c, op));
       }
-      if (isLast && trailingCaret != null) {
+      if (isLast && widget.trailingCaret != null) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: trailingCaret!,
+            child: widget.trailingCaret!,
           ),
         );
       }
-      widgets.add(Text.rich(TextSpan(style: baseStyle, children: spans)));
+      widgets.add(Text.rich(TextSpan(style: widget.baseStyle, children: spans)));
     }
 
     return widgets.length == 1
@@ -621,16 +737,50 @@ class _StageOpsParagraphs extends StatelessWidget {
           );
   }
 
+  TextSpan _buildInteractiveSpan(
+    UiColors c,
+    String text,
+    TextStyle style,
+    int? visualOpIndex,
+  ) {
+    final inspectCb = widget.onInspectVisualOp;
+    if (inspectCb == null || visualOpIndex == null) {
+      return TextSpan(text: text, style: style);
+    }
+    final hovered = _hoveredVisualOp == visualOpIndex;
+    final effectiveStyle = hovered
+        ? style.copyWith(
+            backgroundColor: c.ink.withValues(alpha: c.dark ? 0.085 : 0.065),
+          )
+        : style;
+    return TextSpan(
+      text: text,
+      style: effectiveStyle,
+      mouseCursor: SystemMouseCursors.click,
+      recognizer: _recognizerFor(visualOpIndex),
+      onEnter: (_) {
+        if (_hoveredVisualOp != visualOpIndex && mounted) {
+          setState(() => _hoveredVisualOp = visualOpIndex);
+        }
+      },
+      onExit: (_) {
+        if (_hoveredVisualOp == visualOpIndex && mounted) {
+          setState(() => _hoveredVisualOp = null);
+        }
+      },
+    );
+  }
+
   List<InlineSpan> _buildOpSpans(UiColors c, TextStageTextOp op) {
     final st = op.style;
-    var style = resolveStageFontStyle(baseStyle, st.font);
+    var style = resolveStageFontStyle(widget.baseStyle, st.font);
     if (st.size != null) {
-      final baseSize = baseStyle.fontSize ?? 15.5;
+      final baseSize = widget.baseStyle.fontSize ?? 15.5;
       style = style.copyWith(
         fontSize: (baseSize * st.size!.scale).clamp(11.5, 28.0),
         height: st.size == TextStageSize.xl
             ? 1.40
-            : (st.size == TextStageSize.lg ? 1.55 : baseStyle.height),
+            : (st.size == TextStageSize.lg ? 1.55 : widget.baseStyle.height),
       );
     }
     if (st.bold) style = style.copyWith(fontWeight: FontWeight.w700);
@@ -649,7 +799,7 @@ class _StageOpsParagraphs extends StatelessWidget {
         color: baseColor.withValues(alpha: 0.56),
         letterSpacing: (style.letterSpacing ?? 0) + 0.6,
       );
-      return [TextSpan(text: op.text, style: style)];
+      return [_buildInteractiveSpan(c, op.text, style, op.visualOpIndex)];
     }
     if (fx == TextStageTextFx.glow) {
       final glowColor = style.color ?? c.ink;
@@ -665,9 +815,9 @@ class _StageOpsParagraphs extends StatelessWidget {
           ),
         ],
       );
-      return [TextSpan(text: op.text, style: style)];
+      return [_buildInteractiveSpan(c, op.text, style, op.visualOpIndex)];
     }
-    if (fxEnabled &&
+    if (widget.fxEnabled &&
         (fx == TextStageTextFx.tremor || fx == TextStageTextFx.glitch)) {
       // 长句自动按短簇切分，既能自然随行折行、不产生整块踢行空白，又带有更真实的有机微颤节奏
       final runes = op.text.runes.toList();
@@ -704,7 +854,7 @@ class _StageOpsParagraphs extends StatelessWidget {
       }
       return spans;
     }
-    return [TextSpan(text: op.text, style: style)];
+    return [_buildInteractiveSpan(c, op.text, style, op.visualOpIndex)];
   }
 }
 
@@ -815,6 +965,7 @@ class TextStageCharacterSayBlock extends StatefulWidget {
     this.trailingCaret,
     this.hasClosingLine = false,
     this.showClosingLine = false,
+    this.onInspectVisualOp,
   });
 
   final TextStageSayBlock block;
@@ -824,6 +975,7 @@ class TextStageCharacterSayBlock extends StatefulWidget {
   final Widget? trailingCaret;
   final bool hasClosingLine;
   final bool showClosingLine;
+  final ValueChanged<int>? onInspectVisualOp;
 
   @override
   State<TextStageCharacterSayBlock> createState() =>
@@ -986,6 +1138,18 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
           )
         : buildHeader(0.35);
 
+    final clickableHeader =
+        widget.onInspectVisualOp != null && blk.entryVisualOpIndex != null
+        ? MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onInspectVisualOp!(blk.entryVisualOpIndex!),
+              child: headerWidget,
+            ),
+          )
+        : headerWidget;
+
     // 标志性向右渐隐 1px 细线 + 随渐变同步衰减的柔光晕（不拖出等宽矩形阴影）
     final hairline = Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1063,7 +1227,7 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          headerWidget,
+          clickableHeader,
           hairline,
           Padding(
             padding: const EdgeInsets.only(left: 2),
@@ -1072,6 +1236,7 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
               baseStyle: speechBaseStyle,
               fxEnabled: widget.fxEnabled,
               trailingCaret: widget.trailingCaret,
+              onInspectVisualOp: widget.onInspectVisualOp,
             ),
           ),
           if (closingHairline != null) closingHairline,

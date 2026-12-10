@@ -24,6 +24,7 @@ import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_v2_dialogs.dart';
+import 'text_studio_visual_stage.dart';
 import 'text_studio_widgets.dart';
 
 /// 文本工作区主视图（纯 UI 层，严格遵循 ui_shell_boundary 边界）。
@@ -1353,6 +1354,69 @@ class _TextStudioViewState extends State<TextStudioView> {
               ),
             ],
           ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              Text(
+                '视觉舞台形态',
+                style: UiText.sans(11.5, color: c.muted),
+              ),
+              UiSegmented<TextStageVisualDisplayMode>(
+                key: const Key('text-studio-visual-stage-mode-seg'),
+                values: TextStageVisualDisplayMode.values,
+                selected: prefs.visualStageMode,
+                labelOf: (m) => switch (m) {
+                  TextStageVisualDisplayMode.sixSlot => '六槽舞台',
+                  TextStageVisualDisplayMode.singleCorner => '单角浮窗',
+                  TextStageVisualDisplayMode.off => '关闭',
+                },
+                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                  prefs.copyWith(visualStageMode: v),
+                ),
+              ),
+            ],
+          ),
+          if (prefs.visualStageMode != TextStageVisualDisplayMode.off)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '背景暗幕保护',
+                      style: UiText.sans(11.5, color: c.muted),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${(prefs.visualBgDim * 100).round()}%',
+                      style: UiText.mono(11, color: c.faint),
+                    ),
+                  ],
+                ),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 2.5,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 5.5,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 11,
+                    ),
+                  ),
+                  child: Slider(
+                    key: const Key('text-studio-visual-bg-dim-slider'),
+                    value: prefs.visualBgDim.clamp(0.15, 0.88),
+                    min: 0.15,
+                    max: 0.88,
+                    onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                      prefs.copyWith(visualBgDim: v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           Container(
             padding: const EdgeInsets.only(top: 10),
             decoration: BoxDecoration(
@@ -1369,6 +1433,15 @@ class _TextStudioViewState extends State<TextStudioView> {
                     prefs.copyWith(enableStageFx: v),
                   ),
                 ),
+                if (prefs.visualStageMode != TextStageVisualDisplayMode.off)
+                  _SwitchRow(
+                    key: const Key('text-studio-visual-living-motion-switch'),
+                    label: '立绘活体微动作',
+                    value: prefs.visualLivingMotion,
+                    onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                      prefs.copyWith(visualLivingMotion: v),
+                    ),
+                  ),
                 _SwitchRow(
                   label: l.textStudio_showIllustrations,
                   value: prefs.showIllustrations,
@@ -1905,8 +1978,42 @@ class _TextStudioViewState extends State<TextStudioView> {
                           stageState: story.stageState,
                           enabled: widget.data.readingPrefs.enableStageFx,
                           pulseEvent: widget.data.lastStagePulse,
+                          backdropLayer: story.stageBackdrops.isEmpty
+                              ? null
+                              : TextStudioVisualBackdropLayer(
+                                  storyId: story.id,
+                                  snapshot: widget.data.visualStageLive,
+                                  backdrops: story.stageBackdrops,
+                                  displayMode: widget
+                                      .data
+                                      .readingPrefs
+                                      .visualStageMode,
+                                  bgDim: widget.data.readingPrefs.visualBgDim,
+                                  imageResolver:
+                                      widget.data.visualImageResolver,
+                                ),
                           child: Stack(
                             children: [
+                              // Z2：6+1 通用透明 PNG 实体舞台层（严格压在正文与磨砂输入岛之下，Clip.none 不裁光晕与半屏巨物）
+                              if (story.stageEntities.isNotEmpty)
+                                Positioned.fill(
+                                  child: TextStudioVisualSpritesLayer(
+                                    storyId: story.id,
+                                    snapshot: widget.data.visualStageLive,
+                                    entities: story.stageEntities,
+                                    displayMode: widget
+                                        .data
+                                        .readingPrefs
+                                        .visualStageMode,
+                                    livingMotion: widget
+                                        .data
+                                        .readingPrefs
+                                        .visualLivingMotion,
+                                    composerHeight: _composerDockHeight,
+                                    imageResolver:
+                                        widget.data.visualImageResolver,
+                                  ),
+                                ),
                               Positioned.fill(
                                 child: Listener(
                                   onPointerSignal: (event) {
@@ -2107,6 +2214,42 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       op,
                                                       isReplay: isReplay,
                                                     ),
+                                              hasVisualAssets:
+                                                  story.hasVisualStageAssets &&
+                                                  widget
+                                                          .data
+                                                          .readingPrefs
+                                                          .visualStageMode !=
+                                                      TextStageVisualDisplayMode
+                                                          .off,
+                                              onStageVisualCue:
+                                                  widget
+                                                          .actions
+                                                          .onStageVisualCue ==
+                                                      null
+                                                  ? null
+                                                  : (
+                                                      op, {
+                                                      required isReplay,
+                                                    }) => widget
+                                                        .actions
+                                                        .onStageVisualCue!(
+                                                      story.blocks[i].id,
+                                                      op,
+                                                      isReplay: isReplay,
+                                                    ),
+                                              onInspectVisualOp:
+                                                  widget
+                                                          .actions
+                                                          .onInspectVisualTimeline ==
+                                                      null
+                                                  ? null
+                                                  : (opIndex) => widget
+                                                        .actions
+                                                        .onInspectVisualTimeline!(
+                                                      story.blocks[i].id,
+                                                      opIndex,
+                                                    ),
                                               onBeginReplay:
                                                   widget
                                                           .actions
@@ -2153,6 +2296,83 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                                 ),
                               ),
+
+                              // 历史舞台回看提示条（仅用户点击过往台词/节点回看历史瞬间时出现，一键恢复最新）
+                              if (widget.data.visualStageRewinding &&
+                                  widget.actions.onResumeLiveVisualStage !=
+                                      null)
+                                Positioned(
+                                  top: 12,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: Container(
+                                      key: const Key(
+                                        'text-studio-visual-rewind-banner',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.raised.withValues(alpha: 0.92),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: c.border),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 8,
+                                        children: [
+                                          Icon(
+                                            Icons.history_rounded,
+                                            size: 13,
+                                            color: c.muted,
+                                          ),
+                                          Text(
+                                            '正在回看历史舞台',
+                                            style: UiText.sans(
+                                              11.5,
+                                              color: c.ink,
+                                            ),
+                                          ),
+                                          InkWell(
+                                            key: const Key(
+                                              'text-studio-visual-rewind-resume-btn',
+                                            ),
+                                            onTap: widget
+                                                .actions
+                                                .onResumeLiveVisualStage,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: c.accent.withValues(
+                                                  alpha: 0.16,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: Text(
+                                                '恢复当前',
+                                                style: UiText.sans(
+                                                  11,
+                                                  weight: FontWeight.w600,
+                                                  color: c.accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
 
                               // 底部磨砂悬浮输入岛（外层透明让背景氛围全高无缝打通至窗口底沿）
                               Positioned(

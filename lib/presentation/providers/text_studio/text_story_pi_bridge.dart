@@ -389,6 +389,28 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       );
     }
 
+    if (!isOocChat && story.hasVisualStageAssets) {
+      final visualLines = <String>[];
+      if (story.stageBackdrops.isNotEmpty) {
+        visualLines.add('Backdrops (use story_stage.bg_image or inline <bg id="..." transition="fade|black" blur="true|false"/>; id="none" clears):');
+        for (final b in story.stageBackdrops) {
+          visualLines.add(b.toCompactPromptLine());
+        }
+      }
+      if (story.stageEntities.isNotEmpty) {
+        visualLines.add('Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom" glow? solo? leave?/> or <say name="..." pose? expr? kine? flip?> + mid-line <expr id="..." fx? kine?/>):');
+        for (final e in story.stageEntities) {
+          visualLines.add(e.toCompactPromptLine());
+        }
+      }
+      visualLines.add(
+        'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use flip="true|false" when side-profile actors face each other; place colossal entities in slot="center" or giant scale on lb/rb behind prose.',
+      );
+      dynamicNotes.add(
+        '[Story Visual Stage Assets — configured for this story only]\n${visualLines.join('\n')}',
+      );
+    }
+
     if (!isOocChat && story.actionDeck != null && story.actionDeck!.isVisible) {
       dynamicNotes.add(
         '[Player Action Deck — custom interactive controls visible to player; maintain via deck_manage]\n'

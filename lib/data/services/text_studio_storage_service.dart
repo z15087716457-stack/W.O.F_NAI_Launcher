@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -52,6 +54,12 @@ class TextStudioStorageService {
 
   /// 等待队列中的异步持久化写盘完成。
   Future<void> flush() => _writeQueue;
+
+  static String sanitizeId(String rawId) =>
+      rawId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+
+  /// 解析文本工坊根目录绝对路径（供 UI 同步解析本地舞台素材图片）。
+  Future<String> resolveRootDirPath() async => (await _resolveDir()).path;
 
   Future<Directory> _resolveDir() async {
     final base = _rootDirProvider != null
@@ -156,6 +164,154 @@ class TextStudioStorageService {
       try {
         await target.delete();
       } catch (_) {}
+    }
+  }
+
+  /// 每个故事专属的视觉舞台素材目录（`stories/<safeId>/stage_assets/`）。
+  Future<Directory> resolveStoryStageAssetsDir(String storyId) async {
+    final base = await _resolveDir();
+    final safeId = sanitizeId(storyId);
+    final dir = Directory(p.join(base.path, 'stories', safeId, 'stage_assets'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 剧本模板专属的视觉舞台素材目录（`scenarios/<safeId>/stage_assets/`），与原故事解耦。
+  Future<Directory> resolveScenarioStageAssetsDir(String scenarioId) async {
+    final base = await _resolveDir();
+    final safeId = sanitizeId(scenarioId);
+    final dir = Directory(
+      p.join(base.path, 'scenarios', safeId, 'stage_assets'),
+    );
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 导入舞台 PNG/WebP/JPG 资产至故事专属目录：
+  /// - 非分层单图立绘/道具自动裁切外围透明死边（分层立绘与背景严格保留原始画布坐标系，绝不裁偏）；
+  /// - 超大尺寸等比压缩至安全上限（立绘 `<= 2048px`，背景 `<= 2560px`），避免爆显存。
+  Future<String> importStoryStageImage(
+    String storyId,
+    String sourceFilePath, {
+    required String slugId,
+    required bool trimTransparent,
+    int maxEdgePx = 2048,
+    bool isBackdrop = false,
+  }) async {
+    final src = File(sourceFilePath);
+    if (!await src.exists()) {
+      throw FileSystemException('Stage image not found', sourceFilePath);
+    }
+    final rawBytes = await src.readAsBytes();
+    final processed = await Isolate.run(
+      () => _processStageImageBytes(
+        rawBytes,
+        trimTransparent: trimTransparent,
+        maxEdgePx: maxEdgePx,
+        isBackdrop: isBackdrop,
+      ),
+    );
+    final dir = await resolveStoryStageAssetsDir(storyId);
+    final safeSlug = sanitizeId(slugId);
+    final fileName = '$safeSlug${processed.ext}';
+    final target = File(p.join(dir.path, fileName));
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(processed.bytes, flush: true);
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+    await tmp.rename(target.path);
+    return fileName;
+  }
+
+  Future<void> deleteStoryStageAssetFile(
+    String storyId,
+    String fileName,
+  ) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveStoryStageAssetsDir(storyId);
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// 为平行分叉故事克隆全部视觉舞台素材与自定义音频，绝不共享或破坏原故事文件。
+  Future<void> cloneStoryMediaForFork({
+    required String sourceStoryId,
+    required String targetStoryId,
+  }) async {
+    final base = await _resolveDir();
+    final srcSafe = sanitizeId(sourceStoryId);
+    final dstSafe = sanitizeId(targetStoryId);
+    await _copyDirFiles(
+      Directory(p.join(base.path, 'stories', srcSafe, 'stage_assets')),
+      Directory(p.join(base.path, 'stories', dstSafe, 'stage_assets')),
+    );
+    await _copyDirFiles(
+      Directory(p.join(base.path, 'stories', srcSafe, 'audio')),
+      Directory(p.join(base.path, 'stories', dstSafe, 'audio')),
+    );
+  }
+
+  Future<void> copyStoryStageAssetsToScenario({
+    required String storyId,
+    required String scenarioId,
+  }) async {
+    final base = await _resolveDir();
+    final srcDir = Directory(
+      p.join(base.path, 'stories', sanitizeId(storyId), 'stage_assets'),
+    );
+    if (!await srcDir.exists()) return;
+    final dstDir = await resolveScenarioStageAssetsDir(scenarioId);
+    await _copyDirFiles(srcDir, dstDir);
+  }
+
+  Future<void> copyScenarioStageAssetsToStory({
+    required String scenarioId,
+    required String storyId,
+  }) async {
+    final base = await _resolveDir();
+    final srcDir = Directory(
+      p.join(base.path, 'scenarios', sanitizeId(scenarioId), 'stage_assets'),
+    );
+    if (!await srcDir.exists()) return;
+    final dstDir = await resolveStoryStageAssetsDir(storyId);
+    await _copyDirFiles(srcDir, dstDir);
+  }
+
+  /// 删除故事时级联清理其专属本地目录（`stage_assets` / `audio` / `sessions` / `workspace`）。
+  Future<void> deleteStoryLocalDir(String storyId) async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'stories', sanitizeId(storyId)));
+    if (await dir.exists()) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (e, s) {
+        AppLogger.w('Failed to delete story local dir: $storyId', 'TEXT_STUDIO');
+        AppLogger.d('$e\n$s');
+      }
+    }
+  }
+
+  Future<void> _copyDirFiles(Directory src, Directory dst) async {
+    if (!await src.exists()) return;
+    if (!await dst.exists()) {
+      await dst.create(recursive: true);
+    }
+    await for (final entity in src.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (name.endsWith('.tmp')) continue;
+      await entity.copy(p.join(dst.path, name));
     }
   }
 
@@ -541,6 +697,76 @@ class TextStudioStorageService {
   String exportStoryJson(TextStory story) =>
       const JsonEncoder.withIndent('  ').convert(story.toJson());
 
+  /// 导出单篇故事为 JSON 文本，若有视觉舞台资产则内嵌 Base64 文件包供跨设备无损迁移。
+  Future<String> exportStoryBundleJson(TextStory story) async {
+    final map = story.toJson();
+    if (story.hasVisualStageAssets) {
+      final base = await _resolveDir();
+      final dir = Directory(
+        p.join(base.path, 'stories', sanitizeId(story.id), 'stage_assets'),
+      );
+      if (await dir.exists()) {
+        final needed = <String>{
+          for (final b in story.stageBackdrops)
+            if (b.fileName.isNotEmpty) p.basename(b.fileName),
+          for (final e in story.stageEntities)
+            for (final f in e.referencedFileNames) p.basename(f),
+        };
+        final embedded = <String, String>{};
+        var totalBytes = 0;
+        const maxTotalBytes = 40 * 1024 * 1024;
+        const maxFileBytes = 12 * 1024 * 1024;
+        for (final fileName in needed) {
+          final file = File(p.join(dir.path, fileName));
+          if (!await file.exists()) continue;
+          final bytes = await file.readAsBytes();
+          if (bytes.length > maxFileBytes ||
+              totalBytes + bytes.length > maxTotalBytes) {
+            continue;
+          }
+          totalBytes += bytes.length;
+          embedded[fileName] = base64Encode(bytes);
+        }
+        if (embedded.isNotEmpty) {
+          map['embeddedStageAssets'] = embedded;
+        }
+      }
+    }
+    return const JsonEncoder.withIndent('  ').convert(map);
+  }
+
+  /// 导入 `.story` JSON 时解包其中内嵌的 `embeddedStageAssets` 至目标故事资产目录。
+  Future<int> restoreEmbeddedStageAssets(
+    String storyId,
+    Map<String, dynamic> rawJson,
+  ) async {
+    final rawMap = rawJson['embeddedStageAssets'];
+    if (rawMap is! Map) return 0;
+    final dir = await resolveStoryStageAssetsDir(storyId);
+    var written = 0;
+    const maxFileBytes = 12 * 1024 * 1024;
+    for (final entry in rawMap.entries) {
+      final rawName = entry.key.toString().trim();
+      final baseName = p.basename(rawName);
+      if (baseName.isEmpty ||
+          baseName != rawName ||
+          baseName.contains('..') ||
+          !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
+        continue;
+      }
+      final b64 = entry.value?.toString();
+      if (b64 == null || b64.isEmpty) continue;
+      try {
+        final bytes = base64Decode(b64);
+        if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
+        final dst = File(p.join(dir.path, baseName));
+        await dst.writeAsBytes(bytes, flush: true);
+        written++;
+      } catch (_) {}
+    }
+    return written;
+  }
+
   /// 导出世界书词条为 JSON 文本（兼容 `.lorebook`）。
   String exportLorebookJson(List<TextLorebookEntry> entries) =>
       const JsonEncoder.withIndent('  ').convert({
@@ -760,3 +986,80 @@ class TextStudioStorageService {
 final textStudioStorageServiceProvider = Provider<TextStudioStorageService>(
   (ref) => TextStudioStorageService(),
 );
+
+({Uint8List bytes, String ext}) _processStageImageBytes(
+  Uint8List rawBytes, {
+  required bool trimTransparent,
+  required int maxEdgePx,
+  required bool isBackdrop,
+}) {
+  final decoded = img.decodeImage(rawBytes);
+  if (decoded == null) {
+    throw const FormatException('无法解析图片格式，请选择有效的 PNG / WebP / JPG 图片。');
+  }
+  var working = decoded;
+  if (trimTransparent && working.hasAlpha) {
+    var minX = working.width;
+    var minY = working.height;
+    var maxX = -1;
+    var maxY = -1;
+    for (var y = 0; y < working.height; y++) {
+      for (var x = 0; x < working.width; x++) {
+        final pixel = working.getPixel(x, y);
+        if (pixel.a > 8) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      // 留 2px 抗锯齿缓冲边，防止边缘半透明描边被切硬
+      const pad = 2;
+      final cropX = (minX - pad).clamp(0, working.width - 1);
+      final cropY = (minY - pad).clamp(0, working.height - 1);
+      final cropRight = (maxX + pad).clamp(cropX, working.width - 1);
+      final cropBottom = (maxY + pad).clamp(cropY, working.height - 1);
+      final cropW = cropRight - cropX + 1;
+      final cropH = cropBottom - cropY + 1;
+      if (cropW < working.width || cropH < working.height) {
+        working = img.copyCrop(
+          working,
+          x: cropX,
+          y: cropY,
+          width: cropW,
+          height: cropH,
+        );
+      }
+    }
+  }
+
+  final maxEdge = maxEdgePx.clamp(256, 4096);
+  if (working.width > maxEdge || working.height > maxEdge) {
+    if (working.width >= working.height) {
+      working = img.copyResize(
+        working,
+        width: maxEdge,
+        interpolation: img.Interpolation.cubic,
+      );
+    } else {
+      working = img.copyResize(
+        working,
+        height: maxEdge,
+        interpolation: img.Interpolation.cubic,
+      );
+    }
+  }
+
+  if (isBackdrop && !working.hasAlpha) {
+    return (
+      bytes: Uint8List.fromList(img.encodeJpg(working, quality: 92)),
+      ext: '.jpg',
+    );
+  }
+  return (
+    bytes: Uint8List.fromList(img.encodePng(working, level: 4)),
+    ext: '.png',
+  );
+}

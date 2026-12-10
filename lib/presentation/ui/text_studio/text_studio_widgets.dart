@@ -33,6 +33,7 @@ import 'text_studio_markdown.dart';
 import 'text_studio_proactive_ui.dart';
 import 'text_studio_soundscape_panel.dart';
 import 'text_studio_stage_ui.dart';
+import 'text_studio_visual_panel.dart';
 import 'text_studio_v2_dialogs.dart';
 
 export 'text_studio_context_ui.dart' show formatTextStudioTokens;
@@ -1138,6 +1139,9 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     required this.onSendToImage,
     required this.onTapLoreKeyword,
     this.onStageAudioCue,
+    this.hasVisualAssets = false,
+    this.onStageVisualCue,
+    this.onInspectVisualOp,
     this.onBeginReplay,
   });
 
@@ -1167,6 +1171,10 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   final ValueChanged<TextLorebookEntry> onTapLoreKeyword;
   final void Function(TextStageAudioOp op, {required bool isReplay})?
   onStageAudioCue;
+  final bool hasVisualAssets;
+  final void Function(TextStageVisualOp op, {required bool isReplay})?
+  onStageVisualCue;
+  final ValueChanged<int>? onInspectVisualOp;
   final VoidCallback? onBeginReplay;
 
   @override
@@ -1324,6 +1332,9 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
           }
         },
         onStageAudioCue: widget.onStageAudioCue,
+        hasVisualAssets: widget.hasVisualAssets,
+        onStageVisualCue: widget.onStageVisualCue,
+        onInspectVisualOp: widget.onInspectVisualOp,
         activeLorebooks: widget.activeLorebooks,
         onTapLoreKeyword: widget.onTapLoreKeyword,
         trailingCaret: caret,
@@ -6075,6 +6086,14 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             actions: widget.actions,
           ),
 
+          // 0.5 通用视觉舞台素材（角色分层立绘 / 道具巨物 / 场景背景图，专驻右侧参数面板）
+          TextStudioVisualPanel(
+            story: story,
+            liveSnapshot: widget.data.visualStageLive,
+            imageResolver: widget.data.visualImageResolver,
+            actions: widget.actions,
+          ),
+
           // 1. 本故事前置提示词（内置提示词前）+ 补充系统提示词
           _InspectorCard(
             key: const Key('text-studio-third-party-prompt-card'),
@@ -6358,6 +6377,12 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         TextStudioSoundscapePanel(
           story: story,
           state: widget.data.soundscape,
+          actions: widget.actions,
+        ),
+        TextStudioVisualPanel(
+          story: story,
+          liveSnapshot: widget.data.visualStageLive,
+          imageResolver: widget.data.visualImageResolver,
           actions: widget.actions,
         ),
         _InspectorCard(

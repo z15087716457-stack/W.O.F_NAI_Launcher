@@ -11,12 +11,14 @@ import 'text_dice_engine.dart';
 import 'text_lorebook_evaluator.dart';
 import 'text_pixel_icons_data.dart';
 import 'text_soundscape_models.dart';
+import 'text_stage_visual_models.dart';
 
 export 'text_action_deck_models.dart';
 export 'text_dice_engine.dart';
 export 'text_lorebook_evaluator.dart';
 export 'text_pixel_icons_data.dart';
 export 'text_soundscape_models.dart';
+export 'text_stage_visual_models.dart';
 
 /// 新一代 NovelAI 文本模型常量（OpenAI 兼容接口 `text.novelai.net/oa/v1`）。
 class TextModels {
@@ -1141,6 +1143,7 @@ class TextStoryBlock {
     this.discardedActions = const [],
     this.deckSnapshotAfter,
     this.soundscapeSnapshotAfter,
+    this.stageVisualSnapshotAfter,
     required this.createdAt,
   });
 
@@ -1161,6 +1164,9 @@ class TextStoryBlock {
 
   /// 该段落完成时刻的活跃持续声场快照（支持回档、切分支与重开旧故事平滑恢复声场）。
   final List<TextSoundAmbLayer>? soundscapeSnapshotAfter;
+
+  /// 该段落完成时刻的视觉舞台快照（背景图 + 全部在台实体），支持历史点击确定性回看、回档与段落重演。
+  final TextStageVisualSnapshot? stageVisualSnapshotAfter;
   final DateTime createdAt;
 
   String get activeText {
@@ -1210,6 +1216,8 @@ class TextStoryBlock {
     bool clearDeckSnapshotAfter = false,
     List<TextSoundAmbLayer>? soundscapeSnapshotAfter,
     bool clearSoundscapeSnapshotAfter = false,
+    TextStageVisualSnapshot? stageVisualSnapshotAfter,
+    bool clearStageVisualSnapshotAfter = false,
     DateTime? createdAt,
   }) => TextStoryBlock(
     id: id ?? this.id,
@@ -1235,6 +1243,9 @@ class TextStoryBlock {
     soundscapeSnapshotAfter: clearSoundscapeSnapshotAfter
         ? null
         : (soundscapeSnapshotAfter ?? this.soundscapeSnapshotAfter),
+    stageVisualSnapshotAfter: clearStageVisualSnapshotAfter
+        ? null
+        : (stageVisualSnapshotAfter ?? this.stageVisualSnapshotAfter),
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -1267,6 +1278,8 @@ class TextStoryBlock {
       'soundscapeSnapshotAfter': soundscapeSnapshotAfter!
           .map((l) => l.toJson())
           .toList(),
+    if (stageVisualSnapshotAfter != null)
+      'stageVisualSnapshotAfter': stageVisualSnapshotAfter!.toJson(),
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -1339,6 +1352,12 @@ class TextStoryBlock {
                   .whereType<Map<String, dynamic>>()
                   .map(TextSoundAmbLayer.tryFromJson)
                   .whereType<TextSoundAmbLayer>(),
+            )
+          : null,
+      stageVisualSnapshotAfter:
+          json['stageVisualSnapshotAfter'] is Map<String, dynamic>
+          ? TextStageVisualSnapshot.fromJson(
+              json['stageVisualSnapshotAfter'] as Map<String, dynamic>,
             )
           : null,
       createdAt:
@@ -2251,7 +2270,7 @@ enum TextComposerAuraFx {
   }
 }
 
-/// `#12` 故事主画布持续氛围、输入框外缘气息与声场定调状态（由 `story_stage` 统一管理）。
+/// `#12` 故事主画布持续氛围、输入框外缘气息、声场定调与视觉舞台状态（由 `story_stage` 统一管理）。
 @immutable
 class TextStoryStageState {
   const TextStoryStageState({
@@ -2261,6 +2280,7 @@ class TextStoryStageState {
     this.composerFx = TextComposerAuraFx.none,
     this.composerTone = '',
     this.ambLayers = const [],
+    this.visualStage = TextStageVisualSnapshot.empty,
   });
 
   final TextStageBgFx bgFx;
@@ -2269,11 +2289,17 @@ class TextStoryStageState {
   final TextComposerAuraFx composerFx;
   final String composerTone;
   final List<TextSoundAmbLayer> ambLayers;
+  final TextStageVisualSnapshot visualStage;
 
   bool get hasBgFx => bgFx != TextStageBgFx.none;
   bool get hasComposerFx => composerFx != TextComposerAuraFx.none;
   bool get hasAmbLayers => ambLayers.isNotEmpty;
-  bool get isActive => hasBgFx || hasComposerFx || hasAmbLayers;
+  bool get hasVisualStage => visualStage.isNotEmpty;
+  String get bgImageId => visualStage.bgId;
+  bool get bgBlur => visualStage.bgBlur;
+  TextStageBgTransition get bgTransition => visualStage.bgTransition;
+  bool get isActive =>
+      hasBgFx || hasComposerFx || hasAmbLayers || hasVisualStage;
 
   String toContextSummary() {
     if (!isActive) return 'bg_fx=none, composer_fx=none, amb=none';
@@ -2291,6 +2317,7 @@ class TextStoryStageState {
       ],
       if (hasAmbLayers)
         'amb=[${ambLayers.map((l) => l.toCompactSummary()).join("; ")}]',
+      if (hasVisualStage) visualStage.toCompactContextSummary(),
     ];
     return parts.join(', ');
   }
@@ -2302,6 +2329,7 @@ class TextStoryStageState {
     TextComposerAuraFx? composerFx,
     String? composerTone,
     List<TextSoundAmbLayer>? ambLayers,
+    TextStageVisualSnapshot? visualStage,
   }) => TextStoryStageState(
     bgFx: bgFx ?? this.bgFx,
     bgTone: bgTone ?? this.bgTone,
@@ -2309,6 +2337,7 @@ class TextStoryStageState {
     composerFx: composerFx ?? this.composerFx,
     composerTone: composerTone ?? this.composerTone,
     ambLayers: ambLayers ?? this.ambLayers,
+    visualStage: visualStage ?? this.visualStage,
   );
 
   Map<String, dynamic> toJson() => {
@@ -2321,30 +2350,48 @@ class TextStoryStageState {
     if (composerTone.isNotEmpty) 'composerTone': composerTone,
     if (ambLayers.isNotEmpty)
       'ambLayers': ambLayers.map((l) => l.toJson()).toList(),
+    if (visualStage.isNotEmpty) 'visualStage': visualStage.toJson(),
   };
 
-  factory TextStoryStageState.fromJson(Map<String, dynamic> json) =>
-      TextStoryStageState(
-        bgFx: TextStageBgFx.fromName(
-          (json['bgFx'] ?? json['bg_fx']) as String?,
-        ),
-        bgTone: ((json['bgTone'] ?? json['bg_tone']) as String? ?? '').trim(),
-        bgIntensity: TextStageBgIntensity.fromName(
-          (json['bgIntensity'] ?? json['bg_intensity']) as String?,
-        ),
-        composerFx: TextComposerAuraFx.fromName(
-          (json['composerFx'] ?? json['composer_fx']) as String?,
-        ),
-        composerTone:
-            ((json['composerTone'] ?? json['composer_tone']) as String? ?? '')
-                .trim(),
-        ambLayers: List.unmodifiable(
-          (((json['ambLayers'] ?? json['amb_layers']) as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextSoundAmbLayer.tryFromJson)
-              .whereType<TextSoundAmbLayer>(),
+  factory TextStoryStageState.fromJson(Map<String, dynamic> json) {
+    final rawVisual = json['visualStage'];
+    TextStageVisualSnapshot visual;
+    if (rawVisual is Map<String, dynamic>) {
+      visual = TextStageVisualSnapshot.fromJson(rawVisual);
+    } else if ((json['bgImageId'] ?? json['bg_image']) is String) {
+      visual = TextStageVisualSnapshot(
+        bgId: ((json['bgImageId'] ?? json['bg_image']) as String? ?? '').trim(),
+        bgBlur: (json['bgBlur'] ?? json['bg_blur']) == true,
+        bgTransition: TextStageBgTransition.fromName(
+          (json['bgTransition'] ?? json['bg_transition']) as String?,
         ),
       );
+    } else {
+      visual = TextStageVisualSnapshot.empty;
+    }
+    return TextStoryStageState(
+      bgFx: TextStageBgFx.fromName(
+        (json['bgFx'] ?? json['bg_fx']) as String?,
+      ),
+      bgTone: ((json['bgTone'] ?? json['bg_tone']) as String? ?? '').trim(),
+      bgIntensity: TextStageBgIntensity.fromName(
+        (json['bgIntensity'] ?? json['bg_intensity']) as String?,
+      ),
+      composerFx: TextComposerAuraFx.fromName(
+        (json['composerFx'] ?? json['composer_fx']) as String?,
+      ),
+      composerTone:
+          ((json['composerTone'] ?? json['composer_tone']) as String? ?? '')
+              .trim(),
+      ambLayers: List.unmodifiable(
+        (((json['ambLayers'] ?? json['amb_layers']) as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextSoundAmbLayer.tryFromJson)
+            .whereType<TextSoundAmbLayer>(),
+      ),
+      visualStage: visual,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -2354,7 +2401,8 @@ class TextStoryStageState {
       other.bgIntensity == bgIntensity &&
       other.composerFx == composerFx &&
       other.composerTone == composerTone &&
-      listEquals(other.ambLayers, ambLayers);
+      listEquals(other.ambLayers, ambLayers) &&
+      other.visualStage == visualStage;
 
   @override
   int get hashCode => Object.hash(
@@ -2364,6 +2412,7 @@ class TextStoryStageState {
     composerFx,
     composerTone,
     Object.hashAll(ambLayers),
+    visualStage,
   );
 }
 
@@ -2429,6 +2478,8 @@ class TextStory {
     this.pendingRollCheck,
     this.stageState = const TextStoryStageState(),
     this.customAudioEntries = const [],
+    this.stageEntities = const [],
+    this.stageBackdrops = const [],
     this.params = TextGenerationParams.defaultPreset,
     required this.createdAt,
     required this.updatedAt,
@@ -2479,9 +2530,14 @@ class TextStory {
   final TextPendingRollCheck? pendingRollCheck;
   final TextStoryStageState stageState;
   final List<TextCustomAudioEntry> customAudioEntries;
+  final List<TextStageEntity> stageEntities;
+  final List<TextStageBackdropAsset> stageBackdrops;
   final TextGenerationParams params;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get hasVisualStageAssets =>
+      stageEntities.isNotEmpty || stageBackdrops.isNotEmpty;
 
   bool get isForked =>
       forkedFromStoryId != null && forkedFromStoryId!.isNotEmpty;
@@ -2596,6 +2652,8 @@ class TextStory {
     bool clearPendingRollCheck = false,
     TextStoryStageState? stageState,
     List<TextCustomAudioEntry>? customAudioEntries,
+    List<TextStageEntity>? stageEntities,
+    List<TextStageBackdropAsset>? stageBackdrops,
     TextGenerationParams? params,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -2652,6 +2710,8 @@ class TextStory {
         : (pendingRollCheck ?? this.pendingRollCheck),
     stageState: stageState ?? this.stageState,
     customAudioEntries: customAudioEntries ?? this.customAudioEntries,
+    stageEntities: stageEntities ?? this.stageEntities,
+    stageBackdrops: stageBackdrops ?? this.stageBackdrops,
     params: params ?? this.params,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2716,6 +2776,10 @@ class TextStory {
     if (stageState.isActive) 'stageState': stageState.toJson(),
     if (customAudioEntries.isNotEmpty)
       'customAudioEntries': customAudioEntries.map((e) => e.toJson()).toList(),
+    if (stageEntities.isNotEmpty)
+      'stageEntities': stageEntities.map((e) => e.toJson()).toList(),
+    if (stageBackdrops.isNotEmpty)
+      'stageBackdrops': stageBackdrops.map((b) => b.toJson()).toList(),
     'params': params.toJson(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
@@ -2851,6 +2915,18 @@ class TextStory {
             .map(TextCustomAudioEntry.fromJson)
             .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
       ),
+      stageEntities: List.unmodifiable(
+        ((json['stageEntities'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageEntity.tryFromJson)
+            .whereType<TextStageEntity>(),
+      ),
+      stageBackdrops: List.unmodifiable(
+        ((json['stageBackdrops'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageBackdropAsset.tryFromJson)
+            .whereType<TextStageBackdropAsset>(),
+      ),
       params: json['params'] is Map<String, dynamic>
           ? TextGenerationParams.fromJson(
               json['params'] as Map<String, dynamic>,
@@ -2878,6 +2954,9 @@ class TextReadingPrefs {
     this.showOocBlocks = true,
     this.textRevealSpeed = TextRevealSpeed.normal,
     this.enableStageFx = true,
+    this.visualStageMode = TextStageVisualDisplayMode.sixSlot,
+    this.visualBgDim = 0.54,
+    this.visualLivingMotion = true,
     this.soundscapeMuted = false,
     this.ambVolume = 0.45,
     this.sfxVolume = 0.75,
@@ -2904,6 +2983,9 @@ class TextReadingPrefs {
   final bool showOocBlocks;
   final TextRevealSpeed textRevealSpeed;
   final bool enableStageFx;
+  final TextStageVisualDisplayMode visualStageMode;
+  final double visualBgDim;
+  final bool visualLivingMotion;
   final bool soundscapeMuted;
   final double ambVolume;
   final double sfxVolume;
@@ -2929,6 +3011,9 @@ class TextReadingPrefs {
     bool? showOocBlocks,
     TextRevealSpeed? textRevealSpeed,
     bool? enableStageFx,
+    TextStageVisualDisplayMode? visualStageMode,
+    double? visualBgDim,
+    bool? visualLivingMotion,
     bool? soundscapeMuted,
     double? ambVolume,
     double? sfxVolume,
@@ -2947,6 +3032,9 @@ class TextReadingPrefs {
     showOocBlocks: showOocBlocks ?? this.showOocBlocks,
     textRevealSpeed: textRevealSpeed ?? this.textRevealSpeed,
     enableStageFx: enableStageFx ?? this.enableStageFx,
+    visualStageMode: visualStageMode ?? this.visualStageMode,
+    visualBgDim: (visualBgDim ?? this.visualBgDim).clamp(0.15, 0.88).toDouble(),
+    visualLivingMotion: visualLivingMotion ?? this.visualLivingMotion,
     soundscapeMuted: soundscapeMuted ?? this.soundscapeMuted,
     ambVolume: (ambVolume ?? this.ambVolume).clamp(0.0, 1.0).toDouble(),
     sfxVolume: (sfxVolume ?? this.sfxVolume).clamp(0.0, 1.0).toDouble(),
@@ -2973,6 +3061,11 @@ class TextReadingPrefs {
     if (textRevealSpeed != TextRevealSpeed.normal)
       'textRevealSpeed': textRevealSpeed.name,
     if (!enableStageFx) 'enableStageFx': false,
+    if (visualStageMode != TextStageVisualDisplayMode.sixSlot)
+      'visualStageMode': visualStageMode.name,
+    if ((visualBgDim - 0.54).abs() > 0.005)
+      'visualBgDim': double.parse(visualBgDim.toStringAsFixed(2)),
+    if (!visualLivingMotion) 'visualLivingMotion': false,
     if (soundscapeMuted) 'soundscapeMuted': true,
     if ((ambVolume - 0.45).abs() > 0.005)
       'ambVolume': double.parse(ambVolume.toStringAsFixed(2)),
@@ -3004,6 +3097,13 @@ class TextReadingPrefs {
           json['textRevealSpeed'] as String?,
         ),
         enableStageFx: json['enableStageFx'] != false,
+        visualStageMode: TextStageVisualDisplayMode.fromName(
+          json['visualStageMode'] as String?,
+        ),
+        visualBgDim: ((json['visualBgDim'] as num?)?.toDouble() ?? 0.54)
+            .clamp(0.15, 0.88)
+            .toDouble(),
+        visualLivingMotion: json['visualLivingMotion'] != false,
         soundscapeMuted: json['soundscapeMuted'] == true,
         ambVolume: ((json['ambVolume'] as num?)?.toDouble() ?? 0.45)
             .clamp(0.0, 1.0)
@@ -3253,6 +3353,8 @@ class TextScenarioTemplate {
     this.creatorNotes = '',
     this.sourceFormat = 'native',
     this.linkedLoreGroupId,
+    this.stageEntities = const [],
+    this.stageBackdrops = const [],
     this.hasLegacyStatusBar = false,
     this.isCustom = false,
   });
@@ -3280,6 +3382,8 @@ class TextScenarioTemplate {
   final String creatorNotes;
   final String sourceFormat;
   final String? linkedLoreGroupId;
+  final List<TextStageEntity> stageEntities;
+  final List<TextStageBackdropAsset> stageBackdrops;
   final bool hasLegacyStatusBar;
   final bool isCustom;
 
@@ -3320,6 +3424,8 @@ class TextScenarioTemplate {
     String? sourceFormat,
     String? linkedLoreGroupId,
     bool clearLinkedLoreGroupId = false,
+    List<TextStageEntity>? stageEntities,
+    List<TextStageBackdropAsset>? stageBackdrops,
     bool? hasLegacyStatusBar,
     bool? isCustom,
   }) => TextScenarioTemplate(
@@ -3350,6 +3456,8 @@ class TextScenarioTemplate {
     linkedLoreGroupId: clearLinkedLoreGroupId
         ? null
         : (linkedLoreGroupId ?? this.linkedLoreGroupId),
+    stageEntities: stageEntities ?? this.stageEntities,
+    stageBackdrops: stageBackdrops ?? this.stageBackdrops,
     hasLegacyStatusBar: hasLegacyStatusBar ?? this.hasLegacyStatusBar,
     isCustom: isCustom ?? this.isCustom,
   );
@@ -3381,6 +3489,10 @@ class TextScenarioTemplate {
     if (sourceFormat != 'native') 'sourceFormat': sourceFormat,
     if (linkedLoreGroupId != null && linkedLoreGroupId!.isNotEmpty)
       'linkedLoreGroupId': linkedLoreGroupId,
+    if (stageEntities.isNotEmpty)
+      'stageEntities': stageEntities.map((e) => e.toJson()).toList(),
+    if (stageBackdrops.isNotEmpty)
+      'stageBackdrops': stageBackdrops.map((b) => b.toJson()).toList(),
     if (hasLegacyStatusBar) 'hasLegacyStatusBar': true,
     'isCustom': isCustom,
   };
@@ -3446,6 +3558,18 @@ class TextScenarioTemplate {
       creatorNotes: (json['creatorNotes'] as String?) ?? '',
       sourceFormat: (json['sourceFormat'] as String?) ?? 'native',
       linkedLoreGroupId: json['linkedLoreGroupId'] as String?,
+      stageEntities: List.unmodifiable(
+        ((json['stageEntities'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageEntity.tryFromJson)
+            .whereType<TextStageEntity>(),
+      ),
+      stageBackdrops: List.unmodifiable(
+        ((json['stageBackdrops'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageBackdropAsset.tryFromJson)
+            .whereType<TextStageBackdropAsset>(),
+      ),
       hasLegacyStatusBar: json['hasLegacyStatusBar'] == true,
       isCustom: json['isCustom'] != false,
     );

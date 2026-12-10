@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -65,6 +66,9 @@ class TextStudioState {
     this.stagedDeckActionsByStory = const {},
     this.pendingDeckDiscardsByStory = const {},
     this.lastStagePulse,
+    this.visualStageLive = TextStageVisualSnapshot.empty,
+    this.visualStageRewinding = false,
+    this.storageRootPath,
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -96,6 +100,9 @@ class TextStudioState {
   final Map<String, List<TextInvokedActionRef>> stagedDeckActionsByStory;
   final Map<String, List<TextDiscardedActionRef>> pendingDeckDiscardsByStory;
   final TextStoryStagePulseEvent? lastStagePulse;
+  final TextStageVisualSnapshot visualStageLive;
+  final bool visualStageRewinding;
+  final String? storageRootPath;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -169,6 +176,9 @@ class TextStudioState {
     Map<String, List<TextDiscardedActionRef>>? pendingDeckDiscardsByStory,
     TextStoryStagePulseEvent? lastStagePulse,
     bool clearLastStagePulse = false,
+    TextStageVisualSnapshot? visualStageLive,
+    bool? visualStageRewinding,
+    String? storageRootPath,
     int? piContextTokens,
     int? piContextWindow,
     bool clearPiContextUsage = false,
@@ -210,6 +220,9 @@ class TextStudioState {
     lastStagePulse: clearLastStagePulse
         ? null
         : (lastStagePulse ?? this.lastStagePulse),
+    visualStageLive: visualStageLive ?? this.visualStageLive,
+    visualStageRewinding: visualStageRewinding ?? this.visualStageRewinding,
+    storageRootPath: storageRootPath ?? this.storageRootPath,
     piContextTokens: clearPiContextUsage
         ? null
         : (piContextTokens ?? this.piContextTokens),
@@ -286,6 +299,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   final Map<String, List<String>> _pendingBlockEdits = {};
   final Map<String, List<TextRollCheckResult>> _turnAutoRolls = {};
   final Set<String> _turnCuratedChoicesStories = <String>{};
+  final Set<String> _turnBackdropUpdatedByToolStories = <String>{};
+  int _visualFxSeq = 0;
   ({
     String storyId,
     String? steeringInstruction,
@@ -305,6 +320,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     state = state.copyWith(loading: true, clearError: true);
     try {
       final snap = await _storage.loadAll();
+      final rootPath = await _storage.resolveRootDirPath();
       final activeId =
           snap.stories.any((s) => s.id == snap.lastActiveStoryId)
           ? snap.lastActiveStoryId
@@ -312,6 +328,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final active = snap.stories
           .where((s) => s.id == activeId)
           .firstOrNull;
+      final initialVisual = active == null
+          ? TextStageVisualSnapshot.empty
+          : resolveStoryVisualSnapshot(active);
       state = state.copyWith(
         loaded: true,
         loading: false,
@@ -329,6 +348,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         composerMode: active?.mode == TextStoryMode.story
             ? TextComposerMode.story
             : TextComposerMode.doAction,
+        visualStageLive: initialVisual,
+        visualStageRewinding: false,
+        storageRootPath: rootPath,
       );
       _soundscape?.applyPreferences(
         muted: snap.readingPrefs.soundscapeMuted,
@@ -464,6 +486,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       activeStoryId: target.id,
       composerMode: nextMode,
       activeToolSteps: const [],
+      visualStageLive: resolveStoryVisualSnapshot(target),
+      visualStageRewinding: false,
       clearPiContextUsage: true,
       clearError: true,
       clearGenerationError: true,
@@ -510,6 +534,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String characterName = '',
     List<String> attachedLoreGroupIds = const [],
     TextActionDeck? initialActionDeck,
+    List<TextStageEntity> stageEntities = const [],
+    List<TextStageBackdropAsset> stageBackdrops = const [],
   }) {
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
@@ -620,6 +646,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       suggestions: List.unmodifiable(suggestions),
       actionDeck: effectiveInitialDeck,
       initialActionDeck: effectiveInitialDeck,
+      stageEntities: List.unmodifiable(stageEntities),
+      stageBackdrops: List.unmodifiable(stageBackdrops),
       createdAt: now,
       updatedAt: now,
     );
@@ -631,6 +659,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       composerMode: mode == TextStoryMode.adventure
           ? TextComposerMode.doAction
           : TextComposerMode.story,
+      visualStageLive: resolveStoryVisualSnapshot(story),
+      visualStageRewinding: false,
       clearError: true,
       clearGenerationError: true,
     );
@@ -669,7 +699,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           template.linkedLoreGroupId!.trim().isNotEmpty)
         template.linkedLoreGroupId!.trim(),
     ];
-    return createStory(
+    final created = createStory(
       mode: template.mode,
       title: template.title,
       subtitle: template.subtitle,
@@ -688,7 +718,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       characterName: template.characterName,
       attachedLoreGroupIds: attachedGroups,
       initialActionDeck: template.initialActionDeck,
+      stageEntities: template.stageEntities,
+      stageBackdrops: template.stageBackdrops,
     );
+    if (template.stageEntities.isNotEmpty ||
+        template.stageBackdrops.isNotEmpty) {
+      unawaited(
+        _storage.copyScenarioStageAssetsToStory(
+          scenarioId: template.id,
+          storyId: created.id,
+        ),
+      );
+    }
+    return created;
   }
 
   void deleteStory(String storyId) {
@@ -731,8 +773,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (wasActive) {
       _lastDeadlineTickSecond.clear();
       _syncSoundscapeForActiveStory(forceRestore: true);
+      _syncVisualStageForActiveStory();
     }
     unawaited(_storage.saveStories(next, lastActiveStoryId: nextActive));
+    unawaited(_storage.deleteStoryLocalDir(storyId));
     if (loreChanged) {
       unawaited(_storage.saveLorebooks(nextLore));
     }
@@ -770,6 +814,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     bool clearAmb = false,
   }) {
     List<TextSoundAmbLayer>? resolvedAmb;
+    TextStageVisualSnapshot? updatedVisualSnap;
     if (subtitle != null ||
         stageState != null ||
         choices != null ||
@@ -777,6 +822,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         clearAmb) {
       updateStoryById(storyId, (s) {
         var nextStage = stageState ?? s.stageState;
+        if (stageState != null &&
+            stageState.visualStage != s.stageState.visualStage) {
+          updatedVisualSnap = stageState.visualStage;
+          _turnBackdropUpdatedByToolStories.add(storyId);
+        }
         if (clearAmb || ambLayers != null) {
           final merged = <TextSoundAmbLayer>[
             if (!clearAmb) ...nextStage.ambLayers,
@@ -808,6 +858,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           suggestions: choices != null ? List.unmodifiable(choices) : s.suggestions,
         );
       });
+    }
+    if (updatedVisualSnap != null && storyId == state.activeStoryId) {
+      state = state.copyWith(
+        visualStageLive: updatedVisualSnap,
+        visualStageRewinding: false,
+      );
     }
     if (resolvedAmb != null && storyId == state.activeStoryId) {
       final sc = _soundscape;
@@ -2085,10 +2141,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String? sessionFile,
   }) {
     List<TextSoundAmbLayer>? committedAmbLayers;
+    TextStageVisualSnapshot? committedVisualSnap;
+    final toolUpdatedBackdrop = _turnBackdropUpdatedByToolStories.remove(
+      storyId,
+    );
     updateStoryById(storyId, (current) {
       final deckSnap = _snapshotDeckForBlock(current);
-      final targetBlock =
-          current.blocks.where((b) => b.id == blockId).firstOrNull;
+      final targetIdx = current.blocks.indexWhere((b) => b.id == blockId);
+      final targetBlock = targetIdx >= 0 ? current.blocks[targetIdx] : null;
       final isNarrativeAi =
           targetBlock != null &&
           targetBlock.source == TextBlockSource.ai &&
@@ -2102,6 +2162,31 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             )
           : null;
       committedAmbLayers = nextAmb;
+
+      TextStageVisualSnapshot? nextVisual;
+      if (isNarrativeAi && current.hasVisualStageAssets) {
+        var baseVisual = targetIdx > 0
+            ? resolveStoryVisualSnapshot(
+                current,
+                upToBlockIndex: targetIdx - 1,
+              )
+            : TextStageVisualSnapshot.empty;
+        if (toolUpdatedBackdrop) {
+          baseVisual = baseVisual.copyWith(
+            bgId: current.stageState.visualStage.bgId,
+            bgBlur: current.stageState.visualStage.bgBlur,
+            bgTransition: current.stageState.visualStage.bgTransition,
+          );
+        }
+        nextVisual = TextNarrativeStageParser.extractFinalVisualSnapshot(
+          text,
+          baseSnapshot: baseVisual,
+          entities: current.stageEntities,
+          backdrops: current.stageBackdrops,
+        );
+        committedVisualSnap = nextVisual;
+      }
+
       final nextBlocks = [
         for (final b in current.blocks)
           if (b.id == blockId && branchIndex < b.branches.length)
@@ -2140,6 +2225,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                   : b.rollChecks,
               deckSnapshotAfter: deckSnap,
               soundscapeSnapshotAfter: nextAmb ?? b.soundscapeSnapshotAfter,
+              stageVisualSnapshotAfter:
+                  nextVisual ?? b.stageVisualSnapshotAfter,
             )
           else if (playerBlockId != null &&
               b.id == playerBlockId &&
@@ -2149,11 +2236,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           else
             b,
       ];
+      var nextStageState = current.stageState;
+      if (nextAmb != null) {
+        nextStageState = nextStageState.copyWith(ambLayers: nextAmb);
+      }
+      if (nextVisual != null) {
+        nextStageState = nextStageState.copyWith(visualStage: nextVisual);
+      }
       return current.copyWith(
         blocks: List.unmodifiable(nextBlocks),
-        stageState: nextAmb != null
-            ? current.stageState.copyWith(ambLayers: nextAmb)
-            : current.stageState,
+        stageState: nextStageState,
         piSessionFile: (sessionFile != null && sessionFile.isNotEmpty)
             ? sessionFile
             : current.piSessionFile,
@@ -2164,6 +2256,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         _soundscape != null) {
       unawaited(
         _soundscape.applyAmbSnapshot(committedAmbLayers!, fadeMs: 650),
+      );
+    }
+    if (committedVisualSnap != null && storyId == state.activeStoryId) {
+      state = state.copyWith(
+        visualStageLive: committedVisualSnap,
+        visualStageRewinding: false,
       );
     }
   }
@@ -2557,6 +2655,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       story,
       upToBlockIndex: remaining.length - 1,
     );
+    final restoredVisual = resolveStoryVisualSnapshot(
+      story,
+      upToBlockIndex: remaining.length - 1,
+    );
     _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
@@ -2567,6 +2669,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(
           ambLayers: List.unmodifiable(restoredAmb),
+          visualStage: restoredVisual,
         ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
@@ -2574,6 +2677,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ),
     );
     _syncSoundscapeForActiveStory(forceRestore: true);
+    _syncVisualStageForActiveStory();
     _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
@@ -2602,6 +2706,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       story,
       upToBlockIndex: idx,
     );
+    final restoredVisual = resolveStoryVisualSnapshot(
+      story,
+      upToBlockIndex: idx,
+    );
     _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
@@ -2612,6 +2720,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(
           ambLayers: List.unmodifiable(restoredAmb),
+          visualStage: restoredVisual,
         ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
@@ -2619,6 +2728,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ),
     );
     _syncSoundscapeForActiveStory(forceRestore: true);
+    _syncVisualStageForActiveStory();
     _syncProactiveTicker();
     _syncPiLeafAfterRewind();
   }
@@ -2667,7 +2777,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final baseBefore = targetIdx > 0
           ? resolveStorySoundscapeLayers(s, upToBlockIndex: targetIdx - 1)
           : const <TextSoundAmbLayer>[];
+      final baseVisualBefore = targetIdx > 0
+          ? resolveStoryVisualSnapshot(s, upToBlockIndex: targetIdx - 1)
+          : TextStageVisualSnapshot.empty;
       List<TextSoundAmbLayer>? updatedStageAmb;
+      TextStageVisualSnapshot? updatedStageVisual;
       final next = [
         for (var i = 0; i < s.blocks.length; i++)
           if (i == targetIdx && s.blocks[i].branches.length > 1)
@@ -2684,12 +2798,27 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                       ),
                     )
                   : b.soundscapeSnapshotAfter;
+              final nextVisualSnap =
+                  b.source == TextBlockSource.ai &&
+                      !b.source.isOoc &&
+                      s.hasVisualStageAssets
+                  ? TextNarrativeStageParser.extractFinalVisualSnapshot(
+                      nextText,
+                      baseSnapshot: baseVisualBefore,
+                      entities: s.stageEntities,
+                      backdrops: s.stageBackdrops,
+                    )
+                  : b.stageVisualSnapshotAfter;
               if (i == s.blocks.length - 1 && nextSnap != null) {
                 updatedStageAmb = nextSnap;
+              }
+              if (i == s.blocks.length - 1 && nextVisualSnap != null) {
+                updatedStageVisual = nextVisualSnap;
               }
               return b.copyWith(
                 branchIndex: nextBranchIdx,
                 soundscapeSnapshotAfter: nextSnap,
+                stageVisualSnapshotAfter: nextVisualSnap,
               );
             })()
           else
@@ -2697,12 +2826,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(
         blocks: List.unmodifiable(next),
-        stageState: updatedStageAmb != null
-            ? s.stageState.copyWith(ambLayers: updatedStageAmb)
-            : s.stageState,
+        stageState: s.stageState.copyWith(
+          ambLayers: updatedStageAmb ?? s.stageState.ambLayers,
+          visualStage: updatedStageVisual ?? s.stageState.visualStage,
+        ),
       );
     }, touchUpdatedAt: false);
     _syncSoundscapeForActiveStory(forceRestore: true);
+    _syncVisualStageForActiveStory();
 
     final updated = state.activeStory;
     if (updated == null ||
@@ -3847,6 +3978,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       source,
       upToBlockIndex: blockIdx,
     );
+    final forkedVisual = resolveStoryVisualSnapshot(
+      source,
+      upToBlockIndex: blockIdx,
+    );
+    if (source.hasVisualStageAssets || source.customAudioEntries.isNotEmpty) {
+      await _storage.cloneStoryMediaForFork(
+        sourceStoryId: source.id,
+        targetStoryId: newStoryId,
+      );
+    }
     final forkedStory = TextStory(
       id: newStoryId,
       mode: source.mode,
@@ -3879,7 +4020,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       idleFallbackSeconds: source.idleFallbackSeconds,
       stageState: source.stageState.copyWith(
         ambLayers: List.unmodifiable(forkedAmb),
+        visualStage: forkedVisual,
       ),
+      customAudioEntries: List.unmodifiable(source.customAudioEntries),
+      stageEntities: List.unmodifiable(source.stageEntities),
+      stageBackdrops: List.unmodifiable(source.stageBackdrops),
       actionDeck: forkedDeck,
       initialActionDeck: source.initialActionDeck,
       params: source.params,
@@ -3918,8 +4063,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       unawaited(_storage.saveLorebooks(nextLore));
     }
     _syncSoundscapeForActiveStory(forceRestore: true);
-
-    // 若为第三方 Pi 故事且复制了会话文件，将新会话的活跃叶节点精确对齐到分叉点
+    _syncVisualStageForActiveStory();
     if (forkedStory.isThirdPartyEngine &&
         clonedPiSession != null &&
         _piBridge != null) {
@@ -4104,6 +4248,22 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
     unawaited(_storage.saveStories(next, lastActiveStoryId: imported.id));
     _syncSoundscapeForActiveStory(forceRestore: true);
+    _syncVisualStageForActiveStory();
+    return imported;
+  }
+
+  /// 异步导入 `.story` JSON（若包含内嵌视觉舞台资产包 `embeddedStageAssets` 则一并解包落盘）。
+  Future<TextStory?> importStoryBundleJson(String rawJson) async {
+    final imported = importStoryJson(rawJson);
+    if (imported == null) return null;
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is Map<String, dynamic> &&
+          decoded['embeddedStageAssets'] is Map) {
+        await _storage.restoreEmbeddedStageAssets(imported.id, decoded);
+      }
+    } catch (_) {}
+    _syncVisualStageForActiveStory();
     return imported;
   }
 
@@ -4111,6 +4271,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final story = state.activeStory;
     if (story == null) return null;
     return _storage.exportStoryJson(story);
+  }
+
+  Future<String?> exportActiveStoryBundleJson() async {
+    final story = state.activeStory;
+    if (story == null) return null;
+    return _storage.exportStoryBundleJson(story);
   }
 
   int importLorebookJson(
@@ -5074,19 +5240,32 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void beginBlockReplay(String blockId) {
-    final sc = _soundscape;
     final story = state.activeStory;
-    if (sc == null || story == null) return;
+    if (story == null) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0) return;
-    final beforeLayers = resolveStorySoundscapeLayers(
-      story,
-      upToBlockIndex: idx - 1,
-    );
-    sc.beginTurnAudioGuard(
-      'replay_${blockId}_${_now().millisecondsSinceEpoch}',
-    );
-    unawaited(sc.applyAmbSnapshot(beforeLayers, fadeMs: 280));
+
+    final sc = _soundscape;
+    if (sc != null) {
+      final beforeLayers = resolveStorySoundscapeLayers(
+        story,
+        upToBlockIndex: idx - 1,
+      );
+      sc.beginTurnAudioGuard(
+        'replay_${blockId}_${_now().millisecondsSinceEpoch}',
+      );
+      unawaited(sc.applyAmbSnapshot(beforeLayers, fadeMs: 280));
+    }
+
+    if (story.hasVisualStageAssets) {
+      final beforeVisual = idx > 0
+          ? resolveStoryVisualSnapshot(story, upToBlockIndex: idx - 1)
+          : TextStageVisualSnapshot.empty;
+      state = state.copyWith(
+        visualStageLive: beforeVisual,
+        visualStageRewinding: false,
+      );
+    }
   }
 
   Future<TextCustomAudioEntry?> importStoryCustomAudio({
@@ -5193,6 +5372,325 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         forceRestore: false,
       );
     }
+  }
+
+  // ==================== VISUAL STAGE ENGINE (05) ====================
+
+  /// 解析故事截至指定段落（默认末尾）的视觉舞台快照：
+  /// 优先取段落持久化快照，否则按时间轴确定性折叠所有含视觉标签的段落，并剔除已删除资产引用。
+  TextStageVisualSnapshot resolveStoryVisualSnapshot(
+    TextStory story, {
+    int? upToBlockIndex,
+  }) {
+    if (!story.hasVisualStageAssets) return TextStageVisualSnapshot.empty;
+    final maxIdx = upToBlockIndex == null
+        ? story.blocks.length - 1
+        : upToBlockIndex.clamp(-1, story.blocks.length - 1);
+    for (var i = maxIdx; i >= 0; i--) {
+      final snap = story.blocks[i].stageVisualSnapshotAfter;
+      if (snap != null) {
+        return snap.pruneMissingAssets(
+          entities: story.stageEntities,
+          backdrops: story.stageBackdrops,
+        );
+      }
+    }
+    if (maxIdx >= 0) {
+      var acc = TextStageVisualSnapshot.empty;
+      var touched = false;
+      for (var i = 0; i <= maxIdx; i++) {
+        final b = story.blocks[i];
+        if ((b.source == TextBlockSource.ai ||
+                b.source == TextBlockSource.prompt) &&
+            !b.source.isOoc) {
+          final doc = TextNarrativeStageParser.parse(b.activeText);
+          if (doc.hasVisualMarkup) {
+            acc = TextNarrativeStageParser.extractFinalVisualSnapshot(
+              b.activeText,
+              baseSnapshot: acc,
+              entities: story.stageEntities,
+              backdrops: story.stageBackdrops,
+            );
+            touched = true;
+          }
+        }
+      }
+      if (touched) {
+        return acc.pruneMissingAssets(
+          entities: story.stageEntities,
+          backdrops: story.stageBackdrops,
+        );
+      }
+    }
+    return story.stageState.visualStage.pruneMissingAssets(
+      entities: story.stageEntities,
+      backdrops: story.stageBackdrops,
+    );
+  }
+
+  void _syncVisualStageForActiveStory() {
+    final story = state.activeStory;
+    final nextSnap = story == null
+        ? TextStageVisualSnapshot.empty
+        : resolveStoryVisualSnapshot(story);
+    state = state.copyWith(
+      visualStageLive: nextSnap,
+      visualStageRewinding: false,
+    );
+  }
+
+  /// 流式吐字或重演推进到某条视觉指令时，实时更新当前活跃舞台状态。
+  void handleStageVisualCue(
+    String blockId,
+    TextStageVisualOp op, {
+    required bool isReplay,
+  }) {
+    final story = state.activeStory;
+    if (story == null || !story.hasVisualStageAssets) return;
+    if (state.readingPrefs.visualStageMode == TextStageVisualDisplayMode.off) {
+      return;
+    }
+    final nextSnap = TextNarrativeStageParser.applyVisualOp(
+      state.visualStageLive,
+      op,
+      entities: story.stageEntities,
+      backdrops: story.stageBackdrops,
+      fxSeq: ++_visualFxSeq,
+    );
+    if (nextSnap != state.visualStageLive || state.visualStageRewinding) {
+      state = state.copyWith(
+        visualStageLive: nextSnap,
+        visualStageRewinding: false,
+      );
+    }
+  }
+
+  /// 点击任意历史台词或分镜节点，从该段起点快照确定性折叠至目标指令，100% 精确还原当时的背景与在台角色。
+  void inspectVisualTimeline(String blockId, int opIndex) {
+    final story = state.activeStory;
+    if (story == null || !story.hasVisualStageAssets) return;
+    final idx = story.blocks.indexWhere((b) => b.id == blockId);
+    if (idx < 0) return;
+    final block = story.blocks[idx];
+    final beforeSnap = idx > 0
+        ? resolveStoryVisualSnapshot(story, upToBlockIndex: idx - 1)
+        : TextStageVisualSnapshot.empty;
+    final inspected = TextNarrativeStageParser.extractVisualSnapshotAtOp(
+      block.activeText,
+      targetOpIndex: opIndex,
+      baseSnapshot: beforeSnap,
+      entities: story.stageEntities,
+      backdrops: story.stageBackdrops,
+    );
+    state = state.copyWith(
+      visualStageLive: inspected,
+      visualStageRewinding: true,
+    );
+  }
+
+  /// 退出历史舞台回看状态，立即恢复至故事最新一帧视觉舞台。
+  void resumeLiveVisualStage() {
+    _syncVisualStageForActiveStory();
+  }
+
+  /// 在右侧参数面板实时试演某个实体/动作或背景图，并同步写入故事舞台基态。
+  void previewStageVisualOp(TextStageVisualOp op) {
+    final story = state.activeStory;
+    if (story == null) return;
+    final nextSnap = TextNarrativeStageParser.applyVisualOp(
+      state.visualStageLive,
+      op,
+      entities: story.stageEntities,
+      backdrops: story.stageBackdrops,
+      fxSeq: ++_visualFxSeq,
+    );
+    state = state.copyWith(
+      visualStageLive: nextSnap,
+      visualStageRewinding: false,
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageState: s.stageState.copyWith(
+          visualStage: nextSnap.withoutTransientFx(),
+        ),
+      ),
+      touchUpdatedAt: false,
+    );
+  }
+
+  /// 一键清空当前视觉舞台（背景 + 全部实体退场）。
+  void clearStageVisual() {
+    state = state.copyWith(
+      visualStageLive: TextStageVisualSnapshot.empty,
+      visualStageRewinding: false,
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageState: s.stageState.copyWith(
+          visualStage: TextStageVisualSnapshot.empty,
+        ),
+      ),
+      touchUpdatedAt: false,
+    );
+  }
+
+  void upsertStageEntity(TextStageEntity entity) {
+    final story = state.activeStory;
+    if (story == null) return;
+    final existing = story.stageEntities
+        .where((e) => e.id == entity.id)
+        .firstOrNull;
+    final removedFiles = existing == null
+        ? const <String>{}
+        : existing.referencedFileNames.difference(entity.referencedFileNames);
+    final nextEntities = existing == null
+        ? [...story.stageEntities, entity]
+        : [
+            for (final e in story.stageEntities)
+              e.id == entity.id ? entity : e,
+          ];
+    _updateActiveStory(
+      (s) => s.copyWith(stageEntities: List.unmodifiable(nextEntities)),
+      touchUpdatedAt: false,
+    );
+    for (final file in removedFiles) {
+      unawaited(_storage.deleteStoryStageAssetFile(story.id, file));
+    }
+  }
+
+  Future<void> deleteStageEntity(String entityId) async {
+    final story = state.activeStory;
+    if (story == null) return;
+    final target = story.stageEntities
+        .where((e) => e.id == entityId)
+        .firstOrNull;
+    if (target == null) return;
+    final nextEntities = story.stageEntities
+        .where((e) => e.id != entityId)
+        .toList(growable: false);
+    final nextLive = state.visualStageLive.pruneMissingAssets(
+      entities: nextEntities,
+      backdrops: story.stageBackdrops,
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageEntities: List.unmodifiable(nextEntities),
+        stageState: s.stageState.copyWith(
+          visualStage: s.stageState.visualStage.pruneMissingAssets(
+            entities: nextEntities,
+            backdrops: s.stageBackdrops,
+          ),
+        ),
+      ),
+      touchUpdatedAt: false,
+    );
+    state = state.copyWith(visualStageLive: nextLive);
+    for (final file in target.referencedFileNames) {
+      await _storage.deleteStoryStageAssetFile(story.id, file);
+    }
+  }
+
+  Future<String?> importStageEntityImage({
+    required String sourcePath,
+    required String suggestedSlug,
+    required bool layered,
+  }) async {
+    final story = state.activeStory;
+    if (story == null) return null;
+    final suffix = _uuid.v4().substring(0, 6);
+    final slug = '${suggestedSlug}_$suffix';
+    return _storage.importStoryStageImage(
+      story.id,
+      sourcePath,
+      slugId: slug,
+      trimTransparent: !layered,
+      maxEdgePx: 2048,
+      isBackdrop: false,
+    );
+  }
+
+  Future<TextStageBackdropAsset?> importStageBackdrop({
+    required String sourcePath,
+    String? name,
+    String note = '',
+  }) async {
+    final story = state.activeStory;
+    if (story == null) return null;
+    final baseName = (name ?? p.basenameWithoutExtension(sourcePath)).trim();
+    final displayName = baseName.isEmpty ? '场景背景' : baseName;
+    final asciiSlug = displayName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final suffix = _uuid.v4().substring(0, 6);
+    final slugId = asciiSlug.isNotEmpty
+        ? 'bg_${asciiSlug.substring(0, math.min(20, asciiSlug.length))}_$suffix'
+        : 'bg_$suffix';
+    final fileName = await _storage.importStoryStageImage(
+      story.id,
+      sourcePath,
+      slugId: slugId,
+      trimTransparent: false,
+      maxEdgePx: 2560,
+      isBackdrop: true,
+    );
+    final asset = TextStageBackdropAsset(
+      id: slugId,
+      name: displayName,
+      note: note.trim(),
+      fileName: fileName,
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageBackdrops: List.unmodifiable([...s.stageBackdrops, asset]),
+      ),
+      touchUpdatedAt: false,
+    );
+    return asset;
+  }
+
+  void updateStageBackdrop(TextStageBackdropAsset backdrop) {
+    final story = state.activeStory;
+    if (story == null) return;
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageBackdrops: List.unmodifiable([
+          for (final b in s.stageBackdrops)
+            b.id == backdrop.id ? backdrop : b,
+        ]),
+      ),
+      touchUpdatedAt: false,
+    );
+  }
+
+  Future<void> deleteStageBackdrop(String backdropId) async {
+    final story = state.activeStory;
+    if (story == null) return;
+    final target = story.stageBackdrops
+        .where((b) => b.id == backdropId)
+        .firstOrNull;
+    if (target == null) return;
+    final nextBackdrops = story.stageBackdrops
+        .where((b) => b.id != backdropId)
+        .toList(growable: false);
+    final nextLive = state.visualStageLive.pruneMissingAssets(
+      entities: story.stageEntities,
+      backdrops: nextBackdrops,
+    );
+    _updateActiveStory(
+      (s) => s.copyWith(
+        stageBackdrops: List.unmodifiable(nextBackdrops),
+        stageState: s.stageState.copyWith(
+          visualStage: s.stageState.visualStage.pruneMissingAssets(
+            entities: s.stageEntities,
+            backdrops: nextBackdrops,
+          ),
+        ),
+      ),
+      touchUpdatedAt: false,
+    );
+    state = state.copyWith(visualStageLive: nextLive);
+    await _storage.deleteStoryStageAssetFile(story.id, target.fileName);
   }
 
   @override

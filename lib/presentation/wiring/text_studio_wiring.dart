@@ -11,6 +11,7 @@ import '../../core/utils/localization_extension.dart';
 import '../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/services/text_studio_soundscape_engine.dart';
+import '../../data/services/text_studio_storage_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/generation/generation_params_notifier.dart';
 import '../providers/nai_agent/nai_agent_questions.dart';
@@ -203,7 +204,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           opening: raw,
         );
       } else {
-        ctrl.importStoryJson(raw);
+        await ctrl.importStoryBundleJson(raw);
       }
       ref.read(textStudioSubPageProvider.notifier).state =
           TextStudioSubPage.stories;
@@ -216,7 +217,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     final exportLabel = context.l10n.textStudio_exportStory;
     final ctrl = ref.read(textStudioControllerProvider.notifier);
     final story = ref.read(textStudioControllerProvider).activeStory;
-    final json = ctrl.exportActiveStoryJson();
+    final json = await ctrl.exportActiveStoryBundleJson();
     if (story == null || json == null) return;
     final safeName = story.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
     final savePath = await FilePicker.platform.saveFile(
@@ -361,6 +362,79 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     } catch (e) {
       _showSnack(e.toString());
     }
+  }
+
+  Future<String?> _pickAndImportStageEntityImage({
+    required String suggestedSlug,
+    required bool layered,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      return await ref
+          .read(textStudioControllerProvider.notifier)
+          .importStageEntityImage(
+            sourcePath: path,
+            suggestedSlug: suggestedSlug,
+            layered: layered,
+          );
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  Future<TextStageBackdropAsset?> _pickAndImportStageBackdrop({
+    String? name,
+    String? note,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      final asset = await ref
+          .read(textStudioControllerProvider.notifier)
+          .importStageBackdrop(
+            sourcePath: path,
+            name: name,
+            note: note ?? '',
+          );
+      if (asset != null) {
+        _showSnack('已导入场景背景「${asset.name}」(${asset.id})');
+      }
+      return asset;
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  ImageProvider? _resolveVisualStageImage(
+    String? storageRootPath,
+    String storyId,
+    String fileName,
+  ) {
+    if (storageRootPath == null ||
+        storageRootPath.isEmpty ||
+        fileName.trim().isEmpty) {
+      return null;
+    }
+    final safeStoryId = TextStudioStorageService.sanitizeId(storyId);
+    final fullPath = p.join(
+      storageRootPath,
+      'stories',
+      safeStoryId,
+      'stage_assets',
+      p.basename(fileName),
+    );
+    return FileImage(File(fullPath));
   }
 
   Future<void> _attachImageToBlock(String blockId) async {
@@ -537,6 +611,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           boardAgentOpen: boardAgentOpen,
           agentBadge: agentBadge,
           soundscape: soundscapeState,
+          visualStageLive: state.visualStageLive,
+          visualStageRewinding: state.visualStageRewinding,
+          visualImageResolver: state.storageRootPath == null
+              ? null
+              : (storyId, fileName) => _resolveVisualStageImage(
+                  state.storageRootPath,
+                  storyId,
+                  fileName,
+                ),
         ),
         actions: TextStudioActions(
           onToggleAgent: () {
@@ -970,6 +1053,30 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onUpdateCustomAudioNote: controller.updateStoryCustomAudioNote,
         onDeleteCustomAudio: (audioId) =>
             unawaited(controller.deleteStoryCustomAudio(audioId)),
+        onStageVisualCue: controller.handleStageVisualCue,
+        onInspectVisualTimeline: controller.inspectVisualTimeline,
+        onResumeLiveVisualStage: controller.resumeLiveVisualStage,
+        onUpsertStageEntity: controller.upsertStageEntity,
+        onDeleteStageEntity: (entityId) =>
+            unawaited(controller.deleteStageEntity(entityId)),
+        onImportStageEntityVariant:
+            (entityId, {required suggestedSlug, required layered}) =>
+                _pickAndImportStageEntityImage(
+                  suggestedSlug: suggestedSlug,
+                  layered: layered,
+                ),
+        onImportStageEntityPose: (entityId, {required suggestedSlug}) =>
+            _pickAndImportStageEntityImage(
+              suggestedSlug: suggestedSlug,
+              layered: true,
+            ),
+        onImportStageBackdrop: ({name, note}) =>
+            _pickAndImportStageBackdrop(name: name, note: note),
+        onUpdateStageBackdrop: controller.updateStageBackdrop,
+        onDeleteStageBackdrop: (backdropId) =>
+            unawaited(controller.deleteStageBackdrop(backdropId)),
+        onPreviewStageVisual: controller.previewStageVisualOp,
+        onClearStageVisual: controller.clearStageVisual,
       ),
       ),
     );
