@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/core/utils/inpaint_focus_region.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/core/nai_agent/generation_tools.dart';
 import 'package:nai_launcher/core/nai_agent/studio_tools.dart';
@@ -21,6 +23,7 @@ import 'package:nai_launcher/data/repositories/character_prompt_repository.dart'
 import 'package:nai_launcher/data/repositories/prompt_block_repository.dart';
 import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
 import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
@@ -514,6 +517,79 @@ void main() {
       expect(result['images'].single['image_id'], 'native-image');
       expect(result['balance_source'], 'owner_closed');
       expect(result['balance_after_anlas'], null);
+    },
+  );
+  test(
+    'paused img2img/infill sends plain generate request, preserves draft, and invalidates stale quote when resumed',
+    () async {
+      final png = Uint8List.fromList(
+        img.encodePng(img.Image(width: 128, height: 128)),
+      );
+      final workflow = container.read(imageWorkflowControllerProvider.notifier);
+      workflow.replaceSourceImage(png, autoAdapt: false);
+      workflow.applyInpaintEditorResult(
+        maskImage: png,
+        focusRegion: const InpaintFocusRegion(
+          x: 0,
+          y: 0,
+          width: 128,
+          height: 128,
+          context: 16,
+        ),
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).action,
+        ImageGenerationAction.infill,
+      );
+
+      // Pause img2img/inpaint while retaining the draft source & mask.
+      container.read(generationImg2ImgEnabledProvider.notifier).set(false);
+      expect(
+        container.read(generationParamsNotifierProvider).sourceImage,
+        isNotNull,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).maskImage,
+        isNotNull,
+      );
+
+      final service = tools();
+      final q = await quote(service);
+      final expectedBaseModel = ImageModels.resolveBaseModel(
+        container.read(generationParamsNotifierProvider).model,
+      );
+      expect(q['action'], 'generate');
+      expect(q['model'], expectedBaseModel);
+
+      // Toggling img2img back on before approval invalidates the stale quote.
+      container.read(generationImg2ImgEnabledProvider.notifier).set(true);
+      await expectLater(
+        () => execute(service, q),
+        throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'quote_changed'),
+        ),
+      );
+
+      // Pause again and approve: native request must be pure generate while draft stays intact.
+      container.read(generationImg2ImgEnabledProvider.notifier).set(false);
+      final q2 = await quote(service);
+      final future = execute(service, q2);
+      decide();
+      await waitForAgentStart(native());
+      final sent = native().requests.single;
+      expect(sent.action, ImageGenerationAction.generate);
+      expect(sent.model, expectedBaseModel);
+      expect(sent.sourceImage, isNull);
+      expect(sent.maskImage, isNull);
+      expect(sent.inpaintFocusRegion, isNull);
+      native().finish();
+      final result = await future;
+      expect(result['status'], 'completed');
+      // Draft still keeps source/mask/infill for when the user resumes img2img.
+      final draftAfter = container.read(generationParamsNotifierProvider);
+      expect(draftAfter.action, ImageGenerationAction.infill);
+      expect(draftAfter.sourceImage, isNotNull);
+      expect(draftAfter.maskImage, isNotNull);
     },
   );
 }

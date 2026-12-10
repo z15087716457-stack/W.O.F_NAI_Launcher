@@ -56,7 +56,7 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
   completed,
 }) {
   NaiAgentGenerationInput read(Map<String, dynamic> params) {
-    final current = ref.read(generationParamsNotifierProvider);
+    final current = ref.read(generationRequestParamsProvider);
     final requestedRuns = params['requests'] as int?;
     if (requestedRuns != null && requestedRuns > 1) {
       throw const NaiAgentToolError(

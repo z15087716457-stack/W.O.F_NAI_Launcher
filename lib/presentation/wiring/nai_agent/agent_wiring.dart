@@ -572,6 +572,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     if (ref.exists(imageWorkflowControllerProvider)) {
       ref.watch(imageWorkflowControllerProvider);
     }
+    if (ref.exists(generationImg2ImgEnabledProvider)) {
+      ref.watch(generationImg2ImgEnabledProvider);
+    }
     if (ref.exists(exploreRunListNotifierProvider)) {
       ref.watch(exploreRunListNotifierProvider);
     }
@@ -593,7 +596,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     final promptBusy = ref.watch(agentPromptSetBusyProvider);
     final hasDraft = ref.exists(generationParamsNotifierProvider);
     late final pricingParams = ref.watch(
-      generationParamsNotifierProvider.select(
+      generationRequestParamsProvider.select(
         (p) => p.copyWith(
           prompt: '',
           negativePrompt: '',

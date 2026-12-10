@@ -9,12 +9,14 @@ import '../../../core/constants/model_spec.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../data/models/character/character_prompt.dart';
+import '../../../data/models/image/image_params.dart' hide CharacterPrompt;
 import '../../providers/character_prompt_provider.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/prompt_set_tools.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_files.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
+import '../../providers/generation/image_workflow_controller.dart';
 import '../../providers/image_generation_provider.dart';
 import '../../providers/krita/bridge_draft_snapshot.dart';
 import '../../providers/krita/bridge_draft_writer.dart';
@@ -41,18 +43,20 @@ class AgentPromptSetActions {
   final Ref ref;
 
   int estimateCard(Map<String, dynamic> settings) {
-    final current = ref.read(generationParamsNotifierProvider);
+    final current = ref.read(generationRequestParamsProvider);
     // These are the card fields used by the native single-image quote.
-    final effective = current.copyWith(
-      model: settings['model'] ?? current.model,
-      width: settings['width'] ?? current.width,
-      height: settings['height'] ?? current.height,
-      steps: settings['steps'] ?? current.steps,
-      smea: settings['smea'] ?? current.smea,
-      smeaDyn: settings['smea_dyn'] ?? current.smeaDyn,
-      smeaAuto: settings['smea_auto'] ?? current.smeaAuto,
-      nSamples: 1,
-    );
+    final effective = current
+        .copyWith(
+          model: settings['model'] ?? current.model,
+          width: settings['width'] ?? current.width,
+          height: settings['height'] ?? current.height,
+          steps: settings['steps'] ?? current.steps,
+          smea: settings['smea'] ?? current.smea,
+          smeaDyn: settings['smea_dyn'] ?? current.smeaDyn,
+          smeaAuto: settings['smea_auto'] ?? current.smeaAuto,
+          nSamples: 1,
+        )
+        .constrainedForModel;
     return readBridgeBilling(ref, effective)['estimated_anlas'] as int;
   }
 

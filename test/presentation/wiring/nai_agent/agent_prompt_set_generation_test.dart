@@ -1,21 +1,27 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
+import 'package:image/image.dart' as img;
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/core/utils/inpaint_focus_region.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/core/nai_agent/generation_tools.dart';
 import 'package:nai_launcher/core/nai_agent/prompt_set_tools.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/prompt_block_storage.dart';
+import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/data/repositories/prompt_block_repository.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
 import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_generation_approvals.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
@@ -544,6 +550,75 @@ void main() {
         () => NaiAgentPromptSets(workspace.agentDirectory).read(id),
       ))!;
       expect(persisted['images']['0'], hasLength(1));
+    },
+  );
+
+  test(
+    'prompt-set card generation and estimateCard honor paused img2img/infill state',
+    () async {
+      final png = Uint8List.fromList(
+        img.encodePng(img.Image(width: 128, height: 128)),
+      );
+      final workflow = container.read(imageWorkflowControllerProvider.notifier);
+      workflow.replaceSourceImage(png, autoAdapt: false);
+      workflow.applyInpaintEditorResult(
+        maskImage: png,
+        focusRegion: const InpaintFocusRegion(
+          x: 0,
+          y: 0,
+          width: 128,
+          height: 128,
+          context: 16,
+        ),
+      );
+      container.read(generationImg2ImgEnabledProvider.notifier).set(false);
+
+      final key = (workspace.directory.path, workspace.id, 'idle-chat-paused');
+      final sub = container.listen(
+        agentPromptSetGenerationProvider(key),
+        (_, __) {},
+      );
+      addTearDown(sub.close);
+      final tools = container.read(agentPromptSetGenerationProvider(key));
+      final service = container.read(agentPromptSetActionsProvider);
+      final set = (await sets.read(id))!;
+      final settings = <String, dynamic>{
+        'width': 832,
+        'height': 1216,
+        'steps': 28,
+      };
+      set['items'][0]['generation'] = settings;
+      final estimated = service.estimateCard(settings);
+      await service.importItem(
+        workspace,
+        set,
+        0,
+        (_) {},
+        includeSettings: true,
+      );
+      expect(
+        estimated,
+        tools.readInput({'requests': 1, 'images_per_request': 1}).estimate,
+      );
+
+      final future = tools.requestUserGeneration(NaiAgentCancellation());
+      final native =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as ControlledAgentGeneration;
+      await waitForAgentStart(native);
+      final sent = native.requests.single;
+      expect(sent.action, ImageGenerationAction.generate);
+      expect(
+        sent.model,
+        ImageModels.resolveBaseModel(
+          container.read(generationParamsNotifierProvider).model,
+        ),
+      );
+      expect(sent.sourceImage, isNull);
+      expect(sent.maskImage, isNull);
+      expect(sent.inpaintFocusRegion, isNull);
+      native.finish();
+      await future;
     },
   );
 }
