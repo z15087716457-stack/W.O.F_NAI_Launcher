@@ -41827,7 +41827,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_retry => '重試';
 
   @override
-  String get textStudio_scrollToBottom => '捲動至底部';
+  String get textStudio_scrollToBottom => '滾動到底部';
 
   @override
   String get textStudio_modeDescDo => '描述動作推進當前劇情';

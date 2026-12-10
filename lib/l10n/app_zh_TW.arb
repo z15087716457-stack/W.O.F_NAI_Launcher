@@ -11749,7 +11749,7 @@
   "textStudio_actionSay": "說出對話",
   "textStudio_actionStop": "停止",
   "textStudio_retry": "重試",
-  "textStudio_scrollToBottom": "捲動至底部",
+  "textStudio_scrollToBottom": "滾動到底部",
   "textStudio_modeDescDo": "描述動作推進當前劇情",
   "textStudio_modeDescSay": "角色開口說出臺詞",
   "textStudio_modeDescOoc": "戲外溝通規則、節奏或設定",
