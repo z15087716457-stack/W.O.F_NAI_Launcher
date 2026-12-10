@@ -714,5 +714,130 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'canvas_ambient_fx.frag loads and renders unified dithered mist/vignette/embers without errors',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final prog = await tester.runAsync(
+          () => ui.FragmentProgram.fromAsset(
+            'shaders/text_studio/canvas_ambient_fx.frag',
+          ),
+        );
+        expect(prog, isNotNull);
+
+        final qcPath = Platform.environment['TEXT_STUDIO_STAGE_QC_DIR'];
+        final qcDir = (qcPath != null && qcPath.isNotEmpty)
+            ? Directory(qcPath)
+            : null;
+
+        for (final sample in const [
+          ('mist-blue', TextStageBgFx.mist, '#6EA8FE', TextStageBgIntensity.mid),
+          ('mist-slate', TextStageBgFx.mist, '#52525B', TextStageBgIntensity.low),
+          ('vignette', TextStageBgFx.vignette, '#A855F7', TextStageBgIntensity.mid),
+          ('embers', TextStageBgFx.embers, '#DC2626', TextStageBgIntensity.mid),
+        ]) {
+          final boundaryKey = GlobalKey();
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey('shader-qc-${sample.$1}'),
+              theme: GeistTheme.dark,
+              home: RepaintBoundary(
+                key: boundaryKey,
+                child: Scaffold(
+                  backgroundColor: const Color(0xFF141416),
+                  body: TextStoryCanvasFxStage(
+                    storyId: 'shader_${sample.$1}',
+                    stageState: TextStoryStageState(
+                      bgFx: sample.$2,
+                      bgTone: sample.$3,
+                      bgIntensity: sample.$4,
+                    ),
+                    enabled: true,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 120));
+          expect(
+            find.byKey(Key('text-studio-canvas-fx-${sample.$2.wireName}')),
+            findsOneWidget,
+          );
+          if (qcDir != null && sample.$2 == TextStageBgFx.mist) {
+            await tester.runAsync(() async {
+              await qcDir.create(recursive: true);
+              final boundary = boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+              final img = await boundary.toImage(pixelRatio: 1.0);
+              final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+              await File('${qcDir.path}/shader-${sample.$1}.png')
+                  .writeAsBytes(bytes!.buffer.asUint8List());
+            });
+          }
+        }
+
+        // Also verify flash (mode 3) and heartbeat (mode 1) pulse overlays render via shader cleanly
+        await tester.pumpWidget(
+          const MaterialApp(
+            key: ValueKey('shader-pulse-host'),
+            themeMode: ThemeMode.dark,
+            home: Scaffold(
+              backgroundColor: Color(0xFF141416),
+              body: TextStoryCanvasFxStage(
+                storyId: 'shader_pulse',
+                stageState: TextStoryStageState(),
+                enabled: true,
+                child: SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        for (final entry in const [
+          (1, TextStagePulseFx.flash, '#FFFFFF'),
+          (2, TextStagePulseFx.heartbeat, '#DC2626'),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: const ValueKey('shader-pulse-host'),
+              theme: GeistTheme.dark,
+              home: Scaffold(
+                backgroundColor: const Color(0xFF141416),
+                body: TextStoryCanvasFxStage(
+                  storyId: 'shader_pulse',
+                  stageState: const TextStoryStageState(),
+                  enabled: true,
+                  pulseEvent: TextStoryStagePulseEvent(
+                    storyId: 'shader_pulse',
+                    kind: entry.$2,
+                    sequence: entry.$1,
+                    tone: entry.$3,
+                  ),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 120));
+          expect(
+            find.byKey(Key('text-studio-canvas-pulse-${entry.$2.name}')),
+            findsOneWidget,
+          );
+          await tester.pump(const Duration(milliseconds: 950));
+          expect(
+            find.byKey(Key('text-studio-canvas-pulse-${entry.$2.name}')),
+            findsNothing,
+          );
+        }
+      },
+    );
   });
 }

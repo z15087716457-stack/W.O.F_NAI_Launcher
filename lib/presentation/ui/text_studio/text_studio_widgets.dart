@@ -840,8 +840,10 @@ class _StoryListItemState extends State<_StoryListItem> {
     final s = widget.story;
     final accentBar = c.ink.withValues(alpha: .72);
     final metaLeft = widget.isAdventure
-        ? '${TextModels.displayName(s.modelId)} · ${l.textStudio_turnsShort(s.turnCount)}'
-        : '${TextModels.displayName(s.modelId)} · ${s.genre.isNotEmpty ? s.genre.split(RegExp(r'[,，]')).first.trim() : l.textStudio_badgeStory}';
+        ? l.textStudio_turnsShort(s.turnCount)
+        : (s.genre.isNotEmpty
+              ? s.genre.split(RegExp(r'[,，]')).first.trim()
+              : l.textStudio_badgeStory);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -2193,6 +2195,7 @@ class TextStudioComposerDock extends StatefulWidget {
     this.externalFillNotifier,
     this.showScrollToBottom = false,
     this.onScrollToBottom,
+    this.onUserSubmit,
   });
 
   final TextStudioViewData data;
@@ -2202,6 +2205,7 @@ class TextStudioComposerDock extends StatefulWidget {
   externalFillNotifier;
   final bool showScrollToBottom;
   final VoidCallback? onScrollToBottom;
+  final VoidCallback? onUserSubmit;
 
   @override
   State<TextStudioComposerDock> createState() => _TextStudioComposerDockState();
@@ -2282,6 +2286,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
       return;
     }
     _controller.clear();
+    widget.onUserSubmit?.call();
     widget.actions.onSubmitGenerate(text);
   }
 
@@ -2370,7 +2375,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
           ),
           Flexible(
             child: _SuggestionStrip(
-              key: ValueKey((story.id, scopedMode, suggestions)),
+              key: ValueKey((story.id, scopedMode, Object.hashAll(suggestions))),
               child: Padding(
                 padding: const EdgeInsets.only(top: 10, bottom: 12),
                 child: Row(
@@ -2386,6 +2391,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                           animatedFxUsed++;
                         }
                         return TextNarrativeChoiceChip(
+                          key: ValueKey('choice-${scopedMode.name}-$i-${sg.hashCode}'),
                           suggestion: sg,
                           enableStageFx: enableFx,
                           allowAnimatedFx: allowAnim,
@@ -2460,6 +2466,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                         onTap: () {
                           final text = expander.expand(m.instruction);
                           if (m.autoSubmit) {
+                            widget.onUserSubmit?.call();
                             widget.actions.onSubmitGenerate(text);
                           } else {
                             _controller.value = TextEditingValue(

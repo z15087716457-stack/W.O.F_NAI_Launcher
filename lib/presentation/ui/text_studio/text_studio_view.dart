@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -70,13 +71,20 @@ class _TextStudioViewState extends State<TextStudioView> {
   double? _dragLeftWidth;
   double? _dragRightWidth;
   var _resizingSidebar = false;
+  static const _followBottomSlack = 24.0;
   var _composerDockHeight = 180.0;
   var _showScrollToBottom = false;
+  var _followBottom = false;
+  var _programmaticScroll = false;
+  var _animatingToBottom = false;
+  var _followScrollQueued = false;
+  var _scrollAnimEpoch = 0;
 
   @override
   void initState() {
     super.initState();
     _syncTitle();
+    _followBottom = widget.data.generating;
     _scrollController.addListener(_updateScrollToBottom);
   }
 
@@ -93,40 +101,145 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
   }
 
-  void _scrollToBottom() {
-    if (!_scrollController.hasClients) return;
-    final target = _scrollController.position.maxScrollExtent;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _scrollController.jumpTo(target);
-      _updateScrollToBottom();
-    } else {
-      _scrollController
-          .animateTo(
-            target,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-          )
-          .whenComplete(() {
-            if (!mounted || !_scrollController.hasClients) return;
-            final latestMax = _scrollController.position.maxScrollExtent;
-            if ((latestMax - _scrollController.position.pixels) > 2.0) {
-              _scrollController.jumpTo(latestMax);
-            }
-            _updateScrollToBottom();
-          });
+  void _detachFollowBottom() {
+    _followBottom = false;
+    if (_animatingToBottom) {
+      _animatingToBottom = false;
+      _scrollAnimEpoch++;
     }
+  }
+
+  void _jumpToBottomNow() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (!pos.hasContentDimensions) return;
+    final max = pos.maxScrollExtent;
+    if ((max - pos.pixels).abs() > 0.5) {
+      _programmaticScroll = true;
+      try {
+        _scrollController.jumpTo(max);
+      } finally {
+        _programmaticScroll = false;
+      }
+    }
+    _updateScrollToBottom();
+  }
+
+  void _scheduleFollowBottom({bool animate = false}) {
+    if (animate) {
+      _followBottom = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_followBottom || !_scrollController.hasClients) return;
+        _scrollToBottom();
+      });
+      return;
+    }
+    if (_followScrollQueued) return;
+    _followScrollQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScrollQueued = false;
+      if (!mounted || !_followBottom || _animatingToBottom) return;
+      _jumpToBottomNow();
+    });
+  }
+
+  void _engageFollowBottom({bool animate = true}) {
+    _followBottom = true;
+    _scheduleFollowBottom(animate: animate);
+  }
+
+  bool _onStoryScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (!_programmaticScroll) {
+      if (notification is UserScrollNotification) {
+        if (notification.direction == ScrollDirection.forward) {
+          _detachFollowBottom();
+        }
+      } else if (notification is ScrollUpdateNotification) {
+        final delta = notification.scrollDelta;
+        if (delta != null && delta < -0.5) {
+          // 向上滚动一律视为用户主动脱离自动追随（即便正处于动画滚底过程中）
+          _detachFollowBottom();
+        } else if (!_animatingToBottom) {
+          if (notification.metrics.extentAfter <= _followBottomSlack &&
+              (delta == null || delta > 0)) {
+            _followBottom = true;
+          } else if (notification.dragDetails != null &&
+              notification.metrics.extentAfter > _followBottomSlack) {
+            _detachFollowBottom();
+          }
+        } else if (notification.dragDetails != null &&
+            notification.metrics.extentAfter > _followBottomSlack) {
+          _detachFollowBottom();
+        }
+      } else if (notification is OverscrollNotification) {
+        if (notification.overscroll < 0) {
+          _detachFollowBottom();
+        } else if (notification.overscroll > 0 &&
+            notification.metrics.extentAfter <= _followBottomSlack) {
+          _followBottom = true;
+        }
+      }
+    }
+    _updateScrollToBottom(notification.metrics);
+    return false;
+  }
+
+  void _scrollToBottom() {
+    _followBottom = true;
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (!pos.hasContentDimensions) return;
+    final target = pos.maxScrollExtent;
+    if ((target - pos.pixels).abs() <= 1.0 ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _animatingToBottom = false;
+      _scrollAnimEpoch++;
+      _jumpToBottomNow();
+      return;
+    }
+    final epoch = ++_scrollAnimEpoch;
+    _animatingToBottom = true;
+    _scrollController
+        .animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+          if (epoch == _scrollAnimEpoch) {
+            _animatingToBottom = false;
+          }
+          if (!mounted ||
+              !_followBottom ||
+              epoch != _scrollAnimEpoch ||
+              !_scrollController.hasClients) {
+            return;
+          }
+          final latestMax = _scrollController.position.maxScrollExtent;
+          if ((latestMax - _scrollController.position.pixels) > 2.0) {
+            _jumpToBottomNow();
+          } else {
+            _updateScrollToBottom();
+          }
+        });
   }
 
   @override
   void didUpdateWidget(covariant TextStudioView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final oldStory = oldWidget.data.activeStory;
     final nextStory = widget.data.activeStory;
-    if (nextStory?.id != _syncedTitleStoryId) {
+    final switchedStory = nextStory?.id != _syncedTitleStoryId;
+    if (switchedStory) {
       _syncTitle();
       _activeSceneId = null;
       _scenePoppedOut = false;
       _scenePaused = false;
       _showScrollToBottom = false;
+      _followBottom = widget.data.generating;
+      _animatingToBottom = false;
+      _scrollAnimEpoch++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _updateScrollToBottom();
       });
@@ -140,20 +253,45 @@ class _TextStudioViewState extends State<TextStudioView> {
         _activeSceneId = sceneCards.first.id;
       }
     }
-    if (widget.data.generating && _scrollController.hasClients) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-        }
-      });
-    } else if (widget.data.generationError != null &&
-        widget.data.generationError != oldWidget.data.generationError &&
-        _scrollController.hasClients) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-        }
-      });
+
+    if (switchedStory || nextStory == null) return;
+
+    final oldBlocks = oldStory?.blocks ?? const <TextStoryBlock>[];
+    final nextBlocks = nextStory.blocks;
+    final addedBlock = nextBlocks.length > oldBlocks.length;
+    final addedUserMessage =
+        addedBlock &&
+        nextBlocks.skip(oldBlocks.length).any((b) => b.source.isUserMessage);
+    final startedGenerating =
+        !oldWidget.data.generating && widget.data.generating;
+    final nearBottom =
+        !_scrollController.hasClients ||
+        !_scrollController.position.hasContentDimensions ||
+        (_scrollController.position.maxScrollExtent -
+                _scrollController.position.pixels) <=
+            80.0;
+
+    if (addedUserMessage) {
+      // 用户刚发送消息：始终开启自动追随并滚到底部（直到用户主动上滚脱离）
+      _engageFollowBottom(animate: true);
+    } else if (startedGenerating && (_followBottom || nearBottom)) {
+      _engageFollowBottom(animate: true);
+    } else if (_followBottom) {
+      final lastTextChanged =
+          (nextBlocks.isEmpty ? null : nextBlocks.last.activeText) !=
+          (oldBlocks.isEmpty ? null : oldBlocks.last.activeText);
+      final liveChanged =
+          widget.data.generating ||
+          addedBlock ||
+          lastTextChanged ||
+          widget.data.thinkingText != oldWidget.data.thinkingText ||
+          widget.data.activeToolSteps.length !=
+              oldWidget.data.activeToolSteps.length ||
+          (widget.data.generationError != null &&
+              widget.data.generationError != oldWidget.data.generationError);
+      if (liveChanged) {
+        _scheduleFollowBottom();
+      }
     }
   }
 
@@ -1770,12 +1908,33 @@ class _TextStudioViewState extends State<TextStudioView> {
                           child: Stack(
                             children: [
                               Positioned.fill(
-                                child: NotificationListener<ScrollMetricsNotification>(
-                                  onNotification: (notification) {
-                                    _updateScrollToBottom(notification.metrics);
-                                    return false;
+                                child: Listener(
+                                  onPointerSignal: (event) {
+                                    if (event is PointerScrollEvent &&
+                                        event.scrollDelta.dy < 0) {
+                                      _detachFollowBottom();
+                                    }
                                   },
-                                  child: ListView(
+                                  child: NotificationListener<ScrollNotification>(
+                                    onNotification: _onStoryScrollNotification,
+                                    child: NotificationListener<ScrollMetricsNotification>(
+                                      onNotification: (notification) {
+                                        if (notification.depth != 0) {
+                                          return false;
+                                        }
+                                        _updateScrollToBottom(
+                                          notification.metrics,
+                                        );
+                                        if (_followBottom &&
+                                            !_programmaticScroll &&
+                                            !_animatingToBottom &&
+                                            notification.metrics.extentAfter >
+                                                0.5) {
+                                          _scheduleFollowBottom();
+                                        }
+                                        return false;
+                                      },
+                                      child: ListView(
                                     key: const Key('text-studio-story-scroll'),
                                     controller: _scrollController,
                                     padding: EdgeInsets.fromLTRB(
@@ -1866,12 +2025,17 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                           .onEditAndResendBlock ==
                                                       null
                                                   ? null
-                                                  : (text) => widget
-                                                        .actions
-                                                        .onEditAndResendBlock!(
-                                                      story.blocks[i].id,
-                                                      text,
-                                                    ),
+                                                  : (text) {
+                                                      _engageFollowBottom(
+                                                        animate: true,
+                                                      );
+                                                      widget
+                                                          .actions
+                                                          .onEditAndResendBlock!(
+                                                        story.blocks[i].id,
+                                                        text,
+                                                      );
+                                                    },
                                               onRetryThis:
                                                   i == story.blocks.length - 1 &&
                                                       (story.blocks[i].source ==
@@ -1882,7 +2046,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                                   .source ==
                                                               TextBlockSource
                                                                   .oocAi)
-                                                  ? widget.actions.onRetryLast
+                                                  ? () {
+                                                      _engageFollowBottom(
+                                                        animate: true,
+                                                      );
+                                                      widget.actions.onRetryLast();
+                                                    }
                                                   : null,
                                               onRewindHere: () => widget.actions
                                                   .onRewindToBlock(
@@ -1958,6 +2127,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                   ],
                                   ),
                                 ),
+                                ),
+                                ),
                               ),
 
                               // 底部磨砂悬浮输入岛（外层透明让背景氛围全高无缝打通至窗口底沿）
@@ -1972,6 +2143,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       if ((h - _composerDockHeight).abs() > 1 &&
                                           mounted) {
                                         setState(() => _composerDockHeight = h);
+                                        if (_followBottom) {
+                                          _scheduleFollowBottom();
+                                        }
                                       }
                                     },
                                     child: TextStudioComposerDock(
@@ -1982,6 +2156,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                           _composerFillNotifier,
                                       showScrollToBottom: _showScrollToBottom,
                                       onScrollToBottom: _scrollToBottom,
+                                      onUserSubmit: () =>
+                                          _engageFollowBottom(animate: true),
                                     ),
                                   ),
                                 ),

@@ -411,11 +411,12 @@ class _TextNarrativeChoiceChipState extends State<TextNarrativeChoiceChip>
           ),
         ],
       );
-      if (glitchShift != 0.0 || bodyOpacity != 1.0) {
+      if (fx == TextChoiceFx.glitch) {
         bodyRow = Opacity(
           opacity: bodyOpacity,
           child: Transform.translate(
             offset: Offset(glitchShift, 0),
+            transformHitTests: false,
             child: bodyRow,
           ),
         );
@@ -458,7 +459,7 @@ class _TextNarrativeChoiceChipState extends State<TextNarrativeChoiceChip>
         child: surfaceContent,
       );
 
-      Widget chipStack = Stack(
+      final chipStack = Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
@@ -518,13 +519,12 @@ class _TextNarrativeChoiceChipState extends State<TextNarrativeChoiceChip>
         ],
       );
 
-      if (dx != 0.0 || dy != 0.0) {
-        chipStack = Transform.translate(
-          offset: Offset(dx, dy),
-          child: chipStack,
-        );
-      }
-      return chipStack;
+      // 始终保持 Transform 节点拓扑稳定且不偏移命中区，避免 hover 抬升或 tremor 抖动造成鼠标进出振荡与 Tooltip 闪烁
+      return Transform.translate(
+        offset: Offset(dx, dy),
+        transformHitTests: false,
+        child: chipStack,
+      );
     }
 
     final ctrl = _ctrl;
@@ -532,8 +532,12 @@ class _TextNarrativeChoiceChipState extends State<TextNarrativeChoiceChip>
       cursor: widget.onTap != null
           ? SystemMouseCursors.click
           : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onEnter: (_) {
+        if (!_hover) setState(() => _hover = true);
+      },
+      onExit: (_) {
+        if (_hover) setState(() => _hover = false);
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
@@ -549,6 +553,7 @@ class _TextNarrativeChoiceChipState extends State<TextNarrativeChoiceChip>
     if (tooltipMsg.isEmpty) return interactive;
     return Tooltip(
       message: tooltipMsg,
+      preferBelow: false,
       waitDuration: const Duration(milliseconds: 360),
       child: interactive,
     );

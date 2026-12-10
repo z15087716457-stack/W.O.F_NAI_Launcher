@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +7,40 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/app_visibility_scope.dart';
 import '../kit/ui_colors.dart';
 import 'text_studio_stage_ui.dart';
+
+const _kAmbientFxShaderAsset = 'shaders/text_studio/canvas_ambient_fx.frag';
+
+ui.FragmentProgram? _cachedAmbientShaderProgram;
+Future<ui.FragmentProgram?>? _ambientShaderLoading;
+bool _ambientShaderFailed = false;
+
+Future<ui.FragmentProgram?> _ensureAmbientShaderProgram() {
+  if (_cachedAmbientShaderProgram != null) {
+    return Future<ui.FragmentProgram?>.value(_cachedAmbientShaderProgram);
+  }
+  if (_ambientShaderFailed) {
+    return Future<ui.FragmentProgram?>.value(null);
+  }
+  return _ambientShaderLoading ??= ui.FragmentProgram.fromAsset(
+    _kAmbientFxShaderAsset,
+  )
+      .then<ui.FragmentProgram?>((prog) {
+        _cachedAmbientShaderProgram = prog;
+        return prog;
+      })
+      .catchError((Object _) {
+        _ambientShaderFailed = true;
+        return null;
+      })
+      .whenComplete(() {
+        _ambientShaderLoading = null;
+      });
+}
+
+bool _usesAmbientShader(TextStageBgFx fx) =>
+    fx == TextStageBgFx.mist ||
+    fx == TextStageBgFx.vignette ||
+    fx == TextStageBgFx.embers;
 
 /// `#12` 主对话画布 GM 可控背景氛围特效层 + 一次性瞬发演出容器：
 /// - 底层 `IgnorePointer` 纯 Canvas 渲染（暗角 / 冷雾 / 余烬 / 细雨 / 飘雪 / 信号雪花），
@@ -37,6 +72,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     with TickerProviderStateMixin {
   AnimationController? _ambientCtrl;
   AnimationController? _pulseCtrl;
+  ui.FragmentProgram? _ambientShaderProgram = _cachedAmbientShaderProgram;
   TextStagePulseFx? _activePulse;
   String _activePulseTone = '';
   int _lastPulseSeq = -1;
@@ -48,6 +84,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     super.initState();
     _lastPulseSeq = widget.pulseEvent?.sequence ?? -1;
     _syncAmbientController();
+    _ensureShaderIfNeeded();
   }
 
   @override
@@ -56,6 +93,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     if (oldWidget.enabled != widget.enabled ||
         oldWidget.stageState.bgFx != widget.stageState.bgFx) {
       _syncAmbientController();
+      _ensureShaderIfNeeded();
     }
     final ev = widget.pulseEvent;
     if (ev != null &&
@@ -80,7 +118,22 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
     }
   }
 
+  void _ensureShaderIfNeeded({bool force = false}) {
+    if (_ambientShaderProgram != null) return;
+    if (!force &&
+        (!_hasAmbient || !_usesAmbientShader(widget.stageState.bgFx))) {
+      return;
+    }
+    _ensureAmbientShaderProgram().then((prog) {
+      if (!mounted || prog == null || _ambientShaderProgram == prog) return;
+      setState(() => _ambientShaderProgram = prog);
+    });
+  }
+
   void _firePulse(TextStagePulseFx kind, String tone) {
+    if (kind != TextStagePulseFx.quake) {
+      _ensureShaderIfNeeded(force: true);
+    }
     final duration = switch (kind) {
       TextStagePulseFx.flash => const Duration(milliseconds: 560),
       TextStagePulseFx.quake => const Duration(milliseconds: 480),
@@ -159,6 +212,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
                             intensity: widget.stageState.bgIntensity,
                             dark: c.dark,
                             phase: _ambientCtrl!.value,
+                            shaderProgram: _ambientShaderProgram,
                           ),
                         ),
                       )
@@ -169,6 +223,7 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
                           intensity: widget.stageState.bgIntensity,
                           dark: c.dark,
                           phase: 0.25,
+                          shaderProgram: _ambientShaderProgram,
                         ),
                       ),
               ),
@@ -199,6 +254,8 @@ class _TextStoryCanvasFxStageState extends State<TextStoryCanvasFxStage>
                     kind: activePulse,
                     tone: pulseTone,
                     progress: pulseCtrl.value,
+                    dark: c.dark,
+                    shaderProgram: _ambientShaderProgram,
                   ),
                 ),
               ),
@@ -233,6 +290,7 @@ class _CanvasAmbientFxPainter extends CustomPainter {
     required this.intensity,
     required this.dark,
     required this.phase,
+    this.shaderProgram,
   });
 
   final TextStageBgFx fx;
@@ -240,10 +298,33 @@ class _CanvasAmbientFxPainter extends CustomPainter {
   final TextStageBgIntensity intensity;
   final bool dark;
   final double phase;
+  final ui.FragmentProgram? shaderProgram;
 
   static double _hash(int seed) {
     final x = math.sin(seed * 12.9898 + 78.233) * 43758.5453;
     return x - x.floorToDouble();
+  }
+
+  bool _paintWithShader(
+    Canvas canvas,
+    Size size, {
+    required double mode,
+    required double alpha,
+  }) {
+    final prog = shaderProgram;
+    if (prog == null) return false;
+    final shader = prog.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, phase)
+      ..setFloat(3, tone.r)
+      ..setFloat(4, tone.g)
+      ..setFloat(5, tone.b)
+      ..setFloat(6, alpha)
+      ..setFloat(7, mode)
+      ..setFloat(8, dark ? 1.0 : 0.0);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    return true;
   }
 
   @override
@@ -269,7 +350,10 @@ class _CanvasAmbientFxPainter extends CustomPainter {
           0.0,
           0.42,
         );
-        // 按画布宽高比缩放坐标系绘真椭圆暗角，避免宽/窄屏下短边截断或四边不均
+        if (_paintWithShader(canvas, size, mode: 1.0, alpha: edgeAlpha)) {
+          break;
+        }
+        // Shader 未就绪时的无损降级回退：按画布宽高比绘真椭圆暗角
         canvas.save();
         canvas.translate(w * 0.5, h * 0.49);
         canvas.scale(w / math.max(h, 1.0), 1.0);
@@ -279,10 +363,11 @@ class _CanvasAmbientFxPainter extends CustomPainter {
           ..shader = RadialGradient(
             colors: [
               tone.withValues(alpha: 0.0),
-              tone.withValues(alpha: edgeAlpha * 0.35),
+              tone.withValues(alpha: edgeAlpha * 0.18),
+              tone.withValues(alpha: edgeAlpha * 0.54),
               tone.withValues(alpha: edgeAlpha),
             ],
-            stops: const [0.36, 0.72, 1.0],
+            stops: const [0.36, 0.58, 0.80, 1.0],
           ).createShader(circle);
         canvas.drawRect(
           Rect.fromCenter(center: Offset.zero, width: h * 1.1, height: h * 1.1),
@@ -292,6 +377,10 @@ class _CanvasAmbientFxPainter extends CustomPainter {
 
       case TextStageBgFx.mist:
         final alpha = (0.14 * intFactor * themeCap).clamp(0.0, 0.26);
+        if (_paintWithShader(canvas, size, mode: 0.0, alpha: alpha)) {
+          break;
+        }
+        // Shader 未就绪时的优雅回退（平滑高斯多段 stops 缓解折线马赫带）
         for (var i = 0; i < 3; i++) {
           final cx =
               w * (0.25 + i * 0.28) +
@@ -306,27 +395,34 @@ class _CanvasAmbientFxPainter extends CustomPainter {
             ..shader = RadialGradient(
               colors: [
                 tone.withValues(alpha: alpha),
-                tone.withValues(alpha: alpha * 0.42),
+                tone.withValues(alpha: alpha * 0.72),
+                tone.withValues(alpha: alpha * 0.36),
+                tone.withValues(alpha: alpha * 0.10),
                 tone.withValues(alpha: 0.0),
               ],
-              stops: const [0.0, 0.55, 1.0],
+              stops: const [0.0, 0.26, 0.54, 0.78, 1.0],
             ).createShader(rect);
           canvas.drawRect(Offset.zero & size, paint);
         }
 
       case TextStageBgFx.embers:
-        // Subtle warm/crimson underglow along lower edge
-        final underRect = Rect.fromLTWH(0, h * 0.48, w, h * 0.52);
-        final underPaint = Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              tone.withValues(alpha: (0.14 * intFactor * themeCap).clamp(0, 0.24)),
-              tone.withValues(alpha: 0.0),
-            ],
-          ).createShader(underRect);
-        canvas.drawRect(underRect, underPaint);
+        // Subtle warm/crimson underglow along lower edge (dithered shader with fallback)
+        final underAlpha = (0.14 * intFactor * themeCap).clamp(0.0, 0.24);
+        if (!_paintWithShader(canvas, size, mode: 2.0, alpha: underAlpha)) {
+          final underRect = Rect.fromLTWH(0, h * 0.48, w, h * 0.52);
+          final underPaint = Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [
+                tone.withValues(alpha: underAlpha),
+                tone.withValues(alpha: underAlpha * 0.42),
+                tone.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.48, 1.0],
+            ).createShader(underRect);
+          canvas.drawRect(underRect, underPaint);
+        }
 
         final count = (26 * intFactor).round().clamp(14, 42);
         final sparkPaint = Paint()..style = PaintingStyle.fill;
@@ -414,7 +510,8 @@ class _CanvasAmbientFxPainter extends CustomPainter {
       old.tone != tone ||
       old.intensity != intensity ||
       old.dark != dark ||
-      old.phase != phase;
+      old.phase != phase ||
+      old.shaderProgram != shaderProgram;
 }
 
 class _CanvasPulseOverlayPainter extends CustomPainter {
@@ -422,11 +519,38 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
     required this.kind,
     required this.tone,
     required this.progress,
+    required this.dark,
+    this.shaderProgram,
   });
 
   final TextStagePulseFx kind;
   final Color tone;
   final double progress;
+  final bool dark;
+  final ui.FragmentProgram? shaderProgram;
+
+  bool _paintWithShader(
+    Canvas canvas,
+    Size size, {
+    required double mode,
+    required Color color,
+    required double alpha,
+  }) {
+    final prog = shaderProgram;
+    if (prog == null) return false;
+    final shader = prog.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, progress)
+      ..setFloat(3, color.r)
+      ..setFloat(4, color.g)
+      ..setFloat(5, color.b)
+      ..setFloat(6, alpha)
+      ..setFloat(7, mode)
+      ..setFloat(8, dark ? 1.0 : 0.0);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    return true;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -444,6 +568,16 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
       } else {
         opacity = 0.44 * (1.0 - ((progress - 0.45) / 0.55));
       }
+      final clamped = opacity.clamp(0.0, 0.75);
+      if (_paintWithShader(
+        canvas,
+        size,
+        mode: 3.0,
+        color: Colors.white,
+        alpha: clamped,
+      )) {
+        return;
+      }
       final flashRect = Rect.fromCircle(
         center: Offset(size.width * 0.5, size.height * 0.35),
         radius: math.max(size.width, size.height) * 0.72,
@@ -451,7 +585,7 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
       final paint = Paint()
         ..shader = RadialGradient(
           colors: [
-            Colors.white.withValues(alpha: opacity.clamp(0.0, 0.75)),
+            Colors.white.withValues(alpha: clamped),
             const Color(0xFFD2E6FF).withValues(alpha: (opacity * 0.45).clamp(0, 0.4)),
             Colors.transparent,
           ],
@@ -470,6 +604,16 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
       } else {
         opacity = 0.38 * (1.0 - ((progress - 0.50) / 0.50));
       }
+      final clamped = opacity.clamp(0.0, 0.52);
+      if (_paintWithShader(
+        canvas,
+        size,
+        mode: 1.0,
+        color: tone,
+        alpha: clamped,
+      )) {
+        return;
+      }
       final w = size.width;
       final h = size.height;
       canvas.save();
@@ -481,7 +625,7 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
         ..shader = RadialGradient(
           colors: [
             Colors.transparent,
-            tone.withValues(alpha: opacity.clamp(0.0, 0.52)),
+            tone.withValues(alpha: clamped),
           ],
           stops: const [0.42, 1.0],
         ).createShader(circle);
@@ -495,5 +639,9 @@ class _CanvasPulseOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CanvasPulseOverlayPainter old) =>
-      old.kind != kind || old.tone != tone || old.progress != progress;
+      old.kind != kind ||
+      old.tone != tone ||
+      old.progress != progress ||
+      old.dark != dark ||
+      old.shaderProgram != shaderProgram;
 }

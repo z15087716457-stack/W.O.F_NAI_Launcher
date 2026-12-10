@@ -1223,4 +1223,373 @@ void main() {
       }
     });
   });
+
+  group('4. Sidebar card cleanup, choice hover stability, and auto-follow bottom scroll', () {
+    testWidgets(
+      'sidebar story card omits model display name while keeping engine badge icon and turns',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final story = _makeShowcaseStory();
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: GeistTheme.dark,
+            home: Scaffold(
+              body: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: [story],
+                  activeStory: story,
+                  lorebooks: const [],
+                  availableModels: const [_testModel],
+                  activeModel: _testModel,
+                  contextAssembly: null,
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: const [],
+                ),
+                actions: _noopActions(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 120));
+
+        final cardFinder = find.byKey(Key('text-studio-story-card-${story.id}'));
+        expect(cardFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.byKey(Key('story-engine-badge-${story.id}')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.textContaining('deepseek'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: cardFinder,
+            matching: find.textContaining('DeepSeek'),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'animated choice chip keeps state, hit-test stability, and tooltip alive across parent rebuilds',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final baseStory = _makeShowcaseStory().copyWith(
+          suggestions: const [
+            TextAdventureSuggestion(
+              mode: TextComposerMode.doAction,
+              label: '蹲下验脚印',
+              text: '蹲下身，指尖悬在那枚湿脚印上方半寸。',
+              icon: 'eye',
+              tone: '#9E8CFC',
+              shape: TextChoiceShape.seal,
+              fx: TextChoiceFx.glitch,
+              hint: '真实地面干净，湿痕只在镜中',
+            ),
+            TextAdventureSuggestion(
+              mode: TextComposerMode.doAction,
+              label: '横刀卡门',
+              text: '反手将短刃横卡在门缝里。',
+              fx: TextChoiceFx.tremor,
+              hint: '震颤选项测试',
+            ),
+          ],
+        );
+
+        Widget buildDock(int tick) {
+          // Changing scheduledEvents remainingSeconds simulates 500ms proactive ticker rebuilds
+          final tickingStory = baseStory.copyWith(
+            scheduledEvents: [
+              TextScheduledEvent(
+                id: 'ev_1',
+                kind: TextProactiveEventKind.deadline,
+                label: '门后倒计时',
+                prompt: '倒计时触发',
+                icon: 'alarm',
+                tone: 'danger',
+                fx: TextProactiveFx.sweep,
+                delaySeconds: 60,
+                remainingSeconds: 60.0 - tick * 0.5,
+                createdAt: DateTime(2026, 12, 10),
+              ),
+            ],
+          );
+          return MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: GeistTheme.dark,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: TextStudioComposerDock(
+                  data: TextStudioViewData(
+                    subPage: NavTextPage.stories,
+                    stories: [tickingStory],
+                    activeStory: tickingStory,
+                    lorebooks: const [],
+                    availableModels: const [_testModel],
+                    activeModel: _testModel,
+                    contextAssembly: null,
+                    readingPrefs: const TextReadingPrefs(),
+                    composerMode: TextComposerMode.doAction,
+                    scenarios: const [],
+                  ),
+                  actions: _noopActions(),
+                  onOpenContextModal: () {},
+                ),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(buildDock(0));
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final chipFinder = find.widgetWithText(TextNarrativeChoiceChip, '蹲下验脚印');
+        expect(chipFinder, findsOneWidget);
+        final initialElement = tester.element(chipFinder);
+
+        // Verify Transform inside chip disables hit-test shifting
+        final transforms = tester
+            .widgetList<Transform>(
+              find.descendant(
+                of: chipFinder,
+                matching: find.byType(Transform),
+              ),
+            )
+            .toList();
+        expect(transforms, isNotEmpty);
+        expect(transforms.every((t) => t.transformHitTests == false), isTrue);
+
+        // Hover over the chip until Tooltip shows
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: Offset.zero);
+        await tester.pump();
+        await mouse.moveTo(tester.getCenter(chipFinder));
+        await tester.pump(const Duration(milliseconds: 420));
+
+        expect(find.textContaining('真实地面干净，湿痕只在镜中'), findsOneWidget);
+
+        // Simulate 4 proactive ticker rebuilds while mouse stays hovered
+        for (var tick = 1; tick <= 4; tick++) {
+          await tester.pumpWidget(buildDock(tick));
+          await tester.pump(const Duration(milliseconds: 120));
+          expect(identical(tester.element(chipFinder), initialElement), isTrue);
+          expect(find.textContaining('真实地面干净，湿痕只在镜中'), findsOneWidget);
+        }
+      },
+    );
+
+    testWidgets(
+      'auto-follows bottom on send and streaming, detaches immediately on upward user scroll, and re-attaches on next send',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 760);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        var story = _makeShowcaseStory(extraFillerBlocks: 16);
+        var generating = false;
+        late StateSetter setHostState;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: GeistTheme.dark,
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  setHostState = setState;
+                  return TextStudioView(
+                    data: TextStudioViewData(
+                      subPage: NavTextPage.stories,
+                      stories: [story],
+                      activeStory: story,
+                      lorebooks: const [],
+                      availableModels: const [_testModel],
+                      activeModel: _testModel,
+                      contextAssembly: null,
+                      readingPrefs: const TextReadingPrefs(
+                        enableStageFx: false,
+                      ),
+                      composerMode: TextComposerMode.doAction,
+                      generating: generating,
+                      scenarios: const [],
+                    ),
+                    actions: _noopActions(),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        final listFinder = find.byKey(const Key('text-studio-story-scroll'));
+        final ctrl = tester.widget<ListView>(listFinder).controller!;
+        expect(ctrl.position.maxScrollExtent, greaterThan(400));
+        expect(ctrl.offset, equals(0.0));
+
+        // 1. User sends a message -> auto-follow engages and scrolls to bottom
+        setHostState(() {
+          generating = true;
+          story = story.copyWith(
+            blocks: [
+              ...story.blocks,
+              TextStoryBlock(
+                id: 'u_new_1',
+                source: TextBlockSource.doAction,
+                branches: const ['我伸手推开十三层那扇半掩的铁门。'],
+                createdAt: DateTime(2026, 12, 10, 12, 5),
+              ),
+              TextStoryBlock(
+                id: 'ai_stream_1',
+                source: TextBlockSource.ai,
+                branches: const ['铁门发出一声刺耳的长鸣。'],
+                createdAt: DateTime(2026, 12, 10, 12, 5),
+              ),
+            ],
+          );
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.pump();
+        expect(
+          (ctrl.position.maxScrollExtent - ctrl.offset).abs(),
+          lessThanOrEqualTo(2.0),
+        );
+
+        // 2. Streaming grows content -> stays pinned at bottom while attached
+        setHostState(() {
+          final updated = List<TextStoryBlock>.from(story.blocks);
+          updated[updated.length - 1] = updated.last.copyWith(
+            branches: [
+              List.filled(
+                8,
+                '铁门后的冷雾扑面而来，走廊深处的应急灯一盏接一盏亮起，照出满地湿漉漉的脚印。',
+              ).join('\n\n'),
+            ],
+          );
+          story = story.copyWith(blocks: updated);
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(
+          (ctrl.position.maxScrollExtent - ctrl.offset).abs(),
+          lessThanOrEqualTo(2.0),
+        );
+
+        // 3. User scrolls UP -> detaches immediately and further streaming does NOT pull back down
+        final detachedTarget = (ctrl.position.maxScrollExtent - 320).clamp(
+          0.0,
+          ctrl.position.maxScrollExtent,
+        );
+        ctrl.jumpTo(detachedTarget);
+        await tester.pump();
+        expect(ctrl.offset, closeTo(detachedTarget, 1.0));
+
+        setHostState(() {
+          final updated = List<TextStoryBlock>.from(story.blocks);
+          updated[updated.length - 1] = updated.last.copyWith(
+            branches: [
+              '${updated.last.activeText}\n\n${List.filled(6, '脚步声在更远处停了下来，门缝里的寒意又沉了一分。').join('\n\n')}',
+            ],
+          );
+          story = story.copyWith(blocks: updated);
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(ctrl.offset, closeTo(detachedTarget, 1.0));
+        expect(
+          ctrl.position.maxScrollExtent - ctrl.offset,
+          greaterThan(250.0),
+        );
+
+        // 4. User sends another message -> re-engages auto-follow and scrolls back to bottom
+        setHostState(() {
+          generating = false;
+        });
+        await tester.pump();
+        setHostState(() {
+          generating = true;
+          story = story.copyWith(
+            blocks: [
+              ...story.blocks,
+              TextStoryBlock(
+                id: 'u_new_2',
+                source: TextBlockSource.sayAction,
+                branches: const ['“谁在那边？”'],
+                createdAt: DateTime(2026, 12, 10, 12, 6),
+              ),
+            ],
+          );
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.pump();
+        expect(
+          (ctrl.position.maxScrollExtent - ctrl.offset).abs(),
+          lessThanOrEqualTo(2.0),
+        );
+
+        // 5. Mouse wheel UP during active streaming also detaches immediately
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: tester.getCenter(listFinder));
+        await tester.pump();
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: tester.getCenter(listFinder),
+            scrollDelta: const Offset(0, -240),
+          ),
+        );
+        await tester.pump();
+        final wheelDetachedOffset = ctrl.offset;
+        expect(ctrl.position.maxScrollExtent - wheelDetachedOffset, greaterThan(100.0));
+
+        setHostState(() {
+          final updated = List<TextStoryBlock>.from(story.blocks);
+          updated.add(
+            TextStoryBlock(
+              id: 'ai_after_wheel',
+              source: TextBlockSource.ai,
+              branches: [
+                List.filled(6, '门后的脚步声又近了一步，但视野仍稳稳停在你向上翻阅的段落。').join('\n\n'),
+              ],
+              createdAt: DateTime(2026, 12, 10, 12, 7),
+            ),
+          );
+          story = story.copyWith(blocks: updated);
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(ctrl.offset, closeTo(wheelDetachedOffset, 1.0));
+      },
+    );
+  });
 }

@@ -1,7 +1,7 @@
 name: nai_launcher
 description: W.O.F NAI Studio - NovelAI Windows 与 macOS 桌面客户端（Aaalice_NAI_Launcher 分支）
 publish_to: "none"
-version: 2.20.0+192
+version: 2.20.1+193
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
@@ -197,6 +197,7 @@ flutter:
     - shaders/channel/post_pixel.frag
     - shaders/channel/post_anime.frag
     - shaders/channel/post_pixel_vivid.frag
+    - shaders/text_studio/canvas_ambient_fx.frag
 
   fonts:
     - family: StudioIcons
