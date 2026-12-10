@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/data/models/text_studio/text_narrative_stage_parser.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
@@ -125,6 +126,87 @@ void main() {
         expect(find.byType(TextStageCharacterSayBlock), findsNothing);
         expect(find.textContaining('特莉波卡：'), findsOneWidget);
         expect(find.textContaining('死与恶衔接黑暗之环。'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Scheme A1 closing hairline hides while streaming unclosed <say> and aligns flush-right (max 320px) once closed',
+      (tester) async {
+        const openScript =
+            '<say name="阿柊" tone="#C39A5C" fx="flicker" sub="主频道">第三，那块黄铜门牌要是电镀过的';
+        const closedScript =
+            '<say name="阿柊" tone="#C39A5C" fx="flicker" sub="主频道">第三，那块黄铜门牌要是电镀过的。</say>\n\n指甲刮桌沿的声音又起来了。';
+
+        // 1. Parser marks unclosed streaming <say> as isClosed=false, closed as true
+        final openDoc = TextNarrativeStageParser.parse(
+          openScript,
+          streaming: true,
+        );
+        expect(openDoc.blocks.single, isA<TextStageSayBlock>());
+        expect((openDoc.blocks.single as TextStageSayBlock).isClosed, isFalse);
+
+        final closedDoc = TextNarrativeStageParser.parse(
+          closedScript,
+          streaming: false,
+        );
+        expect((closedDoc.blocks.first as TextStageSayBlock).isClosed, isTrue);
+
+        // 2. While streaming unclosed, closing hairline opacity stays 0.0
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            home: const Scaffold(
+              body: SizedBox(
+                width: 680,
+                child: TextStudioStageProseView(
+                  rawText: openScript,
+                  baseStyle: TextStyle(fontSize: 15, color: Colors.white),
+                  isStreaming: true,
+                  revealSpeed: TextRevealSpeed.instant,
+                  enableStageFx: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final openOpacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+        );
+        expect(openOpacity.opacity, 0.0);
+
+        // 3. Once </say> closes, closing hairline appears flush-right with width 320px
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            home: const Scaffold(
+              body: SizedBox(
+                width: 680,
+                child: TextStudioStageProseView(
+                  rawText: closedScript,
+                  baseStyle: TextStyle(fontSize: 15, color: Colors.white),
+                  isStreaming: false,
+                  revealSpeed: TextRevealSpeed.instant,
+                  enableStageFx: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        final closedOpacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+        );
+        expect(closedOpacity.opacity, 1.0);
+
+        final hostRect = tester.getRect(find.byType(TextStudioStageProseView));
+        final lineBoxFinder = find.descendant(
+          of: find.byKey(const Key('text-studio-say-closing-line-阿柊')),
+          matching: find.byType(CustomPaint),
+        );
+        final lineRect = tester.getRect(lineBoxFinder);
+        expect(lineRect.width, closeTo(320.0, 0.5));
+        expect(lineRect.right, closeTo(hostRect.right, 0.5));
       },
     );
 

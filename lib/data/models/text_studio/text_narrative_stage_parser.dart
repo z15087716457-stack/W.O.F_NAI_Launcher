@@ -268,6 +268,7 @@ class TextStageSayBlock extends TextStageBlock {
     this.sub = '',
     this.icon = '',
     this.tintSpeech = false,
+    this.isClosed = true,
     required super.ops,
   });
 
@@ -277,6 +278,7 @@ class TextStageSayBlock extends TextStageBlock {
   final String sub;
   final String icon;
   final bool tintSpeech;
+  final bool isClosed;
 }
 
 @immutable
@@ -418,7 +420,11 @@ class TextNarrativeStageParser {
       blocks.add(TextStageProseBlock(rawText: cleaned, ops: res.ops));
     }
 
-    void emitSay(Map<String, String> attrs, String rawContent) {
+    void emitSay(
+      Map<String, String> attrs,
+      String rawContent, {
+      bool isClosed = true,
+    }) {
       final cleaned = _trimOuterBlankLines(rawContent);
       final res = _tokenizeInline(cleaned, pauseCounter);
       pauseCounter = res.nextPauseIndex;
@@ -435,6 +441,7 @@ class TextNarrativeStageParser {
           sub: (attrs['sub'] ?? '').trim(),
           icon: (attrs['icon'] ?? '').trim(),
           tintSpeech: tintSpeech,
+          isClosed: isClosed,
           ops: res.ops,
         ),
       );
@@ -474,8 +481,12 @@ class TextNarrativeStageParser {
     }
 
     if (openSayAttrs != null) {
-      // 流式输出中尚未收到 </say>：直接展开当前角色块并实时渲染已到达台词
-      emitSay(openSayAttrs, source.substring(openSayContentStart!));
+      // 流式输出中尚未收到 </say>：直接展开当前角色块并实时渲染已到达台词（未闭合时暂不显示底部收尾线）
+      emitSay(
+        openSayAttrs,
+        source.substring(openSayContentStart!),
+        isClosed: !streaming,
+      );
     } else if (cursor < source.length) {
       emitProse(source.substring(cursor));
     }

@@ -330,6 +330,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
 
       final slicedOps = _sliceOps(blk.ops, take);
       if (blk is TextStageSayBlock) {
+        final showClosingLine = blk.isClosed && take >= blkTotal;
         rendered.add(
           TextStageCharacterSayBlock(
             block: blk,
@@ -337,6 +338,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
             baseStyle: widget.baseStyle,
             fxEnabled: fxLive,
             trailingCaret: effectiveCaret,
+            showClosingLine: showClosingLine,
           ),
         );
       } else if (blk is TextStageProseBlock) {
@@ -681,6 +683,7 @@ class TextStageCharacterSayBlock extends StatefulWidget {
     required this.baseStyle,
     required this.fxEnabled,
     this.trailingCaret,
+    this.showClosingLine = true,
   });
 
   final TextStageSayBlock block;
@@ -688,6 +691,7 @@ class TextStageCharacterSayBlock extends StatefulWidget {
   final TextStyle baseStyle;
   final bool fxEnabled;
   final Widget? trailingCaret;
+  final bool showClosingLine;
 
   @override
   State<TextStageCharacterSayBlock> createState() =>
@@ -887,9 +891,38 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
       );
     }
 
+    // 方案 A1 底部收尾细线：贴齐整栏右沿、从右向左渐隐（比顶线轻一档、无光晕），闭合且吐字完毕后柔淡显现
+    final closingHairline = Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: AnimatedOpacity(
+        key: Key('text-studio-say-closing-line-${blk.name}'),
+        opacity: widget.showClosingLine ? 1.0 : 0.0,
+        duration: reduced
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: SizedBox(
+              width: double.infinity,
+              height: 1,
+              child: CustomPaint(
+                painter: _SayClosingHairlinePainter(
+                  tone: tone,
+                  dark: c.dark,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return Padding(
       key: Key('text-studio-say-block-${blk.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -905,6 +938,7 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
               trailingCaret: widget.trailingCaret,
             ),
           ),
+          closingHairline,
         ],
       ),
     );
@@ -1142,6 +1176,41 @@ class _SayHairlinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SayHairlinePainter old) =>
       old.tone != tone || old.dark != dark || old.glow != glow;
+}
+
+/// 角色对话块末尾 1px 向左渐隐收尾细线（方案 A1）：贴齐整栏右沿、右浓左隐，透明度较顶线轻一档且无光晕。
+class _SayClosingHairlinePainter extends CustomPainter {
+  const _SayClosingHairlinePainter({
+    required this.tone,
+    required this.dark,
+  });
+
+  final Color tone;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final lineRect = Rect.fromLTWH(0, 0, size.width, 1.0);
+    final startAlpha = dark ? 0.54 : 0.45;
+    final midAlpha = dark ? 0.24 : 0.20;
+    final linePaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [
+          tone.withValues(alpha: startAlpha),
+          tone.withValues(alpha: midAlpha),
+          tone.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.54, 1.0],
+      ).createShader(lineRect);
+    canvas.drawRect(lineRect, linePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SayClosingHairlinePainter old) =>
+      old.tone != tone || old.dark != dark;
 }
 
 /// `#10` 玩家「对话」模式右侧对称角色抬头（人设短副标 + 人设名 + 贴合台词宽度的向左渐隐暖金细线）。
