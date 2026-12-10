@@ -130,6 +130,50 @@ void main() {
     );
 
     testWidgets(
+      'silently peels hallucinated paired lowercase XML tags (e.g. <tone>) while preserving 4 whitelist tags, uppercase codes, Chinese brackets, and math',
+      (tester) async {
+        const rawOnlyHallucinated =
+            '指示灯亮了。\n\n<tone>02:23。你在一层门厅，雾已越过七层窗台。</tone>\n\n信号 <ERR_13F> 与 <未识别> 满足 a < b > c。';
+        final stripped = TextNarrativeStageParser.stripNarrativeStageMarkup(
+          rawOnlyHallucinated,
+        );
+        expect(stripped, isNot(contains('<tone>')));
+        expect(stripped, isNot(contains('</tone>')));
+        expect(stripped, contains('02:23。你在一层门厅，雾已越过七层窗台。'));
+        expect(stripped, contains('<ERR_13F>'));
+        expect(stripped, contains('<未识别>'));
+        expect(stripped, contains('a < b > c'));
+
+        // Fast path (no whitelist tags at all) still renders peeled prose cleanly
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GeistTheme.dark,
+            home: const Scaffold(
+              body: TextStudioStageProseView(
+                rawText: rawOnlyHallucinated,
+                baseStyle: TextStyle(fontSize: 15, color: Colors.white),
+                enableStageFx: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.textContaining('<tone>'), findsNothing);
+        expect(find.textContaining('02:23。你在一层门厅，雾已越过七层窗台。'), findsOneWidget);
+        expect(find.textContaining('<ERR_13F>'), findsOneWidget);
+
+        // Mixed with whitelist <say> and nested hallucinated shells
+        const mixed =
+            '<say name="阿柊" tone="#C39A5C">别按那个键。</say>\n\n<aside><note id="1">02:24。门缝收窄。</note></aside>';
+        final doc = TextNarrativeStageParser.parse(mixed);
+        expect(doc.blocks.length, 2);
+        expect(doc.blocks.first, isA<TextStageSayBlock>());
+        final proseBlock = doc.blocks.last as TextStageProseBlock;
+        expect(proseBlock.rawText, '02:24。门缝收窄。');
+      },
+    );
+
+    testWidgets(
       'Scheme A1 closing hairline hides while streaming unclosed <say> and aligns flush-right (max 320px) once closed',
       (tester) async {
         const openScript =

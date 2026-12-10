@@ -272,7 +272,9 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         _revealedRunes < _doc.totalVisibleRunes;
     if (!_doc.hasStageMarkup && !stillRevealing && !widget.isStreaming) {
       return TextStudioProseMarkdown(
-        rawText: widget.rawText,
+        rawText: TextNarrativeStageParser.stripHallucinatedXmlShells(
+          widget.rawText,
+        ),
         baseStyle: widget.baseStyle,
         activeLorebooks: widget.activeLorebooks,
         onTapLoreKeyword: widget.onTapLoreKeyword ?? (_) {},

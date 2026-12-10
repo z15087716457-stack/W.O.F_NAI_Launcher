@@ -25,13 +25,18 @@ class WindowsUpdateScript {
         '-Command',
         r'''
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $ScriptArguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $env:WOF_NAI_UPDATE_SCRIPT + '"'
 Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $ScriptArguments -WindowStyle Hidden
 ''',
       ],
       // Do not pin the application directory while the portable updater moves it.
       workingDirectory: File(scriptPath).parent.path,
-      environment: {'WOF_NAI_UPDATE_SCRIPT': scriptPath},
+      environment: {
+        'WOF_NAI_UPDATE_SCRIPT': scriptPath,
+        // Prevent inherited PowerShell 7 PSModulePath from breaking PS 5.1 Expand-Archive.
+        'PSModulePath': '',
+      },
     );
     if (result.exitCode != 0) {
       throw ProcessException(
@@ -147,6 +152,11 @@ try {
     throw "Update backup already exists; preserve it before retrying: \$BackupDir"
   }
   Write-UpdateLog "Extracting update package to \$ExtractDir"
+  \$env:PSModulePath = Join-Path \$PSHOME 'Modules'
+  \$ArchiveModule = Join-Path \$PSHOME 'Modules\\Microsoft.PowerShell.Archive\\Microsoft.PowerShell.Archive.psd1'
+  if (Test-Path -LiteralPath \$ArchiveModule) {
+    Import-Module \$ArchiveModule -Force -ErrorAction SilentlyContinue
+  }
   Expand-Archive -LiteralPath \$ZipPath -DestinationPath \$ExtractDir -Force
 
   \$SourceDir = \$ExtractDir

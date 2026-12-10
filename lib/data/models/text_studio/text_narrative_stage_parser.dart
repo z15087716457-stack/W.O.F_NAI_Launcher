@@ -331,6 +331,12 @@ class TextNarrativeStageParser {
     caseSensitive: false,
   );
 
+  /// 匹配模型误造的非白名单**纯英文小写成对 XML 标签**（如 `<tone>...</tone>`、`<note>...</note>`）。
+  /// 严格排除 4 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
+  static final RegExp _hallucinatedPairedXmlRe = RegExp(
+    r'<((?!say\b|pace\b|tx\b|pause\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
+  );
+
   /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`）。
   static final RegExp _partialTailTagRe = RegExp(
     r'<(?:\/?(?:s(?:a(?:y)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?)?(?:[\s\/][^>]*)?)?$',
@@ -354,6 +360,22 @@ class TextNarrativeStageParser {
 
   static bool containsStageMarkup(String raw) =>
       raw.contains('<') && _whitelistProbeRe.hasMatch(raw);
+
+  /// 静默剥离模型自造的非白名单纯英文小写成对标签外壳，原样保留内部正文。
+  /// 仅开放 `<pace>`、`<pause/>`、`<tx>`、`<say>` 四个白名单标签，不引入任何隐藏别名样式。
+  static String stripHallucinatedXmlShells(String raw) {
+    if (!raw.contains('<') || !raw.contains('</')) return raw;
+    var current = raw;
+    for (var pass = 0; pass < 3; pass++) {
+      final next = current.replaceAllMapped(
+        _hallucinatedPairedXmlRe,
+        (m) => m.group(2)!,
+      );
+      if (next == current) break;
+      current = next;
+    }
+    return current;
+  }
 
   /// 流式接收时剥离末尾尚未闭合的白名单半截标签（超 96 字符或非白名单前缀则保留原样）。
   static ({String safeText, bool withheldTail}) stripUnclosedStreamingTail(
@@ -389,7 +411,7 @@ class TextNarrativeStageParser {
     final tailResult = streaming
         ? stripUnclosedStreamingTail(trimmedStart)
         : (safeText: trimmedStart, withheldTail: false);
-    final source = tailResult.safeText;
+    final source = stripHallucinatedXmlShells(tailResult.safeText);
     final hasMarkup = containsStageMarkup(source);
 
     if (!hasMarkup) {
@@ -602,10 +624,11 @@ class TextNarrativeStageParser {
     return (ops: List.unmodifiable(ops), nextPauseIndex: pauseIdx);
   }
 
-  /// 剥离所有剧场演出标签，还原洁净可读纯文本（用于复制、导出、字数统计、摘要与检索）。
+  /// 剥离所有剧场演出标签及误造小写成对标签，还原洁净可读纯文本（用于复制、导出、字数统计、摘要与检索）。
   static String stripNarrativeStageMarkup(String raw) {
-    if (!containsStageMarkup(raw)) return raw;
-    var out = raw.replaceAll(
+    var out = stripHallucinatedXmlShells(raw);
+    if (!containsStageMarkup(out)) return out;
+    out = out.replaceAll(
       RegExp(r'<pause\b[^>]*?\/?>', caseSensitive: false),
       '',
     );

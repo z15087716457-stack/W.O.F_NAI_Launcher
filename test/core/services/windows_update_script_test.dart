@@ -57,6 +57,14 @@ void main() {
 
         expect(script, contains('\$AppPid = 1234'));
         expect(script, contains('Expand-Archive'));
+        expect(
+          script,
+          contains(r"$env:PSModulePath = Join-Path $PSHOME 'Modules'"),
+        );
+        expect(
+          script,
+          contains(r'Microsoft.PowerShell.Archive\Microsoft.PowerShell.Archive.psd1'),
+        );
         expect(script, contains(r"'D:\Apps\NAI'"));
         expect(script, contains("'app_files_manifest.json'"));
         expect(script, contains('\$CanPreserveUserFiles = \$false'));
@@ -134,5 +142,65 @@ void main() {
 
       expect(script, contains(r"'C:\Temp\it''s.exe'"));
     });
+
+    test(
+      'Windows PowerShell 5.1 Expand-Archive succeeds under polluted PS7 PSModulePath',
+      () async {
+        if (!Platform.isWindows) return;
+
+        final tempDir = await Directory.systemTemp.createTemp('ps7_mod_guard_');
+        try {
+          final srcDir = Directory('${tempDir.path}/src')..createSync();
+          await File('${srcDir.path}/hello.txt').writeAsString('ok');
+          final zipPath = '${tempDir.path}/pkg.zip';
+          final outDir = '${tempDir.path}/out';
+
+          final zipEsc = zipPath.replaceAll("'", "''");
+          final srcEsc = '${srcDir.path}\\*'.replaceAll("'", "''");
+          final outEsc = outDir.replaceAll("'", "''");
+
+          // Create zip cleanly first
+          final compress = await Process.run(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              "\$env:PSModulePath = Join-Path \$PSHOME 'Modules'; "
+                  "Compress-Archive -Path '$srcEsc' -DestinationPath '$zipEsc' -Force",
+            ],
+            environment: {'PSModulePath': ''},
+          );
+          expect(compress.exitCode, 0, reason: '${compress.stderr}');
+
+          // Run extraction with PS7-polluted PSModulePath using the exact guard in buildPortableScript
+          final extract = await Process.run(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              "\$ErrorActionPreference = 'Stop'; "
+                  "\$env:PSModulePath = Join-Path \$PSHOME 'Modules'; "
+                  "\$ArchiveModule = Join-Path \$PSHOME 'Modules\\Microsoft.PowerShell.Archive\\Microsoft.PowerShell.Archive.psd1'; "
+                  "if (Test-Path -LiteralPath \$ArchiveModule) { Import-Module \$ArchiveModule -Force -ErrorAction SilentlyContinue }; "
+                  "Expand-Archive -LiteralPath '$zipEsc' -DestinationPath '$outEsc' -Force",
+            ],
+            environment: {
+              'PSModulePath':
+                  r'C:\Program Files\PowerShell\7\Modules;C:\Users\Public\Documents\PowerShell\Modules',
+            },
+          );
+          expect(
+            extract.exitCode,
+            0,
+            reason: '${extract.stdout}\n${extract.stderr}',
+          );
+          expect(await File('$outDir/hello.txt').readAsString(), 'ok');
+        } finally {
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
   });
 }
