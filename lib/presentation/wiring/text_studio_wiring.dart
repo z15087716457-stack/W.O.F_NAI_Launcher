@@ -690,7 +690,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           lorebooks: state.lorebooks,
           lorebookGroups: state.lorebookGroups,
           personas: state.personas,
-          activePersona: activePersona,
+          activePersona:
+              activeStory?.isThirdPartyEngine == true ? activePersona : null,
           initialCodexPersonaId: _pendingCodexPersonaJumpId,
           regexRules: state.regexRules,
           directorMacros: state.directorMacros,
@@ -712,7 +713,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           activeToolSteps: state.activeToolSteps,
           stagedDeckActions: state.activeStagedDeckActions,
           pendingDeckDiscards: state.activePendingDeckDiscards,
-          lastStagePulse: state.lastStagePulse,
+          lastStagePulse: activeStory?.isThirdPartyEngine == true
+              ? state.lastStagePulse
+              : null,
           piContextTokens: state.piContextTokens,
           piContextWindow: state.piContextWindow,
           generationError: state.generationError,
@@ -722,8 +725,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           boardAgentOpen: boardAgentOpen,
           agentBadge: agentBadge,
           soundscape: soundscapeState,
-          visualStageLive: state.visualStageLive,
-          visualStageRewinding: state.visualStageRewinding,
+          visualStageLive: activeStory?.isThirdPartyEngine == true
+              ? state.visualStageLive
+              : TextStageVisualSnapshot.empty,
+          visualStageRewinding:
+              activeStory?.isThirdPartyEngine == true &&
+              state.visualStageRewinding,
           visualImageResolver: state.storageRootPath == null
               ? null
               : (storyId, fileName) => _resolveVisualStageImage(

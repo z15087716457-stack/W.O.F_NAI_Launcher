@@ -127,7 +127,8 @@ class TextStudioState {
   }
 
   TextPersona? resolvePersonaFor(TextStory? story) {
-    final pid = story?.personaId;
+    if (story == null || story.isOfficialEngine) return null;
+    final pid = story.personaId;
     if (pid == null || pid.isEmpty) return null;
     for (final p in personas) {
       if (p.id == pid) return p;
@@ -138,18 +139,24 @@ class TextStudioState {
   TextPersona? get activePersona => resolvePersonaFor(activeStory);
 
   List<TextPersona> resolveMountedCastFor(TextStory? story) =>
-      story == null ? const [] : story.resolveMountedCast(personas);
+      story == null || story.isOfficialEngine
+      ? const []
+      : story.resolveMountedCast(personas);
 
   List<TextPersona> get activeMountedCast => resolveMountedCastFor(activeStory);
 
   List<TextStageEntity> resolveStageEntitiesFor(TextStory? story) =>
-      story == null ? const [] : story.resolveEffectiveStageEntities(personas);
+      story == null || story.isOfficialEngine
+      ? const []
+      : story.resolveEffectiveStageEntities(personas);
 
   List<TextStageEntity> get activeStageEntities =>
       resolveStageEntitiesFor(activeStory);
 
   bool hasVisualStageAssetsFor(TextStory? story) =>
-      story != null && story.hasAnyVisualStageAssets(personas);
+      story != null &&
+      story.isThirdPartyEngine &&
+      story.hasAnyVisualStageAssets(personas);
 
   List<TextInvokedActionRef> get activeStagedDeckActions {
     final id = activeStory?.id;
@@ -5415,7 +5422,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final sc = _soundscape;
     if (sc == null) return;
     final story = state.activeStory;
-    if (story == null) {
+    if (story == null || story.isOfficialEngine) {
       unawaited(
         sc.syncStoryContext(
           storyId: null,
@@ -5531,6 +5538,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStageAudioOp op, {
     required bool isReplay,
   }) {
+    final story = state.activeStory;
+    if (story == null || story.isOfficialEngine) return;
     final sc = _soundscape;
     if (sc == null) return;
     if (op is TextStageAmbOp) {
@@ -5562,7 +5571,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void beginBlockReplay(String blockId) {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0) return;
 
@@ -5595,7 +5604,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String note = '',
   }) async {
     final story = state.activeStory;
-    if (story == null) return null;
+    if (story == null || story.isOfficialEngine) return null;
     final baseName = (name ?? p.basenameWithoutExtension(sourcePath)).trim();
     final displayName = baseName.isEmpty ? '自定义音频' : baseName;
     final asciiSlug = displayName
@@ -5639,7 +5648,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void updateStoryCustomAudioNote(String audioId, String note) {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     _updateActiveStory(
       (s) => s.copyWith(
         customAudioEntries: List.unmodifiable([
@@ -5663,7 +5672,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   Future<void> deleteStoryCustomAudio(String audioId) async {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final target = story.customAudioEntries
         .where((e) => e.id == audioId)
         .firstOrNull;
@@ -5703,6 +5712,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStory story, {
     int? upToBlockIndex,
   }) {
+    if (story.isOfficialEngine) {
+      return TextStageVisualSnapshot.empty;
+    }
     final effectiveEntities = state.resolveStageEntitiesFor(story);
     if (effectiveEntities.isEmpty && story.stageBackdrops.isEmpty) {
       return TextStageVisualSnapshot.empty;
@@ -5771,7 +5783,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required bool isReplay,
   }) {
     final story = state.activeStory;
-    if (story == null || !state.hasVisualStageAssetsFor(story)) return;
+    if (story == null ||
+        story.isOfficialEngine ||
+        !state.hasVisualStageAssetsFor(story)) {
+      return;
+    }
     if (state.readingPrefs.visualStageMode == TextStageVisualDisplayMode.off) {
       return;
     }
@@ -5793,7 +5809,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   /// 点击任意历史台词或分镜节点，从该段起点快照确定性折叠至目标指令，100% 精确还原当时的背景与在台角色。
   void inspectVisualTimeline(String blockId, int opIndex) {
     final story = state.activeStory;
-    if (story == null || !state.hasVisualStageAssetsFor(story)) return;
+    if (story == null ||
+        story.isOfficialEngine ||
+        !state.hasVisualStageAssetsFor(story)) {
+      return;
+    }
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0) return;
     final block = story.blocks[idx];
@@ -5821,7 +5841,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   /// 在右侧参数面板实时试演某个实体/动作或背景图，并同步写入故事舞台基态。
   void previewStageVisualOp(TextStageVisualOp op) {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final nextSnap = TextNarrativeStageParser.applyVisualOp(
       state.visualStageLive,
       op,
@@ -5845,6 +5865,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   /// 一键清空当前视觉舞台（背景 + 全部实体退场）。
   void clearStageVisual() {
+    final story = state.activeStory;
+    if (story == null || story.isOfficialEngine) return;
     state = state.copyWith(
       visualStageLive: TextStageVisualSnapshot.empty,
       visualStageRewinding: false,
@@ -5861,7 +5883,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void upsertStageEntity(TextStageEntity entity) {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final existing = story.stageEntities
         .where((e) => e.id == entity.id)
         .firstOrNull;
@@ -5885,7 +5907,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   Future<void> deleteStageEntity(String entityId) async {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final target = story.stageEntities
         .where((e) => e.id == entityId)
         .firstOrNull;
@@ -5925,7 +5947,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required bool layered,
   }) async {
     final story = state.activeStory;
-    if (story == null) return null;
+    if (story == null || story.isOfficialEngine) return null;
     final suffix = _uuid.v4().substring(0, 6);
     final slug = '${suggestedSlug}_$suffix';
     return _storage.importStoryStageImage(
@@ -5944,7 +5966,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String note = '',
   }) async {
     final story = state.activeStory;
-    if (story == null) return null;
+    if (story == null || story.isOfficialEngine) return null;
     final baseName = (name ?? p.basenameWithoutExtension(sourcePath)).trim();
     final displayName = baseName.isEmpty ? '场景背景' : baseName;
     final asciiSlug = displayName
@@ -5980,7 +6002,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void updateStageBackdrop(TextStageBackdropAsset backdrop) {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     _updateActiveStory(
       (s) => s.copyWith(
         stageBackdrops: List.unmodifiable([
@@ -5994,7 +6016,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   Future<void> deleteStageBackdrop(String backdropId) async {
     final story = state.activeStory;
-    if (story == null) return;
+    if (story == null || story.isOfficialEngine) return;
     final target = story.stageBackdrops
         .where((b) => b.id == backdropId)
         .firstOrNull;

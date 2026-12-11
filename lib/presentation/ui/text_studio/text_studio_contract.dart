@@ -78,16 +78,20 @@ class TextStudioViewData {
   final TextPersona? activePersona;
   final String? initialCodexPersonaId;
 
-  List<TextPersona> get activeMountedCast => activeStory == null
+  List<TextPersona> get activeMountedCast =>
+      activeStory == null || !activeStory!.isThirdPartyEngine
       ? const []
       : activeStory!.resolveMountedCast(personas);
 
-  List<TextStageEntity> get activeStageEntities => activeStory == null
+  List<TextStageEntity> get activeStageEntities =>
+      activeStory == null || !activeStory!.isThirdPartyEngine
       ? const []
       : activeStory!.resolveEffectiveStageEntities(personas);
 
   bool get activeHasVisualStageAssets =>
-      activeStory != null && activeStory!.hasAnyVisualStageAssets(personas);
+      activeStory != null &&
+      activeStory!.isThirdPartyEngine &&
+      activeStory!.hasAnyVisualStageAssets(personas);
   final List<TextRegexRule> regexRules;
   final List<TextDirectorMacro> directorMacros;
   final List<TextModelOption> availableModels;

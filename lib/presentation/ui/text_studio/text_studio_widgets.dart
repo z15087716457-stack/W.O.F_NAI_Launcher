@@ -1375,7 +1375,9 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     // - 剧情侧仅特殊块（幕后 AI 紫线 + 主动事件主题色线）保留左侧竖线，
     //   常规正文/开场白/修订/小说续写去左线并与大标题左缘严丝合缝对齐。
     final isRightUserBlock = isDo || isSay || isOocUser;
-    final hasLeftSpecialBar = isOocAi || blk.proactive != null;
+    final hasProactiveMeta =
+        widget.isThirdPartyEngine && blk.proactive != null;
+    final hasLeftSpecialBar = isOocAi || hasProactiveMeta;
     Color barColor = Colors.transparent;
     if (isOocUser) {
       barColor = c.evo.withValues(alpha: _hover ? .92 : .72);
@@ -1385,7 +1387,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       barColor = c.ink.withValues(alpha: _hover ? .32 : (c.dark ? .18 : .16));
     } else if (isSay) {
       barColor = c.warn.withValues(alpha: _hover ? .62 : .42);
-    } else if (blk.proactive != null) {
+    } else if (hasProactiveMeta) {
       final pTone = resolveProactiveToneColor(
         c,
         blk.proactive!.effectiveTone,
@@ -1483,6 +1485,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final trimmedProse = displayProse.replaceFirst(RegExp(r'^[\r\n]+'), '');
     final showActions = (_hover || _replaying) && !widget.isStreamingThis;
     final showPlayerSayHeader =
+        widget.isThirdPartyEngine &&
         isSay &&
         widget.activePersona != null &&
         widget.activePersona!.name.trim().isNotEmpty;
@@ -1563,15 +1566,18 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       ],
     );
 
-    final effectiveThinking = widget.isStreamingThis
-        ? widget.liveThinkingText
-        : blk.activeThinking;
-    final effectiveToolSteps = widget.isStreamingThis
-        ? widget.liveToolSteps
-        : blk.activeToolSteps;
+    final effectiveThinking = widget.isThirdPartyEngine
+        ? (widget.isStreamingThis ? widget.liveThinkingText : blk.activeThinking)
+        : '';
+    final effectiveToolSteps = widget.isThirdPartyEngine
+        ? (widget.isStreamingThis ? widget.liveToolSteps : blk.activeToolSteps)
+        : const <TextStoryToolStep>[];
     final showHarnessThinking =
-        isAiReply && effectiveThinking.trim().isNotEmpty;
-    final showHarnessTools = isAiReply && effectiveToolSteps.isNotEmpty;
+        widget.isThirdPartyEngine &&
+        isAiReply &&
+        effectiveThinking.trim().isNotEmpty;
+    final showHarnessTools =
+        widget.isThirdPartyEngine && isAiReply && effectiveToolSteps.isNotEmpty;
 
     // B9-1：按行框半行距与 HarmonyOS Sans SC 字形上下偏移精确校准（顶部 0px、底端扣 1.8px 抵消基线偏下），
     // TextStudioProseMarkdown 用 Column(spacing: 8)、TextStudioMarkdown 用 pPadding: zero + blockSpacing: 8，
@@ -1580,12 +1586,14 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     final proseVisualInset = (proseFs * (1.88 - 0.90) / 2.0).clamp(3.0, 12.0);
     final oocFs = (proseFs - 1.0).clamp(12.5, 16.0);
     final oocVisualInset = (oocFs * (1.68 - 0.90) / 2.0).clamp(2.5, 9.0);
-    final hasVisibleRolls = blk.rollChecks.any((r) => !r.hidden);
+    final hasVisibleRolls =
+        widget.isThirdPartyEngine && blk.rollChecks.any((r) => !r.hidden);
     final hasBlockActions =
-        blk.invokedActions.isNotEmpty || blk.discardedActions.isNotEmpty;
+        widget.isThirdPartyEngine &&
+        (blk.invokedActions.isNotEmpty || blk.discardedActions.isNotEmpty);
     final barTopInset =
         (isOoc ||
-            blk.proactive != null ||
+            hasProactiveMeta ||
             hasVisibleRolls ||
             hasBlockActions ||
             showPlayerSayHeader)
@@ -1842,7 +1850,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
                                         children: [buildOocBadge()],
                                       ),
                                       const SizedBox(height: 5),
-                                    ] else if (blk.proactive != null)
+                                    ] else if (hasProactiveMeta)
                                       TextProactiveBlockEyebrow(
                                         key: Key(
                                           'text-studio-proactive-eyebrow-${blk.id}',
@@ -2612,11 +2620,13 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         : (ctx?.contextBudget ?? 28672);
     final isThirdPartyOoc =
         story.isThirdPartyEngine && activeMode == TextComposerMode.ooc;
-    final enableFx = widget.data.readingPrefs.enableStageFx;
+    final enableFx =
+        story.isThirdPartyEngine && widget.data.readingPrefs.enableStageFx;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final useBlur = enableFx && !reducedMotion;
-    final activeAuraFx =
-        (!isThirdPartyOoc && enableFx)
+    final useBlur =
+        !reducedMotion &&
+        (story.isOfficialEngine || widget.data.readingPrefs.enableStageFx);
+    final activeAuraFx = (!isThirdPartyOoc && enableFx)
         ? story.stageState.composerFx
         : TextComposerAuraFx.none;
     final auraTone = TextComposerAuraHost.resolveActiveTone(
@@ -6370,23 +6380,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       );
     }
 
-    // NovelAI 官方引擎原汁原味参数面板
+    // NovelAI 官方引擎原汁原味参数面板（不挂载第三方声场/视觉舞台等非官方演出系统）
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        TextStudioSoundscapePanel(
-          story: story,
-          state: widget.data.soundscape,
-          actions: widget.actions,
-        ),
-        TextStudioVisualPanel(
-          story: story,
-          personas: widget.data.personas,
-          liveSnapshot: widget.data.visualStageLive,
-          imageResolver: widget.data.visualImageResolver,
-          actions: widget.actions,
-        ),
         _InspectorCard(
           key: const Key('text-studio-nai-presets-card'),
           title: l.textStudio_samplingPresets,

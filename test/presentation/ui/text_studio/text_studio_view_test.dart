@@ -12,7 +12,10 @@ import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/scene_forge_icon.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_engine_badge.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_soundscape_panel.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_panel.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_stage.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_widgets.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 
@@ -2836,6 +2839,29 @@ void main() {
             text: '不应显示建议',
           ),
         ],
+        stageState: const TextStoryStageState(
+          composerFx: TextComposerAuraFx.embers,
+          composerTone: 'err',
+        ),
+        stageEntities: const [
+          TextStageEntity(
+            id: 'linye',
+            name: '林夜',
+            variants: [
+              TextStageSpriteVariant(
+                id: 'neutral',
+                fileName: 'linye_neutral.png',
+              ),
+            ],
+          ),
+        ],
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'corridor',
+            name: '走廊',
+            fileName: 'corridor.png',
+          ),
+        ],
         blocks: [
           TextStoryBlock(
             id: 'b_off_1',
@@ -2889,6 +2915,7 @@ void main() {
                   contextAssembly: officialAssembly,
                   readingPrefs: const TextReadingPrefs(),
                   composerMode: TextComposerMode.doAction,
+                  visualStageRewinding: true,
                   scenarios: const [],
                 ),
                 actions: noopActions(
@@ -2903,19 +2930,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Official NAI hides topbar Persona, quick suggestions, adventure notes, and does NOT strip regex
+      // Official NAI hides topbar Persona, quick suggestions, adventure notes, composer aura FX, visual stage layers & rewind banner, and does NOT strip regex
       expect(find.byKey(const Key('text-studio-topbar-persona-btn')), findsNothing);
       expect(find.byKey(const Key('text-studio-suggestions-scroll')), findsNothing);
+      expect(find.byKey(const Key('text-studio-composer-aura-embers')), findsNothing);
+      expect(find.byKey(const Key('text-studio-visual-rewind-banner')), findsNothing);
+      expect(find.byType(TextStudioVisualSpritesLayer), findsNothing);
+      expect(find.byType(TextStudioVisualBackdropLayer), findsNothing);
       expect(find.text('不应显示'), findsNothing);
       expect(find.text('钟楼三层'), findsNothing);
       expect(find.textContaining('<status>原样保留</status>'), findsOneWidget);
 
-      // Official NAI Params tab hides Forge model, global suggestions config, and regex rules
+      // Official NAI adventure composer popover strictly has Do / Say / Story (3 official modes, no OOC/Instruct)
+      await tester.tap(find.byKey(const Key('text-studio-composer-mode-trigger')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-mode-opt-doAction')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-sayAction')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-story')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-mode-opt-ooc')), findsNothing);
+      expect(find.byKey(const Key('text-studio-mode-opt-instruct')), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Official NAI Aa reading prefs hides third-party reveal speed, visual stage, stage FX, living motion, suggestions & OOC switches
+      await tester.tap(find.text('Aa'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-reveal-speed-seg')), findsNothing);
+      expect(find.byKey(const Key('text-studio-visual-stage-mode-seg')), findsNothing);
+      expect(find.byKey(const Key('text-studio-visual-bg-dim-slider')), findsNothing);
+      expect(find.byKey(const Key('text-studio-stage-fx-switch')), findsNothing);
+      expect(find.byKey(const Key('text-studio-visual-living-motion-switch')), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Official NAI Params tab hides Forge model, global suggestions config, regex rules, soundscape & visual stage panels
       await tester.tap(find.text('参数'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('text-studio-scene-forge-model-dropdown')), findsNothing);
       expect(find.byKey(const Key('text-studio-suggestions-config-card')), findsNothing);
       expect(find.byKey(const Key('text-studio-regex-rules-card')), findsNothing);
+      expect(find.byType(TextStudioSoundscapePanel), findsNothing);
+      expect(find.byType(TextStudioVisualPanel), findsNothing);
       await captureUiuxRegion(
         tester,
         find.byKey(officialBoundaryKey),

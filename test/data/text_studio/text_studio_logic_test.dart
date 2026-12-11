@@ -160,16 +160,32 @@ void main() {
         '你举起煤油灯',
       );
       expect(
+        formatAdventurePlayerInput(TextComposerMode.sayAction, '我先过去看看。'),
+        '你说道：“我先过去看看。”',
+      );
+      expect(
         formatAdventurePlayerInput(TextComposerMode.sayAction, '有人吗？'),
-        '你说道：“有人吗？”',
+        '你问道：“有人吗？”',
+      );
+      expect(
+        formatAdventurePlayerInput(TextComposerMode.sayAction, '快退后！'),
+        '你喊道：“快退后！”',
       );
       expect(
         formatAdventurePlayerInput(TextComposerMode.doAction, 'open the gate'),
         'You open the gate',
       );
       expect(
+        formatAdventurePlayerInput(TextComposerMode.sayAction, 'I am here.'),
+        'You say, "I am here."',
+      );
+      expect(
         formatAdventurePlayerInput(TextComposerMode.sayAction, 'Who is there?'),
-        'You say, "Who is there?"',
+        'You ask, "Who is there?"',
+      );
+      expect(
+        formatAdventurePlayerInput(TextComposerMode.sayAction, 'Watch out!'),
+        'You yell, "Watch out!"',
       );
     });
 
@@ -1770,6 +1786,63 @@ void main() {
       expect(after.blocks[1].activeText, '你转身走向灯塔。');
       expect(after.blocks[2].source, TextBlockSource.ai);
       expect(after.blocks[2].activeText, '重发后的全新分支剧情！');
+    });
+
+    test('official NAI strictly isolates persona, visual stage & stage mutations', () {
+      final now = DateTime(2026, 12, 11);
+      final persona = TextPersona(
+        id: 'p_lead',
+        name: '林夜',
+        stageEntity: const TextStageEntity(
+          id: 'linye',
+          name: '林夜',
+          variants: [
+            TextStageSpriteVariant(
+              id: 'neutral',
+              fileName: 'persona:p_lead/neutral.png',
+            ),
+          ],
+        ),
+        createdAt: now,
+        updatedAt: now,
+      );
+      final officialStory = TextStory(
+        id: 's_off_iso',
+        title: '纯官方故事',
+        engine: TextStoryEngine.officialNai,
+        mode: TextStoryMode.adventure,
+        personaId: 'p_lead',
+        mountedPersonaIds: const ['p_lead'],
+        stageEntities: const [
+          TextStageEntity(
+            id: 'prop',
+            name: '无线电',
+            variants: [
+              TextStageSpriteVariant(id: 'idle', fileName: 'radio.png'),
+            ],
+          ),
+        ],
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'bg1',
+            name: '雨夜',
+            fileName: 'bg1.png',
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+      final state = TextStudioState(
+        stories: [officialStory],
+        personas: [persona],
+        activeStoryId: officialStory.id,
+      );
+
+      expect(state.resolvePersonaFor(officialStory), isNull);
+      expect(state.activePersona, isNull);
+      expect(state.resolveMountedCastFor(officialStory), isEmpty);
+      expect(state.resolveStageEntitiesFor(officialStory), isEmpty);
+      expect(state.hasVisualStageAssetsFor(officialStory), isFalse);
     });
   });
 }

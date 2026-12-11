@@ -1252,7 +1252,9 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
 
     // Aa 阅读排版与显示浮层（与原型 #typo-menu 对齐；限高可滚动防止矮屏溢出）
+    // NovelAI 官方引擎仅展示纯阅读排版项，不露出第三方逐字演出/视觉舞台/舞台特效/建议/幕后开关。
     final prefs = widget.data.readingPrefs;
+    final isThirdParty = widget.data.activeStory?.isThirdPartyEngine == true;
     return _PopoverCard(
       width: 258,
       padding: const EdgeInsets.all(12),
@@ -1336,54 +1338,57 @@ class _TextStudioViewState extends State<TextStudioView> {
               ),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              Text(
-                l.textStudio_revealSpeed,
-                style: UiText.sans(11.5, color: c.muted),
-              ),
-              UiSegmented<TextRevealSpeed>(
-                key: const Key('text-studio-reveal-speed-seg'),
-                values: TextRevealSpeed.values,
-                selected: prefs.textRevealSpeed,
-                labelOf: (s) => switch (s) {
-                  TextRevealSpeed.slow => l.textStudio_speedSlow,
-                  TextRevealSpeed.normal => l.textStudio_speedNormal,
-                  TextRevealSpeed.fast => l.textStudio_speedFast,
-                  TextRevealSpeed.instant => l.textStudio_speedInstant,
-                },
-                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
-                  prefs.copyWith(textRevealSpeed: v),
+          if (isThirdParty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Text(
+                  l.textStudio_revealSpeed,
+                  style: UiText.sans(11.5, color: c.muted),
                 ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              Text(
-                '视觉舞台形态',
-                style: UiText.sans(11.5, color: c.muted),
-              ),
-              UiSegmented<TextStageVisualDisplayMode>(
-                key: const Key('text-studio-visual-stage-mode-seg'),
-                values: TextStageVisualDisplayMode.values,
-                selected: prefs.visualStageMode,
-                labelOf: (m) => switch (m) {
-                  TextStageVisualDisplayMode.sixSlot => '六槽舞台',
-                  TextStageVisualDisplayMode.singleCorner => '单角浮窗',
-                  TextStageVisualDisplayMode.off => '关闭',
-                },
-                onChanged: (v) => widget.actions.onUpdateReadingPrefs(
-                  prefs.copyWith(visualStageMode: v),
+                UiSegmented<TextRevealSpeed>(
+                  key: const Key('text-studio-reveal-speed-seg'),
+                  values: TextRevealSpeed.values,
+                  selected: prefs.textRevealSpeed,
+                  labelOf: (s) => switch (s) {
+                    TextRevealSpeed.slow => l.textStudio_speedSlow,
+                    TextRevealSpeed.normal => l.textStudio_speedNormal,
+                    TextRevealSpeed.fast => l.textStudio_speedFast,
+                    TextRevealSpeed.instant => l.textStudio_speedInstant,
+                  },
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(textRevealSpeed: v),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          if (prefs.visualStageMode != TextStageVisualDisplayMode.off)
+              ],
+            ),
+          if (isThirdParty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Text(
+                  '视觉舞台形态',
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+                UiSegmented<TextStageVisualDisplayMode>(
+                  key: const Key('text-studio-visual-stage-mode-seg'),
+                  values: TextStageVisualDisplayMode.values,
+                  selected: prefs.visualStageMode,
+                  labelOf: (m) => switch (m) {
+                    TextStageVisualDisplayMode.sixSlot => '六槽舞台',
+                    TextStageVisualDisplayMode.singleCorner => '单角浮窗',
+                    TextStageVisualDisplayMode.off => '关闭',
+                  },
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(visualStageMode: v),
+                  ),
+                ),
+              ],
+            ),
+          if (isThirdParty &&
+              prefs.visualStageMode != TextStageVisualDisplayMode.off)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 4,
@@ -1431,15 +1436,17 @@ class _TextStudioViewState extends State<TextStudioView> {
             child: Column(
               spacing: 6,
               children: [
-                _SwitchRow(
-                  key: const Key('text-studio-stage-fx-switch'),
-                  label: l.textStudio_enableStageFx,
-                  value: prefs.enableStageFx,
-                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
-                    prefs.copyWith(enableStageFx: v),
+                if (isThirdParty)
+                  _SwitchRow(
+                    key: const Key('text-studio-stage-fx-switch'),
+                    label: l.textStudio_enableStageFx,
+                    value: prefs.enableStageFx,
+                    onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                      prefs.copyWith(enableStageFx: v),
+                    ),
                   ),
-                ),
-                if (prefs.visualStageMode != TextStageVisualDisplayMode.off)
+                if (isThirdParty &&
+                    prefs.visualStageMode != TextStageVisualDisplayMode.off)
                   _SwitchRow(
                     key: const Key('text-studio-visual-living-motion-switch'),
                     label: '立绘活体微动作',
@@ -1455,7 +1462,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                     prefs.copyWith(showIllustrations: v),
                   ),
                 ),
-                if (widget.data.activeStory?.isThirdPartyEngine == true)
+                if (isThirdParty)
                   _SwitchRow(
                     label: l.textStudio_showSuggestions,
                     value: prefs.showSuggestions,
@@ -1463,7 +1470,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                       prefs.copyWith(showSuggestions: v),
                     ),
                   ),
-                if (widget.data.activeStory?.isThirdPartyEngine == true)
+                if (isThirdParty)
                   _SwitchRow(
                     label: l.textStudio_showOocBlocks,
                     value: prefs.showOocBlocks,
@@ -1513,9 +1520,9 @@ class _TextStudioViewState extends State<TextStudioView> {
     final chromeReserve = WindowChromeScope.activeOf(context)
         ? WindowChromeScope.reservedWidthOf(context)
         : 0.0;
-    final sceneCards =
-        story?.boardCards.where((card) => card.isScene).toList() ??
-        const <TextStoryBoardCard>[];
+    final sceneCards = story != null && story.isThirdPartyEngine
+        ? story.boardCards.where((card) => card.isScene).toList()
+        : const <TextStoryBoardCard>[];
     final activeScene = sceneCards.isEmpty
         ? null
         : sceneCards
@@ -2038,9 +2045,15 @@ class _TextStudioViewState extends State<TextStudioView> {
                       : TextStoryCanvasFxStage(
                           storyId: story.id,
                           stageState: story.stageState,
-                          enabled: widget.data.readingPrefs.enableStageFx,
-                          pulseEvent: widget.data.lastStagePulse,
-                          backdropLayer: story.stageBackdrops.isEmpty
+                          enabled:
+                              story.isThirdPartyEngine &&
+                              widget.data.readingPrefs.enableStageFx,
+                          pulseEvent: story.isThirdPartyEngine
+                              ? widget.data.lastStagePulse
+                              : null,
+                          backdropLayer:
+                              !story.isThirdPartyEngine ||
+                                  story.stageBackdrops.isEmpty
                               ? null
                               : TextStudioVisualBackdropLayer(
                                   storyId: story.id,
@@ -2056,8 +2069,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                           child: Stack(
                             children: [
-                              // Z2：6+1 通用透明 PNG 实体舞台层（合并主角 + 挂载全局角色/实体 + 本故事专属实体，Clip.none 不裁光晕与半屏巨物）
-                              if (widget.data.activeStageEntities.isNotEmpty)
+                              // Z2：6+1 通用透明 PNG 实体舞台层（仅第三方 Pi 引擎启用，Clip.none 不裁光晕与半屏巨物）
+                              if (story.isThirdPartyEngine &&
+                                  widget.data.activeStageEntities.isNotEmpty)
                                 Positioned.fill(
                                   child: TextStudioVisualSpritesLayer(
                                     storyId: story.id,
@@ -2151,9 +2165,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                   i == story.blocks.length - 1,
                                               prefs: widget.data.readingPrefs,
                                               activePersona:
-                                                  widget.data.activePersona,
+                                                  story.isThirdPartyEngine
+                                                  ? widget.data.activePersona
+                                                  : null,
                                               liveThinkingText:
-                                                  widget.data.generating &&
+                                                  story.isThirdPartyEngine &&
+                                                      widget.data.generating &&
                                                       i ==
                                                           story.blocks.length -
                                                               1
@@ -2162,7 +2179,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                               liveThinkingCompleted:
                                                   widget.data.thinkingCompleted,
                                               liveToolSteps:
-                                                  widget.data.generating &&
+                                                  story.isThirdPartyEngine &&
+                                                      widget.data.generating &&
                                                       i ==
                                                           story.blocks.length -
                                                               1
@@ -2263,8 +2281,10 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                 });
                                               },
                                               onStageAudioCue:
-                                                  widget.actions.onStageAudioCue ==
-                                                      null
+                                                  !story.isThirdPartyEngine ||
+                                                      widget.actions
+                                                              .onStageAudioCue ==
+                                                          null
                                                   ? null
                                                   : (
                                                       op, {
@@ -2277,6 +2297,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       isReplay: isReplay,
                                                     ),
                                               hasVisualAssets:
+                                                  story.isThirdPartyEngine &&
                                                   widget
                                                       .data
                                                       .activeHasVisualStageAssets &&
@@ -2287,10 +2308,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       TextStageVisualDisplayMode
                                                           .off,
                                               onStageVisualCue:
-                                                  widget
-                                                          .actions
-                                                          .onStageVisualCue ==
-                                                      null
+                                                  !story.isThirdPartyEngine ||
+                                                      widget
+                                                              .actions
+                                                              .onStageVisualCue ==
+                                                          null
                                                   ? null
                                                   : (
                                                       op, {
@@ -2303,10 +2325,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       isReplay: isReplay,
                                                     ),
                                               onInspectVisualOp:
-                                                  widget
-                                                          .actions
-                                                          .onInspectVisualTimeline ==
-                                                      null
+                                                  !story.isThirdPartyEngine ||
+                                                      widget
+                                                              .actions
+                                                              .onInspectVisualTimeline ==
+                                                          null
                                                   ? null
                                                   : (opIndex) => widget
                                                         .actions
@@ -2315,10 +2338,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       opIndex,
                                                     ),
                                               onBeginReplay:
-                                                  widget
-                                                          .actions
-                                                          .onBeginBlockReplay ==
-                                                      null
+                                                  !story.isThirdPartyEngine ||
+                                                      widget
+                                                              .actions
+                                                              .onBeginBlockReplay ==
+                                                          null
                                                   ? null
                                                   : () => widget
                                                         .actions
@@ -2326,23 +2350,24 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       story.blocks[i].id,
                                                     ),
                                             ),
-                                          for (final cp in story.compactions)
-                                            if (cp.upToBlockId ==
-                                                story.blocks[i].id)
-                                              _CompactionCheckpointDivider(
-                                                key: Key(
-                                                  'text-studio-compaction-divider-${cp.id}',
+                                          if (story.isThirdPartyEngine)
+                                            for (final cp in story.compactions)
+                                              if (cp.upToBlockId ==
+                                                  story.blocks[i].id)
+                                                _CompactionCheckpointDivider(
+                                                  key: Key(
+                                                    'text-studio-compaction-divider-${cp.id}',
+                                                  ),
+                                                  checkpoint: cp,
+                                                  onViewEdit: () =>
+                                                      _openCompactionSummaryDialog(
+                                                        cp,
+                                                      ),
+                                                  onUndo: () => widget
+                                                      .actions
+                                                      .onUndoCompaction
+                                                      ?.call(cp.id),
                                                 ),
-                                                checkpoint: cp,
-                                                onViewEdit: () =>
-                                                    _openCompactionSummaryDialog(
-                                                      cp,
-                                                    ),
-                                                onUndo: () => widget
-                                                    .actions
-                                                    .onUndoCompaction
-                                                    ?.call(cp.id),
-                                              ),
                                         ],
                                         if (widget.data.generationError
                                             case final genErr?)
@@ -2361,8 +2386,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                               ),
 
-                              // 历史舞台回看提示条（仅用户点击过往台词/节点回看历史瞬间时出现，一键恢复最新）
-                              if (widget.data.visualStageRewinding &&
+                              // 历史舞台回看提示条（仅第三方 Pi 故事且用户回看历史舞台瞬间时出现，一键恢复最新）
+                              if (story.isThirdPartyEngine &&
+                                  widget.data.visualStageRewinding &&
                                   widget.actions.onResumeLiveVisualStage !=
                                       null)
                                 Positioned(

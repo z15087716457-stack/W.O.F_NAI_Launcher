@@ -3999,7 +3999,7 @@ class ThirdPartyContextStats {
 
 /// 格式化玩家行动或对话文本：
 /// - 第三方引擎：原样保留玩家自然输入（不再强拼「你」「你说道：」避免破坏第一人称输入）；
-/// - NovelAI 官方补全引擎：保持经典「你… / 你说道：“…”」补全格式。
+/// - NovelAI 官方补全引擎：对齐官网 Text Adventure 规则（`Do` → `你… / You …`；`Say` 按末尾 `?`/`!` 区分 `问道/ask`、`喊道/yell` 与 `说道/say`）。
 String formatAdventurePlayerInput(
   TextComposerMode mode,
   String rawInput, {
@@ -4011,7 +4011,14 @@ String formatAdventurePlayerInput(
   if (mode == TextComposerMode.sayAction) {
     final stripped = trimmed.replaceAll(RegExp(r'^[“"「]|[”"」]$'), '');
     final hasCjk = RegExp(r'[\u4E00-\u9FFF]').hasMatch(stripped);
-    return hasCjk ? '你说道：“$stripped”' : 'You say, "$stripped"';
+    final isQuestion = stripped.endsWith('?') || stripped.endsWith('？');
+    final isExclaim = stripped.endsWith('!') || stripped.endsWith('！');
+    if (hasCjk) {
+      final verb = isQuestion ? '你问道' : (isExclaim ? '你喊道' : '你说道');
+      return '$verb：“$stripped”';
+    }
+    final verb = isQuestion ? 'You ask' : (isExclaim ? 'You yell' : 'You say');
+    return '$verb, "$stripped"';
   }
   if (mode == TextComposerMode.doAction) {
     final hasCjk = RegExp(r'[\u4E00-\u9FFF]').hasMatch(trimmed);
