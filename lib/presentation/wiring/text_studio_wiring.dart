@@ -421,9 +421,26 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     String storyId,
     String fileName,
   ) {
-    if (storageRootPath == null ||
-        storageRootPath.isEmpty ||
-        fileName.trim().isEmpty) {
+    final trimmed = fileName.trim();
+    if (trimmed.isEmpty) return null;
+    final parsedPersona = TextPersona.parseAssetRef(trimmed);
+    if (parsedPersona != null) {
+      if (storageRootPath == null || storageRootPath.isEmpty) return null;
+      final safePid = TextStudioStorageService.sanitizeId(
+        parsedPersona.personaId,
+      );
+      final fullPath = p.join(
+        storageRootPath,
+        'personas',
+        safePid,
+        p.basename(parsedPersona.fileName),
+      );
+      return FileImage(File(fullPath));
+    }
+    if (p.isAbsolute(trimmed)) {
+      return FileImage(File(trimmed));
+    }
+    if (storageRootPath == null || storageRootPath.isEmpty) {
       return null;
     }
     final safeStoryId = TextStudioStorageService.sanitizeId(storyId);
@@ -432,9 +449,101 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       'stories',
       safeStoryId,
       'stage_assets',
-      p.basename(fileName),
+      p.basename(trimmed),
     );
     return FileImage(File(fullPath));
+  }
+
+  String? _pendingCodexPersonaJumpId;
+
+  Future<String?> _pickAndImportPersonaAvatar(String personaId) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      return await ref
+          .read(textStudioControllerProvider.notifier)
+          .importPersonaAvatar(personaId: personaId, sourcePath: path);
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  Future<String?> _pickAndImportPersonaStageImage(
+    String personaId, {
+    required String suggestedSlug,
+    required bool layered,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      return await ref
+          .read(textStudioControllerProvider.notifier)
+          .importPersonaStageImage(
+            personaId: personaId,
+            sourcePath: path,
+            suggestedSlug: suggestedSlug,
+            layered: layered,
+          );
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  Future<TextPersona?> _importPersonaBundle() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['charpack', 'json'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      final raw = await File(path).readAsString();
+      final imported = await ref
+          .read(textStudioControllerProvider.notifier)
+          .importPersonaBundleJson(raw);
+      if (imported != null) {
+        _showSnack('已导入角色包「${imported.name}」');
+      } else {
+        _showSnack('未能解析角色包文件');
+      }
+      return imported;
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  Future<void> _exportPersonaBundle(String personaId) async {
+    final ctrl = ref.read(textStudioControllerProvider.notifier);
+    final target = ref
+        .read(textStudioControllerProvider)
+        .personas
+        .where((p) => p.id == personaId)
+        .firstOrNull;
+    if (target == null) return;
+    final json = await ctrl.exportPersonaBundleJson(personaId);
+    if (json == null) return;
+    final safeName = target.name
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final savePath = await FilePicker.platform.saveFile(
+      fileName: '${safeName.isEmpty ? 'character' : safeName}.charpack',
+      type: FileType.custom,
+      allowedExtensions: const ['charpack', 'json'],
+    );
+    if (savePath == null) return;
+    await File(savePath).writeAsString(json, flush: true);
+    _showSnack('已导出角色包：${p.basename(savePath)}');
   }
 
   Future<void> _attachImageToBlock(String blockId) async {
@@ -581,6 +690,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           lorebookGroups: state.lorebookGroups,
           personas: state.personas,
           activePersona: activePersona,
+          initialCodexPersonaId: _pendingCodexPersonaJumpId,
           regexRules: state.regexRules,
           directorMacros: state.directorMacros,
           availableModels: models,
@@ -958,12 +1068,14 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         },
         onCreatePersona: ({
           required name,
+          kind = TextPersonaKind.character,
           summary = '',
           description = '',
           povHint = '',
           isDefault = false,
         }) => controller.createPersona(
           name: name,
+          kind: kind,
           summary: summary,
           description: description,
           povHint: povHint,
@@ -973,10 +1085,32 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onDeletePersona: controller.deletePersona,
         onSetDefaultPersona: controller.setDefaultPersona,
         onBindStoryPersona: controller.bindStoryPersona,
+        onToggleStoryMountedPersona: controller.toggleStoryMountedPersona,
+        onImportPersonaAvatar: _pickAndImportPersonaAvatar,
+        onImportPersonaStageImage:
+            (personaId, {required suggestedSlug, required layered}) =>
+                _pickAndImportPersonaStageImage(
+                  personaId,
+                  suggestedSlug: suggestedSlug,
+                  layered: layered,
+                ),
+        onImportPersonaBundle: _importPersonaBundle,
+        onExportPersonaBundle: (personaId) =>
+            unawaited(_exportPersonaBundle(personaId)),
+        onOpenCharacterLibrary: (personaId) {
+          setState(() => _pendingCodexPersonaJumpId = personaId ?? '__list__');
+          ref.read(textStudioSubPageProvider.notifier).state =
+              TextStudioSubPage.lorebook;
+        },
+        onConsumeCodexPersonaJump: () {
+          if (_pendingCodexPersonaJumpId != null) {
+            setState(() => _pendingCodexPersonaJumpId = null);
+          }
+        },
         onConvertLoreToPersona: (loreId) {
           final created = controller.convertLoreToPersona(loreId);
           if (created != null) {
-            _showSnack('已转为玩家人设「${created.name}」');
+            _showSnack('已转为角色档案「${created.name}」');
           }
         },
         onImportSillyTavernCard: () => unawaited(_importSillyTavernCard()),

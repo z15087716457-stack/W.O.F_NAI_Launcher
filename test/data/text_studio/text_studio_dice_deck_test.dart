@@ -36,6 +36,7 @@ class _DiceDeckFakePiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,

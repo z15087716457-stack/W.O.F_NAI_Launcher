@@ -110,6 +110,7 @@ abstract class TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -269,6 +270,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -306,6 +308,20 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       final personaBlock = expander.expand(persona.toContextBlock()).trim();
       if (personaBlock.isNotEmpty) {
         dynamicNotes.add('[Player Persona]\n$personaBlock');
+      }
+    }
+
+    // 挂载至本故事的全局参演角色 / 常驻实体档案（仅注入设定与舞台 ID，绝不注入主角 POV）
+    if (mountedCast.isNotEmpty) {
+      final castLines = mountedCast
+          .where((p) => p.id != persona?.id)
+          .map((p) => expander.expand(p.toCastContextBlock()).trim())
+          .where((s) => s.isNotEmpty)
+          .toList(growable: false);
+      if (castLines.isNotEmpty) {
+        dynamicNotes.add(
+          '[Mounted Cast & Entities — recurring characters/objects linked to this story]\n${castLines.join('\n')}',
+        );
       }
     }
 
@@ -389,7 +405,15 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       );
     }
 
-    if (!isOocChat && story.hasVisualStageAssets) {
+    final referencedPersonas = <TextPersona>[
+      if (persona != null) persona,
+      ...mountedCast,
+    ];
+    final effectiveEntities = story.resolveEffectiveStageEntities(
+      referencedPersonas,
+    );
+    if (!isOocChat &&
+        (story.stageBackdrops.isNotEmpty || effectiveEntities.isNotEmpty)) {
       final visualLines = <String>[];
       if (story.stageBackdrops.isNotEmpty) {
         visualLines.add('Backdrops (use story_stage.bg_image or inline <bg id="..." transition="fade|black" blur="true|false"/>; id="none" clears):');
@@ -397,9 +421,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           visualLines.add(b.toCompactPromptLine());
         }
       }
-      if (story.stageEntities.isNotEmpty) {
+      if (effectiveEntities.isNotEmpty) {
         visualLines.add('Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom" glow? solo? leave?/> or <say name="..." pose? expr? kine? flip?> + mid-line <expr id="..." fx? kine?/>):');
-        for (final e in story.stageEntities) {
+        for (final e in effectiveEntities) {
           visualLines.add(e.toCompactPromptLine());
         }
       }
@@ -742,6 +766,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required String userInputText,
     required bool isOpeningSeed,
     TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -769,6 +794,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       userInputText: userInputText,
       isOpeningSeed: isOpeningSeed,
       persona: persona,
+      mountedCast: mountedCast,
       steeringInstruction: steeringInstruction,
       isOocChat: isOocChat,
       inputMode: inputMode,

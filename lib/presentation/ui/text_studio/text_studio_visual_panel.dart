@@ -4,6 +4,7 @@ import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_text.dart';
+import 'text_studio_character_workbench.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_visual_stage.dart';
 
@@ -17,12 +18,14 @@ class TextStudioVisualPanel extends StatefulWidget {
   const TextStudioVisualPanel({
     super.key,
     required this.story,
+    this.personas = const [],
     required this.liveSnapshot,
     required this.imageResolver,
     required this.actions,
   });
 
   final TextStory story;
+  final List<TextPersona> personas;
   final TextStageVisualSnapshot liveSnapshot;
   final TextStageImageResolver? imageResolver;
   final TextStudioActions actions;
@@ -40,14 +43,14 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
   @override
   void initState() {
     super.initState();
-    _expanded = widget.story.hasVisualStageAssets;
+    _expanded = widget.story.hasAnyVisualStageAssets(widget.personas);
   }
 
   @override
   void didUpdateWidget(covariant TextStudioVisualPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.story.id != widget.story.id) {
-      _expanded = widget.story.hasVisualStageAssets;
+      _expanded = widget.story.hasAnyVisualStageAssets(widget.personas);
     }
   }
 
@@ -771,15 +774,321 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     }
   }
 
+  Widget _buildMountedLibrarySection(
+    BuildContext context, {
+    required TextPersona? boundProtag,
+    required List<TextPersona> linkedItems,
+    required List<TextPersona> candidates,
+    required Set<String> activeIds,
+  }) {
+    final c = context.ui;
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 7,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              Text(
+                '来自角色与实体库',
+                style: UiText.sans(
+                  11,
+                  weight: FontWeight.w600,
+                  color: c.ink,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.control,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: c.border),
+                ),
+                child: Text(
+                  '${linkedItems.length}',
+                  style: UiText.mono(9.5, color: c.muted),
+                ),
+              ),
+              const Spacer(),
+              if (candidates.isNotEmpty &&
+                  widget.actions.onToggleStoryMountedPersona != null)
+                PopupMenuButton<String>(
+                  tooltip: '从角色与实体库挂载或移出本故事',
+                  color: c.raised,
+                  onSelected: (pid) =>
+                      widget.actions.onToggleStoryMountedPersona!(
+                        widget.story.id,
+                        pid,
+                      ),
+                  itemBuilder: (_) => [
+                    for (final item in candidates)
+                      PopupMenuItem<String>(
+                        value: item.id,
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            TextPersonaAvatar(
+                              persona: item,
+                              imageResolver: widget.imageResolver,
+                              size: 22,
+                              radius: 5,
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: UiText.sans(12, color: c.ink),
+                                  ),
+                                  Text(
+                                    item.hasStageAssets
+                                        ? (item.stageEntity!.layered
+                                              ? '分层 · ${item.stageEntity!.poses.length}姿 ${item.stageEntity!.variants.length}表'
+                                              : '单图 · ${item.stageEntity!.variants.length}张')
+                                        : '纯文字档案',
+                                    style: UiText.mono(9.5, color: c.faint),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (widget.story.mountedPersonaIds.contains(
+                              item.id,
+                            ))
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: CharacterLibraryTone.castDot(c),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      '+ 挂载',
+                      style: UiText.sans(10.5, color: c.ink),
+                    ),
+                  ),
+                ),
+              if (widget.actions.onOpenCharacterLibrary != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => widget.actions.onOpenCharacterLibrary!(null),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      '管理库',
+                      style: UiText.sans(10.5, color: c.muted),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (linkedItems.isEmpty)
+            Text(
+              '点右上角「+ 挂载」即可零拷贝引入全局角色与立绘差分',
+              style: UiText.sans(10.5, color: c.faint),
+            )
+          else
+            for (final item in linkedItems)
+              (() {
+                final isLead = item.id == boundProtag?.id;
+                final eff = item.toEffectiveStageEntity();
+                final onStage = eff != null && activeIds.contains(eff.id);
+                final spriteSummary = eff == null
+                    ? '纯文字档案'
+                    : (eff.layered
+                          ? '${eff.poses.length}姿 ${eff.variants.length}表 · ${eff.defaultSlot.labelZh}'
+                          : '${eff.variants.length}张 · ${eff.defaultSlot.labelZh}');
+                return InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: eff == null
+                      ? () => widget.actions.onOpenCharacterLibrary?.call(
+                          item.id,
+                        )
+                      : () {
+                          if (onStage) {
+                            widget.actions.onPreviewStageVisual?.call(
+                              TextStageCueOp(
+                                opIndex: -1,
+                                id: eff.id,
+                                isLeave: true,
+                              ),
+                            );
+                          } else {
+                            widget.actions.onPreviewStageVisual?.call(
+                              TextStageCueOp(
+                                opIndex: -1,
+                                id: eff.id,
+                                slot: eff.defaultSlot,
+                                scale: eff.defaultScale,
+                                flip: eff.defaultFlip,
+                              ),
+                            );
+                          }
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: onStage ? c.raised : c.card,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: onStage ? c.strong : c.border,
+                      ),
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        TextPersonaAvatar(
+                          persona: item,
+                          imageResolver: widget.imageResolver,
+                          size: 30,
+                          radius: 6,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Row(
+                                spacing: 5,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      item.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(
+                                        11.5,
+                                        weight: FontWeight.w600,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4.5,
+                                      vertical: 0.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isLead
+                                          ? CharacterLibraryTone.leadBg(c)
+                                          : CharacterLibraryTone.castBg(c),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: isLead
+                                            ? CharacterLibraryTone.leadRim(c)
+                                            : CharacterLibraryTone.castRim(c),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      isLead
+                                          ? '主角'
+                                          : (item.isEntity ? '实体' : '参演'),
+                                      style: UiText.sans(
+                                        9,
+                                        weight: FontWeight.w600,
+                                        color: isLead
+                                            ? CharacterLibraryTone.leadFg(c)
+                                            : CharacterLibraryTone.castFg(c),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                '$spriteSummary${eff != null ? (onStage ? ' · 台上' : ' · 点此上台') : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.mono(9.5, color: c.faint),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (widget.actions.onOpenCharacterLibrary != null)
+                          Tooltip(
+                            message: '去角色与实体库编辑',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: () => widget
+                                  .actions
+                                  .onOpenCharacterLibrary!(item.id),
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: Icon(
+                                  Icons.tune_rounded,
+                                  size: 13.5,
+                                  color: c.muted,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              })(),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final entities = widget.story.stageEntities;
+    final effectiveEntities = widget.story.resolveEffectiveStageEntities(
+      widget.personas,
+    );
     final backdrops = widget.story.stageBackdrops;
-    final totalEntities = entities.length;
+    final totalEntities = effectiveEntities.length;
     final totalBgs = backdrops.length;
     final live = widget.liveSnapshot;
     final activeIds = {for (final p in live.placements) p.entityId};
+
+    final boundProtag =
+        widget.story.personaId != null && widget.story.personaId!.isNotEmpty
+        ? widget.personas
+              .where((p) => p.id == widget.story.personaId)
+              .firstOrNull
+        : null;
+    final mountedCast = widget.story.resolveMountedCast(widget.personas);
+    final linkedLibraryItems = <TextPersona>[
+      if (boundProtag != null) boundProtag,
+      ...mountedCast,
+    ];
+    final mountableCandidates = widget.personas
+        .where((p) => p.id != widget.story.personaId)
+        .toList(growable: false);
 
     final persons = entities
         .where((e) => e.kind == TextStageEntityKind.person)
@@ -871,7 +1180,19 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
           ),
 
           if (_expanded) ...[
-            // 三分类微型切换条
+            if (widget.story.isThirdPartyEngine &&
+                (linkedLibraryItems.isNotEmpty ||
+                    widget.personas.isNotEmpty ||
+                    widget.actions.onOpenCharacterLibrary != null))
+              _buildMountedLibrarySection(
+                context,
+                boundProtag: boundProtag,
+                linkedItems: linkedLibraryItems,
+                candidates: mountableCandidates,
+                activeIds: activeIds,
+              ),
+
+            // 三分类微型切换条（本故事临时专属素材）
             Container(
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(

@@ -32,6 +32,7 @@ class TextStudioViewData {
     this.lorebookGroups = const [],
     this.personas = const [],
     this.activePersona,
+    this.initialCodexPersonaId,
     this.regexRules = const [],
     this.directorMacros = TextDirectorMacro.defaults,
     required this.availableModels,
@@ -75,6 +76,18 @@ class TextStudioViewData {
   final List<TextLorebookGroup> lorebookGroups;
   final List<TextPersona> personas;
   final TextPersona? activePersona;
+  final String? initialCodexPersonaId;
+
+  List<TextPersona> get activeMountedCast => activeStory == null
+      ? const []
+      : activeStory!.resolveMountedCast(personas);
+
+  List<TextStageEntity> get activeStageEntities => activeStory == null
+      ? const []
+      : activeStory!.resolveEffectiveStageEntities(personas);
+
+  bool get activeHasVisualStageAssets =>
+      activeStory != null && activeStory!.hasAnyVisualStageAssets(personas);
   final List<TextRegexRule> regexRules;
   final List<TextDirectorMacro> directorMacros;
   final List<TextModelOption> availableModels;
@@ -201,6 +214,13 @@ class TextStudioActions {
     this.onDeletePersona,
     this.onSetDefaultPersona,
     this.onBindStoryPersona,
+    this.onToggleStoryMountedPersona,
+    this.onImportPersonaAvatar,
+    this.onImportPersonaStageImage,
+    this.onImportPersonaBundle,
+    this.onExportPersonaBundle,
+    this.onOpenCharacterLibrary,
+    this.onConsumeCodexPersonaJump,
     this.onConvertLoreToPersona,
     this.onImportSillyTavernCard,
     this.onImportSillyTavernPreset,
@@ -416,8 +436,9 @@ class TextStudioActions {
   })?
   onUpdateStoryLoreSettings;
   final void Function(String blockId, {String? title})? onForkStoryFromBlock;
-  final void Function({
+  final TextPersona? Function({
     required String name,
+    TextPersonaKind kind,
     String summary,
     String description,
     String povHint,
@@ -428,6 +449,19 @@ class TextStudioActions {
   final ValueChanged<String>? onDeletePersona;
   final ValueChanged<String?>? onSetDefaultPersona;
   final void Function(String storyId, String? personaId)? onBindStoryPersona;
+  final void Function(String storyId, String personaId)?
+  onToggleStoryMountedPersona;
+  final Future<String?> Function(String personaId)? onImportPersonaAvatar;
+  final Future<String?> Function(
+    String personaId, {
+    required String suggestedSlug,
+    required bool layered,
+  })?
+  onImportPersonaStageImage;
+  final Future<TextPersona?> Function()? onImportPersonaBundle;
+  final ValueChanged<String>? onExportPersonaBundle;
+  final ValueChanged<String?>? onOpenCharacterLibrary;
+  final VoidCallback? onConsumeCodexPersonaJump;
   final ValueChanged<String>? onConvertLoreToPersona;
   final VoidCallback? onImportSillyTavernCard;
   final VoidCallback? onImportSillyTavernPreset;

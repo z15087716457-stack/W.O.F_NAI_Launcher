@@ -19,6 +19,7 @@ import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
 import 'text_studio_canvas_fx.dart';
+import 'text_studio_character_workbench.dart';
 import 'text_studio_codex_page.dart';
 import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
@@ -645,7 +646,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                         ],
                       ),
                       if (engine == TextStoryEngine.thirdParty &&
-                          widget.data.personas.isNotEmpty)
+                          widget.data.personas.any((p) => !p.isEntity))
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 5,
@@ -678,7 +679,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                         style: UiText.sans(12, color: c.faint),
                                       ),
                                     ),
-                                    for (final p in widget.data.personas)
+                                    for (final p in widget.data.personas.where(
+                                      (e) => !e.isEntity,
+                                    ))
                                       DropdownMenuItem<String>(
                                         value: p.id,
                                         child: Text(
@@ -1734,12 +1737,15 @@ class _TextStudioViewState extends State<TextStudioView> {
                             PopupMenuButton<String>(
                               key: const Key('text-studio-topbar-persona-btn'),
                               tooltip: widget.data.activePersona != null
-                                  ? '当前玩家人设：${widget.data.activePersona!.name}（点击切换）'
-                                  : '绑定或新建玩家人设 (Persona)',
+                                  ? '当前主角：${widget.data.activePersona!.name}（点击切换）'
+                                  : '绑定或管理角色与实体库',
                               color: c.raised,
                               onSelected: (val) {
                                 if (val == '__create__') {
                                   _openPersonaQuickCreateDialog();
+                                } else if (val == '__library__') {
+                                  widget.actions.onOpenCharacterLibrary
+                                      ?.call(widget.data.activePersona?.id);
                                 } else if (val == '__clear__') {
                                   widget.actions.onBindStoryPersona?.call(
                                     story.id,
@@ -1756,26 +1762,25 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 PopupMenuItem<String>(
                                   value: '__clear__',
                                   child: Text(
-                                    '不绑定人设',
+                                    '不绑定主角',
                                     style: UiText.sans(12, color: c.muted),
                                   ),
                                 ),
-                                for (final p in widget.data.personas)
+                                for (final p in widget.data.personas.where(
+                                  (e) => !e.isEntity,
+                                ))
                                   PopupMenuItem<String>(
                                     value: p.id,
                                     child: Row(
+                                      spacing: 8,
                                       children: [
-                                        if (p.id == story.personaId)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 6,
-                                            ),
-                                            child: Icon(
-                                              Icons.check,
-                                              size: 14,
-                                              color: c.accent,
-                                            ),
-                                          ),
+                                        TextPersonaAvatar(
+                                          persona: p,
+                                          imageResolver:
+                                              widget.data.visualImageResolver,
+                                          size: 22,
+                                          radius: 5,
+                                        ),
                                         Expanded(
                                           child: Text(
                                             p.name,
@@ -1783,11 +1788,26 @@ class _TextStudioViewState extends State<TextStudioView> {
                                             overflow: TextOverflow.ellipsis,
                                             style: UiText.sans(
                                               12,
+                                              weight: p.id == story.personaId
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
                                               color: c.ink,
                                             ),
                                           ),
                                         ),
-                                        if (p.isDefault)
+                                        if (p.id == story.personaId)
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  CharacterLibraryTone.leadDot(
+                                                    c,
+                                                  ),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          )
+                                        else if (p.isDefault)
                                           Text(
                                             '默认',
                                             style: UiText.sans(
@@ -1798,44 +1818,72 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       ],
                                     ),
                                   ),
-                                if (widget.actions.onCreatePersona != null) ...[
+                                if (widget.actions.onOpenCharacterLibrary !=
+                                        null ||
+                                    widget.actions.onCreatePersona != null) ...[
                                   const PopupMenuDivider(),
-                                  PopupMenuItem<String>(
-                                    value: '__create__',
-                                    child: Row(
-                                      spacing: 6,
-                                      children: [
-                                        Icon(
-                                          Icons.add,
-                                          size: 14,
-                                          color: c.accent,
-                                        ),
-                                        Text(
-                                          '新建玩家人设…',
-                                          style: UiText.sans(
-                                            12,
-                                            weight: FontWeight.w600,
-                                            color: c.accent,
+                                  if (widget.actions.onOpenCharacterLibrary !=
+                                      null)
+                                    PopupMenuItem<String>(
+                                      value: '__library__',
+                                      child: Row(
+                                        spacing: 6,
+                                        children: [
+                                          Icon(
+                                            Icons.groups_outlined,
+                                            size: 14,
+                                            color: c.ink,
                                           ),
-                                        ),
-                                      ],
+                                          Text(
+                                            '打开角色与实体库…',
+                                            style: UiText.sans(
+                                              12,
+                                              weight: FontWeight.w500,
+                                              color: c.ink,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                  if (widget.actions.onCreatePersona != null)
+                                    PopupMenuItem<String>(
+                                      value: '__create__',
+                                      child: Row(
+                                        spacing: 6,
+                                        children: [
+                                          Icon(
+                                            Icons.add,
+                                            size: 14,
+                                            color: c.muted,
+                                          ),
+                                          Text(
+                                            '快速新建主角…',
+                                            style: UiText.sans(
+                                              12,
+                                              color: c.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                 ],
                               ],
                               child: Container(
                                 height: 26,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                padding: EdgeInsets.fromLTRB(
+                                  widget.data.activePersona != null ? 4 : 8,
+                                  0,
+                                  8,
+                                  0,
                                 ),
                                 decoration: BoxDecoration(
                                   color: widget.data.activePersona != null
-                                      ? c.accent.withValues(alpha: .10)
+                                      ? CharacterLibraryTone.leadBg(c)
                                       : c.control,
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: widget.data.activePersona != null
-                                        ? c.accent.withValues(alpha: .32)
+                                        ? CharacterLibraryTone.leadRim(c)
                                         : c.border,
                                   ),
                                 ),
@@ -1843,19 +1891,28 @@ class _TextStudioViewState extends State<TextStudioView> {
                                   mainAxisSize: MainAxisSize.min,
                                   spacing: 5,
                                   children: [
-                                    Icon(
-                                      Icons.person_outline_rounded,
-                                      size: 13,
-                                      color: widget.data.activePersona != null
-                                          ? c.accent
-                                          : c.muted,
-                                    ),
+                                    if (widget.data.activePersona != null)
+                                      TextPersonaAvatar(
+                                        persona: widget.data.activePersona!,
+                                        imageResolver:
+                                            widget.data.visualImageResolver,
+                                        size: 18,
+                                        radius: 4,
+                                        borderColor:
+                                            CharacterLibraryTone.leadRim(c),
+                                      )
+                                    else
+                                      Icon(
+                                        Icons.person_outline_rounded,
+                                        size: 13,
+                                        color: c.muted,
+                                      ),
                                     ConstrainedBox(
                                       constraints: const BoxConstraints(
                                         maxWidth: 88,
                                       ),
                                       child: Text(
-                                        widget.data.activePersona?.name ?? '人设',
+                                        widget.data.activePersona?.name ?? '主角',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: UiText.sans(
@@ -1863,7 +1920,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                           weight: FontWeight.w500,
                                           color:
                                               widget.data.activePersona != null
-                                              ? c.ink
+                                              ? CharacterLibraryTone.leadFg(c)
                                               : c.muted,
                                         ),
                                       ),
@@ -1999,13 +2056,13 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                           child: Stack(
                             children: [
-                              // Z2：6+1 通用透明 PNG 实体舞台层（严格压在正文与磨砂输入岛之下，Clip.none 不裁光晕与半屏巨物）
-                              if (story.stageEntities.isNotEmpty)
+                              // Z2：6+1 通用透明 PNG 实体舞台层（合并主角 + 挂载全局角色/实体 + 本故事专属实体，Clip.none 不裁光晕与半屏巨物）
+                              if (widget.data.activeStageEntities.isNotEmpty)
                                 Positioned.fill(
                                   child: TextStudioVisualSpritesLayer(
                                     storyId: story.id,
                                     snapshot: widget.data.visualStageLive,
-                                    entities: story.stageEntities,
+                                    entities: widget.data.activeStageEntities,
                                     displayMode: widget
                                         .data
                                         .readingPrefs
@@ -2220,7 +2277,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                       isReplay: isReplay,
                                                     ),
                                               hasVisualAssets:
-                                                  story.hasVisualStageAssets &&
+                                                  widget
+                                                      .data
+                                                      .activeHasVisualStageAssets &&
                                                   widget
                                                           .data
                                                           .readingPrefs
@@ -3678,7 +3737,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 ),
                               if (tpl.supportsThirdParty &&
                                   hasThirdParty &&
-                                  widget.data.personas.isNotEmpty)
+                                  widget.data.personas.any((p) => !p.isEntity))
                                 Row(
                                   spacing: 10,
                                   children: [
@@ -3724,7 +3783,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                 ),
                                               ),
                                               for (final p
-                                                  in widget.data.personas)
+                                                  in widget.data.personas.where(
+                                                    (e) => !e.isEntity,
+                                                  ))
                                                 DropdownMenuItem<String>(
                                                   value: p.id,
                                                   child: Text(

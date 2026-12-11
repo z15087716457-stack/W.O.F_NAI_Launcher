@@ -137,6 +137,20 @@ class TextStudioState {
 
   TextPersona? get activePersona => resolvePersonaFor(activeStory);
 
+  List<TextPersona> resolveMountedCastFor(TextStory? story) =>
+      story == null ? const [] : story.resolveMountedCast(personas);
+
+  List<TextPersona> get activeMountedCast => resolveMountedCastFor(activeStory);
+
+  List<TextStageEntity> resolveStageEntitiesFor(TextStory? story) =>
+      story == null ? const [] : story.resolveEffectiveStageEntities(personas);
+
+  List<TextStageEntity> get activeStageEntities =>
+      resolveStageEntitiesFor(activeStory);
+
+  bool hasVisualStageAssetsFor(TextStory? story) =>
+      story != null && story.hasAnyVisualStageAssets(personas);
+
   List<TextInvokedActionRef> get activeStagedDeckActions {
     final id = activeStory?.id;
     if (id == null) return const [];
@@ -592,12 +606,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         initialActionDeck != null && initialActionDeck.isVisible
         ? initialActionDeck
         : null;
+    final effectiveOpeningEntities = <TextStageEntity>[
+      ...stageEntities,
+      if (resolvedPersona?.toEffectiveStageEntity() != null)
+        resolvedPersona!.toEffectiveStageEntity()!,
+    ];
     final openingVisual =
         (expandedOpening.isNotEmpty &&
-            (stageEntities.isNotEmpty || stageBackdrops.isNotEmpty))
+            (effectiveOpeningEntities.isNotEmpty || stageBackdrops.isNotEmpty))
         ? TextNarrativeStageParser.extractFinalVisualSnapshot(
             expandedOpening,
-            entities: stageEntities,
+            entities: effectiveOpeningEntities,
             backdrops: stageBackdrops,
           )
         : null;
@@ -1436,7 +1455,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         _updateActiveStory(
           (s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)),
         );
-        if (!failed.isOocChat && story.hasVisualStageAssets) {
+        if (!failed.isOocChat && state.hasVisualStageAssetsFor(story)) {
           _turnBackdropUpdatedByToolStories.remove(story.id);
           final beforeSnap = story.blocks.length >= 2
               ? resolveStoryVisualSnapshot(
@@ -1497,7 +1516,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       updatedLast,
     ];
     _updateActiveStory((s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)));
-    if (!retryIsOoc && story.hasVisualStageAssets) {
+    if (!retryIsOoc && state.hasVisualStageAssetsFor(story)) {
       _turnBackdropUpdatedByToolStories.remove(story.id);
       final beforeSnap = story.blocks.length >= 2
           ? resolveStoryVisualSnapshot(
@@ -1961,6 +1980,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         userInputText: effectiveInput,
         isOpeningSeed: isOpeningSeed,
         persona: state.resolvePersonaFor(contextStory),
+        mountedCast: state.resolveMountedCastFor(contextStory),
         steeringInstruction: steeringInstruction,
         isOocChat: isOocChat,
         inputMode: effectiveInputMode,
@@ -2211,7 +2231,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       committedAmbLayers = nextAmb;
 
       TextStageVisualSnapshot? nextVisual;
-      if (isNarrativeAi && current.hasVisualStageAssets) {
+      if (isNarrativeAi && state.hasVisualStageAssetsFor(current)) {
         var baseVisual = targetIdx > 0
             ? resolveStoryVisualSnapshot(
                 current,
@@ -2228,7 +2248,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         nextVisual = TextNarrativeStageParser.extractFinalVisualSnapshot(
           text,
           baseSnapshot: baseVisual,
-          entities: current.stageEntities,
+          entities: state.resolveStageEntitiesFor(current),
           backdrops: current.stageBackdrops,
         );
         committedVisualSnap = nextVisual;
@@ -2850,11 +2870,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                   (b.source == TextBlockSource.ai ||
                           b.source == TextBlockSource.edited) &&
                       !b.source.isOoc &&
-                      s.hasVisualStageAssets
+                      state.hasVisualStageAssetsFor(s)
                   ? TextNarrativeStageParser.extractFinalVisualSnapshot(
                       nextText,
                       baseSnapshot: baseVisualBefore,
-                      entities: s.stageEntities,
+                      entities: state.resolveStageEntitiesFor(s),
                       backdrops: s.stageBackdrops,
                     )
                   : b.stageVisualSnapshotAfter;
@@ -3077,7 +3097,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
     _updateActiveStory((s) {
       final targetIdx = s.blocks.indexWhere((b) => b.id == blockId);
-      final baseVisualBefore = targetIdx > 0 && s.hasVisualStageAssets
+      final baseVisualBefore = targetIdx > 0 && state.hasVisualStageAssetsFor(s)
           ? resolveStoryVisualSnapshot(s, upToBlockIndex: targetIdx - 1)
           : TextStageVisualSnapshot.empty;
       TextStageVisualSnapshot? updatedTailVisual;
@@ -3089,11 +3109,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
               final recalcVisual =
                   !b.source.isOoc &&
                       !b.source.isUserMessage &&
-                      s.hasVisualStageAssets
+                      state.hasVisualStageAssetsFor(s)
                   ? TextNarrativeStageParser.extractFinalVisualSnapshot(
                       trimmed,
                       baseSnapshot: baseVisualBefore,
-                      entities: s.stageEntities,
+                      entities: state.resolveStageEntitiesFor(s),
                       backdrops: s.stageBackdrops,
                     )
                   : b.stageVisualSnapshotAfter;
@@ -3868,31 +3888,44 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     unawaited(_storage.saveCustomScenarios(next));
   }
 
-  // ==================== PLAYER PERSONA LIBRARY ====================
+  // ==================== CHARACTER & ENTITY LIBRARY ====================
   TextPersona createPersona({
     required String name,
+    TextPersonaKind kind = TextPersonaKind.character,
     String summary = '',
     String description = '',
     String povHint = '',
     String? avatarPath,
+    TextPersonaAvatarSource avatarSource = TextPersonaAvatarSource.none,
+    String sayTone = '',
+    String subHint = '',
+    String visualPrompt = '',
+    TextStageEntity? stageEntity,
     bool isDefault = false,
   }) {
     final now = DateTime.now();
+    final effectiveDefault = kind == TextPersonaKind.character && isDefault;
     final persona = TextPersona(
       id: 'persona_${_uuid.v4()}',
       name: name.trim().isEmpty ? 'Unnamed Persona' : name.trim(),
+      kind: kind,
       summary: summary.trim(),
       description: description.trim(),
-      povHint: povHint.trim(),
+      povHint: kind == TextPersonaKind.entity ? '' : povHint.trim(),
       avatarPath: avatarPath,
-      isDefault: isDefault,
+      avatarSource: avatarSource,
+      sayTone: sayTone.trim(),
+      subHint: subHint.trim(),
+      visualPrompt: visualPrompt.trim(),
+      stageEntity: stageEntity,
+      isDefault: effectiveDefault,
       createdAt: now,
       updatedAt: now,
     );
     final next = [
       persona,
       for (final p in state.personas)
-        isDefault && p.isDefault ? p.copyWith(isDefault: false) : p,
+        effectiveDefault && p.isDefault ? p.copyWith(isDefault: false) : p,
     ];
     state = state.copyWith(personas: List.unmodifiable(next));
     unawaited(_storage.savePersonas(next));
@@ -3900,7 +3933,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void updatePersona(TextPersona updated) {
-    final stamped = updated.copyWith(updatedAt: DateTime.now());
+    final existing = state.personas
+        .where((p) => p.id == updated.id)
+        .firstOrNull;
+    final sanitized = updated.isEntity
+        ? updated.copyWith(isDefault: false, povHint: '')
+        : updated;
+    final stamped = sanitized.copyWith(updatedAt: DateTime.now());
+    final removedFiles = existing == null
+        ? const <String>{}
+        : existing.referencedAssetFileNames.difference(
+            stamped.referencedAssetFileNames,
+          );
     final next = [
       for (final p in state.personas)
         if (p.id == stamped.id)
@@ -3910,10 +3954,46 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         else
           p,
     ];
-    state = state.copyWith(personas: List.unmodifiable(next));
+    // 若角色被切换为「实体」，从已绑定主角的故事中解除主角绑定并转为挂载参演
+    var storiesChanged = false;
+    final nextStories = [
+      for (final s in state.stories)
+        if (stamped.isEntity && s.personaId == stamped.id) ...[
+          () {
+            storiesChanged = true;
+            final nextMounted = s.mountedPersonaIds.contains(stamped.id)
+                ? s.mountedPersonaIds
+                : [...s.mountedPersonaIds, stamped.id];
+            return s.copyWith(
+              clearPersonaId: true,
+              mountedPersonaIds: List.unmodifiable(nextMounted),
+            );
+          }(),
+        ] else
+          s,
+    ];
+    state = state.copyWith(
+      personas: List.unmodifiable(next),
+      stories: storiesChanged ? List.unmodifiable(nextStories) : state.stories,
+    );
     unawaited(_storage.savePersonas(next));
-    if (state.activeStory?.personaId == stamped.id) {
+    if (storiesChanged) {
+      unawaited(
+        _storage.saveStories(
+          nextStories,
+          lastActiveStoryId: state.activeStoryId,
+        ),
+      );
+    }
+    for (final file in removedFiles) {
+      unawaited(_storage.deletePersonaAssetFile(stamped.id, file));
+    }
+    final active = state.activeStory;
+    if (active != null &&
+        (active.personaId == stamped.id ||
+            active.mountedPersonaIds.contains(stamped.id))) {
       _syncPiOptionsForActiveStory();
+      _syncVisualStageForActiveStory();
     }
   }
 
@@ -3925,10 +4005,28 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     var storiesChanged = false;
     final nextStories = [
       for (final s in state.stories)
-        if (s.personaId == personaId) ...[
+        if (s.personaId == personaId ||
+            s.mountedPersonaIds.contains(personaId)) ...[
           () {
             storiesChanged = true;
-            return s.copyWith(clearPersonaId: true);
+            final nextMounted = s.mountedPersonaIds
+                .where((id) => id != personaId)
+                .toList(growable: false);
+            final updatedStory = s.copyWith(
+              clearPersonaId: s.personaId == personaId,
+              mountedPersonaIds: List.unmodifiable(nextMounted),
+            );
+            final effectiveEntities = updatedStory
+                .resolveEffectiveStageEntities(nextPersonas);
+            return updatedStory.copyWith(
+              stageState: updatedStory.stageState.copyWith(
+                visualStage: updatedStory.stageState.visualStage
+                    .pruneMissingAssets(
+                      entities: effectiveEntities,
+                      backdrops: updatedStory.stageBackdrops,
+                    ),
+              ),
+            );
           }(),
         ] else
           s,
@@ -3946,16 +4044,25 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         ),
       );
       _syncPiOptionsForActiveStory();
+      _syncVisualStageForActiveStory();
     }
-    if (removed?.avatarPath != null) {
-      unawaited(_storage.deleteCoverFile(removed!.avatarPath));
+    unawaited(_storage.deletePersonaAssetsDir(personaId));
+    final legacyAvatar = removed?.avatarPath?.trim() ?? '';
+    if (legacyAvatar.isNotEmpty &&
+        (legacyAvatar.contains('/') ||
+            legacyAvatar.contains('\\') ||
+            legacyAvatar.contains(':'))) {
+      unawaited(_storage.deleteCoverFile(legacyAvatar));
     }
   }
 
   void setDefaultPersona(String? personaId) {
     final next = [
       for (final p in state.personas)
-        p.copyWith(isDefault: personaId != null && p.id == personaId),
+        p.copyWith(
+          isDefault:
+              personaId != null && p.id == personaId && !p.isEntity,
+        ),
     ];
     state = state.copyWith(personas: List.unmodifiable(next));
     unawaited(_storage.savePersonas(next));
@@ -3965,21 +4072,116 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final target = state.stories.where((s) => s.id == storyId).firstOrNull;
     if (target == null || target.isOfficialEngine) return;
     final trimmed = personaId?.trim();
-    final valid =
-        trimmed != null &&
-        trimmed.isNotEmpty &&
-        state.personas.any((p) => p.id == trimmed);
+    final matched = (trimmed != null && trimmed.isNotEmpty)
+        ? state.personas.where((p) => p.id == trimmed).firstOrNull
+        : null;
+    final valid = matched != null && !matched.isEntity;
     updateStoryById(
       storyId,
       (s) => s.copyWith(
         personaId: valid ? trimmed : null,
         clearPersonaId: !valid,
+        mountedPersonaIds: valid && s.mountedPersonaIds.contains(trimmed)
+            ? List.unmodifiable(
+                s.mountedPersonaIds.where((id) => id != trimmed),
+              )
+            : s.mountedPersonaIds,
       ),
       touchUpdatedAt: false,
     );
     if (storyId == state.activeStoryId) {
       _syncPiOptionsForActiveStory();
+      _syncVisualStageForActiveStory();
     }
+  }
+
+  /// 切换将全局角色或常驻实体挂载/移出指定故事（零拷贝共享档案、立绘差分与 GM 标注）。
+  void toggleStoryMountedPersona(String storyId, String personaId) {
+    final target = state.stories.where((s) => s.id == storyId).firstOrNull;
+    if (target == null || target.isOfficialEngine) return;
+    final trimmed = personaId.trim();
+    if (trimmed.isEmpty || trimmed == target.personaId) return;
+    if (!state.personas.any((p) => p.id == trimmed)) return;
+    final alreadyMounted = target.mountedPersonaIds.contains(trimmed);
+    final nextMounted = alreadyMounted
+        ? target.mountedPersonaIds
+              .where((id) => id != trimmed)
+              .toList(growable: false)
+        : [...target.mountedPersonaIds, trimmed];
+    updateStoryById(
+      storyId,
+      (s) {
+        final nextStory = s.copyWith(
+          mountedPersonaIds: List.unmodifiable(nextMounted),
+        );
+        if (!alreadyMounted) return nextStory;
+        return nextStory.copyWith(
+          stageState: nextStory.stageState.copyWith(
+            visualStage: nextStory.stageState.visualStage.pruneMissingAssets(
+              entities: state.resolveStageEntitiesFor(nextStory),
+              backdrops: nextStory.stageBackdrops,
+            ),
+          ),
+        );
+      },
+      touchUpdatedAt: false,
+    );
+    if (storyId == state.activeStoryId) {
+      _syncPiOptionsForActiveStory();
+      _syncVisualStageForActiveStory();
+    }
+  }
+
+  /// 导入自定义 PNG 头像至指定全局角色/实体目录，返回相对文件名。
+  Future<String?> importPersonaAvatar({
+    required String personaId,
+    required String sourcePath,
+  }) async {
+    final suffix = _uuid.v4().substring(0, 6);
+    return _storage.importPersonaAvatar(
+      personaId,
+      sourcePath,
+      slugId: 'avatar_$suffix',
+    );
+  }
+
+  /// 导入全局角色/实体的演出立绘差分或头身分离图层至 `personas/<safeId>/`，返回相对文件名。
+  Future<String?> importPersonaStageImage({
+    required String personaId,
+    required String sourcePath,
+    required String suggestedSlug,
+    required bool layered,
+  }) async {
+    final suffix = _uuid.v4().substring(0, 6);
+    final slug = '${suggestedSlug}_$suffix';
+    return _storage.importPersonaStageImage(
+      personaId,
+      sourcePath,
+      slugId: slug,
+      trimTransparent: !layered,
+      maxEdgePx: 2048,
+    );
+  }
+
+  /// 导出单个角色/实体（含 PNG 头像与差分立绘）为便携 `.charpack` JSON。
+  Future<String?> exportPersonaBundleJson(String personaId) async {
+    final target = state.personas.where((p) => p.id == personaId).firstOrNull;
+    if (target == null) return null;
+    return _storage.exportPersonaBundleJson(target);
+  }
+
+  /// 导入便携 `.charpack` JSON（自动解包 PNG 至新角色目录并加入角色与实体库）。
+  Future<TextPersona?> importPersonaBundleJson(String rawJson) async {
+    final newId = 'persona_${_uuid.v4()}';
+    final imported = await _storage.importPersonaBundleJson(
+      rawJson,
+      newId: newId,
+    );
+    if (imported == null) return null;
+    final next = [imported, ...state.personas];
+    state = state.copyWith(personas: List.unmodifiable(next));
+    await _storage.savePersonas(next);
+    return imported;
   }
 
   /// 一键将单条世界书词条转换为玩家人设（可选绑定到当前故事）。
@@ -4099,6 +4301,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       lorebookCategories: List.unmodifiable(source.lorebookCategories),
       lorebookCategoryIcons: Map.unmodifiable(source.lorebookCategoryIcons),
       personaId: source.personaId,
+      mountedPersonaIds: List.unmodifiable(source.mountedPersonaIds),
       characterName: source.characterName,
       loreTokenBudget: source.loreTokenBudget,
       loreScanDepth: source.loreScanDepth,
@@ -4344,15 +4547,27 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return imported;
   }
 
-  /// 异步导入 `.story` JSON（若包含内嵌视觉舞台资产包 `embeddedStageAssets` 则一并解包落盘）。
+  /// 异步导入 `.story` JSON（若包含内嵌视觉舞台资产包 `embeddedStageAssets` 或引用的全局角色包则一并解包落盘）。
   Future<TextStory?> importStoryBundleJson(String rawJson) async {
     final imported = importStoryJson(rawJson);
     if (imported == null) return null;
     try {
       final decoded = jsonDecode(rawJson);
-      if (decoded is Map<String, dynamic> &&
-          decoded['embeddedStageAssets'] is Map) {
-        await _storage.restoreEmbeddedStageAssets(imported.id, decoded);
+      if (decoded is Map<String, dynamic>) {
+        if (decoded['embeddedStageAssets'] is Map) {
+          await _storage.restoreEmbeddedStageAssets(imported.id, decoded);
+        }
+        if (decoded['embeddedPersonas'] is List) {
+          final restoredPersonas = await _storage.restoreEmbeddedPersonas(
+            decoded,
+            existingPersonaIds: {for (final p in state.personas) p.id},
+          );
+          if (restoredPersonas.isNotEmpty) {
+            final nextPersonas = [...state.personas, ...restoredPersonas];
+            state = state.copyWith(personas: List.unmodifiable(nextPersonas));
+            await _storage.savePersonas(nextPersonas);
+          }
+        }
       }
     } catch (_) {}
     _syncVisualStageForActiveStory();
@@ -4368,7 +4583,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   Future<String?> exportActiveStoryBundleJson() async {
     final story = state.activeStory;
     if (story == null) return null;
-    return _storage.exportStoryBundleJson(story);
+    return _storage.exportStoryBundleJson(story, personas: state.personas);
   }
 
   int importLorebookJson(
@@ -5350,7 +5565,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       unawaited(sc.applyAmbSnapshot(beforeLayers, fadeMs: 280));
     }
 
-    if (story.hasVisualStageAssets) {
+    if (state.hasVisualStageAssetsFor(story)) {
       final beforeVisual = idx > 0
           ? resolveStoryVisualSnapshot(story, upToBlockIndex: idx - 1)
           : TextStageVisualSnapshot.empty;
@@ -5475,7 +5690,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStory story, {
     int? upToBlockIndex,
   }) {
-    if (!story.hasVisualStageAssets) return TextStageVisualSnapshot.empty;
+    final effectiveEntities = state.resolveStageEntitiesFor(story);
+    if (effectiveEntities.isEmpty && story.stageBackdrops.isEmpty) {
+      return TextStageVisualSnapshot.empty;
+    }
     final maxIdx = upToBlockIndex == null
         ? story.blocks.length - 1
         : upToBlockIndex.clamp(-1, story.blocks.length - 1);
@@ -5483,7 +5701,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final snap = story.blocks[i].stageVisualSnapshotAfter;
       if (snap != null) {
         return snap.pruneMissingAssets(
-          entities: story.stageEntities,
+          entities: effectiveEntities,
           backdrops: story.stageBackdrops,
         );
       }
@@ -5502,7 +5720,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             acc = TextNarrativeStageParser.extractFinalVisualSnapshot(
               b.activeText,
               baseSnapshot: acc,
-              entities: story.stageEntities,
+              entities: effectiveEntities,
               backdrops: story.stageBackdrops,
             );
             touched = true;
@@ -5511,13 +5729,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
       if (touched) {
         return acc.pruneMissingAssets(
-          entities: story.stageEntities,
+          entities: effectiveEntities,
           backdrops: story.stageBackdrops,
         );
       }
     }
     return story.stageState.visualStage.pruneMissingAssets(
-      entities: story.stageEntities,
+      entities: effectiveEntities,
       backdrops: story.stageBackdrops,
     );
   }
@@ -5540,14 +5758,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required bool isReplay,
   }) {
     final story = state.activeStory;
-    if (story == null || !story.hasVisualStageAssets) return;
+    if (story == null || !state.hasVisualStageAssetsFor(story)) return;
     if (state.readingPrefs.visualStageMode == TextStageVisualDisplayMode.off) {
       return;
     }
     final nextSnap = TextNarrativeStageParser.applyVisualOp(
       state.visualStageLive,
       op,
-      entities: story.stageEntities,
+      entities: state.resolveStageEntitiesFor(story),
       backdrops: story.stageBackdrops,
       fxSeq: ++_visualFxSeq,
     );
@@ -5562,7 +5780,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   /// 点击任意历史台词或分镜节点，从该段起点快照确定性折叠至目标指令，100% 精确还原当时的背景与在台角色。
   void inspectVisualTimeline(String blockId, int opIndex) {
     final story = state.activeStory;
-    if (story == null || !story.hasVisualStageAssets) return;
+    if (story == null || !state.hasVisualStageAssetsFor(story)) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0) return;
     final block = story.blocks[idx];
@@ -5573,7 +5791,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       block.activeText,
       targetOpIndex: opIndex,
       baseSnapshot: beforeSnap,
-      entities: story.stageEntities,
+      entities: state.resolveStageEntitiesFor(story),
       backdrops: story.stageBackdrops,
     );
     state = state.copyWith(
@@ -5594,7 +5812,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final nextSnap = TextNarrativeStageParser.applyVisualOp(
       state.visualStageLive,
       op,
-      entities: story.stageEntities,
+      entities: state.resolveStageEntitiesFor(story),
       backdrops: story.stageBackdrops,
       fxSeq: ++_visualFxSeq,
     );
@@ -5662,8 +5880,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final nextEntities = story.stageEntities
         .where((e) => e.id != entityId)
         .toList(growable: false);
+    final updatedPreviewStory = story.copyWith(
+      stageEntities: List.unmodifiable(nextEntities),
+    );
+    final nextEffective = state.resolveStageEntitiesFor(updatedPreviewStory);
     final nextLive = state.visualStageLive.pruneMissingAssets(
-      entities: nextEntities,
+      entities: nextEffective,
       backdrops: story.stageBackdrops,
     );
     _updateActiveStory(
@@ -5671,7 +5893,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         stageEntities: List.unmodifiable(nextEntities),
         stageState: s.stageState.copyWith(
           visualStage: s.stageState.visualStage.pruneMissingAssets(
-            entities: nextEntities,
+            entities: nextEffective,
             backdrops: s.stageBackdrops,
           ),
         ),
@@ -5767,8 +5989,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final nextBackdrops = story.stageBackdrops
         .where((b) => b.id != backdropId)
         .toList(growable: false);
+    final effectiveEntities = state.resolveStageEntitiesFor(story);
     final nextLive = state.visualStageLive.pruneMissingAssets(
-      entities: story.stageEntities,
+      entities: effectiveEntities,
       backdrops: nextBackdrops,
     );
     _updateActiveStory(
@@ -5776,7 +5999,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         stageBackdrops: List.unmodifiable(nextBackdrops),
         stageState: s.stageState.copyWith(
           visualStage: s.stageState.visualStage.pruneMissingAssets(
-            entities: s.stageEntities,
+            entities: state.resolveStageEntitiesFor(s),
             backdrops: nextBackdrops,
           ),
         ),

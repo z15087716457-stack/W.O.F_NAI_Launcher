@@ -6089,6 +6089,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           // 0.5 通用视觉舞台素材（角色分层立绘 / 道具巨物 / 场景背景图，专驻右侧参数面板）
           TextStudioVisualPanel(
             story: story,
+            personas: widget.data.personas,
             liveSnapshot: widget.data.visualStageLive,
             imageResolver: widget.data.visualImageResolver,
             actions: widget.actions,
@@ -6381,6 +6382,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         ),
         TextStudioVisualPanel(
           story: story,
+          personas: widget.data.personas,
           liveSnapshot: widget.data.visualStageLive,
           imageResolver: widget.data.visualImageResolver,
           actions: widget.actions,

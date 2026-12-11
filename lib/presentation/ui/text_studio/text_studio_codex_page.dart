@@ -9,12 +9,15 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
+import 'text_studio_character_workbench.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_v2_dialogs.dart';
 import 'text_studio_widgets.dart';
 
 enum _CodexBucketKind { personas, story, sharedGroup, unassigned }
+
+enum _PersonaLibraryFilter { all, characters, entities, withSprites, activeStory }
 
 /// 故事设定库（方案 A）：
 /// 左侧按「故事专属 + 共享世界观组 + 未归类/通用」分组管理；
@@ -37,10 +40,13 @@ class TextStudioCodexPage extends StatefulWidget {
 class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   _CodexBucketKind _bucketKind = _CodexBucketKind.story;
   String? _selectedId;
+  String? _editingPersonaId;
+  _PersonaLibraryFilter _personaFilter = _PersonaLibraryFilter.all;
   bool _dossierExpanded = true;
   String? _categoryFilter;
   LorebookTriggerMode? _triggerFilter;
   final _searchCtrl = TextEditingController();
+  final _personaSearchCtrl = TextEditingController();
   final _memoryCtrl = TextEditingController();
   final _authorsNoteCtrl = TextEditingController();
   String? _syncedStoryId;
@@ -48,18 +54,41 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   @override
   void initState() {
     super.initState();
+    _consumeJumpTarget();
     _ensureValidSelection();
   }
 
   @override
   void didUpdateWidget(covariant TextStudioCodexPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.data.initialCodexPersonaId != null &&
+        widget.data.initialCodexPersonaId !=
+            oldWidget.data.initialCodexPersonaId) {
+      _consumeJumpTarget();
+    }
     _ensureValidSelection();
+  }
+
+  void _consumeJumpTarget() {
+    final target = widget.data.initialCodexPersonaId;
+    if (target == null || target.isEmpty) return;
+    _bucketKind = _CodexBucketKind.personas;
+    _selectedId = null;
+    if (target != '__list__' &&
+        widget.data.personas.any((p) => p.id == target)) {
+      _editingPersonaId = target;
+    } else {
+      _editingPersonaId = null;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.actions.onConsumeCodexPersonaJump?.call();
+    });
   }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _personaSearchCtrl.dispose();
     _memoryCtrl.dispose();
     _authorsNoteCtrl.dispose();
     super.dispose();
@@ -90,6 +119,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
           _selectedId = null;
         }
       }
+    }
+    if (_editingPersonaId != null &&
+        !widget.data.personas.any((p) => p.id == _editingPersonaId)) {
+      _editingPersonaId = null;
     }
     _syncDossierControllers();
   }
@@ -125,23 +158,45 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     };
   }
 
+  Future<void> _createAndOpenCharacter() async {
+    final created = widget.actions.onCreatePersona?.call(
+      name: '新角色',
+      kind: TextPersonaKind.character,
+      summary: '',
+      description: '',
+      povHint: '',
+      isDefault: false,
+    );
+    if (created != null) {
+      setState(() {
+        _bucketKind = _CodexBucketKind.personas;
+        _editingPersonaId = created.id;
+      });
+      return;
+    }
+    await _openPersonaEditor();
+  }
+
   Future<void> _openPersonaEditor({TextPersona? existing}) async {
+    if (existing != null) {
+      setState(() {
+        _bucketKind = _CodexBucketKind.personas;
+        _editingPersonaId = existing.id;
+      });
+      return;
+    }
     final result = await showDialog<TextPersona>(
       context: context,
       builder: (_) => TextStudioPersonaEditorDialog(initial: existing),
     );
     if (result == null) return;
-    if (existing != null) {
-      widget.actions.onUpdatePersona?.call(result);
-    } else {
-      widget.actions.onCreatePersona?.call(
-        name: result.name,
-        summary: result.summary,
-        description: result.description,
-        povHint: result.povHint,
-        isDefault: result.isDefault,
-      );
-    }
+    widget.actions.onCreatePersona?.call(
+      name: result.name,
+      summary: result.summary,
+      description: result.description,
+      povHint: result.povHint,
+      isDefault: result.isDefault,
+    );
   }
 
   List<String> _effectiveCategoriesForCurrentBucket(
@@ -520,7 +575,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
 
     final activeTitle = switch (_bucketKind) {
-      _CodexBucketKind.personas => '玩家人设库',
+      _CodexBucketKind.personas => '角色与实体库',
       _CodexBucketKind.story =>
         selectedStory?.title ?? l.textStudio_loreLibraryTitle,
       _CodexBucketKind.sharedGroup =>
@@ -590,18 +645,19 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       _CodexSidebarItem(
                         key: const Key('codex-group-personas'),
                         selected: _bucketKind == _CodexBucketKind.personas,
-                        title: '玩家人设 (Persona)',
+                        title: '角色与实体库',
                         count: widget.data.personas.length,
                         leading: Icon(
-                          Icons.person_outline_rounded,
-                          size: 14.5,
+                          Icons.groups_outlined,
+                          size: 15,
                           color: _bucketKind == _CodexBucketKind.personas
-                              ? c.accent
+                              ? c.ink
                               : c.muted,
                         ),
                         onTap: () => setState(() {
                           _bucketKind = _CodexBucketKind.personas;
                           _selectedId = null;
+                          _editingPersonaId = null;
                         }),
                       ),
                       const SizedBox(height: 10),
@@ -630,6 +686,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           onTap: () => setState(() {
                             _bucketKind = _CodexBucketKind.story;
                             _selectedId = s.id;
+                            _editingPersonaId = null;
                             _syncedStoryId = null;
                             _syncDossierControllers();
                           }),
@@ -691,6 +748,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           onTap: () => setState(() {
                             _bucketKind = _CodexBucketKind.sharedGroup;
                             _selectedId = g.id;
+                            _editingPersonaId = null;
                           }),
                         ),
                       const SizedBox(height: 8),
@@ -707,16 +765,20 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         onTap: () => setState(() {
                           _bucketKind = _CodexBucketKind.unassigned;
                           _selectedId = null;
+                          _editingPersonaId = null;
                         }),
                       ),
                     ],
                   ),
                 ),
+                if (widget.data.activeStory != null &&
+                    widget.data.activeStory!.isThirdPartyEngine)
+                  _buildActiveStoryCastFooter(context),
               ],
             ),
           ),
 
-          // 右侧分组详情 + 词条网格
+          // 右侧分组详情 / 角色装配台 + 词条网格
           Expanded(
             child: Column(
               children: [
@@ -724,9 +786,23 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   child: SizedBox(height: topDragHeight, width: double.infinity),
                 ),
                 Expanded(
-                  child: LayoutBuilder(
+                  child:
+                      (_bucketKind == _CodexBucketKind.personas &&
+                          _editingPersonaId != null)
+                      ? TextStudioCharacterWorkbench(
+                          persona: widget.data.personas.firstWhere(
+                            (p) => p.id == _editingPersonaId,
+                          ),
+                          activeStory: widget.data.activeStory,
+                          actions: widget.actions,
+                          imageResolver: widget.data.visualImageResolver,
+                          onBack: () =>
+                              setState(() => _editingPersonaId = null),
+                        )
+                      : LayoutBuilder(
                     builder: (context, constraints) {
                       final twoCol = constraints.maxWidth >= 740;
+                      final personaTwoCol = constraints.maxWidth >= 820;
                       return SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(24, 14, 24, 36),
                         child: Center(
@@ -769,7 +845,33 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                     ),
                                                   ),
                                                 ),
-                                                if (selectedStory != null)
+                                                if (_bucketKind ==
+                                                    _CodexBucketKind.personas)
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 7,
+                                                          vertical: 2,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: c.control,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            5,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: c.border,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      '跨故事复用 · 零拷贝立绘',
+                                                      style: UiText.mono(
+                                                        10,
+                                                        color: c.muted,
+                                                      ),
+                                                    ),
+                                                  )
+                                                else if (selectedStory != null)
                                                   _CodexFrameworkBadges(
                                                     engines: [
                                                       selectedStory.engine,
@@ -794,17 +896,41 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                             children: [
                                           if (_bucketKind ==
                                               _CodexBucketKind.personas) ...[
+                                            if (widget.actions
+                                                    .onImportPersonaBundle !=
+                                                null)
+                                              UiChipButton(
+                                                key: const Key(
+                                                  'codex-import-charpack',
+                                                ),
+                                                height: 30,
+                                                onPressed: () async {
+                                                  final imported = await widget
+                                                      .actions
+                                                      .onImportPersonaBundle!();
+                                                  if (imported != null &&
+                                                      mounted) {
+                                                    setState(
+                                                      () => _editingPersonaId =
+                                                          imported.id,
+                                                    );
+                                                  }
+                                                },
+                                                children: const [
+                                                  Text('导入角色包'),
+                                                ],
+                                              ),
                                             UiChipButton(
                                               key: const Key(
                                                 'codex-add-persona',
                                               ),
                                               height: 30,
                                               primary: true,
-                                              onPressed: () =>
-                                                  _openPersonaEditor(),
+                                              onPressed:
+                                                  _createAndOpenCharacter,
                                               children: const [
                                                 Icon(Icons.add, size: 14),
-                                                Text('新建人设'),
+                                                Text('新建角色'),
                                               ],
                                             ),
                                           ] else ...[
@@ -1019,7 +1145,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         ),
                                         text: _bucketKind ==
                                                 _CodexBucketKind.personas
-                                            ? '独立管理玩家主角人设与 {{user}} 替换名，随时在任意故事中切换绑定且不破坏前缀缓存'
+                                            ? '统一管理可跨故事复用的角色档案、自定义 PNG 头像与演出差分素材。同一张档案既可绑定为故事主角 {{user}}（自动启用视角约束），也可作为常驻 NPC / 实体一键挂载进任意故事的 6+1 视觉舞台。'
                                             : (selectedGroup != null &&
                                                       selectedGroup
                                                           .description
@@ -1032,7 +1158,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                 ),
 
                                 if (_bucketKind == _CodexBucketKind.personas)
-                                  _buildPersonaLibrarySection(context, twoCol)
+                                  _buildPersonaLibrarySection(
+                                    context,
+                                    personaTwoCol,
+                                  )
                                 else ...[
                                   // 选中故事时：可折叠「故事设定档案」
                                   if (selectedStory != null)
@@ -1530,10 +1659,101 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
+  Widget _buildActiveStoryCastFooter(BuildContext context) {
+    final c = context.ui;
+    final story = widget.data.activeStory!;
+    final protag = widget.data.activePersona;
+    final cast = widget.data.activeMountedCast;
+    final all = <TextPersona>[
+      if (protag != null) protag,
+      ...cast,
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
+            children: [
+              Text('当前活跃故事', style: UiText.sans(10.5, color: c.faint)),
+              const Spacer(),
+              if (widget.actions.onOpenWorkbenchForStory != null)
+                InkWell(
+                  onTap: () =>
+                      widget.actions.onOpenWorkbenchForStory!(story.id),
+                  child: Text(
+                    '回到故事 →',
+                    style: UiText.sans(10.5, color: c.muted),
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            spacing: 6,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: CharacterLibraryTone.castDot(c),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  story.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+                ),
+              ),
+            ],
+          ),
+          if (all.isEmpty)
+            Text('尚未绑定主角或参演角色', style: UiText.sans(10.5, color: c.faint))
+          else
+            Row(
+              spacing: 5,
+              children: [
+                for (final p in all.take(5))
+                  TextPersonaAvatar(
+                    persona: p,
+                    imageResolver: widget.data.visualImageResolver,
+                    size: 24,
+                    radius: 6,
+                    borderColor: p.id == protag?.id ? c.strong : c.border,
+                    onTap: () => setState(() {
+                      _bucketKind = _CodexBucketKind.personas;
+                      _editingPersonaId = p.id;
+                    }),
+                  ),
+                const SizedBox(width: 2),
+                Flexible(
+                  child: Text(
+                    '${protag != null ? '1 主角' : '无主角'} · ${cast.length} 参演',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(10.5, color: c.muted),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPersonaLibrarySection(BuildContext context, bool twoCol) {
     final c = context.ui;
     final personas = widget.data.personas;
     final activeStory = widget.data.activeStory;
+    final canBindToActive =
+        activeStory != null && activeStory.isThirdPartyEngine;
 
     if (personas.isEmpty) {
       return Container(
@@ -1547,23 +1767,23 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         child: Column(
           spacing: 10,
           children: [
-            Icon(Icons.person_outline_rounded, size: 28, color: c.faint),
+            Icon(Icons.groups_outlined, size: 30, color: c.faint),
             Text(
-              '还没有玩家人设',
+              '还没有角色或常驻实体',
               style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
             ),
             Text(
-              '创建你的主角人设（例如苍羽澪），以后导入任意酒馆卡或开启新剧本时可一键带入 {{user}} 与身份描述，无需重复写入世界书。',
+              '创建你的跨世界 OC、常驻搭档或演出道具（如苍羽澪、旧无线电），可一次配好 PNG 头像与差分立绘，在任意故事里一键绑定为主角 {{user}} 或挂载参演。',
               textAlign: TextAlign.center,
               style: UiText.sans(12, color: c.muted, height: 1.5),
             ),
             const SizedBox(height: 4),
             UiChipButton(
               primary: true,
-              onPressed: () => _openPersonaEditor(),
+              onPressed: _createAndOpenCharacter,
               children: const [
                 Icon(Icons.add, size: 14),
-                Text('创建第一个玩家人设'),
+                Text('创建第一个角色档案'),
               ],
             ),
           ],
@@ -1571,210 +1791,582 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       );
     }
 
+    final countAll = personas.length;
+    final countChars = personas.where((p) => !p.isEntity).length;
+    final countEntities = personas.where((p) => p.isEntity).length;
+    final countSprites = personas.where((p) => p.hasStageAssets).length;
+    final countActive = personas
+        .where(
+          (p) =>
+              activeStory != null &&
+              (activeStory.personaId == p.id ||
+                  activeStory.mountedPersonaIds.contains(p.id)),
+        )
+        .length;
+
+    final query = _personaSearchCtrl.text.trim().toLowerCase();
+    final filtered = personas
+        .where((p) {
+          switch (_personaFilter) {
+            case _PersonaLibraryFilter.characters:
+              if (p.isEntity) return false;
+              break;
+            case _PersonaLibraryFilter.entities:
+              if (!p.isEntity) return false;
+              break;
+            case _PersonaLibraryFilter.withSprites:
+              if (!p.hasStageAssets) return false;
+              break;
+            case _PersonaLibraryFilter.activeStory:
+              if (activeStory == null ||
+                  (activeStory.personaId != p.id &&
+                      !activeStory.mountedPersonaIds.contains(p.id))) {
+                return false;
+              }
+              break;
+            case _PersonaLibraryFilter.all:
+              break;
+          }
+          if (query.isNotEmpty) {
+            final hay =
+                '${p.name} ${p.effectiveStageId} ${p.summary} ${p.description}'
+                    .toLowerCase();
+            if (!hay.contains(query)) return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
+
     Widget buildCard(TextPersona p) {
-      final isBoundToActive = activeStory?.personaId == p.id;
+      final isProtag = activeStory?.personaId == p.id;
+      final isMounted =
+          !isProtag &&
+          (activeStory?.mountedPersonaIds.contains(p.id) ?? false);
+      final st = p.stageEntity;
+      final hasSprites = p.hasStageAssets && st != null;
+      final silhouetteRef = hasSprites
+          ? (() {
+              final f = st.resolveRenderFiles().bodyFile;
+              return (f != null && f.isNotEmpty)
+                  ? TextPersona.makeAssetRef(p.id, f)
+                  : null;
+            })()
+          : null;
+      final silhouetteProvider =
+          (silhouetteRef != null && widget.data.visualImageResolver != null)
+          ? widget.data.visualImageResolver!('', silhouetteRef)
+          : null;
+
       return Container(
         key: Key('codex-persona-${p.id}'),
-        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: c.card,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isBoundToActive ? c.accent.withValues(alpha: .55) : c.border,
-          ),
+          border: Border.all(color: isProtag ? c.strong : c.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
           children: [
-            Row(
-              spacing: 10,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: c.accent.withValues(alpha: .15),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.accent.withValues(alpha: .35)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    p.name.characters.first,
-                    style: UiText.sans(
-                      14,
-                      weight: FontWeight.w700,
-                      color: c.accent,
+            // 立绘氛围卡：右侧极克制的低透明立绘剪影，仅在有立绘时显现，零干扰正文阅读
+            if (silhouetteProvider != null)
+              Positioned(
+                right: -6,
+                top: 0,
+                bottom: 0,
+                width: 126,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: c.dark ? 0.14 : 0.10,
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        colors: [
+                          Color(0xD8000000),
+                          Color(0x55000000),
+                          Color(0x00000000),
+                        ],
+                        stops: [0.0, 0.45, 1.0],
+                      ).createShader(bounds),
+                      child: Image(
+                        image: silhouetteProvider,
+                        fit: p.isEntity ? BoxFit.contain : BoxFit.cover,
+                        alignment: p.isEntity
+                            ? Alignment.centerRight
+                            : Alignment.topRight,
+                        filterQuality: FilterQuality.low,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: Column(
+              ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 11,
+                children: [
+                  // 顶部：圆角方 PNG 头像 + 名称 + 仅固有属性标签（默认 / 实体）+ tok
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
+                    spacing: 12,
                     children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                      TextPersonaAvatar(
+                        persona: p,
+                        imageResolver: widget.data.visualImageResolver,
+                        size: 48,
+                        radius: 10,
+                        onTap: () => setState(() => _editingPersonaId = p.id),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(
+                                    14.5,
+                                    weight: FontWeight.w700,
+                                    color: c.ink,
+                                  ),
+                                ),
+                                if (p.isEntity) _monochromeTag(c, '实体'),
+                                if (p.isDefault && !p.isEntity)
+                                  _monochromeTag(c, '默认'),
+                              ],
+                            ),
+                            if (p.summary.trim().isNotEmpty)
+                              Text(
+                                p.summary.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.sans(12, color: c.muted),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '${p.estimatedTokens} tok',
+                        style: UiText.mono(10.5, color: c.faint),
+                      ),
+                    ],
+                  ),
+
+                  // 可选主角视角提示条
+                  if (!p.isEntity && p.povHint.trim().isNotEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '主角视角：',
                               style: UiText.sans(
-                                14,
+                                11,
                                 weight: FontWeight.w600,
                                 color: c.ink,
                               ),
                             ),
-                          ),
-                          if (p.isDefault)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.accent.withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                '默认',
-                                style: UiText.sans(
-                                  10,
-                                  weight: FontWeight.w600,
-                                  color: c.accent,
-                                ),
-                              ),
+                            TextSpan(
+                              text: p.povHint.trim(),
+                              style: UiText.sans(11, color: c.muted),
                             ),
-                          if (isBoundToActive)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.ok.withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                '当前故事已用',
-                                style: UiText.sans(
-                                  10,
-                                  weight: FontWeight.w600,
-                                  color: c.ok,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (p.summary.trim().isNotEmpty)
-                        Text(
-                          p.summary.trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(11.5, color: c.muted),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${p.estimatedTokens} tok',
-                  style: UiText.mono(10.5, color: c.faint),
-                ),
-              ],
-            ),
-            if (p.povHint.trim().isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  '视角：${p.povHint.trim()}',
-                  style: UiText.mono(11, color: c.muted),
-                ),
-              ),
-            if (p.description.trim().isNotEmpty)
-              Text(
-                p.description.trim(),
-                maxLines: 5,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(12, color: c.muted, height: 1.55),
-              ),
-            const SizedBox(height: 2),
-            Row(
-              spacing: 6,
-              children: [
-                if (activeStory != null &&
-                    widget.actions.onBindStoryPersona != null)
-                  UiChipButton(
-                    height: 26,
-                    primary: !isBoundToActive,
-                    onPressed: () => widget.actions.onBindStoryPersona!(
-                      activeStory.id,
-                      isBoundToActive ? null : p.id,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    children: [
-                      Text(isBoundToActive ? '取消绑定' : '绑定到当前故事'),
-                    ],
-                  ),
-                if (widget.actions.onSetDefaultPersona != null && !p.isDefault)
-                  UiChipButton(
-                    height: 26,
-                    onPressed: () => widget.actions.onSetDefaultPersona!(p.id),
-                    children: const [Text('设为默认')],
-                  ),
-                const Spacer(),
-                IconButton(
-                  tooltip: context.l10n.common_edit,
-                  onPressed: () => _openPersonaEditor(existing: p),
-                  icon: Icon(Icons.edit_outlined, size: 15, color: c.muted),
-                  visualDensity: VisualDensity.compact,
-                ),
-                if (widget.actions.onDeletePersona != null)
-                  IconButton(
-                    tooltip: context.l10n.common_delete,
-                    onPressed: () => widget.actions.onDeletePersona!(p.id),
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 15,
-                      color: c.muted,
+
+                  // 档案摘要
+                  if (p.description.trim().isNotEmpty)
+                    Text(
+                      p.description.trim(),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(12, color: c.muted, height: 1.56),
                     ),
-                    visualDensity: VisualDensity.compact,
+
+                  // 演出立绘缩略带（仅当配置了立绘差分时显示，纯文字卡零占位）
+                  if (hasSprites)
+                    _buildSpriteStrip(context, p, st),
+
+                  // 底部动作条：单点低饱和外框+填色状态按钮，窄卡宽下自动折行零溢出
+                  Container(
+                    padding: const EdgeInsets.only(top: 10),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: c.border.withValues(alpha: 0.7)),
+                      ),
+                    ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (canBindToActive &&
+                                !p.isEntity &&
+                                widget.actions.onBindStoryPersona != null)
+                              _CardStatusPillButton(
+                                active: isProtag,
+                                isLead: true,
+                                label: isProtag ? '当前主角 {{user}}' : '绑为主角',
+                                onTap: () => widget.actions.onBindStoryPersona!(
+                                  activeStory.id,
+                                  isProtag ? null : p.id,
+                                ),
+                              ),
+                            if (canBindToActive &&
+                                !isProtag &&
+                                widget.actions.onToggleStoryMountedPersona !=
+                                    null)
+                              _CardStatusPillButton(
+                                active: isMounted,
+                                isLead: false,
+                                label: isMounted
+                                    ? (p.isEntity ? '已挂载' : '已参演')
+                                    : (p.isEntity ? '+ 挂载到本故事' : '+ 挂载参演'),
+                                onTap: () =>
+                                    widget.actions.onToggleStoryMountedPersona!(
+                                      activeStory.id,
+                                      p.id,
+                                    ),
+                              ),
+                            if (!p.isEntity &&
+                                !p.isDefault &&
+                                widget.actions.onSetDefaultPersona != null)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(5),
+                                onTap: () =>
+                                    widget.actions.onSetDefaultPersona!(p.id),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    '设为默认',
+                                    style: UiText.sans(11.5, color: c.muted),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            UiChipButton(
+                              key: Key('codex-persona-edit-${p.id}'),
+                              height: 26,
+                              onPressed: () =>
+                                  setState(() => _editingPersonaId = p.id),
+                              children: const [Text('编辑档案与立绘')],
+                            ),
+                            if (widget.actions.onDeletePersona != null)
+                              IconButton(
+                                tooltip: context.l10n.common_delete,
+                                onPressed: () =>
+                                    widget.actions.onDeletePersona!(p.id),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 15,
+                                  color: c.muted,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 26,
+                                  minHeight: 26,
+                                ),
+                                padding: EdgeInsets.zero,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
       );
     }
 
-    if (!twoCol) {
-      return Column(
-        spacing: 12,
-        children: [for (final p in personas) buildCard(p)],
-      );
-    }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        for (var i = 0; i < personas.length; i += 2)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Expanded(child: buildCard(personas[i])),
-                if (i + 1 < personas.length)
-                  Expanded(child: buildCard(personas[i + 1]))
-                else
-                  const Expanded(child: SizedBox.shrink()),
-              ],
+        // 搜索框 + 过滤胶囊条
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 260,
+              child: TextStudioInputField(
+                controller: _personaSearchCtrl,
+                hint: '搜索名称、简介、舞台 ID 或标注…',
+                onChanged: (_) => setState(() {}),
+              ),
             ),
+            _CodexFilterChip(
+              label: '全部 $countAll',
+              selected: _personaFilter == _PersonaLibraryFilter.all,
+              onTap: () => setState(
+                () => _personaFilter = _PersonaLibraryFilter.all,
+              ),
+            ),
+            _CodexFilterChip(
+              label: '角色 $countChars',
+              selected: _personaFilter == _PersonaLibraryFilter.characters,
+              onTap: () => setState(
+                () => _personaFilter = _PersonaLibraryFilter.characters,
+              ),
+            ),
+            _CodexFilterChip(
+              label: '实体/道具 $countEntities',
+              selected: _personaFilter == _PersonaLibraryFilter.entities,
+              onTap: () => setState(
+                () => _personaFilter = _PersonaLibraryFilter.entities,
+              ),
+            ),
+            _CodexFilterChip(
+              label: '含演出立绘 $countSprites',
+              selected: _personaFilter == _PersonaLibraryFilter.withSprites,
+              onTap: () => setState(
+                () => _personaFilter = _PersonaLibraryFilter.withSprites,
+              ),
+            ),
+            if (activeStory != null)
+              _CodexFilterChip(
+                label: '当前故事已用 $countActive',
+                selected: _personaFilter == _PersonaLibraryFilter.activeStory,
+                onTap: () => setState(
+                  () => _personaFilter = _PersonaLibraryFilter.activeStory,
+                ),
+              ),
+          ],
+        ),
+
+        if (filtered.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.border),
+            ),
+            child: Text(
+              '没有匹配的角色或实体',
+              textAlign: TextAlign.center,
+              style: UiText.sans(12.5, color: c.faint),
+            ),
+          )
+        else if (!twoCol)
+          Column(
+            spacing: 12,
+            children: [for (final p in filtered) buildCard(p)],
+          )
+        else
+          Column(
+            spacing: 12,
+            children: [
+              for (var i = 0; i < filtered.length; i += 2)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Expanded(child: buildCard(filtered[i])),
+                      if (i + 1 < filtered.length)
+                        Expanded(child: buildCard(filtered[i + 1]))
+                      else
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ),
+                ),
+            ],
           ),
       ],
+    );
+  }
+
+  Widget _monochromeTag(UiColors c, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+    decoration: BoxDecoration(
+      color: c.control,
+      borderRadius: BorderRadius.circular(4),
+      border: Border.all(color: c.border),
+    ),
+    child: Text(label, style: UiText.sans(10, color: c.muted)),
+  );
+
+  Widget _buildSpriteStrip(
+    BuildContext context,
+    TextPersona p,
+    TextStageEntity st,
+  ) {
+    final c = context.ui;
+    final resolver = widget.data.visualImageResolver;
+    final defaultPose = st.layered
+        ? (st.poses.where((x) => x.id == st.defaultPoseId).firstOrNull ??
+              st.poses.firstOrNull)
+        : null;
+    final thumbs = <({String? body, String? head})>[];
+    if (st.layered) {
+      if (st.variants.isNotEmpty) {
+        for (final h in st.variants.take(4)) {
+          thumbs.add((
+            body: defaultPose?.bodyFileName,
+            head: defaultPose?.headOverrides[h.id] ?? h.fileName,
+          ));
+        }
+      } else {
+        for (final pose in st.poses.take(4)) {
+          thumbs.add((body: pose.bodyFileName, head: null));
+        }
+      }
+    } else {
+      for (final v in st.variants.take(4)) {
+        thumbs.add((body: v.fileName, head: null));
+      }
+    }
+
+    final titleLine = st.layered
+        ? '头身分离 · ${st.poses.length} 姿 × ${st.variants.length} 表'
+        : '单图差分 · ${st.variants.length} 张状态';
+    final hasNotes =
+        st.poses.any((x) => x.note.trim().isNotEmpty) ||
+        st.variants.any((x) => x.note.trim().isNotEmpty);
+    final metaLine =
+        'id=${p.effectiveStageId} · 默认槽位 ${st.defaultSlot.labelZh} · ${st.defaultFlip ? '镜像' : '正向'}${hasNotes ? ' · 含 GM 标注' : ''}';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _editingPersonaId = p.id),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.panel,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          spacing: 9,
+          children: [
+            Row(
+              spacing: 5,
+              children: [
+                for (final t in thumbs)
+                  Container(
+                    width: 34,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: c.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const TextStageCheckerboard(cellSize: 6),
+                        if (t.body != null && resolver != null)
+                          _stripThumbImage(
+                            resolver('', TextPersona.makeAssetRef(p.id, t.body!)),
+                            isProp: p.isEntity,
+                          ),
+                        if (t.head != null && resolver != null)
+                          _stripThumbImage(
+                            resolver('', TextPersona.makeAssetRef(p.id, t.head!)),
+                            isProp: p.isEntity,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    titleLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  Text(
+                    metaLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.mono(10.5, color: c.faint),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_rounded, size: 13.5, color: c.faint),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stripThumbImage(ImageProvider? provider, {required bool isProp}) {
+    if (provider == null) return const SizedBox.shrink();
+    if (isProp) {
+      return Padding(
+        padding: const EdgeInsets.all(3),
+        child: Image(
+          image: provider,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.low,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+      );
+    }
+    return Transform.scale(
+      scale: 1.7,
+      alignment: const Alignment(0, -0.80),
+      child: Image(
+        image: provider,
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.80),
+        filterQuality: FilterQuality.low,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
     );
   }
 
@@ -2359,6 +2951,77 @@ class _CodexExpandableDescriptionState
           ],
         );
       },
+    );
+  }
+}
+
+class _CardStatusPillButton extends StatelessWidget {
+  const _CardStatusPillButton({
+    required this.active,
+    required this.isLead,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool active;
+  final bool isLead;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final dot = isLead
+        ? CharacterLibraryTone.leadDot(c)
+        : CharacterLibraryTone.castDot(c);
+    final bg = active
+        ? (isLead
+              ? CharacterLibraryTone.leadBg(c)
+              : CharacterLibraryTone.castBg(c))
+        : c.control;
+    final rim = active
+        ? (isLead
+              ? CharacterLibraryTone.leadRim(c)
+              : CharacterLibraryTone.castRim(c))
+        : c.border;
+    final fg = active
+        ? (isLead
+              ? CharacterLibraryTone.leadFg(c)
+              : CharacterLibraryTone.castFg(c))
+        : c.ink;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 26,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: rim),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            if (active)
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              ),
+            Text(
+              label,
+              style: UiText.sans(
+                11.5,
+                weight: active ? FontWeight.w600 : FontWeight.w500,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

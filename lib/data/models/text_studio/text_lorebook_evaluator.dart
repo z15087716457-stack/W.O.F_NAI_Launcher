@@ -209,33 +209,284 @@ enum LorebookHitReason { constant, keyword, recursion, sticky }
 /// 世界书跳过原因。
 enum LorebookSkipReason { manual, delayed, cooldown, budget }
 
-/// 跨故事复用的玩家人设（Persona，绑定 `{{user}}` 宏）。
+/// 角色与实体库条目类型：角色（可绑定为主角或参演 NPC） / 实体道具（宠物、无线电、异象、巨物等常驻演出素材）。
+enum TextPersonaKind {
+  character,
+  entity;
+
+  String get labelZh => switch (this) {
+    TextPersonaKind.character => '角色',
+    TextPersonaKind.entity => '实体 / 道具',
+  };
+
+  static TextPersonaKind fromName(String? raw) {
+    final s = (raw ?? '').trim().toLowerCase();
+    return switch (s) {
+      'entity' || 'prop' || 'object' || 'item' || 'giant' =>
+        TextPersonaKind.entity,
+      _ => TextPersonaKind.character,
+    };
+  }
+}
+
+/// 头像图片来源：首字兜底 / 自定义上传 PNG / 同步默认立绘胸像裁切。
+enum TextPersonaAvatarSource {
+  none,
+  custom,
+  sprite;
+
+  static TextPersonaAvatarSource fromName(
+    String? raw, {
+    required bool hasAvatarPath,
+  }) {
+    final s = (raw ?? '').trim().toLowerCase();
+    return switch (s) {
+      'custom' => TextPersonaAvatarSource.custom,
+      'sprite' => TextPersonaAvatarSource.sprite,
+      'none' => TextPersonaAvatarSource.none,
+      _ =>
+        hasAvatarPath
+            ? TextPersonaAvatarSource.custom
+            : TextPersonaAvatarSource.none,
+    };
+  }
+}
+
+/// 跨故事复用的全局角色与实体档案（兼容历史 `personas.json` 与 `{{user}}` 绑定，
+/// 同时内嵌自定义 PNG 头像、视觉舞台立绘差分/分层与 GM 标注，零拷贝挂载至任意故事）。
 @immutable
 class TextPersona {
   const TextPersona({
     required this.id,
     required this.name,
+    this.kind = TextPersonaKind.character,
     this.summary = '',
     this.description = '',
     this.povHint = '',
     this.avatarPath,
+    this.avatarSource = TextPersonaAvatarSource.none,
+    this.sayTone = '',
+    this.subHint = '',
+    this.visualPrompt = '',
+    this.voiceId = '',
+    this.stageEntity,
     this.isDefault = false,
     required this.createdAt,
     required this.updatedAt,
   });
 
+  static const String assetPrefix = 'persona:';
+
+  /// 构造跨故事零拷贝引用的虚拟资产路径：`persona:<personaId>/<fileName>`。
+  static String makeAssetRef(String personaId, String fileName) {
+    final cleanFile = fileName.trim();
+    if (cleanFile.isEmpty) return '';
+    if (cleanFile.startsWith(assetPrefix)) return cleanFile;
+    return '$assetPrefix$personaId/$cleanFile';
+  }
+
+  /// 解析 `persona:<personaId>/<fileName>` 引用；拒绝任意路径穿越字符。
+  static ({String personaId, String fileName})? parseAssetRef(String raw) {
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith(assetPrefix)) return null;
+    final body = trimmed.substring(assetPrefix.length);
+    final slash = body.indexOf('/');
+    if (slash <= 0 || slash >= body.length - 1) return null;
+    final pid = body.substring(0, slash).trim();
+    final fname = body.substring(slash + 1).trim();
+    if (pid.isEmpty ||
+        fname.isEmpty ||
+        pid.contains('..') ||
+        pid.contains('/') ||
+        pid.contains('\\') ||
+        fname.contains('..') ||
+        fname.contains('/') ||
+        fname.contains('\\')) {
+      return null;
+    }
+    return (personaId: pid, fileName: fname);
+  }
+
   final String id;
   final String name;
+  final TextPersonaKind kind;
   final String summary;
   final String description;
   final String povHint;
   final String? avatarPath;
+  final TextPersonaAvatarSource avatarSource;
+
+  /// 可选：默认 `<say>` 对话色调提示（如 `#38BDF8`；留空则由模型自由决定）。
+  final String sayTone;
+
+  /// 可选：默认 `<say>` 副标题 / 身份铭牌提示。
+  final String subHint;
+
+  /// 可选：生图外貌词 / OC 块联动说明（模块 03 故事画师代理预留）。
+  final String visualPrompt;
+
+  /// 可选：未来 TTS 音色槽位预留。
+  final String voiceId;
+
+  /// 可选：内嵌 6+1 视觉舞台差分实体（单图或头身分离分层 + GM 标注）。
+  final TextStageEntity? stageEntity;
   final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  bool get isEntity => kind == TextPersonaKind.entity;
+  bool get hasStageAssets => stageEntity != null && stageEntity!.hasAnyAssets;
+
+  /// 实际用于 `<cue id="..."/>` / `<expr id="..."/>` 的舞台 ID。
+  String get effectiveStageId {
+    final custom = stageEntity?.id.trim() ?? '';
+    if (custom.isNotEmpty) return custom;
+    final ascii = name
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9_]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return ascii.isNotEmpty ? ascii : id;
+  }
+
+  TextPersonaAvatarSource get resolvedAvatarSource {
+    if (avatarSource == TextPersonaAvatarSource.sprite) {
+      return hasStageAssets
+          ? TextPersonaAvatarSource.sprite
+          : TextPersonaAvatarSource.none;
+    }
+    if (avatarSource == TextPersonaAvatarSource.custom &&
+        avatarPath != null &&
+        avatarPath!.trim().isNotEmpty) {
+      return TextPersonaAvatarSource.custom;
+    }
+    if (avatarSource == TextPersonaAvatarSource.none &&
+        avatarPath != null &&
+        avatarPath!.trim().isNotEmpty) {
+      return TextPersonaAvatarSource.custom;
+    }
+    return TextPersonaAvatarSource.none;
+  }
+
+  /// 解析当前应渲染的头像图层（兼容自定义 PNG、默认立绘胸像同步含头身叠层、以及历史绝对路径）。
+  ({
+    String? bodyRef,
+    String? headRef,
+    bool isSpriteCrop,
+    bool isPropFit,
+    double focusY,
+    double focusZoom,
+  })
+  resolveAvatarRender() {
+    final st = stageEntity;
+    final focusY = st?.focusY ?? 0.20;
+    final focusZoom = st?.focusZoom ?? 1.65;
+    final src = resolvedAvatarSource;
+    if (src == TextPersonaAvatarSource.custom) {
+      final raw = avatarPath?.trim() ?? '';
+      if (raw.isEmpty) {
+        return (
+          bodyRef: null,
+          headRef: null,
+          isSpriteCrop: false,
+          isPropFit: false,
+          focusY: focusY,
+          focusZoom: focusZoom,
+        );
+      }
+      final isLegacyAbs =
+          raw.startsWith(assetPrefix) ||
+          raw.contains('/') ||
+          raw.contains('\\') ||
+          raw.contains(':');
+      return (
+        bodyRef: isLegacyAbs ? raw : makeAssetRef(id, raw),
+        headRef: null,
+        isSpriteCrop: false,
+        isPropFit: isEntity,
+        focusY: focusY,
+        focusZoom: focusZoom,
+      );
+    }
+    if (src == TextPersonaAvatarSource.sprite && st != null) {
+      final files = st.resolveRenderFiles();
+      final body = files.bodyFile;
+      final head = files.headFile;
+      if (body != null && body.isNotEmpty) {
+        return (
+          bodyRef: makeAssetRef(id, body),
+          headRef: (head != null && head.isNotEmpty)
+              ? makeAssetRef(id, head)
+              : null,
+          isSpriteCrop: !isEntity && st.kind == TextStageEntityKind.person,
+          isPropFit: isEntity || st.kind != TextStageEntityKind.person,
+          focusY: focusY,
+          focusZoom: focusZoom,
+        );
+      }
+    }
+    return (
+      bodyRef: null,
+      headRef: null,
+      isSpriteCrop: false,
+      isPropFit: false,
+      focusY: focusY,
+      focusZoom: focusZoom,
+    );
+  }
+
+  /// 将内嵌的立绘配置投影为可直接进入故事舞台的 `TextStageEntity`（文件名统一带 `persona:<id>/` 前缀，零拷贝共享）。
+  TextStageEntity? toEffectiveStageEntity() {
+    final st = stageEntity;
+    if (st == null || !st.hasAnyAssets) return null;
+    final cleanId = effectiveStageId;
+    final cleanName = name.trim().isNotEmpty ? name.trim() : st.name;
+    return st.copyWith(
+      id: cleanId,
+      name: cleanName,
+      poses: List.unmodifiable([
+        for (final p in st.poses)
+          p.copyWith(
+            bodyFileName: makeAssetRef(id, p.bodyFileName),
+            headOverrides: Map.unmodifiable({
+              for (final e in p.headOverrides.entries)
+                e.key: makeAssetRef(id, e.value),
+            }),
+          ),
+      ]),
+      variants: List.unmodifiable([
+        for (final v in st.variants)
+          v.copyWith(fileName: makeAssetRef(id, v.fileName)),
+      ]),
+    );
+  }
+
+  /// 收集该角色/实体在 `personas/<safeId>/` 目录下引用的所有相对文件名（不含历史绝对路径）。
+  Set<String> get referencedAssetFileNames {
+    final out = <String>{};
+    final av = avatarPath?.trim() ?? '';
+    if (av.isNotEmpty &&
+        !av.contains('/') &&
+        !av.contains('\\') &&
+        !av.contains(':')) {
+      out.add(av);
+    }
+    final st = stageEntity;
+    if (st != null) {
+      for (final f in st.referencedFileNames) {
+        final parsed = parseAssetRef(f);
+        if (parsed != null) {
+          out.add(parsed.fileName);
+        } else if (!f.contains('/') && !f.contains('\\') && !f.contains(':')) {
+          out.add(f);
+        }
+      }
+    }
+    return out;
+  }
+
   int get estimatedTokens => estimateTextTokens(description);
 
+  /// 绑定为故事主角（`{{user}}`）时的上下文块（保留 `povHint`）。
   String toContextBlock() {
     final lines = <String>[];
     final cleanName = name.trim();
@@ -251,27 +502,67 @@ class TextPersona {
     if (cleanDesc.isNotEmpty) {
       lines.add(cleanDesc);
     }
+    final styleHints = <String>[
+      if (sayTone.trim().isNotEmpty) 'say_tone=${sayTone.trim()}',
+      if (subHint.trim().isNotEmpty) 'say_sub=${subHint.trim()}',
+    ];
+    if (styleHints.isNotEmpty) {
+      lines.add('Stage Style Hint: ${styleHints.join(', ')}');
+    }
     return lines.join('\n');
+  }
+
+  /// 挂载为故事参演角色 / 常驻实体时的上下文摘要（不注入主角 `povHint`）。
+  String toCastContextBlock() {
+    final cleanName = name.trim().isNotEmpty ? name.trim() : id;
+    final meta = <String>[
+      kind == TextPersonaKind.entity ? 'entity' : 'character',
+      if (hasStageAssets) 'stage_id=$effectiveStageId',
+      if (sayTone.trim().isNotEmpty) 'say_tone=${sayTone.trim()}',
+      if (subHint.trim().isNotEmpty) 'say_sub=${subHint.trim()}',
+    ];
+    final body = description.trim().isNotEmpty
+        ? description.trim()
+        : summary.trim();
+    if (body.isEmpty) {
+      return '- $cleanName (${meta.join(', ')})';
+    }
+    return '- $cleanName (${meta.join(', ')}): $body';
   }
 
   TextPersona copyWith({
     String? id,
     String? name,
+    TextPersonaKind? kind,
     String? summary,
     String? description,
     String? povHint,
     String? avatarPath,
     bool clearAvatarPath = false,
+    TextPersonaAvatarSource? avatarSource,
+    String? sayTone,
+    String? subHint,
+    String? visualPrompt,
+    String? voiceId,
+    TextStageEntity? stageEntity,
+    bool clearStageEntity = false,
     bool? isDefault,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => TextPersona(
     id: id ?? this.id,
     name: name ?? this.name,
+    kind: kind ?? this.kind,
     summary: summary ?? this.summary,
     description: description ?? this.description,
     povHint: povHint ?? this.povHint,
     avatarPath: clearAvatarPath ? null : (avatarPath ?? this.avatarPath),
+    avatarSource: avatarSource ?? this.avatarSource,
+    sayTone: sayTone ?? this.sayTone,
+    subHint: subHint ?? this.subHint,
+    visualPrompt: visualPrompt ?? this.visualPrompt,
+    voiceId: voiceId ?? this.voiceId,
+    stageEntity: clearStageEntity ? null : (stageEntity ?? this.stageEntity),
     isDefault: isDefault ?? this.isDefault,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -280,30 +571,55 @@ class TextPersona {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    if (kind != TextPersonaKind.character) 'kind': kind.name,
     if (summary.isNotEmpty) 'summary': summary,
     if (description.isNotEmpty) 'description': description,
     if (povHint.isNotEmpty) 'povHint': povHint,
     if (avatarPath != null && avatarPath!.isNotEmpty) 'avatarPath': avatarPath,
+    if (avatarSource != TextPersonaAvatarSource.none)
+      'avatarSource': avatarSource.name,
+    if (sayTone.isNotEmpty) 'sayTone': sayTone,
+    if (subHint.isNotEmpty) 'subHint': subHint,
+    if (visualPrompt.isNotEmpty) 'visualPrompt': visualPrompt,
+    if (voiceId.isNotEmpty) 'voiceId': voiceId,
+    if (stageEntity != null) 'stageEntity': stageEntity!.toJson(),
     if (isDefault) 'isDefault': true,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
   };
 
-  factory TextPersona.fromJson(Map<String, dynamic> json) => TextPersona(
-    id: (json['id'] as String?) ?? '',
-    name: (json['name'] as String?) ?? '',
-    summary: (json['summary'] as String?) ?? '',
-    description: (json['description'] as String?) ?? '',
-    povHint: (json['povHint'] as String?) ?? '',
-    avatarPath: json['avatarPath'] as String?,
-    isDefault: json['isDefault'] == true,
-    createdAt:
-        DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
-        DateTime.now(),
-    updatedAt:
-        DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
-        DateTime.now(),
-  );
+  factory TextPersona.fromJson(Map<String, dynamic> json) {
+    final avatarPath = (json['avatarPath'] as String?)?.trim();
+    final hasAvatar = avatarPath != null && avatarPath.isNotEmpty;
+    final rawStage = json['stageEntity'];
+    return TextPersona(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      kind: TextPersonaKind.fromName(json['kind'] as String?),
+      summary: (json['summary'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      povHint: (json['povHint'] as String?) ?? '',
+      avatarPath: hasAvatar ? avatarPath : null,
+      avatarSource: TextPersonaAvatarSource.fromName(
+        json['avatarSource'] as String?,
+        hasAvatarPath: hasAvatar,
+      ),
+      sayTone: (json['sayTone'] as String?)?.trim() ?? '',
+      subHint: (json['subHint'] as String?)?.trim() ?? '',
+      visualPrompt: (json['visualPrompt'] as String?)?.trim() ?? '',
+      voiceId: (json['voiceId'] as String?)?.trim() ?? '',
+      stageEntity: rawStage is Map<String, dynamic>
+          ? TextStageEntity.tryFromJson(rawStage)
+          : null,
+      isDefault: json['isDefault'] == true,
+      createdAt:
+          DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+          DateTime.now(),
+      updatedAt:
+          DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
 
 /// 第三方 Pi 引擎静态顶层 System 提示词模块（有序可勾选，严禁插历史中间破坏前缀缓存）。

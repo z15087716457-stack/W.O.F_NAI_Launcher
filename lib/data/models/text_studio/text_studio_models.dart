@@ -2460,6 +2460,7 @@ class TextStory {
     this.piSessionFile,
     this.boardAgentSessionFile,
     this.personaId,
+    this.mountedPersonaIds = const [],
     this.characterName = '',
     this.loreTokenBudget = 0,
     this.loreScanDepth = 6,
@@ -2512,6 +2513,9 @@ class TextStory {
   final String? piSessionFile;
   final String? boardAgentSessionFile;
   final String? personaId;
+
+  /// 挂载至当前故事的全局角色 / 常驻实体 ID 列表（零拷贝共享立绘差分、标注与档案，不含主角 `personaId`）。
+  final List<String> mountedPersonaIds;
   final String characterName;
   final int loreTokenBudget;
   final int loreScanDepth;
@@ -2538,6 +2542,57 @@ class TextStory {
 
   bool get hasVisualStageAssets =>
       stageEntities.isNotEmpty || stageBackdrops.isNotEmpty;
+
+  /// 解析当前故事挂载的全局参演角色 / 实体列表（保持挂载顺序，自动去重并排除主角 `personaId`）。
+  List<TextPersona> resolveMountedCast(List<TextPersona> personas) {
+    if (mountedPersonaIds.isEmpty || personas.isEmpty) return const [];
+    final byId = {for (final p in personas) p.id: p};
+    final seen = <String>{};
+    final out = <TextPersona>[];
+    for (final pid in mountedPersonaIds) {
+      if (pid.isEmpty || pid == personaId || !seen.add(pid)) continue;
+      final found = byId[pid];
+      if (found != null) out.add(found);
+    }
+    return List.unmodifiable(out);
+  }
+
+  /// 合并主角 + 已挂载全局角色/实体 + 本故事专属实体，生成完整的有效视觉舞台实体列表（本故事同名 ID 优先覆盖）。
+  List<TextStageEntity> resolveEffectiveStageEntities(
+    List<TextPersona> personas,
+  ) {
+    final merged = <TextStageEntity>[];
+    final seenIds = <String>{};
+
+    void addIfMissing(TextStageEntity? entity) {
+      if (entity == null || !entity.hasAnyAssets) return;
+      final key = entity.id.trim().toLowerCase();
+      if (key.isEmpty || !seenIds.add(key)) return;
+      merged.add(entity);
+    }
+
+    // 1. 本故事专属实体优先（允许针对特定故事覆盖同名全局实体）
+    for (final local in stageEntities) {
+      addIfMissing(local);
+    }
+
+    // 2. 绑定的故事主角（若具备立绘资产）
+    if (personaId != null && personaId!.isNotEmpty) {
+      final protag = personas.where((p) => p.id == personaId).firstOrNull;
+      addIfMissing(protag?.toEffectiveStageEntity());
+    }
+
+    // 3. 已挂载的全局参演角色 / 常驻实体
+    for (final cast in resolveMountedCast(personas)) {
+      addIfMissing(cast.toEffectiveStageEntity());
+    }
+
+    return List.unmodifiable(merged);
+  }
+
+  bool hasAnyVisualStageAssets(List<TextPersona> personas) =>
+      stageBackdrops.isNotEmpty ||
+      resolveEffectiveStageEntities(personas).isNotEmpty;
 
   bool get isForked =>
       forkedFromStoryId != null && forkedFromStoryId!.isNotEmpty;
@@ -2631,6 +2686,7 @@ class TextStory {
     bool clearBoardAgentSessionFile = false,
     String? personaId,
     bool clearPersonaId = false,
+    List<String>? mountedPersonaIds,
     String? characterName,
     int? loreTokenBudget,
     int? loreScanDepth,
@@ -2687,6 +2743,7 @@ class TextStory {
         ? null
         : (boardAgentSessionFile ?? this.boardAgentSessionFile),
     personaId: clearPersonaId ? null : (personaId ?? this.personaId),
+    mountedPersonaIds: mountedPersonaIds ?? this.mountedPersonaIds,
     characterName: characterName ?? this.characterName,
     loreTokenBudget: loreTokenBudget ?? this.loreTokenBudget,
     loreScanDepth: loreScanDepth ?? this.loreScanDepth,
@@ -2750,6 +2807,7 @@ class TextStory {
     if (boardAgentSessionFile != null && boardAgentSessionFile!.isNotEmpty)
       'boardAgentSessionFile': boardAgentSessionFile,
     if (personaId != null && personaId!.isNotEmpty) 'personaId': personaId,
+    if (mountedPersonaIds.isNotEmpty) 'mountedPersonaIds': mountedPersonaIds,
     if (characterName.isNotEmpty) 'characterName': characterName,
     if (loreTokenBudget > 0) 'loreTokenBudget': loreTokenBudget,
     if (loreScanDepth != 6) 'loreScanDepth': loreScanDepth,
@@ -2858,6 +2916,11 @@ class TextStory {
       piSessionFile: json['piSessionFile'] as String?,
       boardAgentSessionFile: json['boardAgentSessionFile'] as String?,
       personaId: json['personaId'] as String?,
+      mountedPersonaIds: List.unmodifiable(
+        ((json['mountedPersonaIds'] as List?) ?? const [])
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty),
+      ),
       characterName: (json['characterName'] as String?) ?? '',
       loreTokenBudget: ((json['loreTokenBudget'] as num?)?.toInt() ?? 0).clamp(
         0,

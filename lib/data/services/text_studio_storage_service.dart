@@ -244,6 +244,89 @@ class TextStudioStorageService {
     }
   }
 
+  /// 全局角色与实体库专属本地资产目录（`personas/<safeId>/`，跨故事零拷贝共享头像与立绘差分）。
+  Future<Directory> resolvePersonaAssetsDir(String personaId) async {
+    final base = await _resolveDir();
+    final safeId = sanitizeId(personaId);
+    final dir = Directory(p.join(base.path, 'personas', safeId));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 导入自定义 PNG/WebP/JPG 头像至全局角色目录（保留透明通道，限边 `<= 512px`，不裁死边以保留构图留白）。
+  Future<String> importPersonaAvatar(
+    String personaId,
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    return importPersonaStageImage(
+      personaId,
+      sourceFilePath,
+      slugId: slugId,
+      trimTransparent: false,
+      maxEdgePx: 512,
+    );
+  }
+
+  /// 导入全局角色/实体的演出立绘差分或头身分离图层至 `personas/<safeId>/`。
+  Future<String> importPersonaStageImage(
+    String personaId,
+    String sourceFilePath, {
+    required String slugId,
+    required bool trimTransparent,
+    int maxEdgePx = 2048,
+  }) async {
+    final src = File(sourceFilePath);
+    if (!await src.exists()) {
+      throw FileSystemException('Character image not found', sourceFilePath);
+    }
+    final rawBytes = await src.readAsBytes();
+    final processed = await Isolate.run(
+      () => _processStageImageBytes(
+        rawBytes,
+        trimTransparent: trimTransparent,
+        maxEdgePx: maxEdgePx,
+        isBackdrop: false,
+      ),
+    );
+    final dir = await resolvePersonaAssetsDir(personaId);
+    final safeSlug = sanitizeId(slugId);
+    final fileName = '$safeSlug${processed.ext}';
+    final target = File(p.join(dir.path, fileName));
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(processed.bytes, flush: true);
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+    await tmp.rename(target.path);
+    return fileName;
+  }
+
+  Future<void> deletePersonaAssetFile(String personaId, String fileName) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolvePersonaAssetsDir(personaId);
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> deletePersonaAssetsDir(String personaId) async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'personas', sanitizeId(personaId)));
+    if (await dir.exists()) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   /// 为平行分叉故事克隆全部视觉舞台素材与自定义音频，绝不共享或破坏原故事文件。
   Future<void> cloneStoryMediaForFork({
     required String sourceStoryId,
@@ -710,11 +793,18 @@ class TextStudioStorageService {
   String exportStoryJson(TextStory story) =>
       const JsonEncoder.withIndent('  ').convert(story.toJson());
 
-  /// 导出单篇故事为 JSON 文本，若有视觉舞台资产则内嵌 Base64 文件包供跨设备无损迁移。
-  Future<String> exportStoryBundleJson(TextStory story) async {
+  /// 导出单篇故事为 JSON 文本，若有故事专属舞台资产或引用的全局角色/实体，则一并内嵌 Base64 文件包供跨设备无损迁移。
+  Future<String> exportStoryBundleJson(
+    TextStory story, {
+    List<TextPersona> personas = const [],
+  }) async {
     final map = story.toJson();
+    final base = await _resolveDir();
+    var totalBytes = 0;
+    const maxTotalBytes = 40 * 1024 * 1024;
+    const maxFileBytes = 12 * 1024 * 1024;
+
     if (story.hasVisualStageAssets) {
-      final base = await _resolveDir();
       final dir = Directory(
         p.join(base.path, 'stories', sanitizeId(story.id), 'stage_assets'),
       );
@@ -726,9 +816,6 @@ class TextStudioStorageService {
             for (final f in e.referencedFileNames) p.basename(f),
         };
         final embedded = <String, String>{};
-        var totalBytes = 0;
-        const maxTotalBytes = 40 * 1024 * 1024;
-        const maxFileBytes = 12 * 1024 * 1024;
         for (final fileName in needed) {
           final file = File(p.join(dir.path, fileName));
           if (!await file.exists()) continue;
@@ -745,6 +832,48 @@ class TextStudioStorageService {
         }
       }
     }
+
+    // 收集该故事绑定主角与已挂载参演角色/实体，一并打包以便跨设备还原零拷贝角色库资产
+    if (personas.isNotEmpty) {
+      final refIds = <String>{
+        if (story.personaId != null && story.personaId!.isNotEmpty)
+          story.personaId!,
+        ...story.mountedPersonaIds,
+      };
+      final referencedPersonas = personas
+          .where((p) => refIds.contains(p.id))
+          .toList(growable: false);
+      if (referencedPersonas.isNotEmpty) {
+        map['embeddedPersonas'] = referencedPersonas
+            .map((e) => e.toJson())
+            .toList(growable: false);
+        final embeddedPersonaAssets = <String, String>{};
+        for (final persona in referencedPersonas) {
+          final pDir = Directory(
+            p.join(base.path, 'personas', sanitizeId(persona.id)),
+          );
+          if (!await pDir.exists()) continue;
+          for (final fileName in persona.referencedAssetFileNames) {
+            final cleanName = p.basename(fileName);
+            final file = File(p.join(pDir.path, cleanName));
+            if (!await file.exists()) continue;
+            final bytes = await file.readAsBytes();
+            if (bytes.length > maxFileBytes ||
+                totalBytes + bytes.length > maxTotalBytes) {
+              continue;
+            }
+            totalBytes += bytes.length;
+            embeddedPersonaAssets['${persona.id}/$cleanName'] = base64Encode(
+              bytes,
+            );
+          }
+        }
+        if (embeddedPersonaAssets.isNotEmpty) {
+          map['embeddedPersonaAssets'] = embeddedPersonaAssets;
+        }
+      }
+    }
+
     return const JsonEncoder.withIndent('  ').convert(map);
   }
 
@@ -778,6 +907,131 @@ class TextStudioStorageService {
       } catch (_) {}
     }
     return written;
+  }
+
+  /// 导入 `.story` JSON 时解包内嵌的全局角色/实体及其 PNG 资产（不覆盖本地已有同 ID 档案）。
+  Future<List<TextPersona>> restoreEmbeddedPersonas(
+    Map<String, dynamic> rawJson, {
+    required Set<String> existingPersonaIds,
+  }) async {
+    final rawList = rawJson['embeddedPersonas'];
+    if (rawList is! List || rawList.isEmpty) return const [];
+    final added = <TextPersona>[];
+    final addedIds = <String>{};
+    for (final item in rawList) {
+      if (item is! Map<String, dynamic>) continue;
+      final parsed = TextPersona.fromJson(item);
+      if (parsed.id.isEmpty ||
+          existingPersonaIds.contains(parsed.id) ||
+          !addedIds.add(parsed.id)) {
+        continue;
+      }
+      added.add(parsed.copyWith(isDefault: false));
+    }
+    if (added.isEmpty) return const [];
+
+    final rawAssets = rawJson['embeddedPersonaAssets'];
+    if (rawAssets is Map) {
+      const maxFileBytes = 12 * 1024 * 1024;
+      for (final entry in rawAssets.entries) {
+        final key = entry.key.toString().trim();
+        final slash = key.indexOf('/');
+        if (slash <= 0 || slash >= key.length - 1) continue;
+        final pid = key.substring(0, slash).trim();
+        final rawFile = key.substring(slash + 1).trim();
+        if (!addedIds.contains(pid)) continue;
+        final baseName = p.basename(rawFile);
+        if (baseName.isEmpty ||
+            baseName != rawFile ||
+            baseName.contains('..') ||
+            !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
+          continue;
+        }
+        final b64 = entry.value?.toString();
+        if (b64 == null || b64.isEmpty) continue;
+        try {
+          final bytes = base64Decode(b64);
+          if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
+          final dir = await resolvePersonaAssetsDir(pid);
+          await File(p.join(dir.path, baseName)).writeAsBytes(bytes, flush: true);
+        } catch (_) {}
+      }
+    }
+    return List.unmodifiable(added);
+  }
+
+  /// 导出单个角色/实体及全部头像、立绘差分 PNG 为便携角色包（`.charpack` / `.json`）。
+  Future<String> exportPersonaBundleJson(TextPersona persona) async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'personas', sanitizeId(persona.id)));
+    final embedded = <String, String>{};
+    var totalBytes = 0;
+    const maxTotalBytes = 32 * 1024 * 1024;
+    const maxFileBytes = 12 * 1024 * 1024;
+    if (await dir.exists()) {
+      for (final fileName in persona.referencedAssetFileNames) {
+        final clean = p.basename(fileName);
+        final file = File(p.join(dir.path, clean));
+        if (!await file.exists()) continue;
+        final bytes = await file.readAsBytes();
+        if (bytes.length > maxFileBytes ||
+            totalBytes + bytes.length > maxTotalBytes) {
+          continue;
+        }
+        totalBytes += bytes.length;
+        embedded[clean] = base64Encode(bytes);
+      }
+    }
+    return const JsonEncoder.withIndent('  ').convert({
+      'charpackVersion': 1,
+      'character': persona.toJson(),
+      if (embedded.isNotEmpty) 'assets': embedded,
+    });
+  }
+
+  /// 导入便携角色包（`.charpack` / `.json`），分配全新 ID 并安全还原头像与立绘 PNG。
+  Future<TextPersona?> importPersonaBundleJson(
+    String rawJson, {
+    required String newId,
+  }) async {
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) return null;
+    final rawChar = decoded['character'];
+    final charMap = rawChar is Map<String, dynamic>
+        ? rawChar
+        : (decoded.containsKey('name') ? decoded : null);
+    if (charMap == null) return null;
+    final now = DateTime.now();
+    final parsed = TextPersona.fromJson(charMap).copyWith(
+      id: newId,
+      isDefault: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    if (parsed.name.trim().isEmpty) return null;
+    final rawAssets = decoded['assets'];
+    if (rawAssets is Map && rawAssets.isNotEmpty) {
+      final dir = await resolvePersonaAssetsDir(newId);
+      const maxFileBytes = 12 * 1024 * 1024;
+      for (final entry in rawAssets.entries) {
+        final rawName = entry.key.toString().trim();
+        final baseName = p.basename(rawName);
+        if (baseName.isEmpty ||
+            baseName != rawName ||
+            baseName.contains('..') ||
+            !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
+          continue;
+        }
+        final b64 = entry.value?.toString();
+        if (b64 == null || b64.isEmpty) continue;
+        try {
+          final bytes = base64Decode(b64);
+          if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
+          await File(p.join(dir.path, baseName)).writeAsBytes(bytes, flush: true);
+        } catch (_) {}
+      }
+    }
+    return parsed;
   }
 
   /// 导出世界书词条为 JSON 文本（兼容 `.lorebook`）。
