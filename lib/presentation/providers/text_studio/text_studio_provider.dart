@@ -26,8 +26,8 @@ import 'text_story_pi_bridge.dart';
 /// 顶层双工作区模式：图像工作区 vs 文本工作区。
 enum StudioWorkspaceMode { image, text }
 
-/// 文本工作区子页面。
-enum TextStudioSubPage { stories, lorebook, presets }
+/// 文本工作区子页面（首位为写作工坊，第二位为互动冒险，彻底分治）。
+enum TextStudioSubPage { writing, stories, lorebook, presets }
 
 /// 当前激活的顶层工作区（默认图像工作区，保持既有启动体验）。
 final studioWorkspaceModeProvider = StateProvider<StudioWorkspaceMode>(
@@ -36,7 +36,7 @@ final studioWorkspaceModeProvider = StateProvider<StudioWorkspaceMode>(
 
 /// 文本工作区当前子页。
 final textStudioSubPageProvider = StateProvider<TextStudioSubPage>(
-  (ref) => TextStudioSubPage.stories,
+  (ref) => TextStudioSubPage.writing,
 );
 
 /// 文本工作区聚合状态。

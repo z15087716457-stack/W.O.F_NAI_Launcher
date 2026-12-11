@@ -20311,7 +20311,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_stories => '故事工坊';
+  String get navShell_text_writing => '写作工坊';
+
+  @override
+  String get navShell_text_stories => '互动冒险';
 
   @override
   String get navShell_text_lorebook => '故事设定库';
@@ -41658,7 +41661,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_stories => '故事工坊';
+  String get navShell_text_writing => '寫作工坊';
+
+  @override
+  String get navShell_text_stories => '互動冒險';
 
   @override
   String get navShell_text_lorebook => '故事設定庫';

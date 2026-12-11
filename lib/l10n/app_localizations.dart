@@ -36828,10 +36828,16 @@ abstract class AppLocalizations {
   /// **'Text Studio'**
   String get navShell_group_textStudio;
 
+  /// No description provided for @navShell_text_writing.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing Studio'**
+  String get navShell_text_writing;
+
   /// No description provided for @navShell_text_stories.
   ///
   /// In en, this message translates to:
-  /// **'Story Studio'**
+  /// **'Adventure'**
   String get navShell_text_stories;
 
   /// No description provided for @navShell_text_lorebook.

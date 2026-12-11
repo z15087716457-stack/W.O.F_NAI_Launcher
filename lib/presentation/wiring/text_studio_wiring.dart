@@ -27,6 +27,7 @@ import '../ui/text_studio/text_studio_view.dart';
 import 'nai_agent/text_agent_dock_host.dart';
 import 'nai_agent/text_agent_wiring.dart';
 import 'text_studio/story_scene_web_viewport.dart';
+import 'writing_studio_wiring.dart';
 
 /// 文本工作区接线层：负责连接 Riverpod 状态、文件选择导入导出与生图草稿互通。
 class TextStudioWiring extends ConsumerStatefulWidget {
@@ -199,6 +200,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   }
 
   NavTextPage _mapSubPage(TextStudioSubPage page) => switch (page) {
+    TextStudioSubPage.writing => NavTextPage.writing,
     TextStudioSubPage.stories => NavTextPage.stories,
     TextStudioSubPage.lorebook => NavTextPage.lorebook,
     TextStudioSubPage.presets => NavTextPage.presets,
@@ -946,7 +948,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
 
     return TextAgentDockHost(
-      child: TextStudioView(
+      child: subPage == TextStudioSubPage.writing
+          ? const WritingStudioWiring()
+          : TextStudioView(
         sceneViewportBuilder:
             (
               ctx, {

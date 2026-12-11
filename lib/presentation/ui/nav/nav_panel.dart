@@ -180,7 +180,7 @@ class NavPanel extends StatelessWidget {
                       ),
                     ),
                     for (final (idx, tp) in NavTextPage.values.indexed) ...[
-                      if (idx == 1)
+                      if (idx == 2)
                         Container(
                           key: const Key('main-nav-panel-text-line'),
                           height: 1,

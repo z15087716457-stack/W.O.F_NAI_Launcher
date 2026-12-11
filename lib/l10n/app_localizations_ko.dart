@@ -20614,7 +20614,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navShell_group_textStudio => '텍스트 스튜디오';
 
   @override
-  String get navShell_text_stories => '스토리 스튜디오';
+  String get navShell_text_writing => '집필 공방';
+
+  @override
+  String get navShell_text_stories => '인터랙티브 모험';
 
   @override
   String get navShell_text_lorebook => '스토리 설정고';

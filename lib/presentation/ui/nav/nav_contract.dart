@@ -36,7 +36,7 @@ const navLockedPages = {NavPage.generation, NavPage.settings};
 enum NavWorkspaceMode { image, text }
 
 /// 文本工作区页面。
-enum NavTextPage { stories, lorebook, presets }
+enum NavTextPage { writing, stories, lorebook, presets }
 
 /// 顶层双工作区状态；为 null 时导航保持原有纯图像形态（兼容现有基准测试）。
 @immutable
@@ -45,11 +45,13 @@ class NavWorkspaceData {
     required this.mode,
     required this.textPage,
     this.generatingText = false,
+    this.writingBusy = false,
   });
 
   final NavWorkspaceMode mode;
   final NavTextPage textPage;
   final bool generatingText;
+  final bool writingBusy;
 }
 
 @immutable

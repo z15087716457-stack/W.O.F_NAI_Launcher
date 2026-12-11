@@ -16,7 +16,9 @@ import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/file_name_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart' as store;
+import '../../../data/services/writing_studio_service.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -28,6 +30,8 @@ import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../../providers/text_studio/text_studio_provider.dart';
+import '../../providers/writing_studio/writing_archivist_session_provider.dart';
+import '../../providers/writing_studio/writing_studio_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/agent/agent_contract.dart';
 import '../../ui/agent/agent_glyphs.dart';
@@ -36,6 +40,7 @@ import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/text_studio/scene_forge_icon.dart';
+import '../../ui/writing_studio/writing_studio_contract.dart';
 import 'agent_image_info.dart';
 import 'agent_quick.dart';
 import '../../utils/dropped_file_reader.dart';
@@ -414,6 +419,18 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
 
     final config = ref.watch(promptAssistantConfigProvider);
     final chatGpt = ref.watch(naiAgentChatGptProvider);
+    final textSubPage = ref.watch(textStudioSubPageProvider);
+
+    // 写作工坊：右侧 Agent 侧栏直接承载「常驻资料员（图书馆档案官）」或并发只读体检分片，
+    // 完全复用真实方案 B `AgentPanel`，绝不与互动冒险文本 Agent 混用上下文。
+    if (textSubPage == TextStudioSubPage.writing) {
+      return _buildWritingArchivistPanel(
+        context: context,
+        config: config,
+        chatGpt: chatGpt,
+        enterToSend: c.settings.enterToSend,
+      );
+    }
 
     if (forgeTarget != null) {
       final activeStory = studioState.activeStory;
@@ -1449,6 +1466,623 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
                   onHighlight: hover,
                   child: child,
                 ),
+        ),
+      ),
+    );
+  }
+
+  /// 写作工坊右侧「常驻资料员（暖棕书脊图书馆）」面板：复用真实方案 B [AgentPanel]。
+  Widget _buildWritingArchivistPanel({
+    required BuildContext context,
+    required PromptAssistantConfigState config,
+    required NaiAgentChatGpt chatGpt,
+    required bool enterToSend,
+  }) {
+    final ui = context.ui;
+    final l = context.l10n;
+    final ws = ref.watch(writingStudioControllerProvider);
+    final wsCtrl = ref.read(writingStudioControllerProvider.notifier);
+    final project = ws.activeProject;
+    final archAccent = WritingArchivistPalette.accent(ui);
+    final archText = WritingArchivistPalette.text(ui);
+
+    if (project == null || !project.archivistEnabled) {
+      return ColoredBox(
+        color: ui.panel,
+        child: Column(
+          children: [
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: ui.border)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.menu_book_outlined, size: 15, color: archAccent),
+                  const SizedBox(width: 7),
+                  Text(
+                    '常驻资料员',
+                    style: UiText.sans(
+                      13,
+                      weight: FontWeight.w600,
+                      color: ui.ink,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: widget.onClose,
+                    icon: Icon(Icons.close_rounded, size: 16, color: ui.muted),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      Icon(
+                        Icons.menu_book_outlined,
+                        size: 28,
+                        color: archAccent.withValues(alpha: 0.7),
+                      ),
+                      Text(
+                        project == null
+                            ? '请先在左侧挂载或新建写作项目'
+                            : '当前处于单主笔直管模式',
+                        style: UiText.sans(
+                          13.5,
+                          weight: FontWeight.w600,
+                          color: ui.ink,
+                        ),
+                      ),
+                      Text(
+                        project == null
+                            ? '载入本地书稿目录后，右侧将自动激活专属常驻资料员替你维护事实索引与查证行号。'
+                            : '已关闭独立资料员，所有查阅与索引维护由中央主笔直接完成。随时可在此重新开启。',
+                        textAlign: TextAlign.center,
+                        style: UiText.sans(
+                          12,
+                          color: ui.muted,
+                        ).copyWith(height: 1.6),
+                      ),
+                      if (project != null)
+                        OutlinedButton(
+                          onPressed: () =>
+                              unawaited(wsCtrl.setArchivistEnabled(true)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: WritingArchivistPalette.border(ui),
+                            ),
+                            backgroundColor: WritingArchivistPalette.soft(ui),
+                          ),
+                          child: Text(
+                            '重新开启独立资料员',
+                            style: UiText.sans(
+                              12,
+                              weight: FontWeight.w600,
+                              color: archText,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final session = ref.watch(writingArchivistSessionProvider);
+    final rt = session.runtime;
+    final target = session.target;
+    final snap = ws.snapshot;
+    final world = ws.activeWorld.isEmpty ? project.name : ws.activeWorld;
+    final indexRel =
+        snap?.indexPath ??
+        (project.kind == WritingProjectKind.series
+            ? '资料/$world.md'
+            : '资料/索引.md');
+
+    final selectedProviderId = session.providerId;
+    final selectedModelId = session.modelId;
+    final provider = config.providers
+        .where((p) => p.enabled && p.id == selectedProviderId)
+        .firstOrNull;
+    final model = config.models
+        .where(
+          (m) =>
+              m.providerId == provider?.id &&
+              m.name == selectedModelId &&
+              !m.isPlaceholder &&
+              m.supportsTools != false,
+        )
+        .firstOrNull;
+    final chatGptModel = selectedProviderId == chatGptAgentProviderId
+        ? chatGpt.models.where((m) => m.id == selectedModelId).firstOrNull
+        : null;
+    final efforts =
+        chatGptModel?.efforts ??
+        (provider == null || model == null
+            ? <String>[]
+            : naiAgentReasoningEfforts(provider, model));
+    final blocked = model == null && chatGptModel == null
+        ? AgentSendBlock.noModel
+        : rt?.starting == true
+        ? AgentSendBlock.starting
+        : null;
+
+    final mapping = rt == null ? null : _mapper.map(rt, waitingUser: false);
+    final turns = mapping?.turns ?? const <AgentTurn>[];
+    final tokenStats = agentMap(rt?.stats['tokens']);
+
+    const mainChatId = 'archivist_main';
+    final worldAudits = project.auditSessions
+        .where((a) => a.world == world || a.world.isEmpty)
+        .toList();
+    final mainChat = AgentChatInfo(
+      id: mainChatId,
+      title: '常驻资料员 · $world',
+      createdAt: project.createdAt.toLocal(),
+      lastActivityAt: project.updatedAt.toLocal(),
+      state:
+          ws.archivistBusy ||
+              (target != null &&
+                  !target.isReadOnlyAudit &&
+                  rt != null &&
+                  (rt.running || rt.starting))
+          ? AgentChatState.running
+          : AgentChatState.idle,
+    );
+    final auditChats = [
+      for (final a in worldAudits)
+        AgentChatInfo(
+          id: a.id,
+          title: '体检 · ${a.title}（${a.findingCount} 疑点）',
+          createdAt: a.createdAt.toLocal(),
+          lastActivityAt: a.createdAt.toLocal(),
+          state:
+              target?.auditSessionId == a.id &&
+                  rt != null &&
+                  (rt.running || rt.starting)
+              ? AgentChatState.running
+              : AgentChatState.idle,
+        ),
+    ];
+    final activeChat = target?.isReadOnlyAudit == true
+        ? (auditChats
+                  .where((c) => c.id == target!.auditSessionId)
+                  .firstOrNull ??
+              mainChat)
+        : mainChat;
+
+    // 产物标签页：展示本世界 `资料/` 索引与 `世界图鉴/`，点击直接在中央舞台打开
+    final shelfFiles = <AgentFile>[
+      if (snap?.indexPath != null)
+        AgentFile(
+          id: snap!.indexPath!,
+          name: snap.indexPath!,
+          note: snap.indexCoverageLabel.isNotEmpty
+              ? '已收录 ${snap.indexCoverageLabel}'
+              : '资料主索引',
+        ),
+      for (final comp in snap?.compendiumFiles ?? const <String>[])
+        AgentFile(
+          id: comp,
+          name: comp,
+          note: '世界图鉴',
+        ),
+      if (snap?.outlinePath != null)
+        AgentFile(
+          id: snap!.outlinePath!,
+          name: snap.outlinePath!,
+          note: '只读参考 · 大纲',
+        ),
+    ];
+
+    void openWritingLinkOrPath(String raw) {
+      final decoded = Uri.decodeFull(raw.trim());
+      final locs = WritingStudioService.extractLocationsFromText(
+        decoded,
+        chapters: snap?.chapters ?? const [],
+      );
+      if (locs.isNotEmpty) {
+        unawaited(wsCtrl.jumpToLocation(locs.first));
+        return;
+      }
+      if (decoded.endsWith('.md') || decoded.endsWith('.txt')) {
+        unawaited(wsCtrl.openDocument(decoded));
+        return;
+      }
+      _openLink(raw);
+    }
+
+    final data = AgentViewData(
+      now: DateTime.now(),
+      welcomeTitle: target?.isReadOnlyAudit == true
+          ? '只读并发体检 · ${target!.auditTitle ?? '分片'}'
+          : '常驻资料员 · $world',
+      welcomeSubtitle: target?.isReadOnlyAudit == true
+          ? '只读分片上下文彻底隔离，可继续追问疑点与精确行号。'
+          : '专职维护 $indexRel 事实索引与跨章考据，正文严格只读。',
+      workspace: AgentWorkspaceInfo(
+        id: 'writing_archivist_${project.id}',
+        name: '${project.name} · $world',
+      ),
+      chat: activeChat,
+      workspaces: [
+        AgentWorkspaceInfo(
+          id: 'writing_archivist_${project.id}',
+          name: '${project.name} · $world',
+        ),
+      ],
+      chats: [mainChat, ...auditChats],
+      composer: AgentComposerData(
+        text: rt?.composer.text ?? '',
+        attachments: const [],
+        queue: const [],
+        pending: const [],
+        blocked: blocked,
+        canSend:
+            blocked == null &&
+            rt != null &&
+            !rt.running &&
+            !rt.compacting &&
+            rt.composer.text.trim().isNotEmpty,
+        importing: 0,
+        canAttachCanvas: false,
+        showAttachCanvas: false,
+        enterSends: enterToSend,
+      ),
+      thread: turns,
+      shelf: AgentShelfData(
+        groups: mapping?.shelf.groups ?? const [],
+        files: [...shelfFiles, ...(mapping?.shelf.files ?? const [])],
+      ),
+      memory: null,
+      usage: AgentUsageData(
+        tokens: agentInt(rt?.context['tokens']),
+        window: rt?.context['windowKnown'] == false
+            ? null
+            : agentInt(rt?.context['contextWindow']),
+        input: agentInt(tokenStats['input']),
+        output: agentInt(tokenStats['output']),
+        cacheRead: agentInt(tokenStats['cacheRead']),
+        cacheWrite: agentInt(tokenStats['cacheWrite']),
+        total: agentInt(tokenStats['total']),
+        userMessages: agentInt(rt?.stats['userMessages']),
+        assistantMessages: agentInt(rt?.stats['assistantMessages']),
+        toolCalls: agentInt(rt?.stats['toolCalls']),
+        cacheWarming: AgentCacheWarmingData.fromJson(rt?.cacheWarming ?? {}),
+      ),
+      models: [
+        for (final p in config.providers.where((p) => p.enabled))
+          for (final m in config.models.where(
+            (m) =>
+                m.providerId == p.id &&
+                !m.isPlaceholder &&
+                m.supportsTools != false,
+          ))
+            AgentModelOption(
+              providerId: p.id,
+              modelId: m.name,
+              label: m.displayName.isEmpty ? m.name : m.displayName,
+              provider: p.name,
+              selected:
+                  selectedProviderId == p.id && selectedModelId == m.name,
+              logoAsset: providerUsesMark(p) ? null : p.preset?.logoAsset,
+              mark: providerUsesMark(p)
+                  ? p.name.characters.take(2).toString().toUpperCase()
+                  : null,
+            ),
+        for (final m in chatGpt.models)
+          AgentModelOption(
+            providerId: chatGptAgentProviderId,
+            modelId: m.id,
+            label: m.name,
+            provider: chatGptAgentProviderName,
+            selected: m == chatGptModel,
+            logoAsset: 'openai',
+            chatGptUsageUrl: chatGptAgentUsageUrl,
+          ),
+      ],
+      thinking: AgentThinkingData(
+        options: [for (final e in efforts) (e, reasoningEffortLabel(l, e))],
+        selected: efforts.contains(session.reasoningEffort)
+            ? session.reasoningEffort
+            : model?.reasoningEffort,
+        followsModel: !efforts.contains(session.reasoningEffort),
+      ),
+      permission: target?.isReadOnlyAudit == true
+          ? AgentPermissionMode.readonly
+          : AgentPermissionMode.auto,
+      mentions: const [],
+      skills: const [],
+      slashCommands: const [],
+      status: rt?.compacting == true
+          ? AgentRunStatus.compacting
+          : rt?.starting == true
+          ? AgentRunStatus.starting
+          : rt?.waitingForSlot == true
+          ? AgentRunStatus.waitingSlot
+          : (rt?.running == true || ws.archivistBusy)
+          ? AgentRunStatus.working
+          : AgentRunStatus.idle,
+      error: rt?.error,
+      loading: rt == null,
+      revision: _revision + (rt?.uiRevision ?? 0),
+      // 严禁在资料员输入栏上方展示快捷胶囊条
+      quick: const [],
+    );
+
+    final actions = AgentActions(
+      onClose: widget.onClose,
+      onNewChat: () async {
+        await wsCtrl.resetArchivistSession();
+        await session.reloadCurrentSession();
+        return true;
+      },
+      onSelectChat: (id) async {
+        wsCtrl.selectAuditSession(id == mainChatId ? null : id);
+        return true;
+      },
+      onRenameChat: (_, _) async => false,
+      onDeleteChat: (_) async => null,
+      onDeleteWorkspace: (_) async => null,
+      onUndoDelete: (_) async => false,
+      onSearchChats: (_) async => const [],
+      onSelectWorkspace: (_) async => false,
+      onCreateWorkspace: (_) async => false,
+      onRenameWorkspace: (_, _) async => false,
+      onOpenWorkspaceFolder: () => _background(
+        () => FileExplorerUtils.openDirectory(project.rootPath),
+      ),
+      onCompact: session.compact,
+      onExport: () async => false,
+      onOpenSettings: _openSettings,
+      onOpenSettingAt: (section, anchor) => context.go(
+        Uri(
+          path: AppRoutes.settings,
+          queryParameters: {'section': section, 'anchor': anchor},
+        ).toString(),
+      ),
+      onSelectSlashCommand: (_) async => false,
+      onAcceptSuggestion: () async => false,
+      onComposerChanged: session.updateComposerDraft,
+      onSend: ({required steer}) => session.send(steer: steer),
+      onContinue: () => session.send(overrideText: l.ag_continueMessage),
+      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
+      onStop: session.stop,
+      onPickImages: () async => false,
+      onAttachCanvas: () async => false,
+      onAttachImage: (_) async => false,
+      onImageAction: (_, _) async => false,
+      onPaste: () async {
+        final clip = await Clipboard.getData(Clipboard.kTextPlain);
+        return clip?.text;
+      },
+      onRemoveAttachment: (_) async => false,
+      onEditQueued: (_, _) async => false,
+      onSteerQueued: (_) async => false,
+      onWithdrawQueued: (_) async => false,
+      onRestoreQueued: (_) async => false,
+      onResendFrom: (entryId, text, _) => session.resendFrom(entryId, text),
+      onRegenerate: () {
+        final lastUser = mapping?.turns.lastOrNull?.user;
+        return session.regenerate(
+          entryId: lastUser?.entryId,
+          fallbackText: lastUser?.text,
+        );
+      },
+      onRetryError: () {
+        final lastUser = mapping?.turns.lastOrNull?.user;
+        return session.retryFromBreakpoint(
+          entryId: lastUser?.entryId,
+          fallbackText: lastUser?.text,
+        );
+      },
+      onAnswer: (_, _) {},
+      onCancelAsk: (_) {},
+      onApprove: (_, _) {},
+      onCancelApproval: (_) {},
+      onDecideGate: (_, {required confirm}) {},
+      onUndoDiff: (_) async => false,
+      onUndoDiffs: (_) async => false,
+      onRevealImage: (_) {},
+      onOpenFile: openWritingLinkOrPath,
+      onOpenLink: openWritingLinkOrPath,
+      onSelectModel: session.selectModel,
+      onOpenModelSettings: () => _openSettings(models: true),
+      onThinking: session.selectThinking,
+      onPermission: (_) async => false,
+      onSilenceBypass: () async => false,
+      onRefreshUsage: session.refreshUsage,
+      onDismissNotices: () {},
+      onRetryInit: () => unawaited(session.reloadCurrentSession()),
+      onEditMemory: (_) {},
+    );
+
+    return MetaData(
+      metaData: GlobalDropHandler.excludedRegion,
+      behavior: HitTestBehavior.opaque,
+      child: AgentPanel(
+        key: ValueKey('writing-archivist-panel-${project.id}-$world'),
+        data: data,
+        actions: actions,
+        slots: AgentSlots(
+          headerMark: Container(
+            key: const Key('writing-archivist-header-mark'),
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: WritingArchivistPalette.soft(ui),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: WritingArchivistPalette.border(ui)),
+            ),
+            child: Icon(
+              Icons.menu_book_outlined,
+              size: 14,
+              color: archAccent,
+            ),
+          ),
+          scopedBanner: _WritingArchivistScopedBanner(
+            indexPath: indexRel,
+            isReadOnlyAudit: target?.isReadOnlyAudit == true,
+            auditTitle: target?.auditTitle,
+            busy: ws.archivistBusy,
+            onOpenIndex: () => unawaited(wsCtrl.openDocument(indexRel)),
+            onRunAudit: () => unawaited(wsCtrl.runQuickParallelAudit()),
+            onBackToMain: () => wsCtrl.selectAuditSession(null),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 右侧常驻资料员暖棕书脊身份横幅（对齐组件维护横幅视觉结构，改用低饱和图书馆书脊棕）。
+class _WritingArchivistScopedBanner extends StatelessWidget {
+  const _WritingArchivistScopedBanner({
+    required this.indexPath,
+    required this.isReadOnlyAudit,
+    required this.auditTitle,
+    required this.busy,
+    required this.onOpenIndex,
+    required this.onRunAudit,
+    required this.onBackToMain,
+  });
+
+  final String indexPath;
+  final bool isReadOnlyAudit;
+  final String? auditTitle;
+  final bool busy;
+  final VoidCallback onOpenIndex;
+  final VoidCallback onRunAudit;
+  final VoidCallback onBackToMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final archAccent = WritingArchivistPalette.accent(c);
+    final archText = WritingArchivistPalette.text(c);
+
+    return Container(
+      key: const Key('writing-archivist-banner'),
+      decoration: BoxDecoration(
+        color: WritingArchivistPalette.bannerBg(c),
+        border: Border(
+          bottom: BorderSide(color: WritingArchivistPalette.border(c)),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MaintenanceHazardStripe(
+            height: 3.0,
+            stripeWidth: 5.5,
+            yellowColor: WritingArchivistPalette.stripeYellow(c),
+            darkColor: WritingArchivistPalette.stripeDark(c),
+            opacity: 0.44,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 7, 10, 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 1,
+                    children: [
+                      Text(
+                        isReadOnlyAudit
+                            ? '并发只读体检 · ${auditTitle ?? '分片'}'
+                            : '资料员常驻维护 · $indexPath',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(
+                          11.5,
+                          weight: FontWeight.w600,
+                          color: archText,
+                        ),
+                      ),
+                      Text(
+                        isReadOnlyAudit
+                            ? '全书只读 · 零写冲突 · 仅报疑点与精确行号'
+                            : '正文严格只读 · 仅可写 资料/ 索引目录',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(10.5, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isReadOnlyAudit)
+                  _BannerMiniBtn(
+                    label: '回主资料员',
+                    accent: archAccent,
+                    onTap: onBackToMain,
+                  )
+                else ...[
+                  _BannerMiniBtn(
+                    label: '看索引',
+                    accent: c.ink,
+                    onTap: onOpenIndex,
+                  ),
+                  _BannerMiniBtn(
+                    label: busy ? '体检中' : '并发体检',
+                    accent: archText,
+                    onTap: busy ? null : onRunAudit,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerMiniBtn extends StatelessWidget {
+  const _BannerMiniBtn({
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: c.border),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(11, weight: FontWeight.w500, color: accent),
         ),
       ),
     );

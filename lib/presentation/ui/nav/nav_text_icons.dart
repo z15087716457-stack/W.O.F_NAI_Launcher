@@ -7,7 +7,8 @@ import 'nav_contract.dart';
 /// 文本工作区导航栏原创矢量图标（与 StudioIcons 共用 24×24、1.7 线宽、圆端帽设计规范，
 /// 母版留存于 `tool/branding/studio_icons/text_*.svg`）。
 ///
-/// - [NavTextPage.stories]：稿纸页框 · 钢笔尖（点击时笔尖飞入行尾划出新一行墨迹再落回）；
+/// - [NavTextPage.writing]：稿纸页框 · 钢笔尖（点击时笔尖飞入行尾划出新一行墨迹再落回）；
+/// - [NavTextPage.stories]：互动冒险 · 极简二十面骰 D20（点击时轻旋微弹回正并点亮顶点微芒）；
 /// - [NavTextPage.lorebook]：星徽典籍（点击时书身微压轻弹，封面四芒星徽顺时针旋亮 90°）；
 /// - [NavTextPage.presets]：叠层剧本推子卡（点击时后卡扇形探出，双推子错峰滑拨归位）。
 class TextNavAnimatedIcon extends StatefulWidget {
@@ -77,7 +78,8 @@ class _TextNavAnimatedIconState extends State<TextNavAnimatedIcon>
     if (oldWidget.trigger != widget.trigger && _motionAllowed && !_playing) {
       _controller.duration = Duration(
         milliseconds: switch (widget.page) {
-          NavTextPage.stories => 600,
+          NavTextPage.writing => 600,
+          NavTextPage.stories => 580,
           NavTextPage.lorebook => 580,
           NavTextPage.presets => 560,
         },
@@ -185,8 +187,10 @@ class TextNavIconPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
     switch (page) {
+      case NavTextPage.writing:
+        _paintWriting(canvas, t);
       case NavTextPage.stories:
-        _paintStories(canvas, t);
+        _paintAdventure(canvas, t);
       case NavTextPage.lorebook:
         _paintLorebook(canvas, t);
       case NavTextPage.presets:
@@ -195,8 +199,8 @@ class TextNavIconPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// ① 故事工坊：稿纸页框 · 钢笔尖（与生图「画框 + 画笔」成双子对偶）。
-  void _paintStories(Canvas canvas, double t) {
+  /// ① 写作工坊：稿纸页框 · 钢笔尖（与生图「画框 + 画笔」成双子对偶）。
+  void _paintWriting(Canvas canvas, double t) {
     final pagePath = Path()
       ..moveTo(9.2, 20.5)
       ..lineTo(5, 20.5)
@@ -273,6 +277,74 @@ class TextNavIconPainter extends CustomPainter {
       ..moveTo(11.6, 21.0)
       ..lineTo(15.6, 17.0);
     canvas.drawPath(nibSlit, _stroke(1.35));
+    canvas.restore();
+  }
+
+  /// ② 互动冒险（RP）：极简二十面骰 D20（六边形外框 + 内部三角切面，点击轻旋微弹回正）。
+  void _paintAdventure(Canvas canvas, double t) {
+    final spinDeg = t == 0
+        ? 0.0
+        : _keys(t, [
+            (0, 0),
+            (0.32, -26),
+            (0.68, 12),
+            (0.88, -3),
+            (1, 0),
+          ]);
+    final scale = t == 0
+        ? 1.0
+        : _keys(t, [(0, 1), (0.30, 0.90), (0.68, 1.05), (1, 1)]);
+
+    canvas.save();
+    if (spinDeg != 0 || scale != 1) {
+      _around(
+        canvas,
+        12,
+        12,
+        sx: scale,
+        sy: scale,
+        angle: spinDeg * math.pi / 180,
+      );
+    }
+
+    final hex = Path()
+      ..moveTo(12, 2.6)
+      ..lineTo(20, 7.2)
+      ..lineTo(20, 16.8)
+      ..lineTo(12, 21.4)
+      ..lineTo(4, 16.8)
+      ..lineTo(4, 7.2)
+      ..close();
+    canvas.drawPath(hex, _stroke(1.7));
+
+    final tri = Path()
+      ..moveTo(12, 6.8)
+      ..lineTo(16.8, 15.2)
+      ..lineTo(7.2, 15.2)
+      ..close();
+    canvas.drawPath(tri, _stroke(1.45));
+
+    final facets = Path()
+      ..moveTo(12, 2.6)
+      ..lineTo(12, 6.8)
+      ..moveTo(20, 7.2)
+      ..lineTo(16.8, 15.2)
+      ..moveTo(4, 7.2)
+      ..lineTo(7.2, 15.2)
+      ..moveTo(12, 21.4)
+      ..lineTo(7.2, 15.2)
+      ..moveTo(12, 21.4)
+      ..lineTo(16.8, 15.2);
+    canvas.drawPath(facets, _stroke(1.3));
+
+    final glint = _pulse(t, 0.2, 0.85);
+    if (glint > 0.02) {
+      canvas.drawCircle(
+        const Offset(12, 12.2),
+        1.25 * glint,
+        _fill(opacity: 0.9 * glint),
+      );
+    }
     canvas.restore();
   }
 

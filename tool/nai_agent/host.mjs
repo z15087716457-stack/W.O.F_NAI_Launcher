@@ -349,7 +349,15 @@ async function handle(message) {
     session = created.session;
     initializing = false;
     redact = created.redact;
-    if (message.sessionKind !== 'translation' && message.config?.agentProfile !== 'story_gm') {
+    const skipSuggestionsProfiles = new Set([
+      'story_gm',
+      'board_agent',
+      'scene_forge',
+      'novel_writer',
+      'novel_archivist',
+      'novel_archivist_readonly',
+    ]);
+    if (message.sessionKind !== 'translation' && !skipSuggestionsProfiles.has(message.config?.agentProfile)) {
       suggestions = new NextSuggestion({ session, send,
         enabled: message.config.nextSuggestion !== false,
         onUsage: () => { if (!closing) send({ type: 'usage', ...usage() }); },

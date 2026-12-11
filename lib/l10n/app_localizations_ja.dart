@@ -20540,7 +20540,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navShell_group_textStudio => 'テキスト工房';
 
   @override
-  String get navShell_text_stories => 'ストーリー工房';
+  String get navShell_text_writing => '執筆工房';
+
+  @override
+  String get navShell_text_stories => '冒険・RP';
 
   @override
   String get navShell_text_lorebook => '物語設定庫';

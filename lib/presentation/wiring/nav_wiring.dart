@@ -24,6 +24,7 @@ import '../providers/shortcuts_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/update_provider.dart';
+import '../providers/writing_studio/writing_studio_provider.dart';
 import '../router/app_branch.dart';
 import '../ui/nav/nav_contract.dart';
 import '../ui/nav/nav_shell.dart';
@@ -391,6 +392,13 @@ class _NavWiringState extends ConsumerState<NavWiring> {
     final generatingText = ref.exists(textStudioControllerProvider)
         ? ref.watch(textStudioControllerProvider.select((s) => s.generating))
         : false;
+    final writingBusy = ref.exists(writingStudioControllerProvider)
+        ? ref.watch(
+            writingStudioControllerProvider.select(
+              (s) => s.writerRunning || s.archivistBusy,
+            ),
+          )
+        : false;
     return NavShell(
       data: NavViewData(
         current: navPageForBranch(branch),
@@ -399,11 +407,13 @@ class _NavWiringState extends ConsumerState<NavWiring> {
               ? NavWorkspaceMode.text
               : NavWorkspaceMode.image,
           textPage: switch (textSubPage) {
+            TextStudioSubPage.writing => NavTextPage.writing,
             TextStudioSubPage.stories => NavTextPage.stories,
             TextStudioSubPage.lorebook => NavTextPage.lorebook,
             TextStudioSubPage.presets => NavTextPage.presets,
           },
           generatingText: generatingText,
+          writingBusy: writingBusy,
         ),
         shortcuts: navShortcutKeycaps(config),
         showShortcutsInTips: config?.showShortcutInTooltip ?? true,
@@ -458,6 +468,7 @@ class _NavWiringState extends ConsumerState<NavWiring> {
           ref.read(studioWorkspaceModeProvider.notifier).state =
               StudioWorkspaceMode.text;
           ref.read(textStudioSubPageProvider.notifier).state = switch (page) {
+            NavTextPage.writing => TextStudioSubPage.writing,
             NavTextPage.stories => TextStudioSubPage.stories,
             NavTextPage.lorebook => TextStudioSubPage.lorebook,
             NavTextPage.presets => TextStudioSubPage.presets,

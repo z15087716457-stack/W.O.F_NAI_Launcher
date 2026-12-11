@@ -10,9 +10,11 @@ import { stripHistoricalThinking } from './thinking-context.mjs';
 import { studioTools } from './studio-tools.mjs';
 import { textTools } from './text-tools.mjs';
 import { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
+import { novelWriterTools, novelArchivistTools, novelArchivistReadOnlyTools } from './writing-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
 export { textTools } from './text-tools.mjs';
 export { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
+export { novelWriterTools, novelArchivistTools, novelArchivistReadOnlyTools } from './writing-tools.mjs';
 import { createNaiInteractionExtension } from './extensions/interaction.mjs';
 import { createSessionHistoryExtension } from './extensions/session-history.mjs';
 import { StudioCacheWarming } from './extensions/cache-warming.mjs';
@@ -60,7 +62,14 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const isStoryGmProfile = config.agentProfile === 'story_gm';
   const isBoardAgentProfile =
     config.agentProfile === 'board_agent' || config.agentProfile === 'scene_forge';
-  const isDirectToolProfile = isStoryGmProfile || isBoardAgentProfile;
+  const isNovelWriterProfile = config.agentProfile === 'novel_writer';
+  const isNovelArchivistProfile = config.agentProfile === 'novel_archivist';
+  const isNovelArchivistReadOnlyProfile =
+    config.agentProfile === 'novel_archivist_readonly';
+  const isNovelProfile =
+    isNovelWriterProfile || isNovelArchivistProfile || isNovelArchivistReadOnlyProfile;
+  const isDirectToolProfile = isStoryGmProfile || isBoardAgentProfile || isNovelProfile;
+  // Writing Studio main writer ALWAYS retains historical thinking chain (non-toggleable).
   let keepThinkingHistory = isStoryGmProfile ? config.keepThinkingHistory === true : true;
   const imageTransform = createImageContext();
   const transformContext = isStoryGmProfile
@@ -70,16 +79,22 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     acquireRequest, transformContext,
   });
   let prompt = systemPrompt;
-  const definitions = isBoardAgentProfile
-    ? boardAgentTools(executeTool)
-    : isStoryGmProfile
-      ? storyGmTools(executeTool)
-      : isTextProfile
-        ? textTools(executeTool, extraToolNames)
-        : studioTools(executeTool, extraToolNames);
+  const definitions = isNovelWriterProfile
+    ? novelWriterTools(executeTool)
+    : isNovelArchivistProfile
+      ? novelArchivistTools(executeTool)
+      : isNovelArchivistReadOnlyProfile
+        ? novelArchivistReadOnlyTools(executeTool)
+        : isBoardAgentProfile
+          ? boardAgentTools(executeTool)
+          : isStoryGmProfile
+            ? storyGmTools(executeTool)
+            : isTextProfile
+              ? textTools(executeTool, extraToolNames)
+              : studioTools(executeTool, extraToolNames);
   const contextToolName = isTextProfile ? 'text_context' : 'studio_context';
   const mcpServerName = isTextProfile ? 'nai_text' : 'nai_studio';
-  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile || isBoardAgentProfile)
+  const defaultBuiltinSkillsDir = (isTextProfile || isStoryGmProfile || isBoardAgentProfile || isNovelProfile)
     ? builtinTextSkillsDirectory
     : builtinSkillsDirectory;
   const resolvedBuiltinSkillsDir = skills.builtinDirectory ?? defaultBuiltinSkillsDir;
@@ -89,14 +104,31 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const businessTools = isDirectToolProfile
     ? []
     : definitions.filter(tool => !interactionTools.includes(tool));
-  const hasExternalMcp = !isBoardAgentProfile && Object.keys(mcp.mcpServers ?? {}).length > 0;
-  const names = isBoardAgentProfile
+  const hasExternalMcp = !isBoardAgentProfile && !isNovelProfile && Object.keys(mcp.mcpServers ?? {}).length > 0;
+  const names = (isBoardAgentProfile || isNovelProfile)
     ? interactionTools.map(tool => tool.name)
     : isStoryGmProfile
       ? ['read', 'write', 'edit', 'bash', ...interactionTools.map(tool => tool.name)]
       : ['read', 'write', 'edit', 'bash', 'codemode', ...interactionTools.map(tool => tool.name)];
   // Detailed tool usage lives in the built-in skill; only the entry points stay here.
-  const toolMap = isBoardAgentProfile
+  const toolMap = isNovelWriterProfile
+    ? ['Tool map (Writing Studio — Main Writer):',
+      '- Surgical prep & inspection: novel_status, novel_toc, novel_prep (loads persona + note.md + target outline/index slices + previous chapter tail), novel_read_lines, novel_search, novel_check.',
+      '- Drafting & revision (UTF-8 no-BOM LF, permission-enforced): novel_write_file, novel_edit_lines.',
+      '- Persistent Archivist library subagent: novel_archivist(message) for cross-chapter fact queries (returns concise conclusion + `path:start-end`), index sync after writing/editing, consistency checks, or compendium drafting.',
+      '- Large-scale parallel read-only audit: novel_audit_parallel(tasks) to fan out concurrent read-only Archivist shards.',
+      '- Native book export: novel_export (generates EPUB 3 + TXT into `导出/`).',
+    ].join('\n')
+    : isNovelArchivistProfile
+      ? ['Tool map (Writing Studio — Persistent Archivist, body READ-ONLY):',
+        '- Read & search: novel_status, novel_toc, novel_read_lines, novel_search, novel_check.',
+        '- Index-only writes (hard-locked strictly to `资料/`): novel_index_write, novel_index_patch.',
+      ].join('\n')
+      : isNovelArchivistReadOnlyProfile
+        ? ['Tool map (Writing Studio — Read-Only Parallel Audit Archivist):',
+          '- Strictly read-only inspection: novel_status, novel_toc, novel_read_lines, novel_search, novel_check.',
+        ].join('\n')
+        : isBoardAgentProfile
     ? ['Tool map:',
       '- Inspect board & story excerpt: board_list, board_get_card.',
       '- Manage native cards (text/tags/kv/list/meters/svg): board_set_card, board_reorder, board_remove_card.',
@@ -136,7 +168,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     retry: { enabled: (config.retryAttempts ?? 0) > 0, maxRetries: config.retryAttempts ?? 0 },
     images: { autoResize: false },
     cacheWarming: config.cacheWarming ?? 'streaming',
-    ...((isStoryGmProfile || isBoardAgentProfile) ? {
+    ...((isStoryGmProfile || isBoardAgentProfile || isNovelProfile) ? {
       compaction: {
         enabled: config.autoCompactionEnabled === true,
         keepRecentTokens: Number.isInteger(config.compactionKeepRecentTokens) && config.compactionKeepRecentTokens > 0
@@ -158,7 +190,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   }
   const templateSet = await resolveStudioPromptTemplates({ cwd: root, agentDir: data, ...prompts,
     packagePrompts: packageSet.prompts });
-  const extensionFactories = isBoardAgentProfile
+  const extensionFactories = (isBoardAgentProfile || isNovelProfile)
     ? [
       cacheWarming.extension,
       createNaiInteractionExtension(interactionTools),
@@ -207,7 +239,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     additionalExtensionPaths: [...new Set([...extensionPaths, ...packageSet.extensions.map(p => p.path)])],
     promptsOverride: () => ({ prompts: templateSet.prompts, diagnostics: templateSet.diagnostics }),
     // Studio resolves sources, overrides and switches; Pi formats the catalog and expands /skill:.
-    skillsOverride: () => ({ skills: isBoardAgentProfile ? [] : (isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active), diagnostics: [] }),
+    skillsOverride: () => ({ skills: (isBoardAgentProfile || isNovelProfile) ? [] : (isStoryGmProfile ? skillSet.active.filter(s => s.name !== 'nai-text-studio') : skillSet.active), diagnostics: [] }),
     extensionFactories,
     agentsFilesOverride: () => ({ agentsFiles: [] }),
     systemPromptOverride: () => prompt + '\n\n' + toolMap,
@@ -227,7 +259,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     // Use official Pi tools and session persistence, not a second agent loop.
     sessionManager: manager,
     resourceLoader, settingsManager,
-    customTools: isBoardAgentProfile ? [] : [{...read, execute: async (id,args,...rest) =>
+    customTools: (isBoardAgentProfile || isNovelProfile) ? [] : [{...read, execute: async (id,args,...rest) =>
       read.execute(id,{...args,path:await resolveWorkspaceReadPath(root,args.path)},...rest)}],
   });
   cacheWarming.attach(session);

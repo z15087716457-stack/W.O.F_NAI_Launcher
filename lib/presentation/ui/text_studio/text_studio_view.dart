@@ -600,9 +600,10 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       : l.textStudio_noThirdPartyModelsHint,
                                   onTap: () {
                                     if (!hasThirdParty) return;
-                                    setDialogState(
-                                      () => engine = TextStoryEngine.thirdParty,
-                                    );
+                                    setDialogState(() {
+                                      engine = TextStoryEngine.thirdParty;
+                                      mode = TextStoryMode.adventure;
+                                    });
                                   },
                                 ),
                               ),
@@ -610,35 +611,68 @@ class _TextStudioViewState extends State<TextStudioView> {
                           ),
                         ],
                       ),
-                      Row(
-                        spacing: 10,
-                        children: [
-                          Expanded(
-                            child: _ModeChoiceCard(
-                              selected: mode == TextStoryMode.adventure,
-                              accentColor: c.ink,
-                              title: l.textStudio_modeAdventure,
-                              badge: 'Do / Say',
-                              description: l.textStudio_modeAdventureDesc,
-                              onTap: () => setDialogState(
-                                () => mode = TextStoryMode.adventure,
+                      if (engine == TextStoryEngine.officialNai)
+                        Row(
+                          spacing: 10,
+                          children: [
+                            Expanded(
+                              child: _ModeChoiceCard(
+                                selected: mode == TextStoryMode.adventure,
+                                accentColor: c.ink,
+                                title: l.textStudio_modeAdventure,
+                                badge: 'Do / Say',
+                                description: l.textStudio_modeAdventureDesc,
+                                onTap: () => setDialogState(
+                                  () => mode = TextStoryMode.adventure,
+                                ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: _ModeChoiceCard(
-                              selected: mode == TextStoryMode.story,
-                              accentColor: c.ink,
-                              title: l.textStudio_modeStory,
-                              badge: 'Story',
-                              description: l.textStudio_modeStoryDesc,
-                              onTap: () => setDialogState(
-                                () => mode = TextStoryMode.story,
+                            Expanded(
+                              child: _ModeChoiceCard(
+                                selected: mode == TextStoryMode.story,
+                                accentColor: c.ink,
+                                title: l.textStudio_modeStory,
+                                badge: 'Story',
+                                description: l.textStudio_modeStoryDesc,
+                                onTap: () => setDialogState(
+                                  () => mode = TextStoryMode.story,
+                                ),
                               ),
                             ),
+                          ],
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
                           ),
-                        ],
-                      ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              Icon(
+                                Icons.casino_outlined,
+                                size: 15,
+                                color: c.muted,
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '第三方引擎在此页专注互动冒险（RP / ADV 演出）；长篇小说创作请前往左侧「写作工坊」。',
+                                  style: UiText.sans(
+                                    11.5,
+                                    color: c.muted,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 5,
@@ -1544,7 +1578,8 @@ class _TextStudioViewState extends State<TextStudioView> {
       onDismiss: _dismissPopover,
       builder: _buildToolbarPopoverContent,
       child: switch (widget.data.subPage) {
-        NavTextPage.stories => _buildStoriesWorkbench(context),
+        NavTextPage.writing || NavTextPage.stories =>
+          _buildStoriesWorkbench(context),
         NavTextPage.lorebook => TextStudioCodexPage(
           data: widget.data,
           actions: widget.actions,

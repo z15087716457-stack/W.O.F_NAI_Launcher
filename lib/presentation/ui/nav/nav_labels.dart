@@ -48,7 +48,8 @@ String navGroupLabel(BuildContext context, int group) {
 
 extension NavTextPageLook on NavTextPage {
   IconData get icon => switch (this) {
-    NavTextPage.stories => Icons.auto_stories_outlined,
+    NavTextPage.writing => Icons.edit_note_outlined,
+    NavTextPage.stories => Icons.casino_outlined,
     NavTextPage.lorebook => Icons.public_outlined,
     NavTextPage.presets => Icons.tune_outlined,
   };
@@ -56,6 +57,7 @@ extension NavTextPageLook on NavTextPage {
   String label(BuildContext context) {
     final l = context.l10n;
     return switch (this) {
+      NavTextPage.writing => l.navShell_text_writing,
       NavTextPage.stories => l.navShell_text_stories,
       NavTextPage.lorebook => l.navShell_text_lorebook,
       NavTextPage.presets => l.navShell_text_presets,

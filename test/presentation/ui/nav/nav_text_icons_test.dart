@@ -455,9 +455,9 @@ void main() {
         const Rect.fromLTWH(0, 0, 260, 420),
       );
 
-      // 关键帧放大检视图（3 枚图标 × t=0 / 0.32 / 0.54 / 1.0）
+      // 关键帧放大检视图（4 枚图标 × t=0 / 0.32 / 0.54 / 1.0）
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(480, 320);
+      tester.view.physicalSize = const Size(480, 400);
       await tester.pumpWidget(
         RepaintBoundary(
           key: const Key('icons-closeup-capture'),

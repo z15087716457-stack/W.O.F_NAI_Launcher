@@ -21281,7 +21281,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navShell_group_textStudio => 'Text Studio';
 
   @override
-  String get navShell_text_stories => 'Story Studio';
+  String get navShell_text_writing => 'Writing Studio';
+
+  @override
+  String get navShell_text_stories => 'Adventure';
 
   @override
   String get navShell_text_lorebook => 'Story Codex';

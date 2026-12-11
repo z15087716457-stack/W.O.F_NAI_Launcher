@@ -2810,6 +2810,13 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'write' => l.ag_tool_write,
   'edit' => l.ag_tool_edit,
   'bash' => l.ag_tool_bash,
+  'novel_status' => l.localeName.startsWith('zh') ? '查看书稿状态' : 'Novel Status',
+  'novel_toc' => l.localeName.startsWith('zh') ? '读取目录结构' : 'Read TOC',
+  'novel_read_lines' => l.localeName.startsWith('zh') ? '按行核验原文' : 'Read Lines',
+  'novel_search' => l.localeName.startsWith('zh') ? '检索书稿与索引' : 'Search Files',
+  'novel_check' => l.localeName.startsWith('zh') ? '校验编号与编码' : 'Check Workspace',
+  'novel_index_write' => l.localeName.startsWith('zh') ? '更新资料索引' : 'Write Index',
+  'novel_index_patch' => l.localeName.startsWith('zh') ? '增量修订索引' : 'Patch Index',
   _ => tool,
 };
 

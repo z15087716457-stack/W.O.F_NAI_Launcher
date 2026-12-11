@@ -138,8 +138,8 @@ class NavRail extends StatelessWidget {
                     if (data.workspace case final ws?
                         when ws.mode == NavWorkspaceMode.text) ...[
                       for (final (idx, tp) in NavTextPage.values.indexed) ...[
-                        // 第一个图标（故事工坊）下方加同款分隔线，暗示其为文本主工作区。
-                        if (idx == 1)
+                        // 前两个主创作工坊（写作工坊 / 互动冒险）下方加同款分隔线。
+                        if (idx == 2)
                           const _GroupLine(key: Key('main-nav-text-line')),
                         NavRailButton(
                           key: Key('main-nav-text-${tp.name}'),
@@ -160,6 +160,8 @@ class NavRail extends StatelessWidget {
                             reducedMotion: data.reducedMotion,
                           ),
                           badges: [
+                            if (tp == NavTextPage.writing && ws.writingBusy)
+                              _Dot(color: c.accent),
                             if (tp == NavTextPage.stories && ws.generatingText)
                               _Dot(color: c.accent),
                           ],
