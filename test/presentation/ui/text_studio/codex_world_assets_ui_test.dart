@@ -270,6 +270,31 @@ void main() {
         Key('codex-audio-tile-builtin:${kTextBuiltinAmbSounds.first.id}'),
       );
       expect(firstBuiltinTile, findsOneWidget);
+      // #5 卡片内部改用彩色圆点代替重复的「环境音/音效」文字，右侧展示可点击筛选的音轨图例
+      expect(
+        find.byKey(
+          Key('codex-audio-kind-dot-builtin:${kTextBuiltinAmbSounds.first.id}'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: firstBuiltinTile, matching: find.text('环境音')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('codex-audio-kind-legend')), findsOneWidget);
+      final firstSfxTile = find.byKey(
+        Key('codex-audio-tile-builtin:${kTextBuiltinSfxSounds.first.id}'),
+      );
+      expect(firstSfxTile, findsOneWidget);
+      // 点击图例中的「音效」过滤仅展示音效卡片，再点一次取消筛选
+      await tester.tap(find.byKey(const Key('codex-audio-legend-sfx')));
+      await tester.pumpAndSettle();
+      expect(firstBuiltinTile, findsNothing);
+      expect(firstSfxTile, findsOneWidget);
+      await tester.tap(find.byKey(const Key('codex-audio-legend-sfx')));
+      await tester.pumpAndSettle();
+      expect(firstBuiltinTile, findsOneWidget);
+
       await tester.tap(firstBuiltinTile);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-audio-inspector')), findsOneWidget);

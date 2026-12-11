@@ -17,12 +17,13 @@ test('writing-tools exposes exact isolated toolsets for writer, archivist, and r
   const archNames = novelArchivistTools(() => {}).map((t) => t.name);
   const roNames = novelArchivistReadOnlyTools(() => {}).map((t) => t.name);
 
-  assert.equal(writerNames.length, 11);
+  assert.equal(writerNames.length, 12);
   assert.ok(writerNames.includes('novel_prep'));
   assert.ok(writerNames.includes('novel_archivist'));
   assert.ok(writerNames.includes('novel_audit_parallel'));
   assert.ok(writerNames.includes('novel_write_file'));
   assert.ok(writerNames.includes('novel_edit_lines'));
+  assert.ok(writerNames.includes('novel_workspace_organize'));
 
   // Archivist physically has ZERO body/outline/note write tools
   assert.equal(archNames.length, 7);

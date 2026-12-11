@@ -43,6 +43,12 @@ class WritingStudioState {
     this.activeAuditSessionId,
     this.docFontFamily,
     this.engineMode = WritingEngineMode.pi,
+    this.chapterActivities = const {},
+    this.splitViewEnabled = false,
+    this.splitRatio = 0.48,
+    this.globalStyleInstruction = '',
+    this.autoEnterDocEditSeq = 0,
+    this.handoffBriefLoading = false,
     this.lastNotice,
   });
 
@@ -74,6 +80,22 @@ class WritingStudioState {
 
   /// 写作工坊引擎分栏：Pi 长篇双代理写作框架 vs NovelAI 官方小说续写。
   final WritingEngineMode engineMode;
+
+  /// #6 Harness 章节实时状态映射（键为项目内规范化相对路径）。
+  final Map<String, WritingChapterActivity> chapterActivities;
+
+  /// 中央主舞台是否开启「左稿纸 | 右主笔」分屏态。
+  final bool splitViewEnabled;
+  final double splitRatio;
+
+  /// 3.3 全局默认文风与写作偏好指令（跨项目复用，持久化于 registry.json）。
+  final String globalStyleInstruction;
+
+  /// 新建文档/章节时自增，通知文档舞台立即切入原地行编辑模式。
+  final int autoEnterDocEditSeq;
+
+  /// 3.2 正在向常驻资料员请求前情交接简报。
+  final bool handoffBriefLoading;
 
   final String? lastNotice;
 
@@ -124,6 +146,12 @@ class WritingStudioState {
     String? docFontFamily,
     bool clearDocFontFamily = false,
     WritingEngineMode? engineMode,
+    Map<String, WritingChapterActivity>? chapterActivities,
+    bool? splitViewEnabled,
+    double? splitRatio,
+    String? globalStyleInstruction,
+    int? autoEnterDocEditSeq,
+    bool? handoffBriefLoading,
     String? lastNotice,
     bool clearNotice = false,
   }) => WritingStudioState(
@@ -167,6 +195,13 @@ class WritingStudioState {
         ? null
         : (docFontFamily ?? this.docFontFamily),
     engineMode: engineMode ?? this.engineMode,
+    chapterActivities: chapterActivities ?? this.chapterActivities,
+    splitViewEnabled: splitViewEnabled ?? this.splitViewEnabled,
+    splitRatio: splitRatio ?? this.splitRatio,
+    globalStyleInstruction:
+        globalStyleInstruction ?? this.globalStyleInstruction,
+    autoEnterDocEditSeq: autoEnterDocEditSeq ?? this.autoEnterDocEditSeq,
+    handoffBriefLoading: handoffBriefLoading ?? this.handoffBriefLoading,
     lastNotice: clearNotice ? null : (lastNotice ?? this.lastNotice),
   );
 }
@@ -198,6 +233,8 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
   PiHostClient? _activeWriterClient;
   NaiAgentCancellation? _activeWriterCancel;
   bool _disposed = false;
+  final Map<String, String> _injectedTreeFingerprintBySession = {};
+  String? _pendingHandoffBrief;
 
   Future<void> ensureLoaded() async {
     if (state.loaded || state.loading) return;
@@ -215,6 +252,9 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         docFontFamily: reg.docFontFamily,
         clearDocFontFamily: reg.docFontFamily == null,
         engineMode: reg.engineMode,
+        globalStyleInstruction: reg.globalStyleInstruction,
+        splitViewEnabled: reg.splitViewEnabled,
+        splitRatio: reg.splitRatio,
       );
       if (state.activeProject != null) {
         await refreshWorkspace(loadWriterHistory: true);
@@ -252,14 +292,23 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         docLines = const [];
       }
     } else if (docPath == null) {
-      if (snap.chapters.isNotEmpty) {
+      // 优先恢复重启前上次打开的文档
+      final remembered = project.lastOpenedDocPath?.trim();
+      if (remembered != null && remembered.isNotEmpty) {
+        try {
+          final raw = await _storage.readTextFile(project, remembered);
+          docPath = remembered;
+          docLines = _splitLinesKeepEmpty(raw);
+        } catch (_) {}
+      }
+      if (docPath == null && snap.chapters.isNotEmpty) {
         docPath = snap.chapters.last.relativePath;
         try {
           docLines = _splitLinesKeepEmpty(
             await _storage.readTextFile(project, docPath),
           );
         } catch (_) {}
-      } else if (snap.notePath != null) {
+      } else if (docPath == null && snap.notePath != null) {
         docPath = snap.notePath;
         try {
           docLines = _splitLinesKeepEmpty(
@@ -326,10 +375,10 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     _watchedRoot = null;
   }
 
-  /// 新建标准写作项目（单书或系列多世界），自动填充默认主笔与资料员模型。
+  /// 新建统一空白写作项目（不再强分单书/多世界，自由资料区按需生长），自动填充默认主笔与资料员模型。
   Future<WritingProjectEntry> createProject({
     required String name,
-    required WritingProjectKind kind,
+    WritingProjectKind kind = WritingProjectKind.singleBook,
     String? initialWorldName,
     String? customParentDir,
   }) async {
@@ -438,24 +487,142 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final project = state.activeProject;
     if (project == null || project.activeWorld == worldName) return;
     if (state.writerRunning) await stopWriter();
+    _pendingHandoffBrief = null;
     await _updateActiveProject(
-      (cur) => cur.copyWith(activeWorld: worldName, updatedAt: DateTime.now()),
+      (cur) => cur.copyWith(
+        activeWorld: worldName,
+        clearLastOpenedDocPath: true,
+        updatedAt: DateTime.now(),
+      ),
     );
     state = state.copyWith(
       clearActiveDoc: true,
       clearJump: true,
       clearPendingDiff: true,
       clearActiveAuditSession: true,
+      chapterActivities: const {},
       writerTurns: const [],
     );
     await refreshWorkspace(loadWriterHistory: true);
   }
 
   Future<void> createWorld(String worldName) async {
+    await createFreeBook(worldName);
+  }
+
+  // ───────── 自由资料区树操作（4 组件原语 + 折叠分组 + 行内拖拽）─────────
+
+  Future<void> createFreeFolder(String name, {String? parentFolderId}) async {
     final project = state.activeProject;
     if (project == null) return;
-    await _storage.createWorldInSeries(project, worldName);
-    await selectWorld(worldName.trim());
+    await _storage.createFreeFolder(
+      project,
+      name: name,
+      parentFolderId: parentFolderId,
+    );
+    await refreshWorkspace();
+  }
+
+  Future<String?> createFreeDocument({
+    required String name,
+    required WritingFreeNodeKind kind,
+    String? parentFolderId,
+    int? wordLimit,
+    bool openInEditMode = true,
+  }) async {
+    final project = state.activeProject;
+    if (project == null) return null;
+    final res = await _storage.createFreeDocument(
+      project,
+      name: name,
+      kind: kind,
+      parentFolderId: parentFolderId,
+      wordLimit: wordLimit,
+    );
+    await refreshWorkspace();
+    if (openInEditMode) {
+      await openDocument(
+        res.relativePath,
+        switchToDocView: !state.splitViewEnabled,
+        enterInlineEdit: true,
+      );
+    }
+    return res.relativePath;
+  }
+
+  Future<String?> createFreeBook(String name, {String? parentFolderId}) async {
+    final project = state.activeProject;
+    if (project == null) return null;
+    final res = await _storage.createBookNode(
+      project,
+      name: name,
+      parentFolderId: parentFolderId,
+    );
+    await refreshWorkspace();
+    await selectWorld(res.bookKey);
+    return res.bookKey;
+  }
+
+  Future<void> toggleFreeFolderExpanded(String nodeId) async {
+    final project = state.activeProject;
+    if (project == null) return;
+    await _storage.toggleFreeFolderExpanded(project, nodeId);
+    await refreshWorkspace();
+  }
+
+  Future<void> renameFreeNode(String nodeId, String newLabel) async {
+    final project = state.activeProject;
+    if (project == null) return;
+    await _storage.renameFreeNode(project, nodeId, newLabel);
+    await refreshWorkspace();
+  }
+
+  Future<void> setFreeNodeKind(
+    String nodeId,
+    WritingFreeNodeKind kind, {
+    int? wordLimit,
+    bool clearWordLimit = false,
+  }) async {
+    final project = state.activeProject;
+    if (project == null) return;
+    await _storage.setFreeNodeKind(
+      project,
+      nodeId,
+      kind,
+      wordLimit: wordLimit,
+      clearWordLimit: clearWordLimit,
+    );
+    await refreshWorkspace();
+  }
+
+  Future<void> moveFreeNode({
+    required String nodeId,
+    String? targetParentId,
+    int? targetIndex,
+  }) async {
+    final project = state.activeProject;
+    if (project == null) return;
+    await _storage.moveFreeNode(
+      project,
+      nodeId: nodeId,
+      targetParentId: targetParentId,
+      targetIndex: targetIndex,
+    );
+    await refreshWorkspace();
+  }
+
+  Future<void> removeFreeNode(
+    String nodeId, {
+    bool deleteFileOnDisk = false,
+  }) async {
+    final project = state.activeProject;
+    if (project == null) return;
+    await _storage.removeFreeNode(
+      project,
+      nodeId,
+      deleteFileOnDisk: deleteFileOnDisk,
+    );
+    await refreshWorkspace();
   }
 
   Future<String?> createNextChapter(String title) async {
@@ -467,12 +634,36 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       title: title,
     );
     await refreshWorkspace();
-    await openDocument(rel);
+    await openDocument(
+      rel,
+      switchToDocView: !state.splitViewEnabled,
+      enterInlineEdit: true,
+    );
     return rel;
   }
 
   void setStageMode(WritingStageMode mode) {
     state = state.copyWith(stageMode: mode);
+  }
+
+  Future<void> setSplitViewEnabled(bool enabled) async {
+    if (state.splitViewEnabled == enabled) return;
+    state = state.copyWith(splitViewEnabled: enabled);
+    await _persistRegistry(
+      projects: state.projects,
+      activeProjectId: state.activeProjectId,
+      splitViewEnabled: enabled,
+    );
+  }
+
+  Future<void> setSplitRatio(double ratio) async {
+    final clamped = ratio.clamp(0.28, 0.72);
+    state = state.copyWith(splitRatio: clamped);
+    await _persistRegistry(
+      projects: state.projects,
+      activeProjectId: state.activeProjectId,
+      splitRatio: clamped,
+    );
   }
 
   void selectAuditSession(String? auditSessionId) {
@@ -482,29 +673,65 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     );
   }
 
-  /// 打开项目内任意 Markdown 文档并可选高亮精确行号区间。
+  void _setChapterActivity(String relativePath, WritingChapterActivity act) {
+    if (_disposed) return;
+    final norm = relativePath.trim().replaceAll('\\', '/');
+    if (norm.isEmpty) return;
+    final next = Map<String, WritingChapterActivity>.from(
+      state.chapterActivities,
+    );
+    if (act == WritingChapterActivity.none) {
+      next.remove(norm);
+    } else {
+      next[norm] = act;
+    }
+    state = state.copyWith(chapterActivities: next);
+  }
+
+  /// 打开项目内任意 Markdown/TXT 文档并可选高亮精确行号区间或自动进入原地行编辑。
   Future<void> openDocument(
     String relativePath, {
     int? highlightStart,
     int? highlightEnd,
     String? jumpReason,
     bool switchToDocView = true,
+    bool enterInlineEdit = false,
   }) async {
     final project = state.activeProject;
     if (project == null) return;
     final norm = relativePath.trim().replaceAll('\\', '/');
     try {
       final raw = await _storage.readTextFile(project, norm);
+      // #6 打开某章时自动消退其「刚完成 ✓」圆标，恢复平静的已归档无图标态
+      var nextActs = state.chapterActivities;
+      if (nextActs[norm] == WritingChapterActivity.completed) {
+        nextActs = Map<String, WritingChapterActivity>.from(nextActs)
+          ..remove(norm);
+      }
       state = state.copyWith(
         activeDocPath: norm,
         activeDocLines: _splitLinesKeepEmpty(raw),
         activeDocEditedDirty: false,
-        stageMode: switchToDocView ? WritingStageMode.document : state.stageMode,
+        chapterActivities: nextActs,
+        stageMode: (switchToDocView && !state.splitViewEnabled)
+            ? WritingStageMode.document
+            : state.stageMode,
         highlightStartLine: highlightStart,
         highlightEndLine: highlightEnd ?? highlightStart,
         jumpBannerReason: jumpReason,
         clearJump: highlightStart == null,
+        autoEnterDocEditSeq: enterInlineEdit
+            ? state.autoEnterDocEditSeq + 1
+            : state.autoEnterDocEditSeq,
       );
+      if (project.lastOpenedDocPath != norm) {
+        unawaited(
+          _updateProjectById(
+            project.id,
+            (cur) => cur.copyWith(lastOpenedDocPath: norm),
+          ).catchError((Object _) {}),
+        );
+      }
     } catch (e) {
       state = state.copyWith(lastNotice: '打开文件失败：$e');
     }
@@ -524,7 +751,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     state = state.copyWith(clearJump: true);
   }
 
-  /// 原地无框行编辑保存（UTF-8 无 BOM + LF）；如为正文章节则标脏提示可通知资料员重核行号。
+  /// 原地无框行编辑保存（UTF-8 无 BOM + LF）；若为正文且已开启 3.1 自动入库则后台静默通知资料员重核行号。
   Future<void> saveInlineDocumentLines(List<String> lines) async {
     final project = state.activeProject;
     final relPath = state.activeDocPath;
@@ -532,11 +759,62 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final text = '${lines.join('\n')}\n';
     await _storage.writeTextFile(project, relPath, text);
     final isBody = relPath.startsWith('正文/');
+    final autoIdx = isBody && project.archivistEnabled && project.autoIndexEnabled;
     state = state.copyWith(
       activeDocLines: List<String>.unmodifiable(lines),
-      activeDocEditedDirty: isBody && project.archivistEnabled,
+      activeDocEditedDirty: isBody && project.archivistEnabled && !autoIdx,
     );
     await refreshWorkspace();
+    if (autoIdx) {
+      _triggerBackgroundAutoIndex(
+        project: project,
+        world: state.activeWorld,
+        relativePath: relPath,
+        reason: '作者刚手动编辑保存了本章，请重读并重核索引出处行号',
+      );
+    }
+  }
+
+  /// 3.1 默认开启的后台异步资料员增量入库（不阻塞主笔，并驱动章节列表 `#6` 暖棕转圈）。
+  void _triggerBackgroundAutoIndex({
+    required WritingProjectEntry project,
+    required String world,
+    required String relativePath,
+    required String reason,
+  }) {
+    if (!project.archivistEnabled || !project.autoIndexEnabled) return;
+    final (pid, mid, _) = resolveArchivistModel(project);
+    if (pid.isEmpty || mid.isEmpty) return;
+    final norm = relativePath.trim().replaceAll('\\', '/');
+    _setChapterActivity(norm, WritingChapterActivity.indexing);
+    state = state.copyWith(archivistBusy: true);
+    unawaited(() async {
+      try {
+        await _archivist.delegateMessage(
+          projectId: project.id,
+          world: world,
+          message:
+              '【自动增量入库】章节 `$norm` 已落盘（$reason）。请重读该章并增量更新或重核事实索引中的摘要与精确行号；若尚未建立索引文件请自动创建。',
+          cancellation: NaiAgentCancellation(),
+        );
+        if (_disposed) return;
+        final isViewing = state.activeDocPath == norm &&
+            (state.stageMode == WritingStageMode.document ||
+                state.splitViewEnabled);
+        _setChapterActivity(
+          norm,
+          isViewing
+              ? WritingChapterActivity.none
+              : WritingChapterActivity.completed,
+        );
+        state = state.copyWith(archivistBusy: false);
+        await refreshWorkspace();
+      } catch (_) {
+        if (_disposed) return;
+        _setChapterActivity(norm, WritingChapterActivity.none);
+        state = state.copyWith(archivistBusy: false);
+      }
+    }());
   }
 
   /// 一键通知右侧常驻资料员重核当前手改章节的全部出处行号。
@@ -544,6 +822,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final project = state.activeProject;
     final relPath = state.activeDocPath;
     if (project == null || relPath == null || !project.archivistEnabled) return;
+    _setChapterActivity(relPath, WritingChapterActivity.indexing);
     state = state.copyWith(archivistBusy: true, activeDocEditedDirty: false);
     try {
       await _archivist.delegateMessage(
@@ -553,6 +832,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         cancellation: NaiAgentCancellation(),
       );
       if (!_disposed) {
+        _setChapterActivity(relPath, WritingChapterActivity.none);
         state = state.copyWith(
           archivistBusy: false,
           lastNotice: '右侧资料员已完成 $relPath 行号重核',
@@ -561,36 +841,71 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       await refreshWorkspace();
     } catch (e) {
       if (!_disposed) {
+        _setChapterActivity(relPath, WritingChapterActivity.error);
         state = state.copyWith(archivistBusy: false, lastNotice: '通知资料员失败：$e');
       }
     }
   }
 
-  /// 确认写入待审阅的旧章 Diff（UTF-8 LF），并按需自动通知常驻资料员重核行号。
+  /// 阅读态划选浮条「资料员核查」：将选中段落与行号直接交由右侧常驻资料员查证。
+  Future<void> askArchivistAboutSelection(WritingQuoteRef ref) async {
+    final project = state.activeProject;
+    if (project == null || !project.archivistEnabled) {
+      state = state.copyWith(lastNotice: '请先在编排器中开启常驻资料员');
+      return;
+    }
+    state = state.copyWith(archivistBusy: true);
+    try {
+      await _archivist.delegateMessage(
+        projectId: project.id,
+        world: state.activeWorld,
+        message:
+            '作者在阅读稿纸时划选了以下片段，请核查其与前文事实、人物设定及索引是否一致，并给出精确出处行号：\n出处：`${ref.displayRef}`\n> ${ref.snippet.replaceAll('\n', '\n> ')}',
+        cancellation: NaiAgentCancellation(),
+      );
+      if (!_disposed) {
+        state = state.copyWith(
+          archivistBusy: false,
+          lastNotice: '资料员已完成 ${ref.displayRef} 核查，结果已写入右侧资料员会话',
+        );
+      }
+    } catch (e) {
+      if (!_disposed) {
+        state = state.copyWith(archivistBusy: false, lastNotice: '资料员核查失败：$e');
+      }
+    }
+  }
+
+  /// 确认写入待审阅的旧章 Diff（UTF-8 LF），并按需自动触发后台资料员增量重核行号。
   Future<void> approvePendingDiff({bool notifyArchivist = true}) async {
     final project = state.activeProject;
     final diff = state.pendingDiff;
     if (project == null || diff == null) return;
     await _storage.writeTextFile(project, diff.relativePath, diff.newContent);
+    final isViewing = state.activeDocPath == diff.relativePath &&
+        (state.stageMode == WritingStageMode.document ||
+            state.splitViewEnabled);
+    _setChapterActivity(
+      diff.relativePath,
+      isViewing ? WritingChapterActivity.none : WritingChapterActivity.completed,
+    );
     state = state.copyWith(
       clearPendingDiff: true,
       lastUndoFile: (relativePath: diff.relativePath, content: diff.oldContent),
-      stageMode: WritingStageMode.writer,
+      stageMode: state.stageMode == WritingStageMode.diff
+          ? WritingStageMode.writer
+          : state.stageMode,
       lastNotice: '已写入 ${diff.relativePath}（UTF-8 LF）',
     );
     await refreshWorkspace();
-    if (notifyArchivist && project.archivistEnabled) {
-      unawaited(
-        _archivist
-            .delegateMessage(
-              projectId: project.id,
-              world: state.activeWorld,
-              message:
-                  '已有章节 `${diff.relativePath}` 已确认修订落盘（原因：${diff.reason}），请重读本章并重核资料索引里指向本章的出处行号。',
-              cancellation: NaiAgentCancellation(),
-            )
-            .then((_) => refreshWorkspace())
-            .catchError((Object _) {}),
+    if (notifyArchivist &&
+        project.archivistEnabled &&
+        project.autoIndexEnabled) {
+      _triggerBackgroundAutoIndex(
+        project: project,
+        world: state.activeWorld,
+        relativePath: diff.relativePath,
+        reason: '已有章节确认修订落盘（${diff.reason}）',
       );
     }
   }
@@ -684,11 +999,63 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     );
   }
 
+  /// 3.1 切换写完/手改后后台自动增量入库开关（默认开启）。
+  Future<void> setAutoIndexEnabled(bool enabled) async {
+    await _updateActiveProject(
+      (cur) => cur.copyWith(
+        autoIndexEnabled: enabled,
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// 3.3 保存全局默认文风指令 + 本项目专属文风补充。
+  Future<void> setStyleInstructions({
+    required String globalInstruction,
+    required String projectInstruction,
+  }) async {
+    final cleanGlobal = globalInstruction.trim();
+    final cleanProject = projectInstruction.trim();
+    state = state.copyWith(globalStyleInstruction: cleanGlobal);
+    final cur = state.activeProject;
+    if (cur != null) {
+      final idx = state.projects.indexWhere((p) => p.id == cur.id);
+      if (idx >= 0) {
+        final nextList = List<WritingProjectEntry>.from(state.projects)
+          ..[idx] = cur.copyWith(
+            styleInstruction: cleanProject,
+            updatedAt: DateTime.now(),
+          );
+        await _persistRegistry(
+          projects: nextList,
+          activeProjectId: state.activeProjectId,
+          globalStyleInstruction: cleanGlobal,
+        );
+        if (!_disposed) {
+          state = state.copyWith(
+            projects: nextList,
+            lastNotice: '已保存全局与本项目文风指令',
+          );
+        }
+        return;
+      }
+    }
+    await _persistRegistry(
+      projects: state.projects,
+      activeProjectId: state.activeProjectId,
+      globalStyleInstruction: cleanGlobal,
+    );
+    if (!_disposed) {
+      state = state.copyWith(lastNotice: '已保存全局文风指令');
+    }
+  }
+
   /// 按卷/部开启干净的新主笔会话（旧 `.jsonl` 保留在会话目录不删除）。
   Future<void> startNewWriterSession() async {
     if (state.writerRunning) await stopWriter();
     final project = state.activeProject;
     if (project == null) return;
+    _pendingHandoffBrief = null;
     final key = project.worldBucketKey(state.activeWorld);
     final nextMap = Map<String, String>.from(project.writerSessionFiles)
       ..remove(key);
@@ -701,8 +1068,57 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     state = state.copyWith(
       writerTurns: const [],
       writerContextTokens: 0,
-      lastNotice: '已开启新一卷的干净主笔会话（历史思维链默认持续保留）',
+      lastNotice: '已开启干净的新主笔会话（历史思维链默认持续保留）',
     );
+  }
+
+  /// 3.2 新主笔会话一键请常驻资料员递交前情交接简报（既展示在主笔流中，又静默注入新会话首轮上下文）。
+  Future<void> requestArchivistHandoffBrief() async {
+    final project = state.activeProject;
+    if (project == null ||
+        !project.archivistEnabled ||
+        state.handoffBriefLoading ||
+        state.writerRunning) {
+      return;
+    }
+    state = state.copyWith(handoffBriefLoading: true, archivistBusy: true);
+    try {
+      final res = await _archivist.requestHandoffBrief(
+        projectId: project.id,
+        world: state.activeWorld,
+        cancellation: NaiAgentCancellation(),
+      );
+      if (_disposed) return;
+      _pendingHandoffBrief = res.reply;
+      final turn = WritingChatTurn(
+        id: 'handoff_${_uuid.v4().substring(0, 8)}',
+        userText: '请资料员递交前情简报',
+        createdAt: DateTime.now(),
+        archivistCalls: [
+          WritingArchivistCallRecord(
+            prompt: '为新主笔会话整理前情主线、人物状态、伏笔与最新章收尾切口',
+            reply: res.reply,
+            locations: res.locations,
+            running: false,
+          ),
+        ],
+        assistantText:
+            '已收到常驻资料员递交的前情简报，并已装载为本轮新会话的前置上下文。直接告诉我接下来想写哪一场戏或第几章即可。',
+      );
+      state = state.copyWith(
+        handoffBriefLoading: false,
+        archivistBusy: false,
+        writerTurns: [...state.writerTurns, turn],
+      );
+    } catch (e) {
+      if (!_disposed) {
+        state = state.copyWith(
+          handoffBriefLoading: false,
+          archivistBusy: false,
+          lastNotice: '请求前情简报失败：$e',
+        );
+      }
+    }
   }
 
   /// 重置常驻资料员会话上下文（不删除磁盘上的 `资料/` 索引文件）。
@@ -995,7 +1411,30 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       });
 
       try {
-        final response = await client.prompt(text);
+        // 静默注入工作区文件树地图（首轮必注，后续仅在目录树变动时补发，前端对话流无任何冗余胶囊横幅）
+        final sessionKey =
+            '${project.id}::${project.worldBucketKey(world)}::${resumeFile?.path ?? 'fresh'}';
+        final treeText = snap.workspaceTreeMapText;
+        final prevFp = _injectedTreeFingerprintBySession[sessionKey];
+        final buf = StringBuffer();
+        if (treeText.isNotEmpty && (resumeFile == null || prevFp != treeText)) {
+          if (resumeFile != null && prevFp != null) {
+            buf.writeln('[工作区文件树已更新]');
+          }
+          buf.writeln(treeText);
+          buf.writeln();
+          _injectedTreeFingerprintBySession[sessionKey] = treeText;
+        }
+        if (_pendingHandoffBrief != null &&
+            _pendingHandoffBrief!.trim().isNotEmpty) {
+          buf.writeln('<archivist_handoff_brief>');
+          buf.writeln(_pendingHandoffBrief!.trim());
+          buf.writeln('</archivist_handoff_brief>');
+          buf.writeln();
+          _pendingHandoffBrief = null;
+        }
+        buf.write(text);
+        final response = await client.prompt(buf.toString());
         final finalSession =
             (response['sessionFile'] as String?)?.trim() ?? initSession;
         if (finalSession != null &&
@@ -1206,6 +1645,8 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
               '修改 $path L$start-L$end',
           onPendingDiffStaged: onPendingDiffStaged,
         );
+      case 'novel_workspace_organize':
+        return _handleWorkspaceOrganize(project: project, params: params);
       case 'novel_export':
         final res = await _storage.exportBook(
           project,
@@ -1285,6 +1726,138 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     }
   }
 
+  Future<Map<String, dynamic>> _handleWorkspaceOrganize({
+    required WritingProjectEntry project,
+    required Map<String, dynamic> params,
+  }) async {
+    final action = (params['action'] as String?)?.trim() ?? '';
+    if (project.writePermission == WritingWritePermission.discuss &&
+        action != 'switch_book') {
+      return {
+        'ok': false,
+        'blocked_reason': 'discuss_readonly',
+        'message': '当前处于「只讨论（只读）」模式，已拦截修改自由资料区结构。',
+      };
+    }
+    final name = (params['name'] as String?)?.trim() ?? '';
+    final path = (params['path'] as String?)?.trim();
+    final parentNameOrId = (params['parent_folder'] as String?)?.trim();
+    final nodeId = (params['node_id'] as String?)?.trim();
+    final content = params['content'] as String?;
+    final wordLimit = (params['word_limit'] as num?)?.toInt();
+
+    // 支持按文件夹 ID 或文件夹显示名解析 parentFolderId
+    String? resolveParentId(List<WritingFreeNode> nodes, String? key) {
+      if (key == null || key.isEmpty) return null;
+      WritingFreeNode? search(List<WritingFreeNode> list) {
+        for (final n in list) {
+          if (n.isFolder && (n.id == key || n.label == key)) return n;
+          if (n.children.isNotEmpty) {
+            final hit = search(n.children);
+            if (hit != null) return hit;
+          }
+        }
+        return null;
+      }
+
+      return search(nodes)?.id;
+    }
+
+    final snap = await _storage.inspectWorkspace(project, world: state.activeWorld);
+    final parentId = resolveParentId(snap.freeNodes, parentNameOrId);
+
+    switch (action) {
+      case 'create_folder':
+        final res = await _storage.createFreeFolder(
+          project,
+          name: name.isEmpty ? '新建分组' : name,
+          parentFolderId: parentId,
+        );
+        unawaited(refreshWorkspace());
+        return {'ok': true, 'node_id': res.created.id, 'label': res.created.label};
+      case 'create_doc':
+      case 'create_index':
+      case 'create_scratchpad':
+        final kind = switch (action) {
+          'create_index' => WritingFreeNodeKind.indexDoc,
+          'create_scratchpad' => WritingFreeNodeKind.scratchpad,
+          _ => WritingFreeNodeKind.doc,
+        };
+        final res = await _storage.createFreeDocument(
+          project,
+          name: name.isNotEmpty
+              ? name
+              : (path != null && path.isNotEmpty ? p.basename(path) : '新建文档'),
+          kind: kind,
+          parentFolderId: parentId,
+          relativePath: path,
+          initialContent: content,
+          wordLimit: wordLimit,
+        );
+        unawaited(refreshWorkspace());
+        return {
+          'ok': true,
+          'node_id': res.created.id,
+          'kind': kind.wireName,
+          'path': res.relativePath,
+        };
+      case 'create_book':
+        final res = await _storage.createBookNode(
+          project,
+          name: name.isEmpty ? '新作品' : name,
+          parentFolderId: parentId,
+        );
+        unawaited(refreshWorkspace());
+        return {
+          'ok': true,
+          'node_id': res.created.id,
+          'book_key': res.bookKey,
+        };
+      case 'rename':
+        if (nodeId == null || nodeId.isEmpty || name.isEmpty) {
+          return {'ok': false, 'message': 'rename 需要提供 node_id 与新 name'};
+        }
+        await _storage.renameFreeNode(project, nodeId, name);
+        unawaited(refreshWorkspace());
+        return {'ok': true, 'node_id': nodeId, 'label': name};
+      case 'move':
+        if (nodeId == null || nodeId.isEmpty) {
+          return {'ok': false, 'message': 'move 需要提供 node_id'};
+        }
+        await _storage.moveFreeNode(
+          project,
+          nodeId: nodeId,
+          targetParentId: parentId,
+        );
+        unawaited(refreshWorkspace());
+        return {'ok': true, 'node_id': nodeId, 'parent_folder_id': parentId};
+      case 'set_kind':
+        if (nodeId == null || nodeId.isEmpty) {
+          return {'ok': false, 'message': 'set_kind 需要提供 node_id'};
+        }
+        final kind = WritingFreeNodeKind.fromName(params['kind'] as String?);
+        await _storage.setFreeNodeKind(
+          project,
+          nodeId,
+          kind,
+          wordLimit: wordLimit,
+        );
+        unawaited(refreshWorkspace());
+        return {'ok': true, 'node_id': nodeId, 'kind': kind.name};
+      case 'switch_book':
+        final targetKey =
+            (params['book_key'] as String?)?.trim() ??
+            (name.isNotEmpty ? name : '');
+        if (targetKey.isEmpty) {
+          return {'ok': false, 'message': 'switch_book 需要提供 book_key 或 name'};
+        }
+        unawaited(selectWorld(targetKey));
+        return {'ok': true, 'active_book': targetKey};
+      default:
+        return {'ok': false, 'message': '未知操作：$action'};
+    }
+  }
+
   Future<Map<String, dynamic>> _handleWriterWrite({
     required WritingProjectEntry project,
     required String path,
@@ -1300,13 +1873,16 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       };
     }
     final norm = path.replaceAll('\\', '/');
-    if (project.archivistEnabled && norm.startsWith('资料/')) {
+    final idxPaths = state.snapshot?.indexRelativePaths ?? const <String>{};
+    if (project.archivistEnabled &&
+        (norm.startsWith('资料/') || idxPaths.contains(norm))) {
       return {
         'ok': false,
         'blocked_reason': 'archivist_owned',
-        'message': '当前已启用独立资料员，`资料/` 索引由资料员专职维护；请改用 `novel_archivist(message)` 通知资料员更新索引。',
+        'message': '当前已启用独立资料员，索引文件由资料员专职维护；请改用 `novel_archivist(message)` 通知资料员更新索引。',
       };
     }
+    final isBody = norm.startsWith('正文/');
     final isExistingChapter = await _storage.isExistingBodyChapter(
       project,
       norm,
@@ -1335,30 +1911,59 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         'path': norm,
         'added_lines': pending.addedCount,
         'removed_lines': pending.removedCount,
-        'message': '该文件为已写好的正文章节（常规写入模式下需作者审阅）。已生成修订 Diff 待作者点击「确认写入并重核行号」。',
+        'message': '该文件为已写好的正文章节（常规写入模式下需作者审阅）。已生成内联修订 Diff 等待作者确认写入。',
       };
     }
 
-    final written = await _storage.writeTextFile(project, norm, newContent);
-    if (written.previousContent != null && !_disposed) {
-      state = state.copyWith(
-        lastUndoFile: (
-          relativePath: written.relativePath,
-          content: written.previousContent!,
-        ),
-      );
+    if (isBody) {
+      _setChapterActivity(norm, WritingChapterActivity.writing);
     }
-    unawaited(refreshWorkspace());
-    return {
-      'ok': true,
-      'status': 'written',
-      'path': written.relativePath,
-      'chars': written.chars,
-      'lines': written.lines,
-    };
+    try {
+      final written = await _storage.writeTextFile(project, norm, newContent);
+      if (written.previousContent != null && !_disposed) {
+        state = state.copyWith(
+          lastUndoFile: (
+            relativePath: written.relativePath,
+            content: written.previousContent!,
+          ),
+        );
+      }
+      if (isBody) {
+        final isViewing = state.activeDocPath == written.relativePath &&
+            (state.stageMode == WritingStageMode.document ||
+                state.splitViewEnabled);
+        _setChapterActivity(
+          written.relativePath,
+          isViewing
+              ? WritingChapterActivity.none
+              : WritingChapterActivity.completed,
+        );
+        if (project.archivistEnabled && project.autoIndexEnabled) {
+          _triggerBackgroundAutoIndex(
+            project: project,
+            world: state.activeWorld,
+            relativePath: written.relativePath,
+            reason: isExistingChapter ? '主笔修订了旧章' : '主笔刚完成新章',
+          );
+        }
+      }
+      unawaited(refreshWorkspace());
+      return {
+        'ok': true,
+        'status': 'written',
+        'path': written.relativePath,
+        'chars': written.chars,
+        'lines': written.lines,
+      };
+    } catch (e) {
+      if (isBody) {
+        _setChapterActivity(norm, WritingChapterActivity.error);
+      }
+      rethrow;
+    }
   }
 
-  /// 构建主笔系统提示词（忠实融合 `E:\A.I\Novel` 的写作铁律 + `creative-prose` 手感松绑 + 双代理分工）。
+  /// 构建主笔系统提示词（自由资料区 + 首轮文件树地图 + 双代理分工 + 3.3 全局/项目文风叠加）。
   String _buildWriterSystemPrompt(
     WritingProjectEntry project,
     WritingWorkspaceSnapshot snap,
@@ -1367,30 +1972,40 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       WritingWritePermission.discuss =>
         '当前落盘权限：【只讨论（只读）】——只讨论剧情、拆大纲、查细节，严禁调用任何写文件工具。',
       WritingWritePermission.standard =>
-        '当前落盘权限：【常规写入】——写新章节、更新 `note.md` 和大纲可直接落盘；修改已存在的旧正文章节时工具会自动生成修订 Diff 等待作者确认。',
+        '当前落盘权限：【常规写入】——写新章节、维护自由资料区文档可直接落盘；修改已存在的旧正文章节时工具会自动在对话中生成内联红绿 Diff 等待作者确认。',
       WritingWritePermission.yolo =>
-        '当前落盘权限：【全自动直写（YOLO）】——新章与旧章均直接落盘，写完仍须通知资料员同步或重核索引。',
+        '当前落盘权限：【全自动直写（YOLO）】——新章与旧章均直接落盘。',
     };
     final archRule = project.archivistEnabled
-        ? '你配有一位常驻图书馆资料员子代理（`novel_archivist`）：凡涉及跨章节回忆细节、完章更新 `资料/` 索引、改章后重核行号、一致性体检或归档起草图鉴，一律交给 `novel_archivist`，切勿自己整章吞读旧文污染创作上下文！拿到资料员返回的 `位置清单` 后，只需用 `novel_read_lines` 按行核对关键几行。大规模整部体检可调用 `novel_audit_parallel` 并行分片检查。'
-        : '作者当前关闭了独立资料员（单主笔直管模式）：可直接使用 `novel_search` 与 `novel_read_lines` 按需查阅，并直接更新 `资料/` 索引。';
+        ? '你配有一位常驻图书馆资料员子代理（`novel_archivist`）：凡涉及跨章节回忆细节、核查人物/物品/时间线、一致性体检或归档起草图鉴，一律交给 `novel_archivist`，切勿自己整章吞读旧文污染创作上下文！拿到资料员返回的 `位置清单` 后，只需用 `novel_read_lines` 按行核对关键几行。${project.autoIndexEnabled ? '（系统已默认开启写完/修订后后台自动增量入库，不必重复手工同步索引，除非你需要资料员立即按特殊口径核查。）' : '每写完一章请调用 `novel_archivist` 增量更新索引。'} 大规模整部体检可调用 `novel_audit_parallel` 并行分片检查。'
+        : '作者当前关闭了独立资料员（单主笔模式）：可直接使用 `novel_search` 与 `novel_read_lines` 按需查阅，并按需自行维护索引文档。';
+
+    final styleBlocks = <String>[
+      if (state.globalStyleInstruction.trim().isNotEmpty)
+        '### 全局默认文风\n${state.globalStyleInstruction.trim()}',
+      if (project.styleInstruction.trim().isNotEmpty)
+        '### 本项目专属补充\n${project.styleInstruction.trim()}',
+    ];
+    final styleSection = styleBlocks.isEmpty
+        ? ''
+        : '\n## 作者文风与写作偏好（最高叙事优先级）\n${styleBlocks.join('\n\n')}\n';
 
     return '''
-你是写作工坊项目《${project.name}》（当前作品/世界：${snap.activeWorld}，模式：${project.kind == WritingProjectKind.series ? '系列多世界' : '单书项目'}）的主笔。
+你是写作工坊项目《${project.name}》（当前作品/卷册：${snap.activeWorld}）的主笔。
 
-## 工作流与上下文纪律
-1. **开写前按需切片备稿**：准备续写新章时，先调用 `novel_prep` 一次取回核心人设、`note.md`、上一章末尾约 60 行，以及大纲当前部和索引相关节；绝不盲目把全书或整份长文档塞进上下文。
-2. **计划与事实严格分层**：`正文/` 是唯一事实来源；`note.md`（上限 ${project.noteLimit} 字）和 `大纲/` 是计划，写完一整部时把 `note.md` 实际改动与未回收伏笔归并回大纲再换下一部。
-3. **双代理分工**：$archRule
-4. **$permRule**
-5. **完章收尾**：每写完一章，调用 `novel_check` 核对字数与编号格式、更新 `note.md` 进度（确保 ≤ ${project.noteLimit} 字），并在独立资料员开启时立即调用 `novel_archivist` 增量入库本章索引。
+## 工作区结构与上下文纪律
+1. **自由资料区与文件树地图**：每次新会话首轮会自动附带 `<workspace_tree>` 地图（展示自由资料区的分组、文档、索引、草稿纸、作品切换器及当前正文卷章）。新项目默认是干净的空白书桌，你可以按剧情与作者需要调用 `novel_workspace_organize` 自主建立分组、人设、大纲、草稿纸、索引或多卷作品，绝不强行套用固定文件名。
+2. **开写前按需切片备稿**：若已有前文或设定资料，可调用 `novel_prep` 或 `novel_read_lines` 精准取回所需片段与上一章末尾，绝不盲目把全书塞进上下文。
+3. **计划与事实严格分层**：`正文/` 是唯一事实来源；草稿纸、大纲与灵感文档属于计划与备忘，不要与已发生的正文事实混淆。
+4. **双代理分工**：$archRule
+5. **$permRule**
 
 ## 叙事写作手感（松绑，非死板清单）
 - 想清楚这场戏往哪走就落笔，不必在思考里预写整章正文或逐句自我审查把文气审僵；
 - 大纲给方向，不给台词，不要把大纲里的概括句直接搬进正文；
 - 不必每一句都推进主线，该慢就慢，误会、情绪和谜底不必在一章内交代完，收尾可停在一个画面或一句话，不替读者总结；
 - 贴着人物限知视角写：人物只知道他此刻知道的事；感受藏在动作与话里，不必旁白解释；句子长短跟着节奏走。
-''';
+$styleSection''';
   }
 
   /// 解析当前主笔应使用的第三方模型（缺省时回退到 Text Agent 或已启用的首个支持工具模型）。
@@ -1624,12 +2239,19 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     String? docFontFamily,
     bool overrideFont = false,
     WritingEngineMode? engineMode,
+    String? globalStyleInstruction,
+    bool? splitViewEnabled,
+    double? splitRatio,
   }) async {
     await _storage.saveRegistry(
       projects: projects,
       activeProjectId: activeProjectId,
       docFontFamily: overrideFont ? docFontFamily : state.docFontFamily,
       engineMode: engineMode ?? state.engineMode,
+      globalStyleInstruction:
+          globalStyleInstruction ?? state.globalStyleInstruction,
+      splitViewEnabled: splitViewEnabled ?? state.splitViewEnabled,
+      splitRatio: splitRatio ?? state.splitRatio,
     );
   }
 
@@ -1676,8 +2298,12 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         final content = msg['content'];
         if (role == 'user') {
           if (current != null) turns.add(current);
-          final text = _flattenPiContent(content, includeThinking: false).text;
-          charsTotal += text.length;
+          final rawUserText = _flattenPiContent(
+            content,
+            includeThinking: false,
+          ).text;
+          final text = _stripSilentInjectedBlocks(rawUserText);
+          charsTotal += rawUserText.length;
           current = WritingChatTurn(
             id: (obj['id'] as String?) ?? 'h_${turns.length}',
             userText: text,
@@ -1742,7 +2368,22 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     return lines;
   }
 
+  static final RegExp _silentWorkspaceTreeRe = RegExp(
+    r'^(?:\[工作区文件树已更新\]\s*)?<workspace_tree[\s\S]*?</workspace_tree>\s*',
+  );
+  static final RegExp _silentHandoffBriefRe = RegExp(
+    r'^<archivist_handoff_brief>[\s\S]*?</archivist_handoff_brief>\s*',
+  );
+
+  static String _stripSilentInjectedBlocks(String raw) {
+    var out = raw.trimLeft();
+    out = out.replaceFirst(_silentWorkspaceTreeRe, '').trimLeft();
+    out = out.replaceFirst(_silentHandoffBriefRe, '').trimLeft();
+    return out;
+  }
+
   static String _friendlyToolLabel(String toolName) => switch (toolName) {
+    'novel_workspace_organize' => '整理自由资料区',
     'novel_prep' => '切片备稿',
     'novel_status' => '查看工作区状态',
     'novel_toc' => '读取目录结构',

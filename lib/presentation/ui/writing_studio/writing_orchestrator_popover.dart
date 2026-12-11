@@ -91,15 +91,9 @@ class _WritingOrchestratorButtonState extends State<WritingOrchestratorButton> {
   String _shortModelLabel(String providerId, String modelId) {
     if (modelId.isEmpty) return '未选模型';
     for (final m in widget.data.availableModels) {
-      if (m.matches(providerId, modelId)) return _compactName(m.label);
+      if (m.matches(providerId, modelId)) return m.label.trim();
     }
-    return _compactName(modelId);
-  }
-
-  static String _compactName(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.length <= 16) return trimmed;
-    return '${trimmed.substring(0, 15)}…';
+    return modelId.trim();
   }
 
   static String _effortZh(String effort) => switch (effort) {
@@ -197,6 +191,12 @@ class _WritingOrchestratorButtonState extends State<WritingOrchestratorButton> {
                         color: archText,
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    key: const Key('writing-orchestrator-archivist-effort'),
+                    _effortZh(d.resolvedArchivistEffort),
+                    style: UiText.mono(10.5, color: archAccent.withValues(alpha: 0.78)),
                   ),
                 ] else ...[
                   Text(
@@ -679,6 +679,52 @@ class _WritingOrchestratorOverlayState
                                       ],
                                     ],
                                   ),
+                                if (d.archivistEnabled &&
+                                    widget.actions.onSetAutoIndexEnabled !=
+                                        null) ...[
+                                  const SizedBox(height: 8),
+                                  Divider(
+                                    height: 1,
+                                    color: WritingArchivistPalette.border(c)
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '写完 / 修订后后台自动增量入库',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: UiText.sans(
+                                            11,
+                                            color: c.muted,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        height: 20,
+                                        child: Transform.scale(
+                                          scale: 0.72,
+                                          alignment: Alignment.centerRight,
+                                          child: Switch(
+                                            key: const Key(
+                                              'writing-orchestrator-auto-index-switch',
+                                            ),
+                                            value: d.autoIndexEnabled,
+                                            activeThumbColor: c.dark
+                                                ? const Color(0xFF191613)
+                                                : Colors.white,
+                                            activeTrackColor: archAccent,
+                                            onChanged: widget
+                                                .actions
+                                                .onSetAutoIndexEnabled,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),

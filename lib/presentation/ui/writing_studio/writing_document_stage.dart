@@ -49,6 +49,7 @@ class WritingDocumentStage extends StatefulWidget {
     this.fontFamily,
     required this.onEditingChanged,
     required this.onReturnToWriter,
+    this.onQuoteSelection,
   });
 
   final WritingStudioViewData data;
@@ -57,6 +58,7 @@ class WritingDocumentStage extends StatefulWidget {
   final String? fontFamily;
   final ValueChanged<bool> onEditingChanged;
   final VoidCallback onReturnToWriter;
+  final ValueChanged<WritingQuoteRef>? onQuoteSelection;
 
   @override
   State<WritingDocumentStage> createState() => _WritingDocumentStageState();
@@ -77,9 +79,11 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   int _loadedChapterCount = -1;
   bool _dirtySinceOpen = false;
   Timer? _autoSaveTimer;
+  String _selectedPlainText = '';
 
-  static final RegExp _indexRefPattern = RegExp(
-    r'([（(])(\d{1,3}):(\d+)(?:[–\-—](\d+))?([）)])',
+  static final RegExp _parenGroupPattern = RegExp(r'([（(])([^）)\n]{3,160})([）)])');
+  static final RegExp _chapLineRefPattern = RegExp(
+    r'(\d{1,3}):(\d+)(?:[–\-—](\d+))?',
   );
   static final RegExp _orderedListPattern = RegExp(r'^\s*\d+\.\s+');
   static final RegExp _unorderedListPattern = RegExp(r'^\s*[-*+]\s+');
@@ -111,6 +115,7 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
       if (_dirtySinceOpen) {
         _flushSaveNow();
       }
+      _selectedPlainText = '';
       _disposeEditors();
       _syncFromProps(force: true);
       if (widget.editing) {
@@ -127,6 +132,7 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
     }
 
     if (oldWidget.editing != widget.editing) {
+      _selectedPlainText = '';
       if (widget.editing) {
         _ensureEditorsInitialized();
         final target = _activeLineIndex.clamp(
@@ -400,12 +406,14 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   }
 
   /// 将原始文档行切分为逻辑 Markdown 块（仅在文档变化或切出编辑态时计算一次）。
-  /// 对于 `资料/` 索引文件，在每个 `(20:207–231)` 后原位追加行内可点橙色 `[↗](writing-loc://N)`，
-  /// 彻底淘汰行下密集胶囊。
+  /// 对于 `资料/` 或任意标记为 `index` 的索引文件，将括号内的 `(01:15)` / `（01:15、20:207–231）`
+  /// 原位渲染为括号内橙色超链接 `（01:15↗）` / `（01:15↗、20:207–231↗）`。
   void _rebuildPreviewBlocks() {
     final docPath = widget.data.activeDocPath ?? '';
     final isIndexFile =
-        docPath.startsWith('资料/') || docPath.contains('/资料/');
+        docPath.startsWith('资料/') ||
+        docPath.contains('/资料/') ||
+        (widget.data.snapshot?.indexRelativePaths.contains(docPath) ?? false);
     final chaptersByNum = <int, String>{};
     for (final ch in widget.data.snapshot?.chapters ?? const <WritingChapterInfo>[]) {
       final num = ch.number;
@@ -599,24 +607,31 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
 
     final links = <String, WritingLocationRef>{};
     var seq = 0;
-    final transformed = raw.replaceAllMapped(_indexRefPattern, (m) {
-      final chapNum = int.tryParse(m.group(2) ?? '');
-      final start = int.tryParse(m.group(3) ?? '');
-      if (chapNum == null || start == null) {
-        return m.group(0)!;
-      }
-      final end = int.tryParse(m.group(4) ?? '') ?? start;
-      final rel = chaptersByNum[chapNum];
-      if (rel == null) return m.group(0)!;
-      final token = 'writing-loc://$seq';
-      seq++;
-      links[token] = WritingLocationRef(
-        relativePath: rel,
-        startLine: start,
-        endLine: end,
-      );
-      // 保留原始 `(20:207–231)` 文案，仅紧随其后追加一枚行内可点橙色小箭头 `↗`
-      return '${m.group(0)}[↗]($token)';
+    final transformed = raw.replaceAllMapped(_parenGroupPattern, (groupMatch) {
+      final openParen = groupMatch.group(1)!;
+      final inner = groupMatch.group(2)!;
+      final closeParen = groupMatch.group(3)!;
+      var replacedAny = false;
+      final nextInner = inner.replaceAllMapped(_chapLineRefPattern, (m) {
+        final chapNum = int.tryParse(m.group(1) ?? '');
+        final start = int.tryParse(m.group(2) ?? '');
+        if (chapNum == null || start == null) return m.group(0)!;
+        final end = int.tryParse(m.group(3) ?? '') ?? start;
+        final rel = chaptersByNum[chapNum];
+        if (rel == null) return m.group(0)!;
+        final token = 'writing-loc://$seq';
+        seq++;
+        replacedAny = true;
+        links[token] = WritingLocationRef(
+          relativePath: rel,
+          startLine: start,
+          endLine: end,
+        );
+        // #2 箭头置入括号内，整段 `章:行↗` 化为行内橙色可点超链接
+        return '[${m.group(0)}↗]($token)';
+      });
+      if (!replacedAny) return groupMatch.group(0)!;
+      return '$openParen$nextInner$closeParen';
     });
 
     return _DocMdBlock(
@@ -626,6 +641,46 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
       topGap: topGap,
       isHeading: isHeading,
       linkMap: links,
+    );
+  }
+
+  WritingQuoteRef _buildQuoteRefFromSelection(String rawText) {
+    final docPath = widget.data.activeDocPath ?? '';
+    final cleaned = rawText.trim();
+    final pieces = cleaned
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    var startLine = 1;
+    var endLine = 1;
+    if (pieces.isNotEmpty && _lines.isNotEmpty) {
+      final firstNeedle = pieces.first.length > 24
+          ? pieces.first.substring(0, 24)
+          : pieces.first;
+      final lastNeedle = pieces.last.length > 24
+          ? pieces.last.substring(0, 24)
+          : pieces.last;
+      for (var i = 0; i < _lines.length; i++) {
+        if (_lines[i].contains(firstNeedle)) {
+          startLine = i + 1;
+          endLine = i + 1;
+          break;
+        }
+      }
+      for (var i = startLine - 1; i < _lines.length; i++) {
+        if (_lines[i].contains(lastNeedle)) {
+          endLine = i + 1;
+          break;
+        }
+      }
+    }
+    return WritingQuoteRef(
+      id: 'q_${DateTime.now().microsecondsSinceEpoch}',
+      relativePath: docPath,
+      startLine: startLine,
+      endLine: endLine < startLine ? startLine : endLine,
+      snippet: cleaned.length > 360 ? '${cleaned.substring(0, 360)}…' : cleaned,
     );
   }
 
@@ -746,58 +801,187 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
             ),
           ),
 
-        // 稿纸主体：全面虚拟化 ListView.builder（零全量渲染、零 IntrinsicHeight）
+        // 稿纸主体：全面虚拟化 ListView.builder（#1 强制满宽左对齐 + 阅读态划选浮条）
         Expanded(
-          child: Scrollbar(
-            controller: _scrollController,
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(32, 24, 32, 96),
-              itemCount: itemCount,
-              itemBuilder: (context, itemIndex) {
-                if (itemIndex == 0) {
-                  return Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 740),
-                      child: _buildDocumentHeader(
-                        context: context,
-                        docPath: docPath,
-                        totalChars: totalChars,
-                        isBodyFile: isBodyFile,
-                      ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: () {
+                  final listView = Scrollbar(
+                    controller: _scrollController,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(32, 24, 32, 96),
+                      itemCount: itemCount,
+                      itemBuilder: (context, itemIndex) {
+                        if (itemIndex == 0) {
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 740),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: _buildDocumentHeader(
+                                  context: context,
+                                  docPath: docPath,
+                                  totalChars: totalChars,
+                                  isBodyFile: isBodyFile,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        if (widget.editing) {
+                          final lineIndex = itemIndex - 1;
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 740),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: _buildEditLineRow(
+                                  context: context,
+                                  index: lineIndex,
+                                  lineNo: lineIndex + 1,
+                                  gutterWidth: gutterWidth,
+                                  lineStyle: lineStyle,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final block = _previewBlocks[itemIndex - 1];
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 740),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: _buildPreviewBlock(
+                                context: context,
+                                block: block,
+                                fontFamily: effectiveFont,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   );
-                }
-
-                if (widget.editing) {
-                  final lineIndex = itemIndex - 1;
-                  return Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 740),
-                      child: _buildEditLineRow(
-                        context: context,
-                        index: lineIndex,
-                        lineNo: lineIndex + 1,
-                        gutterWidth: gutterWidth,
-                        lineStyle: lineStyle,
-                      ),
-                    ),
+                  if (widget.editing) return listView;
+                  return SelectionArea(
+                    onSelectionChanged: (content) {
+                      final next = content?.plainText.trim() ?? '';
+                      if (next != _selectedPlainText && mounted) {
+                        setState(() => _selectedPlainText = next);
+                      }
+                    },
+                    child: listView,
                   );
-                }
-
-                final block = _previewBlocks[itemIndex - 1];
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 740),
-                    child: _buildPreviewBlock(
-                      context: context,
-                      block: block,
-                      fontFamily: effectiveFont,
+                }(),
+              ),
+              // 阅读态划选段落浮条（引用给主笔 / 资料员核查 / 复制）
+              if (!widget.editing && _selectedPlainText.isNotEmpty)
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 20,
+                  child: Center(
+                    child: Container(
+                      key: const Key('writing-selection-floating-bar'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.panel,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: c.strong),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: c.dark ? 0.48 : 0.14,
+                            ),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          if (widget.onQuoteSelection != null)
+                            _SelectionBarBtn(
+                              key: const Key('writing-selection-quote-btn'),
+                              icon: WritingWriterIcon(size: 13, color: c.ink),
+                              label: '引用给主笔',
+                              color: c.ink,
+                              onTap: () {
+                                final ref = _buildQuoteRefFromSelection(
+                                  _selectedPlainText,
+                                );
+                                setState(() => _selectedPlainText = '');
+                                widget.onQuoteSelection!(ref);
+                              },
+                            ),
+                          if (d.archivistEnabled &&
+                              widget.actions.onAskArchivistAboutSelection !=
+                                  null)
+                            _SelectionBarBtn(
+                              key: const Key('writing-selection-archivist-btn'),
+                              icon: WritingArchivistIcon(
+                                size: 13,
+                                color: archAccent,
+                              ),
+                              label: '资料员核查',
+                              color: archText,
+                              onTap: () {
+                                final ref = _buildQuoteRefFromSelection(
+                                  _selectedPlainText,
+                                );
+                                setState(() => _selectedPlainText = '');
+                                widget.actions.onOpenArchivistDock();
+                                widget.actions.onAskArchivistAboutSelection!(
+                                  ref,
+                                );
+                              },
+                            ),
+                          _SelectionBarBtn(
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              size: 13,
+                              color: c.muted,
+                            ),
+                            label: '复制',
+                            color: c.muted,
+                            onTap: () {
+                              unawaited(
+                                Clipboard.setData(
+                                  ClipboardData(text: _selectedPlainText),
+                                ),
+                              );
+                              setState(() => _selectedPlainText = '');
+                            },
+                          ),
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _selectedPlainText = ''),
+                            borderRadius: BorderRadius.circular(5),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 13.5,
+                                color: c.faint,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+            ],
           ),
         ),
       ],
@@ -1228,46 +1412,49 @@ class WritingDiffStage extends StatelessWidget {
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 780),
-                  child: Container(
-                    color: bg,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 38,
-                          child: Text(
-                            h.lineNumber > 0 ? '${h.lineNumber}' : '',
-                            textAlign: TextAlign.right,
-                            style: UiText.mono(10.5, color: c.faint),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          prefix,
-                          style: UiText.mono(
-                            12.5,
-                            color: prefixColor,
-                            weight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: SelectableText(
-                            h.text.isEmpty ? ' ' : h.text,
-                            style: UiText.sans(
-                              13.5,
-                              color: isDel
-                                  ? c.muted.withValues(alpha: 0.85)
-                                  : c.ink,
-                              height: 1.65,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Container(
+                      color: bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 38,
+                            child: Text(
+                              h.lineNumber > 0 ? '${h.lineNumber}' : '',
+                              textAlign: TextAlign.right,
+                              style: UiText.mono(10.5, color: c.faint),
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          Text(
+                            prefix,
+                            style: UiText.mono(
+                              12.5,
+                              color: prefixColor,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: SelectableText(
+                              h.text.isEmpty ? ' ' : h.text,
+                              style: UiText.sans(
+                                13.5,
+                                color: isDel
+                                    ? c.muted.withValues(alpha: 0.85)
+                                    : c.ink,
+                                height: 1.65,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1276,6 +1463,43 @@ class WritingDiffStage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SelectionBarBtn extends StatelessWidget {
+  const _SelectionBarBtn({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final Widget icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            icon,
+            Text(
+              label,
+              style: UiText.sans(11.5, weight: FontWeight.w500, color: color),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

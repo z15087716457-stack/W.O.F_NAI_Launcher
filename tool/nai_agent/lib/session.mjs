@@ -113,7 +113,8 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   // Detailed tool usage lives in the built-in skill; only the entry points stay here.
   const toolMap = isNovelWriterProfile
     ? ['Tool map (Writing Studio — Main Writer):',
-      '- Surgical prep & inspection: novel_status, novel_toc, novel_prep (loads persona + note.md + target outline/index slices + previous chapter tail), novel_read_lines, novel_search, novel_check.',
+      '- Workspace free-area organization: novel_workspace_organize (create folders, docs, index files, scratchpads, or book/volume switchers; rename/move/retype nodes; switch active book).',
+      '- Surgical prep & inspection: novel_status, novel_toc, novel_prep (loads persona/notes/target outline & index slices + previous chapter tail), novel_read_lines, novel_search, novel_check.',
       '- Drafting & revision (UTF-8 no-BOM LF, permission-enforced): novel_write_file, novel_edit_lines.',
       '- Persistent Archivist library subagent: novel_archivist(message) for cross-chapter fact queries (returns concise conclusion + `path:start-end`), index sync after writing/editing, consistency checks, or compendium drafting.',
       '- Large-scale parallel read-only audit: novel_audit_parallel(tasks) to fan out concurrent read-only Archivist shards.',
@@ -122,7 +123,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     : isNovelArchivistProfile
       ? ['Tool map (Writing Studio — Persistent Archivist, body READ-ONLY):',
         '- Read & search: novel_status, novel_toc, novel_read_lines, novel_search, novel_check.',
-        '- Index-only writes (hard-locked strictly to `资料/`): novel_index_write, novel_index_patch.',
+        '- Index-only writes (hard-locked to registered `index` files or `资料/`; body `正文/` strictly read-only): novel_index_write, novel_index_patch.',
       ].join('\n')
       : isNovelArchivistReadOnlyProfile
         ? ['Tool map (Writing Studio — Read-Only Parallel Audit Archivist):',

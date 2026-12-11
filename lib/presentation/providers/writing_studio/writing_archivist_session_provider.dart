@@ -682,6 +682,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
         project: project,
         world: snap.activeWorld,
         indexRelativePath: indexRel,
+        allowedIndexPaths: snap.indexRelativePaths,
         readOnlyAudit: tgt.isReadOnlyAudit,
       );
 

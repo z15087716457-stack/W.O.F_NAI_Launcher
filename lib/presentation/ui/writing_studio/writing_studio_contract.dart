@@ -85,6 +85,12 @@ class WritingStudioViewData {
     this.engineMode = WritingEngineMode.pi,
     this.docFontFamily,
     this.availableSystemFonts = const [],
+    this.chapterActivities = const {},
+    this.splitViewEnabled = false,
+    this.splitRatio = 0.48,
+    this.globalStyleInstruction = '',
+    this.autoEnterDocEditSeq = 0,
+    this.handoffBriefLoading = false,
     this.lastNotice,
   });
 
@@ -118,9 +124,25 @@ class WritingStudioViewData {
   final WritingEngineMode engineMode;
   final String? docFontFamily;
   final List<String> availableSystemFonts;
+  final Map<String, WritingChapterActivity> chapterActivities;
+  final bool splitViewEnabled;
+  final double splitRatio;
+  final String globalStyleInstruction;
+  final int autoEnterDocEditSeq;
+  final bool handoffBriefLoading;
   final String? lastNotice;
 
   bool get archivistEnabled => activeProject?.archivistEnabled ?? true;
+
+  bool get autoIndexEnabled => activeProject?.autoIndexEnabled ?? true;
+
+  String get projectStyleInstruction => activeProject?.styleInstruction ?? '';
+
+  bool get hasAnyStyleInstruction =>
+      globalStyleInstruction.trim().isNotEmpty ||
+      projectStyleInstruction.trim().isNotEmpty;
+
+  List<WritingFreeNode> get freeNodes => snapshot?.freeNodes ?? const [];
 
   WritingWritePermission get writePermission =>
       activeProject?.writePermission ?? WritingWritePermission.standard;
@@ -170,6 +192,18 @@ class WritingStudioActions {
     required this.onRefreshWorkspace,
     this.onSetDocFontFamily,
     this.onSetEngineMode,
+    this.onCreateFreeItem,
+    this.onToggleFreeFolder,
+    this.onRenameFreeNode,
+    this.onSetFreeNodeKind,
+    this.onMoveFreeNode,
+    this.onRemoveFreeNode,
+    this.onSetSplitViewEnabled,
+    this.onSetSplitRatio,
+    this.onSetAutoIndexEnabled,
+    this.onOpenStyleInstructions,
+    this.onRequestHandoffBrief,
+    this.onAskArchivistAboutSelection,
   });
 
   final VoidCallback onMountFolder;
@@ -206,4 +240,17 @@ class WritingStudioActions {
   final VoidCallback onRefreshWorkspace;
   final ValueChanged<String?>? onSetDocFontFamily;
   final ValueChanged<WritingEngineMode>? onSetEngineMode;
+  final ValueChanged<WritingFreeNodeKind>? onCreateFreeItem;
+  final ValueChanged<String>? onToggleFreeFolder;
+  final ValueChanged<WritingFreeNode>? onRenameFreeNode;
+  final void Function(String nodeId, WritingFreeNodeKind kind)? onSetFreeNodeKind;
+  final void Function(String nodeId, String? targetParentId, int? targetIndex)?
+  onMoveFreeNode;
+  final ValueChanged<WritingFreeNode>? onRemoveFreeNode;
+  final ValueChanged<bool>? onSetSplitViewEnabled;
+  final ValueChanged<double>? onSetSplitRatio;
+  final ValueChanged<bool>? onSetAutoIndexEnabled;
+  final VoidCallback? onOpenStyleInstructions;
+  final VoidCallback? onRequestHandoffBrief;
+  final ValueChanged<WritingQuoteRef>? onAskArchivistAboutSelection;
 }

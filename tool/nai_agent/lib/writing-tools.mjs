@@ -129,9 +129,38 @@ const novelAuditParallelTool = {
   }, { additionalProperties: false }),
 };
 
+const novelWorkspaceOrganizeTool = {
+  name: 'novel_workspace_organize',
+  description: [
+    'Organize the Writing Studio free-area file tree (create foldable folders, docs, index files, scratchpads with optional word budget, or book/volume switchers; rename/move nodes; change semantic kind; or switch active book).',
+    'Respects discuss (read-only) mode and never silently deletes existing disk files.',
+  ].join(' '),
+  parameters: Type.Object({
+    action: E([
+      'create_folder',
+      'create_doc',
+      'create_index',
+      'create_scratchpad',
+      'create_book',
+      'rename',
+      'move',
+      'set_kind',
+      'switch_book',
+    ]),
+    name: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+    path: Type.Optional(Type.String({ minLength: 1, maxLength: 260 })),
+    parent_folder: Type.Optional(Type.String({ maxLength: 120 })),
+    node_id: Type.Optional(Type.String({ maxLength: 120 })),
+    kind: Type.Optional(E(['folder', 'doc', 'index', 'scratchpad', 'book'])),
+    word_limit: Type.Optional(Type.Integer({ minimum: 100, maximum: 500000 })),
+    content: Type.Optional(Type.String({ maxLength: 200000 })),
+    book_key: Type.Optional(Type.String({ maxLength: 120 })),
+  }, { additionalProperties: false }),
+};
+
 const novelIndexWriteTool = {
   name: 'novel_index_write',
-  description: 'Write or create a file strictly inside `资料/` (fact index `资料/<world>.md`, compendium draft `资料/<world>_图鉴草稿.md`, or audit report). Physically blocked from writing anywhere outside `资料/`.',
+  description: 'Write or create a fact-index Markdown file inside `资料/` or any file registered as an `index` node in the workspace tree. Physically blocked from writing body chapters (`正文/`) or non-index files.',
   parameters: Type.Object({
     path: Type.String({ minLength: 1, maxLength: 260 }),
     content: Type.String({ maxLength: 200000 }),
@@ -140,7 +169,7 @@ const novelIndexWriteTool = {
 
 const novelIndexPatchTool = {
   name: 'novel_index_patch',
-  description: 'Replace a 1-based inclusive line range [start_line..end_line] strictly inside a `资料/` Markdown file (UTF-8 without BOM, LF). Physically blocked outside `资料/`.',
+  description: 'Replace a 1-based inclusive line range [start_line..end_line] strictly inside a registered `index` file or `资料/` Markdown file (UTF-8 without BOM, LF). Physically blocked from body chapters (`正文/`) and non-index files.',
   parameters: Type.Object({
     path: Type.String({ minLength: 1, maxLength: 260 }),
     start_line: Type.Integer({ minimum: 1 }),
@@ -158,6 +187,7 @@ export const novelWriterToolDefinitions = [
   novelCheckTool,
   novelWriteFileTool,
   novelEditLinesTool,
+  novelWorkspaceOrganizeTool,
   novelExportTool,
   novelArchivistBridgeTool,
   novelAuditParallelTool,

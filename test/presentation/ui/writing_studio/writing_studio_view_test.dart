@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/writing_studio/writing_document_stage.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_icons.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_view.dart';
@@ -20,6 +21,9 @@ WritingStudioViewData _sampleData({
   int writerContextWindow = 1000000,
   String? docFontFamily,
   List<String> availableSystemFonts = const ['SimSun', 'KaiTi', 'Microsoft YaHei'],
+  Map<String, WritingChapterActivity> chapterActivities = const {},
+  bool splitViewEnabled = false,
+  String globalStyleInstruction = '',
 }) {
   final project = activeProject;
   return WritingStudioViewData(
@@ -66,6 +70,9 @@ WritingStudioViewData _sampleData({
     resolvedArchivistEffort: 'low',
     docFontFamily: docFontFamily,
     availableSystemFonts: availableSystemFonts,
+    chapterActivities: chapterActivities,
+    splitViewEnabled: splitViewEnabled,
+    globalStyleInstruction: globalStyleInstruction,
   );
 }
 
@@ -78,9 +85,15 @@ WritingStudioActions _noopActions({
   ValueChanged<String>? onSendWriterMessage,
   ValueChanged<List<String>>? onSaveInlineLines,
   VoidCallback? onApprovePendingDiff,
+  VoidCallback? onRejectPendingDiff,
   ValueChanged<WritingLocationRef>? onJumpToLocation,
   ValueChanged<String?>? onSetDocFontFamily,
   ValueChanged<WritingEngineMode>? onSetEngineMode,
+  ValueChanged<bool>? onSetSplitViewEnabled,
+  ValueChanged<bool>? onSetAutoIndexEnabled,
+  VoidCallback? onOpenStyleInstructions,
+  VoidCallback? onRequestHandoffBrief,
+  ValueChanged<WritingFreeNodeKind>? onCreateFreeItem,
 }) => WritingStudioActions(
   onMountFolder: onMountFolder ?? () {},
   onCreateProject: onCreateProject ?? () {},
@@ -96,7 +109,7 @@ WritingStudioActions _noopActions({
   onSaveInlineLines: onSaveInlineLines ?? (_) {},
   onNotifyArchivistRecheck: () {},
   onApprovePendingDiff: onApprovePendingDiff ?? () {},
-  onRejectPendingDiff: () {},
+  onRejectPendingDiff: onRejectPendingDiff ?? () {},
   onUndoLastWrite: () {},
   onSendWriterMessage: onSendWriterMessage ?? (_) {},
   onStopWriter: () {},
@@ -116,6 +129,11 @@ WritingStudioActions _noopActions({
   onRefreshWorkspace: () {},
   onSetDocFontFamily: onSetDocFontFamily,
   onSetEngineMode: onSetEngineMode,
+  onSetSplitViewEnabled: onSetSplitViewEnabled,
+  onSetAutoIndexEnabled: onSetAutoIndexEnabled,
+  onOpenStyleInstructions: onOpenStyleInstructions,
+  onRequestHandoffBrief: onRequestHandoffBrief,
+  onCreateFreeItem: onCreateFreeItem,
 );
 
 Widget _host(Widget child) => MaterialApp(
@@ -437,16 +455,20 @@ void main() {
     expect(toggleRect.right, lessThanOrEqualTo(1360 - WindowChromeScope.controlsWidth));
     expect(find.byKey(const Key('window-header-background-drag')), findsAtLeastNWidgets(1));
 
-    // #8 资料索引彻底去除厚重行下胶囊，保留紧贴括号的行内橙色可点 `↗` 跳行链接
+    // #2 资料索引彻底去除厚重行下胶囊，将 `章:行↗` 整体置入括号内成为可点橙色超链接
     expect(find.textContaining('跳行 正文/奈落/01_坠落.md'), findsNothing);
     final richFinder = find.byWidgetPredicate(
-      (w) => w is SelectableText && (w.textSpan?.toPlainText().contains('↗') ?? false),
+      (w) =>
+          w is SelectableText &&
+          (w.textSpan?.toPlainText().contains('（01:21–31↗）') ?? false),
     );
     expect(richFinder, findsOneWidget);
     final selectable = tester.widget<SelectableText>(richFinder);
     GestureRecognizer? linkRecognizer;
     selectable.textSpan?.visitChildren((span) {
-      if (span is TextSpan && span.text == '↗' && span.recognizer != null) {
+      if (span is TextSpan &&
+          span.text == '01:21–31↗' &&
+          span.recognizer != null) {
         linkRecognizer = span.recognizer;
         return false;
       }
@@ -458,16 +480,94 @@ void main() {
     expect(jumped?.endLine, 31);
   });
 
-  testWidgets('修订 Diff 舞台展示红绿对照与确认写入按钮', (tester) async {
+  testWidgets('写作工坊 2.0：顶栏双态 + 分屏、内联红绿 Diff、#1 左对齐、#3 完整模型编排器、#6 Harness 6 态章节图标', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1360, 820);
+    tester.view.physicalSize = const Size(1440, 860);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     var approved = false;
+    var rejected = false;
+    bool? splitToggled;
+    var styleOpened = false;
+    var handoffRequested = false;
+
+    const multiChapters = [
+      WritingChapterInfo(
+        number: 1,
+        fileName: '01_归档.md',
+        displayTitle: '归档',
+        relativePath: '正文/奈落/01_归档.md',
+        wordCount: 3200,
+        indexed: true,
+      ),
+      WritingChapterInfo(
+        number: 2,
+        fileName: '02_写作中.md',
+        displayTitle: '写作中',
+        relativePath: '正文/奈落/02_写作中.md',
+        wordCount: 2800,
+        indexed: false,
+      ),
+      WritingChapterInfo(
+        number: 3,
+        fileName: '03_入库中.md',
+        displayTitle: '入库中',
+        relativePath: '正文/奈落/03_入库中.md',
+        wordCount: 2900,
+        indexed: false,
+      ),
+      WritingChapterInfo(
+        number: 4,
+        fileName: '04_待审Diff.md',
+        displayTitle: '待审Diff',
+        relativePath: '正文/奈落/04_待审Diff.md',
+        wordCount: 3100,
+        indexed: true,
+      ),
+      WritingChapterInfo(
+        number: 5,
+        fileName: '05_刚完成.md',
+        displayTitle: '刚完成',
+        relativePath: '正文/奈落/05_刚完成.md',
+        wordCount: 3400,
+        indexed: true,
+      ),
+      WritingChapterInfo(
+        number: 6,
+        fileName: '06_编码异常.md',
+        displayTitle: '编码异常',
+        relativePath: '正文/奈落/06_编码异常.md',
+        wordCount: 1800,
+        indexed: true,
+        hasBom: true,
+      ),
+      WritingChapterInfo(
+        number: 7,
+        fileName: '07_未入库.md',
+        displayTitle: '未入库',
+        relativePath: '正文/奈落/07_未入库.md',
+        wordCount: 2100,
+        indexed: false,
+      ),
+    ];
+
+    final snap = WritingWorkspaceSnapshot(
+      project: sampleProject,
+      activeWorld: '奈落',
+      worlds: const ['奈落'],
+      chapters: multiChapters,
+      parts: const [
+        WritingChapterPart(id: 'all', title: '全部章节', chapters: multiChapters),
+      ],
+      totalWords: 19300,
+    );
+
     final diff = WritingPendingDiff(
       id: 'd1',
-      relativePath: '正文/奈落/01_坠落.md',
+      relativePath: '正文/奈落/04_待审Diff.md',
       reason: '修正门牌号细节',
       oldContent: '旧句\n',
       newContent: '新句\n',
@@ -485,24 +585,101 @@ void main() {
       ],
       createdAt: DateTime(2026, 1, 2),
     );
+
     await tester.pumpWidget(
       _host(
         WritingStudioView(
           data: _sampleData(
             activeProject: sampleProject,
-            snapshot: sampleSnapshot,
-            stageMode: WritingStageMode.diff,
+            snapshot: snap,
+            stageMode: WritingStageMode.writer,
+            activeDocPath: '正文/奈落/01_归档.md',
+            activeDocLines: const ['# 第一章 归档', '', '极短的一句。'],
             pendingDiff: diff,
+            splitViewEnabled: true,
+            chapterActivities: const {
+              '正文/奈落/02_写作中.md': WritingChapterActivity.writing,
+              '正文/奈落/03_入库中.md': WritingChapterActivity.indexing,
+              '正文/奈落/05_刚完成.md': WritingChapterActivity.completed,
+            },
           ),
-          actions: _noopActions(onApprovePendingDiff: () => approved = true),
+          actions: _noopActions(
+            onApprovePendingDiff: () => approved = true,
+            onRejectPendingDiff: () => rejected = true,
+            onSetSplitViewEnabled: (v) => splitToggled = v,
+            onOpenStyleInstructions: () => styleOpened = true,
+            onRequestHandoffBrief: () => handoffRequested = true,
+            onCreateFreeItem: (_) {},
+          ),
         ),
       ),
     );
 
-    expect(find.byKey(const Key('writing-diff-banner')), findsOneWidget);
-    expect(find.text('确认写入并重核行号'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('writing-diff-approve-btn')));
+    // 顶栏已去除第 3 个常驻「修订 Diff」Tab，保留双态 + 一键分屏
+    expect(find.text('修订 Diff'), findsNothing);
+    expect(find.byKey(const Key('writing-split-stage')), findsOneWidget);
+    expect(find.byKey(const Key('writing-split-toggle-btn')), findsOneWidget);
+
+    // #3 编排器完整展示主笔/资料员名称与资料员思考档位（低）
+    expect(find.text('Claude Opus 4.6'), findsOneWidget);
+    expect(find.text('Gemini 2.5 Flash'), findsOneWidget);
+    expect(
+      find.byKey(const Key('writing-orchestrator-archivist-effort')),
+      findsOneWidget,
+    );
+
+    // #1 左侧稿纸中的极短段落强制贴左，不居中飘浮
+    final docHeaderRect = tester.getRect(
+      find.descendant(
+        of: find.byType(WritingDocumentStage),
+        matching: find.text('正文/奈落/01_归档.md'),
+      ),
+    );
+    final shortParaRect = tester.getRect(find.text('极短的一句。'));
+    expect((shortParaRect.left - docHeaderRect.left).abs(), lessThan(4.0));
+
+    // #6 Harness 6 态章节状态图标全部精准就位，且 01 已归档章零图标
+    expect(find.byKey(const Key('writing-ch-status-writing-02')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-indexing-03')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-diff-04')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-completed-05')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-error-06')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-unindexed-07')), findsOneWidget);
+    expect(find.byKey(const Key('writing-ch-status-completed-01')), findsNothing);
+    expect(find.byKey(const Key('writing-ch-status-unindexed-01')), findsNothing);
+
+    // 内联红绿 Diff 卡直接嵌在主笔对话流中（且绝无冗余文件树注入横幅）
+    expect(find.byKey(const Key('writing-inline-diff-card')), findsOneWidget);
+    expect(find.textContaining('首轮已注入'), findsNothing);
+    await tester.tap(find.byKey(const Key('writing-inline-diff-approve')));
     expect(approved, isTrue);
+    await tester.tap(find.byKey(const Key('writing-inline-diff-reject')));
+    expect(rejected, isTrue);
+
+    // 分屏按钮、文风偏好入口与自由资料区「新建」按钮响应正常
+    await tester.tap(find.byKey(const Key('writing-split-toggle-btn')));
+    expect(splitToggled, isFalse);
+    await tester.tap(find.byKey(const Key('writing-style-btn')));
+    expect(styleOpened, isTrue);
+    expect(find.byKey(const Key('writing-free-add-btn')), findsOneWidget);
+
+    // 3.2 空主笔新会话欢迎卡展示「请资料员递交前情简报」按钮
+    await tester.pumpWidget(
+      _host(
+        WritingStudioView(
+          data: _sampleData(
+            activeProject: sampleProject,
+            snapshot: snap,
+            stageMode: WritingStageMode.writer,
+          ),
+          actions: _noopActions(
+            onRequestHandoffBrief: () => handoffRequested = true,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('writing-handoff-brief-btn')));
+    expect(handoffRequested, isTrue);
   });
 
   testWidgets('主笔上下文向上浮窗、欢迎卡标题及引擎方正切换条回归检查', (tester) async {

@@ -1436,19 +1436,16 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          headerMark: Container(
+          headerMark: SizedBox(
             key: const Key('text-agent-forge-mark'),
             width: 24,
             height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: maintenanceAccentColor(ui).withValues(alpha: .11),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: maintenanceAccentColor(ui).withValues(alpha: .24),
+            child: Center(
+              child: SceneForgeIcon(
+                size: 20,
+                color: maintenanceAccentColor(ui),
               ),
             ),
-            child: SceneForgeIcon(size: 15, color: maintenanceAccentColor(ui)),
           ),
           scopedBanner: _SceneForgeScopedBanner(
             storyTitle: story.title,
@@ -1922,171 +1919,17 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          headerMark: Container(
+          headerMark: SizedBox(
             key: const Key('writing-archivist-header-mark'),
             width: 24,
             height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: WritingArchivistPalette.soft(ui),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: WritingArchivistPalette.border(ui)),
-            ),
-            child: WritingArchivistIcon(
-              size: 14,
-              color: archAccent,
+            child: Center(
+              child: WritingArchivistIcon(
+                size: 20,
+                color: archAccent,
+              ),
             ),
           ),
-          scopedBanner: _WritingArchivistScopedBanner(
-            indexPath: indexRel,
-            isReadOnlyAudit: target?.isReadOnlyAudit == true,
-            auditTitle: target?.auditTitle,
-            busy: ws.archivistBusy,
-            onOpenIndex: () => unawaited(wsCtrl.openDocument(indexRel)),
-            onRunAudit: () => unawaited(wsCtrl.runQuickParallelAudit()),
-            onBackToMain: () => wsCtrl.selectAuditSession(null),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 右侧常驻资料员暖棕书脊身份横幅（对齐组件维护横幅视觉结构，改用低饱和图书馆书脊棕）。
-class _WritingArchivistScopedBanner extends StatelessWidget {
-  const _WritingArchivistScopedBanner({
-    required this.indexPath,
-    required this.isReadOnlyAudit,
-    required this.auditTitle,
-    required this.busy,
-    required this.onOpenIndex,
-    required this.onRunAudit,
-    required this.onBackToMain,
-  });
-
-  final String indexPath;
-  final bool isReadOnlyAudit;
-  final String? auditTitle;
-  final bool busy;
-  final VoidCallback onOpenIndex;
-  final VoidCallback onRunAudit;
-  final VoidCallback onBackToMain;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final archAccent = WritingArchivistPalette.accent(c);
-    final archText = WritingArchivistPalette.text(c);
-
-    return Container(
-      key: const Key('writing-archivist-banner'),
-      decoration: BoxDecoration(
-        color: WritingArchivistPalette.bannerBg(c),
-        border: Border(
-          bottom: BorderSide(color: WritingArchivistPalette.border(c)),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MaintenanceHazardStripe(
-            height: 3.0,
-            stripeWidth: 5.5,
-            yellowColor: WritingArchivistPalette.stripeYellow(c),
-            darkColor: WritingArchivistPalette.stripeDark(c),
-            opacity: 0.44,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 7, 10, 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 1,
-                    children: [
-                      Text(
-                        isReadOnlyAudit
-                            ? '并发只读体检 · ${auditTitle ?? '分片'}'
-                            : '资料员常驻维护 · $indexPath',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          11.5,
-                          weight: FontWeight.w600,
-                          color: archText,
-                        ),
-                      ),
-                      Text(
-                        isReadOnlyAudit
-                            ? '全书只读 · 零写冲突 · 仅报疑点与精确行号'
-                            : '正文严格只读 · 仅可写 资料/ 索引目录',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(10.5, color: c.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                if (isReadOnlyAudit)
-                  _BannerMiniBtn(
-                    label: '回主资料员',
-                    accent: archAccent,
-                    onTap: onBackToMain,
-                  )
-                else ...[
-                  _BannerMiniBtn(
-                    label: '看索引',
-                    accent: c.ink,
-                    onTap: onOpenIndex,
-                  ),
-                  _BannerMiniBtn(
-                    label: busy ? '体检中' : '并发体检',
-                    accent: archText,
-                    onTap: busy ? null : onRunAudit,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BannerMiniBtn extends StatelessWidget {
-  const _BannerMiniBtn({
-    required this.label,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(5),
-      child: Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.raised,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: c.border),
-        ),
-        child: Text(
-          label,
-          style: UiText.sans(11, weight: FontWeight.w500, color: accent),
         ),
       ),
     );

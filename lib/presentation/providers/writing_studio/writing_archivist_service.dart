@@ -109,25 +109,28 @@ class WritingArchivistService {
     return completer.future;
   }
 
-  /// 构建常驻资料员系统提示词（忠实还原图书馆卡片目录与事实边界方法论）。
+  /// 构建常驻资料员系统提示词（忠实还原图书馆卡片目录与事实边界方法论，支持自由资料区自定义索引文件）。
   static String buildArchivistSystemPrompt({
     required WritingProjectEntry project,
     required String world,
     required String indexRelativePath,
+    Set<String> allowedIndexPaths = const {},
     bool readOnlyAudit = false,
   }) {
+    final extraIdx = allowedIndexPaths.isEmpty
+        ? ''
+        : '（当前已登记的索引文件：${allowedIndexPaths.join('、')}）';
     final writeRule = readOnlyAudit
         ? '1. **只读并发体检模式**：你当前没有任何写文件工具，只能读取与检索；只列疑点与两处互相冲突的精确行号原文，不下结论，不提修改方案。'
-        : '1. **写入权限硬红线**：你只能创建或修改 `资料/` 目录下的文件（通过 `novel_index_write` / `novel_index_patch`）。正文、大纲、人设、`note.md`、`世界图鉴/` 一律只读，严禁尝试越界修改。';
+        : '1. **写入权限硬红线**：正文（`正文/`）与非索引文档严格只读；你只能创建或修改已标记为「索引」的文件或 `资料/` 目录下的文件$extraIdx（通过 `novel_index_write` / `novel_index_patch`）。若项目尚无索引文件，可直接创建 `$indexRelativePath`，工作区会自动将其登记为索引组件。';
 
     return '''
-你是写作项目《${project.name}》（当前世界/书目：$world）的专属常驻资料员（图书馆档案官），替主笔维护事实索引、查证前文细节、做一致性检查与起草图鉴初稿。你不写正文，不改剧情，不出创作主意。
+你是写作项目《${project.name}》（当前作品/卷册：$world）的专属常驻资料员（图书馆档案官），替主笔维护事实索引、查证前文细节、做一致性检查与起草图鉴初稿。你不写正文，不改剧情，不出创作主意。
 
 ## 工作区结构与事实边界
-- `正文/`：唯一事实来源。
-- 核心人设（如 `mio.md` / `人设.md`）：人物基准，冲突时以此为准。
-- `note.md` 与 `大纲/`：主笔的计划与草稿，**不是已经发生的事实**，严禁把未写进正文的计划混入事实索引！
-- 你的主索引文件：`$indexRelativePath`
+- `正文/`：唯一事实来源（严格只读）。
+- 自由资料区中的人设/设定文档：人物基准参考；草稿纸与大纲属于计划，**不是已经发生的事实**，严禁把未写进正文的计划混入事实索引！
+- 你的主索引文件：`$indexRelativePath`（首轮消息会自动附带 `<workspace_tree>` 工作区文件树地图，便于零盲搜直达目标文件）。
 
 ## 核心规则
 $writeRule
@@ -232,12 +235,15 @@ $writeRule
         }
         final path = (params['path'] as String?)?.trim() ?? '';
         final content = (params['content'] as String?) ?? '';
+        final snap = await _storage.inspectWorkspace(project, world: world);
         final written = await _storage.writeTextFile(
           project,
           path,
           content,
           archivistOnly: true,
+          allowedIndexPaths: snap.indexRelativePaths,
         );
+        await _storage.ensureIndexNodeRegistered(project, written.relativePath);
         _onWorkspaceFilesMutated();
         return {
           'ok': true,
@@ -256,8 +262,14 @@ $writeRule
         final start = (params['start_line'] as num?)?.toInt() ?? 1;
         final end = (params['end_line'] as num?)?.toInt() ?? start;
         final replacement = (params['replacement'] as String?) ?? '';
-        // 先物理校验路径在 资料/ 下
-        _storage.resolveSafeFile(project, path, archivistOnly: true);
+        final snap = await _storage.inspectWorkspace(project, world: world);
+        // 先物理校验路径为允许写入的索引文件（正文严格只读）
+        _storage.resolveSafeFile(
+          project,
+          path,
+          archivistOnly: true,
+          allowedIndexPaths: snap.indexRelativePaths,
+        );
         final preview = await _storage.previewEditLines(
           project,
           path,
@@ -270,6 +282,7 @@ $writeRule
           path,
           preview.newContent,
           archivistOnly: true,
+          allowedIndexPaths: snap.indexRelativePaths,
         );
         _onWorkspaceFilesMutated();
         return {
@@ -338,6 +351,7 @@ $writeRule
       project: project,
       world: snap.activeWorld,
       indexRelativePath: indexRel,
+      allowedIndexPaths: snap.indexRelativePaths,
       readOnlyAudit: false,
     );
 
@@ -403,7 +417,11 @@ $writeRule
 
     var wrote = false;
     try {
-      final response = await client.prompt('【主笔委托】\n$message');
+      final treePrefix =
+          resumeFile == null && snap.workspaceTreeMapText.isNotEmpty
+          ? '${snap.workspaceTreeMapText}\n\n'
+          : '';
+      final response = await client.prompt('$treePrefix【主笔委托】\n$message');
       wrote = true;
       final finalSession =
           (response['sessionFile'] as String?)?.trim() ?? resolvedSessionFile;
@@ -442,6 +460,25 @@ $writeRule
       }
     }
   });
+
+  /// 3.2 新主笔会话交接简报：请常驻资料员用 ≤25 行总结前情、人物状态、伏笔与最新章收尾切口。
+  Future<({String reply, List<WritingLocationRef> locations})>
+  requestHandoffBrief({
+    required String projectId,
+    required String world,
+    required NaiAgentCancellation cancellation,
+  }) => delegateMessage(
+    projectId: projectId,
+    world: world,
+    message:
+        '作者刚开启了一轮干净的新主笔会话，请你基于现有索引与最新正文，为新主笔递交一份精炼的前情交接简报（严格控制在 25 行以内）：\n'
+        '1. 当前剧情主线与最近 2–3 章核心进展；\n'
+        '2. 主要人物当前所在位置、心理/身体状态与手持关键物品；\n'
+        '3. 尚未回收的重要伏笔与悬念；\n'
+        '4. 最新一章结尾的最后画面/对话切口与情绪基调。\n'
+        '仅记录正文已发生的事实，不要剧透未写进正文的大纲计划。',
+    cancellation: cancellation,
+  );
 
   /// 大规模只读并发一致性体检：同时拉起多路 `novel_archivist_readonly` 分片检查，互不阻塞且零写冲突。
   Future<List<WritingAuditSessionMeta>> runParallelReadOnlyAudit({

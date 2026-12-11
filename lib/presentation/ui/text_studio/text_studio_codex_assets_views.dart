@@ -998,6 +998,7 @@ class _CompactAudioItem {
 class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
   _AudioScopeTab _scopeTab = _AudioScopeTab.base;
   String _categoryFilter = '全部';
+  String? _kindFilter;
   String _searchQuery = '';
   String? _selectedTileKey;
   final TextEditingController _searchCtrl = TextEditingController();
@@ -1021,6 +1022,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
       _selectedTileKey = null;
       _syncedInspKey = null;
       _categoryFilter = '全部';
+      _kindFilter = null;
       _searchQuery = '';
       _searchCtrl.clear();
     }
@@ -1267,6 +1269,14 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
 
     final q = _searchQuery.trim().toLowerCase();
     final filtered = activeSource.where((it) {
+      if (_kindFilter != null) {
+        final normKind = switch (it.kindLabel) {
+          'BGM' => 'bgm',
+          '环境音' || 'AMB' => 'amb',
+          _ => 'sfx',
+        };
+        if (normKind != _kindFilter) return false;
+      }
       if (_categoryFilter == '已修改') {
         if (!it.isReplaced && it.gainDb.abs() < 0.05 && it.autoNormalize) {
           return false;
@@ -1422,6 +1432,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                           onTap: () => setState(() {
                             _scopeTab = _AudioScopeTab.base;
                             _categoryFilter = '全部';
+                            _kindFilter = null;
                             _selectedTileKey = null;
                           }),
                         ),
@@ -1432,6 +1443,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                           onTap: () => setState(() {
                             _scopeTab = _AudioScopeTab.custom;
                             _categoryFilter = '全部';
+                            _kindFilter = null;
                             _selectedTileKey = null;
                           }),
                         ),
@@ -1518,7 +1530,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
           ],
         ),
 
-        // 筛选行（搜索 + 分类胶囊 + 操作提示）
+        // 筛选行（搜索 + 分类胶囊）
         if (activeSource.length > 4 || showingBase)
           Wrap(
             spacing: 6,
@@ -1565,14 +1577,65 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                   active: _categoryFilter == cat,
                   onTap: () => setState(() => _categoryFilter = cat),
                 ),
-              if (selectedItem == null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text(
-                    '点 ▶ 极速试听 · 点卡片展开详情与增益',
-                    style: UiText.sans(11, color: c.faint),
+            ],
+          ),
+
+        // 次级提示行：左侧极简操作提示 + 右侧音轨圆点图例（点击可按轨筛选）
+        if (activeSource.isNotEmpty || showingBase)
+          Row(
+            key: const Key('codex-audio-hint-legend-row'),
+            spacing: 12,
+            children: [
+              Expanded(
+                child: selectedItem == null
+                    ? Text(
+                        '点 ▶ 极速试听 · 点卡片展开详情与增益',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(11, color: c.faint),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              Wrap(
+                key: const Key('codex-audio-kind-legend'),
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (!showingBase ||
+                      activeSource.any((it) => it.kindLabel == 'BGM'))
+                    _AudioKindLegendChip(
+                      key: const Key('codex-audio-legend-bgm'),
+                      label: 'BGM',
+                      color: c.accent,
+                      active: _kindFilter == 'bgm',
+                      dimmed: _kindFilter != null && _kindFilter != 'bgm',
+                      onTap: () => setState(
+                        () => _kindFilter = _kindFilter == 'bgm' ? null : 'bgm',
+                      ),
+                    ),
+                  _AudioKindLegendChip(
+                    key: const Key('codex-audio-legend-amb'),
+                    label: '环境音',
+                    color: const Color(0xFF47B881),
+                    active: _kindFilter == 'amb',
+                    dimmed: _kindFilter != null && _kindFilter != 'amb',
+                    onTap: () => setState(
+                      () => _kindFilter = _kindFilter == 'amb' ? null : 'amb',
+                    ),
                   ),
-                ),
+                  _AudioKindLegendChip(
+                    key: const Key('codex-audio-legend-sfx'),
+                    label: '音效',
+                    color: const Color(0xFFE5A00D),
+                    active: _kindFilter == 'sfx',
+                    dimmed: _kindFilter != null && _kindFilter != 'sfx',
+                    onTap: () => setState(
+                      () => _kindFilter = _kindFilter == 'sfx' ? null : 'sfx',
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
 
@@ -2184,12 +2247,17 @@ class _CompactAudioTile extends StatelessWidget {
                   Row(
                     spacing: 5,
                     children: [
-                      Text(
-                        item.kindLabel,
-                        style: UiText.mono(
-                          9.5,
-                          weight: FontWeight.w600,
-                          color: kindColor,
+                      Tooltip(
+                        message: item.kindLabel,
+                        waitDuration: const Duration(milliseconds: 220),
+                        child: Container(
+                          key: Key('codex-audio-kind-dot-${item.tileKey}'),
+                          width: 5.5,
+                          height: 5.5,
+                          decoration: BoxDecoration(
+                            color: kindColor,
+                            shape: BoxShape.circle,
+                          ),
                         ),
                       ),
                       Flexible(
@@ -2589,6 +2657,65 @@ class CodexMiniAudioBar extends StatelessWidget {
   }
 }
 
+class _AudioKindLegendChip extends StatelessWidget {
+  const _AudioKindLegendChip({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.active,
+    required this.dimmed,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool active;
+  final bool dimmed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 120),
+        opacity: dimmed ? 0.45 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: active ? c.raised : Colors.transparent,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: active ? c.strong : Colors.transparent,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              Text(
+                label,
+                style: UiText.sans(
+                  10.5,
+                  weight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: active ? c.ink : c.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SmallActionChip extends StatelessWidget {
   const _SmallActionChip({
     super.key,
@@ -2610,10 +2737,10 @@ class _SmallActionChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: active ? c.accent.withValues(alpha: .16) : c.control,
+          color: active ? c.ink : c.control,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: active ? c.accent.withValues(alpha: .42) : c.border,
+            color: active ? c.ink : c.border,
           ),
         ),
         child: Text(
@@ -2621,7 +2748,7 @@ class _SmallActionChip extends StatelessWidget {
           style: UiText.sans(
             11,
             weight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? c.accent : c.muted,
+            color: active ? c.bg : c.muted,
           ),
         ),
       ),

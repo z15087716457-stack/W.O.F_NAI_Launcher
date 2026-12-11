@@ -38,8 +38,146 @@ enum WritingEngineMode {
   };
 }
 
-/// 写作工坊中栏主视图态。
+/// 写作工坊中栏主视图态（2.0 精简为「主笔写作 | 稿纸正文」，大改旧章 Diff 直接内嵌主笔对话流）。
 enum WritingStageMode { writer, document, diff }
+
+/// 自由资料区节点类型：折叠分组 + 4 种核心组件原语。
+enum WritingFreeNodeKind {
+  folder,
+  doc,
+  indexDoc,
+  scratchpad,
+  book;
+
+  String get wireName => this == WritingFreeNodeKind.indexDoc ? 'index' : name;
+
+  static WritingFreeNodeKind fromName(String? raw) => switch (raw) {
+    'folder' => WritingFreeNodeKind.folder,
+    'index' || 'indexDoc' => WritingFreeNodeKind.indexDoc,
+    'scratchpad' => WritingFreeNodeKind.scratchpad,
+    'book' => WritingFreeNodeKind.book,
+    _ => WritingFreeNodeKind.doc,
+  };
+}
+
+/// 自由资料区树节点（支持文件夹嵌套、行内拖拽排序、组件语义标记与持久化）。
+@immutable
+class WritingFreeNode {
+  const WritingFreeNode({
+    required this.id,
+    required this.kind,
+    required this.label,
+    this.relativePath,
+    this.bookKey,
+    this.expanded = true,
+    this.wordLimit,
+    this.wordCount = 0,
+    this.badgeText = '',
+    this.children = const [],
+  });
+
+  final String id;
+  final WritingFreeNodeKind kind;
+  final String label;
+  final String? relativePath;
+  final String? bookKey;
+  final bool expanded;
+  final int? wordLimit;
+  final int wordCount;
+  final String badgeText;
+  final List<WritingFreeNode> children;
+
+  bool get isFolder => kind == WritingFreeNodeKind.folder;
+  bool get isBook => kind == WritingFreeNodeKind.book;
+  bool get isIndex => kind == WritingFreeNodeKind.indexDoc;
+  bool get isScratchpad => kind == WritingFreeNodeKind.scratchpad;
+
+  WritingFreeNode copyWith({
+    String? id,
+    WritingFreeNodeKind? kind,
+    String? label,
+    String? relativePath,
+    bool clearRelativePath = false,
+    String? bookKey,
+    bool clearBookKey = false,
+    bool? expanded,
+    int? wordLimit,
+    bool clearWordLimit = false,
+    int? wordCount,
+    String? badgeText,
+    List<WritingFreeNode>? children,
+  }) => WritingFreeNode(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    label: label ?? this.label,
+    relativePath: clearRelativePath
+        ? null
+        : (relativePath ?? this.relativePath),
+    bookKey: clearBookKey ? null : (bookKey ?? this.bookKey),
+    expanded: expanded ?? this.expanded,
+    wordLimit: clearWordLimit ? null : (wordLimit ?? this.wordLimit),
+    wordCount: wordCount ?? this.wordCount,
+    badgeText: badgeText ?? this.badgeText,
+    children: children ?? this.children,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind.wireName,
+    'label': label,
+    if (relativePath != null && relativePath!.isNotEmpty)
+      'relativePath': relativePath,
+    if (bookKey != null && bookKey!.isNotEmpty) 'bookKey': bookKey,
+    if (kind == WritingFreeNodeKind.folder) 'expanded': expanded,
+    if (wordLimit != null) 'wordLimit': wordLimit,
+    if (children.isNotEmpty)
+      'children': [for (final c in children) c.toJson()],
+  };
+
+  factory WritingFreeNode.fromJson(Map<String, dynamic> json) {
+    final rawChildren = json['children'];
+    return WritingFreeNode(
+      id: (json['id'] as String?) ?? '',
+      kind: WritingFreeNodeKind.fromName(json['kind'] as String?),
+      label: (json['label'] as String?) ?? '未命名',
+      relativePath: json['relativePath'] as String?,
+      bookKey: json['bookKey'] as String?,
+      expanded: json['expanded'] != false,
+      wordLimit: (json['wordLimit'] as num?)?.toInt(),
+      children: [
+        if (rawChildren is List)
+          for (final item in rawChildren)
+            if (item is Map)
+              WritingFreeNode.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+}
+
+/// 章节实时 Harness 状态（与静态未入库/编码异常合并渲染为 6 态极简图标）。
+enum WritingChapterActivity { none, writing, indexing, completed, error }
+
+/// 阅读态划选引用片段（可挂载到主笔输入框上方作为可移除引用胶囊，或直发资料员核查）。
+@immutable
+class WritingQuoteRef {
+  const WritingQuoteRef({
+    required this.id,
+    required this.relativePath,
+    required this.startLine,
+    required this.endLine,
+    required this.snippet,
+  });
+
+  final String id;
+  final String relativePath;
+  final int startLine;
+  final int endLine;
+  final String snippet;
+
+  String get displayRef => startLine == endLine
+      ? '$relativePath:$startLine'
+      : '$relativePath:$startLine-$endLine';
+}
 
 /// 已登记的写作项目元数据（持久化于启动器数据目录，不污染外部挂载的 Git 工作区）。
 @immutable
@@ -58,6 +196,9 @@ class WritingProjectEntry {
     this.archivistProviderId = '',
     this.archivistModelId = '',
     this.archivistReasoningEffort = 'low',
+    this.autoIndexEnabled = true,
+    this.styleInstruction = '',
+    this.lastOpenedDocPath,
     this.writePermission = WritingWritePermission.standard,
     this.noteLimit = 5000,
     this.writerSessionFiles = const {},
@@ -86,6 +227,15 @@ class WritingProjectEntry {
   final String archivistProviderId;
   final String archivistModelId;
   final String archivistReasoningEffort;
+
+  /// 写完 / 确认 Diff / 手改保存后默认后台自动增量入库（3.1 默认开启，无需常驻横幅）。
+  final bool autoIndexEnabled;
+
+  /// 本项目专属文风 / 叙事视角补充指令（3.3，叠加于全局文风指令之后）。
+  final String styleInstruction;
+
+  /// 上次打开的稿纸/资料文档相对路径（关闭重启后恢复）。
+  final String? lastOpenedDocPath;
 
   /// 主笔落盘审批权限。
   final WritingWritePermission writePermission;
@@ -131,6 +281,10 @@ class WritingProjectEntry {
     String? archivistProviderId,
     String? archivistModelId,
     String? archivistReasoningEffort,
+    bool? autoIndexEnabled,
+    String? styleInstruction,
+    String? lastOpenedDocPath,
+    bool clearLastOpenedDocPath = false,
     WritingWritePermission? writePermission,
     int? noteLimit,
     Map<String, String>? writerSessionFiles,
@@ -154,6 +308,11 @@ class WritingProjectEntry {
     archivistModelId: archivistModelId ?? this.archivistModelId,
     archivistReasoningEffort:
         archivistReasoningEffort ?? this.archivistReasoningEffort,
+    autoIndexEnabled: autoIndexEnabled ?? this.autoIndexEnabled,
+    styleInstruction: styleInstruction ?? this.styleInstruction,
+    lastOpenedDocPath: clearLastOpenedDocPath
+        ? null
+        : (lastOpenedDocPath ?? this.lastOpenedDocPath),
     writePermission: writePermission ?? this.writePermission,
     noteLimit: noteLimit ?? this.noteLimit,
     writerSessionFiles: writerSessionFiles ?? this.writerSessionFiles,
@@ -178,6 +337,9 @@ class WritingProjectEntry {
     'archivistProviderId': archivistProviderId,
     'archivistModelId': archivistModelId,
     'archivistReasoningEffort': archivistReasoningEffort,
+    'autoIndexEnabled': autoIndexEnabled,
+    'styleInstruction': styleInstruction,
+    'lastOpenedDocPath': lastOpenedDocPath,
     'writePermission': writePermission.name,
     'noteLimit': noteLimit,
     'writerSessionFiles': writerSessionFiles,
@@ -221,6 +383,9 @@ class WritingProjectEntry {
       archivistModelId: (json['archivistModelId'] as String?) ?? '',
       archivistReasoningEffort:
           (json['archivistReasoningEffort'] as String?) ?? 'low',
+      autoIndexEnabled: json['autoIndexEnabled'] != false,
+      styleInstruction: (json['styleInstruction'] as String?) ?? '',
+      lastOpenedDocPath: json['lastOpenedDocPath'] as String?,
       writePermission: WritingWritePermission.fromName(
         json['writePermission'] as String?,
       ),
@@ -441,6 +606,9 @@ class WritingWorkspaceSnapshot {
     this.parts = const [],
     this.totalWords = 0,
     this.missingRoot = false,
+    this.freeNodes = const [],
+    this.indexRelativePaths = const {},
+    this.workspaceTreeMapText = '',
   });
 
   final WritingProjectEntry project;
@@ -462,6 +630,9 @@ class WritingWorkspaceSnapshot {
   final List<WritingChapterPart> parts;
   final int totalWords;
   final bool missingRoot;
+  final List<WritingFreeNode> freeNodes;
+  final Set<String> indexRelativePaths;
+  final String workspaceTreeMapText;
 
   bool get noteOverLimit => noteCharCount > project.noteLimit;
 

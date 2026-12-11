@@ -25,11 +25,101 @@ void main() {
   });
 
   group('WritingStudioService · 项目创建与外部目录挂载', () {
-    test('创建单书项目并生成完整 UTF-8 LF 脚手架与索引快照', () async {
+    test('写作工坊 2.0 统一空白项目创建（零强制模板文件）与自由资料区 CRUD / 持久化', () async {
       final project = await service.createProject(
         name: '雾港夜行记',
+        customParentDir: p.join(tempRoot.path, 'books'),
+      );
+      expect(project.autoIndexEnabled, isTrue);
+      final blankSnap = await service.inspectWorkspace(project);
+      expect(blankSnap.personaPath, isNull);
+      expect(blankSnap.notePath, isNull);
+      expect(blankSnap.outlinePath, isNull);
+      expect(blankSnap.indexPath, isNull);
+      expect(blankSnap.freeNodes, isEmpty);
+      expect(blankSnap.chapters, isEmpty);
+      expect(blankSnap.workspaceTreeMapText, contains('<workspace_tree'));
+
+      // 自由资料区按需新建分组、文档、索引、草稿纸、作品切换器，并验证拖拽移入与防环
+      final folder = await service.createFreeFolder(project, name: '世界设定');
+      final doc = await service.createFreeDocument(
+        project,
+        name: '主角小传.md',
+        kind: WritingFreeNodeKind.doc,
+        parentFolderId: folder.created.id,
+      );
+      final customIdx = await service.createFreeDocument(
+        project,
+        name: '全书事实表.md',
+        kind: WritingFreeNodeKind.indexDoc,
+        relativePath: '全书事实表.md',
+      );
+      final pad = await service.createFreeDocument(
+        project,
+        name: '临时草稿.txt',
+        kind: WritingFreeNodeKind.scratchpad,
+        wordLimit: 3000,
+      );
+      final book = await service.createBookNode(project, name: '第一卷_雾港');
+
+      // 把草稿纸拖进「世界设定」分组，并折叠再展开
+      await service.moveFreeNode(
+        project,
+        nodeId: pad.created.id,
+        targetParentId: folder.created.id,
+      );
+      await service.toggleFreeFolderExpanded(project, folder.created.id);
+      await service.renameFreeNode(project, doc.created.id, '主角档案');
+
+      final snap = await service.inspectWorkspace(project, world: book.bookKey);
+      expect(snap.indexRelativePaths, contains(customIdx.relativePath));
+      final loadedFolder = snap.freeNodes.firstWhere(
+        (n) => n.id == folder.created.id,
+      );
+      expect(loadedFolder.expanded, isFalse);
+      expect(loadedFolder.children.length, 2);
+      expect(loadedFolder.children.first.label, '主角档案');
+      expect(snap.workspaceTreeMapText, contains('[book:active] ${book.bookKey}'));
+
+      // 在新建作品下创建首章，落到 正文/<bookKey>/01_雨夜来电.md
+      final rel = await service.createNextChapter(
+        project,
+        world: book.bookKey,
+        title: '雨夜来电',
+      );
+      expect(rel, '正文/${book.bookKey}/01_雨夜来电.md');
+      final snap2 = await service.inspectWorkspace(project, world: book.bookKey);
+      expect(snap2.chapters.length, 1);
+      expect(snap2.chapters.first.number, 1);
+      expect(snap2.chapters.first.numberLabel, '01');
+      expect(snap2.chapters.first.displayTitle, '雨夜来电');
+
+      // 灵活资料员写锁：放行自由资料区标记为 indexDoc 的自定义路径，同时严禁写入正文与普通文档
+      await service.writeTextFile(
+        project,
+        '全书事实表.md',
+        '# 事实表\n\n已收录：01–01\n',
+        archivistOnly: true,
+        allowedIndexPaths: snap2.indexRelativePaths,
+      );
+      await expectLater(
+        service.writeTextFile(
+          project,
+          rel,
+          'hack body',
+          archivistOnly: true,
+          allowedIndexPaths: snap2.indexRelativePaths,
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('显式请求旧版脚手架时仍可生成完整 UTF-8 LF 骨架', () async {
+      final project = await service.createProject(
+        name: '经典骨架测试',
         kind: WritingProjectKind.singleBook,
         customParentDir: p.join(tempRoot.path, 'books'),
+        createStarterScaffold: true,
       );
       expect(project.kind, WritingProjectKind.singleBook);
       final snap = await service.inspectWorkspace(project);
@@ -38,18 +128,6 @@ void main() {
       expect(snap.outlinePath, '大纲.md');
       expect(snap.indexPath, '资料/索引.md');
       expect(snap.chapters, isEmpty);
-
-      final rel = await service.createNextChapter(
-        project,
-        world: project.name,
-        title: '雨夜来电',
-      );
-      expect(rel, '正文/01_雨夜来电.md');
-      final snap2 = await service.inspectWorkspace(project);
-      expect(snap2.chapters.length, 1);
-      expect(snap2.chapters.first.number, 1);
-      expect(snap2.chapters.first.numberLabel, '01');
-      expect(snap2.chapters.first.displayTitle, '雨夜来电');
     });
 
     test('外部挂载系列多世界目录（类 E:\\A.I\\Novel 结构）零污染且自动识别多世界', () async {
@@ -272,22 +350,34 @@ void main() {
       );
     });
 
-    test('registry 持久化保留自选系统字体与 Pi/NAI 引擎分栏偏好', () async {
-      final project = await service.createProject(
+    test('registry 持久化保留自选系统字体、引擎分栏、分屏状态与全局/项目文风指令', () async {
+      final project = (await service.createProject(
         name: '偏好回环测试',
-        kind: WritingProjectKind.singleBook,
+      )).copyWith(
+        autoIndexEnabled: false,
+        styleInstruction: '冷峻第三人称',
+        lastOpenedDocPath: '正文/01_一.md',
       );
       await service.saveRegistry(
         projects: [project],
         activeProjectId: project.id,
         docFontFamily: 'SimSun',
         engineMode: WritingEngineMode.nai,
+        globalStyleInstruction: '少用感叹号',
+        splitViewEnabled: true,
+        splitRatio: 0.42,
       );
       final loaded = await service.loadRegistry();
       expect(loaded.projects.length, 1);
       expect(loaded.activeProjectId, project.id);
       expect(loaded.docFontFamily, 'SimSun');
       expect(loaded.engineMode, WritingEngineMode.nai);
+      expect(loaded.globalStyleInstruction, '少用感叹号');
+      expect(loaded.splitViewEnabled, isTrue);
+      expect(loaded.splitRatio, closeTo(0.42, 0.001));
+      expect(loaded.projects.first.autoIndexEnabled, isFalse);
+      expect(loaded.projects.first.styleInstruction, '冷峻第三人称');
+      expect(loaded.projects.first.lastOpenedDocPath, '正文/01_一.md');
     });
   });
 }

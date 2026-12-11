@@ -65,9 +65,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       final mountedEntry = await ref
           .read(writingStudioControllerProvider.notifier)
           .mountExternalFolder(path);
-      _showSnack(
-        '已挂载「${mountedEntry.name}」（${mountedEntry.kind == WritingProjectKind.series ? '系列多世界' : '单书项目'}）',
-      );
+      _showSnack('已挂载本地写作目录「${mountedEntry.name}」');
     } catch (e) {
       _showSnack('挂载失败：$e');
     }
@@ -75,12 +73,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
 
   Future<void> _createProjectDialog() async {
     final result = await showStudioDialog<
-      ({
-        WritingEngineMode engine,
-        String name,
-        WritingProjectKind kind,
-        String worldName,
-      })
+      ({WritingEngineMode engine, String name})
     >(
       context: context,
       builder: (_) => const _CreateProjectDialog(),
@@ -102,17 +95,124 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       }
       await ref
           .read(writingStudioControllerProvider.notifier)
-          .createProject(
-            name: result.name,
-            kind: result.kind,
-            initialWorldName: result.worldName.isEmpty
-                ? null
-                : result.worldName,
-          );
-      _showSnack('已新建写作项目「${result.name}」');
+          .createProject(name: result.name);
+      _showSnack('已新建空白写作项目「${result.name}」');
     } catch (e) {
       _showSnack('新建失败：$e');
     }
+  }
+
+  Future<void> _openCreateFreeItemDialog(WritingFreeNodeKind kind) async {
+    final (title, subtitle, label, hint, showLimit) = switch (kind) {
+      WritingFreeNodeKind.folder => (
+        '新建自由分组',
+        '创建一个可折叠、支持行内拖拽整理的子栏分组。',
+        '分组名称',
+        '例如：世界观、故事灵感、人物小传',
+        false,
+      ),
+      WritingFreeNodeKind.doc => (
+        '新建文档',
+        '支持 .md 或 .txt（默认 .md），创建后立即在中央稿纸进入原地行编辑。',
+        '文件名',
+        '例如：人设.md 或 故事灵感.txt',
+        false,
+      ),
+      WritingFreeNodeKind.indexDoc => (
+        '新建资料索引',
+        '常驻资料员专职可写的事实索引组件，自动启用括号内橙色跳行链接。',
+        '索引名称',
+        '例如：资料索引.md',
+        false,
+      ),
+      WritingFreeNodeKind.scratchpad => (
+        '新建草稿纸',
+        '随手记下当前进度、分场要点与待回收伏笔，可选设字数提醒上限。',
+        '草稿纸名称',
+        '例如：note.md',
+        true,
+      ),
+      WritingFreeNodeKind.book => (
+        '新建作品 / 卷册',
+        '在自由资料区新增作品切换器，点击即可切换下方正文区与专属双代理会话。',
+        '作品 / 卷册名称',
+        '例如：第一卷 · 雾港',
+        false,
+      ),
+    };
+
+    final res = await showStudioDialog<({String name, int? wordLimit})>(
+      context: context,
+      builder: (_) => _CreateFreeItemDialog(
+        title: title,
+        subtitle: subtitle,
+        label: label,
+        hint: hint,
+        showWordLimit: showLimit,
+      ),
+    );
+    if (res == null || res.name.isEmpty) return;
+    final ctrl = ref.read(writingStudioControllerProvider.notifier);
+    try {
+      switch (kind) {
+        case WritingFreeNodeKind.folder:
+          await ctrl.createFreeFolder(res.name);
+          _showSnack('已创建分组「${res.name}」');
+        case WritingFreeNodeKind.book:
+          await ctrl.createFreeBook(res.name);
+          _showSnack('已创建并切换至作品「${res.name}」');
+        case WritingFreeNodeKind.doc:
+        case WritingFreeNodeKind.indexDoc:
+        case WritingFreeNodeKind.scratchpad:
+          final rel = await ctrl.createFreeDocument(
+            name: res.name,
+            kind: kind,
+            wordLimit: res.wordLimit,
+            openInEditMode: true,
+          );
+          if (rel != null) _showSnack('已创建并打开 $rel');
+      }
+    } catch (e) {
+      _showSnack('创建失败：$e');
+    }
+  }
+
+  Future<void> _openRenameFreeNodeDialog(WritingFreeNode node) async {
+    final next = await showStudioDialog<String>(
+      context: context,
+      builder: (_) => _SingleTextInputDialog(
+        title: '重命名节点',
+        subtitle: '仅更新自由资料区中的显示名称，不改动外部磁盘原路径。',
+        label: '显示名称',
+        hint: node.label,
+        initialValue: node.label,
+        confirmLabel: '保存',
+        allowEmpty: false,
+      ),
+    );
+    if (next == null || next.isEmpty || next == node.label) return;
+    await ref
+        .read(writingStudioControllerProvider.notifier)
+        .renameFreeNode(node.id, next);
+  }
+
+  Future<void> _openStyleInstructionsDialog() async {
+    final s = ref.read(writingStudioControllerProvider);
+    final res = await showStudioDialog<({String global, String project})>(
+      context: context,
+      builder: (_) => _WritingStyleInstructionsDialog(
+        projectName: s.activeProject?.name ?? '当前项目',
+        initialGlobal: s.globalStyleInstruction,
+        initialProject: s.activeProject?.styleInstruction ?? '',
+      ),
+    );
+    if (res == null) return;
+    await ref
+        .read(writingStudioControllerProvider.notifier)
+        .setStyleInstructions(
+          globalInstruction: res.global,
+          projectInstruction: res.project,
+        );
   }
 
   Future<void> _createWorldDialog() async {
@@ -293,6 +393,12 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       engineMode: s.engineMode,
       docFontFamily: s.docFontFamily,
       availableSystemFonts: systemFonts,
+      chapterActivities: s.chapterActivities,
+      splitViewEnabled: s.splitViewEnabled,
+      splitRatio: s.splitRatio,
+      globalStyleInstruction: s.globalStyleInstruction,
+      autoEnterDocEditSeq: s.autoEnterDocEditSeq,
+      handoffBriefLoading: s.handoffBriefLoading,
       lastNotice: s.lastNotice,
     );
 
@@ -357,6 +463,34 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       onRefreshWorkspace: () => unawaited(ctrl.refreshWorkspace()),
       onSetDocFontFamily: (font) => unawaited(ctrl.setDocFontFamily(font)),
       onSetEngineMode: (mode) => unawaited(ctrl.setEngineMode(mode)),
+      onCreateFreeItem: (kind) => unawaited(_openCreateFreeItemDialog(kind)),
+      onToggleFreeFolder: (id) => unawaited(ctrl.toggleFreeFolderExpanded(id)),
+      onRenameFreeNode: (node) => unawaited(_openRenameFreeNodeDialog(node)),
+      onSetFreeNodeKind: (id, kind) => unawaited(
+        ctrl.setFreeNodeKind(
+          id,
+          kind,
+          wordLimit: kind == WritingFreeNodeKind.scratchpad
+              ? (project?.noteLimit ?? 5000)
+              : null,
+          clearWordLimit: kind != WritingFreeNodeKind.scratchpad,
+        ),
+      ),
+      onMoveFreeNode: (id, parentId, index) => unawaited(
+        ctrl.moveFreeNode(
+          nodeId: id,
+          targetParentId: parentId,
+          targetIndex: index,
+        ),
+      ),
+      onRemoveFreeNode: (node) => unawaited(ctrl.removeFreeNode(node.id)),
+      onSetSplitViewEnabled: (v) => unawaited(ctrl.setSplitViewEnabled(v)),
+      onSetSplitRatio: (r) => unawaited(ctrl.setSplitRatio(r)),
+      onSetAutoIndexEnabled: (v) => unawaited(ctrl.setAutoIndexEnabled(v)),
+      onOpenStyleInstructions: () => unawaited(_openStyleInstructionsDialog()),
+      onRequestHandoffBrief: () => unawaited(ctrl.requestArchivistHandoffBrief()),
+      onAskArchivistAboutSelection: (refQuote) =>
+          unawaited(ctrl.askArchivistAboutSelection(refQuote)),
     );
 
     return WritingStudioView(data: data, actions: actions);
@@ -372,35 +506,27 @@ class _CreateProjectDialog extends StatefulWidget {
 
 class _CreateProjectDialogState extends State<_CreateProjectDialog> {
   final _nameCtrl = TextEditingController();
-  final _worldCtrl = TextEditingController();
   var _engine = WritingEngineMode.pi;
-  var _kind = WritingProjectKind.singleBook;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _worldCtrl.dispose();
     super.dispose();
   }
 
   void _submit() {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
-    Navigator.pop(context, (
-      engine: _engine,
-      name: name,
-      kind: _kind,
-      worldName: _worldCtrl.text.trim(),
-    ));
+    Navigator.pop(context, (engine: _engine, name: name));
   }
 
   @override
   Widget build(BuildContext context) {
     final isPi = _engine == WritingEngineMode.pi;
     return StudioDialogFrame(
-      width: 468,
+      width: 452,
       title: '新建写作项目',
-      subtitle: '选择写作引擎与本地目录骨架，立即初始化项目工作区。',
+      subtitle: '选择写作引擎并命名项目，立即进入干净的空白创作书桌。',
       footerLeading: Text(
         isPi ? '本地 Markdown 零锁死 · UTF-8 LF' : 'NovelAI 官方续写 · 原生滑窗与采样预设',
       ),
@@ -445,6 +571,9 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
           ),
           StudioField(
             label: isPi ? '项目 / 书名' : '续写书名',
+            help: isPi
+                ? '默认初始化干净的空白本地目录（正文/），左侧自由资料区可随时按需新建分组、文档、索引、草稿纸或作品切换器。'
+                : '使用 NovelAI 官方续写引擎（原生 ATTG / 记忆 / 作者注释 / 世界书），创建后自动切至「NAI 续写」分栏。',
             child: StudioTextField(
               controller: _nameCtrl,
               autofocus: true,
@@ -452,38 +581,174 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
               onSubmitted: (_) => _submit(),
             ),
           ),
-          if (isPi) ...[
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateFreeItemDialog extends StatefulWidget {
+  const _CreateFreeItemDialog({
+    required this.title,
+    required this.subtitle,
+    required this.label,
+    required this.hint,
+    required this.showWordLimit,
+  });
+
+  final String title;
+  final String subtitle;
+  final String label;
+  final String hint;
+  final bool showWordLimit;
+
+  @override
+  State<_CreateFreeItemDialog> createState() => _CreateFreeItemDialogState();
+}
+
+class _CreateFreeItemDialogState extends State<_CreateFreeItemDialog> {
+  final _nameCtrl = TextEditingController();
+  final _limitCtrl = TextEditingController(text: '5000');
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _limitCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    final parsedLimit = widget.showWordLimit
+        ? int.tryParse(_limitCtrl.text.trim())
+        : null;
+    Navigator.pop(context, (name: name, wordLimit: parsedLimit));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StudioDialogFrame(
+      width: 410,
+      title: widget.title,
+      subtitle: widget.subtitle,
+      showHeaderDivider: false,
+      footerLeading: const Text('按 Enter 直接确认'),
+      actions: [
+        StudioDialogBtn(
+          label: '取消',
+          onPressed: () => Navigator.pop(context),
+        ),
+        StudioDialogBtn(
+          label: '创建',
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _submit,
+        ),
+      ],
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          StudioField(
+            label: widget.label,
+            child: StudioTextField(
+              controller: _nameCtrl,
+              autofocus: true,
+              hint: widget.hint,
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+          if (widget.showWordLimit)
             StudioField(
-              label: '目录结构模式',
-              help: _kind == WritingProjectKind.singleBook
-                  ? '自动生成 正文/、大纲.md、资料/索引.md、人设.md、note.md（全 UTF-8 LF）。'
-                  : '按系列目录生成 正文/<世界>/、大纲/<世界>.md、资料/<世界>.md、世界图鉴/<世界>.md、note.md。',
-              child: studioSegmented<WritingProjectKind>(
-                values: const [
-                  WritingProjectKind.singleBook,
-                  WritingProjectKind.series,
-                ],
-                selected: _kind,
-                labelOf: (v) =>
-                    v == WritingProjectKind.singleBook ? '单书项目' : '系列多世界',
-                onChanged: (v) => setState(() => _kind = v),
+              label: '字数提醒上限',
+              trailing: '留空不限',
+              child: StudioTextField(
+                controller: _limitCtrl,
+                hint: '例如：5000',
+                onSubmitted: (_) => _submit(),
               ),
             ),
-            if (_kind == WritingProjectKind.series)
-              StudioField(
-                label: '首个世界名称',
-                trailing: '可选',
-                child: StudioTextField(
-                  controller: _worldCtrl,
-                  hint: '例如：第一世界',
-                  onSubmitted: (_) => _submit(),
-                ),
-              ),
-          ] else
-            Text(
-              '使用 NovelAI 官方续写引擎（原生 ATTG / 记忆 / 作者注释 / 原生世界书 / 采样预设），创建后自动切至「NAI 续写」分栏。',
-              style: UiText.sans(11.5, color: context.ui.faint, height: 1.5),
+        ],
+      ),
+    );
+  }
+}
+
+class _WritingStyleInstructionsDialog extends StatefulWidget {
+  const _WritingStyleInstructionsDialog({
+    required this.projectName,
+    required this.initialGlobal,
+    required this.initialProject,
+  });
+
+  final String projectName;
+  final String initialGlobal;
+  final String initialProject;
+
+  @override
+  State<_WritingStyleInstructionsDialog> createState() =>
+      _WritingStyleInstructionsDialogState();
+}
+
+class _WritingStyleInstructionsDialogState
+    extends State<_WritingStyleInstructionsDialog> {
+  late final _globalCtrl = TextEditingController(text: widget.initialGlobal);
+  late final _projectCtrl = TextEditingController(text: widget.initialProject);
+
+  @override
+  void dispose() {
+    _globalCtrl.dispose();
+    _projectCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StudioDialogFrame(
+      width: 520,
+      title: '写作偏好与文风指令',
+      subtitle: '自动叠加到主笔系统提示词末尾，不影响内置工具协议与资料员查证边界。',
+      footerLeading: const Text('全局指令跨项目生效 · 项目补充仅作用于当前书稿'),
+      actions: [
+        StudioDialogBtn(
+          label: '取消',
+          onPressed: () => Navigator.pop(context),
+        ),
+        StudioDialogBtn(
+          label: '保存指令',
+          tone: StudioDialogBtnTone.primary,
+          onPressed: () => Navigator.pop(context, (
+            global: _globalCtrl.text,
+            project: _projectCtrl.text,
+          )),
+        ),
+      ],
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          StudioField(
+            label: '全局默认文风',
+            trailing: '所有项目通用',
+            child: StudioTextField(
+              controller: _globalCtrl,
+              minLines: 3,
+              maxLines: 5,
+              hint: '例如：克制冷峻的第三人称限知视角，少用感叹号与情绪形容词，用动作与细节代替心理独白…',
             ),
+          ),
+          StudioField(
+            label: '《${widget.projectName}》专属补充',
+            trailing: '仅本项目生效',
+            child: StudioTextField(
+              controller: _projectCtrl,
+              minLines: 3,
+              maxLines: 5,
+              hint: '例如：每章约 4500–5500 字，主角称呼遵循方言习惯，严禁出现现代网络梗…',
+            ),
+          ),
         ],
       ),
     );
@@ -497,6 +762,8 @@ class _SingleTextInputDialog extends StatefulWidget {
     required this.label,
     required this.hint,
     required this.allowEmpty,
+    this.initialValue = '',
+    this.confirmLabel = '创建',
   });
 
   final String title;
@@ -504,13 +771,15 @@ class _SingleTextInputDialog extends StatefulWidget {
   final String label;
   final String hint;
   final bool allowEmpty;
+  final String initialValue;
+  final String confirmLabel;
 
   @override
   State<_SingleTextInputDialog> createState() => _SingleTextInputDialogState();
 }
 
 class _SingleTextInputDialogState extends State<_SingleTextInputDialog> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = TextEditingController(text: widget.initialValue);
 
   @override
   void dispose() {
@@ -547,7 +816,7 @@ class _SingleTextInputDialogState extends State<_SingleTextInputDialog> {
           onPressed: () => Navigator.pop(context),
         ),
         StudioDialogBtn(
-          label: '创建',
+          label: widget.confirmLabel,
           tone: StudioDialogBtnTone.primary,
           onPressed: _submit,
         ),

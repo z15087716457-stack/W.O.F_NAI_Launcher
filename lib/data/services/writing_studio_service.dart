@@ -54,43 +54,37 @@ class WritingStudioService {
 
   File get registryFile => File(p.join(_dataRoot.path, 'registry.json'));
 
-  /// 读取已登记的全部写作项目及偏好（文档字体、Pi/NAI 引擎分栏）。
+  File freeTreeFile(String projectId) =>
+      File(p.join(_dataRoot.path, 'trees', '$projectId.json'));
+
+  /// 读取已登记的全部写作项目及偏好（文档字体、Pi/NAI 引擎分栏、全局文风指令、分屏状态）。
   Future<
     ({
       List<WritingProjectEntry> projects,
       String? activeProjectId,
       String? docFontFamily,
       WritingEngineMode engineMode,
+      String globalStyleInstruction,
+      bool splitViewEnabled,
+      double splitRatio,
     })
   >
   loadRegistry() async {
+    const empty = (
+      projects: <WritingProjectEntry>[],
+      activeProjectId: null,
+      docFontFamily: null,
+      engineMode: WritingEngineMode.pi,
+      globalStyleInstruction: '',
+      splitViewEnabled: false,
+      splitRatio: 0.48,
+    );
     try {
-      if (!await registryFile.exists()) {
-        return (
-          projects: const <WritingProjectEntry>[],
-          activeProjectId: null,
-          docFontFamily: null,
-          engineMode: WritingEngineMode.pi,
-        );
-      }
+      if (!await registryFile.exists()) return empty;
       final raw = await registryFile.readAsString();
-      if (raw.trim().isEmpty) {
-        return (
-          projects: const <WritingProjectEntry>[],
-          activeProjectId: null,
-          docFontFamily: null,
-          engineMode: WritingEngineMode.pi,
-        );
-      }
+      if (raw.trim().isEmpty) return empty;
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) {
-        return (
-          projects: const <WritingProjectEntry>[],
-          activeProjectId: null,
-          docFontFamily: null,
-          engineMode: WritingEngineMode.pi,
-        );
-      }
+      if (decoded is! Map) return empty;
       final list = <WritingProjectEntry>[];
       final rawProjects = decoded['projects'];
       if (rawProjects is List) {
@@ -113,19 +107,22 @@ class WritingStudioService {
       final engineMode = WritingEngineMode.fromName(
         decoded['engineMode'] as String?,
       );
+      final globalStyleInstruction =
+          (decoded['globalStyleInstruction'] as String?) ?? '';
+      final splitViewEnabled = decoded['splitViewEnabled'] == true;
+      final splitRatio = ((decoded['splitRatio'] as num?)?.toDouble() ?? 0.48)
+          .clamp(0.28, 0.72);
       return (
         projects: list,
         activeProjectId: activeId,
         docFontFamily: docFontFamily,
         engineMode: engineMode,
+        globalStyleInstruction: globalStyleInstruction,
+        splitViewEnabled: splitViewEnabled,
+        splitRatio: splitRatio,
       );
     } catch (_) {
-      return (
-        projects: const <WritingProjectEntry>[],
-        activeProjectId: null,
-        docFontFamily: null,
-        engineMode: WritingEngineMode.pi,
-      );
+      return empty;
     }
   }
 
@@ -135,13 +132,19 @@ class WritingStudioService {
     required String? activeProjectId,
     String? docFontFamily,
     WritingEngineMode engineMode = WritingEngineMode.pi,
+    String globalStyleInstruction = '',
+    bool splitViewEnabled = false,
+    double splitRatio = 0.48,
   }) async {
     await _dataRoot.create(recursive: true);
     final payload = const JsonEncoder.withIndent('  ').convert({
-      'version': 1,
+      'version': 2,
       'activeProjectId': activeProjectId,
       'docFontFamily': docFontFamily,
       'engineMode': engineMode.name,
+      'globalStyleInstruction': globalStyleInstruction,
+      'splitViewEnabled': splitViewEnabled,
+      'splitRatio': splitRatio.clamp(0.28, 0.72),
       'projects': [for (final item in projects) item.toJson()],
     });
     final tmp = File('${registryFile.path}.tmp');
@@ -204,12 +207,13 @@ class WritingStudioService {
     );
   }
 
-  /// 在启动器托管目录（或指定父目录）新建标准 Markdown 写作项目骨架。
+  /// 在启动器托管目录（或指定父目录）新建统一空白写作项目（默认仅创建根目录与 `正文/`，不强塞固定模板文件）。
   Future<WritingProjectEntry> createProject({
     required String name,
-    required WritingProjectKind kind,
+    WritingProjectKind kind = WritingProjectKind.singleBook,
     String? initialWorldName,
     String? customParentDir,
+    bool createStarterScaffold = false,
   }) async {
     final cleanName = name.trim().isEmpty ? '未命名作品' : name.trim();
     final safeFolder = _sanitizeFolderName(cleanName);
@@ -233,7 +237,23 @@ class WritingStudioService {
               : '第一世界')
         : cleanName;
 
-    // 搭好规范目录与初始 Markdown 文件（UTF-8 无 BOM + LF）
+    if (!createStarterScaffold) {
+      // 写作工坊 2.0 统一空白书桌：仅建干净的 `正文/`，自由资料区留白交由作者或模型按需生长
+      await Directory(p.join(targetPath, '正文')).create(recursive: true);
+      return WritingProjectEntry(
+        id: 'wp_${_uuid.v4().substring(0, 12)}',
+        name: cleanName,
+        rootPath: p.normalize(p.absolute(targetPath)),
+        kind: WritingProjectKind.singleBook,
+        isExternalMount:
+            customParentDir != null && customParentDir.trim().isNotEmpty,
+        activeWorld: null,
+        createdAt: now,
+        updatedAt: now,
+      );
+    }
+
+    // 兼容旧版模板脚手架（仅显式请求时生成）
     await Directory(p.join(targetPath, '资料')).create(recursive: true);
     await Directory(p.join(targetPath, '参考图')).create(recursive: true);
     await Directory(p.join(targetPath, '故事灵感')).create(recursive: true);
@@ -284,7 +304,8 @@ class WritingStudioService {
       name: cleanName,
       rootPath: p.normalize(p.absolute(targetPath)),
       kind: kind,
-      isExternalMount: customParentDir != null && customParentDir.trim().isNotEmpty,
+      isExternalMount:
+          customParentDir != null && customParentDir.trim().isNotEmpty,
       activeWorld: kind == WritingProjectKind.series ? world : null,
       createdAt: now,
       updatedAt: now,
@@ -333,10 +354,16 @@ class WritingStudioService {
     final safeTitle = _sanitizeFolderName(
       title.trim().isEmpty ? '未命名章节' : title.trim(),
     );
-    final relPath = project.kind == WritingProjectKind.series
-        ? '正文/$world/${nextNum}_$safeTitle.md'
+    final useSubdir = await _usesBookSubdir(
+      project,
+      snapshot.activeWorld,
+      freeNodes: snapshot.freeNodes,
+    );
+    final relPath = useSubdir
+        ? '正文/${snapshot.activeWorld}/${nextNum}_$safeTitle.md'
         : '正文/${nextNum}_$safeTitle.md';
-    final heading = '# 第${_chineseNumeral(snapshot.nextChapterNumber)}章　${title.trim().isEmpty ? '未命名章节' : title.trim()}';
+    final heading =
+        '# 第${_chineseNumeral(snapshot.nextChapterNumber)}章　${title.trim().isEmpty ? '未命名章节' : title.trim()}';
     final content = initialBody != null && initialBody.trim().isNotEmpty
         ? '$heading\n\n${initialBody.trim()}\n'
         : '$heading\n\n';
@@ -399,11 +426,8 @@ class WritingStudioService {
     return out;
   }
 
-  /// 列出项目下的全部世界名（单书项目返回 `[project.name]`）。
+  /// 列出项目下的全部作品/卷册/世界名（支持传统系列多世界 + 自由资料区 `book` 组件）。
   Future<List<String>> listWorlds(WritingProjectEntry project) async {
-    if (project.kind == WritingProjectKind.singleBook) {
-      return [project.name];
-    }
     final names = <String>{};
     final bodyDir = Directory(p.join(project.rootPath, '正文'));
     if (await bodyDir.exists()) {
@@ -411,25 +435,710 @@ class WritingStudioService {
         if (e is Directory) names.add(p.basename(e.path));
       }
     }
-    final outlineDir = Directory(p.join(project.rootPath, '大纲'));
-    if (await outlineDir.exists()) {
-      await for (final e in outlineDir.list(followLinks: false)) {
-        if (e is File && e.path.toLowerCase().endsWith('.md')) {
-          names.add(p.basenameWithoutExtension(e.path));
+    final savedTree = await loadSavedFreeTree(project.id);
+    if (savedTree != null) {
+      names.addAll(collectBookKeys(savedTree));
+    }
+    if (project.kind == WritingProjectKind.series) {
+      final outlineDir = Directory(p.join(project.rootPath, '大纲'));
+      if (await outlineDir.exists()) {
+        await for (final e in outlineDir.list(followLinks: false)) {
+          if (e is File && e.path.toLowerCase().endsWith('.md')) {
+            names.add(p.basenameWithoutExtension(e.path));
+          }
+        }
+      }
+      final indexDir = Directory(p.join(project.rootPath, '资料'));
+      if (await indexDir.exists()) {
+        await for (final e in indexDir.list(followLinks: false)) {
+          if (e is File && e.path.toLowerCase().endsWith('.md')) {
+            final stem = p.basenameWithoutExtension(e.path);
+            if (!indexAuxRe.hasMatch(stem)) names.add(stem);
+          }
         }
       }
     }
-    final indexDir = Directory(p.join(project.rootPath, '资料'));
-    if (await indexDir.exists()) {
-      await for (final e in indexDir.list(followLinks: false)) {
-        if (e is File && e.path.toLowerCase().endsWith('.md')) {
-          final stem = p.basenameWithoutExtension(e.path);
-          if (!indexAuxRe.hasMatch(stem)) names.add(stem);
-        }
-      }
+    if (names.isEmpty) {
+      return [project.name];
     }
     final list = names.toList()..sort();
     return list;
+  }
+
+  // ───────── 写作工坊 2.0：自由资料区树持久化、无侵入自发现与 CRUD ─────────
+
+  /// 读取保存在启动器数据目录的自由资料区树（`null` 表示尚未自定义，需无侵入自发现）。
+  Future<List<WritingFreeNode>?> loadSavedFreeTree(String projectId) async {
+    try {
+      final f = freeTreeFile(projectId);
+      if (!await f.exists()) return null;
+      final raw = await f.readAsString();
+      if (raw.trim().isEmpty) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final rawNodes = decoded['nodes'];
+      if (rawNodes is! List) return const [];
+      return [
+        for (final item in rawNodes)
+          if (item is Map)
+            WritingFreeNode.fromJson(Map<String, dynamic>.from(item)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 原子持久化自由资料区树（存在 `writing-studio-data/trees/<projectId>.json`，绝不污染外部目录）。
+  Future<void> saveFreeTree(
+    String projectId,
+    List<WritingFreeNode> nodes,
+  ) async {
+    final file = freeTreeFile(projectId);
+    await file.parent.create(recursive: true);
+    final payload = const JsonEncoder.withIndent('  ').convert({
+      'version': 1,
+      'nodes': [for (final n in nodes) n.toJson()],
+    });
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString('$payload\n', flush: true);
+    if (await file.exists()) {
+      await file.delete();
+    }
+    await tmp.rename(file.path);
+  }
+
+  /// 递归收集树中所有标记为 `index` 的相对路径集合（供资料员灵活写锁与内联橙色跳转使用）。
+  static Set<String> collectIndexPaths(
+    List<WritingFreeNode> nodes, {
+    String? fallbackIndexPath,
+  }) {
+    final out = <String>{};
+    void walk(List<WritingFreeNode> list) {
+      for (final n in list) {
+        if (n.kind == WritingFreeNodeKind.indexDoc &&
+            n.relativePath != null &&
+            n.relativePath!.trim().isNotEmpty) {
+          out.add(n.relativePath!.trim().replaceAll('\\', '/'));
+        }
+        if (n.children.isNotEmpty) walk(n.children);
+      }
+    }
+
+    walk(nodes);
+    if (fallbackIndexPath != null && fallbackIndexPath.trim().isNotEmpty) {
+      out.add(fallbackIndexPath.trim().replaceAll('\\', '/'));
+    }
+    return out;
+  }
+
+  /// 递归收集树中所有 `book` 作品/卷册切换器键。
+  static List<String> collectBookKeys(List<WritingFreeNode> nodes) {
+    final out = <String>[];
+    final seen = <String>{};
+    void walk(List<WritingFreeNode> list) {
+      for (final n in list) {
+        if (n.kind == WritingFreeNodeKind.book) {
+          final key = (n.bookKey ?? n.label).trim();
+          if (key.isNotEmpty && seen.add(key)) out.add(key);
+        }
+        if (n.children.isNotEmpty) walk(n.children);
+      }
+    }
+
+    walk(nodes);
+    return out;
+  }
+
+  /// 递归查找自由树中匹配某 `id` 的节点。
+  static WritingFreeNode? findFreeNodeById(
+    List<WritingFreeNode> nodes,
+    String id,
+  ) {
+    for (final n in nodes) {
+      if (n.id == id) return n;
+      if (n.children.isNotEmpty) {
+        final hit = findFreeNodeById(n.children, id);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  Future<List<WritingFreeNode>> _ensureBaseFreeTree(
+    WritingProjectEntry project, {
+    required List<String> worlds,
+    required String activeWorld,
+  }) async {
+    final saved = await loadSavedFreeTree(project.id);
+    if (saved != null) return saved;
+    return _discoverFreeTreeFromDisk(
+      project,
+      worlds: worlds,
+      activeWorld: activeWorld,
+    );
+  }
+
+  Future<List<WritingFreeNode>> _discoverFreeTreeFromDisk(
+    WritingProjectEntry project, {
+    required List<String> worlds,
+    required String activeWorld,
+  }) async {
+    final rootDir = Directory(project.rootPath);
+    if (!await rootDir.exists()) return const [];
+    final out = <WritingFreeNode>[];
+
+    // 1. 若 `正文/` 下存在子目录（系列多世界或多卷项目），生成可折叠「世界作品」作品切换分组
+    final bodyDir = Directory(p.join(project.rootPath, '正文'));
+    final bookSubdirs = <String>[];
+    if (await bodyDir.exists()) {
+      await for (final e in bodyDir.list(followLinks: false)) {
+        if (e is Directory) bookSubdirs.add(p.basename(e.path));
+      }
+    }
+    if (project.kind == WritingProjectKind.series && worlds.isNotEmpty) {
+      for (final w in worlds) {
+        if (!bookSubdirs.contains(w)) bookSubdirs.add(w);
+      }
+    }
+    bookSubdirs.sort();
+    if (bookSubdirs.isNotEmpty) {
+      out.add(
+        WritingFreeNode(
+          id: 'folder_books',
+          kind: WritingFreeNodeKind.folder,
+          label: '世界作品',
+          expanded: true,
+          children: [
+            for (final w in bookSubdirs)
+              WritingFreeNode(
+                id: 'book_$w',
+                kind: WritingFreeNodeKind.book,
+                label: w,
+                bookKey: w,
+              ),
+          ],
+        ),
+      );
+    }
+
+    // 2. 根目录 `.md` / `.txt` 文件（人设优先、note.md 识别为草稿纸、大纲与其余文档紧随）
+    final topFiles = <File>[];
+    final subDirs = <Directory>[];
+    await for (final e in rootDir.list(followLinks: false)) {
+      final base = p.basename(e.path);
+      if (base.startsWith('.')) continue;
+      if (e is File) {
+        final ext = p.extension(base).toLowerCase();
+        if (ext == '.md' || ext == '.txt') topFiles.add(e);
+      } else if (e is Directory) {
+        if (const {'正文', '导出', '参考图', '工具', 'node_modules'}.contains(base)) {
+          continue;
+        }
+        subDirs.add(e);
+      }
+    }
+    int topRank(String name) {
+      final low = name.toLowerCase();
+      if (low == 'mio.md' || low == '人设.md' || low == 'persona.md') return 0;
+      if (low == 'note.md') return 1;
+      if (low == '大纲.md') return 2;
+      return 3;
+    }
+
+    topFiles.sort((a, b) {
+      final ra = topRank(p.basename(a.path));
+      final rb = topRank(p.basename(b.path));
+      if (ra != rb) return ra.compareTo(rb);
+      return p.basename(a.path).compareTo(p.basename(b.path));
+    });
+    for (final f in topFiles) {
+      final base = p.basename(f.path);
+      final isNote = base.toLowerCase() == 'note.md';
+      out.add(
+        WritingFreeNode(
+          id: 'file_$base',
+          kind: isNote ? WritingFreeNodeKind.scratchpad : WritingFreeNodeKind.doc,
+          label: isNote ? '草稿纸 $base' : base,
+          relativePath: base,
+          wordLimit: isNote ? project.noteLimit : null,
+        ),
+      );
+    }
+
+    // 3. `资料/` 目录 → `index` 组件节点
+    final indexDir = Directory(p.join(project.rootPath, '资料'));
+    if (await indexDir.exists()) {
+      final idxFiles = <String>[];
+      await for (final e in indexDir.list(followLinks: false)) {
+        if (e is File) {
+          final ext = p.extension(e.path).toLowerCase();
+          if (ext == '.md' || ext == '.txt') {
+            idxFiles.add('资料/${p.basename(e.path)}');
+          }
+        }
+      }
+      idxFiles.sort((a, b) {
+        final aMatch = p.basenameWithoutExtension(a) == activeWorld ? 0 : 1;
+        final bMatch = p.basenameWithoutExtension(b) == activeWorld ? 0 : 1;
+        if (aMatch != bMatch) return aMatch.compareTo(bMatch);
+        return a.compareTo(b);
+      });
+      if (idxFiles.length == 1) {
+        final rel = idxFiles.first;
+        out.add(
+          WritingFreeNode(
+            id: 'idx_$rel',
+            kind: WritingFreeNodeKind.indexDoc,
+            label: p.basename(rel),
+            relativePath: rel,
+          ),
+        );
+      } else if (idxFiles.length > 1) {
+        out.add(
+          WritingFreeNode(
+            id: 'folder_资料',
+            kind: WritingFreeNodeKind.folder,
+            label: '资料索引',
+            expanded: true,
+            children: [
+              for (final rel in idxFiles)
+                WritingFreeNode(
+                  id: 'idx_$rel',
+                  kind: WritingFreeNodeKind.indexDoc,
+                  label: p.basename(rel),
+                  relativePath: rel,
+                ),
+            ],
+          ),
+        );
+      }
+    }
+
+    // 4. 其余包含 `.md`/`.txt` 的子目录（如 `大纲/`、`世界图鉴/`、`故事灵感/`）
+    subDirs.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    for (final d in subDirs) {
+      final dirName = p.basename(d.path);
+      if (dirName == '资料') continue;
+      final files = await _listRelativeFiles(
+        project.rootPath,
+        dirName,
+        extensions: const {'.md', '.txt'},
+      );
+      if (files.isEmpty) continue;
+      out.add(
+        WritingFreeNode(
+          id: 'folder_$dirName',
+          kind: WritingFreeNodeKind.folder,
+          label: dirName,
+          expanded: dirName != '故事灵感' && files.length <= 4,
+          children: [
+            for (final rel in files)
+              WritingFreeNode(
+                id: 'doc_$rel',
+                kind: WritingFreeNodeKind.doc,
+                label: p.basename(rel),
+                relativePath: rel,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return out;
+  }
+
+  Future<List<WritingFreeNode>> _hydrateFreeTree(
+    WritingProjectEntry project,
+    List<WritingFreeNode> nodes,
+  ) async {
+    Future<WritingFreeNode> hydrateOne(WritingFreeNode node) async {
+      switch (node.kind) {
+        case WritingFreeNodeKind.folder:
+          final hydratedChildren = <WritingFreeNode>[
+            for (final c in node.children) await hydrateOne(c),
+          ];
+          return node.copyWith(
+            children: hydratedChildren,
+            badgeText: hydratedChildren.isEmpty
+                ? ''
+                : '${hydratedChildren.length}',
+          );
+        case WritingFreeNodeKind.book:
+          final key = (node.bookKey ?? node.label).trim();
+          final chDir = Directory(p.join(project.rootPath, '正文', key));
+          var chapCount = 0;
+          if (await chDir.exists()) {
+            await for (final e in chDir.list(followLinks: false)) {
+              if (e is File && e.path.toLowerCase().endsWith('.md')) {
+                chapCount++;
+              }
+            }
+          }
+          return node.copyWith(
+            badgeText: chapCount > 0 ? '$chapCount 章' : '空',
+          );
+        case WritingFreeNodeKind.indexDoc:
+          final rel = node.relativePath;
+          if (rel == null || rel.isEmpty) return node;
+          final f = File(p.join(project.rootPath, rel));
+          if (!await f.exists()) return node.copyWith(wordCount: 0, badgeText: '');
+          final raw = await _readUtf8Text(f);
+          final words = measureChars(raw);
+          var cov = '';
+          for (final line in _splitLines(raw).take(10)) {
+            final m = RegExp(r'已收录[：:]\s*([^\s（()）\n]+)').firstMatch(line);
+            if (m != null) {
+              cov = m.group(1)!.trim();
+              break;
+            }
+          }
+          return node.copyWith(wordCount: words, badgeText: cov);
+        case WritingFreeNodeKind.doc:
+        case WritingFreeNodeKind.scratchpad:
+          final rel = node.relativePath;
+          if (rel == null || rel.isEmpty) return node;
+          final f = File(p.join(project.rootPath, rel));
+          if (!await f.exists()) return node.copyWith(wordCount: 0);
+          final raw = await _readUtf8Text(f);
+          final words = measureChars(raw);
+          return node.copyWith(
+            wordCount: words,
+            badgeText: node.wordLimit != null
+                ? '$words/${node.wordLimit}'
+                : (words > 0 ? '$words 字' : ''),
+          );
+      }
+    }
+
+    return [for (final n in nodes) await hydrateOne(n)];
+  }
+
+  /// 在自由资料区新建折叠分组。
+  Future<({List<WritingFreeNode> nodes, WritingFreeNode created})>
+  createFreeFolder(
+    WritingProjectEntry project, {
+    required String name,
+    String? parentFolderId,
+  }) async {
+    final label = name.trim().isEmpty ? '新建分组' : name.trim();
+    final snap = await inspectWorkspace(project);
+    final created = WritingFreeNode(
+      id: 'fld_${_uuid.v4().substring(0, 8)}',
+      kind: WritingFreeNodeKind.folder,
+      label: label,
+      expanded: true,
+    );
+    final next = _insertNode(snap.freeNodes, created, parentId: parentFolderId);
+    await saveFreeTree(project.id, next);
+    return (nodes: next, created: created);
+  }
+
+  /// 在自由资料区新建文档 / 索引 / 草稿纸文件（同步落盘 UTF-8 LF，并在树中登记）。
+  Future<
+    ({
+      List<WritingFreeNode> nodes,
+      WritingFreeNode created,
+      String relativePath,
+    })
+  >
+  createFreeDocument(
+    WritingProjectEntry project, {
+    required String name,
+    required WritingFreeNodeKind kind,
+    String? parentFolderId,
+    String? relativePath,
+    String? initialContent,
+    int? wordLimit,
+  }) async {
+    assert(
+      kind == WritingFreeNodeKind.doc ||
+          kind == WritingFreeNodeKind.indexDoc ||
+          kind == WritingFreeNodeKind.scratchpad,
+    );
+    final snap = await inspectWorkspace(project);
+    final rawName = name.trim().isEmpty ? '未命名文档' : name.trim();
+    final hasExt = rawName.toLowerCase().endsWith('.md') ||
+        rawName.toLowerCase().endsWith('.txt');
+    final fileName = hasExt ? rawName : '$rawName.md';
+
+    String rel;
+    if (relativePath != null && relativePath.trim().isNotEmpty) {
+      rel = relativePath.trim().replaceAll('\\', '/');
+    } else if (kind == WritingFreeNodeKind.indexDoc) {
+      rel = '资料/${_sanitizeFileNamePreserveExt(fileName)}';
+    } else if (parentFolderId != null) {
+      final parent = findFreeNodeById(snap.freeNodes, parentFolderId);
+      final folderSafe = parent != null
+          ? _sanitizeFolderName(parent.label)
+          : '';
+      rel = folderSafe.isNotEmpty
+          ? '$folderSafe/${_sanitizeFileNamePreserveExt(fileName)}'
+          : _sanitizeFileNamePreserveExt(fileName);
+    } else {
+      rel = _sanitizeFileNamePreserveExt(fileName);
+    }
+
+    // 避免覆盖已有同名文件（除非显式传入目标路径且文件不存在）
+    var candidate = rel;
+    var suffix = 2;
+    if (relativePath == null) {
+      while (await resolveSafeFile(project, candidate).exists()) {
+        final ext = p.extension(rel);
+        final stem = rel.substring(0, rel.length - ext.length);
+        candidate = '${stem}_$suffix$ext';
+        suffix++;
+      }
+      rel = candidate;
+    }
+
+    final file = resolveSafeFile(project, rel);
+    if (!await file.exists()) {
+      final titleStem = p.basenameWithoutExtension(rel);
+      final defaultBody = switch (kind) {
+        WritingFreeNodeKind.indexDoc =>
+          '# $titleStem\n\n> 资料员维护，只记正文已写出的内容。已收录：暂无\n\n## 章节摘要\n\n## 人物\n\n## 地点\n\n## 规矩与设定\n\n## 物品与去向\n\n## 约定与悬念\n',
+        WritingFreeNodeKind.scratchpad =>
+          '# $titleStem\n\n## 当前进度\n\n- \n\n## 下一步要点\n\n- \n',
+        _ => '# $titleStem\n\n',
+      };
+      await _writeUtf8Lf(file, initialContent ?? defaultBody);
+    } else if (initialContent != null && initialContent.isNotEmpty) {
+      await _writeUtf8Lf(file, initialContent);
+    }
+
+    final created = WritingFreeNode(
+      id: 'node_${_uuid.v4().substring(0, 8)}',
+      kind: kind,
+      label: rawName,
+      relativePath: rel,
+      wordLimit: kind == WritingFreeNodeKind.scratchpad
+          ? (wordLimit ?? project.noteLimit)
+          : wordLimit,
+    );
+    final next = _insertNode(snap.freeNodes, created, parentId: parentFolderId);
+    await saveFreeTree(project.id, next);
+    return (nodes: next, created: created, relativePath: rel);
+  }
+
+  /// 在自由资料区新建一个「作品 / 卷册（book）」切换器组件并准备 `正文/<bookKey>/`。
+  Future<
+    ({
+      List<WritingFreeNode> nodes,
+      WritingFreeNode created,
+      String bookKey,
+    })
+  >
+  createBookNode(
+    WritingProjectEntry project, {
+    required String name,
+    String? parentFolderId,
+  }) async {
+    final cleanLabel = name.trim().isEmpty ? '新作品' : name.trim();
+    final safeKey = _sanitizeFolderName(cleanLabel);
+    if (safeKey.isEmpty) {
+      throw ArgumentError('作品名不能为空');
+    }
+    await Directory(p.join(project.rootPath, '正文', safeKey)).create(
+      recursive: true,
+    );
+    final snap = await inspectWorkspace(project);
+    final created = WritingFreeNode(
+      id: 'book_${_uuid.v4().substring(0, 8)}',
+      kind: WritingFreeNodeKind.book,
+      label: cleanLabel,
+      bookKey: safeKey,
+    );
+    final next = _insertNode(snap.freeNodes, created, parentId: parentFolderId);
+    await saveFreeTree(project.id, next);
+    return (nodes: next, created: created, bookKey: safeKey);
+  }
+
+  /// 确保某个索引文件路径已登记在自由资料区树中（例如资料员首次自动创建 `资料/索引.md` 后）。
+  Future<void> ensureIndexNodeRegistered(
+    WritingProjectEntry project,
+    String relativePath,
+  ) async {
+    final norm = relativePath.trim().replaceAll('\\', '/');
+    if (norm.isEmpty) return;
+    final saved = await loadSavedFreeTree(project.id);
+    if (saved == null) return; // 未自定义时下次 inspect 会自动发现
+    if (collectIndexPaths(saved).contains(norm)) return;
+    final created = WritingFreeNode(
+      id: 'idx_${_uuid.v4().substring(0, 8)}',
+      kind: WritingFreeNodeKind.indexDoc,
+      label: p.basename(norm),
+      relativePath: norm,
+    );
+    final next = [...saved, created];
+    await saveFreeTree(project.id, next);
+  }
+
+  /// 切换文件夹展开状态并持久化。
+  Future<List<WritingFreeNode>> toggleFreeFolderExpanded(
+    WritingProjectEntry project,
+    String nodeId,
+  ) async {
+    final snap = await inspectWorkspace(project);
+    final next = _mapNodes(
+      snap.freeNodes,
+      (n) => n.id == nodeId && n.isFolder
+          ? n.copyWith(expanded: !n.expanded)
+          : n,
+    );
+    await saveFreeTree(project.id, next);
+    return next;
+  }
+
+  /// 重命名自由资料区节点标签并持久化。
+  Future<List<WritingFreeNode>> renameFreeNode(
+    WritingProjectEntry project,
+    String nodeId,
+    String newLabel,
+  ) async {
+    final trimmed = newLabel.trim();
+    if (trimmed.isEmpty) return (await inspectWorkspace(project)).freeNodes;
+    final snap = await inspectWorkspace(project);
+    final next = _mapNodes(
+      snap.freeNodes,
+      (n) => n.id == nodeId ? n.copyWith(label: trimmed) : n,
+    );
+    await saveFreeTree(project.id, next);
+    return next;
+  }
+
+  /// 变更节点语义组件类型（例如把普通文档升级为 `index` 索引或带上限的 `scratchpad` 草稿纸）。
+  Future<List<WritingFreeNode>> setFreeNodeKind(
+    WritingProjectEntry project,
+    String nodeId,
+    WritingFreeNodeKind kind, {
+    int? wordLimit,
+    bool clearWordLimit = false,
+  }) async {
+    final snap = await inspectWorkspace(project);
+    final next = _mapNodes(
+      snap.freeNodes,
+      (n) => n.id == nodeId
+          ? n.copyWith(
+              kind: kind,
+              wordLimit: wordLimit,
+              clearWordLimit: clearWordLimit,
+            )
+          : n,
+    );
+    await saveFreeTree(project.id, next);
+    return next;
+  }
+
+  /// 行内拖拽移动自由资料区节点（支持排序、拖入文件夹或拖出至顶层，自动防环）。
+  Future<List<WritingFreeNode>> moveFreeNode(
+    WritingProjectEntry project, {
+    required String nodeId,
+    String? targetParentId,
+    int? targetIndex,
+  }) async {
+    if (nodeId == targetParentId) {
+      return (await inspectWorkspace(project)).freeNodes;
+    }
+    final snap = await inspectWorkspace(project);
+    final moving = findFreeNodeById(snap.freeNodes, nodeId);
+    if (moving == null) return snap.freeNodes;
+    if (targetParentId != null &&
+        _containsNodeId(moving.children, targetParentId)) {
+      // 防止把文件夹拖进自己的子孙里形成死循环
+      return snap.freeNodes;
+    }
+    final without = _removeNodeById(snap.freeNodes, nodeId);
+    final next = _insertNode(
+      without,
+      moving,
+      parentId: targetParentId,
+      index: targetIndex,
+    );
+    await saveFreeTree(project.id, next);
+    return next;
+  }
+
+  /// 从自由资料区移除节点（默认仅移出侧栏树；仅显式确认且非外部挂载时才可选删除托管文件，绝不删 `正文/`）。
+  Future<List<WritingFreeNode>> removeFreeNode(
+    WritingProjectEntry project,
+    String nodeId, {
+    bool deleteFileOnDisk = false,
+  }) async {
+    final snap = await inspectWorkspace(project);
+    final target = findFreeNodeById(snap.freeNodes, nodeId);
+    if (target == null) return snap.freeNodes;
+    final next = _removeNodeById(snap.freeNodes, nodeId);
+    await saveFreeTree(project.id, next);
+    if (deleteFileOnDisk &&
+        !project.isExternalMount &&
+        target.relativePath != null &&
+        !target.relativePath!.startsWith('正文/')) {
+      try {
+        final f = resolveSafeFile(project, target.relativePath!);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+    return next;
+  }
+
+  /// 构建首轮静默注入给主笔/资料员的紧凑 `<workspace_tree>` 文件树地图（约 120–250 tok）。
+  static String buildWorkspaceTreeMap(WritingWorkspaceSnapshot snap) {
+    final buf = StringBuffer()
+      ..writeln(
+        '<workspace_tree project="${snap.project.name}" active_book="${snap.activeWorld}">',
+      );
+    buf.writeln('[自由资料区]');
+    if (snap.freeNodes.isEmpty) {
+      buf.writeln('- （空白书桌，可按需用 novel_workspace_organize 创建分组、文档、索引、草稿纸或作品）');
+    } else {
+      void writeTree(List<WritingFreeNode> nodes, String indent) {
+        for (final n in nodes) {
+          final tag = switch (n.kind) {
+            WritingFreeNodeKind.folder => 'folder',
+            WritingFreeNodeKind.doc => 'doc',
+            WritingFreeNodeKind.indexDoc => 'index',
+            WritingFreeNodeKind.scratchpad => 'scratchpad',
+            WritingFreeNodeKind.book =>
+              (n.bookKey ?? n.label) == snap.activeWorld
+                  ? 'book:active'
+                  : 'book',
+          };
+          final target = n.relativePath ?? n.bookKey ?? n.label;
+          final meta = <String>[
+            if (n.badgeText.isNotEmpty) n.badgeText,
+            if (n.kind == WritingFreeNodeKind.indexDoc && n.wordCount > 0)
+              '${n.wordCount}字',
+          ];
+          final metaStr = meta.isEmpty ? '' : ' (${meta.join(', ')})';
+          buf.writeln('$indent- [$tag] $target$metaStr');
+          if (n.children.isNotEmpty) {
+            writeTree(n.children, '$indent  ');
+          }
+        }
+      }
+
+      writeTree(snap.freeNodes, '');
+    }
+    buf.writeln(
+      '[正文区 · ${snap.activeWorld} (${snap.chapters.length}章 · ${snap.totalWords}字)]',
+    );
+    if (snap.chapters.isEmpty) {
+      buf.writeln('- （暂无正文章节）');
+    } else if (snap.chapters.length <= 14) {
+      for (final ch in snap.chapters) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+    } else {
+      for (final ch in snap.chapters.take(2)) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+      buf.writeln('- ...（中间省略 ${snap.chapters.length - 10} 章）...');
+      for (final ch in snap.chapters.skip(snap.chapters.length - 8)) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+    }
+    buf.write('</workspace_tree>');
+    return buf.toString();
   }
 
   /// 扫描并生成工作区完整快照。
@@ -496,8 +1205,26 @@ class WritingStudioService {
       );
     }
 
-    // 资料索引路径
-    final indexRel = await _resolveIndexRelativePath(project, activeWorld);
+    // 自由资料区树（无侵入自发现或持久化加载 + 实时字数/覆盖率水合）
+    final rawFreeTree = await _ensureBaseFreeTree(
+      project,
+      worlds: worlds,
+      activeWorld: activeWorld,
+    );
+    final hydratedFreeTree = await _hydrateFreeTree(project, rawFreeTree);
+    final treeIndexPaths = collectIndexPaths(hydratedFreeTree);
+
+    // 资料索引路径（优先匹配当前世界的 index 节点或传统 `资料/<world>.md`）
+    final indexRel =
+        await _resolveIndexRelativePath(
+          project,
+          activeWorld,
+          freeIndexPaths: treeIndexPaths,
+        );
+    final allIndexPaths = collectIndexPaths(
+      hydratedFreeTree,
+      fallbackIndexPath: indexRel,
+    );
     var indexSections = const <WritingMarkdownSection>[];
     var indexCoverage = '';
     final indexedNums = <int>{};
@@ -556,17 +1283,23 @@ class WritingStudioService {
       extensions: const {'.png', '.jpg', '.jpeg', '.webp'},
     );
 
-    // 扫描正文卷章
+    // 扫描正文卷章（支持单书直铺 `正文/` 与作品切换器 `正文/<activeWorld>/`）
+    final useSubdir = await _usesBookSubdir(
+      project,
+      activeWorld,
+      freeNodes: hydratedFreeTree,
+    );
     final chapters = await _scanChapters(
       project,
       activeWorld,
+      useBookSubdir: useSubdir,
       indexedNums: indexedNums,
       povByChapNum: povByChapNum,
     );
     final parts = _groupChaptersByOutline(chapters, outlineRaw, outlineSections);
     final totalWords = chapters.fold<int>(0, (s, c) => s + c.wordCount);
 
-    return WritingWorkspaceSnapshot(
+    final snap = WritingWorkspaceSnapshot(
       project: project,
       worlds: worlds,
       activeWorld: activeWorld,
@@ -585,14 +1318,40 @@ class WritingStudioService {
       chapters: chapters,
       parts: parts,
       totalWords: totalWords,
+      freeNodes: hydratedFreeTree,
+      indexRelativePaths: allIndexPaths,
+    );
+    return WritingWorkspaceSnapshot(
+      project: snap.project,
+      worlds: snap.worlds,
+      activeWorld: snap.activeWorld,
+      personaPath: snap.personaPath,
+      personaCharCount: snap.personaCharCount,
+      notePath: snap.notePath,
+      noteCharCount: snap.noteCharCount,
+      outlinePath: snap.outlinePath,
+      outlineSections: snap.outlineSections,
+      indexPath: snap.indexPath,
+      indexCoverageLabel: snap.indexCoverageLabel,
+      indexSections: snap.indexSections,
+      compendiumFiles: snap.compendiumFiles,
+      ideaFiles: snap.ideaFiles,
+      referenceImages: snap.referenceImages,
+      chapters: snap.chapters,
+      parts: snap.parts,
+      totalWords: snap.totalWords,
+      freeNodes: snap.freeNodes,
+      indexRelativePaths: snap.indexRelativePaths,
+      workspaceTreeMapText: buildWorkspaceTreeMap(snap),
     );
   }
 
-  /// 安全解析项目内相对路径（严禁 `..` 逃逸；`archivistOnly` 时物理硬锁在 `资料/` 目录内）。
+  /// 安全解析项目内相对路径（严禁 `..` 逃逸；`archivistOnly` 时正文严格只读，仅放行已标记索引文件与 `资料/`）。
   File resolveSafeFile(
     WritingProjectEntry project,
     String relativePath, {
     bool archivistOnly = false,
+    Set<String> allowedIndexPaths = const {},
   }) {
     final cleaned = relativePath.trim().replaceAll('\\', '/');
     if (cleaned.isEmpty || p.isAbsolute(cleaned)) {
@@ -613,9 +1372,18 @@ class WritingStudioService {
       throw StateError('安全拦截：禁止写入或覆盖备份压缩包 ($relFromRoot)');
     }
     if (archivistOnly) {
-      if (!relFromRoot.startsWith('资料/')) {
+      if (relFromRoot == '正文' || relFromRoot.startsWith('正文/')) {
         throw StateError(
-          '权限硬红线：资料员正文只读，仅允许写入 资料/ 目录（被拒路径：$relFromRoot）',
+          '权限硬红线：资料员正文严格只读，禁止写入正文目录（被拒路径：$relFromRoot）',
+        );
+      }
+      final normalizedAllowed = {
+        for (final pth in allowedIndexPaths) pth.trim().replaceAll('\\', '/'),
+      };
+      if (!relFromRoot.startsWith('资料/') &&
+          !normalizedAllowed.contains(relFromRoot)) {
+        throw StateError(
+          '权限硬红线：资料员正文只读，仅允许写入已标记为「索引」的文件或 资料/ 目录（被拒路径：$relFromRoot）',
         );
       }
     }
@@ -683,11 +1451,13 @@ class WritingStudioService {
     String relativePath,
     String content, {
     bool archivistOnly = false,
+    Set<String> allowedIndexPaths = const {},
   }) async {
     final file = resolveSafeFile(
       project,
       relativePath,
       archivistOnly: archivistOnly,
+      allowedIndexPaths: allowedIndexPaths,
     );
     String? prev;
     if (await file.exists()) {
@@ -929,19 +1699,36 @@ class WritingStudioService {
     }
     final snap = await inspectWorkspace(project, world: world);
     final files = <String>[];
+    final seenFiles = <String>{};
+    void addFile(String? rel) {
+      if (rel == null || rel.isEmpty) return;
+      if (seenFiles.add(rel)) files.add(rel);
+    }
+
     if (scope == 'index' || scope == 'all') {
-      if (snap.indexPath != null) files.add(snap.indexPath!);
+      addFile(snap.indexPath);
+      for (final idx in snap.indexRelativePaths) {
+        addFile(idx);
+      }
     }
     if (scope == 'outline' || scope == 'all') {
-      if (snap.outlinePath != null) files.add(snap.outlinePath!);
+      addFile(snap.outlinePath);
     }
     if (scope == 'body' || scope == 'all') {
       for (final c in snap.chapters) {
-        files.add(c.relativePath);
+        addFile(c.relativePath);
       }
     }
-    if (scope == 'all' && snap.notePath != null) {
-      files.add(snap.notePath!);
+    if (scope == 'all') {
+      addFile(snap.notePath);
+      void collectDocs(List<WritingFreeNode> nodes) {
+        for (final n in nodes) {
+          if (n.relativePath != null) addFile(n.relativePath);
+          if (n.children.isNotEmpty) collectDocs(n.children);
+        }
+      }
+
+      collectDocs(snap.freeNodes);
     }
 
     RegExp matcher;
@@ -1323,7 +2110,9 @@ class WritingStudioService {
     final txtFile = File(p.join(exportDir.path, '$safeBase.txt'));
     final epubFile = File(p.join(exportDir.path, '$safeBase.epub'));
 
-    final fullTitle = project.kind == WritingProjectKind.series
+    final fullTitle =
+        (project.kind == WritingProjectKind.series ||
+            snap.activeWorld != project.name)
         ? '${project.name}：${snap.activeWorld}'
         : snap.activeWorld;
 
@@ -1543,15 +2332,43 @@ ${bodyHtml.toString()}
 
   Future<String?> _resolveIndexRelativePath(
     WritingProjectEntry project,
-    String world,
-  ) async {
-    final candidates = project.kind == WritingProjectKind.series
-        ? ['资料/$world.md', '资料/索引.md']
-        : ['资料/索引.md', '资料/$world.md'];
+    String world, {
+    Set<String> freeIndexPaths = const {},
+  }) async {
+    final candidates = [
+      if (project.kind == WritingProjectKind.series || world != project.name)
+        '资料/$world.md',
+      '资料/索引.md',
+      '资料/$world.md',
+    ];
     for (final rel in candidates) {
       if (await File(p.join(project.rootPath, rel)).exists()) return rel;
     }
+    // 若自由资料区存在任意标记为 index 的自定义文件，优先匹配当前作品名，其次取首个存在的索引文件
+    if (freeIndexPaths.isNotEmpty) {
+      for (final rel in freeIndexPaths) {
+        if (p.basenameWithoutExtension(rel).contains(world) &&
+            await File(p.join(project.rootPath, rel)).exists()) {
+          return rel;
+        }
+      }
+      for (final rel in freeIndexPaths) {
+        if (await File(p.join(project.rootPath, rel)).exists()) return rel;
+      }
+    }
     return null;
+  }
+
+  Future<bool> _usesBookSubdir(
+    WritingProjectEntry project,
+    String world, {
+    List<WritingFreeNode> freeNodes = const [],
+  }) async {
+    if (project.kind == WritingProjectKind.series) return true;
+    final w = world.trim();
+    if (w.isEmpty) return false;
+    if (collectBookKeys(freeNodes).contains(w)) return true;
+    return Directory(p.join(project.rootPath, '正文', w)).exists();
   }
 
   Future<List<String>> _listRelativeFiles(
@@ -1576,10 +2393,11 @@ ${bodyHtml.toString()}
   Future<List<WritingChapterInfo>> _scanChapters(
     WritingProjectEntry project,
     String world, {
+    required bool useBookSubdir,
     required Set<int> indexedNums,
     required Map<int, String> povByChapNum,
   }) async {
-    final dir = project.kind == WritingProjectKind.series
+    final dir = useBookSubdir
         ? Directory(p.join(project.rootPath, '正文', world))
         : Directory(p.join(project.rootPath, '正文'));
     if (!await dir.exists()) return const [];
@@ -1616,9 +2434,7 @@ ${bodyHtml.toString()}
       final hasCrlf = _containsCrlf(bytes);
       final raw = _decodeUtf8Bytes(bytes);
       final words = measureChars(raw);
-      final rel = project.kind == WritingProjectKind.series
-          ? '正文/$world/$name'
-          : '正文/$name';
+      final rel = useBookSubdir ? '正文/$world/$name' : '正文/$name';
       out.add(
         WritingChapterInfo(
           relativePath: rel,
@@ -1806,6 +2622,80 @@ ${bodyHtml.toString()}
       .replaceAll(RegExp(r'\s+'), '_')
       .replaceAll(RegExp(r'_+'), '_')
       .replaceAll(RegExp(r'^_+|_+$'), '');
+
+  static String _sanitizeFileNamePreserveExt(String name) {
+    final ext = p.extension(name);
+    final stem = ext.isEmpty ? name : name.substring(0, name.length - ext.length);
+    final safeStem = _sanitizeFolderName(stem);
+    return '${safeStem.isEmpty ? 'untitled' : safeStem}${ext.toLowerCase()}';
+  }
+
+  static List<WritingFreeNode> _mapNodes(
+    List<WritingFreeNode> nodes,
+    WritingFreeNode Function(WritingFreeNode) fn,
+  ) => [
+    for (final n in nodes)
+      fn(
+        n.children.isEmpty
+            ? n
+            : n.copyWith(children: _mapNodes(n.children, fn)),
+      ),
+  ];
+
+  static bool _containsNodeId(List<WritingFreeNode> nodes, String id) {
+    for (final n in nodes) {
+      if (n.id == id) return true;
+      if (n.children.isNotEmpty && _containsNodeId(n.children, id)) return true;
+    }
+    return false;
+  }
+
+  static List<WritingFreeNode> _removeNodeById(
+    List<WritingFreeNode> nodes,
+    String id,
+  ) => [
+    for (final n in nodes)
+      if (n.id != id)
+        n.children.isEmpty
+            ? n
+            : n.copyWith(children: _removeNodeById(n.children, id)),
+  ];
+
+  static List<WritingFreeNode> _insertNode(
+    List<WritingFreeNode> nodes,
+    WritingFreeNode item, {
+    String? parentId,
+    int? index,
+  }) {
+    if (parentId == null) {
+      final list = List<WritingFreeNode>.from(nodes);
+      final idx = index == null ? list.length : index.clamp(0, list.length);
+      list.insert(idx, item);
+      return list;
+    }
+    var inserted = false;
+    List<WritingFreeNode> walk(List<WritingFreeNode> cur) => [
+      for (final n in cur)
+        if (n.id == parentId && n.isFolder)
+          () {
+            inserted = true;
+            final kids = List<WritingFreeNode>.from(n.children);
+            final idx =
+                index == null ? kids.length : index.clamp(0, kids.length);
+            kids.insert(idx, item);
+            return n.copyWith(expanded: true, children: kids);
+          }()
+        else if (n.children.isNotEmpty)
+          n.copyWith(children: walk(n.children))
+        else
+          n,
+    ];
+    final next = walk(nodes);
+    if (!inserted) {
+      return [...next, item];
+    }
+    return next;
+  }
 
   static void _addUtf8ArchiveFile(
     Archive archive,
