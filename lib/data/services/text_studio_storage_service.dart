@@ -20,6 +20,7 @@ class TextStudioSnapshot {
     required this.readingPrefs,
     this.folders = const [],
     this.lorebookGroups = const [],
+    this.generalAssets = TextGeneralAssetPool.empty,
     this.personas = const [],
     this.regexRules = const [],
     this.directorMacros = TextDirectorMacro.defaults,
@@ -32,6 +33,7 @@ class TextStudioSnapshot {
   final List<TextStoryFolder> folders;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
+  final TextGeneralAssetPool generalAssets;
   final List<TextPersona> personas;
   final List<TextRegexRule> regexRules;
   final List<TextDirectorMacro> directorMacros;
@@ -327,6 +329,193 @@ class TextStudioStorageService {
     }
   }
 
+  /// 共享世界观组专属视觉背景目录（`worlds/<safeGroupId>/stage_assets/`）。
+  Future<Directory> resolveWorldStageAssetsDir(String groupId) async {
+    final base = await _resolveDir();
+    final dir = Directory(
+      p.join(base.path, 'worlds', sanitizeId(groupId), 'stage_assets'),
+    );
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 共享世界观组专属音频目录（`worlds/<safeGroupId>/audio/`）。
+  Future<Directory> resolveWorldAudioDir(String groupId) async {
+    final base = await _resolveDir();
+    final dir = Directory(
+      p.join(base.path, 'worlds', sanitizeId(groupId), 'audio'),
+    );
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 全局「通用素材库」场景背景目录（`general/stage_assets/`）。
+  Future<Directory> resolveGeneralStageAssetsDir() async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'general', 'stage_assets'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 全局「通用素材库」音乐音频目录（`general/audio/`）。
+  Future<Directory> resolveGeneralAudioDir() async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'general', 'audio'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<String> _importBackdropToDir(
+    Directory dir,
+    String sourceFilePath, {
+    required String slugId,
+    int maxEdgePx = 2560,
+  }) async {
+    final src = File(sourceFilePath);
+    if (!await src.exists()) {
+      throw FileSystemException('Backdrop image not found', sourceFilePath);
+    }
+    final rawBytes = await src.readAsBytes();
+    final processed = await Isolate.run(
+      () => _processStageImageBytes(
+        rawBytes,
+        trimTransparent: false,
+        maxEdgePx: maxEdgePx,
+        isBackdrop: true,
+      ),
+    );
+    final safeSlug = sanitizeId(slugId);
+    final fileName = '$safeSlug${processed.ext}';
+    final target = File(p.join(dir.path, fileName));
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(processed.bytes, flush: true);
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+    await tmp.rename(target.path);
+    return fileName;
+  }
+
+  Future<String> _copyAudioToDir(
+    Directory dir,
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final src = File(sourceFilePath);
+    if (!await src.exists()) {
+      throw FileSystemException('Audio file not found', sourceFilePath);
+    }
+    final ext = p.extension(sourceFilePath).toLowerCase();
+    final safeExt = const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
+        ? ext
+        : '.ogg';
+    final fileName = '${sanitizeId(slugId)}$safeExt';
+    final target = File(p.join(dir.path, fileName));
+    await src.copy(target.path);
+    return fileName;
+  }
+
+  Future<String> importWorldBackdrop(
+    String groupId,
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final dir = await resolveWorldStageAssetsDir(groupId);
+    return _importBackdropToDir(dir, sourceFilePath, slugId: slugId);
+  }
+
+  Future<void> deleteWorldBackdropFile(String groupId, String fileName) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveWorldStageAssetsDir(groupId);
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<String> copyWorldCustomAudioFile(
+    String groupId,
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final dir = await resolveWorldAudioDir(groupId);
+    return _copyAudioToDir(dir, sourceFilePath, slugId: slugId);
+  }
+
+  Future<void> deleteWorldCustomAudioFile(
+    String groupId,
+    String fileName,
+  ) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveWorldAudioDir(groupId);
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> deleteWorldGroupAssetsDir(String groupId) async {
+    final base = await _resolveDir();
+    final dir = Directory(p.join(base.path, 'worlds', sanitizeId(groupId)));
+    if (await dir.exists()) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  Future<String> importGeneralBackdrop(
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final dir = await resolveGeneralStageAssetsDir();
+    return _importBackdropToDir(dir, sourceFilePath, slugId: slugId);
+  }
+
+  Future<void> deleteGeneralBackdropFile(String fileName) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveGeneralStageAssetsDir();
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<String> copyGeneralCustomAudioFile(
+    String sourceFilePath, {
+    required String slugId,
+  }) async {
+    final dir = await resolveGeneralAudioDir();
+    return _copyAudioToDir(dir, sourceFilePath, slugId: slugId);
+  }
+
+  Future<void> deleteGeneralCustomAudioFile(String fileName) async {
+    if (fileName.trim().isEmpty) return;
+    final dir = await resolveGeneralAudioDir();
+    final target = File(p.join(dir.path, p.basename(fileName)));
+    if (await target.exists()) {
+      try {
+        await target.delete();
+      } catch (_) {}
+    }
+  }
+
   /// 为平行分叉故事克隆全部视觉舞台素材与自定义音频，绝不共享或破坏原故事文件。
   Future<void> cloneStoryMediaForFork({
     required String sourceStoryId,
@@ -416,6 +605,7 @@ class TextStudioStorageService {
     final foldersFile = await _file('story_folders.json');
     final loreFile = await _file('lorebooks.json');
     final loreGroupsFile = await _file('lorebook_groups.json');
+    final generalAssetsFile = await _file('general_assets.json');
     final personasFile = await _file('personas.json');
     final regexRulesFile = await _file('regex_rules.json');
     final macrosFile = await _file('director_macros.json');
@@ -491,6 +681,18 @@ class TextStudioStorageService {
         }
       } catch (e, s) {
         AppLogger.e('Failed to parse text_studio/lorebook_groups.json', e, s);
+      }
+    }
+
+    var generalAssets = TextGeneralAssetPool.empty;
+    if (await generalAssetsFile.exists()) {
+      try {
+        final raw = jsonDecode(await generalAssetsFile.readAsString());
+        if (raw is Map<String, dynamic>) {
+          generalAssets = TextGeneralAssetPool.fromJson(raw);
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/general_assets.json', e, s);
       }
     }
 
@@ -645,6 +847,7 @@ class TextStudioStorageService {
       folders: List.unmodifiable(folders),
       lorebooks: List.unmodifiable(lorebooks),
       lorebookGroups: List.unmodifiable(lorebookGroups),
+      generalAssets: generalAssets,
       personas: List.unmodifiable(personas),
       regexRules: List.unmodifiable(regexRules),
       directorMacros: List.unmodifiable(directorMacros),
@@ -687,6 +890,10 @@ class TextStudioStorageService {
           groups.map((e) => e.toJson()).toList(),
         ),
       );
+
+  Future<void> saveGeneralAssets(TextGeneralAssetPool pool) => _enqueueWrite(
+    () => _writeJsonAtomic('general_assets.json', pool.toJson()),
+  );
 
   Future<void> saveReadingPrefs(TextReadingPrefs prefs) =>
       _enqueueWrite(() => _writeJsonAtomic('prefs.json', prefs.toJson()));

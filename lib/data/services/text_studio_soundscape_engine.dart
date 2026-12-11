@@ -10,9 +10,17 @@ import '../../core/utils/app_logger.dart';
 import '../models/text_studio/text_soundscape_models.dart';
 import 'text_studio_storage_service.dart';
 
-/// 底层音频混音后端契约（生产环境走 SoLoud 三总线，测试环境自动走无声替身）。
+/// 底层音频混音后端契约（生产环境走 SoLoud 四总线，测试环境自动走无声替身）。
 abstract class TextSoundscapeBackend {
   Future<bool> ensureInitialized();
+
+  Future<void> playBgm({
+    required TextSoundBgmState bgm,
+    required String sourcePath,
+    required bool isFilePath,
+  });
+
+  Future<void> stopBgm({int fadeMs = 1000});
 
   Future<void> setAmbLayer({
     required TextSoundAmbLayer layer,
@@ -49,12 +57,13 @@ abstract class TextSoundscapeBackend {
     double pitch = 1.0,
   });
 
+  void setBgmBusVolume(double volume);
   void setAmbBusVolume(double volume);
   void setSfxBusVolume(double volume);
   void setVoiceBusVolume(double volume);
   void setMasterMuted(bool muted);
 
-  /// 预留给未来 TTS 的自动闪避钩子（`active=true` 时 200ms 压低 `amb` 总线，结束时 600ms 浮回）。
+  /// 预留给未来 TTS 的自动闪避钩子（`active=true` 时 200ms 压低 `bgm`/`amb` 总线，结束时 600ms 浮回）。
   void setVoiceDucking(bool active);
 
   /// 切离文字工作区或最小化窗口时平滑淡出暂停，切回时平滑淡入恢复；普通失焦不触发。
@@ -67,6 +76,16 @@ abstract class TextSoundscapeBackend {
 class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
   @override
   Future<bool> ensureInitialized() async => true;
+
+  @override
+  Future<void> playBgm({
+    required TextSoundBgmState bgm,
+    required String sourcePath,
+    required bool isFilePath,
+  }) async {}
+
+  @override
+  Future<void> stopBgm({int fadeMs = 1000}) async {}
 
   @override
   Future<void> setAmbLayer({
@@ -109,6 +128,9 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
   }) async {}
 
   @override
+  void setBgmBusVolume(double volume) {}
+
+  @override
   void setAmbBusVolume(double volume) {}
 
   @override
@@ -128,6 +150,20 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   Future<void> dispose() async {}
+}
+
+class _ActiveBgmVoice {
+  _ActiveBgmVoice({
+    required this.id,
+    required this.sourcePath,
+    required this.handle,
+    required this.volume,
+  });
+
+  final String id;
+  final String sourcePath;
+  final SoundHandle handle;
+  double volume;
 }
 
 class _ActiveAmbVoice {
@@ -171,6 +207,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   Future<bool>? _initFuture;
   bool _disposed = false;
 
+  double _bgmVolume = 0.65;
   double _ambVolume = 0.45;
   double _sfxVolume = 0.75;
   double _voiceVolume = 0.85;
@@ -178,15 +215,26 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   bool _voiceDucking = false;
   bool _suspended = false;
 
+  _BusSlot? _bgmBus;
   final Map<TextAudioFilter, _BusSlot> _ambBuses = {};
   final Map<TextAudioFilter, _BusSlot> _sfxBuses = {};
   final Map<TextAudioFilter, _BusSlot> _voiceBuses = {};
 
   final Map<String, AudioSource> _sourceCache = {};
   final Map<String, Future<AudioSource?>> _loadingSources = {};
+  _ActiveBgmVoice? _activeBgm;
+  int _bgmGen = 0;
   final Map<String, _ActiveAmbVoice> _activeAmb = {};
   final Map<String, int> _ambGen = {};
   final List<Timer> _pendingStopTimers = [];
+
+  double get _effectiveBgmBusGain =>
+      (_muted || _suspended)
+          ? 0.0
+          : (_bgmVolume * (_voiceDucking ? _duckMultiplier : 1.0)).clamp(
+              0.0,
+              1.0,
+            );
 
   double get _effectiveAmbBusGain =>
       (_muted || _suspended)
@@ -228,6 +276,11 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         AppLogger.w('SoLoud limiter activation skipped: $e', 'Soundscape');
       }
 
+      final bgmBus = soloud.createMixingBus(name: 'bgm_main');
+      _bgmBus = _BusSlot(
+        bgmBus,
+        bgmBus.playOnEngine(volume: _effectiveBgmBusGain),
+      );
       _buildFilterBusGroup('amb', _ambBuses, _effectiveAmbBusGain);
       _buildFilterBusGroup('sfx', _sfxBuses, _effectiveSfxBusGain);
       _buildFilterBusGroup('voice', _voiceBuses, _effectiveVoiceBusGain);
@@ -382,6 +435,100 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     for (final slot in group.values) {
       try {
         soloud.fadeVolume(slot.handle, targetVolume.clamp(0.0, 1.0), duration);
+      } catch (_) {}
+    }
+  }
+
+  void _fadeSingleSlot(_BusSlot? slot, double targetVolume, Duration duration) {
+    if (!_initialized || _disposed || slot == null) return;
+    try {
+      SoLoud.instance.fadeVolume(
+        slot.handle,
+        targetVolume.clamp(0.0, 1.0),
+        duration,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> playBgm({
+    required TextSoundBgmState bgm,
+    required String sourcePath,
+    required bool isFilePath,
+  }) async {
+    if (!await ensureInitialized()) return;
+    final soloud = SoLoud.instance;
+    final fade = Duration(milliseconds: bgm.fadeMs.clamp(120, 8000));
+    final existing = _activeBgm;
+
+    if (existing != null &&
+        existing.id == bgm.id &&
+        existing.sourcePath == sourcePath) {
+      existing.volume = bgm.vol;
+      try {
+        soloud.fadeVolume(existing.handle, bgm.vol, fade);
+      } catch (_) {}
+      return;
+    }
+
+    final gen = ++_bgmGen;
+    final source = await _loadSource(sourcePath, isFilePath: isFilePath);
+    if (source == null || _disposed || _bgmGen != gen) return;
+
+    final slot = _bgmBus;
+    if (slot == null) return;
+
+    final prev = _activeBgm;
+    if (prev != null) {
+      _activeBgm = null;
+      try {
+        soloud.fadeVolume(prev.handle, 0.0, fade);
+        soloud.scheduleStop(
+          prev.handle,
+          fade + const Duration(milliseconds: 50),
+        );
+      } catch (_) {
+        try {
+          await soloud.stop(prev.handle);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      final handle = slot.bus.play(
+        source,
+        volume: 0.001,
+        looping: bgm.loop,
+        paused: _suspended,
+      );
+      if (!_suspended) {
+        soloud.fadeVolume(handle, bgm.vol, fade);
+      }
+      _activeBgm = _ActiveBgmVoice(
+        id: bgm.id,
+        sourcePath: sourcePath,
+        handle: handle,
+        volume: bgm.vol,
+      );
+    } catch (e) {
+      AppLogger.w('Failed to start bgm "${bgm.id}": $e', 'Soundscape');
+    }
+  }
+
+  @override
+  Future<void> stopBgm({int fadeMs = 1000}) async {
+    _bgmGen++;
+    final voice = _activeBgm;
+    _activeBgm = null;
+    if (voice == null || !_initialized || _disposed) return;
+    final soloud = SoLoud.instance;
+    final fade = Duration(milliseconds: fadeMs.clamp(60, 6000));
+    try {
+      soloud.fadeVolume(voice.handle, 0.0, fade);
+      soloud.scheduleStop(voice.handle, fade + const Duration(milliseconds: 50));
+    } catch (_) {
+      try {
+        await soloud.stop(voice.handle);
       } catch (_) {}
     }
   }
@@ -553,6 +700,16 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   }
 
   @override
+  void setBgmBusVolume(double volume) {
+    _bgmVolume = volume.clamp(0.0, 1.0);
+    _fadeSingleSlot(
+      _bgmBus,
+      _effectiveBgmBusGain,
+      const Duration(milliseconds: 90),
+    );
+  }
+
+  @override
   void setAmbBusVolume(double volume) {
     _ambVolume = volume.clamp(0.0, 1.0);
     _fadeGroup(_ambBuses, _effectiveAmbBusGain, const Duration(milliseconds: 90));
@@ -578,6 +735,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   void setMasterMuted(bool muted) {
     _muted = muted;
     const d = Duration(milliseconds: 80);
+    _fadeSingleSlot(_bgmBus, _effectiveBgmBusGain, d);
     _fadeGroup(_ambBuses, _effectiveAmbBusGain, d);
     _fadeGroup(_sfxBuses, _effectiveSfxBusGain, d);
     _fadeGroup(_voiceBuses, _effectiveVoiceBusGain, d);
@@ -587,11 +745,9 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   void setVoiceDucking(bool active) {
     if (_voiceDucking == active) return;
     _voiceDucking = active;
-    _fadeGroup(
-      _ambBuses,
-      _effectiveAmbBusGain,
-      Duration(milliseconds: active ? 200 : 600),
-    );
+    final d = Duration(milliseconds: active ? 200 : 600);
+    _fadeSingleSlot(_bgmBus, _effectiveBgmBusGain, d);
+    _fadeGroup(_ambBuses, _effectiveAmbBusGain, d);
   }
 
   @override
@@ -602,21 +758,40 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final soloud = SoLoud.instance;
     if (suspended) {
       const fadeOut = Duration(milliseconds: 450);
+      _fadeSingleSlot(_bgmBus, 0.0, fadeOut);
       _fadeGroup(_ambBuses, 0.0, fadeOut);
       _fadeGroup(_sfxBuses, 0.0, const Duration(milliseconds: 120));
       _fadeGroup(_voiceBuses, 0.0, const Duration(milliseconds: 180));
+      final bgm = _activeBgm;
+      if (bgm != null) {
+        try {
+          soloud.schedulePause(bgm.handle, fadeOut);
+        } catch (_) {}
+      }
       for (final voice in _activeAmb.values) {
         try {
           soloud.schedulePause(voice.handle, fadeOut);
         } catch (_) {}
       }
     } else {
+      final bgm = _activeBgm;
+      if (bgm != null) {
+        try {
+          soloud.setPause(bgm.handle, false);
+          soloud.setVolume(bgm.handle, bgm.volume);
+        } catch (_) {}
+      }
       for (final voice in _activeAmb.values) {
         try {
           soloud.setPause(voice.handle, false);
           soloud.setVolume(voice.handle, voice.volume);
         } catch (_) {}
       }
+      _fadeSingleSlot(
+        _bgmBus,
+        _effectiveBgmBusGain,
+        const Duration(milliseconds: 780),
+      );
       _fadeGroup(
         _ambBuses,
         _effectiveAmbBusGain,
@@ -646,6 +821,13 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     if (!_initialized) return;
     final soloud = SoLoud.instance;
     try {
+      final bgm = _activeBgm;
+      _activeBgm = null;
+      if (bgm != null) {
+        try {
+          await soloud.stop(bgm.handle);
+        } catch (_) {}
+      }
       for (final v in _activeAmb.values) {
         try {
           await soloud.stop(v.handle);
@@ -658,6 +840,13 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         } catch (_) {}
       }
       _sourceCache.clear();
+      final bgmBus = _bgmBus;
+      _bgmBus = null;
+      if (bgmBus != null) {
+        try {
+          bgmBus.bus.dispose();
+        } catch (_) {}
+      }
       for (final group in [_ambBuses, _sfxBuses, _voiceBuses]) {
         for (final slot in group.values) {
           try {
@@ -693,6 +882,8 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
   String? _activeStoryId;
   List<TextCustomAudioEntry> _activeCustomEntries = const [];
   final Map<String, String> _storyAudioDirCache = {};
+  final Map<String, String> _worldAudioDirCache = {};
+  String? _generalAudioDirCache;
 
   String? _activeTurnKey;
   int _turnAutoSfxCount = 0;
@@ -700,26 +891,36 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
 
   void applyPreferences({
     required bool muted,
+    double? bgmVolume,
     required double ambVolume,
     required double sfxVolume,
     double? voiceVolume,
   }) {
-    final vVol = voiceVolume ?? state.voiceVolume;
+    final bVol = (bgmVolume ?? state.bgmVolume).clamp(0.0, 1.0);
+    final vVol = (voiceVolume ?? state.voiceVolume).clamp(0.0, 1.0);
     _backend.setMasterMuted(muted);
+    _backend.setBgmBusVolume(bVol);
     _backend.setAmbBusVolume(ambVolume);
     _backend.setSfxBusVolume(sfxVolume);
     _backend.setVoiceBusVolume(vVol);
     state = state.copyWith(
       muted: muted,
+      bgmVolume: bVol,
       ambVolume: ambVolume.clamp(0.0, 1.0),
       sfxVolume: sfxVolume.clamp(0.0, 1.0),
-      voiceVolume: vVol.clamp(0.0, 1.0),
+      voiceVolume: vVol,
     );
   }
 
   void setMuted(bool muted) {
     _backend.setMasterMuted(muted);
     state = state.copyWith(muted: muted);
+  }
+
+  void setBgmVolume(double volume) {
+    final v = volume.clamp(0.0, 1.0);
+    _backend.setBgmBusVolume(v);
+    state = state.copyWith(bgmVolume: v);
   }
 
   void setAmbVolume(double volume) {
@@ -753,11 +954,12 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     state = state.copyWith(suspended: suspended);
   }
 
-  /// 切换故事或更新故事自定义音频列表时同步上下文（故事切换时按最新段落快照恢复声场）。
+  /// 切换故事或更新故事自定义音频列表时同步上下文（故事切换时按最新段落快照恢复声场与配乐）。
   Future<void> syncStoryContext({
     required String? storyId,
     required List<TextCustomAudioEntry> customEntries,
     List<TextSoundAmbLayer>? restoreLayers,
+    TextSoundBgmState? restoreBgm,
     bool forceRestore = false,
   }) async {
     if (!mounted) return;
@@ -783,6 +985,8 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       } else {
         await applyAmbSnapshot(restoreLayers, fadeMs: 750);
       }
+      if (!mounted) return;
+      await applyBgmSnapshot(restoreBgm, fadeMs: 900);
     }
   }
 
@@ -794,12 +998,51 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     _lastAutoSfxAt = null;
   }
 
+  Future<String?> _resolveCustomEntryFilePath(
+    TextCustomAudioEntry entry, {
+    String? storyId,
+  }) async {
+    if (_storage == null) return null;
+    final worldRef = TextWorldAssetRef.parseWorldRef(entry.fileName);
+    if (worldRef != null) {
+      var dirPath = _worldAudioDirCache[worldRef.groupId];
+      if (dirPath == null) {
+        final dir = await _storage.resolveWorldAudioDir(worldRef.groupId);
+        dirPath = dir.path;
+        _worldAudioDirCache[worldRef.groupId] = dirPath;
+      }
+      return p.join(dirPath, worldRef.fileName);
+    }
+    final generalFile = TextWorldAssetRef.parseGeneralRef(entry.fileName);
+    if (generalFile != null) {
+      var dirPath = _generalAudioDirCache;
+      if (dirPath == null) {
+        final dir = await _storage.resolveGeneralAudioDir();
+        dirPath = dir.path;
+        _generalAudioDirCache = dirPath;
+      }
+      return p.join(dirPath, generalFile);
+    }
+    final sid = storyId ?? _activeStoryId;
+    if (sid == null) return null;
+    var dirPath = _storyAudioDirCache[sid];
+    if (dirPath == null) {
+      final dir = await _storage.resolveStoryAudioDir(sid);
+      dirPath = dir.path;
+      _storyAudioDirCache[sid] = dirPath;
+    }
+    return p.join(dirPath, entry.fileName);
+  }
+
   Future<({String path, bool isFile})?> _resolvePlayable(
     String resolvedId, {
     required bool isAmb,
+    bool isBgm = false,
   }) async {
-    if (TextSoundscapeCatalog.isCustomId(resolvedId)) {
-      final slug = resolvedId.substring(7);
+    if (TextSoundscapeCatalog.isCustomId(resolvedId) || isBgm) {
+      final slug = TextSoundscapeCatalog.isCustomId(resolvedId)
+          ? resolvedId.substring(7)
+          : resolvedId;
       TextCustomAudioEntry? match;
       for (final e in _activeCustomEntries) {
         if (e.id == slug || e.customRef == resolvedId) {
@@ -808,22 +1051,138 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         }
       }
       if (match == null) return null;
-      final sid = _activeStoryId;
-      if (sid == null) return null;
-      var dirPath = _storyAudioDirCache[sid];
-      if (dirPath == null && _storage != null) {
-        final dir = await _storage.resolveStoryAudioDir(sid);
-        dirPath = dir.path;
-        _storyAudioDirCache[sid] = dirPath;
-      }
-      if (dirPath == null) return null;
-      return (path: p.join(dirPath, match.fileName), isFile: true);
+      final filePath = await _resolveCustomEntryFilePath(match);
+      if (filePath == null) return null;
+      return (path: filePath, isFile: true);
     }
     final spec = isAmb
         ? TextSoundscapeCatalog.findAmb(resolvedId)
         : TextSoundscapeCatalog.findSfx(resolvedId);
     if (spec == null) return null;
     return (path: spec.assetPath, isFile: false);
+  }
+
+  /// 播放单轨互斥背景音乐（自动交叉淡入淡出，绝不打断 AMB 持续声场）。
+  Future<void> playBgm(
+    String rawId, {
+    double vol = 0.65,
+    int fadeMs = 1200,
+    bool loop = true,
+    bool off = false,
+  }) async {
+    if (!mounted) return;
+    final resolved = TextSoundscapeCatalog.resolveBgmId(rawId);
+    if (resolved == null) return;
+    if (resolved == 'off' || off) {
+      await stopBgm(fadeMs: fadeMs);
+      return;
+    }
+    final playable = await _resolvePlayable(
+      resolved,
+      isAmb: false,
+      isBgm: true,
+    );
+    if (playable == null || !mounted) return;
+
+    final bgm = TextSoundBgmState(
+      id: resolved,
+      vol: vol.clamp(0.05, 1.0),
+      fadeMs: fadeMs.clamp(120, 8000),
+      loop: loop,
+    );
+    state = state.copyWith(activeBgm: bgm);
+    await _backend.playBgm(
+      bgm: bgm,
+      sourcePath: playable.path,
+      isFilePath: playable.isFile,
+    );
+  }
+
+  Future<void> stopBgm({int fadeMs = 1000}) async {
+    if (!mounted) return;
+    if (state.activeBgm != null) {
+      state = state.copyWith(clearActiveBgm: true);
+    }
+    await _backend.stopBgm(fadeMs: fadeMs);
+  }
+
+  Future<void> applyBgmSnapshot(
+    TextSoundBgmState? target, {
+    int fadeMs = 1000,
+  }) async {
+    if (!mounted) return;
+    if (target == null) {
+      await stopBgm(fadeMs: fadeMs);
+      return;
+    }
+    await playBgm(
+      target.id,
+      vol: target.vol,
+      fadeMs: target.fadeMs != 1200 ? target.fadeMs : fadeMs,
+      loop: target.loop,
+    );
+  }
+
+  /// 设定集曲库直接试听任意作用域（故事/世界观组/通用素材库）的自定义音频。
+  Future<void> auditionCustomEntry(
+    TextCustomAudioEntry entry, {
+    String? storyId,
+  }) async {
+    if (!mounted) return;
+    final filePath = await _resolveCustomEntryFilePath(
+      entry,
+      storyId: storyId,
+    );
+    if (filePath == null || !mounted) return;
+
+    if (entry.isBgm) {
+      if (state.activeBgm?.id == entry.customRef) {
+        await stopBgm(fadeMs: 360);
+        return;
+      }
+      final bgm = TextSoundBgmState(
+        id: entry.customRef,
+        vol: 0.70,
+        fadeMs: 420,
+      );
+      state = state.copyWith(activeBgm: bgm);
+      await _backend.playBgm(bgm: bgm, sourcePath: filePath, isFilePath: true);
+      return;
+    }
+
+    if (entry.isSfx) {
+      if (state.muted || state.suspended) return;
+      await _backend.playSfx(
+        sourcePath: filePath,
+        isFilePath: true,
+        volume: 0.85,
+      );
+      return;
+    }
+
+    // AMB / auto：若当前已在播则停止，否则直接开轨试听
+    final isPlaying = state.activeLayers.any((l) => l.id == entry.customRef);
+    if (isPlaying) {
+      await stopAmbLayer(entry.customRef, fadeMs: 360);
+      return;
+    }
+    final layer = TextSoundAmbLayer(
+      id: entry.customRef,
+      vol: 0.65,
+      fadeMs: 420,
+    );
+    final next = [...state.activeLayers];
+    while (next.length >= maxConcurrentAmbLayers) {
+      final oldest = next.removeAt(0);
+      unawaited(_backend.stopAmbLayer(oldest.id, fadeMs: 600));
+    }
+    next.add(layer);
+    state = state.copyWith(activeLayers: List.unmodifiable(next));
+    await _backend.setAmbLayer(
+      layer: layer,
+      sourcePath: filePath,
+      isFilePath: true,
+    );
   }
 
   Future<void> setAmbLayer(

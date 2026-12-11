@@ -285,6 +285,25 @@ class TextStageAmbOp extends TextStageAudioOp {
   bool get isStopAll => id == 'off';
 }
 
+/// 背景音乐指令 `<bgm id="..." vol="..." fade="..." off="true"/>`（单轨互斥自动交叉淡入淡出）。
+@immutable
+class TextStageBgmOp extends TextStageAudioOp {
+  const TextStageBgmOp({
+    required super.opIndex,
+    required this.id,
+    this.vol = 0.65,
+    this.fadeMs = 1200,
+    this.off = false,
+  });
+
+  final String id;
+  final double vol;
+  final int fadeMs;
+  final bool off;
+
+  bool get isStop => off || id == 'off';
+}
+
 /// 瞬发音效指令 `<sfx id="..." vol="..." filter="..." pan="..." pitch="..."/>`。
 @immutable
 class TextStageSfxOp extends TextStageAudioOp {
@@ -419,6 +438,14 @@ class TextStageDocument {
   final bool hasAudioMarkup;
   final bool hasVisualMarkup;
   final bool hasUnclosedTail;
+
+  bool get hasBgmMarkup {
+    if (!hasAudioMarkup) return false;
+    for (final b in blocks) {
+      if (b.ops.any((op) => op is TextStageBgmOp)) return true;
+    }
+    return false;
+  }
 }
 
 @immutable
@@ -453,19 +480,19 @@ class TextNarrativeStageParser {
   static const int defaultPauseMs = 450;
 
   static final RegExp _whitelistProbeRe = RegExp(
-    r'<(?:\/?(?:say|pace|tx|amb|sfx|bg|cue|expr)|pause)\b',
+    r'<(?:\/?(?:say|pace|tx|amb|sfx|bgm|bg|cue|expr)|pause)\b',
     caseSensitive: false,
   );
 
   /// 匹配模型误造的非白名单**纯英文小写成对 XML 标签**（如 `<tone>...</tone>`、`<note>...</note>`）。
-  /// 严格排除 9 个白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
+  /// 严格排除白名单标签，不碰全大写终端码（`<ERR_13F>`）、中文尖括号（`<未识别>`）与数学不等号（`a < b`）。
   static final RegExp _hallucinatedPairedXmlRe = RegExp(
-    r'<((?!say\b|pace\b|tx\b|pause\b|amb\b|sfx\b|bg\b|cue\b|expr\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
+    r'<((?!say\b|pace\b|tx\b|pause\b|amb\b|sfx\b|bgm\b|bg\b|cue\b|expr\b)[a-z][a-z0-9_-]{0,15})(?:\s+[^<>]{0,80})?>([\s\S]*?)<\/\1>',
   );
 
-  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`、`<amb id="ra`、`<sfx id="kn`、`<bg id="co`、`<cue id="ah`、`<expr id="sh`）。
+  /// 匹配末尾可能是半截白名单标签（如 `<`、`</s`、`<tx color="#DC`、`<pause ms="50`、`<amb id="ra`、`<bgm id="pi`、`<sfx id="kn`、`<bg id="co`、`<cue id="ah`、`<expr id="sh`）。
   static final RegExp _partialTailTagRe = RegExp(
-    r'<(?:\/?(?:s(?:a(?:y)?|f(?:x)?)?|a(?:m(?:b)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?|b(?:g)?|c(?:u(?:e)?)?|e(?:x(?:p(?:r)?)?)?)?(?:[\s\/][^>]*)?)?$',
+    r'<(?:\/?(?:s(?:a(?:y)?|f(?:x)?)?|a(?:m(?:b)?)?|p(?:a(?:c(?:e)?|u(?:s(?:e)?)?)?)?|t(?:x)?|b(?:g(?:m)?)?|c(?:u(?:e)?)?|e(?:x(?:p(?:r)?)?)?)?(?:[\s\/][^>]*)?)?$',
     caseSensitive: false,
   );
 
@@ -479,7 +506,7 @@ class TextNarrativeStageParser {
   );
 
   static final RegExp _inlineTokenRe = RegExp(
-    r'<pause\b([^>]*?)\/?>|<amb\b([^>]*?)\/?>|<\/amb\s*>|<sfx\b([^>]*?)\/?>|<\/sfx\s*>|<bg\b([^>]*?)\/?>|<\/bg\s*>|<cue\b([^>]*?)\/?>|<\/cue\s*>|<expr\b([^>]*?)\/?>|<\/expr\s*>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*',
+    r'<pause\b([^>]*?)\/?>|<amb\b([^>]*?)\/?>|<\/amb\s*>|<sfx\b([^>]*?)\/?>|<\/sfx\s*>|<bg\b([^>]*?)\/?>|<\/bg\s*>|<cue\b([^>]*?)\/?>|<\/cue\s*>|<expr\b([^>]*?)\/?>|<\/expr\s*>|<(\/?)(pace|tx)\b([^>]*)>|\*\*((?:(?!\*\*).)+?)\*\*|~~((?:(?!~~).)+?)~~|\*((?:(?!\*|\n).)+?)\*|<bgm\b([^>]*?)\/?>|<\/bgm\s*>',
     caseSensitive: false,
     dotAll: true,
   );
@@ -832,11 +859,36 @@ class TextNarrativeStageParser {
           );
         }
       } else if (lower.startsWith('</amb') ||
+          lower.startsWith('</bgm') ||
           lower.startsWith('</sfx') ||
           lower.startsWith('</bg') ||
           lower.startsWith('</cue') ||
           lower.startsWith('</expr')) {
         // 静默忽略误写闭合尾标
+      } else if (lower.startsWith('<bgm')) {
+        final attrs = parseAttributes(m.group(13) ?? '');
+        final offRaw = (attrs['off'] ?? '').toLowerCase();
+        final off = offRaw == 'true' || offRaw == '1' || offRaw == 'yes';
+        final resolved =
+            TextSoundscapeCatalog.resolveBgmId(attrs['id']) ??
+            (off ? 'off' : null);
+        if (resolved != null) {
+          final vol = (double.tryParse(attrs['vol'] ?? '') ?? 0.65)
+              .clamp(0.05, 1.0)
+              .toDouble();
+          final fade =
+              (int.tryParse(attrs['fade'] ?? attrs['fadems'] ?? '') ?? 1200)
+                  .clamp(80, 6000);
+          ops.add(
+            TextStageBgmOp(
+              opIndex: audioIdx++,
+              id: resolved,
+              vol: vol,
+              fadeMs: fade,
+              off: off,
+            ),
+          );
+        }
       } else if (lower.startsWith('<sfx')) {
         final attrs = parseAttributes(m.group(3) ?? '');
         final resolved = TextSoundscapeCatalog.resolveSfxId(attrs['id']);
@@ -1077,6 +1129,31 @@ class TextNarrativeStageParser {
     return List.unmodifiable(layers);
   }
 
+  /// 确定性折叠整段正文内的 `<bgm/>` 指令，算出该段结束时的单轨背景音乐状态（供快照、回档、切分支与重启恢复）。
+  static TextSoundBgmState? extractFinalBgm(
+    String raw, {
+    TextSoundBgmState? baseBgm,
+  }) {
+    final doc = parse(raw, streaming: false);
+    if (!doc.hasAudioMarkup) return baseBgm;
+    var current = baseBgm;
+    for (final block in doc.blocks) {
+      for (final op in block.ops) {
+        if (op is! TextStageBgmOp) continue;
+        if (op.isStop) {
+          current = null;
+        } else {
+          current = TextSoundBgmState(
+            id: op.id,
+            vol: op.vol,
+            fadeMs: op.fadeMs,
+          );
+        }
+      }
+    }
+    return current;
+  }
+
   /// 收集截至 `revealedRunes`（含当前字符边界）尚未触发的全部视觉舞台指令，严格保持原文出现顺序。
   static List<TextStageVisualOp> collectDueVisualOps(
     TextStageDocument doc, {
@@ -1201,7 +1278,7 @@ class TextNarrativeStageParser {
     if (!containsStageMarkup(out)) return out;
     out = out.replaceAll(
       RegExp(
-        r'<(?:pause|amb|sfx|bg|cue|expr)\b[^>]*?\/?>|<\/(?:amb|sfx|bg|cue|expr)\s*>',
+        r'<(?:pause|amb|bgm|sfx|bg|cue|expr)\b[^>]*?\/?>|<\/(?:amb|bgm|sfx|bg|cue|expr)\s*>',
         caseSensitive: false,
       ),
       '',

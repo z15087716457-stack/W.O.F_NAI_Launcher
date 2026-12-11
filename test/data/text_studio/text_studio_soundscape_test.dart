@@ -14,6 +14,10 @@ import 'package:nai_launcher/presentation/providers/text_studio/text_story_pi_br
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 
 class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
+  final List<({TextSoundBgmState bgm, String path, bool isFilePath})>
+  bgmPlayCalls = [];
+  int stopBgmCalls = 0;
+  final List<double> bgmBusVolCalls = [];
   final List<({TextSoundAmbLayer layer, String path, bool isFilePath})>
   ambSetCalls = [];
   final List<({String id, double vol})> ambVolCalls = [];
@@ -36,6 +40,20 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   Future<bool> ensureInitialized() async => true;
+
+  @override
+  Future<void> playBgm({
+    required TextSoundBgmState bgm,
+    required String sourcePath,
+    required bool isFilePath,
+  }) async {
+    bgmPlayCalls.add((bgm: bgm, path: sourcePath, isFilePath: isFilePath));
+  }
+
+  @override
+  Future<void> stopBgm({int fadeMs = 1000}) async {
+    stopBgmCalls++;
+  }
 
   @override
   Future<void> setAmbLayer({
@@ -96,6 +114,9 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   void setMasterMuted(bool muted) => mutedCalls.add(muted);
+
+  @override
+  void setBgmBusVolume(double volume) => bgmBusVolCalls.add(volume);
 
   @override
   void setAmbBusVolume(double volume) {}

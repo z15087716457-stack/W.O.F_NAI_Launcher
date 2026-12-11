@@ -835,6 +835,21 @@ class TextSoundscapeCatalog {
     return _sfxAliasMap[key];
   }
 
+  /// 解析背景音乐 BGM ID：支持 `off`/`stop`/`none`、`custom:<id>` 或直接写自定义曲目 `<id>`。
+  static String? resolveBgmId(String? raw) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return null;
+    final lower = s.toLowerCase();
+    if (lower == 'off' || lower == 'none' || lower == 'stop' || lower == 'clear') {
+      return 'off';
+    }
+    if (isCustomId(s)) {
+      final cid = normalizeCustomId(s);
+      return cid.isEmpty ? null : cid;
+    }
+    return s;
+  }
+
   static TextSoundAssetSpec? findAmb(String id) => _ambById[id];
   static TextSoundAssetSpec? findSfx(String id) => _sfxById[id];
 
@@ -842,15 +857,13 @@ class TextSoundscapeCatalog {
     String id, {
     List<TextCustomAudioEntry> customEntries = const [],
   }) {
-    if (isCustomId(id)) {
-      final slug = id.substring(7);
-      for (final entry in customEntries) {
-        if (entry.id == slug || entry.customRef == id) {
-          return entry.name;
-        }
+    final slug = isCustomId(id) ? id.substring(7) : id;
+    for (final entry in customEntries) {
+      if (entry.id == slug || entry.customRef == id || entry.id == id) {
+        return entry.name;
       }
-      return slug;
     }
+    if (isCustomId(id)) return slug;
     return _ambById[id]?.labelZh ?? _sfxById[id]?.labelZh ?? id;
   }
 
@@ -987,7 +1000,127 @@ class TextSoundAmbLayer {
   );
 }
 
-/// 故事专属导入的本地自定义音频（`.mp3 / .ogg / .wav`，GM 可通过 `custom:<id>` 调用）。
+/// 零拷贝资产作用域引用工具（支持共享世界观组 `world:<groupId>/<file>` 与全局通用素材库 `general/<file>`）。
+class TextWorldAssetRef {
+  const TextWorldAssetRef._();
+
+  static const String worldPrefix = 'world:';
+  static const String generalPrefix = 'general/';
+
+  static bool isWorldRef(String raw) => raw.startsWith(worldPrefix);
+  static bool isGeneralRef(String raw) => raw.startsWith(generalPrefix);
+  static bool isScopedRef(String raw) => isWorldRef(raw) || isGeneralRef(raw);
+
+  static String makeWorldRef(String groupId, String fileName) {
+    if (fileName.isEmpty || isScopedRef(fileName)) return fileName;
+    return '$worldPrefix$groupId/$fileName';
+  }
+
+  static String worldRef(String groupId, String fileName) =>
+      makeWorldRef(groupId, fileName);
+
+  static String makeGeneralRef(String fileName) {
+    if (fileName.isEmpty || isScopedRef(fileName)) return fileName;
+    return '$generalPrefix$fileName';
+  }
+
+  static String generalRef(String fileName) => makeGeneralRef(fileName);
+
+  static ({String groupId, String fileName})? parseWorldRef(String raw) {
+    if (!isWorldRef(raw)) return null;
+    final rest = raw.substring(worldPrefix.length);
+    final slash = rest.indexOf('/');
+    if (slash <= 0 || slash >= rest.length - 1) return null;
+    final groupId = rest.substring(0, slash).trim();
+    final fileName = rest.substring(slash + 1).trim();
+    if (groupId.isEmpty ||
+        fileName.isEmpty ||
+        groupId.contains('..') ||
+        fileName.contains('..') ||
+        fileName.contains('/') ||
+        fileName.contains('\\')) {
+      return null;
+    }
+    return (groupId: groupId, fileName: fileName);
+  }
+
+  static String? parseGeneralRef(String raw) {
+    if (!isGeneralRef(raw)) return null;
+    final fileName = raw.substring(generalPrefix.length).trim();
+    if (fileName.isEmpty ||
+        fileName.contains('..') ||
+        fileName.contains('/') ||
+        fileName.contains('\\')) {
+      return null;
+    }
+    return fileName;
+  }
+}
+
+/// 单轨互斥背景音乐（BGM）活跃或快照态：切歌自动交叉淡入淡出，绝不叠歌、不打断环境声场。
+@immutable
+class TextSoundBgmState {
+  const TextSoundBgmState({
+    required this.id,
+    this.vol = 0.65,
+    this.fadeMs = 1200,
+    this.loop = true,
+  });
+
+  final String id;
+  final double vol;
+  final int fadeMs;
+  final bool loop;
+
+  TextSoundBgmState copyWith({
+    String? id,
+    double? vol,
+    int? fadeMs,
+    bool? loop,
+  }) => TextSoundBgmState(
+    id: id ?? this.id,
+    vol: (vol ?? this.vol).clamp(0.05, 1.0).toDouble(),
+    fadeMs: (fadeMs ?? this.fadeMs).clamp(80, 6000),
+    loop: loop ?? this.loop,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'vol': double.parse(vol.toStringAsFixed(2)),
+    if (fadeMs != 1200) 'fadeMs': fadeMs,
+    if (!loop) 'loop': false,
+  };
+
+  static TextSoundBgmState? tryFromJson(Map<String, dynamic> json) {
+    final resolved = TextSoundscapeCatalog.resolveBgmId(
+      (json['id'] ?? '').toString(),
+    );
+    if (resolved == null || resolved == 'off') return null;
+    final rawVol = (json['vol'] as num?)?.toDouble() ?? 0.65;
+    final rawFade =
+        ((json['fadeMs'] ?? json['fade']) as num?)?.toInt() ?? 1200;
+    return TextSoundBgmState(
+      id: resolved,
+      vol: rawVol.clamp(0.05, 1.0).toDouble(),
+      fadeMs: rawFade.clamp(80, 6000),
+      loop: json['loop'] != false,
+    );
+  }
+
+  String toCompactSummary() => '$id,vol=${vol.toStringAsFixed(2)}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextSoundBgmState &&
+      other.id == id &&
+      (other.vol - vol).abs() < 0.005 &&
+      other.loop == loop;
+
+  @override
+  int get hashCode => Object.hash(id, (vol * 100).round(), loop);
+}
+
+/// 本地导入的自定义音频（`.mp3 / .ogg / .wav / .flac`，支持故事专属、共享世界观组与全局通用素材库）。
 @immutable
 class TextCustomAudioEntry {
   const TextCustomAudioEntry({
@@ -1004,20 +1137,25 @@ class TextCustomAudioEntry {
   final String fileName;
   final String note;
 
-  /// `'auto'` | `'amb'` | `'sfx'`
+  /// `'bgm'` | `'amb'` | `'sfx'` | `'auto'`
   final String kindHint;
   final DateTime createdAt;
+
+  bool get isBgm => kindHint == 'bgm';
+  bool get isSfx => kindHint == 'sfx';
+  bool get isAmb => kindHint == 'amb' || kindHint == 'auto';
 
   String get customRef => 'custom:$id';
 
   TextCustomAudioEntry copyWith({
     String? name,
+    String? fileName,
     String? note,
     String? kindHint,
   }) => TextCustomAudioEntry(
     id: id,
     name: name ?? this.name,
-    fileName: fileName,
+    fileName: fileName ?? this.fileName,
     note: note ?? this.note,
     kindHint: kindHint ?? this.kindHint,
     createdAt: createdAt,
@@ -1045,49 +1183,60 @@ class TextCustomAudioEntry {
       );
 }
 
-/// 传递给纯 UI 参数面板的实时声场混音态快照（零引擎/零插件依赖）。
+/// 传递给纯 UI 参数面板的实时三轨声场混音态快照（零引擎/零插件依赖）。
 @immutable
 class TextSoundscapeLiveState {
   const TextSoundscapeLiveState({
     this.muted = false,
+    this.bgmVolume = 0.65,
     this.ambVolume = 0.45,
     this.sfxVolume = 0.75,
     this.voiceVolume = 0.85,
     this.voiceDucking = false,
     this.suspended = false,
+    this.activeBgm,
     this.activeLayers = const [],
   });
 
   final bool muted;
+  final double bgmVolume;
   final double ambVolume;
   final double sfxVolume;
 
   /// 预留给未来 TTS 语音总线的默认音量。
   final double voiceVolume;
 
-  /// 预留给未来 TTS 的自动闪避状态（激活时持续声场自动压低）。
+  /// 预留给未来 TTS 的自动闪避状态（激活时 BGM 与持续声场自动压低）。
   final bool voiceDucking;
 
   /// 窗口最小化或切离文字工作区时的暂停挂起状态。
   final bool suspended;
 
+  /// 当前正在播放的单轨背景音乐 BGM（为空表示静默）。
+  final TextSoundBgmState? activeBgm;
+
   final List<TextSoundAmbLayer> activeLayers;
 
   TextSoundscapeLiveState copyWith({
     bool? muted,
+    double? bgmVolume,
     double? ambVolume,
     double? sfxVolume,
     double? voiceVolume,
     bool? voiceDucking,
     bool? suspended,
+    TextSoundBgmState? activeBgm,
+    bool clearActiveBgm = false,
     List<TextSoundAmbLayer>? activeLayers,
   }) => TextSoundscapeLiveState(
     muted: muted ?? this.muted,
+    bgmVolume: bgmVolume ?? this.bgmVolume,
     ambVolume: ambVolume ?? this.ambVolume,
     sfxVolume: sfxVolume ?? this.sfxVolume,
     voiceVolume: voiceVolume ?? this.voiceVolume,
     voiceDucking: voiceDucking ?? this.voiceDucking,
     suspended: suspended ?? this.suspended,
+    activeBgm: clearActiveBgm ? null : (activeBgm ?? this.activeBgm),
     activeLayers: activeLayers ?? this.activeLayers,
   );
 }

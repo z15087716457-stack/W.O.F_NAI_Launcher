@@ -19,6 +19,8 @@ class TextStudioVisualPanel extends StatefulWidget {
     super.key,
     required this.story,
     this.personas = const [],
+    this.lorebookGroups = const [],
+    this.effectiveBackdrops,
     required this.liveSnapshot,
     required this.imageResolver,
     required this.actions,
@@ -26,6 +28,8 @@ class TextStudioVisualPanel extends StatefulWidget {
 
   final TextStory story;
   final List<TextPersona> personas;
+  final List<TextLorebookGroup> lorebookGroups;
+  final List<TextStageBackdropAsset>? effectiveBackdrops;
   final TextStageVisualSnapshot liveSnapshot;
   final TextStageImageResolver? imageResolver;
   final TextStudioActions actions;
@@ -1071,8 +1075,9 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     final entities = widget.story.stageEntities;
     final effectiveEntities = widget.story.resolveEffectiveStageEntities(
       widget.personas,
+      lorebookGroups: widget.lorebookGroups,
     );
-    final backdrops = widget.story.stageBackdrops;
+    final backdrops = widget.effectiveBackdrops ?? widget.story.stageBackdrops;
     final totalEntities = effectiveEntities.length;
     final totalBgs = backdrops.length;
     final live = widget.liveSnapshot;
@@ -1084,7 +1089,10 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
               .where((p) => p.id == widget.story.personaId)
               .firstOrNull
         : null;
-    final mountedCast = widget.story.resolveMountedCast(widget.personas);
+    final mountedCast = widget.story.resolveMountedCast(
+      widget.personas,
+      lorebookGroups: widget.lorebookGroups,
+    );
     final linkedLibraryItems = <TextPersona>[
       if (boundProtag != null) boundProtag,
       ...mountedCast,
@@ -1153,6 +1161,27 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                   ),
                 ),
                 const Spacer(),
+                if (widget.actions.onOpenCodexSection != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: InkWell(
+                      key: const Key('text-studio-visual-open-codex-btn'),
+                      onTap: () => widget.actions.onOpenCodexSection?.call(
+                        'story:${widget.story.id}:backdrops',
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          '场景画廊 →',
+                          style: UiText.sans(10.5, color: c.accent),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (live.isNotEmpty && widget.actions.onClearStageVisual != null)
                   Tooltip(
                     message: '清空当前舞台与背景',
@@ -1355,9 +1384,16 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                       blur: !(live.bgId == bg.id && live.bgBlur),
                     ),
                   ),
-                  onEdit: () => _editBackdropNote(bg),
-                  onDelete: () =>
-                      widget.actions.onDeleteStageBackdrop?.call(bg.id),
+                  onEdit: TextWorldAssetRef.isScopedRef(bg.fileName)
+                      ? () => widget.actions.onOpenCodexSection?.call(
+                          'story:${widget.story.id}:backdrops',
+                        )
+                      : () => _editBackdropNote(bg),
+                  onDelete: TextWorldAssetRef.isScopedRef(bg.fileName)
+                      ? () => widget.actions.onOpenCodexSection?.call(
+                          'story:${widget.story.id}:backdrops',
+                        )
+                      : () => widget.actions.onDeleteStageBackdrop?.call(bg.id),
                 ),
               _AddRowButton(
                 label: '导入场景背景图（PNG / JPG / WebP）',

@@ -546,6 +546,8 @@ void main() {
           choices,
           ambLayers,
           clearAmb = false,
+          bgm,
+          clearBgm = false,
         }) {
           if (stageState != null) {
             story = story.copyWith(stageState: stageState);

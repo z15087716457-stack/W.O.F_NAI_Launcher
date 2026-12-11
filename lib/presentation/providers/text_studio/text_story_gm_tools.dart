@@ -64,8 +64,11 @@ class TextStoryGmTools {
       List<TextAdventureSuggestion>? choices,
       List<TextSoundAmbLayer>? ambLayers,
       bool clearAmb,
+      TextSoundBgmState? bgm,
+      bool clearBgm,
     })?
     updateStage,
+    List<TextStageBackdropAsset> Function(TextStory story)? resolveBackdrops,
     math.Random? random,
     bool Function()? isAlive,
   }) : _readStory = readStory,
@@ -84,6 +87,7 @@ class TextStoryGmTools {
        _recordAutoRollResult = recordAutoRollResult,
        _updateActionDeck = updateActionDeck,
        _updateStage = updateStage,
+       _resolveBackdrops = resolveBackdrops,
        _random = random,
        _isAlive = isAlive ?? _alwaysAlive;
 
@@ -132,8 +136,12 @@ class TextStoryGmTools {
     List<TextAdventureSuggestion>? choices,
     List<TextSoundAmbLayer>? ambLayers,
     bool clearAmb,
+    TextSoundBgmState? bgm,
+    bool clearBgm,
   })?
   _updateStage;
+  final List<TextStageBackdropAsset> Function(TextStory story)?
+  _resolveBackdrops;
   final math.Random? _random;
   final bool Function()? _isAlive;
 
@@ -1607,7 +1615,7 @@ class TextStoryGmTools {
           id: rawBgId,
           transition: bgTrans,
           blur: bgBlur,
-          backdrops: story.stageBackdrops,
+          backdrops: _resolveBackdrops?.call(story) ?? story.stageBackdrops,
         );
       }
 
@@ -1640,9 +1648,45 @@ class TextStoryGmTools {
         composerFx: composerFx,
         composerTone: composerTone,
         ambLayers: cur.ambLayers,
+        activeBgm: cur.activeBgm,
         visualStage: visualStage,
       );
     }
+
+    final clearBgm = params['clear_bgm'] == true;
+    TextSoundBgmState? parsedBgm;
+    if (params.containsKey('bgm') && params['bgm'] != null) {
+      final rawBgm = params['bgm'];
+      if (rawBgm is String) {
+        final resolved = TextSoundscapeCatalog.resolveBgmId(rawBgm);
+        if (resolved == 'off') {
+          // Handled below via effectiveClearBgm
+        } else if (resolved != null) {
+          parsedBgm = TextSoundBgmState(id: resolved);
+        }
+      } else if (rawBgm is Map) {
+        final m = Map<String, dynamic>.from(rawBgm);
+        final resolved = TextSoundscapeCatalog.resolveBgmId(
+          m['id']?.toString() ?? '',
+        );
+        if (resolved != null && resolved != 'off') {
+          parsedBgm = TextSoundBgmState(
+            id: resolved,
+            vol: ((m['vol'] as num?)?.toDouble() ?? 0.65).clamp(0.05, 1.0),
+            fadeMs: ((m['fade'] as num?)?.toInt() ??
+                    (m['fadeMs'] as num?)?.toInt() ??
+                    1200)
+                .clamp(120, 8000),
+            loop: m['loop'] != false,
+          );
+        }
+      }
+    }
+    final effectiveClearBgm =
+        clearBgm ||
+        (params['bgm'] is String &&
+            TextSoundscapeCatalog.resolveBgmId(params['bgm'] as String) ==
+                'off');
 
     final clearAmb = params['clear_amb'] == true;
     List<TextSoundAmbLayer>? parsedAmbLayers;
@@ -1740,6 +1784,8 @@ class TextStoryGmTools {
       choices: parsedChoices,
       ambLayers: parsedAmbLayers,
       clearAmb: clearAmb,
+      bgm: parsedBgm,
+      clearBgm: effectiveClearBgm,
     );
     return naiAgentTextResult({
       'ok': true,
@@ -1749,6 +1795,8 @@ class TextStoryGmTools {
       if (parsedChoices != null) 'choices_count': parsedChoices.length,
       if (clearAmb) 'clear_amb': true,
       if (parsedAmbLayers != null) 'amb_layers_count': parsedAmbLayers.length,
+      if (effectiveClearBgm) 'clear_bgm': true,
+      if (parsedBgm != null) 'bgm': parsedBgm.id,
     });
   }
 

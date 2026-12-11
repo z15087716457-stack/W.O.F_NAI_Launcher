@@ -326,6 +326,8 @@ void main() {
           choices,
           ambLayers,
           clearAmb = false,
+          bgm,
+          clearBgm = false,
         }) {
           story = story.copyWith(
             subtitle: subtitle ?? story.subtitle,

@@ -196,13 +196,17 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required SecureStorageService secureStorage,
     required NaiAgentQuestions approvalQuestions,
     required TextStoryGmTools Function(String storyId) createGmTools,
+    List<TextLorebookGroup> Function()? readLorebookGroups,
+    TextGeneralAssetPool Function()? readGeneralAssets,
   }) : _storage = storage,
        _textAgentStore = textAgentStore,
        _runtimePaths = runtimePaths,
        _sessionStarter = sessionStarter,
        _secureStorage = secureStorage,
        _approvalQuestions = approvalQuestions,
-       _createGmTools = createGmTools;
+       _createGmTools = createGmTools,
+       _readLorebookGroups = readLorebookGroups,
+       _readGeneralAssets = readGeneralAssets;
 
   final TextStudioStorageService _storage;
   final AgentWorkspaceStore _textAgentStore;
@@ -211,6 +215,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
   final SecureStorageService _secureStorage;
   final NaiAgentQuestions _approvalQuestions;
   final TextStoryGmTools Function(String storyId) _createGmTools;
+  final List<TextLorebookGroup> Function()? _readLorebookGroups;
+  final TextGeneralAssetPool Function()? _readGeneralAssets;
 
   final Map<String, _StoryPiRuntime> _runtimes = {};
   bool _disposed = false;
@@ -271,6 +277,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required bool isOpeningSeed,
     TextPersona? persona,
     List<TextPersona> mountedCast = const [],
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
     String? steeringInstruction,
     bool isOocChat = false,
     TextComposerMode? inputMode,
@@ -386,43 +394,74 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         story.stageState.toContextSummary(),
       ];
       dynamicNotes.add(
-        '[Story Stage — subtitle, canvas atmosphere, composer aura & active soundscape; update or clear via story_stage or inline <amb/>]\n'
+        '[Story Stage — subtitle, canvas atmosphere, composer aura, BGM & active soundscape; update or clear via story_stage or inline <bgm/> / <amb/>]\n'
         '${stageParts.join(' | ')}',
       );
     }
 
-    if (!isOocChat && story.customAudioEntries.isNotEmpty) {
-      final audioLines = story.customAudioEntries
-          .map((e) {
-            final notePart = e.note.trim().isNotEmpty
-                ? ' — ${e.note.trim()}'
-                : '';
-            return '- ${e.customRef} (${e.name})$notePart';
-          })
-          .join('\n');
-      dynamicNotes.add(
-        '[Story Custom Audio Assets — user-uploaded tracks; invoke anytime via <amb id="custom:..."/> or <sfx id="custom:..."/>]\n$audioLines',
-      );
+    final effectiveAudio = story.resolveEffectiveAudioEntries(
+      lorebookGroups: lorebookGroups,
+      generalAssets: generalAssets,
+    );
+    if (!isOocChat && effectiveAudio.isNotEmpty) {
+      final bgmEntries = effectiveAudio.where((e) => e.isBgm).toList();
+      final otherAudio = effectiveAudio.where((e) => !e.isBgm).toList();
+      if (bgmEntries.isNotEmpty) {
+        final bgmLines = bgmEntries
+            .map((e) {
+              final notePart = e.note.trim().isNotEmpty
+                  ? ' — ${e.note.trim()}'
+                  : '';
+              return '- ${e.customRef} (${e.name})$notePart';
+            })
+            .join('\n');
+        dynamicNotes.add(
+          '[Story Music BGM — dedicated single-track crossfade music; invoke via <bgm id="custom:..." vol="0.65" fade="1200"/> or <bgm off="true"/>; switching smoothly crossfades and never interrupts <amb/>]\n$bgmLines',
+        );
+      }
+      if (otherAudio.isNotEmpty) {
+        final audioLines = otherAudio
+            .map((e) {
+              final notePart = e.note.trim().isNotEmpty
+                  ? ' — ${e.note.trim()}'
+                  : '';
+              final tagHint = e.isSfx ? 'sfx' : (e.isAmb ? 'amb' : 'amb/sfx');
+              return '- ${e.customRef} (${e.name}, $tagHint)$notePart';
+            })
+            .join('\n');
+        dynamicNotes.add(
+          '[Story Custom Audio Assets (Ambience & SFX) — user-uploaded tracks; invoke anytime via <amb id="custom:..."/> or <sfx id="custom:..."/>]\n$audioLines',
+        );
+      }
     }
 
     final referencedPersonas = <TextPersona>[
       if (persona != null) persona,
       ...mountedCast,
     ];
+    final effectiveBackdrops = story.resolveEffectiveBackdrops(
+      lorebookGroups: lorebookGroups,
+      generalAssets: generalAssets,
+    );
     final effectiveEntities = story.resolveEffectiveStageEntities(
       referencedPersonas,
+      lorebookGroups: lorebookGroups,
     );
     if (!isOocChat &&
-        (story.stageBackdrops.isNotEmpty || effectiveEntities.isNotEmpty)) {
+        (effectiveBackdrops.isNotEmpty || effectiveEntities.isNotEmpty)) {
       final visualLines = <String>[];
-      if (story.stageBackdrops.isNotEmpty) {
-        visualLines.add('Backdrops (use story_stage.bg_image or inline <bg id="..." transition="fade|black" blur="true|false"/>; id="none" clears):');
-        for (final b in story.stageBackdrops) {
+      if (effectiveBackdrops.isNotEmpty) {
+        visualLines.add(
+          'Backdrops (use story_stage.bg_image or inline <bg id="..." transition="fade|black" blur="true|false"/>; id="none" clears):',
+        );
+        for (final b in effectiveBackdrops) {
           visualLines.add(b.toCompactPromptLine());
         }
       }
       if (effectiveEntities.isNotEmpty) {
-        visualLines.add('Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom" glow? solo? leave?/> or <say name="..." pose? expr? kine? flip?> + mid-line <expr id="..." fx? kine?/>):');
+        visualLines.add(
+          'Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom" glow? solo? leave?/> or <say name="..." pose? expr? kine? flip?> + mid-line <expr id="..." fx? kine?/>):',
+        );
         for (final e in effectiveEntities) {
           visualLines.add(e.toCompactPromptLine());
         }
@@ -431,7 +470,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use flip="true|false" when side-profile actors face each other; place colossal entities in slot="center" or giant scale on lb/rb behind prose.',
       );
       dynamicNotes.add(
-        '[Story Visual Stage Assets — configured for this story only]\n${visualLines.join('\n')}',
+        '[Story Visual Stage Assets — configured for this story & linked world packs]\n${visualLines.join('\n')}',
       );
     }
 
@@ -795,6 +834,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       isOpeningSeed: isOpeningSeed,
       persona: persona,
       mountedCast: mountedCast,
+      lorebookGroups: _readLorebookGroups?.call() ?? const [],
+      generalAssets: _readGeneralAssets?.call() ?? TextGeneralAssetPool.empty,
       steeringInstruction: steeringInstruction,
       isOocChat: isOocChat,
       inputMode: inputMode,
@@ -1259,6 +1300,10 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
     sessionStarter: ref.read(naiAgentSessionStarterProvider),
     secureStorage: ref.read(secureStorageServiceProvider),
     approvalQuestions: ref.read(textStoryApprovalQuestionsProvider),
+    readLorebookGroups: () =>
+        ref.read(textStudioControllerProvider).lorebookGroups,
+    readGeneralAssets: () =>
+        ref.read(textStudioControllerProvider).generalAssets,
     createGmTools: (storyId) => TextStoryGmTools(
       storyId: storyId,
       readStory: (id) => ref
@@ -1344,6 +1389,8 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
         choices,
         ambLayers,
         clearAmb = false,
+        bgm,
+        clearBgm = false,
       }) => ref
           .read(textStudioControllerProvider.notifier)
           .updateStoryStage(
@@ -1355,7 +1402,11 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
             choices: choices,
             ambLayers: ambLayers,
             clearAmb: clearAmb,
+            bgm: bgm,
+            clearBgm: clearBgm,
           ),
+      resolveBackdrops: (story) =>
+          ref.read(textStudioControllerProvider).resolveBackdropsFor(story),
       isAlive: () => alive,
     ),
   );

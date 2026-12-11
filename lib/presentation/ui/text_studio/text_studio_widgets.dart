@@ -6093,6 +6093,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           TextStudioSoundscapePanel(
             story: story,
             state: widget.data.soundscape,
+            effectiveAudioEntries: widget.data.activeAudioEntries,
             actions: widget.actions,
           ),
 
@@ -6100,6 +6101,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
           TextStudioVisualPanel(
             story: story,
             personas: widget.data.personas,
+            lorebookGroups: widget.data.lorebookGroups,
+            effectiveBackdrops: widget.data.activeStageBackdrops,
             liveSnapshot: widget.data.visualStageLive,
             imageResolver: widget.data.visualImageResolver,
             actions: widget.actions,

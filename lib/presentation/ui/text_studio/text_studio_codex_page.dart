@@ -10,6 +10,7 @@ import '../kit/ui_controls.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_character_workbench.dart';
+import 'text_studio_codex_assets_views.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_v2_dialogs.dart';
@@ -39,6 +40,7 @@ class TextStudioCodexPage extends StatefulWidget {
 
 class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   _CodexBucketKind _bucketKind = _CodexBucketKind.story;
+  CodexSubTab _subTab = CodexSubTab.lore;
   String? _selectedId;
   String? _editingPersonaId;
   _PersonaLibraryFilter _personaFilter = _PersonaLibraryFilter.all;
@@ -66,22 +68,62 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             oldWidget.data.initialCodexPersonaId) {
       _consumeJumpTarget();
     }
+    if (widget.data.initialCodexSection != null &&
+        widget.data.initialCodexSection !=
+            oldWidget.data.initialCodexSection) {
+      _consumeSectionJump();
+    }
     _ensureValidSelection();
   }
 
   void _consumeJumpTarget() {
     final target = widget.data.initialCodexPersonaId;
-    if (target == null || target.isEmpty) return;
-    _bucketKind = _CodexBucketKind.personas;
-    _selectedId = null;
-    if (target != '__list__' &&
-        widget.data.personas.any((p) => p.id == target)) {
-      _editingPersonaId = target;
-    } else {
+    if (target != null && target.isNotEmpty) {
+      _bucketKind = _CodexBucketKind.personas;
+      _selectedId = null;
+      if (target != '__list__' &&
+          widget.data.personas.any((p) => p.id == target)) {
+        _editingPersonaId = target;
+      } else {
+        _editingPersonaId = null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.actions.onConsumeCodexPersonaJump?.call();
+      });
+    }
+    _consumeSectionJump();
+  }
+
+  void _consumeSectionJump() {
+    final sec = widget.data.initialCodexSection;
+    if (sec == null || sec.isEmpty) return;
+    final parts = sec.split(':');
+    if (parts.length == 3 && parts[0] == 'story') {
+      final storyId = parts[1];
+      if (widget.data.stories.any((s) => s.id == storyId)) {
+        _bucketKind = _CodexBucketKind.story;
+        _selectedId = storyId;
+        _editingPersonaId = null;
+        _syncedStoryId = null;
+        _subTab = switch (parts[2]) {
+          'backdrops' => CodexSubTab.backdrops,
+          'audio' => CodexSubTab.audio,
+          'characters' => CodexSubTab.characters,
+          _ => CodexSubTab.lore,
+        };
+      }
+    } else if (parts.length == 2 && parts[0] == 'general') {
+      _bucketKind = _CodexBucketKind.unassigned;
+      _selectedId = null;
       _editingPersonaId = null;
+      _subTab = switch (parts[1]) {
+        'audio' => CodexSubTab.audio,
+        'lore' => CodexSubTab.lore,
+        _ => CodexSubTab.backdrops,
+      };
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.actions.onConsumeCodexPersonaJump?.call();
+      if (mounted) widget.actions.onConsumeCodexSectionJump?.call();
     });
   }
 
@@ -580,8 +622,49 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         selectedStory?.title ?? l.textStudio_loreLibraryTitle,
       _CodexBucketKind.sharedGroup =>
         selectedGroup?.name ?? l.textStudio_codexSharedSection,
-      _CodexBucketKind.unassigned => l.textStudio_codexUnassignedGroup,
+      _CodexBucketKind.unassigned => '通用素材库',
     };
+
+    final CodexSubTab effectiveSubTab = switch (_bucketKind) {
+      _CodexBucketKind.personas => CodexSubTab.lore,
+      _CodexBucketKind.story when isOfficialSelectedStory => CodexSubTab.lore,
+      _CodexBucketKind.unassigned =>
+        _subTab == CodexSubTab.characters ? CodexSubTab.backdrops : _subTab,
+      _ => _subTab,
+    };
+
+    final allCustomAudioForMiniBar = <TextCustomAudioEntry>[
+      for (final s in widget.data.stories) ...s.customAudioEntries,
+      for (final g in widget.data.lorebookGroups) ...g.customAudioEntries,
+      ...widget.data.generalAssets.customAudioEntries,
+    ];
+
+    final storyEffectiveBackdrops =
+        selectedStory == null || isOfficialSelectedStory
+        ? const <TextStageBackdropAsset>[]
+        : selectedStory.resolveEffectiveBackdrops(
+            lorebookGroups: widget.data.lorebookGroups,
+            generalAssets: widget.data.generalAssets,
+          );
+    final storyEffectiveAudio = selectedStory == null || isOfficialSelectedStory
+        ? const <TextCustomAudioEntry>[]
+        : selectedStory.resolveEffectiveAudioEntries(
+            lorebookGroups: widget.data.lorebookGroups,
+            generalAssets: widget.data.generalAssets,
+          );
+    final storyEffectiveCastCount =
+        selectedStory == null || isOfficialSelectedStory
+        ? 0
+        : (selectedStory.personaId != null &&
+                      selectedStory.personaId!.isNotEmpty
+                  ? 1
+                  : 0) +
+              selectedStory
+                  .resolveMountedCast(
+                    widget.data.personas,
+                    lorebookGroups: widget.data.lorebookGroups,
+                  )
+                  .length;
 
     return ColoredBox(
       key: const Key('text-studio-lorebook-page'),
@@ -642,10 +725,22 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                        child: Text(
+                          '全局资产库',
+                          style: UiText.sans(
+                            11,
+                            weight: FontWeight.w600,
+                            color: c.faint,
+                          ),
+                        ),
+                      ),
                       _CodexSidebarItem(
                         key: const Key('codex-group-personas'),
                         selected: _bucketKind == _CodexBucketKind.personas,
                         title: '角色与实体库',
+                        subtitle: '跨故事主角 · 参演 · 立绘差分',
                         count: widget.data.personas.length,
                         leading: Icon(
                           Icons.groups_outlined,
@@ -660,7 +755,38 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           _editingPersonaId = null;
                         }),
                       ),
-                      const SizedBox(height: 10),
+                      _CodexSidebarItem(
+                        key: const Key('codex-group-unassigned'),
+                        selected: _bucketKind == _CodexBucketKind.unassigned,
+                        title: '通用素材库',
+                        subtitle:
+                            '${widget.data.generalAssets.stageBackdrops.length} 景 · ${widget.data.generalAssets.customAudioEntries.length} 音 · 按故事勾选',
+                        count:
+                            widget.data.generalAssets.totalCount +
+                            unassignedEntries.length,
+                        leading: Icon(
+                          Icons.inventory_2_outlined,
+                          size: 14.5,
+                          color: _bucketKind == _CodexBucketKind.unassigned
+                              ? c.ink
+                              : c.muted,
+                        ),
+                        onTap: () => setState(() {
+                          final wasUnassigned =
+                              _bucketKind == _CodexBucketKind.unassigned;
+                          _bucketKind = _CodexBucketKind.unassigned;
+                          _selectedId = null;
+                          _editingPersonaId = null;
+                          if (!wasUnassigned) {
+                            _subTab =
+                                unassignedEntries.isNotEmpty &&
+                                    widget.data.generalAssets.isEmpty
+                                ? CodexSubTab.lore
+                                : CodexSubTab.backdrops;
+                          }
+                        }),
+                      ),
+                      const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
                         child: Text(
@@ -673,23 +799,66 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ),
                       ),
                       for (final s in widget.data.stories)
-                        _CodexSidebarItem(
-                          key: Key('codex-group-story-${s.id}'),
-                          selected:
-                              _bucketKind == _CodexBucketKind.story &&
-                              _selectedId == s.id,
-                          title: s.title,
-                          count: _entriesForBucket(
-                            _CodexBucketKind.story,
-                            s.id,
-                          ).length,
-                          onTap: () => setState(() {
-                            _bucketKind = _CodexBucketKind.story;
-                            _selectedId = s.id;
-                            _editingPersonaId = null;
-                            _syncedStoryId = null;
-                            _syncDossierControllers();
-                          }),
+                        Builder(
+                          builder: (_) {
+                            final loreCount = _entriesForBucket(
+                              _CodexBucketKind.story,
+                              s.id,
+                            ).length;
+                            final bgCount = s.isThirdPartyEngine
+                                ? s
+                                      .resolveEffectiveBackdrops(
+                                        lorebookGroups:
+                                            widget.data.lorebookGroups,
+                                        generalAssets:
+                                            widget.data.generalAssets,
+                                      )
+                                      .length
+                                : 0;
+                            final audioCount = s.isThirdPartyEngine
+                                ? s
+                                      .resolveEffectiveAudioEntries(
+                                        lorebookGroups:
+                                            widget.data.lorebookGroups,
+                                        generalAssets:
+                                            widget.data.generalAssets,
+                                      )
+                                      .length
+                                : 0;
+                            final subParts = <String>[
+                              if (s.isThirdPartyEngine &&
+                                  s.attachedLoreGroupIds.isNotEmpty)
+                                '已挂 ${s.attachedLoreGroupIds.length} 世界观组',
+                              if (s.isThirdPartyEngine && s.useGeneralAssets)
+                                '含通用素材',
+                            ];
+                            return _CodexSidebarItem(
+                              key: Key('codex-group-story-${s.id}'),
+                              selected:
+                                  _bucketKind == _CodexBucketKind.story &&
+                                  _selectedId == s.id,
+                              title: s.title,
+                              subtitle: subParts.isEmpty
+                                  ? null
+                                  : subParts.join(' · '),
+                              count: loreCount,
+                              countText:
+                                  s.isThirdPartyEngine &&
+                                      (bgCount > 0 || audioCount > 0)
+                                  ? '$loreCount·$bgCount·$audioCount'
+                                  : null,
+                              onTap: () => setState(() {
+                                _bucketKind = _CodexBucketKind.story;
+                                _selectedId = s.id;
+                                _editingPersonaId = null;
+                                _syncedStoryId = null;
+                                if (s.isOfficialEngine) {
+                                  _subTab = CodexSubTab.lore;
+                                }
+                                _syncDossierControllers();
+                              }),
+                            );
+                          },
                         ),
                       const SizedBox(height: 12),
                       Padding(
@@ -727,49 +896,51 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ),
                       ),
                       for (final g in widget.data.lorebookGroups)
-                        _CodexSidebarItem(
-                          key: Key('codex-group-shared-${g.id}'),
-                          selected:
-                              _bucketKind == _CodexBucketKind.sharedGroup &&
-                              _selectedId == g.id,
-                          title: g.name,
-                          count: _entriesForBucket(
-                            _CodexBucketKind.sharedGroup,
-                            g.id,
-                          ).length,
-                          leading: Icon(
-                            Icons.folder_shared_outlined,
-                            size: 14.5,
-                            color: c.muted,
-                          ),
-                          onDelete: widget.actions.onDeleteLorebookGroup != null
-                              ? () => widget.actions.onDeleteLorebookGroup!(g.id)
-                              : null,
-                          onTap: () => setState(() {
-                            _bucketKind = _CodexBucketKind.sharedGroup;
-                            _selectedId = g.id;
-                            _editingPersonaId = null;
-                          }),
+                        Builder(
+                          builder: (_) {
+                            final loreCount = _entriesForBucket(
+                              _CodexBucketKind.sharedGroup,
+                              g.id,
+                            ).length;
+                            final hasMedia =
+                                g.stageBackdrops.isNotEmpty ||
+                                g.customAudioEntries.isNotEmpty ||
+                                g.linkedPersonaIds.isNotEmpty;
+                            return _CodexSidebarItem(
+                              key: Key('codex-group-shared-${g.id}'),
+                              selected:
+                                  _bucketKind == _CodexBucketKind.sharedGroup &&
+                                  _selectedId == g.id,
+                              title: g.name,
+                              subtitle: hasMedia
+                                  ? '${g.stageBackdrops.length} 景 · ${g.customAudioEntries.length} 音 · ${g.linkedPersonaIds.length} 角'
+                                  : null,
+                              count: loreCount,
+                              leading: Icon(
+                                Icons.folder_shared_outlined,
+                                size: 14.5,
+                                color: c.muted,
+                              ),
+                              onDelete:
+                                  widget.actions.onDeleteLorebookGroup != null
+                                  ? () => widget.actions
+                                        .onDeleteLorebookGroup!(g.id)
+                                  : null,
+                              onTap: () => setState(() {
+                                _bucketKind = _CodexBucketKind.sharedGroup;
+                                _selectedId = g.id;
+                                _editingPersonaId = null;
+                              }),
+                            );
+                          },
                         ),
-                      const SizedBox(height: 8),
-                      _CodexSidebarItem(
-                        key: const Key('codex-group-unassigned'),
-                        selected: _bucketKind == _CodexBucketKind.unassigned,
-                        title: l.textStudio_codexUnassignedGroup,
-                        count: unassignedEntries.length,
-                        leading: Icon(
-                          Icons.inbox_outlined,
-                          size: 14.5,
-                          color: c.faint,
-                        ),
-                        onTap: () => setState(() {
-                          _bucketKind = _CodexBucketKind.unassigned;
-                          _selectedId = null;
-                          _editingPersonaId = null;
-                        }),
-                      ),
                     ],
                   ),
+                ),
+                CodexMiniAudioBar(
+                  soundscape: widget.data.soundscape,
+                  allCustomEntries: allCustomAudioForMiniBar,
+                  onStopAll: widget.actions.onSoundscapeFadeAll,
                 ),
                 if (widget.data.activeStory != null &&
                     widget.data.activeStory!.isThirdPartyEngine)
@@ -954,176 +1125,180 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                   ),
                                                 ],
                                               ),
-                                            UiChipButton(
-                                              height: 30,
-                                              onPressed: () {
-                                                if (widget.actions
-                                                        .onImportLorebookScoped !=
-                                                    null) {
-                                                  widget.actions
-                                                      .onImportLorebookScoped!(
-                                                    storyId:
-                                                        _bucketKind ==
-                                                            _CodexBucketKind
-                                                                .story
-                                                        ? _selectedId
-                                                        : null,
-                                                    groupId:
-                                                        _bucketKind ==
-                                                            _CodexBucketKind
-                                                                .sharedGroup
-                                                        ? _selectedId
-                                                        : null,
-                                                  );
-                                                } else {
-                                                  widget.actions
-                                                      .onImportLorebook();
-                                                }
-                                              },
-                                              children: [
-                                                Text(
-                                                  l.textStudio_importLorebook,
-                                                ),
-                                              ],
-                                            ),
-                                            if (widget.actions
-                                                    .onExportWorldInfoScoped !=
-                                                null)
-                                              PopupMenuButton<String>(
-                                                color: c.raised,
-                                                onSelected: (fmt) {
-                                                  if (fmt == 'st') {
-                                                    widget.actions
-                                                        .onExportWorldInfoScoped!(
-                                                      filePrefix: activeTitle,
-                                                      entries: bucketEntries,
-                                                    );
-                                                  } else if (widget.actions
-                                                          .onExportLorebookScoped !=
-                                                      null) {
-                                                    widget.actions
-                                                        .onExportLorebookScoped!(
-                                                      filePrefix: activeTitle,
-                                                      entries: bucketEntries,
-                                                    );
-                                                  } else {
-                                                    widget.actions
-                                                        .onExportLorebook();
-                                                  }
-                                                },
-                                                itemBuilder: (_) => [
-                                                  PopupMenuItem<String>(
-                                                    value: 'nai',
-                                                    child: Text(
-                                                      '导出 .lorebook（Studio / NAI）',
-                                                      style: UiText.sans(
-                                                        12,
-                                                        color: c.ink,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  PopupMenuItem<String>(
-                                                    value: 'st',
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      spacing: 8,
-                                                      children: [
-                                                        UiSvgIcon.asset(
-                                                          'assets/icons/sillytavern-icon.svg',
-                                                          size: 14,
-                                                          colorFilter:
-                                                              ColorFilter.mode(
-                                                                c.muted,
-                                                                BlendMode.srcIn,
-                                                              ),
-                                                        ),
-                                                        Text(
-                                                          '导出 World Info .json（酒馆兼容）',
-                                                          style: UiText.sans(
-                                                            12,
-                                                            color: c.ink,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                                child: Container(
-                                                  height: 30,
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                      ),
-                                                  decoration: BoxDecoration(
-                                                    color: c.control,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                    border: Border.all(
-                                                      color: c.border,
-                                                    ),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    spacing: 4,
-                                                    children: [
-                                                      Text(
-                                                        l.textStudio_exportLorebook,
-                                                        style: UiText.sans(
-                                                          12,
-                                                          weight:
-                                                              FontWeight.w500,
-                                                          color: c.ink,
-                                                        ),
-                                                      ),
-                                                      Icon(
-                                                        Icons
-                                                            .keyboard_arrow_down_rounded,
-                                                        size: 14,
-                                                        color: c.muted,
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              )
-                                            else
+                                            if (effectiveSubTab ==
+                                                CodexSubTab.lore) ...[
                                               UiChipButton(
                                                 height: 30,
                                                 onPressed: () {
                                                   if (widget.actions
-                                                          .onExportLorebookScoped !=
+                                                          .onImportLorebookScoped !=
                                                       null) {
                                                     widget.actions
-                                                        .onExportLorebookScoped!(
-                                                      filePrefix: activeTitle,
-                                                      entries: bucketEntries,
+                                                        .onImportLorebookScoped!(
+                                                      storyId:
+                                                          _bucketKind ==
+                                                              _CodexBucketKind
+                                                                  .story
+                                                          ? _selectedId
+                                                          : null,
+                                                      groupId:
+                                                          _bucketKind ==
+                                                              _CodexBucketKind
+                                                                  .sharedGroup
+                                                          ? _selectedId
+                                                          : null,
                                                     );
                                                   } else {
                                                     widget.actions
-                                                        .onExportLorebook();
+                                                        .onImportLorebook();
                                                   }
                                                 },
                                                 children: [
                                                   Text(
-                                                    l.textStudio_exportLorebook,
+                                                    l.textStudio_importLorebook,
                                                   ),
                                                 ],
                                               ),
-                                            UiChipButton(
-                                              key: const Key('codex-add-entry'),
-                                              height: 30,
-                                              primary: true,
-                                              onPressed: () =>
-                                                  _openEntryEditor(),
-                                              children: [
-                                                Text(
-                                                  '+ ${l.textStudio_addEntry}',
+                                              if (widget.actions
+                                                      .onExportWorldInfoScoped !=
+                                                  null)
+                                                PopupMenuButton<String>(
+                                                  color: c.raised,
+                                                  onSelected: (fmt) {
+                                                    if (fmt == 'st') {
+                                                      widget.actions
+                                                          .onExportWorldInfoScoped!(
+                                                        filePrefix: activeTitle,
+                                                        entries: bucketEntries,
+                                                      );
+                                                    } else if (widget.actions
+                                                            .onExportLorebookScoped !=
+                                                        null) {
+                                                      widget.actions
+                                                          .onExportLorebookScoped!(
+                                                        filePrefix: activeTitle,
+                                                        entries: bucketEntries,
+                                                      );
+                                                    } else {
+                                                      widget.actions
+                                                          .onExportLorebook();
+                                                    }
+                                                  },
+                                                  itemBuilder: (_) => [
+                                                    PopupMenuItem<String>(
+                                                      value: 'nai',
+                                                      child: Text(
+                                                        '导出 .lorebook（Studio / NAI）',
+                                                        style: UiText.sans(
+                                                          12,
+                                                          color: c.ink,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    PopupMenuItem<String>(
+                                                      value: 'st',
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        spacing: 8,
+                                                        children: [
+                                                          UiSvgIcon.asset(
+                                                            'assets/icons/sillytavern-icon.svg',
+                                                            size: 14,
+                                                            colorFilter:
+                                                                ColorFilter.mode(
+                                                                  c.muted,
+                                                                  BlendMode
+                                                                      .srcIn,
+                                                                ),
+                                                          ),
+                                                          Text(
+                                                            '导出 World Info .json（酒馆兼容）',
+                                                            style: UiText.sans(
+                                                              12,
+                                                              color: c.ink,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  child: Container(
+                                                    height: 30,
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 10,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: c.control,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: c.border,
+                                                      ),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      spacing: 4,
+                                                      children: [
+                                                        Text(
+                                                          l.textStudio_exportLorebook,
+                                                          style: UiText.sans(
+                                                            12,
+                                                            weight:
+                                                                FontWeight.w500,
+                                                            color: c.ink,
+                                                          ),
+                                                        ),
+                                                        Icon(
+                                                          Icons
+                                                              .keyboard_arrow_down_rounded,
+                                                          size: 14,
+                                                          color: c.muted,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                UiChipButton(
+                                                  height: 30,
+                                                  onPressed: () {
+                                                    if (widget.actions
+                                                            .onExportLorebookScoped !=
+                                                        null) {
+                                                      widget.actions
+                                                          .onExportLorebookScoped!(
+                                                        filePrefix: activeTitle,
+                                                        entries: bucketEntries,
+                                                      );
+                                                    } else {
+                                                      widget.actions
+                                                          .onExportLorebook();
+                                                    }
+                                                  },
+                                                  children: [
+                                                    Text(
+                                                      l.textStudio_exportLorebook,
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
+                                              UiChipButton(
+                                                key: const Key('codex-add-entry'),
+                                                height: 30,
+                                                primary: true,
+                                                onPressed: () =>
+                                                    _openEntryEditor(),
+                                                children: [
+                                                  Text(
+                                                    '+ ${l.textStudio_addEntry}',
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
                                           ],
                                           if (widget.actions.onToggleAgent !=
                                               null)
@@ -1146,12 +1321,17 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         text: _bucketKind ==
                                                 _CodexBucketKind.personas
                                             ? '统一管理可跨故事复用的角色档案、自定义 PNG 头像与演出差分素材。同一张档案既可绑定为故事主角 {{user}}（自动启用视角约束），也可作为常驻 NPC / 实体一键挂载进任意故事的 6+1 视觉舞台。'
-                                            : (selectedGroup != null &&
-                                                      selectedGroup
-                                                          .description
-                                                          .isNotEmpty
-                                                  ? selectedGroup.description
-                                                  : l.textStudio_loreLibrarySubtitle),
+                                            : (_bucketKind ==
+                                                      _CodexBucketKind
+                                                          .unassigned
+                                                  ? '存放跨题材复用的通用场景背景、BGM 配乐、环境声场与未归类词条；每个第三方故事可在顶部「素材继承」条按需勾选启用，默认不混入无关题材。'
+                                                  : (selectedGroup != null &&
+                                                            selectedGroup
+                                                                .description
+                                                                .isNotEmpty
+                                                        ? selectedGroup
+                                                              .description
+                                                        : l.textStudio_loreLibrarySubtitle)),
                                       ),
                                     ],
                                   ),
@@ -1168,6 +1348,193 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         ),
                                   )
                                 else ...[
+                                  // 第三方故事顶部「素材继承」条（严格排除官方 NAI 故事）
+                                  if (selectedStory != null &&
+                                      !isOfficialSelectedStory)
+                                    CodexStoryInheritanceStrip(
+                                      story: selectedStory,
+                                      lorebookGroups:
+                                          widget.data.lorebookGroups,
+                                      generalAssets: widget.data.generalAssets,
+                                      effectiveBackdropsCount:
+                                          storyEffectiveBackdrops.length,
+                                      effectiveAudioCount:
+                                          storyEffectiveAudio.length,
+                                      effectiveCastCount:
+                                          storyEffectiveCastCount,
+                                      onToggleGroup: widget
+                                                  .actions
+                                                  .onToggleStoryLoreGroup ==
+                                              null
+                                          ? null
+                                          : (gid) => widget
+                                                .actions
+                                                .onToggleStoryLoreGroup!(
+                                                selectedStory.id,
+                                                gid,
+                                              ),
+                                      onToggleGeneralAssets: widget
+                                                  .actions
+                                                  .onToggleStoryUseGeneralAssets ==
+                                              null
+                                          ? null
+                                          : () => widget
+                                                .actions
+                                                .onToggleStoryUseGeneralAssets!(
+                                                selectedStory.id,
+                                              ),
+                                    ),
+
+                                  // 设定集 3.0 子标签栏（官方 NAI 故事严格隐藏，仅留世界书与记忆/作者注）
+                                  if (!(_bucketKind == _CodexBucketKind.story &&
+                                      isOfficialSelectedStory))
+                                    CodexSubTabBar(
+                                      activeTab: effectiveSubTab,
+                                      onSelect: (tab) =>
+                                          setState(() => _subTab = tab),
+                                      tabs: switch (_bucketKind) {
+                                        _CodexBucketKind.unassigned => [
+                                          (
+                                            tab: CodexSubTab.backdrops,
+                                            label: '场景背景',
+                                            count: widget
+                                                .data
+                                                .generalAssets
+                                                .stageBackdrops
+                                                .length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.audio,
+                                            label: '音乐与音频',
+                                            count: widget
+                                                .data
+                                                .generalAssets
+                                                .customAudioEntries
+                                                .length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.lore,
+                                            label: '通用词条',
+                                            count: unassignedEntries.length,
+                                          ),
+                                        ],
+                                        _CodexBucketKind.sharedGroup => [
+                                          (
+                                            tab: CodexSubTab.lore,
+                                            label: '世界书',
+                                            count: bucketEntries.length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.backdrops,
+                                            label: '场景背景',
+                                            count:
+                                                selectedGroup
+                                                    ?.stageBackdrops
+                                                    .length ??
+                                                0,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.audio,
+                                            label: '音乐与音频',
+                                            count:
+                                                selectedGroup
+                                                    ?.customAudioEntries
+                                                    .length ??
+                                                0,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.characters,
+                                            label: '关联角色',
+                                            count:
+                                                selectedGroup
+                                                    ?.linkedPersonaIds
+                                                    .length ??
+                                                0,
+                                          ),
+                                        ],
+                                        _ => [
+                                          (
+                                            tab: CodexSubTab.lore,
+                                            label: '世界书',
+                                            count: bucketEntries.length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.backdrops,
+                                            label: '场景背景',
+                                            count:
+                                                storyEffectiveBackdrops.length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.audio,
+                                            label: '音乐与音频',
+                                            count: storyEffectiveAudio.length,
+                                          ),
+                                          (
+                                            tab: CodexSubTab.characters,
+                                            label: '关联角色',
+                                            count: storyEffectiveCastCount,
+                                          ),
+                                        ],
+                                      },
+                                    ),
+
+                                  if (effectiveSubTab == CodexSubTab.backdrops)
+                                    _buildScopedBackdropsView(
+                                      context,
+                                      selectedStory: selectedStory,
+                                      selectedGroup: selectedGroup,
+                                      twoCol: twoCol,
+                                    )
+                                  else if (effectiveSubTab == CodexSubTab.audio)
+                                    _buildScopedAudioView(
+                                      context,
+                                      selectedStory: selectedStory,
+                                      selectedGroup: selectedGroup,
+                                    )
+                                  else if (effectiveSubTab ==
+                                      CodexSubTab.characters)
+                                    CodexLinkedCharactersView(
+                                      personas: widget.data.personas,
+                                      story: selectedStory,
+                                      group: selectedGroup,
+                                      lorebookGroups:
+                                          widget.data.lorebookGroups,
+                                      imageResolver:
+                                          widget.data.visualImageResolver,
+                                      onToggleStoryMount:
+                                          selectedStory == null ||
+                                              widget.actions
+                                                      .onToggleStoryMountedPersona ==
+                                                  null
+                                          ? null
+                                          : (pid) => widget
+                                                .actions
+                                                .onToggleStoryMountedPersona!(
+                                                selectedStory.id,
+                                                pid,
+                                              ),
+                                      onToggleGroupPersona:
+                                          selectedGroup == null ||
+                                              widget.actions
+                                                      .onToggleWorldGroupPersona ==
+                                                  null
+                                          ? null
+                                          : (pid) => widget
+                                                .actions
+                                                .onToggleWorldGroupPersona!(
+                                                selectedGroup.id,
+                                                pid,
+                                              ),
+                                      onOpenPersonaLibrary: (pid) => setState(
+                                        () {
+                                          _bucketKind =
+                                              _CodexBucketKind.personas;
+                                          _selectedId = null;
+                                          _editingPersonaId = pid;
+                                        },
+                                      ),
+                                    )
+                                  else ...[
                                   // 选中故事时：可折叠「故事设定档案」
                                   if (selectedStory != null)
                                     _buildStoryDossier(context, selectedStory),
@@ -1445,6 +1812,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                           ),
                                       ],
                                     ),
+                                  ],
                                 ],
                               ],
                             ),
@@ -1459,6 +1827,349 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildScopedBackdropsView(
+    BuildContext context, {
+    required TextStory? selectedStory,
+    required TextLorebookGroup? selectedGroup,
+    required bool twoCol,
+  }) {
+    final items =
+        <
+          ({
+            TextStageBackdropAsset asset,
+            String sourceLabel,
+            bool isInherited,
+            bool isLocalOverride,
+          })
+        >[];
+    if (_bucketKind == _CodexBucketKind.story && selectedStory != null) {
+      final inheritedIds = <String>{};
+      final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
+      for (final gid in selectedStory.attachedLoreGroupIds) {
+        final g = groupById[gid];
+        if (g == null) continue;
+        for (final b in g.stageBackdrops) {
+          inheritedIds.add(b.id.toLowerCase());
+        }
+      }
+      if (selectedStory.useGeneralAssets) {
+        for (final b in widget.data.generalAssets.stageBackdrops) {
+          inheritedIds.add(b.id.toLowerCase());
+        }
+      }
+      final seen = <String>{};
+      for (final local in selectedStory.stageBackdrops) {
+        final k = local.id.toLowerCase();
+        if (!seen.add(k)) continue;
+        final overrides = inheritedIds.contains(k);
+        items.add((
+          asset: local,
+          sourceLabel: overrides ? '本故事覆盖' : '本故事',
+          isInherited: false,
+          isLocalOverride: overrides,
+        ));
+      }
+      for (final gid in selectedStory.attachedLoreGroupIds) {
+        final g = groupById[gid];
+        if (g == null) continue;
+        for (final b in g.stageBackdrops) {
+          final k = b.id.toLowerCase();
+          if (!seen.add(k)) continue;
+          final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
+              ? b
+              : b.copyWith(
+                  fileName: TextWorldAssetRef.worldRef(g.id, b.fileName),
+                );
+          items.add((
+            asset: normalized,
+            sourceLabel: '世界观 · ${g.name}',
+            isInherited: true,
+            isLocalOverride: false,
+          ));
+        }
+      }
+      if (selectedStory.useGeneralAssets) {
+        for (final b in widget.data.generalAssets.stageBackdrops) {
+          final k = b.id.toLowerCase();
+          if (!seen.add(k)) continue;
+          final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
+              ? b
+              : b.copyWith(fileName: TextWorldAssetRef.generalRef(b.fileName));
+          items.add((
+            asset: normalized,
+            sourceLabel: '通用素材库',
+            isInherited: true,
+            isLocalOverride: false,
+          ));
+        }
+      }
+      return CodexBackdropsGalleryView(
+        scopeLabel: selectedStory.title,
+        storyIdForResolver: selectedStory.id,
+        isStoryScope: true,
+        defaultBackdropId: selectedStory.defaultBackdropId,
+        items: items,
+        twoCol: twoCol,
+        imageResolver: widget.data.visualImageResolver,
+        onImportBackdrop: widget.actions.onImportScopedBackdrop == null
+            ? null
+            : () => widget.actions.onImportScopedBackdrop!(
+                storyId: selectedStory.id,
+              ),
+        onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
+            ? null
+            : (b) => widget.actions.onUpdateScopedBackdrop!(
+                b,
+                storyId: selectedStory.id,
+              ),
+        onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
+            ? null
+            : (b) => widget.actions.onDeleteScopedBackdrop!(
+                b.id,
+                storyId: selectedStory.id,
+              ),
+        onSetDefaultBackdrop: widget.actions.onSetStoryDefaultBackdrop == null
+            ? null
+            : (bgId) => widget.actions.onSetStoryDefaultBackdrop!(
+                selectedStory.id,
+                bgId,
+              ),
+        onOverrideInheritedBackdrop:
+            widget.actions.onImportScopedBackdrop == null
+            ? null
+            : (bg) => widget.actions.onImportScopedBackdrop!(
+                storyId: selectedStory.id,
+                overrideId: bg.id,
+                name: bg.name,
+                note: bg.note,
+              ),
+      );
+    }
+    if (_bucketKind == _CodexBucketKind.sharedGroup && selectedGroup != null) {
+      for (final b in selectedGroup.stageBackdrops) {
+        final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
+            ? b
+            : b.copyWith(
+                fileName: TextWorldAssetRef.worldRef(
+                  selectedGroup.id,
+                  b.fileName,
+                ),
+              );
+        items.add((
+          asset: normalized,
+          sourceLabel: '世界观 · ${selectedGroup.name}',
+          isInherited: false,
+          isLocalOverride: false,
+        ));
+      }
+      return CodexBackdropsGalleryView(
+        scopeLabel: selectedGroup.name,
+        storyIdForResolver: '',
+        isStoryScope: false,
+        defaultBackdropId: null,
+        items: items,
+        twoCol: twoCol,
+        imageResolver: widget.data.visualImageResolver,
+        onImportBackdrop: widget.actions.onImportScopedBackdrop == null
+            ? null
+            : () => widget.actions.onImportScopedBackdrop!(
+                groupId: selectedGroup.id,
+              ),
+        onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
+            ? null
+            : (b) => widget.actions.onUpdateScopedBackdrop!(
+                b,
+                groupId: selectedGroup.id,
+              ),
+        onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
+            ? null
+            : (b) => widget.actions.onDeleteScopedBackdrop!(
+                b.id,
+                groupId: selectedGroup.id,
+              ),
+      );
+    }
+    for (final b in widget.data.generalAssets.stageBackdrops) {
+      final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
+          ? b
+          : b.copyWith(fileName: TextWorldAssetRef.generalRef(b.fileName));
+      items.add((
+        asset: normalized,
+        sourceLabel: '通用素材库',
+        isInherited: false,
+        isLocalOverride: false,
+      ));
+    }
+    return CodexBackdropsGalleryView(
+      scopeLabel: '通用素材库',
+      storyIdForResolver: '',
+      isStoryScope: false,
+      defaultBackdropId: null,
+      items: items,
+      twoCol: twoCol,
+      imageResolver: widget.data.visualImageResolver,
+      onImportBackdrop: widget.actions.onImportScopedBackdrop == null
+          ? null
+          : () => widget.actions.onImportScopedBackdrop!(isGeneral: true),
+      onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
+          ? null
+          : (b) => widget.actions.onUpdateScopedBackdrop!(b, isGeneral: true),
+      onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
+          ? null
+          : (b) =>
+                widget.actions.onDeleteScopedBackdrop!(b.id, isGeneral: true),
+    );
+  }
+
+  Widget _buildScopedAudioView(
+    BuildContext context, {
+    required TextStory? selectedStory,
+    required TextLorebookGroup? selectedGroup,
+  }) {
+    final items =
+        <
+          ({
+            TextCustomAudioEntry entry,
+            String sourceLabel,
+            bool isInherited,
+          })
+        >[];
+    if (_bucketKind == _CodexBucketKind.story && selectedStory != null) {
+      final seen = <String>{};
+      for (final local in selectedStory.customAudioEntries) {
+        if (!seen.add(local.id.toLowerCase())) continue;
+        items.add((entry: local, sourceLabel: '本故事', isInherited: false));
+      }
+      final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
+      for (final gid in selectedStory.attachedLoreGroupIds) {
+        final g = groupById[gid];
+        if (g == null) continue;
+        for (final e in g.customAudioEntries) {
+          if (!seen.add(e.id.toLowerCase())) continue;
+          final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
+              ? e
+              : e.copyWith(
+                  fileName: TextWorldAssetRef.worldRef(g.id, e.fileName),
+                );
+          items.add((
+            entry: normalized,
+            sourceLabel: '世界观 · ${g.name}',
+            isInherited: true,
+          ));
+        }
+      }
+      if (selectedStory.useGeneralAssets) {
+        for (final e in widget.data.generalAssets.customAudioEntries) {
+          if (!seen.add(e.id.toLowerCase())) continue;
+          final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
+              ? e
+              : e.copyWith(fileName: TextWorldAssetRef.generalRef(e.fileName));
+          items.add((
+            entry: normalized,
+            sourceLabel: '通用素材库',
+            isInherited: true,
+          ));
+        }
+      }
+      return CodexAudioLibraryView(
+        scopeLabel: selectedStory.title,
+        storyIdForAudition: selectedStory.id,
+        soundscape: widget.data.soundscape,
+        actions: widget.actions,
+        items: items,
+        onImportAudio: widget.actions.onImportScopedAudio == null
+            ? null
+            : (kind) => widget.actions.onImportScopedAudio!(
+                storyId: selectedStory.id,
+                kindHint: kind,
+              ),
+        onEditAudio: widget.actions.onUpdateScopedAudio == null
+            ? null
+            : (e) => widget.actions.onUpdateScopedAudio!(
+                e,
+                storyId: selectedStory.id,
+              ),
+        onDeleteAudio: widget.actions.onDeleteScopedAudio == null
+            ? null
+            : (e) => widget.actions.onDeleteScopedAudio!(
+                e.id,
+                storyId: selectedStory.id,
+              ),
+      );
+    }
+    if (_bucketKind == _CodexBucketKind.sharedGroup && selectedGroup != null) {
+      for (final e in selectedGroup.customAudioEntries) {
+        final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
+            ? e
+            : e.copyWith(
+                fileName: TextWorldAssetRef.worldRef(
+                  selectedGroup.id,
+                  e.fileName,
+                ),
+              );
+        items.add((
+          entry: normalized,
+          sourceLabel: '世界观 · ${selectedGroup.name}',
+          isInherited: false,
+        ));
+      }
+      return CodexAudioLibraryView(
+        scopeLabel: selectedGroup.name,
+        storyIdForAudition: null,
+        soundscape: widget.data.soundscape,
+        actions: widget.actions,
+        items: items,
+        onImportAudio: widget.actions.onImportScopedAudio == null
+            ? null
+            : (kind) => widget.actions.onImportScopedAudio!(
+                groupId: selectedGroup.id,
+                kindHint: kind,
+              ),
+        onEditAudio: widget.actions.onUpdateScopedAudio == null
+            ? null
+            : (e) => widget.actions.onUpdateScopedAudio!(
+                e,
+                groupId: selectedGroup.id,
+              ),
+        onDeleteAudio: widget.actions.onDeleteScopedAudio == null
+            ? null
+            : (e) => widget.actions.onDeleteScopedAudio!(
+                e.id,
+                groupId: selectedGroup.id,
+              ),
+      );
+    }
+    for (final e in widget.data.generalAssets.customAudioEntries) {
+      final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
+          ? e
+          : e.copyWith(fileName: TextWorldAssetRef.generalRef(e.fileName));
+      items.add((
+        entry: normalized,
+        sourceLabel: '通用素材库',
+        isInherited: false,
+      ));
+    }
+    return CodexAudioLibraryView(
+      scopeLabel: '通用素材库',
+      storyIdForAudition: null,
+      soundscape: widget.data.soundscape,
+      actions: widget.actions,
+      items: items,
+      onImportAudio: widget.actions.onImportScopedAudio == null
+          ? null
+          : (kind) => widget.actions.onImportScopedAudio!(
+              isGeneral: true,
+              kindHint: kind,
+            ),
+      onEditAudio: widget.actions.onUpdateScopedAudio == null
+          ? null
+          : (e) => widget.actions.onUpdateScopedAudio!(e, isGeneral: true),
+      onDeleteAudio: widget.actions.onDeleteScopedAudio == null
+          ? null
+          : (e) => widget.actions.onDeleteScopedAudio!(e.id, isGeneral: true),
     );
   }
 
@@ -2718,7 +3429,9 @@ class _CodexSidebarItem extends StatefulWidget {
     super.key,
     required this.selected,
     required this.title,
+    this.subtitle,
     required this.count,
+    this.countText,
     this.leading,
     required this.onTap,
     this.onDelete,
@@ -2726,7 +3439,9 @@ class _CodexSidebarItem extends StatefulWidget {
 
   final bool selected;
   final String title;
+  final String? subtitle;
   final int count;
+  final String? countText;
   final Widget? leading;
   final VoidCallback onTap;
   final VoidCallback? onDelete;
@@ -2764,15 +3479,31 @@ class _CodexSidebarItemState extends State<_CodexSidebarItem> {
             children: [
               if (widget.leading != null) widget.leading!,
               Expanded(
-                child: Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(
-                    12,
-                    weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
-                    color: widget.selected ? c.ink : c.muted,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 1.5,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        12,
+                        weight: widget.selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: widget.selected ? c.ink : c.muted,
+                      ),
+                    ),
+                    if (widget.subtitle != null &&
+                        widget.subtitle!.trim().isNotEmpty)
+                      Text(
+                        widget.subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(10, color: c.faint),
+                      ),
+                  ],
                 ),
               ),
               if (_hover && widget.onDelete != null)
@@ -2783,8 +3514,8 @@ class _CodexSidebarItemState extends State<_CodexSidebarItem> {
                 )
               else
                 Text(
-                  '${widget.count}',
-                  style: UiText.mono(11, color: c.faint),
+                  widget.countText ?? '${widget.count}',
+                  style: UiText.mono(10.5, color: c.faint),
                 ),
             ],
           ),

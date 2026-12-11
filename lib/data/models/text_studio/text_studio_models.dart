@@ -731,7 +731,7 @@ class TextStoryFolder {
   }
 }
 
-/// 跨故事复用的共享世界观组（在「故事设定库」创建并按需挂载到目标故事）。
+/// 跨故事复用的共享世界观组（在「设定集」创建并按需挂载到目标故事，承载词条、场景背景、音乐音频与常驻角色）。
 @immutable
 class TextLorebookGroup {
   const TextLorebookGroup({
@@ -740,6 +740,9 @@ class TextLorebookGroup {
     this.description = '',
     this.lorebookCategories = LorebookCategories.defaultCategories,
     this.lorebookCategoryIcons = const {},
+    this.stageBackdrops = const [],
+    this.customAudioEntries = const [],
+    this.linkedPersonaIds = const [],
     required this.createdAt,
   });
 
@@ -748,6 +751,9 @@ class TextLorebookGroup {
   final String description;
   final List<String> lorebookCategories;
   final Map<String, String> lorebookCategoryIcons;
+  final List<TextStageBackdropAsset> stageBackdrops;
+  final List<TextCustomAudioEntry> customAudioEntries;
+  final List<String> linkedPersonaIds;
   final DateTime createdAt;
 
   TextLorebookGroup copyWith({
@@ -756,6 +762,9 @@ class TextLorebookGroup {
     String? description,
     List<String>? lorebookCategories,
     Map<String, String>? lorebookCategoryIcons,
+    List<TextStageBackdropAsset>? stageBackdrops,
+    List<TextCustomAudioEntry>? customAudioEntries,
+    List<String>? linkedPersonaIds,
     DateTime? createdAt,
   }) => TextLorebookGroup(
     id: id ?? this.id,
@@ -764,6 +773,9 @@ class TextLorebookGroup {
     lorebookCategories: lorebookCategories ?? this.lorebookCategories,
     lorebookCategoryIcons:
         lorebookCategoryIcons ?? this.lorebookCategoryIcons,
+    stageBackdrops: stageBackdrops ?? this.stageBackdrops,
+    customAudioEntries: customAudioEntries ?? this.customAudioEntries,
+    linkedPersonaIds: linkedPersonaIds ?? this.linkedPersonaIds,
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -775,6 +787,11 @@ class TextLorebookGroup {
       'lorebookCategories': lorebookCategories,
     if (lorebookCategoryIcons.isNotEmpty)
       'lorebookCategoryIcons': lorebookCategoryIcons,
+    if (stageBackdrops.isNotEmpty)
+      'stageBackdrops': stageBackdrops.map((b) => b.toJson()).toList(),
+    if (customAudioEntries.isNotEmpty)
+      'customAudioEntries': customAudioEntries.map((e) => e.toJson()).toList(),
+    if (linkedPersonaIds.isNotEmpty) 'linkedPersonaIds': linkedPersonaIds,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -796,9 +813,74 @@ class TextLorebookGroup {
                   e.key.toString(): e.value.toString(),
               })
             : const {},
+        stageBackdrops: List.unmodifiable(
+          ((json['stageBackdrops'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(TextStageBackdropAsset.tryFromJson)
+              .whereType<TextStageBackdropAsset>(),
+        ),
+        customAudioEntries: List.unmodifiable(
+          ((json['customAudioEntries'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(TextCustomAudioEntry.fromJson)
+              .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+        ),
+        linkedPersonaIds: List.unmodifiable(
+          ((json['linkedPersonaIds'] as List?) ?? const [])
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty),
+        ),
         createdAt:
             DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
             DateTime.now(),
+      );
+}
+
+/// 全局「通用素材库」（存放跨题材复用的通用场景背景与 BGM/AMB/SFX 音频，按故事显式勾选 `useGeneralAssets` 启用）。
+@immutable
+class TextGeneralAssetPool {
+  const TextGeneralAssetPool({
+    this.stageBackdrops = const [],
+    this.customAudioEntries = const [],
+  });
+
+  static const TextGeneralAssetPool empty = TextGeneralAssetPool();
+
+  final List<TextStageBackdropAsset> stageBackdrops;
+  final List<TextCustomAudioEntry> customAudioEntries;
+
+  bool get isEmpty => stageBackdrops.isEmpty && customAudioEntries.isEmpty;
+  int get totalCount => stageBackdrops.length + customAudioEntries.length;
+
+  TextGeneralAssetPool copyWith({
+    List<TextStageBackdropAsset>? stageBackdrops,
+    List<TextCustomAudioEntry>? customAudioEntries,
+  }) => TextGeneralAssetPool(
+    stageBackdrops: stageBackdrops ?? this.stageBackdrops,
+    customAudioEntries: customAudioEntries ?? this.customAudioEntries,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (stageBackdrops.isNotEmpty)
+      'stageBackdrops': stageBackdrops.map((b) => b.toJson()).toList(),
+    if (customAudioEntries.isNotEmpty)
+      'customAudioEntries': customAudioEntries.map((e) => e.toJson()).toList(),
+  };
+
+  factory TextGeneralAssetPool.fromJson(Map<String, dynamic> json) =>
+      TextGeneralAssetPool(
+        stageBackdrops: List.unmodifiable(
+          ((json['stageBackdrops'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(TextStageBackdropAsset.tryFromJson)
+              .whereType<TextStageBackdropAsset>(),
+        ),
+        customAudioEntries: List.unmodifiable(
+          ((json['customAudioEntries'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(TextCustomAudioEntry.fromJson)
+              .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+        ),
       );
 }
 
@@ -1143,6 +1225,7 @@ class TextStoryBlock {
     this.discardedActions = const [],
     this.deckSnapshotAfter,
     this.soundscapeSnapshotAfter,
+    this.bgmSnapshotAfter,
     this.stageVisualSnapshotAfter,
     required this.createdAt,
   });
@@ -1164,6 +1247,9 @@ class TextStoryBlock {
 
   /// 该段落完成时刻的活跃持续声场快照（支持回档、切分支与重开旧故事平滑恢复声场）。
   final List<TextSoundAmbLayer>? soundscapeSnapshotAfter;
+
+  /// 该段落完成时刻的活跃单轨 BGM 配乐快照（支持回档、切分支与重开旧故事恢复配乐）。
+  final TextSoundBgmState? bgmSnapshotAfter;
 
   /// 该段落完成时刻的视觉舞台快照（背景图 + 全部在台实体），支持历史点击确定性回看、回档与段落重演。
   final TextStageVisualSnapshot? stageVisualSnapshotAfter;
@@ -1216,6 +1302,8 @@ class TextStoryBlock {
     bool clearDeckSnapshotAfter = false,
     List<TextSoundAmbLayer>? soundscapeSnapshotAfter,
     bool clearSoundscapeSnapshotAfter = false,
+    TextSoundBgmState? bgmSnapshotAfter,
+    bool clearBgmSnapshotAfter = false,
     TextStageVisualSnapshot? stageVisualSnapshotAfter,
     bool clearStageVisualSnapshotAfter = false,
     DateTime? createdAt,
@@ -1243,6 +1331,9 @@ class TextStoryBlock {
     soundscapeSnapshotAfter: clearSoundscapeSnapshotAfter
         ? null
         : (soundscapeSnapshotAfter ?? this.soundscapeSnapshotAfter),
+    bgmSnapshotAfter: clearBgmSnapshotAfter
+        ? null
+        : (bgmSnapshotAfter ?? this.bgmSnapshotAfter),
     stageVisualSnapshotAfter: clearStageVisualSnapshotAfter
         ? null
         : (stageVisualSnapshotAfter ?? this.stageVisualSnapshotAfter),
@@ -1278,6 +1369,8 @@ class TextStoryBlock {
       'soundscapeSnapshotAfter': soundscapeSnapshotAfter!
           .map((l) => l.toJson())
           .toList(),
+    if (bgmSnapshotAfter != null)
+      'bgmSnapshotAfter': bgmSnapshotAfter!.toJson(),
     if (stageVisualSnapshotAfter != null)
       'stageVisualSnapshotAfter': stageVisualSnapshotAfter!.toJson(),
     'createdAt': createdAt.toIso8601String(),
@@ -1352,6 +1445,11 @@ class TextStoryBlock {
                   .whereType<Map<String, dynamic>>()
                   .map(TextSoundAmbLayer.tryFromJson)
                   .whereType<TextSoundAmbLayer>(),
+            )
+          : null,
+      bgmSnapshotAfter: json['bgmSnapshotAfter'] is Map<String, dynamic>
+          ? TextSoundBgmState.tryFromJson(
+              json['bgmSnapshotAfter'] as Map<String, dynamic>,
             )
           : null,
       stageVisualSnapshotAfter:
@@ -2280,6 +2378,7 @@ class TextStoryStageState {
     this.composerFx = TextComposerAuraFx.none,
     this.composerTone = '',
     this.ambLayers = const [],
+    this.activeBgm,
     this.visualStage = TextStageVisualSnapshot.empty,
   });
 
@@ -2289,17 +2388,19 @@ class TextStoryStageState {
   final TextComposerAuraFx composerFx;
   final String composerTone;
   final List<TextSoundAmbLayer> ambLayers;
+  final TextSoundBgmState? activeBgm;
   final TextStageVisualSnapshot visualStage;
 
   bool get hasBgFx => bgFx != TextStageBgFx.none;
   bool get hasComposerFx => composerFx != TextComposerAuraFx.none;
   bool get hasAmbLayers => ambLayers.isNotEmpty;
+  bool get hasBgm => activeBgm != null;
   bool get hasVisualStage => visualStage.isNotEmpty;
   String get bgImageId => visualStage.bgId;
   bool get bgBlur => visualStage.bgBlur;
   TextStageBgTransition get bgTransition => visualStage.bgTransition;
   bool get isActive =>
-      hasBgFx || hasComposerFx || hasAmbLayers || hasVisualStage;
+      hasBgFx || hasComposerFx || hasAmbLayers || hasBgm || hasVisualStage;
 
   String toContextSummary() {
     if (!isActive) return 'bg_fx=none, composer_fx=none, amb=none';
@@ -2315,6 +2416,7 @@ class TextStoryStageState {
         if (composerTone.trim().isNotEmpty)
           'composer_tone=${composerTone.trim()}',
       ],
+      if (hasBgm) 'bgm=${activeBgm!.toCompactSummary()}',
       if (hasAmbLayers)
         'amb=[${ambLayers.map((l) => l.toCompactSummary()).join("; ")}]',
       if (hasVisualStage) visualStage.toCompactContextSummary(),
@@ -2329,6 +2431,8 @@ class TextStoryStageState {
     TextComposerAuraFx? composerFx,
     String? composerTone,
     List<TextSoundAmbLayer>? ambLayers,
+    TextSoundBgmState? activeBgm,
+    bool clearActiveBgm = false,
     TextStageVisualSnapshot? visualStage,
   }) => TextStoryStageState(
     bgFx: bgFx ?? this.bgFx,
@@ -2337,6 +2441,7 @@ class TextStoryStageState {
     composerFx: composerFx ?? this.composerFx,
     composerTone: composerTone ?? this.composerTone,
     ambLayers: ambLayers ?? this.ambLayers,
+    activeBgm: clearActiveBgm ? null : (activeBgm ?? this.activeBgm),
     visualStage: visualStage ?? this.visualStage,
   );
 
@@ -2350,6 +2455,7 @@ class TextStoryStageState {
     if (composerTone.isNotEmpty) 'composerTone': composerTone,
     if (ambLayers.isNotEmpty)
       'ambLayers': ambLayers.map((l) => l.toJson()).toList(),
+    if (activeBgm != null) 'activeBgm': activeBgm!.toJson(),
     if (visualStage.isNotEmpty) 'visualStage': visualStage.toJson(),
   };
 
@@ -2389,6 +2495,11 @@ class TextStoryStageState {
             .map(TextSoundAmbLayer.tryFromJson)
             .whereType<TextSoundAmbLayer>(),
       ),
+      activeBgm: (json['activeBgm'] ?? json['active_bgm']) is Map<String, dynamic>
+          ? TextSoundBgmState.tryFromJson(
+              (json['activeBgm'] ?? json['active_bgm']) as Map<String, dynamic>,
+            )
+          : null,
       visualStage: visual,
     );
   }
@@ -2402,6 +2513,7 @@ class TextStoryStageState {
       other.composerFx == composerFx &&
       other.composerTone == composerTone &&
       listEquals(other.ambLayers, ambLayers) &&
+      other.activeBgm == activeBgm &&
       other.visualStage == visualStage;
 
   @override
@@ -2412,6 +2524,7 @@ class TextStoryStageState {
     composerFx,
     composerTone,
     Object.hashAll(ambLayers),
+    activeBgm,
     visualStage,
   );
 }
@@ -2453,6 +2566,8 @@ class TextStory {
     this.blocks = const [],
     this.suggestions = const [],
     this.attachedLoreGroupIds = const [],
+    this.useGeneralAssets = false,
+    this.defaultBackdropId,
     this.lorebookCategories = LorebookCategories.defaultCategories,
     this.lorebookCategoryIcons = const {},
     this.boardCards = const [],
@@ -2506,6 +2621,12 @@ class TextStory {
   final List<TextStoryBlock> blocks;
   final List<TextAdventureSuggestion> suggestions;
   final List<String> attachedLoreGroupIds;
+
+  /// 是否在本故事中显式启用全局「通用素材库」（场景背景 + 音乐音频；默认关闭避免跨题材串味）。
+  final bool useGeneralAssets;
+
+  /// 可选开场默认背景图 ID（进入故事尚无 `<bg/>` 指令时兜底展示）。
+  final String? defaultBackdropId;
   final List<String> lorebookCategories;
   final Map<String, String> lorebookCategoryIcons;
   final List<TextStoryBoardCard> boardCards;
@@ -2543,24 +2664,43 @@ class TextStory {
   bool get hasVisualStageAssets =>
       stageEntities.isNotEmpty || stageBackdrops.isNotEmpty;
 
-  /// 解析当前故事挂载的全局参演角色 / 实体列表（保持挂载顺序，自动去重并排除主角 `personaId`）。
-  List<TextPersona> resolveMountedCast(List<TextPersona> personas) {
-    if (mountedPersonaIds.isEmpty || personas.isEmpty) return const [];
+  /// 解析当前故事挂载的全局参演角色 / 实体列表（含手动挂载 + 挂载共享世界观组的常驻角色，去重并排除主角 `personaId`）。
+  List<TextPersona> resolveMountedCast(
+    List<TextPersona> personas, {
+    List<TextLorebookGroup> lorebookGroups = const [],
+  }) {
+    if (personas.isEmpty) return const [];
     final byId = {for (final p in personas) p.id: p};
     final seen = <String>{};
     final out = <TextPersona>[];
-    for (final pid in mountedPersonaIds) {
-      if (pid.isEmpty || pid == personaId || !seen.add(pid)) continue;
+
+    void addId(String pid) {
+      if (pid.isEmpty || pid == personaId || !seen.add(pid)) return;
       final found = byId[pid];
       if (found != null) out.add(found);
+    }
+
+    for (final pid in mountedPersonaIds) {
+      addId(pid);
+    }
+    if (attachedLoreGroupIds.isNotEmpty && lorebookGroups.isNotEmpty) {
+      final groupById = {for (final g in lorebookGroups) g.id: g};
+      for (final gid in attachedLoreGroupIds) {
+        final group = groupById[gid];
+        if (group == null) continue;
+        for (final pid in group.linkedPersonaIds) {
+          addId(pid);
+        }
+      }
     }
     return List.unmodifiable(out);
   }
 
-  /// 合并主角 + 已挂载全局角色/实体 + 本故事专属实体，生成完整的有效视觉舞台实体列表（本故事同名 ID 优先覆盖）。
+  /// 合并主角 + 已挂载全局角色/实体 + 共享世界观组常驻角色 + 本故事专属实体，生成完整的有效视觉舞台实体列表（本故事同名 ID 优先覆盖）。
   List<TextStageEntity> resolveEffectiveStageEntities(
-    List<TextPersona> personas,
-  ) {
+    List<TextPersona> personas, {
+    List<TextLorebookGroup> lorebookGroups = const [],
+  }) {
     final merged = <TextStageEntity>[];
     final seenIds = <String>{};
 
@@ -2582,17 +2722,128 @@ class TextStory {
       addIfMissing(protag?.toEffectiveStageEntity());
     }
 
-    // 3. 已挂载的全局参演角色 / 常驻实体
-    for (final cast in resolveMountedCast(personas)) {
+    // 3. 已挂载的全局参演角色 / 常驻实体（含共享世界观组带入）
+    for (final cast in resolveMountedCast(
+      personas,
+      lorebookGroups: lorebookGroups,
+    )) {
       addIfMissing(cast.toEffectiveStageEntity());
     }
 
     return List.unmodifiable(merged);
   }
 
-  bool hasAnyVisualStageAssets(List<TextPersona> personas) =>
-      stageBackdrops.isNotEmpty ||
-      resolveEffectiveStageEntities(personas).isNotEmpty;
+  /// 合并有效场景背景列表：本故事专属 > 已挂载共享世界观组 > 通用素材库（仅当 `useGeneralAssets == true`）；同名 ID 优先取高优先级层。
+  List<TextStageBackdropAsset> resolveEffectiveBackdrops({
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
+  }) {
+    final merged = <TextStageBackdropAsset>[];
+    final seenIds = <String>{};
+
+    void addIfMissing(TextStageBackdropAsset asset) {
+      final key = asset.id.trim().toLowerCase();
+      if (key.isEmpty || !seenIds.add(key)) return;
+      merged.add(asset);
+    }
+
+    for (final local in stageBackdrops) {
+      addIfMissing(local);
+    }
+    if (attachedLoreGroupIds.isNotEmpty && lorebookGroups.isNotEmpty) {
+      final groupById = {for (final g in lorebookGroups) g.id: g};
+      for (final gid in attachedLoreGroupIds) {
+        final group = groupById[gid];
+        if (group == null) continue;
+        for (final bg in group.stageBackdrops) {
+          final normalizedFile = TextWorldAssetRef.isScopedRef(bg.fileName)
+              ? bg.fileName
+              : TextWorldAssetRef.worldRef(group.id, bg.fileName);
+          addIfMissing(
+            normalizedFile == bg.fileName
+                ? bg
+                : bg.copyWith(fileName: normalizedFile),
+          );
+        }
+      }
+    }
+    if (useGeneralAssets && generalAssets.stageBackdrops.isNotEmpty) {
+      for (final bg in generalAssets.stageBackdrops) {
+        final normalizedFile = TextWorldAssetRef.isScopedRef(bg.fileName)
+            ? bg.fileName
+            : TextWorldAssetRef.generalRef(bg.fileName);
+        addIfMissing(
+          normalizedFile == bg.fileName
+              ? bg
+              : bg.copyWith(fileName: normalizedFile),
+        );
+      }
+    }
+    return List.unmodifiable(merged);
+  }
+
+  /// 合并有效自定义音频列表（BGM / AMB / SFX）：本故事专属 > 已挂载共享世界观组 > 通用素材库（仅当 `useGeneralAssets == true`）。
+  List<TextCustomAudioEntry> resolveEffectiveAudioEntries({
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
+  }) {
+    final merged = <TextCustomAudioEntry>[];
+    final seenIds = <String>{};
+
+    void addIfMissing(TextCustomAudioEntry entry) {
+      final key = entry.id.trim().toLowerCase();
+      if (key.isEmpty || !seenIds.add(key)) return;
+      merged.add(entry);
+    }
+
+    for (final local in customAudioEntries) {
+      addIfMissing(local);
+    }
+    if (attachedLoreGroupIds.isNotEmpty && lorebookGroups.isNotEmpty) {
+      final groupById = {for (final g in lorebookGroups) g.id: g};
+      for (final gid in attachedLoreGroupIds) {
+        final group = groupById[gid];
+        if (group == null) continue;
+        for (final entry in group.customAudioEntries) {
+          final normalizedFile = TextWorldAssetRef.isScopedRef(entry.fileName)
+              ? entry.fileName
+              : TextWorldAssetRef.worldRef(group.id, entry.fileName);
+          addIfMissing(
+            normalizedFile == entry.fileName
+                ? entry
+                : entry.copyWith(fileName: normalizedFile),
+          );
+        }
+      }
+    }
+    if (useGeneralAssets && generalAssets.customAudioEntries.isNotEmpty) {
+      for (final entry in generalAssets.customAudioEntries) {
+        final normalizedFile = TextWorldAssetRef.isScopedRef(entry.fileName)
+            ? entry.fileName
+            : TextWorldAssetRef.generalRef(entry.fileName);
+        addIfMissing(
+          normalizedFile == entry.fileName
+              ? entry
+              : entry.copyWith(fileName: normalizedFile),
+        );
+      }
+    }
+    return List.unmodifiable(merged);
+  }
+
+  bool hasAnyVisualStageAssets(
+    List<TextPersona> personas, {
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
+  }) =>
+      resolveEffectiveBackdrops(
+        lorebookGroups: lorebookGroups,
+        generalAssets: generalAssets,
+      ).isNotEmpty ||
+      resolveEffectiveStageEntities(
+        personas,
+        lorebookGroups: lorebookGroups,
+      ).isNotEmpty;
 
   bool get isForked =>
       forkedFromStoryId != null && forkedFromStoryId!.isNotEmpty;
@@ -2676,6 +2927,9 @@ class TextStory {
     List<TextStoryBlock>? blocks,
     List<TextAdventureSuggestion>? suggestions,
     List<String>? attachedLoreGroupIds,
+    bool? useGeneralAssets,
+    String? defaultBackdropId,
+    bool clearDefaultBackdropId = false,
     List<String>? lorebookCategories,
     Map<String, String>? lorebookCategoryIcons,
     List<TextStoryBoardCard>? boardCards,
@@ -2731,6 +2985,10 @@ class TextStory {
     blocks: blocks ?? this.blocks,
     suggestions: suggestions ?? this.suggestions,
     attachedLoreGroupIds: attachedLoreGroupIds ?? this.attachedLoreGroupIds,
+    useGeneralAssets: useGeneralAssets ?? this.useGeneralAssets,
+    defaultBackdropId: clearDefaultBackdropId
+        ? null
+        : (defaultBackdropId ?? this.defaultBackdropId),
     lorebookCategories: lorebookCategories ?? this.lorebookCategories,
     lorebookCategoryIcons:
         lorebookCategoryIcons ?? this.lorebookCategoryIcons,
@@ -2794,6 +3052,9 @@ class TextStory {
       'suggestions': suggestions.map((s) => s.toJson()).toList(),
     if (attachedLoreGroupIds.isNotEmpty)
       'attachedLoreGroupIds': attachedLoreGroupIds,
+    if (useGeneralAssets) 'useGeneralAssets': true,
+    if (defaultBackdropId != null && defaultBackdropId!.isNotEmpty)
+      'defaultBackdropId': defaultBackdropId,
     if (!listEquals(lorebookCategories, LorebookCategories.defaultCategories))
       'lorebookCategories': lorebookCategories,
     if (lorebookCategoryIcons.isNotEmpty)
@@ -2888,6 +3149,11 @@ class TextStory {
             .map((e) => e.toString())
             .where((e) => e.isNotEmpty),
       ),
+      useGeneralAssets: json['useGeneralAssets'] == true,
+      defaultBackdropId: (() {
+        final raw = (json['defaultBackdropId'] as String?)?.trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      })(),
       lorebookCategories:
           json.containsKey('lorebookCategories') &&
               json['lorebookCategories'] is List
@@ -3021,6 +3287,7 @@ class TextReadingPrefs {
     this.visualBgDim = 0.54,
     this.visualLivingMotion = true,
     this.soundscapeMuted = false,
+    this.bgmVolume = 0.65,
     this.ambVolume = 0.45,
     this.sfxVolume = 0.75,
     this.voiceVolume = 0.85,
@@ -3050,6 +3317,7 @@ class TextReadingPrefs {
   final double visualBgDim;
   final bool visualLivingMotion;
   final bool soundscapeMuted;
+  final double bgmVolume;
   final double ambVolume;
   final double sfxVolume;
   final double voiceVolume;
@@ -3078,6 +3346,7 @@ class TextReadingPrefs {
     double? visualBgDim,
     bool? visualLivingMotion,
     bool? soundscapeMuted,
+    double? bgmVolume,
     double? ambVolume,
     double? sfxVolume,
     double? voiceVolume,
@@ -3099,6 +3368,7 @@ class TextReadingPrefs {
     visualBgDim: (visualBgDim ?? this.visualBgDim).clamp(0.15, 0.88).toDouble(),
     visualLivingMotion: visualLivingMotion ?? this.visualLivingMotion,
     soundscapeMuted: soundscapeMuted ?? this.soundscapeMuted,
+    bgmVolume: (bgmVolume ?? this.bgmVolume).clamp(0.0, 1.0).toDouble(),
     ambVolume: (ambVolume ?? this.ambVolume).clamp(0.0, 1.0).toDouble(),
     sfxVolume: (sfxVolume ?? this.sfxVolume).clamp(0.0, 1.0).toDouble(),
     voiceVolume: (voiceVolume ?? this.voiceVolume).clamp(0.0, 1.0).toDouble(),
@@ -3130,6 +3400,8 @@ class TextReadingPrefs {
       'visualBgDim': double.parse(visualBgDim.toStringAsFixed(2)),
     if (!visualLivingMotion) 'visualLivingMotion': false,
     if (soundscapeMuted) 'soundscapeMuted': true,
+    if ((bgmVolume - 0.65).abs() > 0.005)
+      'bgmVolume': double.parse(bgmVolume.toStringAsFixed(2)),
     if ((ambVolume - 0.45).abs() > 0.005)
       'ambVolume': double.parse(ambVolume.toStringAsFixed(2)),
     if ((sfxVolume - 0.75).abs() > 0.005)
@@ -3168,6 +3440,9 @@ class TextReadingPrefs {
             .toDouble(),
         visualLivingMotion: json['visualLivingMotion'] != false,
         soundscapeMuted: json['soundscapeMuted'] == true,
+        bgmVolume: ((json['bgmVolume'] as num?)?.toDouble() ?? 0.65)
+            .clamp(0.0, 1.0)
+            .toDouble(),
         ambVolume: ((json['ambVolume'] as num?)?.toDouble() ?? 0.45)
             .clamp(0.0, 1.0)
             .toDouble(),

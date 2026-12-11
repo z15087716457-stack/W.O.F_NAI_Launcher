@@ -105,8 +105,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       _proactiveController = ctrl;
       ctrl.setProactiveForegroundActive(active);
     }
-    // 声场仅在最小化/隐藏、切回图像工作区或离开故事页时淡出暂停；普通未最小化失焦继续播放
-    final soundscapeSuspended = !inStoriesVisible;
+    // 声场在故事页与设定集试听页保持活跃，最小化/隐藏或切回图像工作区/预设页时淡出暂停；普通未最小化失焦继续播放
+    final inAudioVisible =
+        workspace == StudioWorkspaceMode.text &&
+        (subPage == TextStudioSubPage.stories ||
+            subPage == TextStudioSubPage.lorebook) &&
+        (_visibility?.value ?? true);
+    final soundscapeSuspended = !inAudioVisible;
     if (soundscapeSuspended != _lastSoundscapeSuspended) {
       _lastSoundscapeSuspended = soundscapeSuspended;
       final TextSoundscapeController sc =
@@ -416,6 +421,106 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
   }
 
+  Future<TextStageBackdropAsset?> _pickAndImportScopedBackdrop({
+    String? storyId,
+    String? groupId,
+    bool isGeneral = false,
+    String? overrideId,
+    String? name,
+    String? note,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      final ctrl = ref.read(textStudioControllerProvider.notifier);
+      final TextStageBackdropAsset? asset;
+      if (isGeneral) {
+        asset = await ctrl.importGeneralBackdrop(
+          sourcePath: path,
+          name: name,
+          note: note ?? '',
+        );
+      } else if (groupId != null && groupId.isNotEmpty) {
+        asset = await ctrl.importWorldBackdrop(
+          groupId,
+          sourcePath: path,
+          name: name,
+          note: note ?? '',
+        );
+      } else {
+        asset = await ctrl.importStageBackdrop(
+          sourcePath: path,
+          storyId: storyId,
+          overrideId: overrideId,
+          name: name,
+          note: note ?? '',
+        );
+      }
+      if (asset != null) {
+        _showSnack('已导入场景背景「${asset.name}」(${asset.id})');
+      }
+      return asset;
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
+  Future<TextCustomAudioEntry?> _pickAndImportScopedAudio({
+    String? storyId,
+    String? groupId,
+    bool isGeneral = false,
+    String kindHint = 'bgm',
+    String? name,
+    String? note,
+  }) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp3', 'ogg', 'wav', 'flac', 'm4a'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return null;
+    try {
+      final ctrl = ref.read(textStudioControllerProvider.notifier);
+      final TextCustomAudioEntry? entry;
+      if (isGeneral) {
+        entry = await ctrl.importGeneralAudio(
+          sourcePath: path,
+          name: name,
+          note: note ?? '',
+          kindHint: kindHint,
+        );
+      } else if (groupId != null && groupId.isNotEmpty) {
+        entry = await ctrl.importWorldAudio(
+          groupId,
+          sourcePath: path,
+          name: name,
+          note: note ?? '',
+          kindHint: kindHint,
+        );
+      } else {
+        entry = await ctrl.importStoryCustomAudio(
+          sourcePath: path,
+          storyId: storyId,
+          name: name,
+          note: note ?? '',
+          kindHint: kindHint,
+        );
+      }
+      if (entry != null) {
+        _showSnack('已导入音频「${entry.name}」(${entry.customRef})');
+      }
+      return entry;
+    } catch (e) {
+      _showSnack(e.toString());
+      return null;
+    }
+  }
+
   ImageProvider? _resolveVisualStageImage(
     String? storageRootPath,
     String storyId,
@@ -437,6 +542,30 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       );
       return FileImage(File(fullPath));
     }
+    final parsedWorld = TextWorldAssetRef.parseWorldRef(trimmed);
+    if (parsedWorld != null) {
+      if (storageRootPath == null || storageRootPath.isEmpty) return null;
+      final safeGid = TextStudioStorageService.sanitizeId(parsedWorld.groupId);
+      final fullPath = p.join(
+        storageRootPath,
+        'worlds',
+        safeGid,
+        'stage_assets',
+        p.basename(parsedWorld.fileName),
+      );
+      return FileImage(File(fullPath));
+    }
+    final parsedGeneral = TextWorldAssetRef.parseGeneralRef(trimmed);
+    if (parsedGeneral != null) {
+      if (storageRootPath == null || storageRootPath.isEmpty) return null;
+      final fullPath = p.join(
+        storageRootPath,
+        'general',
+        'stage_assets',
+        p.basename(parsedGeneral),
+      );
+      return FileImage(File(fullPath));
+    }
     if (p.isAbsolute(trimmed)) {
       return FileImage(File(trimmed));
     }
@@ -455,6 +584,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   }
 
   String? _pendingCodexPersonaJumpId;
+  String? _pendingCodexSectionJump;
 
   Future<String?> _pickAndImportPersonaAvatar(String personaId) async {
     final result = await FilePicker.platform.pickFiles(
@@ -600,7 +730,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         if (mounted) controller.setProactiveForegroundActive(foregroundActive);
       });
     }
-    final soundscapeSuspended = !inStoriesVisible;
+    final inAudioVisible =
+        workspaceMode == StudioWorkspaceMode.text &&
+        (subPage == TextStudioSubPage.stories ||
+            subPage == TextStudioSubPage.lorebook) &&
+        (_visibility?.value ?? true);
+    final soundscapeSuspended = !inAudioVisible;
     if (soundscapeSuspended != _lastSoundscapeSuspended) {
       _lastSoundscapeSuspended = soundscapeSuspended;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -689,10 +824,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           activeStory: activeStory,
           lorebooks: state.lorebooks,
           lorebookGroups: state.lorebookGroups,
+          generalAssets: state.generalAssets,
           personas: state.personas,
           activePersona:
               activeStory?.isThirdPartyEngine == true ? activePersona : null,
           initialCodexPersonaId: _pendingCodexPersonaJumpId,
+          initialCodexSection: _pendingCodexSectionJump,
           regexRules: state.regexRules,
           directorMacros: state.directorMacros,
           availableModels: models,
@@ -1153,8 +1290,16 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onStageAudioCue: controller.handleStageAudioCue,
         onBeginBlockReplay: controller.beginBlockReplay,
         onSoundscapeSetMuted: controller.setSoundscapeMuted,
+        onSoundscapeSetBgmVolume: controller.setSoundscapeBgmVolume,
         onSoundscapeSetAmbVolume: controller.setSoundscapeAmbVolume,
         onSoundscapeSetSfxVolume: controller.setSoundscapeSfxVolume,
+        onSoundscapePlayBgm: (id, {vol = 0.65, fadeMs = 1000}) => unawaited(
+          controller.playStoryBgm(id, vol: vol, fadeMs: fadeMs),
+        ),
+        onSoundscapeStopBgm: () => unawaited(controller.stopStoryBgm()),
+        onAuditionCustomAudio: (entry, {storyId}) => unawaited(
+          controller.auditionCustomAudio(entry, storyId: storyId),
+        ),
         onSoundscapeToggleAmbLayer:
             (
               id, {
@@ -1196,6 +1341,115 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onUpdateCustomAudioNote: controller.updateStoryCustomAudioNote,
         onDeleteCustomAudio: (audioId) =>
             unawaited(controller.deleteStoryCustomAudio(audioId)),
+        onToggleStoryUseGeneralAssets: controller.toggleStoryUseGeneralAssets,
+        onSetStoryDefaultBackdrop: controller.setStoryDefaultBackdrop,
+        onToggleWorldGroupPersona: controller.toggleWorldGroupPersona,
+        onImportScopedBackdrop: ({
+          storyId,
+          groupId,
+          isGeneral = false,
+          overrideId,
+          name,
+          note,
+        }) => _pickAndImportScopedBackdrop(
+          storyId: storyId,
+          groupId: groupId,
+          isGeneral: isGeneral,
+          overrideId: overrideId,
+          name: name,
+          note: note,
+        ),
+        onUpdateScopedBackdrop: (
+          backdrop, {
+          storyId,
+          groupId,
+          isGeneral = false,
+        }) {
+          if (isGeneral) {
+            controller.updateGeneralBackdrop(backdrop);
+          } else if (groupId != null && groupId.isNotEmpty) {
+            controller.updateWorldBackdrop(groupId, backdrop);
+          } else {
+            controller.updateStageBackdrop(backdrop, storyId: storyId);
+          }
+        },
+        onDeleteScopedBackdrop: (
+          backdropId, {
+          storyId,
+          groupId,
+          isGeneral = false,
+        }) {
+          if (isGeneral) {
+            unawaited(controller.deleteGeneralBackdrop(backdropId));
+          } else if (groupId != null && groupId.isNotEmpty) {
+            unawaited(controller.deleteWorldBackdrop(groupId, backdropId));
+          } else {
+            unawaited(
+              controller.deleteStageBackdrop(backdropId, storyId: storyId),
+            );
+          }
+        },
+        onImportScopedAudio: ({
+          storyId,
+          groupId,
+          isGeneral = false,
+          kindHint = 'bgm',
+          name,
+          note,
+        }) => _pickAndImportScopedAudio(
+          storyId: storyId,
+          groupId: groupId,
+          isGeneral: isGeneral,
+          kindHint: kindHint,
+          name: name,
+          note: note,
+        ),
+        onUpdateScopedAudio: (
+          entry, {
+          storyId,
+          groupId,
+          isGeneral = false,
+        }) {
+          if (isGeneral) {
+            controller.updateGeneralAudio(entry);
+          } else if (groupId != null && groupId.isNotEmpty) {
+            controller.updateWorldAudio(groupId, entry);
+          } else {
+            controller.updateStoryCustomAudioNote(
+              entry.id,
+              entry.note,
+              storyId: storyId,
+              name: entry.name,
+              kindHint: entry.kindHint,
+            );
+          }
+        },
+        onDeleteScopedAudio: (
+          audioId, {
+          storyId,
+          groupId,
+          isGeneral = false,
+        }) {
+          if (isGeneral) {
+            unawaited(controller.deleteGeneralAudio(audioId));
+          } else if (groupId != null && groupId.isNotEmpty) {
+            unawaited(controller.deleteWorldAudio(groupId, audioId));
+          } else {
+            unawaited(
+              controller.deleteStoryCustomAudio(audioId, storyId: storyId),
+            );
+          }
+        },
+        onOpenCodexSection: (sectionKey) {
+          setState(() => _pendingCodexSectionJump = sectionKey);
+          ref.read(textStudioSubPageProvider.notifier).state =
+              TextStudioSubPage.lorebook;
+        },
+        onConsumeCodexSectionJump: () {
+          if (_pendingCodexSectionJump != null) {
+            setState(() => _pendingCodexSectionJump = null);
+          }
+        },
         onStageVisualCue: controller.handleStageVisualCue,
         onInspectVisualTimeline: controller.inspectVisualTimeline,
         onResumeLiveVisualStage: controller.resumeLiveVisualStage,

@@ -2053,12 +2053,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                               : null,
                           backdropLayer:
                               !story.isThirdPartyEngine ||
-                                  story.stageBackdrops.isEmpty
+                                  widget.data.activeStageBackdrops.isEmpty
                               ? null
                               : TextStudioVisualBackdropLayer(
                                   storyId: story.id,
                                   snapshot: widget.data.visualStageLive,
-                                  backdrops: story.stageBackdrops,
+                                  backdrops: widget.data.activeStageBackdrops,
                                   displayMode: widget
                                       .data
                                       .readingPrefs

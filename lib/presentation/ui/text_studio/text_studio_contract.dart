@@ -30,9 +30,11 @@ class TextStudioViewData {
     required this.activeStory,
     required this.lorebooks,
     this.lorebookGroups = const [],
+    this.generalAssets = TextGeneralAssetPool.empty,
     this.personas = const [],
     this.activePersona,
     this.initialCodexPersonaId,
+    this.initialCodexSection,
     this.regexRules = const [],
     this.directorMacros = TextDirectorMacro.defaults,
     required this.availableModels,
@@ -74,24 +76,52 @@ class TextStudioViewData {
   final TextStory? activeStory;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
+  final TextGeneralAssetPool generalAssets;
   final List<TextPersona> personas;
   final TextPersona? activePersona;
   final String? initialCodexPersonaId;
+  final String? initialCodexSection;
 
   List<TextPersona> get activeMountedCast =>
       activeStory == null || !activeStory!.isThirdPartyEngine
       ? const []
-      : activeStory!.resolveMountedCast(personas);
+      : activeStory!.resolveMountedCast(
+          personas,
+          lorebookGroups: lorebookGroups,
+        );
 
   List<TextStageEntity> get activeStageEntities =>
       activeStory == null || !activeStory!.isThirdPartyEngine
       ? const []
-      : activeStory!.resolveEffectiveStageEntities(personas);
+      : activeStory!.resolveEffectiveStageEntities(
+          personas,
+          lorebookGroups: lorebookGroups,
+        );
+
+  List<TextStageBackdropAsset> get activeStageBackdrops =>
+      activeStory == null || !activeStory!.isThirdPartyEngine
+      ? const []
+      : activeStory!.resolveEffectiveBackdrops(
+          lorebookGroups: lorebookGroups,
+          generalAssets: generalAssets,
+        );
+
+  List<TextCustomAudioEntry> get activeAudioEntries =>
+      activeStory == null || !activeStory!.isThirdPartyEngine
+      ? const []
+      : activeStory!.resolveEffectiveAudioEntries(
+          lorebookGroups: lorebookGroups,
+          generalAssets: generalAssets,
+        );
 
   bool get activeHasVisualStageAssets =>
       activeStory != null &&
       activeStory!.isThirdPartyEngine &&
-      activeStory!.hasAnyVisualStageAssets(personas);
+      activeStory!.hasAnyVisualStageAssets(
+        personas,
+        lorebookGroups: lorebookGroups,
+        generalAssets: generalAssets,
+      );
   final List<TextRegexRule> regexRules;
   final List<TextDirectorMacro> directorMacros;
   final List<TextModelOption> availableModels;
@@ -249,8 +279,12 @@ class TextStudioActions {
     this.onStageAudioCue,
     this.onBeginBlockReplay,
     this.onSoundscapeSetMuted,
+    this.onSoundscapeSetBgmVolume,
     this.onSoundscapeSetAmbVolume,
     this.onSoundscapeSetSfxVolume,
+    this.onSoundscapePlayBgm,
+    this.onSoundscapeStopBgm,
+    this.onAuditionCustomAudio,
     this.onSoundscapeToggleAmbLayer,
     this.onSoundscapeSetLayerVol,
     this.onSoundscapeStopLayer,
@@ -259,6 +293,17 @@ class TextStudioActions {
     this.onImportCustomAudio,
     this.onUpdateCustomAudioNote,
     this.onDeleteCustomAudio,
+    this.onToggleStoryUseGeneralAssets,
+    this.onSetStoryDefaultBackdrop,
+    this.onToggleWorldGroupPersona,
+    this.onImportScopedBackdrop,
+    this.onUpdateScopedBackdrop,
+    this.onDeleteScopedBackdrop,
+    this.onImportScopedAudio,
+    this.onUpdateScopedAudio,
+    this.onDeleteScopedAudio,
+    this.onOpenCodexSection,
+    this.onConsumeCodexSectionJump,
     this.onStageVisualCue,
     this.onInspectVisualTimeline,
     this.onResumeLiveVisualStage,
@@ -503,8 +548,13 @@ class TextStudioActions {
   onStageAudioCue;
   final ValueChanged<String>? onBeginBlockReplay;
   final ValueChanged<bool>? onSoundscapeSetMuted;
+  final ValueChanged<double>? onSoundscapeSetBgmVolume;
   final ValueChanged<double>? onSoundscapeSetAmbVolume;
   final ValueChanged<double>? onSoundscapeSetSfxVolume;
+  final void Function(String id, {double vol, int fadeMs})? onSoundscapePlayBgm;
+  final VoidCallback? onSoundscapeStopBgm;
+  final void Function(TextCustomAudioEntry entry, {String? storyId})?
+  onAuditionCustomAudio;
   final void Function(
     String id, {
     double vol,
@@ -527,6 +577,59 @@ class TextStudioActions {
   final VoidCallback? onImportCustomAudio;
   final void Function(String audioId, String note)? onUpdateCustomAudioNote;
   final ValueChanged<String>? onDeleteCustomAudio;
+  final ValueChanged<String>? onToggleStoryUseGeneralAssets;
+  final void Function(String storyId, String? backdropId)?
+  onSetStoryDefaultBackdrop;
+  final void Function(String groupId, String personaId)?
+  onToggleWorldGroupPersona;
+  final Future<TextStageBackdropAsset?> Function({
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+    String? overrideId,
+    String? name,
+    String? note,
+  })?
+  onImportScopedBackdrop;
+  final void Function(
+    TextStageBackdropAsset backdrop, {
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+  })?
+  onUpdateScopedBackdrop;
+  final void Function(
+    String backdropId, {
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+  })?
+  onDeleteScopedBackdrop;
+  final Future<TextCustomAudioEntry?> Function({
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+    String kindHint,
+    String? name,
+    String? note,
+  })?
+  onImportScopedAudio;
+  final void Function(
+    TextCustomAudioEntry entry, {
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+  })?
+  onUpdateScopedAudio;
+  final void Function(
+    String audioId, {
+    String? storyId,
+    String? groupId,
+    bool isGeneral,
+  })?
+  onDeleteScopedAudio;
+  final ValueChanged<String>? onOpenCodexSection;
+  final VoidCallback? onConsumeCodexSectionJump;
   final void Function(
     String blockId,
     TextStageVisualOp op, {
