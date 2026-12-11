@@ -1906,7 +1906,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: twoCol ? MainAxisSize.max : MainAxisSize.min,
                 spacing: 11,
                 children: [
                   // 顶部：圆角方 PNG 头像 + 名称 + 仅固有属性标签（默认 / 实体）+ tok
@@ -1998,18 +1999,62 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       ),
                     ),
 
-                  // 档案摘要
-                  if (p.description.trim().isNotEmpty)
-                    Text(
-                      p.description.trim(),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(12, color: c.muted, height: 1.56),
-                    ),
-
-                  // 演出立绘缩略带（仅当配置了立绘差分时显示，纯文字卡零占位）
-                  if (hasSprites)
-                    _buildSpriteStrip(context, p, st),
+                  // 档案摘要 + 右下角紧凑叠牌立绘盒（文字与右侧叠牌盒并排，双列等高时立绘盒稳贴右下角）
+                  (() {
+                    final desc = p.description.trim();
+                    final spritePill = hasSprites
+                        ? _buildSpriteStrip(context, p, st)
+                        : null;
+                    Widget? body;
+                    if (spritePill != null && desc.isNotEmpty) {
+                      body = Row(
+                        crossAxisAlignment: twoCol
+                            ? CrossAxisAlignment.stretch
+                            : CrossAxisAlignment.end,
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: Text(
+                                desc,
+                                maxLines: 5,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.sans(
+                                  12,
+                                  color: c.muted,
+                                  height: 1.58,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.bottomRight,
+                            child: spritePill,
+                          ),
+                        ],
+                      );
+                    } else if (spritePill != null) {
+                      body = Align(
+                        alignment: Alignment.bottomRight,
+                        child: spritePill,
+                      );
+                    } else if (desc.isNotEmpty) {
+                      body = Align(
+                        alignment: Alignment.topLeft,
+                        child: Text(
+                          desc,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(12, color: c.muted, height: 1.58),
+                        ),
+                      );
+                    }
+                    if (twoCol) {
+                      return Expanded(child: body ?? const SizedBox.shrink());
+                    }
+                    return body ?? const SizedBox.shrink();
+                  })(),
 
                   // 底部动作条：单点低饱和外框+填色状态按钮，窄卡宽下自动折行零溢出
                   Container(
@@ -2234,142 +2279,63 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     TextPersona p,
     TextStageEntity st,
   ) {
-    final c = context.ui;
     final resolver = widget.data.visualImageResolver;
     final defaultPose = st.layered
         ? (st.poses.where((x) => x.id == st.defaultPoseId).firstOrNull ??
               st.poses.firstOrNull)
         : null;
-    final thumbs = <({String? body, String? head})>[];
+    final thumbs = <({ImageProvider? body, ImageProvider? head})>[];
     if (st.layered) {
       if (st.variants.isNotEmpty) {
-        for (final h in st.variants.take(4)) {
+        for (final h in st.variants.take(3)) {
+          final bodyFile = defaultPose?.bodyFileName;
+          final headFile = defaultPose?.headOverrides[h.id] ?? h.fileName;
           thumbs.add((
-            body: defaultPose?.bodyFileName,
-            head: defaultPose?.headOverrides[h.id] ?? h.fileName,
+            body: bodyFile != null && resolver != null
+                ? resolver('', TextPersona.makeAssetRef(p.id, bodyFile))
+                : null,
+            head: resolver != null
+                ? resolver('', TextPersona.makeAssetRef(p.id, headFile))
+                : null,
           ));
         }
       } else {
-        for (final pose in st.poses.take(4)) {
-          thumbs.add((body: pose.bodyFileName, head: null));
+        for (final pose in st.poses.take(3)) {
+          thumbs.add((
+            body: resolver != null
+                ? resolver('', TextPersona.makeAssetRef(p.id, pose.bodyFileName))
+                : null,
+            head: null,
+          ));
         }
       }
     } else {
-      for (final v in st.variants.take(4)) {
-        thumbs.add((body: v.fileName, head: null));
+      for (final v in st.variants.take(3)) {
+        thumbs.add((
+          body: resolver != null
+              ? resolver('', TextPersona.makeAssetRef(p.id, v.fileName))
+              : null,
+          head: null,
+        ));
       }
     }
 
     final titleLine = st.layered
         ? '头身分离 · ${st.poses.length} 姿 × ${st.variants.length} 表'
         : '单图差分 · ${st.variants.length} 张状态';
-    final hasNotes =
-        st.poses.any((x) => x.note.trim().isNotEmpty) ||
-        st.variants.any((x) => x.note.trim().isNotEmpty);
     final slotPart = st.defaultSlot != null
-        ? ' · 默认槽位 ${st.defaultSlot!.labelZh}'
+        ? ' · ${st.defaultSlot!.labelZh}'
         : '';
     final metaLine =
-        'id=${p.effectiveStageId}$slotPart · ${st.defaultFlip ? '镜像' : '正向'}${hasNotes ? ' · 含 GM 标注' : ''}';
+        'id=${p.effectiveStageId}$slotPart · ${st.defaultFlip ? '镜像' : '正向'}';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
+    return _PersonaSpriteDeckPill(
+      key: Key('codex-persona-sprite-pill-${p.id}'),
+      titleLine: titleLine,
+      metaLine: metaLine,
+      thumbs: thumbs,
+      isProp: p.isEntity,
       onTap: () => setState(() => _editingPersonaId = p.id),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: c.panel,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          spacing: 9,
-          children: [
-            Row(
-              spacing: 5,
-              children: [
-                for (final t in thumbs)
-                  Container(
-                    width: 34,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: c.border),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        const TextStageCheckerboard(cellSize: 6),
-                        if (t.body != null && resolver != null)
-                          _stripThumbImage(
-                            resolver('', TextPersona.makeAssetRef(p.id, t.body!)),
-                            isProp: p.isEntity,
-                          ),
-                        if (t.head != null && resolver != null)
-                          _stripThumbImage(
-                            resolver('', TextPersona.makeAssetRef(p.id, t.head!)),
-                            isProp: p.isEntity,
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    titleLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(
-                      11.5,
-                      weight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                  Text(
-                    metaLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.mono(10.5, color: c.faint),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.arrow_forward_rounded, size: 13.5, color: c.faint),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _stripThumbImage(ImageProvider? provider, {required bool isProp}) {
-    if (provider == null) return const SizedBox.shrink();
-    if (isProp) {
-      return Padding(
-        padding: const EdgeInsets.all(3),
-        child: Image(
-          image: provider,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.low,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-      );
-    }
-    return Transform.scale(
-      scale: 1.7,
-      alignment: const Alignment(0, -0.80),
-      child: Image(
-        image: provider,
-        fit: BoxFit.cover,
-        alignment: const Alignment(0, -0.80),
-        filterQuality: FilterQuality.low,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
     );
   }
 
@@ -3023,6 +2989,219 @@ class _CardStatusPillButton extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 角色库卡片右下角紧凑横向差分盒：左侧精简信息紧贴右侧最多 3 张叠牌缩略图，悬停时牌叠顺滑微扇展开。
+class _PersonaSpriteDeckPill extends StatefulWidget {
+  const _PersonaSpriteDeckPill({
+    super.key,
+    required this.titleLine,
+    required this.metaLine,
+    required this.thumbs,
+    required this.isProp,
+    required this.onTap,
+  });
+
+  final String titleLine;
+  final String metaLine;
+  final List<({ImageProvider? body, ImageProvider? head})> thumbs;
+  final bool isProp;
+  final VoidCallback onTap;
+
+  @override
+  State<_PersonaSpriteDeckPill> createState() => _PersonaSpriteDeckPillState();
+}
+
+class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
+  bool _hovered = false;
+
+  Widget _buildLayerImage(ImageProvider? provider) {
+    if (provider == null) return const SizedBox.shrink();
+    if (widget.isProp) {
+      return Padding(
+        padding: const EdgeInsets.all(3),
+        child: Image(
+          image: provider,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.low,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+      );
+    }
+    return Transform.scale(
+      scale: 1.7,
+      alignment: const Alignment(0, -0.80),
+      child: Image(
+        image: provider,
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.80),
+        filterQuality: FilterQuality.low,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final count = widget.thumbs.length.clamp(0, 3);
+    final deckWidth = switch (count) {
+      0 => 0.0,
+      1 => 30.0,
+      2 => _hovered ? 46.0 : 41.0,
+      _ => _hovered ? 60.0 : 51.0,
+    };
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: _hovered ? c.raised : c.panel,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _hovered ? c.strong : c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 9,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 148),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      widget.titleLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        11,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                        height: 1.3,
+                      ),
+                    ),
+                    Text(
+                      widget.metaLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(10, color: c.faint, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+              if (count > 0)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 210),
+                  curve: Curves.easeOutCubic,
+                  width: deckWidth,
+                  height: 38,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (var idx = count - 1; idx >= 0; idx--)
+                        _buildDeckCard(c, idx, widget.thumbs[idx]),
+                    ],
+                  ),
+                ),
+              AnimatedSlide(
+                duration: const Duration(milliseconds: 160),
+                offset: _hovered ? const Offset(0.15, 0) : Offset.zero,
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 12.5,
+                  color: _hovered ? c.ink : c.faint,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeckCard(
+    UiColors c,
+    int idx,
+    ({ImageProvider? body, ImageProvider? head}) thumb,
+  ) {
+    final dx = switch (idx) {
+      0 => 0.0,
+      1 => _hovered ? 14.0 : 10.0,
+      _ => _hovered ? 27.0 : 19.0,
+    };
+    final dy = switch (idx) {
+      0 => 0.0,
+      1 => _hovered ? 0.0 : 1.0,
+      _ => _hovered ? 1.0 : 2.0,
+    };
+    final scale = switch (idx) {
+      0 => 1.0,
+      1 => _hovered ? 0.95 : 0.93,
+      _ => _hovered ? 0.90 : 0.86,
+    };
+    final angle = switch (idx) {
+      0 => 0.0,
+      1 => _hovered ? 0.056 : 0.035,
+      _ => _hovered ? 0.105 : 0.07,
+    };
+    final dimAlpha = switch (idx) {
+      0 => 0.0,
+      1 => _hovered ? 0.08 : (c.dark ? 0.24 : 0.08),
+      _ => _hovered ? 0.20 : (c.dark ? 0.42 : 0.16),
+    };
+
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 210),
+      curve: Curves.easeOutCubic,
+      left: dx,
+      top: dy,
+      width: 30,
+      height: 38,
+      child: Transform(
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.identity()
+          ..rotateZ(angle)
+          ..scaleByDouble(scale, scale, 1.0, 1.0),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: idx == 0 ? c.strong : c.border),
+            boxShadow: idx == 0
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: c.dark ? 0.42 : 0.14,
+                      ),
+                      blurRadius: 7,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const TextStageCheckerboard(cellSize: 6),
+              _buildLayerImage(thumb.body),
+              _buildLayerImage(thumb.head),
+              if (dimAlpha > 0)
+                ColoredBox(color: Colors.black.withValues(alpha: dimAlpha)),
+            ],
+          ),
         ),
       ),
     );

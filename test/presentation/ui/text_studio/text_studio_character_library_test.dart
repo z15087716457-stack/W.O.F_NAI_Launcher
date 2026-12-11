@@ -201,7 +201,9 @@ void main() {
     expect(find.text('角色与实体库'), findsWidgets);
     expect(find.byKey(const Key('codex-persona-p_mio')), findsOneWidget);
     expect(find.byKey(const Key('codex-persona-p_radio')), findsOneWidget);
+    expect(find.byKey(const Key('codex-persona-sprite-pill-p_mio')), findsOneWidget);
     expect(find.text('头身分离 · 1 姿 × 1 表'), findsOneWidget);
+    expect(find.textContaining('含 GM 标注'), findsNothing);
     expect(find.text('当前主角 {{user}}'), findsOneWidget);
     expect(find.text('已挂载'), findsOneWidget);
 
