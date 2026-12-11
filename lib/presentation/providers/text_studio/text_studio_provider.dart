@@ -2222,6 +2222,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       blocks: List.unmodifiable(
         latestStory.blocks.where((b) => b.id != targetBlockId),
       ),
+      piSentContextDigests: branchBeforeRun
+          ? const {}
+          : latestStory.piSentContextDigests,
     );
 
     _activeTargetBlockId = targetBlockId;
@@ -3625,6 +3628,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       (s) => s.copyWith(
         blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
         compactions: List.unmodifiable(keptCompactions),
+        piSentContextDigests: const {},
         scheduledEvents: const [],
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(

@@ -56,6 +56,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.story.id != widget.story.id) {
       _expanded = widget.story.hasAnyVisualStageAssets(widget.personas);
+      _selectedLiveEntityId = null;
     }
   }
 

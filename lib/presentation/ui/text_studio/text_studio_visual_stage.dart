@@ -428,6 +428,9 @@ class _TextStudioVisualSpritesLayerState
     if (widget.storyId != oldWidget.storyId) {
       _clearDissolveGhosts();
       _lastHandledDissolveSeq = widget.snapshot.lastDissolveSeq;
+    } else if (!widget.livingMotion) {
+      _clearDissolveGhosts();
+      _lastHandledDissolveSeq = widget.snapshot.lastDissolveSeq;
     } else {
       _checkDissolveExit(oldWidget);
     }
@@ -620,7 +623,40 @@ class _TextStudioVisualSpritesLayerState
               w < TextStudioVisualSpritesLayer._sixSlotMinWidth;
 
           if (compactCorner) {
-            if (validPlacements.isEmpty) return const SizedBox.shrink();
+            if (validPlacements.isEmpty) {
+              if (_dissolvingGhosts.isEmpty) return const SizedBox.shrink();
+              final ghost = _dissolvingGhosts.values.last;
+              final boxSize = math.min(200.0, math.max(132.0, w * 0.24));
+              final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
+              return Stack(
+                key: const Key('text-studio-visual-stage-single-corner'),
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    key: ValueKey(
+                      'stage-dissolve-${ghost.entity.id}-${ghost.seq}',
+                    ),
+                    right: 18,
+                    bottom: bottomOffset,
+                    width: boxSize,
+                    height: boxSize * 1.15,
+                    child: _StageSpriteActor(
+                      storyId: widget.storyId,
+                      entity: ghost.entity,
+                      placement: ghost.placement,
+                      isBustFramed:
+                          ghost.entity.kind == TextStageEntityKind.person,
+                      isPrimaryInWing: true,
+                      livingMotion: widget.livingMotion && !reduced,
+                      envPalette: _envPalette,
+                      envTintStrength: effectiveEnvTint,
+                      isExitingDissolve: true,
+                      imageResolver: widget.imageResolver!,
+                    ),
+                  ),
+                ],
+              );
+            }
             final focus = _pickCornerFocus(validPlacements, entityMap);
             final entity = entityMap[focus.entityId]!;
             final boxSize = math.min(200.0, math.max(132.0, w * 0.24));
@@ -1026,12 +1062,24 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
       _syncStyleLoopController();
     }
 
-    // 剪影平滑揭晓真容（silhouette -> none）
+    if (!widget.livingMotion) {
+      if (_fxCtrl != null) {
+        _fxCtrl!.dispose();
+        _fxCtrl = null;
+        _activeFx = TextStageSpriteFx.none;
+      }
+      if (_revealCtrl != null) {
+        _revealCtrl!.dispose();
+        _revealCtrl = null;
+      }
+    }
+
+    // 剪影平滑揭晓真容（silhouette -> none）；切到其他任意材质时立即取消未结束的揭晓动画
     if (oldWidget.placement.style == TextStageSpriteStyle.silhouette &&
         widget.placement.style == TextStageSpriteStyle.none &&
         widget.livingMotion) {
       _fireRevealTransition();
-    } else if (widget.placement.style == TextStageSpriteStyle.silhouette) {
+    } else if (widget.placement.style != TextStageSpriteStyle.none) {
       _revealCtrl?.dispose();
       _revealCtrl = null;
     }
@@ -1637,8 +1685,9 @@ class _SpriteMaterialEffect extends StatelessWidget {
 
     final ghost = ghostArtwork ?? child;
 
-    // 1. 黑影剪影 或 剪影平滑揭晓过渡
-    if (style == TextStageSpriteStyle.silhouette || hasReveal) {
+    // 1. 黑影剪影 或 剪影平滑揭晓过渡（仅在目标为 none 时续播揭晓，不劫持切往 comms/backlight 等新材质）
+    if (style == TextStageSpriteStyle.silhouette ||
+        (style == TextStageSpriteStyle.none && hasReveal)) {
       final silFactor = style == TextStageSpriteStyle.silhouette
           ? 1.0
           : (1.0 - revealProgress).clamp(0.0, 1.0);
@@ -1760,7 +1809,7 @@ class _SpriteMaterialEffect extends StatelessWidget {
         blendMode: BlendMode.srcATop,
         shaderCallback: (bounds) {
           final h = math.max(1.0, bounds.height);
-          final periodY = -1.0 + (8.0 / h);
+          final periodY = (-1.0 + (8.0 / h)).clamp(-0.999, 1.0);
           return LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment(0.0, periodY),

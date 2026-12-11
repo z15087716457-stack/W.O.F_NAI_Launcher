@@ -471,12 +471,12 @@ class TextStageRevealStep {
 /// - 白名单仅放行 9 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>`；
 /// - `<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
 /// - 绝不放行任意 HTML/CSS/JS；非白名单尖括号原样作为普通文本展示；
-/// - 流式接收期间自动暂留末尾 <= 96 字符的未闭合半截白名单标签，彻底杜绝标签闪露，超长自动回退原样输出永不卡死；
+/// - 流式接收期间自动暂留末尾 <= 224 字符的未闭合半截白名单标签，彻底杜绝长属性 `<cue>`/`<say>` 标签闪露，超长自动回退原样输出永不卡死；
 /// - 支持未闭合 `<say>` 块在流式输出期间即刻展开角色名、名后特效与渐隐细线，台词实时逐字吐出。
 class TextNarrativeStageParser {
   const TextNarrativeStageParser._();
 
-  static const int maxUnclosedTagTailLength = 96;
+  static const int maxUnclosedTagTailLength = 224;
   static const int minPauseMs = 150;
   static const int maxPauseMs = 2000;
   static const int defaultPauseMs = 450;
@@ -536,7 +536,7 @@ class TextNarrativeStageParser {
     return current;
   }
 
-  /// 流式接收时剥离末尾尚未闭合的白名单半截标签（超 96 字符或非白名单前缀则保留原样）。
+  /// 流式接收时剥离末尾尚未闭合的白名单半截标签（超 224 字符或非白名单前缀则保留原样）。
   static ({String safeText, bool withheldTail}) stripUnclosedStreamingTail(
     String raw,
   ) {

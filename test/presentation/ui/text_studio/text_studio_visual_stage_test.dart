@@ -439,6 +439,63 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byKey(const ValueKey('stage-dissolve-ahiu-99')), findsNothing);
+
+    // 4. Switching silhouette -> none -> comms mid-reveal must immediately show comms (never hijacked by reveal)
+    await tester.pumpWidget(
+      buildSprites(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_13f',
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.rb,
+              style: TextStageSpriteStyle.silhouette,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(
+      buildSprites(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_13f',
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.rb,
+              style: TextStageSpriteStyle.none,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpWidget(
+      buildSprites(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_13f',
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.rb,
+              style: TextStageSpriteStyle.comms,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const Key('stage-style-ahiu-comms')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

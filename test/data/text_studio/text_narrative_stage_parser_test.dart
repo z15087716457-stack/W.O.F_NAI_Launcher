@@ -71,8 +71,15 @@ void main() {
       expect(res.withheldTail, isTrue);
       expect(res.safeText, '灯光暗下去了。');
 
-      // Non-whitelist or >96 chars never deadlocks
-      final longUnclosed = '前文<tx ${'a' * 100}';
+      // Long rich <cue ... style="..." fx="..." (110+ chars) is cleanly withheld mid-stream
+      const richCueTail =
+          '阴影退去。<cue id="chenyan" pose="action" expr="smirk" slot="rb" style="silhouette" kine="lean_in" fx="flash_in"';
+      final richRes = TextNarrativeStageParser.stripUnclosedStreamingTail(richCueTail);
+      expect(richRes.withheldTail, isTrue);
+      expect(richRes.safeText, '阴影退去。');
+
+      // Non-whitelist or >224 chars never deadlocks
+      final longUnclosed = '前文<tx ${'a' * 240}';
       final longRes = TextNarrativeStageParser.stripUnclosedStreamingTail(longUnclosed);
       expect(longRes.withheldTail, isFalse);
       expect(longRes.safeText, longUnclosed);
