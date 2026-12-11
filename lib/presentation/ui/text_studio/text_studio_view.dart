@@ -469,12 +469,20 @@ class _TextStudioViewState extends State<TextStudioView> {
   Future<void> _openNewStoryDialog({String? initialFolderId}) async {
     final l = context.l10n;
     final c = context.ui;
+    final scope = widget.data.workbenchScope;
+    final isNaiStoryOnly =
+        scope == TextStudioWorkbenchScope.officialNaiStoryOnly;
+    final isAdventureOnly = scope == TextStudioWorkbenchScope.adventureOnly;
     final hasThirdParty = widget.data.availableModels.any(
       (m) => !m.isOfficialNai,
     );
-    var mode = TextStoryMode.adventure;
-    var engine = widget.data.activeStory?.engine ?? TextStoryEngine.officialNai;
-    if (engine == TextStoryEngine.thirdParty && !hasThirdParty) {
+    var mode = isNaiStoryOnly ? TextStoryMode.story : TextStoryMode.adventure;
+    var engine = isNaiStoryOnly
+        ? TextStoryEngine.officialNai
+        : (widget.data.activeStory?.engine ?? TextStoryEngine.officialNai);
+    if (!isNaiStoryOnly &&
+        engine == TextStoryEngine.thirdParty &&
+        !hasThirdParty) {
       engine = TextStoryEngine.officialNai;
     }
     final defaultPersona = widget.data.personas
@@ -513,7 +521,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                   child: Row(
                     children: [
                       Text(
-                        l.textStudio_newStoryTitle,
+                        isNaiStoryOnly
+                            ? '新建 NovelAI 小说续写'
+                            : (isAdventureOnly
+                                  ? '新建互动冒险'
+                                  : l.textStudio_newStoryTitle),
                         style: UiText.sans(
                           14,
                           weight: FontWeight.w600,
@@ -535,83 +547,151 @@ class _TextStudioViewState extends State<TextStudioView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 14,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 6,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                l.textStudio_engineLabel,
-                                style: UiText.sans(
-                                  11.5,
-                                  weight: FontWeight.w600,
-                                  color: c.muted,
+                      if (!isNaiStoryOnly)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 6,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  l.textStudio_engineLabel,
+                                  style: UiText.sans(
+                                    11.5,
+                                    weight: FontWeight.w600,
+                                    color: c.muted,
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l.textStudio_engineLockedHint,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: UiText.sans(10.5, color: c.faint),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              spacing: 10,
+                              children: [
+                                Expanded(
+                                  child: _EngineChoiceCard(
+                                    key: const Key('new-story-engine-official'),
+                                    selected:
+                                        engine == TextStoryEngine.officialNai,
+                                    accentColor: c.ink,
+                                    icon: const TextStoryEngineBadge(
+                                      engine: TextStoryEngine.officialNai,
+                                      size: 16,
+                                    ),
+                                    title: l.textStudio_engineOfficial,
+                                    description:
+                                        l.textStudio_engineOfficialDesc,
+                                    onTap: () => setDialogState(() {
+                                      engine = TextStoryEngine.officialNai;
+                                      if (isAdventureOnly) {
+                                        mode = TextStoryMode.adventure;
+                                      }
+                                    }),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _EngineChoiceCard(
+                                    key: const Key(
+                                      'new-story-engine-third-party',
+                                    ),
+                                    selected:
+                                        engine == TextStoryEngine.thirdParty,
+                                    enabled: hasThirdParty,
+                                    accentColor: c.ink,
+                                    icon: const TextStoryEngineBadge(
+                                      engine: TextStoryEngine.thirdParty,
+                                      forcePiIcon: true,
+                                      size: 16,
+                                    ),
+                                    title: l.textStudio_engineThirdParty,
+                                    description: hasThirdParty
+                                        ? l.textStudio_engineThirdPartyDesc
+                                        : l.textStudio_noThirdPartyModelsHint,
+                                    onTap: () {
+                                      if (!hasThirdParty) return;
+                                      setDialogState(() {
+                                        engine = TextStoryEngine.thirdParty;
+                                        mode = TextStoryMode.adventure;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      if (isNaiStoryOnly)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              const TextStoryEngineBadge(
+                                engine: TextStoryEngine.officialNai,
+                                size: 15,
                               ),
-                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  l.textStudio_engineLockedHint,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(10.5, color: c.faint),
+                                  'NovelAI 官方原生小说续写（ATTG / 记忆 / 作者注释 / 原生世界书 / 采样预设）。',
+                                  style: UiText.sans(
+                                    11.5,
+                                    color: c.muted,
+                                    height: 1.45,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          Row(
-                            spacing: 10,
+                        )
+                      else if (isAdventureOnly)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            spacing: 8,
                             children: [
-                              Expanded(
-                                child: _EngineChoiceCard(
-                                  key: const Key('new-story-engine-official'),
-                                  selected:
-                                      engine == TextStoryEngine.officialNai,
-                                  accentColor: c.ink,
-                                  icon: const TextStoryEngineBadge(
-                                    engine: TextStoryEngine.officialNai,
-                                    size: 16,
-                                  ),
-                                  title: l.textStudio_engineOfficial,
-                                  description: l.textStudio_engineOfficialDesc,
-                                  onTap: () => setDialogState(
-                                    () => engine = TextStoryEngine.officialNai,
-                                  ),
-                                ),
+                              Icon(
+                                Icons.casino_outlined,
+                                size: 15,
+                                color: c.muted,
                               ),
                               Expanded(
-                                child: _EngineChoiceCard(
-                                  key: const Key(
-                                    'new-story-engine-third-party',
+                                child: Text(
+                                  '互动冒险页专注冒险推演（支持 NovelAI 官方与第三方 Pi 引擎）；小说创作请前往左侧「写作工坊」。',
+                                  style: UiText.sans(
+                                    11.5,
+                                    color: c.muted,
+                                    height: 1.45,
                                   ),
-                                  selected:
-                                      engine == TextStoryEngine.thirdParty,
-                                  enabled: hasThirdParty,
-                                  accentColor: c.ink,
-                                  icon: const TextStoryEngineBadge(
-                                    engine: TextStoryEngine.thirdParty,
-                                    forcePiIcon: true,
-                                    size: 16,
-                                  ),
-                                  title: l.textStudio_engineThirdParty,
-                                  description: hasThirdParty
-                                      ? l.textStudio_engineThirdPartyDesc
-                                      : l.textStudio_noThirdPartyModelsHint,
-                                  onTap: () {
-                                    if (!hasThirdParty) return;
-                                    setDialogState(() {
-                                      engine = TextStoryEngine.thirdParty;
-                                      mode = TextStoryMode.adventure;
-                                    });
-                                  },
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                      if (engine == TextStoryEngine.officialNai)
+                        )
+                      else if (engine == TextStoryEngine.officialNai)
                         Row(
                           spacing: 10,
                           children: [
@@ -1760,10 +1840,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                                   }),
                                 ),
                                 if (story != null) ...[
-                                  _StoryModePill(
-                                    mode: story.mode,
-                                    onTap: widget.actions.onToggleStoryMode,
-                                  ),
+                                  if (widget.data.workbenchScope ==
+                                      TextStudioWorkbenchScope.all)
+                                    _StoryModePill(
+                                      mode: story.mode,
+                                      onTap: widget.actions.onToggleStoryMode,
+                                    ),
                                   // 无边框纯内联标题编辑（与原型完全一致，无多余外框）
                                   Flexible(
                                     child: ConstrainedBox(
@@ -2105,7 +2187,11 @@ class _TextStudioViewState extends State<TextStudioView> {
                             spacing: 12,
                             children: [
                               Text(
-                                l.textStudio_emptyStories,
+                                widget.data.workbenchScope ==
+                                        TextStudioWorkbenchScope
+                                            .officialNaiStoryOnly
+                                    ? '还没有 NovelAI 官方小说续写，点击下方新建或导入 .story 开始创作'
+                                    : l.textStudio_emptyStories,
                                 style: UiText.sans(13, color: c.muted),
                               ),
                               UiChipButton(
@@ -2113,7 +2199,13 @@ class _TextStudioViewState extends State<TextStudioView> {
                                 onPressed: _openNewStoryDialog,
                                 children: [
                                   const Icon(Icons.add, size: 15),
-                                  Text(l.textStudio_newStoryTitle),
+                                  Text(
+                                    widget.data.workbenchScope ==
+                                            TextStudioWorkbenchScope
+                                                .officialNaiStoryOnly
+                                        ? '新建 NovelAI 小说续写'
+                                        : l.textStudio_newStoryTitle,
+                                  ),
                                 ],
                               ),
                             ],

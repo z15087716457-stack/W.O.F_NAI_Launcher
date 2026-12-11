@@ -41,6 +41,7 @@ import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/text_studio/scene_forge_icon.dart';
 import '../../ui/writing_studio/writing_studio_contract.dart';
+import '../../ui/writing_studio/writing_studio_icons.dart';
 import 'agent_image_info.dart';
 import 'agent_quick.dart';
 import '../../utils/dropped_file_reader.dart';
@@ -421,9 +422,14 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     final chatGpt = ref.watch(naiAgentChatGptProvider);
     final textSubPage = ref.watch(textStudioSubPageProvider);
 
-    // 写作工坊：右侧 Agent 侧栏直接承载「常驻资料员（图书馆档案官）」或并发只读体检分片，
-    // 完全复用真实方案 B `AgentPanel`，绝不与互动冒险文本 Agent 混用上下文。
-    if (textSubPage == TextStudioSubPage.writing) {
+    // 写作工坊（Pi 模式）：右侧 Agent 侧栏直接承载「常驻资料员（图书馆档案官）」或并发只读体检分片，
+    // 完全复用真实方案 B `AgentPanel`，绝不与互动冒险文本 Agent 混用上下文；
+    // 若切到 `NAI 续写` 分栏则正常回落常规文本 Agent。
+    if (textSubPage == TextStudioSubPage.writing &&
+        ref.watch(
+              writingStudioControllerProvider.select((s) => s.engineMode),
+            ) ==
+            WritingEngineMode.pi) {
       return _buildWritingArchivistPanel(
         context: context,
         config: config,
@@ -1499,7 +1505,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
               ),
               child: Row(
                 children: [
-                  Icon(Icons.menu_book_outlined, size: 15, color: archAccent),
+                  WritingArchivistIcon(size: 15, color: archAccent),
                   const SizedBox(width: 7),
                   Text(
                     '常驻资料员',
@@ -1526,8 +1532,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
                     mainAxisSize: MainAxisSize.min,
                     spacing: 12,
                     children: [
-                      Icon(
-                        Icons.menu_book_outlined,
+                      WritingArchivistIcon(
                         size: 28,
                         color: archAccent.withValues(alpha: 0.7),
                       ),
@@ -1927,8 +1932,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: WritingArchivistPalette.border(ui)),
             ),
-            child: Icon(
-              Icons.menu_book_outlined,
+            child: WritingArchivistIcon(
               size: 14,
               color: archAccent,
             ),

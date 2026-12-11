@@ -32,7 +32,11 @@ class TextStudioMarkdown extends StatelessWidget {
     required this.data,
     this.fontSize = 13.5,
     this.lineHeight = 1.65,
+    this.fontFamily,
     this.textColor,
+    this.linkColor,
+    this.linkUnderline = true,
+    this.onTapLink,
     this.selectable = true,
     this.shrinkWrapWidth = false,
     this.trailingCaret,
@@ -41,7 +45,11 @@ class TextStudioMarkdown extends StatelessWidget {
   final String data;
   final double fontSize;
   final double lineHeight;
+  final String? fontFamily;
   final Color? textColor;
+  final Color? linkColor;
+  final bool linkUnderline;
+  final void Function(String text, String? href, String title)? onTapLink;
   final bool selectable;
   /// 为 true 时让内容按最长行实际像素宽度精准收缩（用于靠右对齐的玩家消息），
   /// 避开 `SelectableText` 撑满可用宽度，同时经外层 `SelectionArea` 保留选中复制能力。
@@ -52,7 +60,16 @@ class TextStudioMarkdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final fg = textColor ?? c.ink;
-    final bodyStyle = UiText.sans(fontSize, color: fg, height: lineHeight);
+    final baseBody = UiText.sans(fontSize, color: fg, height: lineHeight);
+    final bodyStyle = fontFamily != null && fontFamily!.isNotEmpty
+        ? baseBody.copyWith(fontFamily: fontFamily)
+        : baseBody;
+    TextStyle headingStyle(double size, FontWeight weight, double h) {
+      final s = UiText.sans(size, weight: weight, color: c.ink, height: h);
+      return fontFamily != null && fontFamily!.isNotEmpty
+          ? s.copyWith(fontFamily: fontFamily)
+          : s;
+    }
     final monoStyle = UiText.mono(
       (fontSize - 1.5).clamp(10.5, 14.0),
       color: fg,
@@ -84,36 +101,24 @@ class TextStudioMarkdown extends StatelessWidget {
       selectable: useOuterSelectionArea ? false : selectable,
       fitContent: true,
       softLineBreak: true,
+      onTapLink: onTapLink,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       inlineSyntaxes: [_CjkStrongSyntax()],
       styleSheet: MarkdownStyleSheet(
         p: bodyStyle,
         pPadding: EdgeInsets.zero,
         blockSpacing: 8,
-        h1: UiText.sans(
-          fontSize + 4,
-          weight: FontWeight.w700,
-          color: c.ink,
-          height: 1.35,
+        a: bodyStyle.copyWith(
+          color: linkColor ?? c.accent,
+          fontWeight: linkUnderline ? null : FontWeight.w600,
+          decoration: linkUnderline
+              ? TextDecoration.underline
+              : TextDecoration.none,
         ),
-        h2: UiText.sans(
-          fontSize + 2.5,
-          weight: FontWeight.w700,
-          color: c.ink,
-          height: 1.4,
-        ),
-        h3: UiText.sans(
-          fontSize + 1,
-          weight: FontWeight.w600,
-          color: c.ink,
-          height: 1.45,
-        ),
-        h4: UiText.sans(
-          fontSize,
-          weight: FontWeight.w600,
-          color: c.ink,
-          height: 1.45,
-        ),
+        h1: headingStyle(fontSize + 5.5, FontWeight.w700, 1.35),
+        h2: headingStyle(fontSize + 3.0, FontWeight.w700, 1.4),
+        h3: headingStyle(fontSize + 1.5, FontWeight.w600, 1.45),
+        h4: headingStyle(fontSize, FontWeight.w600, 1.45),
         h1Padding: const EdgeInsets.only(top: 6, bottom: 6),
         h2Padding: const EdgeInsets.only(top: 6, bottom: 5),
         h3Padding: const EdgeInsets.only(top: 5, bottom: 4),

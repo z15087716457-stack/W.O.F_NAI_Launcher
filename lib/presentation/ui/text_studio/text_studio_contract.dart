@@ -20,11 +20,18 @@ typedef TextSceneViewportBuilder =
       required void Function(String text, TextComposerMode mode) onFillInput,
     });
 
+/// 文本工作区主舞台内容作用域：
+/// - [all]：兼容模式（测试或未拆分视图）；
+/// - [adventureOnly]：「互动冒险」页，专注双引擎文本冒险（不含 NovelAI 官方小说续写）；
+/// - [officialNaiStoryOnly]：「写作工坊 → NAI 续写」分栏，专注 NovelAI 官方原生小说续写。
+enum TextStudioWorkbenchScope { all, adventureOnly, officialNaiStoryOnly }
+
 /// 文本工作区纯界面数据契约（不依赖 Riverpod / 服务 / 路由）。
 @immutable
 class TextStudioViewData {
   const TextStudioViewData({
     required this.subPage,
+    this.workbenchScope = TextStudioWorkbenchScope.all,
     required this.stories,
     this.folders = const [],
     this.codexFolders = const [],
@@ -73,6 +80,7 @@ class TextStudioViewData {
   });
 
   final NavTextPage subPage;
+  final TextStudioWorkbenchScope workbenchScope;
   final List<TextStory> stories;
   final List<TextStoryFolder> folders;
   final List<TextCodexFolder> codexFolders;
@@ -344,6 +352,7 @@ class TextStudioActions {
     this.onDeleteStageBackdrop,
     this.onPreviewStageVisual,
     this.onClearStageVisual,
+    this.onSwitchToWritingPi,
   });
 
   final ValueChanged<String> onSelectStory;
@@ -744,4 +753,5 @@ class TextStudioActions {
   final ValueChanged<String>? onDeleteStageBackdrop;
   final ValueChanged<TextStageVisualOp>? onPreviewStageVisual;
   final VoidCallback? onClearStageVisual;
+  final VoidCallback? onSwitchToWritingPi;
 }

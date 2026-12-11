@@ -41,6 +41,8 @@ class WritingStudioState {
     this.writerContextWindow = 200000,
     this.archivistBusy = false,
     this.activeAuditSessionId,
+    this.docFontFamily,
+    this.engineMode = WritingEngineMode.pi,
     this.lastNotice,
   });
 
@@ -66,6 +68,12 @@ class WritingStudioState {
 
   /// 右侧资料员侧栏当前聚焦的会话 ID：`null` 代表主常驻图书馆会话，非空代表某个并发体检分片 ID。
   final String? activeAuditSessionId;
+
+  /// 稿纸阅读与手改自选系统字体名（null 表示跟随全局默认字体）。
+  final String? docFontFamily;
+
+  /// 写作工坊引擎分栏：Pi 长篇双代理写作框架 vs NovelAI 官方小说续写。
+  final WritingEngineMode engineMode;
 
   final String? lastNotice;
 
@@ -113,6 +121,9 @@ class WritingStudioState {
     bool? archivistBusy,
     String? activeAuditSessionId,
     bool clearActiveAuditSession = false,
+    String? docFontFamily,
+    bool clearDocFontFamily = false,
+    WritingEngineMode? engineMode,
     String? lastNotice,
     bool clearNotice = false,
   }) => WritingStudioState(
@@ -152,6 +163,10 @@ class WritingStudioState {
     activeAuditSessionId: clearActiveAuditSession
         ? null
         : (activeAuditSessionId ?? this.activeAuditSessionId),
+    docFontFamily: clearDocFontFamily
+        ? null
+        : (docFontFamily ?? this.docFontFamily),
+    engineMode: engineMode ?? this.engineMode,
     lastNotice: clearNotice ? null : (lastNotice ?? this.lastNotice),
   );
 }
@@ -197,6 +212,9 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         activeProjectId:
             reg.activeProjectId ??
             (reg.projects.isNotEmpty ? reg.projects.first.id : null),
+        docFontFamily: reg.docFontFamily,
+        clearDocFontFamily: reg.docFontFamily == null,
+        engineMode: reg.engineMode,
       );
       if (state.activeProject != null) {
         await refreshWorkspace(loadWriterHistory: true);
@@ -323,7 +341,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     );
     final hydrated = _applyDefaultModels(base);
     final nextList = [hydrated, ...state.projects];
-    await _storage.saveRegistry(projects: nextList, activeProjectId: hydrated.id);
+    await _persistRegistry(projects: nextList, activeProjectId: hydrated.id);
     state = state.copyWith(
       projects: nextList,
       activeProjectId: hydrated.id,
@@ -359,7 +377,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       await _storage.mountExternalFolder(normalized, customName: customName),
     );
     final nextList = [mounted, ...state.projects];
-    await _storage.saveRegistry(projects: nextList, activeProjectId: mounted.id);
+    await _persistRegistry(projects: nextList, activeProjectId: mounted.id);
     state = state.copyWith(
       projects: nextList,
       activeProjectId: mounted.id,
@@ -383,7 +401,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final nextActive = state.activeProjectId == projectId
         ? (nextList.isNotEmpty ? nextList.first.id : null)
         : state.activeProjectId;
-    await _storage.saveRegistry(projects: nextList, activeProjectId: nextActive);
+    await _persistRegistry(projects: nextList, activeProjectId: nextActive);
     state = state.copyWith(
       projects: nextList,
       activeProjectId: nextActive,
@@ -400,7 +418,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
   Future<void> selectProject(String projectId) async {
     if (state.activeProjectId == projectId) return;
     if (state.writerRunning) await stopWriter();
-    await _storage.saveRegistry(
+    await _persistRegistry(
       projects: state.projects,
       activeProjectId: projectId,
     );
@@ -1572,6 +1590,49 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     await _updateProjectById(cur.id, transform);
   }
 
+  Future<void> setDocFontFamily(String? fontFamily) async {
+    final normalized = fontFamily?.trim();
+    final next = (normalized != null && normalized.isNotEmpty)
+        ? normalized
+        : null;
+    if (state.docFontFamily == next) return;
+    state = state.copyWith(
+      docFontFamily: next,
+      clearDocFontFamily: next == null,
+    );
+    await _persistRegistry(
+      projects: state.projects,
+      activeProjectId: state.activeProjectId,
+      docFontFamily: next,
+      overrideFont: true,
+    );
+  }
+
+  Future<void> setEngineMode(WritingEngineMode mode) async {
+    if (state.engineMode == mode) return;
+    state = state.copyWith(engineMode: mode);
+    await _persistRegistry(
+      projects: state.projects,
+      activeProjectId: state.activeProjectId,
+      engineMode: mode,
+    );
+  }
+
+  Future<void> _persistRegistry({
+    required List<WritingProjectEntry> projects,
+    required String? activeProjectId,
+    String? docFontFamily,
+    bool overrideFont = false,
+    WritingEngineMode? engineMode,
+  }) async {
+    await _storage.saveRegistry(
+      projects: projects,
+      activeProjectId: activeProjectId,
+      docFontFamily: overrideFont ? docFontFamily : state.docFontFamily,
+      engineMode: engineMode ?? state.engineMode,
+    );
+  }
+
   Future<void> _updateProjectById(
     String projectId,
     WritingProjectEntry Function(WritingProjectEntry current) transform,
@@ -1581,7 +1642,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final updated = transform(state.projects[idx]);
     final nextList = List<WritingProjectEntry>.from(state.projects)
       ..[idx] = updated;
-    await _storage.saveRegistry(
+    await _persistRegistry(
       projects: nextList,
       activeProjectId: state.activeProjectId,
     );

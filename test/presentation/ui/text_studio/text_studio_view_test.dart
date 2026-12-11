@@ -99,6 +99,7 @@ void main() {
     ValueChanged<String>? onDeleteCustomScenario,
     VoidCallback? onRestoreDefaultScenarios,
     ValueChanged<String>? onUpdateSubtitle,
+    VoidCallback? onSwitchToWritingPi,
   }) => TextStudioActions(
     onSelectStory: (_) {},
     onCreateStory: ({
@@ -173,6 +174,7 @@ void main() {
     onDeleteFolder: onDeleteFolder,
     onMoveStoryToFolder: onMoveStoryToFolder,
     onToggleStoryLoreGroup: onToggleStoryLoreGroup,
+    onSwitchToWritingPi: onSwitchToWritingPi,
   );
 
   testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
@@ -4367,6 +4369,136 @@ void main() {
       await tester.tap(find.byKey(const Key('codex-header-description-toggle')));
       await tester.pumpAndSettle();
       expect(find.text('收起简介'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Writing Studio #9: officialNaiStoryOnly shows Pi/NAI toggle & minimal shelf, adventureOnly removes Story card',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1360, 860);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const officialModel = TextModelOption(
+        modelId: 'glm-4-6',
+        displayName: 'GLM-4.6',
+        badge: 'NovelAI',
+        subtitle: 'Official',
+        isOfficialNai: true,
+        providerId: 'novelai',
+      );
+      final naiNovel = TextStory(
+        id: 'st_nai_novel_1',
+        title: '雾都夜航',
+        engine: TextStoryEngine.officialNai,
+        mode: TextStoryMode.story,
+        modelId: 'glm-4-6',
+        blocks: [
+          TextStoryBlock(
+            id: 'b1',
+            source: TextBlockSource.prompt,
+            branches: const ['钟楼的指针停在零点前三分。'],
+            createdAt: DateTime(2026, 12, 11, 21, 0),
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 11, 21, 0),
+        updatedAt: DateTime(2026, 12, 11, 21, 5),
+      );
+
+      var switchedToPi = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.writing,
+                workbenchScope: TextStudioWorkbenchScope.officialNaiStoryOnly,
+                stories: [naiNovel],
+                activeStory: naiNovel,
+                lorebooks: const [],
+                availableModels: const [officialModel],
+                activeModel: officialModel,
+                contextAssembly: TextContextAssembly.assemble(
+                  story: naiNovel,
+                  availableLorebooks: const [],
+                ),
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.story,
+                scenarios: const [],
+              ),
+              actions: noopActions(
+                onSwitchToWritingPi: () => switchedToPi = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. NAI 续写分栏：左上角展示 [ Pi 写作 | NAI 续写 ] 胶囊，去掉筛选行与卡片重复引擎/小说角标
+      expect(find.byKey(const Key('writing-engine-switch-pill')), findsOneWidget);
+      expect(find.byKey(const Key('story-engine-badge-st_nai_novel_1')), findsNothing);
+      await tester.tap(find.byKey(const Key('writing-engine-opt-pi')));
+      await tester.pump();
+      expect(switchedToPi, isTrue);
+
+      // 2. NAI 续写分栏点击新建直接弹出极简「新建 NovelAI 小说续写」（无引擎选择卡片）
+      await tester.tap(find.byKey(const Key('text-studio-new-story')));
+      await tester.pumpAndSettle();
+      expect(find.text('新建 NovelAI 小说续写'), findsOneWidget);
+      expect(find.byKey(const Key('new-story-engine-third-party')), findsNothing);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+
+      // 3. 互动冒险 adventureOnly：即便选 NovelAI 官方也不再出现「小说续写」二选一卡片
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: const TextStudioViewData(
+                subPage: NavTextPage.stories,
+                workbenchScope: TextStudioWorkbenchScope.adventureOnly,
+                stories: [],
+                activeStory: null,
+                lorebooks: [],
+                availableModels: [officialModel],
+                activeModel: officialModel,
+                contextAssembly: null,
+                readingPrefs: TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: [],
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('writing-engine-switch-pill')), findsNothing);
+      await tester.tap(find.byKey(const Key('text-studio-new-story')));
+      await tester.pumpAndSettle();
+      expect(find.text('新建互动冒险'), findsOneWidget);
+      expect(find.byKey(const Key('new-story-engine-official')), findsOneWidget);
+      expect(find.text('Do / Say'), findsNothing);
+      expect(find.text('Story'), findsNothing);
     },
   );
 }

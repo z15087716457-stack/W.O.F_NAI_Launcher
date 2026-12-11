@@ -54,20 +54,42 @@ class WritingStudioService {
 
   File get registryFile => File(p.join(_dataRoot.path, 'registry.json'));
 
-  /// 读取已登记的全部写作项目。
-  Future<({List<WritingProjectEntry> projects, String? activeProjectId})>
+  /// 读取已登记的全部写作项目及偏好（文档字体、Pi/NAI 引擎分栏）。
+  Future<
+    ({
+      List<WritingProjectEntry> projects,
+      String? activeProjectId,
+      String? docFontFamily,
+      WritingEngineMode engineMode,
+    })
+  >
   loadRegistry() async {
     try {
       if (!await registryFile.exists()) {
-        return (projects: const <WritingProjectEntry>[], activeProjectId: null);
+        return (
+          projects: const <WritingProjectEntry>[],
+          activeProjectId: null,
+          docFontFamily: null,
+          engineMode: WritingEngineMode.pi,
+        );
       }
       final raw = await registryFile.readAsString();
       if (raw.trim().isEmpty) {
-        return (projects: const <WritingProjectEntry>[], activeProjectId: null);
+        return (
+          projects: const <WritingProjectEntry>[],
+          activeProjectId: null,
+          docFontFamily: null,
+          engineMode: WritingEngineMode.pi,
+        );
       }
       final decoded = jsonDecode(raw);
       if (decoded is! Map) {
-        return (projects: const <WritingProjectEntry>[], activeProjectId: null);
+        return (
+          projects: const <WritingProjectEntry>[],
+          activeProjectId: null,
+          docFontFamily: null,
+          engineMode: WritingEngineMode.pi,
+        );
       }
       final list = <WritingProjectEntry>[];
       final rawProjects = decoded['projects'];
@@ -84,21 +106,42 @@ class WritingStudioService {
         }
       }
       final activeId = decoded['activeProjectId'] as String?;
-      return (projects: list, activeProjectId: activeId);
+      final rawFont = (decoded['docFontFamily'] as String?)?.trim();
+      final docFontFamily = (rawFont != null && rawFont.isNotEmpty)
+          ? rawFont
+          : null;
+      final engineMode = WritingEngineMode.fromName(
+        decoded['engineMode'] as String?,
+      );
+      return (
+        projects: list,
+        activeProjectId: activeId,
+        docFontFamily: docFontFamily,
+        engineMode: engineMode,
+      );
     } catch (_) {
-      return (projects: const <WritingProjectEntry>[], activeProjectId: null);
+      return (
+        projects: const <WritingProjectEntry>[],
+        activeProjectId: null,
+        docFontFamily: null,
+        engineMode: WritingEngineMode.pi,
+      );
     }
   }
 
-  /// 持久化项目登记表（原子替换）。
+  /// 持久化项目登记表与写作工坊偏好（原子替换）。
   Future<void> saveRegistry({
     required List<WritingProjectEntry> projects,
     required String? activeProjectId,
+    String? docFontFamily,
+    WritingEngineMode engineMode = WritingEngineMode.pi,
   }) async {
     await _dataRoot.create(recursive: true);
     final payload = const JsonEncoder.withIndent('  ').convert({
       'version': 1,
       'activeProjectId': activeProjectId,
+      'docFontFamily': docFontFamily,
+      'engineMode': engineMode.name,
       'projects': [for (final item in projects) item.toJson()],
     });
     final tmp = File('${registryFile.path}.tmp');

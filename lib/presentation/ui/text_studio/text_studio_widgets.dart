@@ -12,6 +12,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
@@ -33,6 +34,7 @@ import 'text_studio_dice_ui.dart';
 import 'text_studio_engine_badge.dart';
 import 'text_studio_markdown.dart';
 import 'text_studio_proactive_ui.dart';
+import '../writing_studio/writing_studio_icons.dart';
 import 'text_studio_soundscape_panel.dart';
 import 'text_studio_stage_ui.dart';
 import 'text_studio_visual_panel.dart';
@@ -135,11 +137,15 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
       story,
       widget.data.availableModels,
     );
+    final minimalNaiCard =
+        widget.data.workbenchScope ==
+        TextStudioWorkbenchScope.officialNaiStoryOnly;
     final item = _StoryListItem(
       story: story,
       modelOption: modelOpt,
       active: active,
       isAdventure: isAdv,
+      minimalNaiStoryCard: minimalNaiCard,
       folders: folders,
       onTap: () => widget.actions.onSelectStory(story.id),
       onDelete: () => widget.actions.onDeleteStory(story.id),
@@ -207,14 +213,22 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
+    final scope = widget.data.workbenchScope;
+    final isNaiStoryShelf =
+        scope == TextStudioWorkbenchScope.officialNaiStoryOnly;
+    final showFilterChips = scope == TextStudioWorkbenchScope.all;
     final q = _searchController.text.trim().toLowerCase();
-    final isFiltering = q.isNotEmpty || _filter != _StoryFilter.all;
+    final isFiltering =
+        q.isNotEmpty || (showFilterChips && _filter != _StoryFilter.all);
     final filtered = widget.data.stories.where((s) {
-      if (_filter == _StoryFilter.adventure &&
+      if (showFilterChips &&
+          _filter == _StoryFilter.adventure &&
           s.mode != TextStoryMode.adventure) {
         return false;
       }
-      if (_filter == _StoryFilter.story && s.mode != TextStoryMode.story) {
+      if (showFilterChips &&
+          _filter == _StoryFilter.story &&
+          s.mode != TextStoryMode.story) {
         return false;
       }
       if (q.isNotEmpty &&
@@ -257,9 +271,33 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
       ),
       child: Column(
         children: [
-          // 44px 顶栏（与中栏对齐同一条 1px 细线；带绘制的容器在外侧，避免遮挡拖拽热区）
+          // 写作工坊 · NAI 续写专属顶部：与 Pi 左侧栏完全同高同位的 `[ Pi 写作 | NAI 续写 ]` 胶囊
+          if (isNaiStoryShelf && widget.actions.onSwitchToWritingPi != null)
+            Container(
+              height: 46,
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.border)),
+              ),
+              child: WindowHeaderDragSurface(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Center(
+                    child: WritingEngineSwitchPill(
+                      mode: WritingEngineMode.nai,
+                      onSelect: (m) {
+                        if (m == WritingEngineMode.pi) {
+                          widget.actions.onSwitchToWritingPi?.call();
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // 顶栏（互动冒险 44px 与中栏 1px 细线对齐；NAI 续写紧承切换胶囊 40px 极简工具条）
           Container(
-            height: 44,
+            height: isNaiStoryShelf ? 40 : 44,
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.border)),
             ),
@@ -269,7 +307,11 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                 child: Row(
                   children: [
                     Text(
-                      l.textStudio_localStories,
+                      isNaiStoryShelf
+                          ? 'NAI 续写'
+                          : (scope == TextStudioWorkbenchScope.adventureOnly
+                                ? '互动冒险'
+                                : l.textStudio_localStories),
                       style: UiText.sans(
                         13,
                         weight: FontWeight.w600,
@@ -296,7 +338,7 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                       _IconGhostButton(
                         key: const Key('text-studio-new-folder'),
                         icon: Icons.create_new_folder_outlined,
-                        tooltip: '新建故事文件夹',
+                        tooltip: isNaiStoryShelf ? '新建书架文件夹' : '新建故事文件夹',
                         onTap: _openCreateFolderDialog,
                       ),
                       const SizedBox(width: 2),
@@ -304,7 +346,9 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                     _IconGhostButton(
                       key: const Key('text-studio-import-story'),
                       icon: Icons.file_download_outlined,
-                      tooltip: l.textStudio_importStory,
+                      tooltip: isNaiStoryShelf
+                          ? '导入 .story / .txt'
+                          : l.textStudio_importStory,
                       onTap: widget.actions.onImportStory,
                     ),
                     const SizedBox(width: 4),
@@ -320,7 +364,7 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
             ),
           ),
 
-          // 搜索 + 类型筛选
+          // 搜索 +（仅兼容模式保留）类型筛选
           Container(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             decoration: BoxDecoration(
@@ -354,7 +398,9 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                               onChanged: (_) => setState(() {}),
                               style: UiText.sans(12, color: c.ink),
                               decoration: uiBareDecoration(
-                                hintText: l.textStudio_searchStories,
+                                hintText: isNaiStoryShelf
+                                    ? '搜索续写书名或标签…'
+                                    : l.textStudio_searchStories,
                                 hintStyle: UiText.sans(12, color: c.faint),
                               ),
                             ),
@@ -364,28 +410,31 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
                     );
                   },
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  spacing: 4,
-                  children: [
-                    _FilterChipPill(
-                      label: l.textStudio_filterAll,
-                      selected: _filter == _StoryFilter.all,
-                      onTap: () => setState(() => _filter = _StoryFilter.all),
-                    ),
-                    _FilterChipPill(
-                      label: l.textStudio_modeAdventure,
-                      selected: _filter == _StoryFilter.adventure,
-                      onTap: () =>
-                          setState(() => _filter = _StoryFilter.adventure),
-                    ),
-                    _FilterChipPill(
-                      label: l.textStudio_modeStory,
-                      selected: _filter == _StoryFilter.story,
-                      onTap: () => setState(() => _filter = _StoryFilter.story),
-                    ),
-                  ],
-                ),
+                if (showFilterChips) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    spacing: 4,
+                    children: [
+                      _FilterChipPill(
+                        label: l.textStudio_filterAll,
+                        selected: _filter == _StoryFilter.all,
+                        onTap: () => setState(() => _filter = _StoryFilter.all),
+                      ),
+                      _FilterChipPill(
+                        label: l.textStudio_modeAdventure,
+                        selected: _filter == _StoryFilter.adventure,
+                        onTap: () =>
+                            setState(() => _filter = _StoryFilter.adventure),
+                      ),
+                      _FilterChipPill(
+                        label: l.textStudio_modeStory,
+                        selected: _filter == _StoryFilter.story,
+                        onTap: () =>
+                            setState(() => _filter = _StoryFilter.story),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -813,6 +862,7 @@ class _StoryListItem extends StatefulWidget {
     this.modelOption,
     required this.active,
     required this.isAdventure,
+    this.minimalNaiStoryCard = false,
     this.folders = const [],
     required this.onTap,
     required this.onDelete,
@@ -823,6 +873,7 @@ class _StoryListItem extends StatefulWidget {
   final TextModelOption? modelOption;
   final bool active;
   final bool isAdventure;
+  final bool minimalNaiStoryCard;
   final List<TextStoryFolder> folders;
   final VoidCallback onTap;
   final VoidCallback onDelete;
@@ -841,11 +892,15 @@ class _StoryListItemState extends State<_StoryListItem> {
     final l = context.l10n;
     final s = widget.story;
     final accentBar = c.ink.withValues(alpha: .72);
-    final metaLeft = widget.isAdventure
-        ? l.textStudio_turnsShort(s.turnCount)
-        : (s.genre.isNotEmpty
-              ? s.genre.split(RegExp(r'[,，]')).first.trim()
-              : l.textStudio_badgeStory);
+    final metaLeft = widget.minimalNaiStoryCard
+        ? (s.genre.isNotEmpty
+              ? '${s.genre.split(RegExp(r'[,，]')).first.trim()} · ${s.blocks.length} 段'
+              : '${s.blocks.length} 段 · ${s.blocks.fold<int>(0, (sum, b) => sum + b.activeText.trim().length)} 字')
+        : (widget.isAdventure
+              ? l.textStudio_turnsShort(s.turnCount)
+              : (s.genre.isNotEmpty
+                    ? s.genre.split(RegExp(r'[,，]')).first.trim()
+                    : l.textStudio_badgeStory));
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1028,7 +1083,7 @@ class _StoryListItemState extends State<_StoryListItem> {
                             ),
                           ],
                         )
-                      else
+                      else if (!widget.minimalNaiStoryCard)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -1064,19 +1119,21 @@ class _StoryListItemState extends State<_StoryListItem> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Tooltip(
-                        message: s.isThirdPartyEngine
-                            ? l.textStudio_engineThirdParty
-                            : l.textStudio_engineOfficial,
-                        child: TextStoryEngineBadge(
-                          key: Key('story-engine-badge-${s.id}'),
-                          engine: s.engine,
-                          modelOption: widget.modelOption,
-                          modelId: s.modelId,
-                          size: 13,
+                      if (!widget.minimalNaiStoryCard) ...[
+                        Tooltip(
+                          message: s.isThirdPartyEngine
+                              ? l.textStudio_engineThirdParty
+                              : l.textStudio_engineOfficial,
+                          child: TextStoryEngineBadge(
+                            key: Key('story-engine-badge-${s.id}'),
+                            engine: s.engine,
+                            modelOption: widget.modelOption,
+                            modelId: s.modelId,
+                            size: 13,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 5),
+                        const SizedBox(width: 5),
+                      ],
                       Text(
                         _formatRelativeTime(s.updatedAt),
                         style: UiText.mono(10.5, color: c.faint),

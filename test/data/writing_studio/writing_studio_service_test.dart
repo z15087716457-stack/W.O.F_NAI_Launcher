@@ -271,5 +271,23 @@ void main() {
         reason: '切片备稿应远小于 40 万字全书',
       );
     });
+
+    test('registry 持久化保留自选系统字体与 Pi/NAI 引擎分栏偏好', () async {
+      final project = await service.createProject(
+        name: '偏好回环测试',
+        kind: WritingProjectKind.singleBook,
+      );
+      await service.saveRegistry(
+        projects: [project],
+        activeProjectId: project.id,
+        docFontFamily: 'SimSun',
+        engineMode: WritingEngineMode.nai,
+      );
+      final loaded = await service.loadRegistry();
+      expect(loaded.projects.length, 1);
+      expect(loaded.activeProjectId, project.id);
+      expect(loaded.docFontFamily, 'SimSun');
+      expect(loaded.engineMode, WritingEngineMode.nai);
+    });
   });
 }

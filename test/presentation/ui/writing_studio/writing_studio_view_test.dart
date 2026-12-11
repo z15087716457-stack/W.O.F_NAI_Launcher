@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_contract.dart';
+import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_icons.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_view.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 
@@ -15,6 +17,9 @@ WritingStudioViewData _sampleData({
   bool activeDocEditedDirty = false,
   WritingPendingDiff? pendingDiff,
   List<WritingChatTurn> writerTurns = const [],
+  int writerContextWindow = 1000000,
+  String? docFontFamily,
+  List<String> availableSystemFonts = const ['SimSun', 'KaiTi', 'Microsoft YaHei'],
 }) {
   final project = activeProject;
   return WritingStudioViewData(
@@ -35,7 +40,7 @@ WritingStudioViewData _sampleData({
     writerTurns: writerTurns,
     writerRunning: false,
     writerContextTokens: 28400,
-    writerContextWindow: 200000,
+    writerContextWindow: writerContextWindow,
     archivistBusy: false,
     archivistDockOpen: true,
     availableModels: const [
@@ -59,16 +64,23 @@ WritingStudioViewData _sampleData({
     resolvedArchivistProviderId: 'goog',
     resolvedArchivistModelId: 'gemini-2.5-flash',
     resolvedArchivistEffort: 'low',
+    docFontFamily: docFontFamily,
+    availableSystemFonts: availableSystemFonts,
   );
 }
 
 WritingStudioActions _noopActions({
   VoidCallback? onMountFolder,
   VoidCallback? onCreateProject,
+  void Function(String, String)? onSetWriterModel,
+  void Function(String, String)? onSetArchivistModel,
   ValueChanged<bool>? onSetArchivistEnabled,
   ValueChanged<String>? onSendWriterMessage,
   ValueChanged<List<String>>? onSaveInlineLines,
   VoidCallback? onApprovePendingDiff,
+  ValueChanged<WritingLocationRef>? onJumpToLocation,
+  ValueChanged<String?>? onSetDocFontFamily,
+  ValueChanged<WritingEngineMode>? onSetEngineMode,
 }) => WritingStudioActions(
   onMountFolder: onMountFolder ?? () {},
   onCreateProject: onCreateProject ?? () {},
@@ -79,7 +91,7 @@ WritingStudioActions _noopActions({
   onCreateChapter: () {},
   onSetStageMode: (_) {},
   onOpenDocument: (_) {},
-  onJumpToLocation: (_) {},
+  onJumpToLocation: onJumpToLocation ?? (_) {},
   onClearJumpHighlight: () {},
   onSaveInlineLines: onSaveInlineLines ?? (_) {},
   onNotifyArchivistRecheck: () {},
@@ -89,10 +101,10 @@ WritingStudioActions _noopActions({
   onSendWriterMessage: onSendWriterMessage ?? (_) {},
   onStopWriter: () {},
   onStartNewWriterSession: () {},
-  onSetWriterModel: (_, _) {},
+  onSetWriterModel: onSetWriterModel ?? (_, _) {},
   onSetWriterEffort: (_) {},
   onSetArchivistEnabled: onSetArchivistEnabled ?? (_) {},
-  onSetArchivistModel: (_, _) {},
+  onSetArchivistModel: onSetArchivistModel ?? (_, _) {},
   onSetArchivistEffort: (_) {},
   onSetWritePermission: (_) {},
   onToggleArchivistDock: () {},
@@ -103,6 +115,8 @@ WritingStudioActions _noopActions({
   onOpenWorkspaceFolder: () {},
   onOpenModelSettings: () {},
   onRefreshWorkspace: () {},
+  onSetDocFontFamily: onSetDocFontFamily,
+  onSetEngineMode: onSetEngineMode,
 );
 
 Widget _host(Widget child) => MaterialApp(
@@ -201,6 +215,8 @@ void main() {
 
     bool? toggledArchivist;
     String? sentMessage;
+    String? pickedWriterModel;
+    WritingEngineMode? switchedEngine;
     await tester.pumpWidget(
       _host(
         WritingStudioView(
@@ -209,22 +225,53 @@ void main() {
             snapshot: sampleSnapshot,
           ),
           actions: _noopActions(
+            onSetWriterModel: (_, mid) => pickedWriterModel = mid,
             onSetArchivistEnabled: (v) => toggledArchivist = v,
             onSendWriterMessage: (m) => sentMessage = m,
+            onSetEngineMode: (m) => switchedEngine = m,
           ),
         ),
       ),
     );
 
-    // 确认无旧快捷胶囊文案，也无保留思维链切换开关
+    // 确认无旧快捷胶囊文案、无保留思维链切换开关、无冗余「校验」底栏按钮、定制图标已挂载、1M 窗口格式正确
     expect(find.text('切片备稿开新章'), findsNothing);
     expect(find.text('保留思维链'), findsNothing);
+    expect(find.text('校验'), findsNothing);
+    expect(find.text('导出成书'), findsOneWidget);
+    expect(find.text('打开目录'), findsOneWidget);
+    expect(find.byType(WritingWriterIcon), findsAtLeastNWidgets(1));
+    expect(find.byType(WritingArchivistIcon), findsAtLeastNWidgets(1));
+    expect(find.text('28.4k / 1M'), findsOneWidget);
+
+    // #9 左上角 [ Pi 写作 | NAI 续写 ] 切换胶囊可切到 NAI 续写
+    await tester.tap(find.byKey(const Key('writing-engine-opt-nai')));
+    await tester.pump();
+    expect(switchedEngine, WritingEngineMode.nai);
 
     // 打开方案 C 极简书签叠层编排器
     await tester.tap(find.byKey(const Key('writing-orchestrator-trigger')));
     await tester.pump();
     expect(find.byKey(const Key('writing-orchestrator-popover')), findsOneWidget);
     expect(find.textContaining('始终保留历史思维链'), findsOneWidget);
+
+    // #2 点击模型名称旁的下拉箭头，能正常展开模型清单并切换模型（无 IntrinsicHeight 崩溃）
+    await tester.tap(
+      find.byKey(const Key('writing-orchestrator-writer-model-trigger')),
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const Key('writing-orchestrator-writer-picker')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('writing-orchestrator-writer-picker')),
+        matching: find.text('Gemini 2.5 Flash'),
+      ),
+    );
+    await tester.pump();
+    expect(pickedWriterModel, 'gemini-2.5-flash');
 
     // 关闭独立资料员开关 -> 单主笔直管
     await tester.tap(
@@ -233,9 +280,13 @@ void main() {
     await tester.pump();
     expect(toggledArchivist, isFalse);
 
-    // 关闭弹层并测试中央主笔发送
+    // 关闭弹层并测试中央主笔发送（且验证主笔输入框显式 filled: false 不漏全局灰框）
     await tester.tapAt(const Offset(10, 10));
     await tester.pump();
+    final composerField = tester.widget<TextField>(
+      find.byKey(const Key('writing-composer-input')),
+    );
+    expect(composerField.decoration?.filled, isFalse);
     await tester.enterText(
       find.byKey(const Key('writing-composer-input')),
       '继续写第二章的开场',
@@ -255,6 +306,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     List<String>? savedLines;
+    String? pickedFont;
     await tester.pumpWidget(
       _host(
         WritingStudioView(
@@ -266,13 +318,28 @@ void main() {
             activeDocLines: const ['# 第一章 坠落', '', '雨水顺着铁梯往下滴。'],
             activeDocEditedDirty: true,
           ),
-          actions: _noopActions(onSaveInlineLines: (l) => savedLines = l),
+          actions: _noopActions(
+            onSaveInlineLines: (l) => savedLines = l,
+            onSetDocFontFamily: (f) => pickedFont = f,
+          ),
         ),
       ),
     );
 
+    // #5 默认预览态隐藏行号并完整渲染 Markdown（不露出裸 `# `，且未创建任何行 TextField）
+    expect(find.text('第一章 坠落'), findsOneWidget);
+    expect(find.text('# 第一章 坠落'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('手改'), findsOneWidget);
     expect(find.byKey(const Key('writing-recheck-pill')), findsOneWidget);
+
+    // #6 点击顶栏「字体」选择器并选中系统已安装字体
+    await tester.tap(find.byKey(const Key('writing-font-picker-btn')));
+    await tester.pump();
+    expect(find.byKey(const Key('writing-font-picker-popover')), findsOneWidget);
+    await tester.tap(find.text('SimSun'));
+    await tester.pump();
+    expect(pickedFont, 'SimSun');
 
     // 点击「手改」后明确切至「编辑中 · 完成编辑」且出现逐行无框编辑器
     await tester.tap(find.byKey(const Key('writing-doc-edit-toggle')));
@@ -282,6 +349,11 @@ void main() {
 
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(3));
+    expect(tester.widget<TextField>(fields.first).decoration?.filled, isFalse);
+    expect(
+      tester.widget<TextField>(fields.first).decoration?.hoverColor,
+      Colors.transparent,
+    );
     // 多行粘贴应即时拆分为独立行号，绝不漂移
     await tester.enterText(fields.at(2), '雨水顺着铁梯无声滑落。\n远处的雾灯亮了一下。');
     await tester.pump();
@@ -367,10 +439,23 @@ void main() {
     expect(toggleRect.right, lessThanOrEqualTo(1360 - WindowChromeScope.controlsWidth));
     expect(find.byKey(const Key('window-header-background-drag')), findsAtLeastNWidgets(1));
 
-    // 索引文件里的中文破折号行号区间（01:21–31）可点击跳行
-    final jumpChip = find.textContaining('跳行 正文/奈落/01_坠落.md:21-31');
-    expect(jumpChip, findsOneWidget);
-    await tester.tap(jumpChip);
+    // #8 资料索引彻底去除厚重行下胶囊，保留紧贴括号的行内橙色可点 `↗` 跳行链接
+    expect(find.textContaining('跳行 正文/奈落/01_坠落.md'), findsNothing);
+    final richFinder = find.byWidgetPredicate(
+      (w) => w is SelectableText && (w.textSpan?.toPlainText().contains('↗') ?? false),
+    );
+    expect(richFinder, findsOneWidget);
+    final selectable = tester.widget<SelectableText>(richFinder);
+    GestureRecognizer? linkRecognizer;
+    selectable.textSpan?.visitChildren((span) {
+      if (span is TextSpan && span.text == '↗' && span.recognizer != null) {
+        linkRecognizer = span.recognizer;
+        return false;
+      }
+      return true;
+    });
+    expect(linkRecognizer, isA<TapGestureRecognizer>());
+    (linkRecognizer! as TapGestureRecognizer).onTap?.call();
     expect(jumped?.startLine, 21);
     expect(jumped?.endLine, 31);
   });

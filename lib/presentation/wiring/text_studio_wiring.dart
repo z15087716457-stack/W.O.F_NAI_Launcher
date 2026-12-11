@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
+import '../../data/models/writing_studio/writing_studio_models.dart';
 import '../../data/services/text_studio_soundscape_engine.dart';
 import '../../data/services/text_studio_storage_service.dart';
 import '../providers/auth_provider.dart';
@@ -19,6 +20,7 @@ import '../providers/nai_agent/nai_text_agent_provider.dart';
 import '../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../providers/text_studio/text_story_pi_bridge.dart';
 import '../providers/text_studio/text_studio_provider.dart';
+import '../providers/writing_studio/writing_studio_provider.dart';
 import '../ui/agent/agent_mark.dart';
 import '../ui/kit/app_visibility_scope.dart';
 import '../ui/nav/nav_contract.dart';
@@ -218,6 +220,21 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       );
   }
 
+  void _routeToStoryWorkbench(TextStoryEngine engine, TextStoryMode mode) {
+    if (engine == TextStoryEngine.officialNai && mode == TextStoryMode.story) {
+      ref.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.writing;
+      unawaited(
+        ref
+            .read(writingStudioControllerProvider.notifier)
+            .setEngineMode(WritingEngineMode.nai),
+      );
+    } else {
+      ref.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.stories;
+    }
+  }
+
   Future<void> _importStory() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -233,12 +250,18 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           mode: TextStoryMode.story,
           title: p.basenameWithoutExtension(path),
           opening: raw,
+          engine: TextStoryEngine.officialNai,
         );
       } else {
         await ctrl.importStoryBundleJson(raw);
       }
-      ref.read(textStudioSubPageProvider.notifier).state =
-          TextStudioSubPage.stories;
+      final active = ref.read(textStudioControllerProvider).activeStory;
+      if (active != null) {
+        _routeToStoryWorkbench(active.engine, active.mode);
+      } else {
+        ref.read(textStudioSubPageProvider.notifier).state =
+            TextStudioSubPage.stories;
+      }
     } catch (e) {
       _showSnack(e.toString());
     }
@@ -896,7 +919,65 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
     final models = ref.watch(textStudioAvailableModelsProvider);
     final auth = ref.watch(authNotifierProvider);
-    final activeStory = state.activeStory;
+    final writingEngineMode = ref.watch(
+      writingStudioControllerProvider.select((s) => s.engineMode),
+    );
+    if (subPage == TextStudioSubPage.writing) {
+      final wsLoaded = ref.read(writingStudioControllerProvider).loaded;
+      if (!wsLoaded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(
+              ref.read(writingStudioControllerProvider.notifier).ensureLoaded(),
+            );
+          }
+        });
+      }
+    }
+    final isWritingNai =
+        subPage == TextStudioSubPage.writing &&
+        writingEngineMode == WritingEngineMode.nai;
+    final workbenchScope = isWritingNai
+        ? TextStudioWorkbenchScope.officialNaiStoryOnly
+        : (subPage == TextStudioSubPage.stories
+              ? TextStudioWorkbenchScope.adventureOnly
+              : TextStudioWorkbenchScope.all);
+    final scopedStories = switch (workbenchScope) {
+      TextStudioWorkbenchScope.officialNaiStoryOnly => state.stories
+          .where(
+            (s) =>
+                s.engine == TextStoryEngine.officialNai &&
+                s.mode == TextStoryMode.story,
+          )
+          .toList(),
+      TextStudioWorkbenchScope.adventureOnly => state.stories
+          .where(
+            (s) =>
+                !(s.engine == TextStoryEngine.officialNai &&
+                    s.mode == TextStoryMode.story),
+          )
+          .toList(),
+      TextStudioWorkbenchScope.all => state.stories,
+    };
+    final rawActiveStory = state.activeStory;
+    final activeInScope =
+        rawActiveStory != null &&
+        scopedStories.any((s) => s.id == rawActiveStory.id);
+    final activeStory = activeInScope
+        ? rawActiveStory
+        : (scopedStories.isNotEmpty ? scopedStories.first : null);
+    if (!activeInScope &&
+        activeStory != null &&
+        (isWritingNai || subPage == TextStudioSubPage.stories)) {
+      final targetStoryId = activeStory.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final curId = ref.read(textStudioControllerProvider).activeStoryId;
+        if (curId != targetStoryId) {
+          controller.selectStory(targetStoryId);
+        }
+      });
+    }
     final activeModel = activeStory != null
         ? controller.resolveModelOption(activeStory)
         : models.first;
@@ -948,7 +1029,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
 
     return TextAgentDockHost(
-      child: subPage == TextStudioSubPage.writing
+      child:
+          subPage == TextStudioSubPage.writing &&
+              writingEngineMode == WritingEngineMode.pi
           ? const WritingStudioWiring()
           : TextStudioView(
         sceneViewportBuilder:
@@ -973,7 +1056,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             ),
         data: TextStudioViewData(
           subPage: _mapSubPage(subPage),
-          stories: state.stories,
+          workbenchScope: workbenchScope,
+          stories: scopedStories,
           folders: state.folders,
           codexFolders: state.codexFolders,
           activeStory: activeStory,
@@ -1054,13 +1138,19 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             opening: opening,
             engine: engine,
           );
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.stories;
+          _routeToStoryWorkbench(engine ?? TextStoryEngine.officialNai, mode);
         },
         onCreateFromScenario: (tpl, {engine}) {
           controller.createFromScenario(tpl, engine: engine);
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.stories;
+          final resolvedEngine =
+              engine ??
+              (tpl.supportedEngines.contains(TextStoryEngine.officialNai) &&
+                      tpl.mode == TextStoryMode.story
+                  ? TextStoryEngine.officialNai
+                  : (tpl.supportedEngines.isNotEmpty
+                        ? tpl.supportedEngines.first
+                        : TextStoryEngine.officialNai));
+          _routeToStoryWorkbench(resolvedEngine, tpl.mode);
         },
         onDeleteStory: controller.deleteStory,
         onRenameStory: controller.renameActiveStory,
@@ -1351,8 +1441,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             folderId: folderId,
             bindDefaultPersona: personaId == null,
           );
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.stories;
+          _routeToStoryWorkbench(engine ?? TextStoryEngine.officialNai, mode);
         },
         onStartScenario: (tpl, {engine, personaId, openingIndex = 0}) {
           controller.createFromScenario(
@@ -1362,8 +1451,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             openingIndex: openingIndex,
             bindDefaultPersona: personaId == null,
           );
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.stories;
+          final resolvedEngine =
+              engine ??
+              (tpl.supportedEngines.contains(TextStoryEngine.officialNai) &&
+                      tpl.mode == TextStoryMode.story
+                  ? TextStoryEngine.officialNai
+                  : (tpl.supportedEngines.isNotEmpty
+                        ? tpl.supportedEngines.first
+                        : TextStoryEngine.officialNai));
+          _routeToStoryWorkbench(resolvedEngine, tpl.mode);
         },
         onAddLorebookEntry: (entry) => controller.addLorebook(
           name: entry.name,
@@ -1725,6 +1821,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             unawaited(controller.deleteStageBackdrop(backdropId)),
         onPreviewStageVisual: controller.previewStageVisualOp,
         onClearStageVisual: controller.clearStageVisual,
+        onSwitchToWritingPi: () => unawaited(
+          ref
+              .read(writingStudioControllerProvider.notifier)
+              .setEngineMode(WritingEngineMode.pi),
+        ),
       ),
       ),
     );

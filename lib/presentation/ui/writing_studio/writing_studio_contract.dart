@@ -82,6 +82,9 @@ class WritingStudioViewData {
     required this.resolvedArchivistProviderId,
     required this.resolvedArchivistModelId,
     required this.resolvedArchivistEffort,
+    this.engineMode = WritingEngineMode.pi,
+    this.docFontFamily,
+    this.availableSystemFonts = const [],
     this.lastNotice,
   });
 
@@ -112,6 +115,9 @@ class WritingStudioViewData {
   final String resolvedArchivistProviderId;
   final String resolvedArchivistModelId;
   final String resolvedArchivistEffort;
+  final WritingEngineMode engineMode;
+  final String? docFontFamily;
+  final List<String> availableSystemFonts;
   final String? lastNotice;
 
   bool get archivistEnabled => activeProject?.archivistEnabled ?? true;
@@ -163,6 +169,8 @@ class WritingStudioActions {
     required this.onOpenWorkspaceFolder,
     required this.onOpenModelSettings,
     required this.onRefreshWorkspace,
+    this.onSetDocFontFamily,
+    this.onSetEngineMode,
   });
 
   final VoidCallback onMountFolder;
@@ -198,4 +206,6 @@ class WritingStudioActions {
   final VoidCallback onOpenWorkspaceFolder;
   final VoidCallback onOpenModelSettings;
   final VoidCallback onRefreshWorkspace;
+  final ValueChanged<String?>? onSetDocFontFamily;
+  final ValueChanged<WritingEngineMode>? onSetEngineMode;
 }

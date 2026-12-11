@@ -27,6 +27,17 @@ enum WritingWritePermission {
   };
 }
 
+/// 写作工坊引擎分栏：Pi 长篇双代理写作框架 vs NovelAI 官方小说续写。
+enum WritingEngineMode {
+  pi,
+  nai;
+
+  static WritingEngineMode fromName(String? raw) => switch (raw) {
+    'nai' => WritingEngineMode.nai,
+    _ => WritingEngineMode.pi,
+  };
+}
+
 /// 写作工坊中栏主视图态。
 enum WritingStageMode { writer, document, diff }
 
