@@ -611,6 +611,7 @@ Board Craft & Organization Rules:
           story.id,
           committed,
           position: (params['position'] as String?)?.trim(),
+          afterId: (params['after_id'] as String?)?.trim(),
         );
         onSceneCommitted?.call(committed);
         return naiAgentTextResult({

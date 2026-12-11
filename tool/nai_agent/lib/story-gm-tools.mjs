@@ -79,7 +79,7 @@ export const boardAgentBridgeToolDefinition = {
 
 export const lorebookManageToolDefinition = {
   name: 'lorebook_manage',
-  description: 'Manage Lorebook entries scoped exclusively to the current story (list, get, upsert, delete). Supports free-form custom category names fitting the story genre (empty string = uncategorized), optional evocative icon key (e.g. person, torii, city, castle, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
+  description: 'Manage Lorebook entries in the active story (list/get also inspect attached World & Setting Packs and enabled General Asset Pool entries; upsert/delete write exclusively to the current story). Supports free-form custom category names fitting the story genre (empty string = uncategorized), optional evocative icon key (e.g. person, torii, city, castle, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
   parameters: Type.Object({
     action: E(['list', 'get', 'upsert', 'delete']),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
@@ -121,7 +121,7 @@ export const scheduleEventToolDefinition = {
     delay_seconds: Type.Optional(Type.Integer({ minimum: 10, maximum: 600 })),
     kind: Type.Optional(E(['event', 'deadline'])),
     label: Type.Optional(Type.String({ maxLength: 80 })),
-    tag: Type.Optional(Type.String({ maxLength: 16 })),
+    tag: Type.Optional(Type.String({ maxLength: 12 })),
     icon: Type.Optional(Type.String({ maxLength: 40 })),
     tone: Type.Optional(Type.String({ maxLength: 24 })),
     fx: Type.Optional(E(['sweep', 'pulse', 'tremor', 'glitch', 'beacon', 'none'])),
@@ -190,9 +190,9 @@ export const deckManageToolDefinition = {
     icon: Type.Optional(Type.String({ maxLength: 40 })),
     tone: Type.Optional(Type.String({ maxLength: 24 })),
     size: Type.Optional(E(['sm', 'md', 'lg', 'xl'])),
-    width: Type.Optional(Type.Number({ minimum: 300, maximum: 640 })),
-    max_height: Type.Optional(Type.Number({ minimum: 220, maximum: 520 })),
-    columns: Type.Optional(E([1, 2])),
+    width: Type.Optional(Type.Union([Type.Number({ minimum: 300, maximum: 640 }), Type.Null()])),
+    max_height: Type.Optional(Type.Union([Type.Number({ minimum: 220, maximum: 520 }), Type.Null()])),
+    columns: Type.Optional(Type.Union([E([1, 2]), Type.Null()])),
     tab_id: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
     tab_title: Type.Optional(Type.String({ minLength: 1, maxLength: 48 })),
     tab_icon: Type.Optional(Type.String({ maxLength: 40 })),
@@ -224,14 +224,26 @@ const stageAmbLayerSchema = Type.Object({
   pitch: Type.Optional(Type.Number({ minimum: 0.75, maximum: 1.3 })),
 }, { additionalProperties: false });
 
+const stageBgmSchema = Type.Union([
+  Type.String({ minLength: 1, maxLength: 80 }),
+  Type.Object({
+    id: Type.String({ minLength: 1, maxLength: 80 }),
+    vol: Type.Optional(Type.Number({ minimum: 0.05, maximum: 1.0 })),
+    fade: Type.Optional(Type.Integer({ minimum: 80, maximum: 6000 })),
+    fadeMs: Type.Optional(Type.Integer({ minimum: 80, maximum: 6000 })),
+    loop: Type.Optional(Type.Boolean()),
+  }, { additionalProperties: false }),
+]);
+
 export const storyStageToolDefinition = {
   name: 'story_stage',
   description: [
-    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, persistent ambient soundscape layers, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
+    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, scene backdrop image, single-track BGM music, persistent ambient sound layers, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
     '- `subtitle`: set or update the short caption under the story title (pass "" to clear).',
     '- `bg_fx`: persistent low-opacity ambient atmosphere behind prose (`none` | `vignette` | `mist` | `embers` | `rain` | `snow` | `static`), tinted by optional `bg_tone` (semantic color or `#RRGGBB`) and `bg_intensity` (`low` | `mid` | `high`). Clear back to `none` (or `clear_bg_fx: true`) when the scene calms down.',
     '- `bg_image` / `bg_transition` / `bg_blur` / `clear_bg_image`: when `[Story Visual Stage Assets]` lists scene backdrops, switch full-bleed scene background image by `bg_image` id (`bg_transition`: `fade` | `black`, optional `bg_blur: true` for inner-monologue focus; `clear_bg_image: true` clears back to clean canvas).',
-    '- `amb_layers` / `clear_amb`: stack or adjust persistent ambient soundscape layers (`id` from built-in ambience library or `custom:<id>`, plus optional `vol`/`fade`/`filter`/`pan`/`pitch`); pass `clear_amb: true` to smoothly fade out existing ambient layers (alone to silence, or combined with `amb_layers` to replace).',
+    '- `bgm` / `clear_bgm`: play or crossfade single-track story music when `[Story Music BGM]` lists tracks (string `custom:<id>` or `{id, vol?, fade?, loop?}`; pass `clear_bgm: true` or `bgm: "off"` to fade out BGM cleanly).',
+    '- `amb_layers` / `clear_amb`: stack or adjust persistent ambient sound layers (`id` from built-in ambience library or `custom:<id>`, plus optional `vol`/`fade`/`filter`/`pan`/`pitch`); pass `clear_amb: true` to smoothly fade out existing ambient layers (alone to silence, or combined with `amb_layers` to replace).',
     '- `pulse_fx`: one-shot dramatic canvas cue (`flash` lightning/camera, `quake` brief tremor, `heartbeat` crimson vignette throb) that plays once and does not persist.',
     '- `composer_fx`: restrained outer-rim aura around the fixed floating composer (`none` | `mist` | `embers` | `frost` | `pulse` | `sweep` | `glitch`) with optional `composer_tone`. Clear back to `none` (or `clear_composer_fx: true`) when tension subsides.',
     '- `choices`: optional curated list (up to 4) of pivotal player choices with optional `icon`, `tone`, `shape` (`clean`|`chamfer`|`seal`|`jagged`), `fx` (`none`|`blood`|`ember`|`glint`|`tremor`|`glitch`|`pulse`), and `hint`. Use sparingly—ordinary turns stay clean.',
@@ -250,6 +262,8 @@ export const storyStageToolDefinition = {
     composer_fx: Type.Optional(E(['none', 'mist', 'embers', 'frost', 'pulse', 'sweep', 'glitch'])),
     composer_tone: Type.Optional(Type.String({ maxLength: 24 })),
     clear_composer_fx: Type.Optional(Type.Boolean()),
+    bgm: Type.Optional(stageBgmSchema),
+    clear_bgm: Type.Optional(Type.Boolean()),
     amb_layers: Type.Optional(Type.Array(stageAmbLayerSchema, { maxItems: 6 })),
     clear_amb: Type.Optional(Type.Boolean()),
     choices: Type.Optional(Type.Array(stageChoiceSchema, { maxItems: 4 })),
@@ -323,6 +337,7 @@ export const boardAgentToolDefinitions = [
       state_schema: Type.Optional(Type.Record(Type.String(), Type.String())),
       actions_emitted: Type.Optional(Type.Array(Type.String({ maxLength: 200 }), { maxItems: 24 })),
       position: Type.Optional(E(['top', 'bottom'])),
+      after_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
       icon: Type.Optional(Type.String({ maxLength: 40 })),
       tone: Type.Optional(Type.String({ maxLength: 24 })),
       title_border: Type.Optional(Type.Boolean()),

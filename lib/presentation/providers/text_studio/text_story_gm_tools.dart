@@ -1654,13 +1654,14 @@ class TextStoryGmTools {
     }
 
     final clearBgm = params['clear_bgm'] == true;
+    var bgmRequestedOff = false;
     TextSoundBgmState? parsedBgm;
     if (params.containsKey('bgm') && params['bgm'] != null) {
       final rawBgm = params['bgm'];
       if (rawBgm is String) {
         final resolved = TextSoundscapeCatalog.resolveBgmId(rawBgm);
         if (resolved == 'off') {
-          // Handled below via effectiveClearBgm
+          bgmRequestedOff = true;
         } else if (resolved != null) {
           parsedBgm = TextSoundBgmState(id: resolved);
         }
@@ -1669,24 +1670,22 @@ class TextStoryGmTools {
         final resolved = TextSoundscapeCatalog.resolveBgmId(
           m['id']?.toString() ?? '',
         );
-        if (resolved != null && resolved != 'off') {
+        if (resolved == 'off') {
+          bgmRequestedOff = true;
+        } else if (resolved != null) {
           parsedBgm = TextSoundBgmState(
             id: resolved,
             vol: ((m['vol'] as num?)?.toDouble() ?? 0.65).clamp(0.05, 1.0),
             fadeMs: ((m['fade'] as num?)?.toInt() ??
                     (m['fadeMs'] as num?)?.toInt() ??
                     1200)
-                .clamp(120, 8000),
+                .clamp(80, 6000),
             loop: m['loop'] != false,
           );
         }
       }
     }
-    final effectiveClearBgm =
-        clearBgm ||
-        (params['bgm'] is String &&
-            TextSoundscapeCatalog.resolveBgmId(params['bgm'] as String) ==
-                'off');
+    final effectiveClearBgm = clearBgm || bgmRequestedOff;
 
     final clearAmb = params['clear_amb'] == true;
     List<TextSoundAmbLayer>? parsedAmbLayers;

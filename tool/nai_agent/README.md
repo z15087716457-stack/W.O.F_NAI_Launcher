@@ -4,7 +4,7 @@
 
 此目录是生产业务宿主，使用官方 Pi SDK。版本由 `package-lock.json` 固定，许可证随包保留。
 
-在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=24.14.0。发布包将 Node 24.18.0、固定依赖、许可与内置 Skill（skills/nai-studio、skills/nai-prompt）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
+在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=24.14.0。发布包将 Node 24.18.0、固定依赖、许可与内置 Skill（图像 `skills/nai-studio`、`skills/nai-prompt` 及文本工作区 `skills-text/nai-text-studio`）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
 
 Flutter 入口为 lib/presentation/providers/nai_agent/：工作区控制器持久化目录、聊天元数据、输入与原始附件；starter 按需解析既有模型服务/安全存储并创建私有 stdio 子进程。宿主按聊天需要启动；工具栏或收起态小部件先用 `ref.exists` 判断控制器是否存在，避免只为显示状态触发初始化。聊天历史只由官方 Pi 保存；切工作区不自动改生图页。源码与安装包状态分别记录，交付流程见仓库 DEVELOPMENT.md。
 
@@ -18,7 +18,7 @@ JSONL 协议版本为 1。init 的私有 config／mcp 只通过 stdin 传输，�
 
 模型密钥/headers 不进入提示词、会话或参数命令行；提供者错误若回显凭据，在进入 Pi 持久化前脱敏。自定义 header/model body 从现有安全存储读取。Pi 的请求许可交给 Flutter，与翻译请求共用服务商并发额度；等待可取消，不占网络超时。每次显式运行默认最多 32 个模型请求（可设 1–200），达到上限保存进度并等待明确继续。
 
-持久数据默认在 Studio 程序旁的 agent-data/，避开 Flutter data/。工作区稳定 ID 与显示名分离；chat 元数据只是 Pi JSONL 的引用，空聊天不会伪造 Pi 历史。附件原始文件留在工作区，上传按已有图像优化规则处理。中断任务和待发送输入只恢复到可查看状态，不自动重发；编辑消息使用 Pi navigateTree 保留旧分支。正在运行的聊天切换到后台可继续；闲置子进程退出以避免积累内存。生图配置快照已可保存，完整草稿／积木载入已接入现有 snapshot 工具。启动器工作区资料集中于项目根 .W.O.F/，cwd 仍为项目根；会话、附件、快照、Skill、指令和 MCP 凭据均使用该受管理目录。旧工作区按现有备份／迁移流程处理，现存项目文件优先。
+持久数据默认在 Studio 程序旁的 agent-data/（图像 Agent）与 text-agent-data/（文本 Agent），避开 Flutter data/。文本工作区另支持 `text`（文本 Agent，MCP 组 `nai_text`）、`story_gm`（故事主引擎，直出 `board_agent` / `lorebook_manage` / `schedule_event` / `roll_check` / `deck_manage` / `story_stage`）与 `board_agent`（7 个动态面板与微场景工匠工具）三种隔离 Profile。工作区稳定 ID 与显示名分离；chat 元数据只是 Pi JSONL 的引用，空聊天不会伪造 Pi 历史。附件原始文件留在工作区，上传按已有图像优化规则处理。中断任务和待发送输入只恢复到可查看状态，不自动重发；编辑消息使用 Pi navigateTree 保留旧分支。正在运行的聊天切换到后台可继续；闲置子进程退出以避免积累内存。生图配置快照已可保存，完整草稿／积木载入已接入现有 snapshot 工具。启动器工作区资料集中于项目根 .W.O.F/，cwd 仍为项目根；会话、附件、快照、Skill、指令和 MCP 凭据均使用该受管理目录。旧工作区按现有备份／迁移流程处理，现存项目文件优先。
 
 测试使用临时工作区、合成图片/草稿和本地 HTTP/SSE，覆盖五协议的实际序列化与工具回合、超时、图像能力拒绝、错误脱敏及覆盖限制。Flutter 另测真实生产 writer/备份/版本冲突/取消，以及 Dart → Node → HTTP → 三个工具闭环。CPA 的独立授权实测记录在项目阶段 B 文档，npm test 不调用真实账户。
 
@@ -28,4 +28,4 @@ CodeMode 使用官方 QuickJS，没有另造执行器。MCP 调用继续走原 S
 
 MCP 重连时从官方会话恢复仍可用的工具，隐藏／禁用与后续卸载保持有效。agent_settled 的 aborted 和工具 durationMs 经原 JSONL 直接传递。宿主沿用现有 JSONL 协议，MCP 配置使用 SDK 完整校验，覆盖暴露模式、旧别名与 OAuth 回调规则。缓存保温沿用 Studio 显式模式，默认 streaming，延时使用官方共享函数；关闭后运行中再开启及未知计费状态的兼容处理仍保留。1.5.0 会话恢复及续聊已验证，见[Pi 1.5.2 历史升级核验](../../docs/pi-1.5.2-upgrade-2026-11-17.md)。工具声明继续直接使用 typebox 生成 JSON Schema，实际参数交给 Pi 的 pi-schema 验证与转换。
 
-Skill（2026-10-18）：宿主启用 Pi 原生 Skill，来源由 Studio 决定——内置 `skills/`（只读，随版本更新）、全局 `agent-data/skills/`、当前工作区 `.W.O.F/skills/`，同名时工作区 > 全局 > 内置；不读取工作区内 `.agents/skills` 或 `.pi`。`lib/skills.mjs` 用 Pi 的加载器解析并应用开关／“仅手动”，Pi 负责目录格式与 `/skill:` 展开；`list-skills.mjs` 供设置页列出同一结果。系统提示词只留入口地图，业务工具用法在 `nai-studio`。
+Skill（2026-10-18）：宿主启用 Pi 原生 Skill，来源由 Studio 决定——内置 `skills/`（图像工作区）与 `skills-text/`（文本工作区 `nai-text-studio`，只读随版本更新）、全局 `agent-data/skills/`（或 `text-agent-data/skills/`）、当前工作区 `.W.O.F/skills/`，同名时工作区 > 全局 > 内置；不读取工作区内 `.agents/skills` 或 `.pi`。`lib/skills.mjs` 用 Pi 的加载器解析并应用开关／“仅手动”，Pi 负责目录格式与 `/skill:` 展开；`list-skills.mjs` 供设置页列出同一结果。系统提示词只留入口地图，业务工具用法在 `nai-studio` / `nai-text-studio`。

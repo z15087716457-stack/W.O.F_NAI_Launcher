@@ -1,12 +1,12 @@
-# Lorebook 与故事设定库（Story Codex）编写指南
+# Lorebook 与故事设定库（Story Codex 3.1）编写指南
 
-## 1. 作用域规划：故事专属 vs 共享世界观组
-- **故事专属词条（`story_id`）**：只服务于当前故事的主角状态、独有 NPC、局部线索、本局独有地点。用 `lorebook_manage(create / batch_create, story_id=...)` 写入，避免污染其他故事。
-- **共享世界观组（`group_id`）**：适合多局跑团或同世界观系列小说复用的通用设定（世界法则、大型势力、常驻城市、通用物品体系）。流程：
-  1. `lorebook_group_manage(action='create', name=..., description=...)` 创建共享组；
-  2. `lorebook_manage(action='batch_create', group_id=..., entries=[...])` 批量入组；
+## 1. 三层作用域规划：故事专属 · 世界与设定包 · 通用素材库
+- **故事专属词条（`story_id`）**：只服务于当前故事的临时 NPC、局部线索、本局独有事件。用 `lorebook_manage(create / batch_create, story_id=...)` 写入，避免污染其他故事。
+- **世界与设定包（`group_id`）**：独立存在的世界观项目与轻量世界书（Codex 3.1 中「完整设定项目」含世界书/背景/音频/关联角色，「轻量世界书」专注纯词条，均可跨故事挂载与按故事细粒度删减）。流程：
+  1. `lorebook_group_manage(action='create', name=..., description=...)` 创建设定包；
+  2. `lorebook_manage(action='batch_create', group_id=..., entries=[...])` 批量写入词条；
   3. `lorebook_group_manage(action='attach_story', id=group_id, story_id=...)` 挂载到目标故事。
-- **禁止遗留未分配孤儿词条**：切勿不传 `story_id` 也不传 `group_id` 批量建词条；若 `lorebook_manage(action='list', scope='unassigned')` 发现旧遗留词条，可询问用户后用 `lorebook_manage(action='batch_move', ids=[...], story_id=... / group_id=...)` 归档或清理。
+- **通用素材库 · 通用词条（`story_id: null, group_id: null` / `scope='unassigned'`）**：这是 Codex 3.1 正式的「通用词条」池（与通用背景、基础声库并列，按故事开关「启用通用素材库」按需引入）。**切勿将其当作旧版遗留孤儿词条清理或删除**；只有用户明确要求整理通用词条时才使用 `batch_move` 或 `set_categories(story_id: null, group_id: null, categories=[...])`。
 
 ## 2. 触发关键词（`keys`）铁律
 - 每条词条设置 **2–6 个**精准关键词，兼顾全称、简称与常见称呼（例如：`["潮汐钟楼", "钟楼", "铜摆", "配重井"]`）。
@@ -26,10 +26,10 @@
 - **道具**：外观材质、常规用途、隐藏特性或代价、触发异常反应的条件。
 - **规则/禁忌**：生效边界、违背后果、世人对它的认知误区。
 
-## 5. 自由分类、三层图标与进阶触发最佳实践
-- **玩家主角请用 `persona_manage`（第三方引擎）**：主角自身档案（姓名、`{{user}}`、性格外貌）直接建为玩家人设并 `bind_story`，不要用 `你`/`少女` 等高频代词做世界书关键词，避免正文满屏绿线高亮。
+## 5. 角色与实体库、自由分类与进阶触发最佳实践
+- **主角与常驻角色/实体请用 `persona_manage`（第三方引擎）**：主角自身档案（姓名、`{{user}}`、性格外貌）在「角色与实体库」建为 `kind="character"` 并 `bind_story`；常驻参演 NPC 或可上台的无线电/道具实体可建为 `character`/`entity` 并 `mount_story` 挂载进故事，不要用 `你`/`少女` 等高频代词做世界书关键词，避免正文满屏绿线高亮。
 - **自由分类与三层图标体系**：
-  - `category` 是**自由字符串**（默认预建 `角色 / 地点 / 道具 / 势力 / 规则`，可删改，空串为未分类）；遇到特色题材应主动调用 `lorebook_manage(action='set_categories', categories=[...], category_icons={...})` 建立专属分类并统一配图标（如 `{"PTQ特殊异常": "anomaly", "海边地点": "torii", "记忆碎片": "hourglass"}`）；
+  - `category` 是**自由字符串**（设定包与故事默认预建 `角色 / 地点 / 道具 / 势力 / 规则`，通用词条默认 `["规则"]`，均可自由增删改，空串为未分类）；遇到特色题材应主动调用 `lorebook_manage(action='set_categories', categories=[...], category_icons={...})` 建立专属分类并统一配图标（如 `{"PTQ特殊异常": "anomaly", "海边地点": "torii", "记忆碎片": "hourglass"}`）；
   - 图标按「**词条专属 `icon` > 分类 `category_icons` > 默认语义映射 > `book`**」三层解析；常用叙事图标键包括 `person`、`groups`、`torii`、`city`、`castle`、`landscape`、`wave`、`clock`、`hourglass`、`key`、`sword`、`bow`、`parchment`、`compass`、`map`、`chest`、`lantern`、`cat`、`feather`、`anomaly`、`skull`、`dossier`、`magnifying_glass`、`lock`、`mask`、`bell`、`mail`、`shield`、`book`、`planet`、`rocket`、`chip`、`terminal`、`ship`、`store`、`coffee`；
   - 世界铁律、全局基调 → `category: "规则"`（或题材专属规则分类）+ `trigger_mode: "constant"`（不靠关键词也不画绿线）；
   - 常规角色/地点/道具 → 按中文/题材自由分类名 + `trigger_mode: "keyword"`；

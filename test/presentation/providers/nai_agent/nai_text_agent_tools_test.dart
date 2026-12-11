@@ -125,7 +125,11 @@ void main() {
       expect(story['engine'], 'officialNai');
       expect(story['story_version'], isA<String>());
       expect((story['story_version'] as String).isNotEmpty, isTrue);
-      expect(story['adventure_notes'], isA<Map>());
+      // Official NAI stories omit third-party-only adventure_notes / suggestions / persona_id
+      expect(story.containsKey('adventure_notes'), isFalse);
+      expect(story.containsKey('suggestions'), isFalse);
+      expect(story.containsKey('persona_id'), isFalse);
+      expect((details['counts'] as Map)['folders'], isA<int>());
       expect(details['lorebooks'], isA<List>());
       expect(details['lorebook_groups'], isA<List>());
       expect(details['available_models'], isA<List>());
@@ -262,6 +266,7 @@ void main() {
         {
           'expected_version': version,
           'memory': '林雾已拿到配重井钥匙。',
+          'authors_note': '[ 悬疑慢节奏，重环境细节。 ]',
           'adventure_notes': {
             'location': '钟楼配重井底',
             'add_items': ['黄铜钥匙'],
@@ -274,13 +279,17 @@ void main() {
         },
         token,
       );
-      expect((updated['details'] as Map)['story_version'], isNot(equals(version)));
+      final updatedDetails = updated['details'] as Map<String, dynamic>;
+      expect(updatedDetails['story_version'], isNot(equals(version)));
+      expect(
+        updatedDetails['ignored_third_party_only_fields'],
+        containsAll(['adventure_notes', 'suggestions']),
+      );
       final story = controller.state.activeStory!;
       expect(story.memory, '林雾已拿到配重井钥匙。');
-      expect(story.adventureNotes.location, '钟楼配重井底');
-      expect(story.adventureNotes.items, contains('黄铜钥匙'));
-      expect(story.suggestions.length, 2);
-      expect(story.suggestions.first.label, '探查铁门');
+      expect(story.authorsNote, '[ 悬疑慢节奏，重环境细节。 ]');
+      expect(story.adventureNotes.isEmpty, isTrue);
+      expect(story.suggestions, isEmpty);
     });
 
     test('B5 dual-engine lifecycle: thirdParty create_story, same-engine switch, engine_mismatch, board_agent, oocUser & delete_story', () async {
@@ -577,7 +586,14 @@ void main() {
         token,
       );
       expect(controller.state.activeStory!.engine, TextStoryEngine.thirdParty);
-      expect(controller.state.activeStory!.authorsNote, contains('舱压仪表条'));
+      expect(
+        controller.state.activeStory!.initialBoardBlueprint,
+        contains('舱压仪表条'),
+      );
+      expect(
+        controller.state.activeStory!.authorsNote,
+        isNot(contains('舱压仪表条')),
+      );
 
       // 4. Create and apply a custom thirdParty Pi style preset, plus apply built-in pi_deep_rp
       final piPresetRes = await tools.execute(

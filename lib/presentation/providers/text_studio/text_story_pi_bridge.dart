@@ -516,7 +516,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         story.stageState.toContextSummary(),
       ];
       dynamicNotes.add(
-        '[Story Stage — subtitle, canvas atmosphere, composer aura, BGM & active soundscape; update or clear via story_stage or inline <bgm/> / <amb/>]\n'
+        '[Story Stage — subtitle, canvas atmosphere, composer aura, BGM/ambience & visual stage; update or clear via story_stage or inline <bgm/> / <amb/> / <bg/> / <cue/>]\n'
         '${stageParts.join(' | ')}',
       );
     }
@@ -603,7 +603,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       }
       if (effectiveEntities.isNotEmpty) {
         visualLines.add(
-          'Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" style="none|silhouette|comms|glitch|memory|backlight" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom|hit|startle|flash_in|dissolve" glow? solo? leave?/> or <say name="..." pose? expr? style? kine? flip?> + mid-line <expr id="..." style? fx? kine?/>):',
+          'Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" style="none|silhouette|comms|glitch|memory|backlight" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom|hit|startle|flash_in|dissolve" glow? solo? leave?/> or <say name="..." pose? expr? slot? style? kine? flip?> + mid-line <expr id="..." style? fx? kine?/>):',
         );
         for (final e in effectiveEntities) {
           visualLines.add(e.toCompactPromptLine());
@@ -714,7 +714,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         '<ooc_chat>\n'
         'The player is speaking to you OUT OF CHARACTER (behind the scenes). '
         'Reply strictly out of character in a helpful, concise GM/co-author voice. '
-        'You may call board_agent or lorebook_manage if asked, and report the outcome. '
+        'You may call board_agent, lorebook_manage, deck_manage, or story_stage if asked, and report the outcome. '
         'Do NOT write story prose in this reply.\n\n'
         '${expander.expand(trimmedInput)}\n'
         '</ooc_chat>',
@@ -1365,10 +1365,15 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         return target.isNotEmpty ? '$action · $target' : action;
       case 'story_stage':
         final parts = <String>[
+          if (args['clear_bg_image'] == true) 'clear_bg_image',
+          if (args['bg_image'] != null) 'bg_image=${args['bg_image']}',
           if (args['clear_bg_fx'] == true) 'clear_bg_fx',
           if (args['bg_fx'] != null) 'bg=${args['bg_fx']}',
           if (args['clear_composer_fx'] == true) 'clear_composer_fx',
           if (args['composer_fx'] != null) 'composer=${args['composer_fx']}',
+          if (args['clear_bgm'] == true) 'clear_bgm',
+          if (args['bgm'] != null)
+            'bgm=${args['bgm'] is Map ? (args['bgm'] as Map)['id'] : args['bgm']}',
           if (args['clear_amb'] == true) 'clear_amb',
           if (args['amb_layers'] is List)
             'amb(${(args['amb_layers'] as List).length})',

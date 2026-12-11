@@ -43,6 +43,7 @@ class NaiTextAgentTools {
           'engine': story.engine.name,
           'mode': story.mode.name,
           'title': story.title,
+          'subtitle': story.subtitle,
           'folder': story.folder,
           'folderId': story.folderId,
           'modelId': story.modelId,
@@ -51,9 +52,21 @@ class NaiTextAgentTools {
           'tags': story.tags,
           'memory': story.memory,
           'authorsNote': story.authorsNote,
+          'initialBoardBlueprint': story.initialBoardBlueprint,
           'adventureNotes': story.adventureNotes.toJson(),
           'attachedLoreGroupIds': story.attachedLoreGroupIds,
+          'attachedGroupExclusions': {
+            for (final e in story.attachedGroupExclusions.entries)
+              e.key: e.value.toJson(),
+          },
           'personaId': story.personaId,
+          'mountedPersonaIds': story.mountedPersonaIds,
+          'useGeneralAssets': story.useGeneralAssets,
+          'defaultBackdropId': story.defaultBackdropId,
+          'stageEntities': story.stageEntities.map((e) => e.id).toList(),
+          'stageBackdrops': story.stageBackdrops.map((b) => b.id).toList(),
+          'customAudioEntries':
+              story.customAudioEntries.map((a) => a.id).toList(),
           'loreTokenBudget': story.loreTokenBudget,
           'loreScanDepth': story.loreScanDepth,
           'loreRecursiveScanning': story.loreRecursiveScanning,
@@ -461,7 +474,20 @@ class NaiTextAgentTools {
     'id': g.id,
     'name': g.name,
     'description': g.description,
+    'kind': g.kind.name,
+    if (g.folderId != null && g.folderId!.isNotEmpty) 'folder_id': g.folderId,
+    'order': g.order,
     'entry_count': allEntries.where((e) => e.groupId == g.id).length,
+    if (!g.isLightweightLorebook) ...{
+      'backdrop_count': g.stageBackdrops.length,
+      'audio_count': g.customAudioEntries.length,
+      'linked_persona_ids': g.linkedPersonaIds,
+      if (g.defaultBackdropId != null && g.defaultBackdropId!.isNotEmpty)
+        'default_backdrop_id': g.defaultBackdropId,
+    },
+    'lorebook_categories': g.lorebookCategories,
+    if (g.lorebookCategoryIcons.isNotEmpty)
+      'lorebook_category_icons': g.lorebookCategoryIcons,
   };
 
   Map<String, dynamic> _serializeBoardCardSummary(
@@ -637,15 +663,28 @@ class NaiTextAgentTools {
           'engine': story.engine.name,
           'mode': story.mode.name,
           'title': story.title,
+          if (story.subtitle.isNotEmpty) 'subtitle': story.subtitle,
           'folder': story.folder,
+          'folder_id': story.folderId,
           'model_id': story.modelId,
           'provider_id': story.providerId,
           'is_official_nai_model': false,
           'persona_id': story.personaId,
+          'mounted_persona_ids': story.mountedPersonaIds,
           'attached_lore_group_ids': story.attachedLoreGroupIds,
+          'use_general_assets': story.useGeneralAssets,
+          if (story.defaultBackdropId != null &&
+              story.defaultBackdropId!.isNotEmpty)
+            'default_backdrop_id': story.defaultBackdropId,
+          if (story.initialBoardBlueprint.isNotEmpty)
+            'initial_board_blueprint': story.initialBoardBlueprint,
           'lore_token_budget': story.loreTokenBudget,
           'lore_scan_depth': story.loreScanDepth,
           'lore_recursive_scanning': story.loreRecursiveScanning,
+          'stage_summary': story.stageState.toContextSummary(),
+          'stage_entity_count': story.stageEntities.length,
+          'stage_backdrop_count': story.stageBackdrops.length,
+          'custom_audio_count': story.customAudioEntries.length,
           if (story.isForked) ...{
             'forked_from_story_id': story.forkedFromStoryId,
             'forked_from_story_title': story.forkedFromStoryTitle,
@@ -724,13 +763,13 @@ class NaiTextAgentTools {
           'mode': story.mode.name,
           'title': story.title,
           'folder': story.folder,
+          'folder_id': story.folderId,
           'lorebook_categories': story.lorebookCategories,
           if (story.lorebookCategoryIcons.isNotEmpty)
             'lorebook_category_icons': story.lorebookCategoryIcons,
           'model_id': story.modelId,
           'provider_id': story.providerId,
           'is_official_nai_model': true,
-          'persona_id': story.personaId,
           'attached_lore_group_ids': story.attachedLoreGroupIds,
           'lore_token_budget': story.loreTokenBudget,
           'lore_scan_depth': story.loreScanDepth,
@@ -739,9 +778,7 @@ class NaiTextAgentTools {
           'tags': story.tags,
           'memory': story.memory,
           'authors_note': story.authorsNote,
-          'adventure_notes': story.adventureNotes.toJson(),
           'params': story.params.toJson(),
-          'suggestions': story.suggestions.map((s) => s.toJson()).toList(),
           'total_blocks': story.blocks.length,
           'total_chars': story.totalCharacters,
           'turn_count': story.turnCount,
@@ -833,23 +870,20 @@ class NaiTextAgentTools {
       'lorebook_groups': state.lorebookGroups
           .map((g) => _serializeLorebookGroup(g, state.lorebooks))
           .toList(),
+      'general_assets': {
+        'backdrop_count': state.generalAssets.stageBackdrops.length,
+        'custom_audio_count': state.generalAssets.customAudioEntries.length,
+        'base_audio_count': state.generalAssets.baseAudioEntries.length,
+        'lorebook_categories': state.generalAssets.lorebookCategories,
+        if (state.generalAssets.lorebookCategoryIcons.isNotEmpty)
+          'lorebook_category_icons': state.generalAssets.lorebookCategoryIcons,
+      },
       'counts': {
         'stories': state.stories.length,
         'personas': state.personas.length,
         'lorebooks': state.lorebooks.length,
-        'folders': state.folders
-          .map(
-            (f) => {
-              'id': f.id,
-              'name': f.name,
-              if (f.iconName != null) 'icon': f.iconName,
-              'story_count': state.stories
-                  .where((s) => s.folderId == f.id)
-                  .length,
-            },
-          )
-          .toList(),
-      'lorebook_groups': state.lorebookGroups.length,
+        'folders': state.folders.length,
+        'lorebook_groups': state.lorebookGroups.length,
         'custom_presets': state.customPresets.length,
         'scenarios': state.customScenarios.length,
         'custom_scenarios': state.customScenarios.length,
@@ -1083,7 +1117,9 @@ class NaiTextAgentTools {
                     .where((g) => g.id == filterGroupId)
                     .firstOrNull
                     ?.lorebookCategories ??
-                LorebookCategories.defaultCategories,
+                LorebookCategories.defaultCategories
+          else if (listScope == 'unassigned')
+            'categories': state.generalAssets.lorebookCategories,
           'entries': filtered.map((e) => _serializeLorebook(e)).toList(),
         });
 
@@ -1333,10 +1369,14 @@ class NaiTextAgentTools {
         }
         final targetGroupId = (params['group_id'] as String?)?.trim();
         final hasGroup = targetGroupId != null && targetGroupId.isNotEmpty;
+        final hasExplicitStory = params.containsKey('story_id');
+        final rawStoryId = (params['story_id'] as String?)?.trim();
         final targetStoryId = hasGroup
             ? null
-            : ((params['story_id'] as String?)?.trim().isNotEmpty == true
-                  ? (params['story_id'] as String).trim()
+            : (hasExplicitStory
+                  ? (rawStoryId != null && rawStoryId.isNotEmpty
+                        ? rawStoryId
+                        : null)
                   : state.activeStory?.id);
         final nextCats = LorebookCategories.normalizeList(
           rawCats.map((e) => e.toString()),
@@ -1350,7 +1390,7 @@ class NaiTextAgentTools {
             : (targetStoryId != null
                   ? (_findStory(targetStoryId)?.lorebookCategories ??
                         const <String>[])
-                  : const <String>[]);
+                  : state.generalAssets.lorebookCategories);
         final deleted = prevCats.where((c) => !nextCats.contains(c)).toSet();
         Map<String, String>? categoryIcons;
         if (params['category_icons'] is Map) {
@@ -1771,17 +1811,17 @@ class NaiTextAgentTools {
     final ignoredNaiFields = <String>[];
     final ignoredThirdPartyFields = <String>[];
     final notesPatch = params['adventure_notes'];
-    var nextNotes = story.adventureNotes;
+    final nextNotes = story.adventureNotes;
     if (story.isThirdPartyEngine) {
       if (params.containsKey('genre')) ignoredNaiFields.add('genre');
       if (params.containsKey('tags')) ignoredNaiFields.add('tags');
       if (notesPatch is Map) ignoredNaiFields.add('adventure_notes');
     } else {
       if (notesPatch is Map) {
-        nextNotes = _applyAdventureNotesPatch(
-          story.adventureNotes,
-          Map<String, dynamic>.from(notesPatch),
-        );
+        ignoredThirdPartyFields.add('adventure_notes');
+      }
+      if (params.containsKey('suggestions')) {
+        ignoredThirdPartyFields.add('suggestions');
       }
       if (params.containsKey('prompt_modules')) {
         ignoredThirdPartyFields.add('prompt_modules');
@@ -1791,7 +1831,8 @@ class NaiTextAgentTools {
       }
     }
 
-    final nextSuggestions = params.containsKey('suggestions')
+    final nextSuggestions = story.isThirdPartyEngine &&
+            params.containsKey('suggestions')
         ? _parseSuggestionsParam(params['suggestions'])
         : story.suggestions;
 
@@ -1909,8 +1950,6 @@ class NaiTextAgentTools {
         'prompt_modules': updated.params.promptModules
             .map((m) => m.toJson())
             .toList(),
-      if (!updated.isThirdPartyEngine)
-        'adventure_notes': updated.adventureNotes.toJson(),
       if (ignoredNaiFields.isNotEmpty)
         'ignored_nai_only_fields': ignoredNaiFields,
       if (ignoredThirdPartyFields.isNotEmpty)

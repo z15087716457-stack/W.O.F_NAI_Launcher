@@ -77,22 +77,26 @@ const lorebookItemSchema = Type.Object({
 export const textDomainTools = [
   {
     name: 'persona_manage',
-    description: 'Manage Player Personas (list, get, create, update, delete, set_default, bind_story). Personas define the player protagonist identity and {{user}} macro expansion cleanly in <turn_context> without invalidating static System Prompt KV cache.',
+    description: 'Manage the Character & Entity Library (list, get, create, update, delete, set_default, bind_story, mount_story, unmount_story). Supports both characters (`kind="character"`, usable as player protagonist via `bind_story` for `{{user}}` or cast members via `mount_story`) and props/entities (`kind="entity"`, mounted via `mount_story`), plus optional dialogue tone (`say_tone`), subtitle hint (`sub_hint`), and visual prompt (`visual_prompt`).',
     parameters: Type.Object({
-      action: E(['list', 'get', 'create', 'update', 'delete', 'set_default', 'bind_story']),
+      action: E(['list', 'get', 'create', 'update', 'delete', 'set_default', 'bind_story', 'mount_story', 'unmount_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),
       story_id: Type.Optional(Type.String({ minLength: 1 })),
       persona_id: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+      kind: Type.Optional(E(['character', 'entity'])),
       name: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
       summary: Type.Optional(Type.String({ maxLength: 200 })),
       description: Type.Optional(Type.String({ maxLength: 6000 })),
       pov_hint: Type.Optional(Type.String({ maxLength: 200 })),
+      say_tone: Type.Optional(Type.String({ maxLength: 24 })),
+      sub_hint: Type.Optional(Type.String({ maxLength: 80 })),
+      visual_prompt: Type.Optional(Type.String({ maxLength: 2000 })),
       is_default: Type.Optional(Type.Boolean()),
     }, { additionalProperties: false }),
   },
   {
     name: 'lorebook_manage',
-    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, set_categories, or analyze Story Codex (Lorebook) entries. Category is a free-form story/group custom label (empty string = uncategorized; create genre-specific categories freely, e.g. "PTQ特殊异常"). Optional icon / category_icons picks a crisp glyph from the shared icon library (e.g. person, groups, torii, city, castle, landscape, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip). Supports trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
+    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, set_categories, or analyze Story Codex (Lorebook) entries across story-exclusive entries (`story_id`), World & Setting Packs (`group_id`), and the General Asset Pool (`scope="unassigned"` or `story_id: null, group_id: null`). Category is a free-form custom label per story, pack, or General Asset Pool (empty string = uncategorized). Optional icon / category_icons picks a crisp glyph from the shared icon library (e.g. person, groups, torii, city, castle, landscape, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip). Supports trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
     parameters: Type.Object({
       action: E(['list', 'read', 'create', 'batch_create', 'update', 'toggle', 'delete', 'batch_move', 'set_categories', 'analyze']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -128,7 +132,7 @@ export const textDomainTools = [
   },
   {
     name: 'lorebook_group_manage',
-    description: 'Manage shared Story Codex worldbook groups (list, create, update, delete) and attach_story / detach_story so multiple stories can share one reusable setting pack cleanly.',
+    description: 'Manage reusable World & Setting Packs (full projects and lightweight lorebooks: list, create, update, delete) and attach_story / detach_story so multiple stories can mount shared packs cleanly.',
     parameters: Type.Object({
       action: E(['list', 'create', 'update', 'delete', 'attach_story', 'detach_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),

@@ -888,14 +888,14 @@ class NaiTextGenerationApiService {
     final String systemPrompt;
     const String styleHintZh =
         '\n可选语义修饰（坚持极度克制：日常选项必须省略这些字段保持纯净；仅当某条选项具有明显致命危险/禁忌契约/神谕或强异象暗示时，同一模式内最多给 1 条附加）：'
-        '"icon"（像素图标键如 skull/eye/blade/flame/key/shield/magic/warn/anomaly）、'
+        '"icon"（像素图标键如 skull/eye/sword/flame/key/shield/spark/warning/prism）、'
         '"tone"（danger/warn/mystic/emerald/accent 或 #RRGGBB）、'
         '"shape"（clean/chamfer/seal/jagged）、'
         '"fx"（none/blood/ember/glint/tremor/glitch/pulse）、'
         '"hint"（悬停短提示）。';
     const String styleHintEn =
         '\nOptional visual cues (STRICT RESTRAINT: leave them omitted on normal turns; only when a choice clearly carries lethal peril, forbidden pact, oracle weight, or anomaly, attach them to at most ONE option per mode): '
-        '"icon" (pixel key e.g. skull/eye/blade/flame/key/shield/magic/warn/anomaly), '
+        '"icon" (pixel key e.g. skull/eye/sword/flame/key/shield/spark/warning/prism), '
         '"tone" (danger/warn/mystic/emerald/accent or #RRGGBB), '
         '"shape" (clean/chamfer/seal/jagged), '
         '"fx" (none/blood/ember/glint/tremor/glitch/pulse), '

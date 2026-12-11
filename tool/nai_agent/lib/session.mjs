@@ -109,12 +109,12 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
         '- Proactive world events & timed choices: schedule_event (set / cancel / list) — schedule hidden delayed events or visible countdown deadlines with genre-fitting icon, color tone, tag, border fx, and optional trigger sfx.',
         '- True-RNG skill checks & interactive dice: roll_check (mode="interactive"|"auto", style="plaque"|"horizon"|"crest"|"ticket"|"tumbler"|"wheel"|"lot") — unrestricted cryptographic dice checks with fair normal odds.',
         '- Custom Player Action Deck: deck_manage (configure / upsert_tab / replace_tab_items / remove_tab / upsert_item / remove_item / get) — custom bottom-bar backpack, shop/ledger, terminal, or concept palette with optional capacity soft-overload.',
-        '- Story stage, visual backdrops, soundscape, composer aura & pivotal choices: story_stage (subtitle?, bg_fx?, bg_tone?, bg_intensity?, bg_image?, bg_transition?, bg_blur?, clear_bg_image?, pulse_fx?, clear_bg_fx?, amb_layers?, clear_amb?, composer_fx?, composer_tone?, clear_composer_fx?, choices?) — update header subtitle, scene backdrop image, subtle reading-canvas atmosphere, persistent multi-layer soundscape, one-shot cues, restrained composer outer-rim aura, or up to 4 curated narrative choices.',
+        '- Story stage, visual backdrops, BGM/ambience, composer aura & pivotal choices: story_stage (subtitle?, bg_fx?, bg_tone?, bg_intensity?, bg_image?, bg_transition?, bg_blur?, clear_bg_image?, bgm?, clear_bgm?, pulse_fx?, clear_bg_fx?, amb_layers?, clear_amb?, composer_fx?, composer_tone?, clear_composer_fx?, choices?) — update header subtitle, scene backdrop image, subtle reading-canvas atmosphere, single-track BGM music, persistent ambient layers, one-shot cues, restrained composer outer-rim aura, or up to 4 curated narrative choices.',
         '- Story workspace files & utilities: read, write, edit, bash (under user permissions).',
       ].join('\n')
     : isTextProfile
       ? ['Tool map:',
-        '- Current Text Studio state: text_context (returns story_version, Adventure Notes, Memory, Author\'s Note, Lorebook hits and blocks).',
+        '- Current Text Studio state: text_context (returns story_version, folders, Character & Entity Library, World & Setting Packs, General Asset Pool, Dynamic Story Board, Stage/Audio summary, Lorebook hits, and blocks).',
         '- Text Studio operations: codemode with namespace mcp__nai_text. Read the nai-text-studio skill first.',
         '- Workspace files: read, write, edit, bash.',
         ...(extraToolNames.includes('ask_user') ? ['- Missing input/preferences: ask_user (direct tool, not from codemode).'] : []),
@@ -194,7 +194,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
         execute: executeTool, agentDir: data, redact, restoredMcpTools,
         serverName: mcpServerName,
         serverDescription: isTextProfile
-          ? 'NAI Text Studio: Lorebook, playable Scenarios, Adventure Notes, Memory, Author\'s Note, presets and local story blocks.'
+          ? 'NAI Text Studio: Story Codex (Character & Entity Library, General Asset Pool, World & Setting Packs), playable Scenarios, Dynamic Story Board, Memory, Author\'s Note, presets, workspace folders, and local story blocks.'
           : 'NAI Studio: prompts, blocks, wiki, images, history, references, generation and preferences.',
         instructions: isTextProfile
           ? 'NAI Text Studio operations. Discover schemas on demand; read text_context and pass expected_version before writes. Usage guide: the nai-text-studio skill.'
