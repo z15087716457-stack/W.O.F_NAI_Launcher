@@ -8,6 +8,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_extra_icons.dart';
 import '../kit/ui_text.dart';
+import 'text_codex_icons.dart';
 import 'text_studio_widgets.dart';
 
 String lorebookCategoryLabel(String cat) {
@@ -741,8 +742,8 @@ class _TextStudioLorebookEditorDialogState
                         widget.onConvertToPersona!();
                       },
                       children: const [
-                        Icon(Icons.person_add_alt_1_outlined, size: 13),
-                        Text('转为人设'),
+                        TextCodexIcon.personas(size: 13),
+                        Text('转为角色档案'),
                       ],
                     ),
                   const Spacer(),
@@ -766,7 +767,7 @@ class _TextStudioLorebookEditorDialogState
   }
 }
 
-/// 独立 StatefulWidget：玩家人设编辑器（Persona）。
+/// 独立 StatefulWidget：主角档案编辑器（Persona）。
 class TextStudioPersonaEditorDialog extends StatefulWidget {
   const TextStudioPersonaEditorDialog({super.key, this.initial});
 
@@ -849,7 +850,7 @@ class _TextStudioPersonaEditorDialogState
             children: [
               Row(
                 children: [
-                  Icon(Icons.person_outline_rounded, size: 17, color: c.accent),
+                  TextCodexIcon.personas(size: 17, color: c.accent),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
@@ -869,7 +870,7 @@ class _TextStudioPersonaEditorDialogState
                 ],
               ),
               _DialogFieldBlock(
-                label: '人设名称（同时作为 {{user}} 替换名）',
+                label: '主角名称（同时作为 {{user}} 替换名）',
                 child: TextStudioInputField(
                   controller: _nameCtrl,
                   autofocus: !isEdit,
@@ -891,7 +892,7 @@ class _TextStudioPersonaEditorDialogState
                 ),
               ),
               _DialogFieldBlock(
-                label: '完整人设描述（外貌、性格、偏好、忌讳，自动注入每轮上下文）',
+                label: '完整主角描述（外貌、性格、偏好、忌讳，首轮及变更时同步上下文）',
                 child: TextStudioInputField(
                   controller: _descCtrl,
                   minLines: 6,
@@ -908,7 +909,7 @@ class _TextStudioPersonaEditorDialogState
                     children: [
                       Expanded(
                         child: Text(
-                          '设为默认人设（新建故事 / 剧本开局时自动绑定）',
+                          '设为默认主角（新建故事 / 剧本开局时自动绑定）',
                           style: UiText.sans(11.5, color: c.muted),
                         ),
                       ),
@@ -1952,7 +1953,7 @@ typedef LoreCategoriesEditResult = ({
   Set<String> deleted,
 });
 
-/// 独立 StatefulWidget：管理故事或共享世界观组的自由自定义世界书分类（增删改名、排序与分类图标）。
+/// 独立 StatefulWidget：管理故事、通用素材库或设定包的自由自定义世界书分类（增删改名、排序与分类图标）。
 class TextStudioLoreCategoriesDialog extends StatefulWidget {
   const TextStudioLoreCategoriesDialog({
     super.key,

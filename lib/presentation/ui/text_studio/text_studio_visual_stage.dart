@@ -26,6 +26,7 @@ class TextStudioVisualBackdropLayer extends StatefulWidget {
     required this.backdrops,
     required this.displayMode,
     required this.bgDim,
+    this.mediaRevision = 0,
     this.imageResolver,
   });
 
@@ -34,6 +35,7 @@ class TextStudioVisualBackdropLayer extends StatefulWidget {
   final List<TextStageBackdropAsset> backdrops;
   final TextStageVisualDisplayMode displayMode;
   final double bgDim;
+  final int mediaRevision;
   final TextStageImageResolver? imageResolver;
 
   @override
@@ -172,7 +174,9 @@ class _TextStudioVisualBackdropLayerState
         child: provider == null
             ? const SizedBox.expand(key: ValueKey('stage-bg-none'))
             : Image(
-                key: ValueKey('stage-bg-${widget.storyId}-${asset!.id}'),
+                key: ValueKey(
+                  'stage-bg-${widget.storyId}-${asset!.id}-r${widget.mediaRevision}',
+                ),
                 image: provider,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
@@ -383,6 +387,7 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
     required this.displayMode,
     required this.livingMotion,
     this.envTintStrength = 0.12,
+    this.mediaRevision = 0,
     required this.composerHeight,
     this.imageResolver,
   });
@@ -394,6 +399,7 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
   final TextStageVisualDisplayMode displayMode;
   final bool livingMotion;
   final double envTintStrength;
+  final int mediaRevision;
   final double composerHeight;
   final TextStageImageResolver? imageResolver;
 
@@ -434,7 +440,11 @@ class _TextStudioVisualSpritesLayerState
     } else {
       _checkDissolveExit(oldWidget);
     }
-    if (widget.storyId != oldWidget.storyId ||
+    if (widget.mediaRevision != oldWidget.mediaRevision) {
+      _envPaletteCache.clear();
+      _sampledBgKey = '';
+      _syncBackdropPalette();
+    } else if (widget.storyId != oldWidget.storyId ||
         widget.snapshot.bgId != oldWidget.snapshot.bgId ||
         widget.backdrops != oldWidget.backdrops ||
         widget.imageResolver != oldWidget.imageResolver) {
@@ -525,7 +535,8 @@ class _TextStudioVisualSpritesLayerState
       return;
     }
 
-    final cacheKey = '${widget.storyId}:${asset.fileName}';
+    final cacheKey =
+        '${widget.storyId}:${asset.fileName}:r${widget.mediaRevision}';
     if (cacheKey == _sampledBgKey) return;
     _sampledBgKey = cacheKey;
 
@@ -650,6 +661,7 @@ class _TextStudioVisualSpritesLayerState
                       livingMotion: widget.livingMotion && !reduced,
                       envPalette: _envPalette,
                       envTintStrength: effectiveEnvTint,
+                      mediaRevision: widget.mediaRevision,
                       isExitingDissolve: true,
                       imageResolver: widget.imageResolver!,
                     ),
@@ -684,6 +696,7 @@ class _TextStudioVisualSpritesLayerState
                     livingMotion: widget.livingMotion && !reduced,
                     envPalette: _envPalette,
                     envTintStrength: effectiveEnvTint,
+                    mediaRevision: widget.mediaRevision,
                     imageResolver: widget.imageResolver!,
                   ),
                 ),
@@ -787,6 +800,7 @@ class _TextStudioVisualSpritesLayerState
                   livingMotion: widget.livingMotion && !reduced,
                   envPalette: _envPalette,
                   envTintStrength: effectiveEnvTint,
+                  mediaRevision: widget.mediaRevision,
                   imageResolver: widget.imageResolver!,
                 ),
               ),
@@ -828,6 +842,7 @@ class _TextStudioVisualSpritesLayerState
                   livingMotion: widget.livingMotion && !reduced,
                   envPalette: _envPalette,
                   envTintStrength: effectiveEnvTint,
+                  mediaRevision: widget.mediaRevision,
                   isExitingDissolve: true,
                   imageResolver: widget.imageResolver!,
                 ),
@@ -955,6 +970,7 @@ class _StageSpriteActor extends StatefulWidget {
     required this.livingMotion,
     required this.envPalette,
     required this.envTintStrength,
+    this.mediaRevision = 0,
     this.isExitingDissolve = false,
     required this.imageResolver,
   });
@@ -967,6 +983,7 @@ class _StageSpriteActor extends StatefulWidget {
   final bool livingMotion;
   final _StageEnvPalette envPalette;
   final double envTintStrength;
+  final int mediaRevision;
   final bool isExitingDissolve;
   final TextStageImageResolver imageResolver;
 
@@ -1230,8 +1247,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
       Widget w = _buildLayeredArtwork(
         bodyProvider: bodyProvider,
         headProvider: headProvider,
-        bodyKey: '${widget.storyId}-${widget.entity.id}-body-${files.bodyFile}',
-        headKey: '${widget.storyId}-${widget.entity.id}-head-${files.headFile}',
+        bodyKey:
+            '${widget.storyId}-${widget.entity.id}-body-${files.bodyFile}-r${widget.mediaRevision}',
+        headKey:
+            '${widget.storyId}-${widget.entity.id}-head-${files.headFile}-r${widget.mediaRevision}',
         animated: animated,
       );
       // 水平镜像朝向（例如侧面立绘互相对指）

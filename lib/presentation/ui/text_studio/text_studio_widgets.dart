@@ -661,10 +661,7 @@ class _StoryFolderSectionState extends State<_StoryFolderSection> {
                           color: isDragOver ? c.accent : c.muted,
                         )
                       else
-                        Icon(
-                          widget.expanded
-                              ? Icons.folder_open_outlined
-                              : Icons.folder_outlined,
+                        TextCodexIcon.folder(
                           size: 13.5,
                           color: isDragOver ? c.accent : c.muted,
                         ),
@@ -952,8 +949,7 @@ class _StoryListItemState extends State<_StoryListItem> {
                                                   : c.muted,
                                             )
                                           else
-                                            Icon(
-                                              Icons.folder_outlined,
+                                            TextCodexIcon.folder(
                                               size: 13.5,
                                               color: s.folderId == f.id
                                                   ? c.accent
@@ -4965,8 +4961,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                       border: Border.all(color: c.border),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      Icons.person_outline_rounded,
+                    child: TextCodexIcon.personas(
                       size: 14,
                       color: c.muted,
                     ),
@@ -4989,7 +4984,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                         activePersona != null &&
                                 activePersona.summary.trim().isNotEmpty
                             ? activePersona.summary.trim()
-                            : '在每轮上下文注入主角档案与 {{user}}',
+                            : '首轮及变更时自动同步主角档案与 {{user}}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(10.5, color: c.faint),
@@ -5791,7 +5786,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                     : (mountedGroups.isEmpty &&
                                               !story.useGeneralAssets
                                           ? '+ 挂载'
-                                          : '${mountedGroups.length} 包 · + 挂载'),
+                                          : (mountedGroups.isEmpty
+                                                ? '通用素材库 · + 挂载'
+                                                : '${mountedGroups.length} 包${story.useGeneralAssets ? ' + 通用' : ''} · + 挂载')),
                                 style: UiText.mono(
                                   10,
                                   color: _sharedGroupsExpanded
@@ -7760,9 +7757,8 @@ class _LoreCardState extends State<_LoreCard> {
                         ),
                       if (widget.sharedGroupName != null)
                         Tooltip(
-                          message: '共享组：${widget.sharedGroupName}',
-                          child: Icon(
-                            Icons.folder_shared_outlined,
+                          message: '设定包：${widget.sharedGroupName}',
+                          child: TextCodexIcon.worldProject(
                             size: 11.5,
                             color: c.faint,
                           ),
@@ -7888,7 +7884,7 @@ class _LoreCardState extends State<_LoreCard> {
               children: [
                 if (widget.onConvertToPersona != null)
                   _TinyAction(
-                    label: '转为人设',
+                    label: '转为角色档案',
                     onTap: widget.onConvertToPersona!,
                   ),
                 if (widget.onOpenAdvanced != null)

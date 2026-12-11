@@ -37572,12 +37572,6 @@ abstract class AppLocalizations {
   /// **'Story Codex'**
   String get textStudio_loreLibraryTitle;
 
-  /// No description provided for @textStudio_loreLibrarySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Organize story dossiers and lorebook entries by story or shared worldbook; import/export .lorebook per group'**
-  String get textStudio_loreLibrarySubtitle;
-
   /// No description provided for @textStudio_loreHitCurrentStory.
   ///
   /// In en, this message translates to:
@@ -37779,7 +37773,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentSkillDesc.
   ///
   /// In en, this message translates to:
-  /// **'Dual-engine worldbuilding, Story Codex groups, playable scenarios, Story Board & state stewardship'**
+  /// **'Dual-engine worldbuilding, Codex packs & character library, playable scenarios, Story Board & state stewardship'**
   String get textStudio_agentSkillDesc;
 
   /// No description provided for @textStudio_agentQuickScenarioTitle.
@@ -37815,7 +37809,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_agentQuickLorePrompt.
   ///
   /// In en, this message translates to:
-  /// **'Read the current story, its Story Codex categories/entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with fitting categories and accurate trigger keys.'**
+  /// **'Read the current story, its Story Codex categories/entries, and attached Codex packs, then add 5 concise, high-impact Lorebook entries with fitting categories and accurate trigger keys.'**
   String get textStudio_agentQuickLorePrompt;
 
   /// No description provided for @textStudio_agentQuickNotesTitle.
@@ -37986,34 +37980,16 @@ abstract class AppLocalizations {
   /// **'Lowest available'**
   String get textStudio_suggestionsEffortLowest;
 
-  /// No description provided for @textStudio_codexStoriesSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Stories'**
-  String get textStudio_codexStoriesSection;
-
   /// No description provided for @textStudio_codexSharedSection.
   ///
   /// In en, this message translates to:
-  /// **'Shared Worldbooks'**
+  /// **'Worlds & Codex Packs'**
   String get textStudio_codexSharedSection;
-
-  /// No description provided for @textStudio_codexUnassignedGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Unassigned / Legacy'**
-  String get textStudio_codexUnassignedGroup;
-
-  /// No description provided for @textStudio_codexNewGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'New Shared Group'**
-  String get textStudio_codexNewGroup;
 
   /// No description provided for @textStudio_codexGroupName.
   ///
   /// In en, this message translates to:
-  /// **'Group name'**
+  /// **'Codex pack name'**
   String get textStudio_codexGroupName;
 
   /// No description provided for @textStudio_codexGroupDesc.
@@ -38034,22 +38010,16 @@ abstract class AppLocalizations {
   /// **'Move to group'**
   String get textStudio_codexMoveToGroup;
 
-  /// No description provided for @textStudio_codexBatchMoveUnassigned.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign all to story'**
-  String get textStudio_codexBatchMoveUnassigned;
-
   /// No description provided for @textStudio_codexMountSharedGroups.
   ///
   /// In en, this message translates to:
-  /// **'Mounted Worldbooks'**
+  /// **'Mounted Codex Packs'**
   String get textStudio_codexMountSharedGroups;
 
   /// No description provided for @textStudio_codexEmptyGroup.
   ///
   /// In en, this message translates to:
-  /// **'No lorebook entries in this group yet. Click \"+ Add Entry\" to create one.'**
+  /// **'No lorebook entries in this pack yet. Click \"+ New entry\" to create one.'**
   String get textStudio_codexEmptyGroup;
 
   /// No description provided for @textStudio_codexStoryDossier.

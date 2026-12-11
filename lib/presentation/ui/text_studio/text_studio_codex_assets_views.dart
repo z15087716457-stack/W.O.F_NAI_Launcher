@@ -66,7 +66,7 @@ class CodexHelpTip extends StatelessWidget {
 }
 
 /// 故事顶部「继承来源条」（仅第三方 Pi 故事显示）：
-/// 一键勾选本故事要挂载的共享世界观组，以及是否显式启用全局「通用素材库」（策略 2A：按故事勾选，默认不串味）。
+/// 一键勾选本故事要挂载的世界与设定包，以及是否显式启用全局「通用素材库」（按故事勾选，默认不串味）。
 class CodexStoryInheritanceStrip extends StatelessWidget {
   const CodexStoryInheritanceStrip({
     super.key,
@@ -1978,6 +1978,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                       } else if (item.customEntry != null) {
                         widget.actions.onReplaceScopedAudioFile?.call(
                           audioId: item.customEntry!.id,
+                          storyId: widget.storyIdForAudition,
                           groupId: widget.groupIdForScope,
                           isGeneral: widget.isGeneralPool,
                         );
@@ -2333,7 +2334,7 @@ class _EmptyAudioHint extends StatelessWidget {
   }
 }
 
-/// 设定集「关联角色」视图（故事专属展示主角+挂载+世界观带入；共享世界观组支持一键勾选常驻角色）。
+/// 设定集「关联角色」视图（故事专属展示主角+挂载+设定包带入；完整设定项目支持一键勾选常驻角色）。
 class CodexLinkedCharactersView extends StatelessWidget {
   const CodexLinkedCharactersView({
     super.key,
@@ -2380,8 +2381,8 @@ class CodexLinkedCharactersView extends StatelessWidget {
             Expanded(
               child: Text(
                 group != null
-                    ? '勾选加入「${group!.name}」的常驻角色与实体；挂载该世界观组的故事会自动带入其立绘与档案'
-                    : '管理本故事的主角、手动参演角色以及随共享世界观组带入的常驻角色',
+                    ? '勾选加入「${group!.name}」的常驻角色与实体；挂载该设定包的故事会自动带入其立绘与档案'
+                    : '管理本故事的主角、手动参演角色以及随世界设定包带入的常驻角色',
                 style: UiText.sans(11.5, color: c.muted),
               ),
             ),
@@ -2531,11 +2532,13 @@ class CodexMiniAudioBar extends StatelessWidget {
     super.key,
     required this.soundscape,
     required this.allCustomEntries,
+    this.builtinOverrides = const {},
     required this.onStopAll,
   });
 
   final TextSoundscapeLiveState soundscape;
   final List<TextCustomAudioEntry> allCustomEntries;
+  final Map<String, TextBaseSoundOverride> builtinOverrides;
   final VoidCallback? onStopAll;
 
   @override
@@ -2546,6 +2549,7 @@ class CodexMiniAudioBar extends StatelessWidget {
     final title = TextSoundscapeCatalog.labelFor(
       previewId,
       customEntries: allCustomEntries,
+      builtinOverrides: builtinOverrides,
     );
     return Container(
       key: const Key('codex-mini-audio-bar'),

@@ -21673,10 +21673,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_loreLibraryTitle => 'Story Codex';
 
   @override
-  String get textStudio_loreLibrarySubtitle =>
-      'Organize story dossiers and lorebook entries by story or shared worldbook; import/export .lorebook per group';
-
-  @override
   String get textStudio_loreHitCurrentStory => 'Active in story';
 
   @override
@@ -21790,7 +21786,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentSkillDesc =>
-      'Dual-engine worldbuilding, Story Codex groups, playable scenarios, Story Board & state stewardship';
+      'Dual-engine worldbuilding, Codex packs & character library, playable scenarios, Story Board & state stewardship';
 
   @override
   String get textStudio_agentQuickScenarioTitle => 'Design Playable Scenario';
@@ -21812,7 +21808,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      'Read the current story, its Story Codex categories/entries, and shared worldbook groups, then add 5 concise, high-impact story-exclusive Lorebook entries with fitting categories and accurate trigger keys.';
+      'Read the current story, its Story Codex categories/entries, and attached Codex packs, then add 5 concise, high-impact Lorebook entries with fitting categories and accurate trigger keys.';
 
   @override
   String get textStudio_agentQuickNotesTitle => 'Sync Board & Story Setup';
@@ -21913,19 +21909,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_suggestionsEffortLowest => 'Lowest available';
 
   @override
-  String get textStudio_codexStoriesSection => 'Stories';
+  String get textStudio_codexSharedSection => 'Worlds & Codex Packs';
 
   @override
-  String get textStudio_codexSharedSection => 'Shared Worldbooks';
-
-  @override
-  String get textStudio_codexUnassignedGroup => 'Unassigned / Legacy';
-
-  @override
-  String get textStudio_codexNewGroup => 'New Shared Group';
-
-  @override
-  String get textStudio_codexGroupName => 'Group name';
+  String get textStudio_codexGroupName => 'Codex pack name';
 
   @override
   String get textStudio_codexGroupDesc => 'Description (optional)';
@@ -21937,14 +21924,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_codexMoveToGroup => 'Move to group';
 
   @override
-  String get textStudio_codexBatchMoveUnassigned => 'Assign all to story';
-
-  @override
-  String get textStudio_codexMountSharedGroups => 'Mounted Worldbooks';
+  String get textStudio_codexMountSharedGroups => 'Mounted Codex Packs';
 
   @override
   String get textStudio_codexEmptyGroup =>
-      'No lorebook entries in this group yet. Click \"+ Add Entry\" to create one.';
+      'No lorebook entries in this pack yet. Click \"+ New entry\" to create one.';
 
   @override
   String get textStudio_codexStoryDossier => 'Story Dossier';

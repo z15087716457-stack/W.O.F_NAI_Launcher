@@ -61,6 +61,7 @@ class _TextStudioViewState extends State<TextStudioView> {
   TextStoryEngine? _scenarioEngineFilter;
   final _scenarioSearchController = TextEditingController();
   final _titleController = TextEditingController();
+  final _titleFocus = FocusNode();
   final _scrollController = ScrollController();
   final _composerFillNotifier =
       ValueNotifier<({String text, TextComposerMode mode})?>(null);
@@ -247,6 +248,11 @@ class _TextStudioViewState extends State<TextStudioView> {
         _updateScrollToBottom();
       });
     } else if (nextStory != null) {
+      if (!_titleFocus.hasFocus &&
+          !_titleController.value.composing.isValid &&
+          nextStory.title != _titleController.text) {
+        _titleController.text = nextStory.title;
+      }
       final sceneCards = nextStory.boardCards.where((c) => c.isScene).toList();
       if (sceneCards.isEmpty) {
         _activeSceneId = null;
@@ -329,6 +335,7 @@ class _TextStudioViewState extends State<TextStudioView> {
     _scrollController.removeListener(_updateScrollToBottom);
     _scenarioSearchController.dispose();
     _titleController.dispose();
+    _titleFocus.dispose();
     _scrollController.dispose();
     _composerFillNotifier.dispose();
     super.dispose();
@@ -1197,8 +1204,8 @@ class _TextStudioViewState extends State<TextStudioView> {
             ),
             if (dynamicSections.isNotEmpty)
               ContextInspectGroupData(
-                title: '每轮动态挂载',
-                badgeLabel: '<turn_context> · 随剧情实时变化',
+                title: '动态上下文挂载',
+                badgeLabel: '<turn_context> · 慢变化区差量去重',
                 badgeColor: p.board,
                 totalTokens: effectiveStats.dynamicTokens,
                 sections: dynamicSections,
@@ -1483,7 +1490,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                     prefs.visualStageMode != TextStageVisualDisplayMode.off)
                   _SwitchRow(
                     key: const Key('text-studio-visual-living-motion-switch'),
-                    label: '立绘活体微动作',
+                    label: '立绘演出动效',
                     value: prefs.visualLivingMotion,
                     onChanged: (v) => widget.actions.onUpdateReadingPrefs(
                       prefs.copyWith(visualLivingMotion: v),
@@ -1732,6 +1739,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       child: IntrinsicWidth(
                                         child: TextField(
                                           controller: _titleController,
+                                          focusNode: _titleFocus,
                                           onSubmitted:
                                               widget.actions.onRenameStory,
                                           onEditingComplete: () => widget
@@ -1942,8 +1950,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                             CharacterLibraryTone.leadRim(c),
                                       )
                                     else
-                                      Icon(
-                                        Icons.person_outline_rounded,
+                                      TextCodexIcon.personas(
                                         size: 13,
                                         color: c.muted,
                                       ),
@@ -2004,7 +2011,9 @@ class _TextStudioViewState extends State<TextStudioView> {
                           _ToolbarIconBtn(
                             icon: Icons.dock_outlined,
                             active: showRight,
-                            tooltip: l.textStudio_tabStatusMemory,
+                            tooltip: story?.isThirdPartyEngine == true
+                                ? '动态面板 · 剧情与参数'
+                                : l.textStudio_tabStatusMemory,
                             onTap: () => setState(() {
                               _rightOpen = !_rightOpen;
                               _zenMode = !_leftOpen && !_rightOpen;
@@ -2097,12 +2106,13 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       .readingPrefs
                                       .visualStageMode,
                                   bgDim: widget.data.readingPrefs.visualBgDim,
+                                  mediaRevision: widget.data.mediaRevision,
                                   imageResolver:
                                       widget.data.visualImageResolver,
                                 ),
                           child: Stack(
                             children: [
-                              // Z2：6+1 通用透明 PNG 实体舞台层（仅第三方 Pi 引擎启用，Clip.none 不裁光晕与半屏巨物）
+                              // Z2：6+1 通用透明 PNG 实体舞台层（仅第三方 Pi 引擎启用，Clip.none 不裁切大倍率立绘与边光）
                               if (story.isThirdPartyEngine &&
                                   widget.data.activeStageEntities.isNotEmpty)
                                 Positioned.fill(
@@ -2123,6 +2133,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                         .data
                                         .readingPrefs
                                         .visualEnvTint,
+                                    mediaRevision: widget.data.mediaRevision,
                                     composerHeight: _composerDockHeight,
                                     imageResolver:
                                         widget.data.visualImageResolver,
@@ -3806,7 +3817,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                   spacing: 10,
                                   children: [
                                     Text(
-                                      '开局绑定人设（Pi）',
+                                      '开局绑定主角（Pi）',
                                       style: UiText.sans(
                                         11.5,
                                         weight: FontWeight.w500,
@@ -3839,7 +3850,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                               DropdownMenuItem<String>(
                                                 value: '',
                                                 child: Text(
-                                                  '不绑定人设（{{user}} → 你）',
+                                                  '不绑定主角（{{user}} → 你）',
                                                   style: UiText.sans(
                                                     12,
                                                     color: c.faint,

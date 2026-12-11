@@ -20921,10 +20921,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_loreLibraryTitle => '物語設定庫';
 
   @override
-  String get textStudio_loreLibrarySubtitle =>
-      '物語や共有ワールドブックごとに設定資料とロアブックを整理（グループ単位の .lorebook 入出力対応）';
-
-  @override
   String get textStudio_loreHitCurrentStory => '現在の物語で発動';
 
   @override
@@ -21031,7 +21027,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_agentSkillDesc =>
-      'デュアルエンジン世界観構築、共有ロアブック、シナリオ設計、動的ボード管理';
+      'デュアルエンジン世界観構築、設定パック・キャラクター庫、シナリオ設計、動的ボード管理';
 
   @override
   String get textStudio_agentQuickScenarioTitle => 'プレイ可能シナリオ設計';
@@ -21052,7 +21048,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '現在の物語と設定庫の既存分類・ロアブック・共有グループを読み取り、作品に合う分類と的確なトリガー語付きの物語専用ロアブックを5件追加してください。';
+      '現在の物語と設定庫の既存分類・ロアブック・世界設定パックを読み取り、作品に合う分類と的確なトリガー語付きのロアブックを5件追加してください。';
 
   @override
   String get textStudio_agentQuickNotesTitle => 'ボードと背景設定を同期';
@@ -21146,19 +21142,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_suggestionsEffortLowest => '利用可能な最小レベル';
 
   @override
-  String get textStudio_codexStoriesSection => '物語別';
+  String get textStudio_codexSharedSection => '世界と設定パック';
 
   @override
-  String get textStudio_codexSharedSection => '共有ワールドブック';
-
-  @override
-  String get textStudio_codexUnassignedGroup => '未分類・汎用';
-
-  @override
-  String get textStudio_codexNewGroup => '共有グループ作成';
-
-  @override
-  String get textStudio_codexGroupName => 'グループ名';
+  String get textStudio_codexGroupName => '設定パック名';
 
   @override
   String get textStudio_codexGroupDesc => '説明（任意）';
@@ -21170,14 +21157,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_codexMoveToGroup => '所属を移動';
 
   @override
-  String get textStudio_codexBatchMoveUnassigned => 'すべて物語へ移動';
-
-  @override
-  String get textStudio_codexMountSharedGroups => 'マウント中の共有組';
+  String get textStudio_codexMountSharedGroups => 'マウント中の設定パック';
 
   @override
   String get textStudio_codexEmptyGroup =>
-      'このグループにはまだロアブックがありません。右上の「+ 項目追加」から作成してください。';
+      'このパックにはまだロアブックがありません。右上の「+ 項目追加」から作成してください。';
 
   @override
   String get textStudio_codexStoryDossier => '物語設定ファイル';

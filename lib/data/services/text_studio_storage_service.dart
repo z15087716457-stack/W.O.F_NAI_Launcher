@@ -30,6 +30,7 @@ class TextStudioSnapshot {
     this.customPresets = const [],
     this.customScenarios = const [],
     this.lastActiveStoryId,
+    this.failedStores = const {},
   });
 
   final List<TextStory> stories;
@@ -45,6 +46,8 @@ class TextStudioSnapshot {
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
   final String? lastActiveStoryId;
+  /// 本次读取因文件缺失（热重载期）或 JSON 损坏/半写入而跳过覆盖的存储槽名称。
+  final Set<String> failedStores;
 }
 
 /// 文本工作区本地存储服务。
@@ -87,9 +90,12 @@ class TextStudioStorageService {
     }
   }
 
-  Future<void> _recordCurrentDiskHashes() async {
+  Future<void> _recordCurrentDiskHashes({
+    Set<String> skipFiles = const {},
+  }) async {
     final dir = await _resolveDir();
     for (final name in watchedJsonFiles) {
+      if (skipFiles.contains(name)) continue;
       _knownJsonHashes[name] = await _hashFileIfPresent(
         File(p.join(dir.path, name)),
       );
@@ -664,7 +670,9 @@ class TextStudioStorageService {
     }
   }
 
-  Future<TextStudioSnapshot> loadAll() async {
+  Future<TextStudioSnapshot> loadAll({
+    bool allowSeedStarterStories = true,
+  }) async {
     final storiesFile = await _file('stories.json');
     final foldersFile = await _file('story_folders.json');
     final codexFoldersFile = await _file('codex_folders.json');
@@ -678,9 +686,13 @@ class TextStudioStorageService {
     final presetsFile = await _file('presets.json');
     final scenariosFile = await _file('scenarios.json');
 
+    final failedStores = <String>{};
+    final failedFiles = <String>{};
+
     List<TextStory> stories = [];
     String? lastActiveId;
-    if (await storiesFile.exists()) {
+    final storiesExist = await storiesFile.exists();
+    if (storiesExist) {
       try {
         final raw = jsonDecode(await storiesFile.readAsString());
         if (raw is Map<String, dynamic>) {
@@ -691,11 +703,23 @@ class TextStudioStorageService {
                 .whereType<Map<String, dynamic>>()
                 .map(TextStory.fromJson)
                 .toList();
+          } else {
+            failedStores.add('stories');
+            failedFiles.add('stories.json');
           }
+        } else {
+          failedStores.add('stories');
+          failedFiles.add('stories.json');
         }
       } catch (e, s) {
+        failedStores.add('stories');
+        failedFiles.add('stories.json');
         AppLogger.e('Failed to parse text_studio/stories.json', e, s);
       }
+    } else if (!allowSeedStarterStories) {
+      // 热重载窗口若 stories.json 因原子替换短暂不可见，禁止误清空内存故事列表
+      failedStores.add('stories');
+      failedFiles.add('stories.json');
     }
 
     List<TextStoryFolder> folders = [];
@@ -712,8 +736,13 @@ class TextStudioStorageService {
             final c = a.order.compareTo(b.order);
             return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
           });
+        } else {
+          failedStores.add('folders');
+          failedFiles.add('story_folders.json');
         }
       } catch (e, s) {
+        failedStores.add('folders');
+        failedFiles.add('story_folders.json');
         AppLogger.e('Failed to parse text_studio/story_folders.json', e, s);
       }
     }
@@ -732,8 +761,13 @@ class TextStudioStorageService {
             final c = a.order.compareTo(b.order);
             return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
           });
+        } else {
+          failedStores.add('codex_folders');
+          failedFiles.add('codex_folders.json');
         }
       } catch (e, s) {
+        failedStores.add('codex_folders');
+        failedFiles.add('codex_folders.json');
         AppLogger.e('Failed to parse text_studio/codex_folders.json', e, s);
       }
     }
@@ -747,8 +781,13 @@ class TextStudioStorageService {
               .whereType<Map<String, dynamic>>()
               .map(TextLorebookEntry.fromJson)
               .toList();
+        } else {
+          failedStores.add('lorebooks');
+          failedFiles.add('lorebooks.json');
         }
       } catch (e, s) {
+        failedStores.add('lorebooks');
+        failedFiles.add('lorebooks.json');
         AppLogger.e('Failed to parse text_studio/lorebooks.json', e, s);
       }
     }
@@ -767,8 +806,13 @@ class TextStudioStorageService {
             final c = a.order.compareTo(b.order);
             return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
           });
+        } else {
+          failedStores.add('lorebook_groups');
+          failedFiles.add('lorebook_groups.json');
         }
       } catch (e, s) {
+        failedStores.add('lorebook_groups');
+        failedFiles.add('lorebook_groups.json');
         AppLogger.e('Failed to parse text_studio/lorebook_groups.json', e, s);
       }
     }
@@ -779,8 +823,13 @@ class TextStudioStorageService {
         final raw = jsonDecode(await generalAssetsFile.readAsString());
         if (raw is Map<String, dynamic>) {
           generalAssets = TextGeneralAssetPool.fromJson(raw);
+        } else {
+          failedStores.add('general_assets');
+          failedFiles.add('general_assets.json');
         }
       } catch (e, s) {
+        failedStores.add('general_assets');
+        failedFiles.add('general_assets.json');
         AppLogger.e('Failed to parse text_studio/general_assets.json', e, s);
       }
     }
@@ -791,8 +840,13 @@ class TextStudioStorageService {
         final raw = jsonDecode(await prefsFile.readAsString());
         if (raw is Map<String, dynamic>) {
           readingPrefs = TextReadingPrefs.fromJson(raw);
+        } else {
+          failedStores.add('prefs');
+          failedFiles.add('prefs.json');
         }
       } catch (e, s) {
+        failedStores.add('prefs');
+        failedFiles.add('prefs.json');
         AppLogger.e('Failed to parse text_studio/prefs.json', e, s);
       }
     }
@@ -807,8 +861,13 @@ class TextStudioStorageService {
               .map(TextSamplingPreset.fromJson)
               .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
               .toList();
+        } else {
+          failedStores.add('presets');
+          failedFiles.add('presets.json');
         }
       } catch (e, s) {
+        failedStores.add('presets');
+        failedFiles.add('presets.json');
         AppLogger.e('Failed to parse text_studio/presets.json', e, s);
       }
     }
@@ -824,11 +883,16 @@ class TextStudioStorageService {
               .map(TextScenarioTemplate.fromJson)
               .where((e) => e.id.isNotEmpty && e.title.trim().isNotEmpty)
               .toList();
+        } else {
+          failedStores.add('scenarios');
+          failedFiles.add('scenarios.json');
         }
       } catch (e, s) {
+        failedStores.add('scenarios');
+        failedFiles.add('scenarios.json');
         AppLogger.e('Failed to parse text_studio/scenarios.json', e, s);
       }
-    } else {
+    } else if (allowSeedStarterStories) {
       // 首次初始化写入默认示例剧本，后续完全以 scenarios.json 为准（用户可自由编辑或全删，重启不再复活）
       customScenarios = List<TextScenarioTemplate>.of(builtInScenarios);
       await saveCustomScenarios(customScenarios);
@@ -847,8 +911,13 @@ class TextStudioStorageService {
               .map(TextPersona.fromJson)
               .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
               .toList();
+        } else {
+          failedStores.add('personas');
+          failedFiles.add('personas.json');
         }
       } catch (e, s) {
+        failedStores.add('personas');
+        failedFiles.add('personas.json');
         AppLogger.e('Failed to parse text_studio/personas.json', e, s);
       }
     }
@@ -863,8 +932,13 @@ class TextStudioStorageService {
               .map(TextRegexRule.fromJson)
               .where((e) => e.id.isNotEmpty && e.pattern.isNotEmpty)
               .toList();
+        } else {
+          failedStores.add('regex_rules');
+          failedFiles.add('regex_rules.json');
         }
       } catch (e, s) {
+        failedStores.add('regex_rules');
+        failedFiles.add('regex_rules.json');
         AppLogger.e('Failed to parse text_studio/regex_rules.json', e, s);
       }
     }
@@ -879,14 +953,19 @@ class TextStudioStorageService {
               .map(TextDirectorMacro.fromJson)
               .where((e) => e.id.isNotEmpty && e.label.trim().isNotEmpty)
               .toList();
+        } else {
+          failedStores.add('macros');
+          failedFiles.add('director_macros.json');
         }
       } catch (e, s) {
+        failedStores.add('macros');
+        failedFiles.add('director_macros.json');
         AppLogger.e('Failed to parse text_studio/director_macros.json', e, s);
       }
     }
 
-    // 首次进入文本工作区时提供一组可直接开玩的本地示例故事与世界书
-    if (stories.isEmpty && !await storiesFile.exists()) {
+    // 首次进入文本工作区时提供一组可直接开玩的本地示例故事与世界书（热重载期禁止回种）
+    if (allowSeedStarterStories && stories.isEmpty && !storiesExist) {
       stories = buildDefaultStarterStories();
       if (lorebooks.isEmpty && !await loreFile.exists()) {
         lorebooks = buildDefaultStarterLorebooks();
@@ -919,19 +998,7 @@ class TextStudioStorageService {
       await saveLorebooks(lorebooks);
     }
 
-    // 兼容旧版初始存档：若雾港钟楼仍停留在开局第一段且尚未带新版短标签建议，升级为开局双层建议
-    stories = [
-      for (final s in stories)
-        if (s.id == 'starter_adv_clocktower' &&
-            s.blocks.length <= 1 &&
-            (s.suggestions.isEmpty ||
-                s.suggestions.every((sg) => sg.label.trim().isEmpty)))
-          s.copyWith(suggestions: _clocktowerStarterSuggestions)
-        else
-          s,
-    ];
-
-    await _recordCurrentDiskHashes();
+    await _recordCurrentDiskHashes(skipFiles: failedFiles);
 
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),
@@ -947,6 +1014,7 @@ class TextStudioStorageService {
       customPresets: List.unmodifiable(customPresets),
       customScenarios: List.unmodifiable(customScenarios),
       lastActiveStoryId: lastActiveId,
+      failedStores: Set.unmodifiable(failedStores),
     );
   }
 
@@ -1182,12 +1250,54 @@ class TextStudioStorageService {
   String exportStoryJson(TextStory story) =>
       const JsonEncoder.withIndent('  ').convert(story.toJson());
 
-  /// 导出单篇故事为 JSON 文本，若有故事专属舞台资产或引用的全局角色/实体，则一并内嵌 Base64 文件包供跨设备无损迁移。
+  /// 导出单篇故事为 JSON 文本，剥离本机会话路径并一并内嵌故事专属舞台/音频资产及引用角色，供跨设备无损迁移。
   Future<String> exportStoryBundleJson(
     TextStory story, {
     List<TextPersona> personas = const [],
   }) async {
-    final map = story.toJson();
+    final map = Map<String, dynamic>.from(story.toJson());
+    // 剥离本机路径与会话内部指针，防止泄露用户名路径或指向异机不存在的会话文件
+    map.remove('piSessionFile');
+    map.remove('boardAgentSessionFile');
+    map.remove('piSentContextDigests');
+    map.remove('folderId');
+    map.remove('attachedLoreGroupIds');
+    map.remove('attachedGroupExclusions');
+    final rawBlocks = map['blocks'];
+    if (rawBlocks is List) {
+      map['blocks'] = [
+        for (final item in rawBlocks)
+          if (item is Map<String, dynamic>)
+            (Map<String, dynamic>.from(item)
+              ..remove('branchPiEntryIds')
+              ..remove('piUserEntryId'))
+          else
+            item,
+      ];
+    }
+    final rawCards = map['boardCards'];
+    if (rawCards is List) {
+      map['boardCards'] = [
+        for (final item in rawCards)
+          if (item is Map<String, dynamic>)
+            (Map<String, dynamic>.from(item)..remove('forgeSessionFile'))
+          else
+            item,
+      ];
+    }
+    final rawCompactions = map['compactions'];
+    if (rawCompactions is List) {
+      map['compactions'] = [
+        for (final item in rawCompactions)
+          if (item is Map<String, dynamic>)
+            (Map<String, dynamic>.from(item)
+              ..remove('piEntryId')
+              ..remove('piParentEntryId'))
+          else
+            item,
+      ];
+    }
+
     final base = await _resolveDir();
     var totalBytes = 0;
     const maxTotalBytes = 40 * 1024 * 1024;
@@ -1218,6 +1328,33 @@ class TextStudioStorageService {
         }
         if (embedded.isNotEmpty) {
           map['embeddedStageAssets'] = embedded;
+        }
+      }
+    }
+
+    if (story.customAudioEntries.isNotEmpty) {
+      final audioDir = Directory(
+        p.join(base.path, 'stories', sanitizeId(story.id), 'audio'),
+      );
+      if (await audioDir.exists()) {
+        final neededAudio = <String>{
+          for (final a in story.customAudioEntries)
+            if (a.fileName.isNotEmpty) p.basename(a.fileName),
+        };
+        final embeddedAudio = <String, String>{};
+        for (final fileName in neededAudio) {
+          final file = File(p.join(audioDir.path, fileName));
+          if (!await file.exists()) continue;
+          final bytes = await file.readAsBytes();
+          if (bytes.length > maxFileBytes ||
+              totalBytes + bytes.length > maxTotalBytes) {
+            continue;
+          }
+          totalBytes += bytes.length;
+          embeddedAudio[fileName] = base64Encode(bytes);
+        }
+        if (embeddedAudio.isNotEmpty) {
+          map['embeddedAudioAssets'] = embeddedAudio;
         }
       }
     }
@@ -1274,6 +1411,38 @@ class TextStudioStorageService {
     final rawMap = rawJson['embeddedStageAssets'];
     if (rawMap is! Map) return 0;
     final dir = await resolveStoryStageAssetsDir(storyId);
+    var written = 0;
+    const maxFileBytes = 12 * 1024 * 1024;
+    for (final entry in rawMap.entries) {
+      final rawName = entry.key.toString().trim();
+      final baseName = p.basename(rawName);
+      if (baseName.isEmpty ||
+          baseName != rawName ||
+          baseName.contains('..') ||
+          !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
+        continue;
+      }
+      final b64 = entry.value?.toString();
+      if (b64 == null || b64.isEmpty) continue;
+      try {
+        final bytes = base64Decode(b64);
+        if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
+        final dst = File(p.join(dir.path, baseName));
+        await dst.writeAsBytes(bytes, flush: true);
+        written++;
+      } catch (_) {}
+    }
+    return written;
+  }
+
+  /// 导入 `.story` JSON 时解包其中内嵌的 `embeddedAudioAssets` 至目标故事音频目录。
+  Future<int> restoreEmbeddedAudioAssets(
+    String storyId,
+    Map<String, dynamic> rawJson,
+  ) async {
+    final rawMap = rawJson['embeddedAudioAssets'];
+    if (rawMap is! Map) return 0;
+    final dir = await resolveStoryAudioDir(storyId);
     var written = 0;
     const maxFileBytes = 12 * 1024 * 1024;
     for (final entry in rawMap.entries) {
@@ -1430,25 +1599,7 @@ class TextStudioStorageService {
         'entries': entries.map((e) => e.toJson()).toList(),
       });
 
-  static const List<TextAdventureSuggestion> _clocktowerStarterSuggestions = [
-    TextAdventureSuggestion(
-      mode: TextComposerMode.doAction,
-      label: '提灯探查井底',
-      text: '提着煤油灯凑近铁栅门，把灯缓缓垂入配重井的黑暗中，借着晃动的光晕辨认下方台阶与松木焦味的源头',
-    ),
-    TextAdventureSuggestion(
-      mode: TextComposerMode.sayAction,
-      label: '警觉喝问',
-      text: '下面是什么人？立刻把灯亮出来，报上你的名字！',
-    ),
-    TextAdventureSuggestion(
-      mode: TextComposerMode.doAction,
-      label: '检查门沿刻痕',
-      text: '暂缓推门，压低煤油灯仔细检查铁栅门边沿的守夜人刻痕与新鲜撬痕，确认入侵者留下的痕迹',
-    ),
-  ];
-
-  /// 内置开局示例故事（首次打开本地库为空时初始化）。
+  /// 内置开局示例故事（首次打开本地库为空时初始化；严格对齐 NAI 官方引擎能力，不含第三方专属建议/状态栏）。
   static List<TextStory> buildDefaultStarterStories() {
     final now = DateTime.now();
     return [
@@ -1464,11 +1615,6 @@ class TextStudioStorageService {
             '白礁港常年被海雾笼罩。玩家林雾是旧潮汐钟楼最后一任守夜人，负责每夜校准铜摆频率以压制海底遗迹的次声波共振。今夜满潮提前了十七分钟，下层配重井出现陌生入侵者痕迹。',
         authorsNote:
             '[ 第二人称沉浸式文本冒险；文风克制冷静、重环境声响与悬疑张力；严禁替玩家决定下一步行动，每段结尾留出决策空间。 ]',
-        adventureNotes: const TextAdventureNotes(
-          location: '白礁港 · 潮汐钟楼三层回廊',
-          statuses: ['冷静', '警觉'],
-          items: ['煤油灯', '黄铜扳手', '银钥徽章'],
-        ),
         blocks: [
           TextStoryBlock(
             id: 'starter_adv_b1',
@@ -1479,7 +1625,6 @@ class TextStudioStorageService {
             createdAt: now.subtract(const Duration(minutes: 4)),
           ),
         ],
-        suggestions: _clocktowerStarterSuggestions,
         createdAt: now.subtract(const Duration(minutes: 4)),
         updatedAt: now.subtract(const Duration(minutes: 1)),
       ),
@@ -1514,6 +1659,8 @@ class TextStudioStorageService {
     TextLorebookEntry(
       id: 'lore_clocktower',
       name: '潮汐钟楼',
+      category: '地点',
+      iconName: 'clock',
       keys: ['潮汐钟楼', '钟楼', '铜摆', '配重井'],
       content:
           '矗立在白礁港防波堤尽头的百年石塔，内部装有巨大的海潮共鸣铜摆。每逢大潮，守夜人必须校准齿轮以抵消海底遗迹传来的次声波共振。',
@@ -1522,6 +1669,8 @@ class TextStudioStorageService {
     TextLorebookEntry(
       id: 'lore_linwu',
       name: '林雾',
+      category: '角色',
+      iconName: 'person',
       keys: ['林雾', '守夜人'],
       content:
           '二十六岁，黑发微乱，常穿深灰防水帆布大衣。性格冷静寡言，对机械声响极其敏感，右耳后有一道早年修钟时留下的细疤。',
@@ -1530,6 +1679,8 @@ class TextStudioStorageService {
     TextLorebookEntry(
       id: 'lore_silver_key',
       name: '银钥徽章',
+      category: '道具',
+      iconName: 'key',
       keys: ['银钥', '徽章'],
       content:
           '旧港务协会颁给守夜人的信物，背面刻有潮汐刻度与微型音叉结构，靠近海底异常共振源时会微微发烫并轻鸣。',
@@ -1538,6 +1689,8 @@ class TextStudioStorageService {
     TextLorebookEntry(
       id: 'lore_port_guild',
       name: '旧港务协会',
+      category: '势力',
+      iconName: 'shield',
       keys: ['港务协会', '匿名补给箱'],
       content:
           '十年前在一次风暴后名存实亡的官方机构，如今只剩下定期寄送给钟楼的匿名补给箱与手抄潮汐历书。',

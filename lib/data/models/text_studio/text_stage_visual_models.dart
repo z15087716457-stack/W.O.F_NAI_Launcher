@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 /// 视觉舞台显示形态（位于阅读设置 `Aa`）。
 enum TextStageVisualDisplayMode {
-  /// 六槽自由舞台 + 中央巨物（窄画布 `< 1060px` 自动优雅折叠为单角浮窗）。
+  /// 六槽自由舞台 + 中央通用演出位（窄画布 `< 1060px` 自动优雅折叠为单角浮窗）。
   sixSlot,
 
   /// 始终仅在单角展示当前说话者胸像或道具。
@@ -68,7 +68,7 @@ enum TextStageEntityKind {
   }
 }
 
-/// 6+1 通用视觉舞台槽位：左三（上/中/下）+ 右三（上/中/下）+ 中央巨物位。
+/// 6+1 通用视觉舞台槽位：左三（上/中/下）+ 右三（上/中/下）+ 中央位。
 enum TextStageSlot {
   lt,
   lm,
@@ -174,7 +174,7 @@ enum TextStageBgTransition {
   }
 }
 
-/// 持续体态姿势微调（配合自然呼吸微动让静态立绘“活起来”）。
+/// 持续体态姿势微调（配合瞬发演出动作与材质让立绘更具张力；静止待机不漂浮）。
 enum TextStageBodyKine {
   none,
   leanIn,
@@ -854,10 +854,10 @@ class TextStageEntity {
       other.kind == kind &&
       other.layered == layered &&
       other.defaultSlot == defaultSlot &&
-      (other.defaultScale - defaultScale).abs() < 0.001 &&
+      other.defaultScale.toStringAsFixed(2) == defaultScale.toStringAsFixed(2) &&
       other.defaultFlip == defaultFlip &&
-      (other.focusY - focusY).abs() < 0.001 &&
-      (other.focusZoom - focusZoom).abs() < 0.001 &&
+      other.focusY.toStringAsFixed(2) == focusY.toStringAsFixed(2) &&
+      other.focusZoom.toStringAsFixed(2) == focusZoom.toStringAsFixed(2) &&
       other.defaultPoseId == defaultPoseId &&
       other.defaultExprId == defaultExprId &&
       listEquals(other.poses, poses) &&
@@ -1072,7 +1072,7 @@ class TextStageEntityPlacement {
       other.poseId == poseId &&
       other.exprId == exprId &&
       other.slot == slot &&
-      (other.scale - scale).abs() < 0.001 &&
+      other.scale.toStringAsFixed(2) == scale.toStringAsFixed(2) &&
       other.flip == flip &&
       other.glow == glow &&
       other.style == style &&

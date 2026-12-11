@@ -514,12 +514,16 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                 spacing: 6,
                 children: [
                   Icon(Icons.audio_file_outlined, size: 14, color: c.accent),
-                  Text(
-                    '导入本地音频 (.mp3 / .ogg / .wav)',
-                    style: UiText.sans(
-                      11,
-                      weight: FontWeight.w500,
-                      color: c.ink,
+                  Flexible(
+                    child: Text(
+                      '导入音频 (.mp3/.ogg/.wav/.flac/.m4a)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        11,
+                        weight: FontWeight.w500,
+                        color: c.ink,
+                      ),
                     ),
                   ),
                 ],
@@ -647,7 +651,7 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                             _SoundMiniButton(
                               label: activeIds.contains(entry.customRef)
                                   ? '■ 停轨'
-                                  : '∞ 叠入声场',
+                                  : '∞ 叠入环境音',
                               accent: activeIds.contains(entry.customRef),
                               onTap: () => widget
                                   .actions

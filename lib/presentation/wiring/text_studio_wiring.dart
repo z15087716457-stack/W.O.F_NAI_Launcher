@@ -78,7 +78,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       _visibility = visibility;
       visibility?.addListener(_syncProactiveForeground);
     }
-    _syncProactiveForeground();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncProactiveForeground();
+    });
   }
 
   @override
@@ -287,15 +290,20 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       final raw = await File(path).readAsString();
       final ctrl = ref.read(textStudioControllerProvider.notifier);
       final baseName = p.basenameWithoutExtension(path).trim();
-      final pack = ctrl.addLorebookGroup(
-        name: baseName.isEmpty ? '导入世界书' : baseName,
+      final imported = ctrl.importLorebookAsNewPack(
+        raw,
+        fallbackName: baseName.isEmpty ? '导入世界书' : baseName,
         description: '从 ${p.basename(path)} 导入的轻量世界书',
-        kind: TextCodexPackKind.lorebook,
       );
-      final count = ctrl.importLorebookJson(raw, groupId: pack.id);
-      _showSnack('已导入轻量世界书「${pack.name}」：+$count 条词条');
+      if (imported == null) {
+        _showSnack('未在文件中找到可导入的世界书词条');
+        return;
+      }
+      _showSnack(
+        '已导入轻量世界书「${imported.group.name}」：+${imported.count} 条词条',
+      );
     } catch (e) {
-      _showSnack(e.toString());
+      _showSnack('导入世界书失败：$e');
     }
   }
 
@@ -354,6 +362,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
 
   Future<void> _pickAndReplaceScopedAudio({
     required String audioId,
+    String? storyId,
     String? groupId,
     bool isGeneral = false,
   }) async {
@@ -364,6 +373,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           .read(textStudioControllerProvider.notifier)
           .replaceScopedAudioFile(
             audioId: audioId,
+            storyId: storyId,
             groupId: groupId,
             isGeneral: isGeneral,
             sourcePath: path,
@@ -1009,6 +1019,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           visualStageRewinding:
               activeStory?.isThirdPartyEngine == true &&
               state.visualStageRewinding,
+          mediaRevision: state.mediaRevision,
           visualImageResolver: state.storageRootPath == null
               ? null
               : (storyId, fileName) => _resolveVisualStageImage(
@@ -1518,31 +1529,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             unawaited(controller.deleteGeneralBaseAudio(id)),
         onReplaceScopedAudioFile: ({
           required audioId,
+          storyId,
           groupId,
           isGeneral = false,
         }) => _pickAndReplaceScopedAudio(
           audioId: audioId,
+          storyId: storyId,
           groupId: groupId,
           isGeneral: isGeneral,
         ),
-        onNormalizeAudioTrack: ({
-          builtinId,
-          audioId,
-          groupId,
-          isGeneral = false,
-          isBaseCustom = false,
-        }) async {
-          final db = await controller.normalizeAudioTrackGain(
-            builtinId: builtinId,
-            audioId: audioId,
-            groupId: groupId,
-            isGeneral: isGeneral,
-            isBaseCustom: isBaseCustom,
-          );
-          final sign = db >= 0 ? '+' : '';
-          _showSnack('已响度对齐：$sign${db.toStringAsFixed(1)} dB');
-          return db;
-        },
         onSoundscapeToggleAmbLayer:
             (
               id, {
@@ -1664,6 +1659,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               storyId: storyId,
               name: entry.name,
               kindHint: entry.kindHint,
+              gainDb: entry.gainDb,
+              autoNormalize: entry.autoNormalize,
             );
           }
         },

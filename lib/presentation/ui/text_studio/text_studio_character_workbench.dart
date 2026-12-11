@@ -1475,7 +1475,7 @@ class _TextStudioCharacterWorkbenchState
                         border: Border.all(color: c.border),
                       ),
                       child: Text(
-                        '模块 03 画师预留',
+                        '画师预留',
                         style: UiText.sans(10, color: c.muted),
                       ),
                     ),
@@ -1891,27 +1891,29 @@ class _TextStudioCharacterWorkbenchState
                               (s) => s.copyWith(defaultScale: v),
                             ),
                           ),
-                          _CompactSliderRow(
-                            label: '胸像焦点',
-                            valueText: '${(effectiveFocusY * 100).round()}%',
-                            value: effectiveFocusY.clamp(0.0, 0.75),
-                            min: 0.0,
-                            max: 0.75,
-                            onChanged: (v) => _updateStage(
-                              (s) => s.copyWith(focusY: v),
+                          if (!_draft.isEntity) ...[
+                            _CompactSliderRow(
+                              label: '胸像焦点',
+                              valueText: '${(effectiveFocusY * 100).round()}%',
+                              value: effectiveFocusY.clamp(0.0, 0.75),
+                              min: 0.0,
+                              max: 0.75,
+                              onChanged: (v) => _updateStage(
+                                (s) => s.copyWith(focusY: v),
+                              ),
                             ),
-                          ),
-                          _CompactSliderRow(
-                            label: '胸像放大',
-                            valueText:
-                                '${effectiveFocusZoom.toStringAsFixed(2)}x',
-                            value: effectiveFocusZoom.clamp(1.0, 2.8),
-                            min: 1.0,
-                            max: 2.8,
-                            onChanged: (v) => _updateStage(
-                              (s) => s.copyWith(focusZoom: v),
+                            _CompactSliderRow(
+                              label: '胸像放大',
+                              valueText:
+                                  '${effectiveFocusZoom.toStringAsFixed(2)}x',
+                              value: effectiveFocusZoom.clamp(1.0, 2.8),
+                              min: 1.0,
+                              max: 2.8,
+                              onChanged: (v) => _updateStage(
+                                (s) => s.copyWith(focusZoom: v),
+                              ),
                             ),
-                          ),
+                          ],
                           Row(
                             spacing: 8,
                             children: [

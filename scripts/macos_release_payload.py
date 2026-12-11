@@ -59,7 +59,7 @@ def reject_private(app):
     root = app.resolve()
     for p in app.rglob('*'):
         name = p.name.lower()
-        if (name in {'user-data', 'agent-data', 'install_diagnostics.log', '.runs', '.env'}
+        if (name in {'user-data', 'agent-data', 'text-agent-data', 'install_diagnostics.log', '.runs', '.env'}
                 or name.startswith(('.studio-data-', '.cumulative-'))
                 or re.fullmatch(r'.*\.r3.-write', name) or name.endswith('-restore')):
             raise RuntimeError(f'Private application state must not be packaged: {p}')

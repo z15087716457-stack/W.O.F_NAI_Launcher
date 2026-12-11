@@ -675,7 +675,7 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     aliases: ['boom', 'explosion', 'dramatic_boom', 'sub_drop'],
   ),
 
-  // 倒计时 & 1+6 检定卡专用 (7)
+  // 倒计时 & 1+6 检定卡专用 (11)
   TextSoundAssetSpec(
     id: 'tick',
     isAmbience: false,
@@ -876,7 +876,7 @@ class TextSoundscapeCatalog {
   static final String compactPromptIndex = () {
     final buf = StringBuffer();
     buf.writeln(
-      'Built-in Ambience IDs (<amb id="..." vol="0.1..1.0" fade="ms" filter="none|muffled|radio|echo" pan="-1..1" pitch="0.75..1.3"/> or story_stage.amb_layers):',
+      'Built-in Ambience IDs (<amb id="..." vol="0.05..1.0" fade="60..6000" filter="none|muffled|radio|echo" pan="-1..1" pitch="0.75..1.3"/> or story_stage.amb_layers):',
     );
     for (final cat in const [
       TextSoundCategory.nature,
@@ -891,7 +891,7 @@ class TextSoundscapeCatalog {
       buf.writeln('- ${cat.name}: $ids');
     }
     buf.writeln(
-      'Built-in One-Shot SFX IDs (<sfx id="..." vol="0.1..1.0" filter="none|muffled|radio|echo" pan="-1..1" pitch="0.75..1.3"/> or schedule_event.sfx):',
+      'Built-in One-Shot SFX IDs (<sfx id="..." vol="0.05..1.0" filter="none|muffled|radio|echo" pan="-1..1" pitch="0.75..1.3"/> or schedule_event.sfx):',
     );
     for (final cat in const [
       TextSoundCategory.room,
@@ -990,22 +990,24 @@ class TextSoundAmbLayer {
   bool operator ==(Object other) =>
       other is TextSoundAmbLayer &&
       other.id == id &&
-      (other.vol - vol).abs() < 0.005 &&
+      (other.vol * 100).round() == (vol * 100).round() &&
+      other.fadeMs == fadeMs &&
       other.filter == filter &&
-      (other.pan - pan).abs() < 0.005 &&
-      (other.pitch - pitch).abs() < 0.005;
+      (other.pan * 100).round() == (pan * 100).round() &&
+      (other.pitch * 100).round() == (pitch * 100).round();
 
   @override
   int get hashCode => Object.hash(
     id,
     (vol * 100).round(),
+    fadeMs,
     filter,
     (pan * 100).round(),
     (pitch * 100).round(),
   );
 }
 
-/// 零拷贝资产作用域引用工具（支持共享世界观组 `world:<groupId>/<file>` 与全局通用素材库 `general/<file>`）。
+/// 零拷贝资产作用域引用工具（支持世界与设定包 `world:<groupId>/<file>` 与全局通用素材库 `general/<file>`）。
 class TextWorldAssetRef {
   const TextWorldAssetRef._();
 
@@ -1118,11 +1120,12 @@ class TextSoundBgmState {
   bool operator ==(Object other) =>
       other is TextSoundBgmState &&
       other.id == id &&
-      (other.vol - vol).abs() < 0.005 &&
+      (other.vol * 100).round() == (vol * 100).round() &&
+      other.fadeMs == fadeMs &&
       other.loop == loop;
 
   @override
-  int get hashCode => Object.hash(id, (vol * 100).round(), loop);
+  int get hashCode => Object.hash(id, (vol * 100).round(), fadeMs, loop);
 }
 
 /// 内置基础声库（72 轨）的全局用户覆写记录：支持替换本地音频文件、自定义名称/标注、单轨无损增益微调与移除隐藏（随时可还原内置默认）。

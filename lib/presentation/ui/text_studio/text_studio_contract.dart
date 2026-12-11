@@ -60,6 +60,7 @@ class TextStudioViewData {
     this.soundscape = const TextSoundscapeLiveState(),
     this.visualStageLive = TextStageVisualSnapshot.empty,
     this.visualStageRewinding = false,
+    this.mediaRevision = 0,
     this.visualImageResolver,
     this.piContextTokens,
     this.piContextWindow,
@@ -148,6 +149,7 @@ class TextStudioViewData {
   final TextSoundscapeLiveState soundscape;
   final TextStageVisualSnapshot visualStageLive;
   final bool visualStageRewinding;
+  final int mediaRevision;
   final TextStageImageResolver? visualImageResolver;
   final int? piContextTokens;
   final int? piContextWindow;
@@ -310,7 +312,6 @@ class TextStudioActions {
     this.onReplaceBaseAudioFile,
     this.onDeleteBaseAudio,
     this.onReplaceScopedAudioFile,
-    this.onNormalizeAudioTrack,
     this.onSoundscapeToggleAmbLayer,
     this.onSoundscapeSetLayerVol,
     this.onSoundscapeStopLayer,
@@ -646,18 +647,11 @@ class TextStudioActions {
   final ValueChanged<String>? onDeleteBaseAudio;
   final Future<void> Function({
     required String audioId,
+    String? storyId,
     String? groupId,
     bool isGeneral,
   })?
   onReplaceScopedAudioFile;
-  final Future<double> Function({
-    String? builtinId,
-    String? audioId,
-    String? groupId,
-    bool isGeneral,
-    bool isBaseCustom,
-  })?
-  onNormalizeAudioTrack;
   final void Function(
     String id, {
     double vol,

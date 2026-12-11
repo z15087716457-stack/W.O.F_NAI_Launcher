@@ -1579,15 +1579,27 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                     ),
                   ),
                   onEdit: TextWorldAssetRef.isScopedRef(bg.fileName)
-                      ? () => widget.actions.onOpenCodexSection?.call(
-                          'story:${widget.story.id}:backdrops',
-                        )
+                      ? null
                       : () => _editBackdropNote(bg),
                   onDelete: TextWorldAssetRef.isScopedRef(bg.fileName)
-                      ? () => widget.actions.onOpenCodexSection?.call(
-                          'story:${widget.story.id}:backdrops',
-                        )
+                      ? null
                       : () => widget.actions.onDeleteStageBackdrop?.call(bg.id),
+                  onManageInCodex: TextWorldAssetRef.isScopedRef(bg.fileName)
+                      ? () {
+                          final worldRef = TextWorldAssetRef.parseWorldRef(
+                            bg.fileName,
+                          );
+                          final targetKey = worldRef != null
+                              ? 'group:${worldRef.groupId}:backdrops'
+                              : (TextWorldAssetRef.parseGeneralRef(
+                                        bg.fileName,
+                                      ) !=
+                                      null
+                                  ? 'general:backdrops'
+                                  : 'story:${widget.story.id}:backdrops');
+                          widget.actions.onOpenCodexSection?.call(targetKey);
+                        }
+                      : null,
                 ),
               _AddRowButton(
                 label: '导入场景背景图（PNG / JPG / WebP）',
@@ -1816,8 +1828,9 @@ class _BackdropRow extends StatelessWidget {
     required this.onApplyFade,
     required this.onApplyBlack,
     required this.onToggleBlur,
-    required this.onEdit,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
+    this.onManageInCodex,
   });
 
   final String storyId;
@@ -1828,8 +1841,9 @@ class _BackdropRow extends StatelessWidget {
   final VoidCallback onApplyFade;
   final VoidCallback onApplyBlack;
   final VoidCallback onToggleBlur;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onManageInCodex;
 
   @override
   Widget build(BuildContext context) {
@@ -1913,20 +1927,36 @@ class _BackdropRow extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             padding: EdgeInsets.zero,
           ),
-          IconButton(
-            tooltip: '编辑备注',
-            onPressed: onEdit,
-            icon: Icon(Icons.edit_outlined, size: 13.5, color: c.muted),
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            padding: EdgeInsets.zero,
-          ),
-          IconButton(
-            tooltip: '删除背景',
-            onPressed: onDelete,
-            icon: Icon(Icons.delete_outline_rounded, size: 14, color: c.faint),
-            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-            padding: EdgeInsets.zero,
-          ),
+          if (onManageInCodex != null)
+            IconButton(
+              tooltip: '在设定库中管理',
+              onPressed: onManageInCodex,
+              icon: Icon(Icons.open_in_new_rounded, size: 13.5, color: c.muted),
+              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+              padding: EdgeInsets.zero,
+            )
+          else ...[
+            if (onEdit != null)
+              IconButton(
+                tooltip: '编辑备注',
+                onPressed: onEdit,
+                icon: Icon(Icons.edit_outlined, size: 13.5, color: c.muted),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                padding: EdgeInsets.zero,
+              ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: '删除背景',
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 14,
+                  color: c.faint,
+                ),
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                padding: EdgeInsets.zero,
+              ),
+          ],
         ],
       ),
     );

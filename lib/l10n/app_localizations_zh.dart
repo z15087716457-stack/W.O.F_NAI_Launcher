@@ -20690,10 +20690,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_loreLibraryTitle => '故事设定库';
 
   @override
-  String get textStudio_loreLibrarySubtitle =>
-      '按故事与共享世界观分组管理设定档案与世界书词条；支持按组导入/导出 .lorebook';
-
-  @override
   String get textStudio_loreHitCurrentStory => '当前故事命中';
 
   @override
@@ -20793,7 +20789,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_agentStoryCardEyebrow => '当前故事';
 
   @override
-  String get textStudio_agentSkillDesc => '双引擎世界书、共享世界观组、可玩模组开局、动态面板与本地故事维护';
+  String get textStudio_agentSkillDesc => '双引擎世界书、设定包与角色库、可玩模组开局、动态面板与本地故事维护';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '设计可玩跑团开局';
@@ -20813,7 +20809,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先读取当前故事与「故事设定库」已有分类、词条和共享世界观组，再按题材风格补充 5 条精炼且触发词精准的专属世界书词条。';
+      '先读取当前故事与「故事设定库」已有分类、词条和世界与设定包，再按题材风格补充 5 条精炼且触发词精准的世界书词条。';
 
   @override
   String get textStudio_agentQuickNotesTitle => '同步面板与故事背景';
@@ -20905,19 +20901,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_suggestionsEffortLowest => '最低可用档位';
 
   @override
-  String get textStudio_codexStoriesSection => '故事专属';
+  String get textStudio_codexSharedSection => '世界与设定包';
 
   @override
-  String get textStudio_codexSharedSection => '共享世界观组';
-
-  @override
-  String get textStudio_codexUnassignedGroup => '未归类 / 通用';
-
-  @override
-  String get textStudio_codexNewGroup => '新建共享组';
-
-  @override
-  String get textStudio_codexGroupName => '共享组名称';
+  String get textStudio_codexGroupName => '设定包名称';
 
   @override
   String get textStudio_codexGroupDesc => '简介（可选）';
@@ -20929,10 +20916,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_codexMoveToGroup => '移动归属';
 
   @override
-  String get textStudio_codexBatchMoveUnassigned => '全部归入故事';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '挂载共享组';
+  String get textStudio_codexMountSharedGroups => '挂载设定包';
 
   @override
   String get textStudio_codexEmptyGroup => '该分组暂无世界书词条，点击右上角「新建词条」开始记录。';
@@ -42053,10 +42037,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_loreLibraryTitle => '故事設定庫';
 
   @override
-  String get textStudio_loreLibrarySubtitle =>
-      '按故事與共享世界觀分組管理設定檔案與世界書詞條；支援按組匯入/匯出 .lorebook';
-
-  @override
   String get textStudio_loreHitCurrentStory => '當前故事命中';
 
   @override
@@ -42156,7 +42136,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_agentStoryCardEyebrow => '當前故事';
 
   @override
-  String get textStudio_agentSkillDesc => '雙引擎世界書、共享世界觀組、可玩模組開局、動態面板與本地故事維護';
+  String get textStudio_agentSkillDesc => '雙引擎世界書、設定包與角色庫、可玩模組開局、動態面板與本地故事維護';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '設計可玩跑團開局';
@@ -42176,7 +42156,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '先讀取當前故事與「故事設定庫」已有分類、詞條和共享世界觀組，再按題材風格補充 5 條精煉且觸發詞精準的專屬世界書詞條。';
+      '先讀取當前故事與「故事設定庫」已有分類、詞條和世界與設定包，再按題材風格補充 5 條精煉且觸發詞精準的世界書詞條。';
 
   @override
   String get textStudio_agentQuickNotesTitle => '同步面板與故事背景';
@@ -42268,19 +42248,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_suggestionsEffortLowest => '最低可用檔位';
 
   @override
-  String get textStudio_codexStoriesSection => '故事專屬';
+  String get textStudio_codexSharedSection => '世界與設定包';
 
   @override
-  String get textStudio_codexSharedSection => '共享世界觀組';
-
-  @override
-  String get textStudio_codexUnassignedGroup => '未歸類 / 通用';
-
-  @override
-  String get textStudio_codexNewGroup => '新增共享組';
-
-  @override
-  String get textStudio_codexGroupName => '共享組名稱';
+  String get textStudio_codexGroupName => '設定包名稱';
 
   @override
   String get textStudio_codexGroupDesc => '簡介（可選）';
@@ -42292,10 +42263,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_codexMoveToGroup => '移動歸屬';
 
   @override
-  String get textStudio_codexBatchMoveUnassigned => '全部歸入故事';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '掛載共享組';
+  String get textStudio_codexMountSharedGroups => '掛載設定包';
 
   @override
   String get textStudio_codexEmptyGroup => '該分組暫無世界書詞條，點選右上角「新增詞條」開始記錄。';

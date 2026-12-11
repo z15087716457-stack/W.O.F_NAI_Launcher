@@ -36,7 +36,7 @@ def write_json(p, obj):
 def reject_private(root):
     for p in root.rglob('*'):
         name = p.name.lower()
-        if (name in {'user-data', 'agent-data', 'nai_launcher.exe.webview2', 'install_diagnostics.log'}
+        if (name in {'user-data', 'agent-data', 'text-agent-data', 'nai_launcher.exe.webview2', 'install_diagnostics.log'}
                 or name.startswith(('.studio-data-', '.cumulative-'))
                 or re.fullmatch(r'.*\.r3.-write', name) or name.endswith('-restore')):
             raise RuntimeError(f'Private application state must not be packaged: {p}')

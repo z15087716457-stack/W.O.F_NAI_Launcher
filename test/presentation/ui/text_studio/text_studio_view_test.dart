@@ -187,6 +187,18 @@ void main() {
       engine: TextStoryEngine.thirdParty,
       providerId: 'deepseek',
       modelId: 'deepseek-chat',
+      suggestions: const [
+        TextAdventureSuggestion(
+          mode: TextComposerMode.doAction,
+          label: '提灯探查井底',
+          text: '提着煤油灯凑近铁栅门，辨认下方台阶与松木焦味的源头',
+        ),
+        TextAdventureSuggestion(
+          mode: TextComposerMode.sayAction,
+          label: '警觉喝问',
+          text: '下面是什么人？立刻把灯亮出来！',
+        ),
+      ],
     );
     final lore = TextStudioStorageService.buildDefaultStarterLorebooks();
     const model = TextModelOption(

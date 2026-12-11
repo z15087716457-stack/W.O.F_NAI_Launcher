@@ -467,9 +467,9 @@ class TextStageRevealStep {
   final bool isPause;
 }
 
-/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11` + 02 沉浸声场 + 05 通用视觉舞台）：
-/// - 白名单仅放行 9 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>`；
-/// - `<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
+/// 零 Flutter 依赖的流式安全正文剧场演出解析器（`#8`–`#11` + 02 三轨音频 + 05 通用视觉舞台）：
+/// - 白名单仅放行 10 个极简语义标签：`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<bgm/>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>`；
+/// - `<bgm/>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>` 正文 100% 隐形，仅在吐字游标首次跨过或用户主动「重演」时按精准位置触发声画卡点；
 /// - 绝不放行任意 HTML/CSS/JS；非白名单尖括号原样作为普通文本展示；
 /// - 流式接收期间自动暂留末尾 <= 224 字符的未闭合半截白名单标签，彻底杜绝长属性 `<cue>`/`<say>` 标签闪露，超长自动回退原样输出永不卡死；
 /// - 支持未闭合 `<say>` 块在流式输出期间即刻展开角色名、名后特效与渐隐细线，台词实时逐字吐出。
@@ -516,12 +516,12 @@ class TextNarrativeStageParser {
   static bool containsStageMarkup(String raw) =>
       raw.contains('<') && _whitelistProbeRe.hasMatch(raw);
 
-  /// 该段正文是否包含适合「重演」的剧场节奏/声场/音效/角色 연출标签。
+  /// 该段正文是否包含适合「重演」的剧场节奏/音频/视觉演出标签。
   static bool hasReplayableStagePerformance(String raw) =>
       containsStageMarkup(raw);
 
   /// 静默剥离模型自造的非白名单纯英文小写成对标签外壳，原样保留内部正文。
-  /// 仅开放 `<pace>`、`<pause/>`、`<tx>`、`<say>` 四个白名单标签，不引入任何隐藏别名样式。
+  /// 仅放行 10 个白名单标签（`<pace>`、`<pause/>`、`<tx>`、`<say>`、`<bgm/>`、`<amb/>`、`<sfx/>`、`<bg/>`、`<cue/>`、`<expr/>`），不引入隐藏别名。
   static String stripHallucinatedXmlShells(String raw) {
     if (!raw.contains('<') || !raw.contains('</')) return raw;
     var current = raw;

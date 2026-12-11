@@ -20995,10 +20995,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_loreLibraryTitle => '스토리 설정고';
 
   @override
-  String get textStudio_loreLibrarySubtitle =>
-      '스토리 및 공유 세계관 그룹별로 설정 자료와 로어북을 정리합니다 (.lorebook 그룹 입출력 지원)';
-
-  @override
   String get textStudio_loreHitCurrentStory => '현재 이야기 발동';
 
   @override
@@ -21105,7 +21101,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentSkillDesc =>
-      '듀얼 엔진 세계관 구축, 공유 로어북 그룹, 플레이 시나리오 및 동적 보드 관리';
+      '듀얼 엔진 세계관 구축, 세계 설정 팩·캐릭터 라이브러리, 플레이 시나리오 및 동적 보드 관리';
 
   @override
   String get textStudio_agentQuickScenarioTitle => '플레이 시나리오 설계';
@@ -21126,7 +21122,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_agentQuickLorePrompt =>
-      '현재 스토리와 설정집의 기존 분류·로어북 및 공유 세계관 그룹을 읽은 뒤, 장르에 맞는 분류와 정확한 트리거 키워드가 붙은 스토리 전용 로어북 5개를 추가해 주세요.';
+      '현재 스토리와 설정집의 기존 분류·로어북 및 세계 설정 팩을 읽은 뒤, 장르에 맞는 분류와 정확한 트리거 키워드가 붙은 로어북 5개를 추가해 주세요.';
 
   @override
   String get textStudio_agentQuickNotesTitle => '보드 및 배경 설정 동기화';
@@ -21222,19 +21218,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_suggestionsEffortLowest => '사용 가능한 최저 단계';
 
   @override
-  String get textStudio_codexStoriesSection => '스토리별';
+  String get textStudio_codexSharedSection => '세계 및 설정 팩';
 
   @override
-  String get textStudio_codexSharedSection => '공유 세계관 그룹';
-
-  @override
-  String get textStudio_codexUnassignedGroup => '미분류 / 공용';
-
-  @override
-  String get textStudio_codexNewGroup => '공유 그룹 추가';
-
-  @override
-  String get textStudio_codexGroupName => '그룹 이름';
+  String get textStudio_codexGroupName => '설정 팩 이름';
 
   @override
   String get textStudio_codexGroupDesc => '설명 (선택)';
@@ -21246,14 +21233,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_codexMoveToGroup => '그룹 이동';
 
   @override
-  String get textStudio_codexBatchMoveUnassigned => '모두 스토리로 이동';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '연결된 공유 그룹';
+  String get textStudio_codexMountSharedGroups => '연결된 설정 팩';
 
   @override
   String get textStudio_codexEmptyGroup =>
-      '이 그룹에는 아직 로어북 항목이 없습니다. 오른쪽 상단의 \'+ 항목 추가\'를 눌러 추가하세요.';
+      '이 팩에는 아직 로어북 항목이 없습니다. 오른쪽 상단의 \'+ 항목 추가\'를 눌러 추가하세요.';
 
   @override
   String get textStudio_codexStoryDossier => '스토리 설정 파일';

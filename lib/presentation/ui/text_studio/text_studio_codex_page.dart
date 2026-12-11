@@ -142,12 +142,24 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         'lore' => CodexSubTab.lore,
         _ => CodexSubTab.backdrops,
       };
-    } else if (parts.length == 2 && parts[0] == 'group') {
-      if (widget.data.lorebookGroups.any((g) => g.id == parts[1])) {
+    } else if ((parts.length == 2 || parts.length == 3) &&
+        parts[0] == 'group') {
+      final matched = widget.data.lorebookGroups
+          .where((g) => g.id == parts[1])
+          .firstOrNull;
+      if (matched != null) {
         _bucketKind = _CodexBucketKind.sharedGroup;
         _selectedId = parts[1];
         _editingPersonaId = null;
-        _subTab = CodexSubTab.lore;
+        final tabKey = parts.length == 3 ? parts[2] : 'lore';
+        _subTab = matched.isLightweightLorebook
+            ? CodexSubTab.lore
+            : switch (tabKey) {
+                'backdrops' => CodexSubTab.backdrops,
+                'audio' => CodexSubTab.audio,
+                'characters' => CodexSubTab.characters,
+                _ => CodexSubTab.lore,
+              };
       }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -537,6 +549,80 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     descCtrl.dispose();
   }
 
+  Future<void> _openEditGroupDialog(TextLorebookGroup group) async {
+    final c = context.ui;
+    final l = context.l10n;
+    final nameCtrl = TextEditingController(text: group.name);
+    final descCtrl = TextEditingController(text: group.description);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border),
+        ),
+        child: SizedBox(
+          width: 440,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Text(
+                  group.isFullProject ? '编辑完整设定项目' : '编辑轻量世界书',
+                  style: UiText.sans(
+                    15,
+                    weight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+                TextStudioInputField(
+                  controller: nameCtrl,
+                  autofocus: true,
+                  hint: l.textStudio_codexGroupName,
+                ),
+                TextStudioInputField(
+                  controller: descCtrl,
+                  hint: l.textStudio_codexGroupDesc,
+                  minLines: 2,
+                  maxLines: 3,
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: 8,
+                  children: [
+                    UiChipButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      children: [Text(l.common_cancel)],
+                    ),
+                    UiChipButton(
+                      primary: true,
+                      onPressed: () => Navigator.pop(ctx, true),
+                      children: [Text(l.common_confirm)],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      widget.actions.onUpdateLorebookGroup?.call(
+        group.copyWith(
+          name: nameCtrl.text.trim(),
+          description: descCtrl.text.trim(),
+        ),
+      );
+    }
+    nameCtrl.dispose();
+    descCtrl.dispose();
+  }
+
   Future<void> _openCreateOrRenameCodexFolderDialog({
     TextCodexFolder? existing,
   }) async {
@@ -826,7 +912,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 左侧分组栏（按故事专属 + 共享世界观组 + 未归类池）
+          // 左侧分组栏（角色与实体库 + 通用素材库 + 世界与设定包）
           Container(
             key: const Key('text-studio-codex-sidebar'),
             width: 256,
@@ -1126,6 +1212,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                 CodexMiniAudioBar(
                   soundscape: widget.data.soundscape,
                   allCustomEntries: allCustomAudioForMiniBar,
+                  builtinOverrides:
+                      widget.data.generalAssets.builtinSoundOverrides,
                   onStopAll:
                       widget.actions.onStopSoundscapePreview ??
                       widget.actions.onSoundscapeFadeAll,
@@ -1290,6 +1378,36 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                           .thirdParty,
                                                     ],
                                                   ),
+                                                  if (widget.actions
+                                                          .onUpdateLorebookGroup !=
+                                                      null)
+                                                    Tooltip(
+                                                      message: '编辑设定包名称与简介',
+                                                      child: InkWell(
+                                                        key: const Key(
+                                                          'codex-edit-group-btn',
+                                                        ),
+                                                        onTap: () =>
+                                                            _openEditGroupDialog(
+                                                              selectedGroup,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              5,
+                                                            ),
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                4,
+                                                              ),
+                                                          child: Icon(
+                                                            Icons.edit_outlined,
+                                                            size: 14,
+                                                            color: c.muted,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
                                                 ],
                                               ],
                                             ),
@@ -1937,7 +2055,9 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                         border: Border.all(color: c.border),
                                       ),
                                       child: Text(
-                                        l.textStudio_codexEmptyGroup,
+                                        bucketEntries.isEmpty
+                                            ? l.textStudio_codexEmptyGroup
+                                            : '当前筛选条件下无匹配词条',
                                         textAlign: TextAlign.center,
                                         style: UiText.sans(
                                           12.5,
@@ -4070,10 +4190,17 @@ class _CodexSidebarItemState extends State<_CodexSidebarItem> {
                 ),
               ),
               if (_hover && widget.onDelete != null)
-                InkWell(
-                  onTap: widget.onDelete,
-                  borderRadius: BorderRadius.circular(4),
-                  child: Icon(Icons.delete_outline, size: 13.5, color: c.muted),
+                Tooltip(
+                  message: '删除设定包',
+                  child: InkWell(
+                    onTap: widget.onDelete,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Icon(
+                      Icons.delete_outline,
+                      size: 13.5,
+                      color: c.muted,
+                    ),
+                  ),
                 )
               else
                 Text(
@@ -4697,7 +4824,7 @@ class _CodexFolderHeaderState extends State<_CodexFolderHeader> {
             children: [
               Icon(
                 widget.folder.collapsed
-                    ? Icons.chevron_right_rounded
+                    ? Icons.keyboard_arrow_right_rounded
                     : Icons.keyboard_arrow_down_rounded,
                 size: 14,
                 color: c.faint,
@@ -4716,27 +4843,33 @@ class _CodexFolderHeaderState extends State<_CodexFolderHeader> {
                 ),
               ),
               if (_hovered) ...[
-                InkWell(
-                  onTap: widget.onRename,
-                  borderRadius: BorderRadius.circular(4),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.edit_outlined,
-                      size: 13,
-                      color: c.muted,
+                Tooltip(
+                  message: '重命名文件夹',
+                  child: InkWell(
+                    onTap: widget.onRename,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 13,
+                        color: c.muted,
+                      ),
                     ),
                   ),
                 ),
-                InkWell(
-                  onTap: widget.onDelete,
-                  borderRadius: BorderRadius.circular(4),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 13.5,
-                      color: c.error,
+                Tooltip(
+                  message: '删除文件夹',
+                  child: InkWell(
+                    onTap: widget.onDelete,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 13.5,
+                        color: c.error,
+                      ),
                     ),
                   ),
                 ),

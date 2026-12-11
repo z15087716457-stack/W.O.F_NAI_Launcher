@@ -294,11 +294,19 @@ class SillyTavernInteropService {
       if (ext.isNotEmpty) coverExt = ext;
     }
 
+    final skippedAssets = assetFiles.length - (coverEntry != null ? 1 : 0);
+    final extraWarnings = skippedAssets > 0
+        ? <String>[
+            'CharX 压缩包内其余 $skippedAssets 项非封面内嵌资产未自动提取，可在设定库中按需手动导入',
+          ]
+        : const <String>[];
+
     return _mapCardJson(
       decoded,
       sourceFormat: 'charx',
       coverBytes: coverBytes,
       coverExtension: coverExt,
+      extraWarnings: extraWarnings,
       idGenerator: idGenerator,
     );
   }
@@ -308,6 +316,7 @@ class SillyTavernInteropService {
     required String sourceFormat,
     Uint8List? coverBytes,
     String coverExtension = 'png',
+    List<String> extraWarnings = const [],
     required String Function() idGenerator,
   }) {
     final data = root['data'] is Map<String, dynamic>
@@ -358,7 +367,7 @@ class SillyTavernInteropService {
         .where((s) => s.isNotEmpty)
         .toList(growable: false);
 
-    final warnings = <String>[];
+    final warnings = <String>[...extraWarnings];
 
     // Embedded character_book
     TextLorebookGroup? loreGroup;
@@ -378,6 +387,7 @@ class SillyTavernInteropService {
           id: gid,
           name: bookName.isNotEmpty ? bookName : '《$safeTitle》世界书',
           description: '导入自 $sourceFormat',
+          kind: TextCodexPackKind.lorebook,
           createdAt: DateTime.now(),
         );
         for (final entry in parsed) {
@@ -546,10 +556,16 @@ class SillyTavernInteropService {
       // Merge SillyTavern/CCv3 extensions cleanly into flat map for TextLorebookEntry.fromJson
       final merged = <String, dynamic>{
         ...raw,
+        if (!raw.containsKey('caseSensitive') &&
+            !raw.containsKey('case_sensitive') &&
+            (ext.containsKey('case_sensitive') ||
+                ext.containsKey('caseSensitive')))
+          'caseSensitive': ext['case_sensitive'] ?? ext['caseSensitive'],
         if (!raw.containsKey('selectiveLogic') &&
             ext.containsKey('selectiveLogic'))
           'selectiveLogic': ext['selectiveLogic'],
         if (!raw.containsKey('matchWholeWords') &&
+            !raw.containsKey('match_whole_words') &&
             ext.containsKey('match_whole_words'))
           'matchWholeWords': ext['match_whole_words'],
         if (!raw.containsKey('sticky') && ext.containsKey('sticky'))
@@ -559,12 +575,15 @@ class SillyTavernInteropService {
         if (!raw.containsKey('delay') && ext.containsKey('delay'))
           'delay': ext['delay'],
         if (!raw.containsKey('excludeRecursion') &&
+            !raw.containsKey('exclude_recursion') &&
             ext.containsKey('exclude_recursion'))
           'excludeRecursion': ext['exclude_recursion'],
         if (!raw.containsKey('preventRecursion') &&
+            !raw.containsKey('prevent_recursion') &&
             ext.containsKey('prevent_recursion'))
           'preventRecursion': ext['prevent_recursion'],
         if (!raw.containsKey('delayUntilRecursion') &&
+            !raw.containsKey('delay_until_recursion') &&
             ext.containsKey('delay_until_recursion'))
           'delayUntilRecursion': ext['delay_until_recursion'],
       };
@@ -625,6 +644,7 @@ class SillyTavernInteropService {
         'preventRecursion': e.preventRecursion,
         'delayUntilRecursion': e.delayUntilRecursion,
         if (e.category.isNotEmpty) 'category': e.category,
+        if (e.iconName != null && e.iconName!.isNotEmpty) 'icon': e.iconName,
         if (e.highlightInProse != null) 'highlightInProse': e.highlightInProse,
       };
     }

@@ -83,7 +83,7 @@ abstract class TextSoundscapeBackend {
 
   Future<void> stopPreview({int fadeMs = 180});
 
-  /// 替换或外部覆写音频文件后清理缓存句柄，确保立即播放新音频。
+  /// 替换或外部覆写音频文件后清理缓存句柄，确保立即播放新音频；传入空字符串时清空全部本地文件缓存。
   void evictCachedFile(String filePath);
 
   /// 测算任意本地音频（.ogg / .mp3 / .wav / .flac）或内置声库资源对齐基准响度所需的自动补偿增益（dB）。
@@ -203,33 +203,43 @@ class _ActiveBgmVoice {
   _ActiveBgmVoice({
     required this.id,
     required this.sourcePath,
+    required this.sourceEpoch,
     required this.handle,
     required this.volume,
+    required this.gainMultiplier,
   });
 
   final String id;
   final String sourcePath;
+  final int sourceEpoch;
   final SoundHandle handle;
   double volume;
+  double gainMultiplier;
 }
 
 class _ActiveAmbVoice {
   _ActiveAmbVoice({
     required this.id,
+    required this.sourcePath,
+    required this.sourceEpoch,
     required this.handle,
     required this.filter,
     required this.pan,
     required this.pitch,
     required this.volume,
+    required this.gainMultiplier,
     required this.startedAt,
   });
 
   final String id;
+  final String sourcePath;
+  final int sourceEpoch;
   final SoundHandle handle;
   final TextAudioFilter filter;
   final double pan;
   final double pitch;
   double volume;
+  double gainMultiplier;
   final DateTime startedAt;
 }
 
@@ -239,8 +249,8 @@ class _BusSlot {
   final SoundHandle handle;
 }
 
-/// 基于 `flutter_soloud` 原生 C++ 引擎的三总线沉浸声场实现：
-/// - 3 组逻辑总线：`amb`（持续声场）、`sfx`（瞬发音效）、预留 `voice`（未来 TTS 语音）；
+/// 基于 `flutter_soloud` 原生 C++ 引擎的四总线沉浸声场实现：
+/// - 4 组逻辑总线：`bgm`（互斥配乐）、`amb`（持续环境音）、`sfx`（瞬发音效）、预留 `voice`（未来 TTS 语音），另设独立试听总线；
 /// - 每组逻辑总线预热 4 条 DSP 滤镜发送子总线（`none` / `muffled` / `radio` / `echo`），
 ///   多发同音源各自独立走不同滤镜互不干扰、零爆音；
 /// - 全局主输出启用广播级 Soft Limiter，开放叠轨绝不削波；
@@ -270,8 +280,13 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
 
   final Map<String, AudioSource> _sourceCache = {};
   final Map<String, Future<AudioSource?>> _loadingSources = {};
+  final List<AudioSource> _retiredSources = [];
+  final Map<String, int> _fileEpoch = {};
+  int _globalFileEpoch = 0;
   final Map<String, double> _normGainCache = {};
   final Map<String, Future<double>> _normGainPending = {};
+  final Map<String, int> _normKeyEpoch = {};
+  int _globalNormEpoch = 0;
   _ActiveBgmVoice? _activeBgm;
   int _bgmGen = 0;
   SoundHandle? _previewHandle;
@@ -427,8 +442,23 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     }
   }
 
+  int _currentFileEpoch(String path, {required bool isFilePath}) =>
+      isFilePath ? (_globalFileEpoch + (_fileEpoch[path] ?? 0)) : 0;
+
+  void _drainRetiredSources() {
+    if (!_initialized || _disposed || _retiredSources.isEmpty) return;
+    final soloud = SoLoud.instance;
+    _retiredSources.removeWhere((src) {
+      if (src.handles.isNotEmpty) return false;
+      unawaited(soloud.disposeSource(src).catchError((_) {}));
+      return true;
+    });
+  }
+
   Future<AudioSource?> _loadSource(String path, {required bool isFilePath}) async {
+    _drainRetiredSources();
     final cacheKey = '${isFilePath ? "file" : "asset"}:$path';
+    final loadEpoch = _currentFileEpoch(path, isFilePath: isFilePath);
     final cached = _sourceCache.remove(cacheKey);
     if (cached != null) {
       // Touch LRU order
@@ -447,7 +477,8 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         final source = isFilePath
             ? await soloud.loadFile(path)
             : await soloud.loadAsset(path);
-        if (_disposed) {
+        if (_disposed ||
+            _currentFileEpoch(path, isFilePath: isFilePath) != loadEpoch) {
           try {
             await soloud.disposeSource(source);
           } catch (_) {}
@@ -460,7 +491,9 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         AppLogger.w('Failed to load audio source "$path": $e', 'Soundscape');
         return null;
       } finally {
-        _loadingSources.remove(cacheKey);
+        if (_currentFileEpoch(path, isFilePath: isFilePath) == loadEpoch) {
+          _loadingSources.remove(cacheKey);
+        }
       }
     }();
     _loadingSources[cacheKey] = future;
@@ -468,6 +501,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   }
 
   void _evictUnusedSourcesIfNeeded() {
+    _drainRetiredSources();
     if (_sourceCache.length <= maxCachedSources) return;
     final soloud = SoLoud.instance;
     final keys = _sourceCache.keys.toList();
@@ -520,11 +554,14 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: bgm.fadeMs.clamp(120, 8000));
     final targetVol = (bgm.vol * gainMultiplier).clamp(0.02, 2.2);
     final existing = _activeBgm;
+    final srcEpoch = _currentFileEpoch(sourcePath, isFilePath: isFilePath);
 
     if (existing != null &&
         existing.id == bgm.id &&
-        existing.sourcePath == sourcePath) {
+        existing.sourcePath == sourcePath &&
+        existing.sourceEpoch == srcEpoch) {
       existing.volume = targetVol;
+      existing.gainMultiplier = gainMultiplier;
       try {
         soloud.fadeVolume(existing.handle, targetVol, fade);
       } catch (_) {}
@@ -567,8 +604,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
       _activeBgm = _ActiveBgmVoice(
         id: bgm.id,
         sourcePath: sourcePath,
+        sourceEpoch: srcEpoch,
         handle: handle,
         volume: targetVol,
+        gainMultiplier: gainMultiplier,
       );
     } catch (e) {
       AppLogger.w('Failed to start bgm "${bgm.id}": $e', 'Soundscape');
@@ -605,12 +644,16 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final existing = _activeAmb[layer.id];
     final fade = Duration(milliseconds: layer.fadeMs.clamp(60, 6000));
     final targetVol = (layer.vol * gainMultiplier).clamp(0.02, 2.2);
+    final srcEpoch = _currentFileEpoch(sourcePath, isFilePath: isFilePath);
 
     if (existing != null &&
+        existing.sourcePath == sourcePath &&
+        existing.sourceEpoch == srcEpoch &&
         existing.filter == layer.filter &&
         (existing.pan - layer.pan).abs() < 0.02 &&
         (existing.pitch - layer.pitch).abs() < 0.02) {
       existing.volume = targetVol;
+      existing.gainMultiplier = gainMultiplier;
       try {
         soloud.fadeVolume(existing.handle, targetVol, fade);
       } catch (_) {}
@@ -645,11 +688,14 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
       }
       _activeAmb[layer.id] = _ActiveAmbVoice(
         id: layer.id,
+        sourcePath: sourcePath,
+        sourceEpoch: srcEpoch,
         handle: handle,
         filter: layer.filter,
         pan: layer.pan,
         pitch: layer.pitch,
         volume: targetVol,
+        gainMultiplier: gainMultiplier,
         startedAt: DateTime.now(),
       );
     } catch (e) {
@@ -665,7 +711,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   }) async {
     final voice = _activeAmb[id];
     if (voice == null || !_initialized || _disposed) return;
-    voice.volume = volume.clamp(0.0, 1.0);
+    voice.volume = (volume.clamp(0.0, 1.0) * voice.gainMultiplier).clamp(
+      0.0,
+      2.2,
+    );
     try {
       SoLoud.instance.fadeVolume(
         voice.handle,
@@ -851,13 +900,47 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   void evictCachedFile(String filePath) {
-    final key = 'file:$filePath';
-    _normGainCache.remove('$key|amb');
-    _normGainCache.remove('$key|sfx');
-    final src = _sourceCache.remove(key);
-    if (src != null && _initialized && !_disposed && src.handles.isEmpty) {
-      unawaited(SoLoud.instance.disposeSource(src).catchError((_) {}));
+    if (filePath.trim().isEmpty) {
+      _globalFileEpoch++;
+      _globalNormEpoch++;
+      _normGainCache.removeWhere((k, _) => k.startsWith('file:'));
+      _normGainPending.removeWhere((k, _) => k.startsWith('file:'));
+      _loadingSources.removeWhere((k, _) => k.startsWith('file:'));
+      final fileKeys = _sourceCache.keys
+          .where((k) => k.startsWith('file:'))
+          .toList(growable: false);
+      for (final k in fileKeys) {
+        final src = _sourceCache.remove(k);
+        if (src != null) {
+          if (_initialized && !_disposed && src.handles.isEmpty) {
+            unawaited(SoLoud.instance.disposeSource(src).catchError((_) {}));
+          } else {
+            _retiredSources.add(src);
+          }
+        }
+      }
+      _drainRetiredSources();
+      return;
     }
+
+    _fileEpoch[filePath] = (_fileEpoch[filePath] ?? 0) + 1;
+    final key = 'file:$filePath';
+    for (final suffix in const ['|amb', '|sfx']) {
+      final normKey = '$key$suffix';
+      _normKeyEpoch[normKey] = (_normKeyEpoch[normKey] ?? 0) + 1;
+      _normGainCache.remove(normKey);
+      _normGainPending.remove(normKey);
+    }
+    _loadingSources.remove(key);
+    final src = _sourceCache.remove(key);
+    if (src != null) {
+      if (_initialized && !_disposed && src.handles.isEmpty) {
+        unawaited(SoLoud.instance.disposeSource(src).catchError((_) {}));
+      } else {
+        _retiredSources.add(src);
+      }
+    }
+    _drainRetiredSources();
   }
 
   @override
@@ -872,6 +955,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final pending = _normGainPending[key];
     if (pending != null) return pending;
 
+    final startEpoch = _globalNormEpoch + (_normKeyEpoch[key] ?? 0);
     final future = () async {
       try {
         final samples = isFilePath
@@ -914,13 +998,17 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         final dbfs = 20.0 * math.log(rms) / math.ln10;
         final targetDbfs = isAmb ? -18.0 : -15.0;
         final gainDb = (targetDbfs - dbfs).clamp(-12.0, 9.0).toDouble();
-        _normGainCache[key] = gainDb;
+        if ((_globalNormEpoch + (_normKeyEpoch[key] ?? 0)) == startEpoch) {
+          _normGainCache[key] = gainDb;
+        }
         return gainDb;
       } catch (e) {
         AppLogger.d('Auto-normalize measure skipped for "$sourcePath": $e', 'Soundscape');
         return 0.0;
       } finally {
-        _normGainPending.remove(key);
+        if ((_globalNormEpoch + (_normKeyEpoch[key] ?? 0)) == startEpoch) {
+          _normGainPending.remove(key);
+        }
       }
     }();
     _normGainPending[key] = future;
@@ -1041,6 +1129,12 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         } catch (_) {}
       }
       _sourceCache.clear();
+      for (final src in _retiredSources) {
+        try {
+          await soloud.disposeSource(src);
+        } catch (_) {}
+      }
+      _retiredSources.clear();
       final bgmBus = _bgmBus;
       _bgmBus = null;
       if (bgmBus != null) {
@@ -1095,6 +1189,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
   final Map<String, String> _worldAudioDirCache = {};
   String? _generalAudioDirCache;
   Timer? _previewAutoClearTimer;
+  int _previewEpoch = 0;
 
   String? _activeTurnKey;
   int _turnAutoSfxCount = 0;
@@ -1173,7 +1268,10 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
 
   void evictCachedFile(String filePath) => _backend.evictCachedFile(filePath);
 
+  void evictAllCachedFiles() => _backend.evictCachedFile('');
+
   Future<void> stopPreview({int fadeMs = 160}) async {
+    _previewEpoch++;
     _previewAutoClearTimer?.cancel();
     _previewAutoClearTimer = null;
     if (mounted && state.previewingId != null) {
@@ -1431,11 +1529,12 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       await stopPreview();
       return;
     }
+    final epoch = ++_previewEpoch;
     final filePath = await _resolveCustomEntryFilePath(
       entry,
       storyId: storyId,
     );
-    if (filePath == null || !mounted) return;
+    if (filePath == null || !mounted || _previewEpoch != epoch) return;
 
     final normDb = entry.autoNormalize
         ? await _backend.measureNormalizeGainDb(
@@ -1444,7 +1543,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
             isAmb: entry.isAmb && !entry.isBgm && !entry.isSfx,
           )
         : 0.0;
-    if (!mounted) return;
+    if (!mounted || _previewEpoch != epoch) return;
     final normMult = math.pow(10.0, normDb / 20.0).toDouble();
     final busVol = entry.isBgm
         ? state.bgmVolume
@@ -1460,6 +1559,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       loop: !entry.isSfx,
       volume: vol,
     );
+    if (!mounted || _previewEpoch != epoch) return;
     if (entry.isSfx) {
       _previewAutoClearTimer = Timer(const Duration(milliseconds: 1400), () {
         if (mounted && state.previewingId == previewKey) {
@@ -1480,6 +1580,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       await stopPreview();
       return;
     }
+    final epoch = ++_previewEpoch;
     final ov = _builtinOverrides[spec.id];
     String sourcePath = spec.assetPath;
     bool isFile = false;
@@ -1492,6 +1593,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
           dirPath = dir.path;
           _generalAudioDirCache = dirPath;
         }
+        if (!mounted || _previewEpoch != epoch) return;
         sourcePath = p.join(dirPath, parsedGen);
         isFile = true;
       }
@@ -1504,7 +1606,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
             isAmb: spec.isAmbience,
           )
         : 0.0;
-    if (!mounted) return;
+    if (!mounted || _previewEpoch != epoch) return;
     final normMult = math.pow(10.0, normDb / 20.0).toDouble();
     final busVol = spec.isAmbience ? state.ambVolume : state.sfxVolume;
     final gain = ov?.gainMultiplier ?? 1.0;
@@ -1518,6 +1620,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       loop: spec.isAmbience,
       volume: vol,
     );
+    if (!mounted || _previewEpoch != epoch) return;
     if (!spec.isAmbience) {
       _previewAutoClearTimer = Timer(const Duration(milliseconds: 1400), () {
         if (mounted && state.previewingId == spec.id) {

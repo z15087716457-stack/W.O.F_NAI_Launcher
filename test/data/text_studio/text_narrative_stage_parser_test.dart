@@ -115,6 +115,7 @@ void main() {
       final story = TextStory(
         id: 's1',
         mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
         title: 't',
         blocks: [
           TextStoryBlock(
@@ -129,6 +130,9 @@ void main() {
       );
       expect(story.totalCharacters, clean.length);
       expect(story.excerpt, isNot(contains('<say')));
+      // Official NAI stories never strip literal angle-bracket prose
+      final officialStory = story.copyWith(engine: TextStoryEngine.officialNai);
+      expect(officialStory.totalCharacters, markup.length);
     });
 
     test('nextRevealStep honors slow/pause/instant pacing and global speed', () {

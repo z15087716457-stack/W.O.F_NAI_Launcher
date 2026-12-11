@@ -630,7 +630,9 @@ class TextStoryCompactionCheckpoint {
     int? compactedBlockCount,
     int? tokensBefore,
     String? piEntryId,
+    bool clearPiEntryId = false,
     String? piParentEntryId,
+    bool clearPiParentEntryId = false,
     DateTime? createdAt,
   }) => TextStoryCompactionCheckpoint(
     id: id ?? this.id,
@@ -638,8 +640,10 @@ class TextStoryCompactionCheckpoint {
     summary: summary ?? this.summary,
     compactedBlockCount: compactedBlockCount ?? this.compactedBlockCount,
     tokensBefore: tokensBefore ?? this.tokensBefore,
-    piEntryId: piEntryId ?? this.piEntryId,
-    piParentEntryId: piParentEntryId ?? this.piParentEntryId,
+    piEntryId: clearPiEntryId ? null : (piEntryId ?? this.piEntryId),
+    piParentEntryId: clearPiParentEntryId
+        ? null
+        : (piParentEntryId ?? this.piParentEntryId),
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -1496,6 +1500,7 @@ class TextStoryBlock {
     this.deckSnapshotAfter,
     this.soundscapeSnapshotAfter,
     this.bgmSnapshotAfter,
+    this.bgmCleared = false,
     this.stageVisualSnapshotAfter,
     required this.createdAt,
   });
@@ -1518,8 +1523,11 @@ class TextStoryBlock {
   /// 该段落完成时刻的活跃持续声场快照（支持回档、切分支与重开旧故事平滑恢复声场）。
   final List<TextSoundAmbLayer>? soundscapeSnapshotAfter;
 
-  /// 该段落完成时刻的活跃单轨 BGM 配乐快照（支持回档、切分支与重开旧故事恢复配乐）。
+  /// 该段落完成时刻的活跃单轨 BGM 快照（支持回档、切分支与重开旧故事恢复配乐）。
   final TextSoundBgmState? bgmSnapshotAfter;
+
+  /// 该段落是否显式停播了 BGM（区分“未动 BGM”与“显式清空 BGM”，防止旧段落 BGM 复活）。
+  final bool bgmCleared;
 
   /// 该段落完成时刻的视觉舞台快照（背景图 + 全部在台实体），支持历史点击确定性回看、回档与段落重演。
   final TextStageVisualSnapshot? stageVisualSnapshotAfter;
@@ -1574,6 +1582,7 @@ class TextStoryBlock {
     bool clearSoundscapeSnapshotAfter = false,
     TextSoundBgmState? bgmSnapshotAfter,
     bool clearBgmSnapshotAfter = false,
+    bool? bgmCleared,
     TextStageVisualSnapshot? stageVisualSnapshotAfter,
     bool clearStageVisualSnapshotAfter = false,
     DateTime? createdAt,
@@ -1604,6 +1613,7 @@ class TextStoryBlock {
     bgmSnapshotAfter: clearBgmSnapshotAfter
         ? null
         : (bgmSnapshotAfter ?? this.bgmSnapshotAfter),
+    bgmCleared: bgmCleared ?? (bgmSnapshotAfter != null ? false : this.bgmCleared),
     stageVisualSnapshotAfter: clearStageVisualSnapshotAfter
         ? null
         : (stageVisualSnapshotAfter ?? this.stageVisualSnapshotAfter),
@@ -1641,6 +1651,7 @@ class TextStoryBlock {
           .toList(),
     if (bgmSnapshotAfter != null)
       'bgmSnapshotAfter': bgmSnapshotAfter!.toJson(),
+    if (bgmCleared && bgmSnapshotAfter == null) 'bgmCleared': true,
     if (stageVisualSnapshotAfter != null)
       'stageVisualSnapshotAfter': stageVisualSnapshotAfter!.toJson(),
     'createdAt': createdAt.toIso8601String(),
@@ -1722,6 +1733,7 @@ class TextStoryBlock {
               json['bgmSnapshotAfter'] as Map<String, dynamic>,
             )
           : null,
+      bgmCleared: json['bgmCleared'] == true,
       stageVisualSnapshotAfter:
           json['stageVisualSnapshotAfter'] is Map<String, dynamic>
           ? TextStageVisualSnapshot.fromJson(
@@ -2508,7 +2520,8 @@ class TextLorebookEntry {
       selectiveLogic: selectiveLogic,
       caseSensitive:
           json['caseSensitive'] == true || json['case_sensitive'] == true,
-      matchWholeWords: json['matchWholeWords'] == true,
+      matchWholeWords:
+          json['matchWholeWords'] == true || json['match_whole_words'] == true,
       useRegex: json['useRegex'] == true || json['use_regex'] == true,
       priority:
           (json['priority'] as num?)?.toInt() ??
@@ -2518,12 +2531,17 @@ class TextLorebookEntry {
       sticky: ((json['sticky'] as num?)?.toInt() ?? 0).clamp(0, 999),
       cooldown: ((json['cooldown'] as num?)?.toInt() ?? 0).clamp(0, 999),
       delay: ((json['delay'] as num?)?.toInt() ?? 0).clamp(0, 999),
-      excludeRecursion: json['excludeRecursion'] == true,
-      preventRecursion: json['preventRecursion'] == true,
+      excludeRecursion:
+          json['excludeRecursion'] == true || json['exclude_recursion'] == true,
+      preventRecursion:
+          json['preventRecursion'] == true || json['prevent_recursion'] == true,
       delayUntilRecursion:
           json['delayUntilRecursion'] == true ||
+          json['delay_until_recursion'] == true ||
           (json['delayUntilRecursion'] is num &&
-              (json['delayUntilRecursion'] as num).toInt() > 0),
+              (json['delayUntilRecursion'] as num).toInt() > 0) ||
+          (json['delay_until_recursion'] is num &&
+              (json['delay_until_recursion'] as num).toInt() > 0),
       highlightInProse: json['highlightInProse'] is bool
           ? json['highlightInProse'] as bool
           : null,
@@ -3201,9 +3219,11 @@ class TextStory {
         0,
         (sum, b) =>
             sum +
-            TextNarrativeStageParser.stripNarrativeStageMarkup(
-              b.activeText,
-            ).length,
+            (isOfficialEngine
+                ? b.activeText.length
+                : TextNarrativeStageParser.stripNarrativeStageMarkup(
+                    b.activeText,
+                  ).length),
       );
 
   int get turnCount => mode == TextStoryMode.adventure
@@ -3224,9 +3244,12 @@ class TextStory {
   String get excerpt {
     for (final b in blocks.reversed) {
       if (b.source.isOoc) continue;
-      final t = TextNarrativeStageParser.stripNarrativeStageMarkup(
-        b.activeText,
-      ).trim();
+      final t = (isOfficialEngine
+              ? b.activeText
+              : TextNarrativeStageParser.stripNarrativeStageMarkup(
+                  b.activeText,
+                ))
+          .trim();
       if (t.isNotEmpty) {
         return t
             .replaceAll(_mdHeadingOrQuoteRe, '')
@@ -4692,12 +4715,43 @@ String formatAdventurePlayerInput(
 }
 
 /// 兼容导入 NovelAI `.story` / `.scenario` JSON 与 W.O.F 原生格式。
+/// 导入时剥离源机器/源故事的本地 Pi 会话路径、节点 ID、增量摘要、面板子代理会话与旧目录挂载，
+/// 彻底防止同机重导串写原 `.jsonl` 或跨机导入跳过开局上下文。
 TextStory? parseImportedStoryJson(String rawJson, {required String newId}) {
   final decoded = jsonDecode(rawJson);
   if (decoded is! Map<String, dynamic>) return null;
   if (decoded['blocks'] is List) {
-    return TextStory.fromJson(decoded).copyWith(
+    final parsed = TextStory.fromJson(decoded);
+    final cleanedBlocks = List<TextStoryBlock>.unmodifiable(
+      parsed.blocks.map(
+        (b) => b.copyWith(
+          branchPiEntryIds: const [],
+          clearPiUserEntryId: true,
+        ),
+      ),
+    );
+    final cleanedCards = List<TextStoryBoardCard>.unmodifiable(
+      parsed.boardCards.map((c) => c.copyWith(clearForgeSessionFile: true)),
+    );
+    final cleanedCompactions = List<TextStoryCompactionCheckpoint>.unmodifiable(
+      parsed.compactions.map(
+        (cp) => cp.copyWith(
+          clearPiEntryId: true,
+          clearPiParentEntryId: true,
+        ),
+      ),
+    );
+    return parsed.copyWith(
       id: newId,
+      clearFolderId: true,
+      attachedLoreGroupIds: const [],
+      attachedGroupExclusions: const {},
+      clearPiSessionFile: true,
+      clearBoardAgentSessionFile: true,
+      piSentContextDigests: const {},
+      blocks: cleanedBlocks,
+      boardCards: cleanedCards,
+      compactions: cleanedCompactions,
       updatedAt: DateTime.now(),
     );
   }
