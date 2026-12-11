@@ -793,6 +793,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String tags = '',
     String memory = '',
     String authorsNote = '',
+    String initialBoardBlueprint = '',
     TextAdventureNotes adventureNotes = const TextAdventureNotes(),
     List<TextAdventureSuggestion> suggestions = const [],
     String? personaId,
@@ -922,6 +923,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       tags: tags,
       memory: effectiveMemory,
       authorsNote: authorsNote,
+      initialBoardBlueprint: targetEngine == TextStoryEngine.thirdParty
+          ? initialBoardBlueprint.trim()
+          : '',
       adventureNotes: effectiveNotes,
       attachedLoreGroupIds: List.unmodifiable(effectiveGroupIds),
       personaId: resolvedPersonaId,
@@ -969,14 +973,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         (template.supportedEngines.length == 1
             ? template.supportedEngines.first
             : null);
-    var effectiveAuthorsNote = template.authorsNote.trim();
-    if (targetEngine == TextStoryEngine.thirdParty &&
-        template.boardBlueprint.trim().isNotEmpty) {
-      final bp = '[初始动态面板蓝图：${template.boardBlueprint.trim()}]';
-      effectiveAuthorsNote = effectiveAuthorsNote.isEmpty
-          ? bp
-          : '$effectiveAuthorsNote\n$bp';
-    }
+    final effectiveAuthorsNote = template.authorsNote.trim();
+    final initialBlueprint = targetEngine == TextStoryEngine.thirdParty
+        ? template.boardBlueprint.trim()
+        : '';
     final allOpenings = template.allOpenings;
     final chosenOpening = allOpenings.isEmpty
         ? template.opening
@@ -998,6 +998,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       tags: template.tags,
       memory: template.memory,
       authorsNote: effectiveAuthorsNote,
+      initialBoardBlueprint: initialBlueprint,
       adventureNotes: template.adventureNotes,
       suggestions: template.initialSuggestions,
       personaId: personaId,
@@ -2385,6 +2386,21 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         userPiEntryId: result.userEntryId,
         sessionFile: result.sessionFile,
       );
+      if (result.nextContextDigests != null ||
+          (!isOocChat && latestStory.initialBoardBlueprint.isNotEmpty)) {
+        updateStoryById(
+          latestStory.id,
+          (s) => s.copyWith(
+            piSentContextDigests: result.nextContextDigests ??
+                s.piSentContextDigests,
+            initialBoardBlueprint:
+                (!isOocChat || s.boardCards.isNotEmpty)
+                ? ''
+                : s.initialBoardBlueprint,
+          ),
+          touchUpdatedAt: false,
+        );
+      }
       _lastFailedRequest = null;
       if (pendingEdits.isNotEmpty) {
         _pendingBlockEdits.remove(latestStory.id);
@@ -3040,6 +3056,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       (s) => s.copyWith(
         blocks: List.unmodifiable(remaining),
         compactions: List.unmodifiable(keptCompactions),
+        piSentContextDigests: const {},
         scheduledEvents: const [],
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(
@@ -3094,6 +3111,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       (s) => s.copyWith(
         blocks: List.unmodifiable(remaining),
         compactions: List.unmodifiable(keptCompactions),
+        piSentContextDigests: const {},
         scheduledEvents: const [],
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(
@@ -3230,6 +3248,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(
         blocks: List.unmodifiable(next),
+        piSentContextDigests: const {},
         stageState: s.stageState.copyWith(
           ambLayers: updatedStageAmb ?? s.stageState.ambLayers,
           activeBgm: updatedStageBgmSet
@@ -3310,6 +3329,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             .toList();
         return s.copyWith(
           compactions: List.unmodifiable([...filtered, checkpoint]),
+          piSentContextDigests: const {},
           piSessionFile:
               (result.sessionFile != null && result.sessionFile!.isNotEmpty)
               ? result.sessionFile
@@ -3370,7 +3390,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                   )
                 : item,
         ];
-        return s.copyWith(compactions: List.unmodifiable(next));
+        return s.copyWith(
+          compactions: List.unmodifiable(next),
+          piSentContextDigests: const {},
+        );
       });
     } catch (e, s) {
       AppLogger.e('TextStudio updateCompactionSummary failed', e, s);
@@ -3408,7 +3431,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
       updateStoryById(story.id, (s) {
         final kept = s.compactions.sublist(0, idx);
-        return s.copyWith(compactions: List.unmodifiable(kept));
+        return s.copyWith(
+          compactions: List.unmodifiable(kept),
+          piSentContextDigests: const {},
+        );
       });
       if (mounted) {
         state = state.copyWith(clearPiContextUsage: true);

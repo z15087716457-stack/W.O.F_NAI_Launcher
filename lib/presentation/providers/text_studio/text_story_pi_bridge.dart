@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -53,6 +54,8 @@ class TextStoryPiTurnResult {
     this.assistantEntryId,
     this.contextTokens,
     this.contextWindow,
+    this.nextContextDigests,
+    this.autoCompacted = false,
   });
 
   final String text;
@@ -63,6 +66,10 @@ class TextStoryPiTurnResult {
   final String? assistantEntryId;
   final int? contextTokens;
   final int? contextWindow;
+
+  /// 本轮成功发给 Pi 后的慢变化上下文摘要基线（供下轮差量去重）；若本轮发生自动压缩则为空表以触发下轮重锚。
+  final Map<String, String>? nextContextDigests;
+  final bool autoCompacted;
 }
 
 /// Pi 无损会话压缩执行结果。
@@ -266,10 +273,16 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     return parts.join('\n\n');
   }
 
-  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有可能变化的动态内容（玩家人设、置顶面板卡片、
+  static String _contextDigest(String raw) =>
+      sha256.convert(utf8.encode(raw)).toString().substring(0, 16);
+
+  /// 构造单轮发给 Pi 的 `user` 消息载荷：所有可能变化的动态内容（主角档案、置顶面板卡片、
   /// 本轮命中世界书、故事背景与导演提示、作者修订差量）严格附挂在最新一轮 `user` 边缘，
   /// 绝不改动顶部静态 System Prompt，确保 KV 缓存 100% 吃满；
-  /// 幕后沟通（`isOocChat == true`）使用 `<ooc_chat>` 隔离通道，要求模型仅以戏外口吻回复。
+  ///
+  /// 传入 [previousContextDigests] 时启用「慢变化区块差量去重」：
+  /// - **差量发送**（首次或内容变化时才发，压缩/回档/分叉自动清零重发）：`memory` 背景设定、`persona` 主角档案、`cast` 参演角色清单、`audio` 音频目录、`visual` 舞台视觉资产目录；
+  /// - **每轮必发**（RPG 强提醒）：`[Dynamic Story Board]` 置顶动态面板、`[Director Guidance]` 导演提示、命中世界书、当前舞台/待办事件与作者修订。
   static String buildTurnUserPayload({
     required TextStory story,
     required List<TextLorebookEntry> availableLorebooks,
@@ -287,9 +300,53 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     List<TextDiscardedActionRef> discardedActions = const [],
     TextRollCheckResult? rollResultTrigger,
     List<String> pendingEdits = const [],
+    Map<String, String>? previousContextDigests,
+  }) => buildTurnUserPayloadWithDelta(
+    story: story,
+    availableLorebooks: availableLorebooks,
+    userInputText: userInputText,
+    isOpeningSeed: isOpeningSeed,
+    persona: persona,
+    mountedCast: mountedCast,
+    lorebookGroups: lorebookGroups,
+    generalAssets: generalAssets,
+    steeringInstruction: steeringInstruction,
+    isOocChat: isOocChat,
+    inputMode: inputMode,
+    proactiveTrigger: proactiveTrigger,
+    invokedActions: invokedActions,
+    discardedActions: discardedActions,
+    rollResultTrigger: rollResultTrigger,
+    pendingEdits: pendingEdits,
+    previousContextDigests: previousContextDigests,
+  ).payload;
+
+  /// 与 [buildTurnUserPayload] 同源，同时返回更新后的慢变化区块摘要基线，供成功回合后落盘持久化。
+  static ({String payload, Map<String, String> nextDigests})
+  buildTurnUserPayloadWithDelta({
+    required TextStory story,
+    required List<TextLorebookEntry> availableLorebooks,
+    required String userInputText,
+    required bool isOpeningSeed,
+    TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
+    String? steeringInstruction,
+    bool isOocChat = false,
+    TextComposerMode? inputMode,
+    TextProactiveTurnTrigger? proactiveTrigger,
+    List<TextInvokedActionRef> invokedActions = const [],
+    List<TextDiscardedActionRef> discardedActions = const [],
+    TextRollCheckResult? rollResultTrigger,
+    List<String> pendingEdits = const [],
+    Map<String, String>? previousContextDigests,
   }) {
     final expander = TextStudioMacroExpander.forStory(story, persona: persona);
     final sections = <String>[];
+    final nextDigests = Map<String, String>.from(
+      previousContextDigests ?? const <String, String>{},
+    );
 
     // 首次接入 Pi 且故事已有开场白/历史段落时，将既有戏内正文一次带入作为首轮起点
     if (isOpeningSeed) {
@@ -311,15 +368,54 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
 
     final dynamicNotes = <String>[];
 
-    // 玩家人设放在 <turn_context> 首段，随时切换且不击穿顶部静态 System Prompt 缓存
-    if (persona != null) {
-      final personaBlock = expander.expand(persona.toContextBlock()).trim();
-      if (personaBlock.isNotEmpty) {
-        dynamicNotes.add('[Player Persona]\n$personaBlock');
+    void addDeltaSection(
+      String key,
+      String? content, {
+      required String clearedNotice,
+      bool skipInOoc = false,
+    }) {
+      if (skipInOoc && isOocChat) return;
+      final trimmed = content?.trim() ?? '';
+      if (previousContextDigests == null) {
+        if (trimmed.isNotEmpty) {
+          dynamicNotes.add(trimmed);
+          nextDigests[key] = _contextDigest(trimmed);
+        } else {
+          nextDigests.remove(key);
+        }
+        return;
+      }
+      final prev = previousContextDigests[key];
+      if (trimmed.isNotEmpty) {
+        final cur = _contextDigest(trimmed);
+        nextDigests[key] = cur;
+        if (prev != cur) {
+          dynamicNotes.add(trimmed);
+        }
+      } else {
+        nextDigests.remove(key);
+        if (prev != null && prev.isNotEmpty) {
+          dynamicNotes.add(clearedNotice);
+        }
       }
     }
 
-    // 挂载至本故事的全局参演角色 / 常驻实体档案（仅注入设定与舞台 ID，绝不注入主角 POV）
+    // 1. 主角档案（差量去重：首轮及切换/修改主角时注入）
+    String? personaSection;
+    if (persona != null) {
+      final personaBlock = expander.expand(persona.toContextBlock()).trim();
+      if (personaBlock.isNotEmpty) {
+        personaSection = '[Player Persona]\n$personaBlock';
+      }
+    }
+    addDeltaSection(
+      'persona',
+      personaSection,
+      clearedNotice: '[Player Persona]\n(Unbound by author)',
+    );
+
+    // 2. 挂载参演角色与常驻实体清单（差量去重：首轮及增删改角色时注入）
+    String? castSection;
     if (mountedCast.isNotEmpty) {
       final castLines = mountedCast
           .where((p) => p.id != persona?.id)
@@ -327,12 +423,18 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           .where((s) => s.isNotEmpty)
           .toList(growable: false);
       if (castLines.isNotEmpty) {
-        dynamicNotes.add(
-          '[Mounted Cast & Entities — recurring characters/objects linked to this story]\n${castLines.join('\n')}',
-        );
+        castSection =
+            '[Mounted Cast & Entities — recurring characters/objects linked to this story]\n${castLines.join('\n')}';
       }
     }
+    addDeltaSection(
+      'cast',
+      castSection,
+      clearedNotice:
+          '[Mounted Cast & Entities]\n(No recurring cast currently mounted)',
+    );
 
+    // 3. 动态面板置顶卡（RPG 核心状态，每轮必发）
     final pinnedCards = <String>[];
     for (var i = 0; i < story.boardCards.length; i++) {
       final card = story.boardCards[i];
@@ -346,12 +448,32 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       dynamicNotes.add('[Dynamic Story Board]\n${pinnedCards.join('\n\n')}');
     }
 
-    // 故事背景与导演提示放在动态上下文，修改时不击穿顶层 System Prompt 前缀缓存
-    if (story.memory.trim().isNotEmpty) {
+    // 3.5 开局剧本初始动态面板蓝图（仅首轮且尚未建面板时一次性注入，不污染「导演提示」）
+    if (!isOocChat &&
+        story.initialBoardBlueprint.trim().isNotEmpty &&
+        story.boardCards.isEmpty &&
+        (isOpeningSeed ||
+            previousContextDigests == null ||
+            !previousContextDigests.containsKey('blueprint'))) {
       dynamicNotes.add(
-        '[Story Background]\n${expander.expand(story.memory.trim())}',
+        '[Initial Dynamic Story Board Blueprint — opening setup only; create these initial cards once via board_agent on this opening turn]\n'
+        '${expander.expand(story.initialBoardBlueprint.trim())}',
       );
+      nextDigests['blueprint'] = 'sent';
     }
+
+    // 4. 故事背景设定（差量去重：首轮及修改时注入，不每轮重复刷屏）
+    final memoryTrimmed = story.memory.trim();
+    addDeltaSection(
+      'memory',
+      memoryTrimmed.isNotEmpty
+          ? '[Story Background]\n${expander.expand(memoryTrimmed)}'
+          : null,
+      clearedNotice:
+          '[Story Background]\n(Cleared by author; previous background summary no longer applies)',
+    );
+
+    // 5. 导演提示（强提醒：每轮跟最新消息发）
     if (story.authorsNote.trim().isNotEmpty) {
       dynamicNotes.add(
         '[Director Guidance]\n${expander.expand(story.authorsNote.trim())}',
@@ -399,11 +521,13 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       );
     }
 
+    // 6. 可用音频目录与禁用内置音轨（差量去重：首轮及增删改素材/微调时注入）
+    final audioBlocks = <String>[];
     final effectiveAudio = story.resolveEffectiveAudioEntries(
       lorebookGroups: lorebookGroups,
       generalAssets: generalAssets,
     );
-    if (!isOocChat && effectiveAudio.isNotEmpty) {
+    if (effectiveAudio.isNotEmpty) {
       final bgmEntries = effectiveAudio.where((e) => e.isBgm).toList();
       final otherAudio = effectiveAudio.where((e) => !e.isBgm).toList();
       if (bgmEntries.isNotEmpty) {
@@ -415,7 +539,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
               return '- ${e.customRef} (${e.name})$notePart';
             })
             .join('\n');
-        dynamicNotes.add(
+        audioBlocks.add(
           '[Story Music BGM — dedicated single-track crossfade music; invoke via <bgm id="custom:..." vol="0.65" fade="1200"/> or <bgm off="true"/>; switching smoothly crossfades and never interrupts <amb/>]\n$bgmLines',
         );
       }
@@ -429,23 +553,31 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
               return '- ${e.customRef} (${e.name}, $tagHint)$notePart';
             })
             .join('\n');
-        dynamicNotes.add(
+        audioBlocks.add(
           '[Story Custom Audio Assets (Ambience & SFX) — user-uploaded tracks; invoke anytime via <amb id="custom:..."/> or <sfx id="custom:..."/>]\n$audioLines',
         );
       }
     }
-    if (!isOocChat && generalAssets.builtinSoundOverrides.isNotEmpty) {
+    if (generalAssets.builtinSoundOverrides.isNotEmpty) {
       final hiddenBuiltins = generalAssets.builtinSoundOverrides.entries
           .where((e) => e.value.hidden)
           .map((e) => e.key)
           .toList(growable: false);
       if (hiddenBuiltins.isNotEmpty) {
-        dynamicNotes.add(
+        audioBlocks.add(
           '[Disabled Built-in Sound IDs — user removed these from Base Sound Library, do not invoke]\n${hiddenBuiltins.join(', ')}',
         );
       }
     }
+    addDeltaSection(
+      'audio',
+      audioBlocks.isNotEmpty ? audioBlocks.join('\n\n') : null,
+      clearedNotice:
+          '[Story Audio Assets]\n(Custom audio pool cleared; built-in sound library remains available)',
+      skipInOoc: true,
+    );
 
+    // 7. 舞台视觉资产目录（差量去重：首轮及增删改背景/立绘/微调时注入）
     final referencedPersonas = <TextPersona>[
       if (persona != null) persona,
       ...mountedCast,
@@ -458,8 +590,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       referencedPersonas,
       lorebookGroups: lorebookGroups,
     );
-    if (!isOocChat &&
-        (effectiveBackdrops.isNotEmpty || effectiveEntities.isNotEmpty)) {
+    String? visualSection;
+    if (effectiveBackdrops.isNotEmpty || effectiveEntities.isNotEmpty) {
       final visualLines = <String>[];
       if (effectiveBackdrops.isNotEmpty) {
         visualLines.add(
@@ -478,12 +610,18 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         }
       }
       visualLines.add(
-        'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use flip="true|false" when side-profile actors face each other; place colossal entities in slot="center" or giant scale on lb/rb behind prose.',
+        'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use flip="true|false" when side-profile actors face each other; slot="center" is a neutral center stage position behind prose.',
       );
-      dynamicNotes.add(
-        '[Story Visual Stage Assets — configured for this story & linked world packs]\n${visualLines.join('\n')}',
-      );
+      visualSection =
+          '[Story Visual Stage Assets — configured for this story & linked world packs]\n${visualLines.join('\n')}';
     }
+    addDeltaSection(
+      'visual',
+      visualSection,
+      clearedNotice:
+          '[Story Visual Stage Assets]\n(All visual stage assets removed; do not emit <bg/> or <cue/>)',
+      skipInOoc: true,
+    );
 
     if (!isOocChat && story.actionDeck != null && story.actionDeck!.isVisible) {
       dynamicNotes.add(
@@ -600,7 +738,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       sections.add('Continue the story directly from where it left off.');
     }
 
-    return sections.join('\n\n');
+    return (
+      payload: sections.join('\n\n'),
+      nextDigests: Map<String, String>.unmodifiable(nextDigests),
+    );
   }
 
   static Map<String, dynamic>? _buildExtraBodyOverrides(TextStory story) {
@@ -838,7 +979,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       await runtime.client.branchTo(branchParentEntryId);
     }
 
-    final payload = buildTurnUserPayload(
+    final prevDigests = (isOpeningSeed || branchBeforeRun)
+        ? const <String, String>{}
+        : story.piSentContextDigests;
+    final payloadDelta = buildTurnUserPayloadWithDelta(
       story: story,
       availableLorebooks: availableLorebooks,
       userInputText: userInputText,
@@ -855,7 +999,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       discardedActions: discardedActions,
       rollResultTrigger: rollResultTrigger,
       pendingEdits: pendingEdits,
+      previousContextDigests: prevDigests,
     );
+    final payload = payloadDelta.payload;
 
     final textBuffer = StringBuffer();
     final thinkingBuffer = StringBuffer();
@@ -864,6 +1010,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     DateTime? firstTextAt;
     int? lastContextTokens;
     int? lastContextWindow;
+    var autoCompacted = false;
 
     final subscription = runtime.client.events.listen((envelope) {
       final type = envelope['type'];
@@ -934,6 +1081,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
             );
             onEvent(TextStoryPiTurnEvent(toolSteps: List.unmodifiable(steps)));
           }
+        case 'auto_compaction_end':
+          autoCompacted = true;
       }
     });
 
@@ -994,6 +1143,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         assistantEntryId: assistantEntryId,
         contextTokens: lastContextTokens,
         contextWindow: lastContextWindow,
+        nextContextDigests: autoCompacted
+            ? const <String, String>{}
+            : payloadDelta.nextDigests,
+        autoCompacted: autoCompacted,
       );
     } finally {
       await subscription.cancel();

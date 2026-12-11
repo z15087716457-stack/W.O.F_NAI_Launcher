@@ -835,5 +835,186 @@ void main() {
       expect(afterOocResend.blocks[1].activeText, '幕后调整：先描写雨声');
       expect(afterOocResend.blocks[2].source, TextBlockSource.oocAi);
     });
+
+    test('Delta context injection deduplicates slow-changing blocks while keeping Board & Director Guidance per-turn, and keeps scenario boardBlueprint out of authorsNote', () {
+      final now = DateTime(2026, 12, 11);
+      const scenario = TextScenarioTemplate(
+        id: 'scen_delta',
+        mode: TextStoryMode.adventure,
+        title: '雾隐公寓',
+        description: '测试剧本',
+        folder: '悬疑',
+        genre: '悬疑',
+        tags: '都市',
+        opening: '电梯停在了十三层。',
+        memory: '【世界】雾港错层设定。',
+        authorsNote: '每回合结尾交代当前时间与雾势。',
+        boardBlueprint: '【状态】体力 100 | 理智 86',
+        supportedEngines: [TextStoryEngine.thirdParty],
+      );
+      final story0 = controller.createFromScenario(
+        scenario,
+        engine: TextStoryEngine.thirdParty,
+      );
+      // Blueprint is stored separately and NEVER pollutes authorsNote
+      expect(story0.authorsNote, '每回合结尾交代当前时间与雾势。');
+      expect(story0.authorsNote, isNot(contains('初始动态面板蓝图')));
+      expect(story0.initialBoardBlueprint, '【状态】体力 100 | 理智 86');
+
+      final persona = TextPersona(
+        id: 'p_mc',
+        name: '苍羽澪',
+        summary: '夜班新人调查员',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final npc = TextPersona(
+        id: 'p_npc',
+        name: '林夜',
+        summary: '夜班保安',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final storyWithAssets = story0.copyWith(
+        boardCards: [
+          TextStoryBoardCard(
+            id: 'hp',
+            title: '状态',
+            kind: TextStoryBoardCardKind.kv,
+            entries: const {'体力': '100/100'},
+            updatedAt: now,
+          ),
+        ],
+        customAudioEntries: [
+          TextCustomAudioEntry(
+            id: 'bgm_night',
+            name: '深夜钢琴',
+            fileName: 'bgm_night.ogg',
+            kindHint: 'bgm',
+            createdAt: now,
+          ),
+        ],
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'bg_13f',
+            name: '十三楼走廊',
+            fileName: 'bg_13f.png',
+          ),
+        ],
+      );
+
+      // Turn 1 (opening seed, empty prior digests): emits all reference blocks + blueprint (when board empty)
+      final turn1EmptyBoard = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: story0,
+        availableLorebooks: const [],
+        userInputText: '按下开门键',
+        isOpeningSeed: true,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: const {},
+      );
+      expect(turn1EmptyBoard.payload, contains('[Story Background]'));
+      expect(turn1EmptyBoard.payload, contains('[Director Guidance]'));
+      expect(turn1EmptyBoard.payload, contains('[Player Persona]'));
+      expect(turn1EmptyBoard.payload, contains('[Mounted Cast & Entities'));
+      expect(
+        turn1EmptyBoard.payload,
+        contains('[Initial Dynamic Story Board Blueprint'),
+      );
+
+      // Turn 1 with assets & board cards -> establishes full digests
+      final t1 = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: storyWithAssets,
+        availableLorebooks: const [],
+        userInputText: '检查走廊',
+        isOpeningSeed: false,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: const {},
+      );
+      expect(t1.payload, contains('[Story Background]'));
+      expect(t1.payload, contains('[Dynamic Story Board]'));
+      expect(t1.payload, contains('[Director Guidance]'));
+      expect(t1.payload, contains('[Story Music BGM'));
+      expect(t1.payload, contains('[Story Visual Stage Assets'));
+
+      // Turn 2 (unchanged): deduplicates background/persona/cast/audio/visual, STILL sends Board & Director Guidance!
+      final t2 = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: storyWithAssets,
+        availableLorebooks: const [],
+        userInputText: '往前走两步',
+        isOpeningSeed: false,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: t1.nextDigests,
+      );
+      expect(t2.payload, isNot(contains('[Story Background]')));
+      expect(t2.payload, isNot(contains('[Player Persona]')));
+      expect(t2.payload, isNot(contains('[Mounted Cast & Entities')));
+      expect(t2.payload, isNot(contains('[Story Music BGM')));
+      expect(t2.payload, isNot(contains('[Story Visual Stage Assets')));
+      expect(t2.payload, contains('[Dynamic Story Board]'));
+      expect(t2.payload, contains('[Director Guidance]'));
+
+      // OOC turn preserves audio/visual digests so next in-character turn does NOT falsely resend them
+      final tOoc = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: storyWithAssets,
+        availableLorebooks: const [],
+        userInputText: '幕后问个节奏问题',
+        isOpeningSeed: false,
+        isOocChat: true,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: t2.nextDigests,
+      );
+      expect(tOoc.nextDigests['audio'], t2.nextDigests['audio']);
+      expect(tOoc.nextDigests['visual'], t2.nextDigests['visual']);
+
+      // Turn 3 (author edits memory): ONLY [Story Background] re-emits, others remain deduplicated
+      final editedMemoryStory = storyWithAssets.copyWith(
+        memory: '【世界】雾港错层设定（已更新：13层出现双生电梯）。',
+      );
+      final t3 = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: editedMemoryStory,
+        availableLorebooks: const [],
+        userInputText: '查看电梯铭牌',
+        isOpeningSeed: false,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: tOoc.nextDigests,
+      );
+      expect(t3.payload, contains('[Story Background]'));
+      expect(t3.payload, contains('13层出现双生电梯'));
+      expect(t3.payload, isNot(contains('[Player Persona]')));
+      expect(t3.payload, isNot(contains('[Story Music BGM')));
+      expect(t3.payload, isNot(contains('[Story Visual Stage Assets')));
+      expect(t3.payload, contains('[Dynamic Story Board]'));
+      expect(t3.payload, contains('[Director Guidance]'));
+
+      // Turn 4 (author clears memory): emits cleared notice ONCE, then Turn 5 stays silent
+      final clearedStory = editedMemoryStory.copyWith(memory: '');
+      final t4 = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: clearedStory,
+        availableLorebooks: const [],
+        userInputText: '继续前进',
+        isOpeningSeed: false,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: t3.nextDigests,
+      );
+      expect(t4.payload, contains('[Story Background]'));
+      expect(t4.payload, contains('Cleared by author'));
+
+      final t5 = TextStoryPiBridge.buildTurnUserPayloadWithDelta(
+        story: clearedStory,
+        availableLorebooks: const [],
+        userInputText: '打开走廊尽头的门',
+        isOpeningSeed: false,
+        persona: persona,
+        mountedCast: [npc],
+        previousContextDigests: t4.nextDigests,
+      );
+      expect(t5.payload, isNot(contains('[Story Background]')));
+    });
   });
 }

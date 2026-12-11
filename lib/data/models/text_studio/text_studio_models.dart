@@ -2831,6 +2831,7 @@ class TextStory {
     this.providerId,
     this.memory = '',
     this.authorsNote = '',
+    this.initialBoardBlueprint = '',
     this.genre = '',
     this.tags = '',
     this.adventureNotes = const TextAdventureNotes(),
@@ -2845,6 +2846,7 @@ class TextStory {
     this.boardCards = const [],
     this.compactions = const [],
     this.piSessionFile,
+    this.piSentContextDigests = const {},
     this.boardAgentSessionFile,
     this.personaId,
     this.mountedPersonaIds = const [],
@@ -2887,6 +2889,9 @@ class TextStory {
   final String? providerId;
   final String memory;
   final String authorsNote;
+
+  /// 开局剧本带入的一次性初始动态面板蓝图（仅首轮建面板时注入 `<turn_context>`，完成后自动清空，不污染「导演提示」）。
+  final String initialBoardBlueprint;
   final String genre;
   final String tags;
   final TextAdventureNotes adventureNotes;
@@ -2907,6 +2912,9 @@ class TextStory {
   final List<TextStoryBoardCard> boardCards;
   final List<TextStoryCompactionCheckpoint> compactions;
   final String? piSessionFile;
+
+  /// 当前 Pi 会话分支已发送过的慢变化上下文区块摘要（用于背景设定 / 角色清单 / 音画清单差量去重，压缩/回档/分叉自动清零重发）。
+  final Map<String, String> piSentContextDigests;
   final String? boardAgentSessionFile;
   final String? personaId;
 
@@ -3247,6 +3255,7 @@ class TextStory {
     bool clearProviderId = false,
     String? memory,
     String? authorsNote,
+    String? initialBoardBlueprint,
     String? genre,
     String? tags,
     TextAdventureNotes? adventureNotes,
@@ -3263,6 +3272,7 @@ class TextStory {
     List<TextStoryCompactionCheckpoint>? compactions,
     String? piSessionFile,
     bool clearPiSessionFile = false,
+    Map<String, String>? piSentContextDigests,
     String? boardAgentSessionFile,
     bool clearBoardAgentSessionFile = false,
     String? personaId,
@@ -3306,6 +3316,7 @@ class TextStory {
     providerId: clearProviderId ? null : (providerId ?? this.providerId),
     memory: memory ?? this.memory,
     authorsNote: authorsNote ?? this.authorsNote,
+    initialBoardBlueprint: initialBoardBlueprint ?? this.initialBoardBlueprint,
     genre: genre ?? this.genre,
     tags: tags ?? this.tags,
     adventureNotes: adventureNotes ?? this.adventureNotes,
@@ -3326,6 +3337,7 @@ class TextStory {
     piSessionFile: clearPiSessionFile
         ? null
         : (piSessionFile ?? this.piSessionFile),
+    piSentContextDigests: piSentContextDigests ?? this.piSentContextDigests,
     boardAgentSessionFile: clearBoardAgentSessionFile
         ? null
         : (boardAgentSessionFile ?? this.boardAgentSessionFile),
@@ -3373,6 +3385,8 @@ class TextStory {
     if (providerId != null) 'providerId': providerId,
     'memory': memory,
     'authorsNote': authorsNote,
+    if (initialBoardBlueprint.trim().isNotEmpty)
+      'initialBoardBlueprint': initialBoardBlueprint.trim(),
     'genre': genre,
     'tags': tags,
     'adventureNotes': adventureNotes.toJson(),
@@ -3399,6 +3413,8 @@ class TextStory {
       'compactions': compactions.map((c) => c.toJson()).toList(),
     if (piSessionFile != null && piSessionFile!.isNotEmpty)
       'piSessionFile': piSessionFile,
+    if (piSentContextDigests.isNotEmpty)
+      'piSentContextDigests': piSentContextDigests,
     if (boardAgentSessionFile != null && boardAgentSessionFile!.isNotEmpty)
       'boardAgentSessionFile': boardAgentSessionFile,
     if (personaId != null && personaId!.isNotEmpty) 'personaId': personaId,
@@ -3460,6 +3476,8 @@ class TextStory {
       providerId: providerId,
       memory: (json['memory'] as String?) ?? '',
       authorsNote: (json['authorsNote'] as String?) ?? '',
+      initialBoardBlueprint:
+          (json['initialBoardBlueprint'] as String? ?? '').trim(),
       genre: (json['genre'] as String?) ?? '',
       tags: (json['tags'] as String?) ?? '',
       adventureNotes: json['adventureNotes'] is Map<String, dynamic>
@@ -3527,6 +3545,14 @@ class TextStory {
             .where((c) => c.upToBlockId.isNotEmpty),
       ),
       piSessionFile: json['piSessionFile'] as String?,
+      piSentContextDigests: json['piSentContextDigests'] is Map
+          ? Map<String, String>.unmodifiable({
+              for (final e in (json['piSentContextDigests'] as Map).entries)
+                if (e.key.toString().trim().isNotEmpty &&
+                    e.value.toString().trim().isNotEmpty)
+                  e.key.toString().trim(): e.value.toString().trim(),
+            })
+          : const {},
       boardAgentSessionFile: json['boardAgentSessionFile'] as String?,
       personaId: json['personaId'] as String?,
       mountedPersonaIds: List.unmodifiable(
