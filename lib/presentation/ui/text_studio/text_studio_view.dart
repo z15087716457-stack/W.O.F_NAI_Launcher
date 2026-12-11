@@ -1248,16 +1248,19 @@ class _TextStudioViewState extends State<TextStudioView> {
       );
     }
 
-    // Aa 阅读排版与显示浮层（与原型 #typo-menu 对齐）
+    // Aa 阅读排版与显示浮层（与原型 #typo-menu 对齐；限高可滚动防止矮屏溢出）
     final prefs = widget.data.readingPrefs;
     return _PopoverCard(
       width: 258,
       padding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 540),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 6,
@@ -1469,6 +1472,8 @@ class _TextStudioViewState extends State<TextStudioView> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

@@ -59,21 +59,29 @@ class _TextStudioVisualBackdropLayerState
     super.didUpdateWidget(oldWidget);
     final nextId = widget.snapshot.bgId;
     if (widget.storyId != oldWidget.storyId) {
-      _blackCutCtrl?.stop();
+      _blackCutCtrl?.reset();
       _pendingBgId = null;
+      _swappedAtMidpoint = false;
       _displayedBgId = nextId;
       return;
     }
-    if (nextId != _displayedBgId && nextId != _pendingBgId) {
-      final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-      if (!reduced &&
-          widget.snapshot.bgTransition == TextStageBgTransition.black &&
-          (_displayedBgId.isNotEmpty || nextId.isNotEmpty)) {
-        _triggerBlackCut(nextId);
-      } else {
-        _blackCutCtrl?.stop();
+    if (nextId != _displayedBgId || _pendingBgId != null) {
+      if (nextId == _displayedBgId) {
+        _blackCutCtrl?.reset();
         _pendingBgId = null;
-        _displayedBgId = nextId;
+        _swappedAtMidpoint = false;
+      } else if (nextId != _pendingBgId) {
+        final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        if (!reduced &&
+            widget.snapshot.bgTransition == TextStageBgTransition.black &&
+            (_displayedBgId.isNotEmpty || nextId.isNotEmpty)) {
+          _triggerBlackCut(nextId);
+        } else {
+          _blackCutCtrl?.reset();
+          _pendingBgId = null;
+          _swappedAtMidpoint = false;
+          _displayedBgId = nextId;
+        }
       }
     }
   }
@@ -133,49 +141,46 @@ class _TextStudioVisualBackdropLayerState
     final dim = widget.bgDim.clamp(0.15, 0.88).toDouble();
     final targetBlur = widget.snapshot.bgBlur ? 9.0 : 0.0;
 
-    Widget imageLayer = AnimatedSwitcher(
+    // 黑场切入中段瞬间切换底图，避免散黑时旧背景残留重影
+    final Widget imageLayer = TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: targetBlur),
       duration: reduced
           ? Duration.zero
-          : const Duration(milliseconds: 680),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        fit: StackFit.expand,
-        children: [
-          ...previousChildren,
-          if (currentChild != null) currentChild,
-        ],
-      ),
-      child: provider == null
-          ? const SizedBox.expand(key: ValueKey('stage-bg-none'))
-          : Image(
-              key: ValueKey('stage-bg-${widget.storyId}-${asset!.id}'),
-              image: provider,
-              fit: BoxFit.cover,
-              alignment: Alignment.center,
-              filterQuality: FilterQuality.medium,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.expand(),
-            ),
-    );
-
-    if (targetBlur > 0.05 || widget.snapshot.bgBlur) {
-      imageLayer = TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: targetBlur),
-        duration: reduced
+          : const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      builder: (_, sigma, child) {
+        if (sigma <= 0.05) return child!;
+        return ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: child,
+        );
+      },
+      child: AnimatedSwitcher(
+        duration: (reduced || blackAnimating)
             ? Duration.zero
-            : const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
-        builder: (_, sigma, child) {
-          if (sigma <= 0.05) return child!;
-          return ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: child,
-          );
-        },
-        child: imageLayer,
-      );
-    }
+            : const Duration(milliseconds: 680),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        ),
+        child: provider == null
+            ? const SizedBox.expand(key: ValueKey('stage-bg-none'))
+            : Image(
+                key: ValueKey('stage-bg-${widget.storyId}-${asset!.id}'),
+                image: provider,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.expand(),
+              ),
+      ),
+    );
 
     // 居中阅读保护暗幕（保证正文永远高对比易读，同时两侧与四角保留背景氛围细节）
     final veilColor = c.dark ? const Color(0xFF0A0A0C) : c.page;
@@ -509,7 +514,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
           safeScale *
           depthScale;
       final baseW = (isProp ? baseH * 0.95 : baseH * 0.66).clamp(160.0, 480.0);
-      final sideInset = isPrimaryInWing ? 14.0 : 88.0;
+      final sideInset = isPrimaryInWing ? 10.0 : 54.0;
       final bottomLift = isProp
           ? math.max(120.0, composerHeight + 18.0)
           : (isPrimaryInWing ? 0.0 : 12.0);
@@ -574,13 +579,69 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     with TickerProviderStateMixin {
   AnimationController? _breathCtrl;
   AnimationController? _fxCtrl;
+  AnimationController? _kineCtrl;
   TextStageSpriteFx _activeFx = TextStageSpriteFx.none;
   int _lastFxSeq = 0;
+
+  double _fromKineX = 0.0;
+  double _fromKineY = 0.0;
+  double _fromKineAngle = 0.0;
+  double _fromKineScale = 1.0;
+  double _toKineX = 0.0;
+  double _toKineY = 0.0;
+  double _toKineAngle = 0.0;
+  double _toKineScale = 1.0;
+
+  ({double dx, double dy, double angle, double scale}) _kineTarget(
+    TextStageEntityPlacement p,
+  ) {
+    final towardCenter = p.slot.isLeft ? 1.0 : (p.slot.isRight ? -1.0 : 0.0);
+    return (
+      dx: switch (p.kine) {
+        TextStageBodyKine.leanIn => towardCenter * 10.0,
+        TextStageBodyKine.turnAway => -towardCenter * 10.0,
+        _ => 0.0,
+      },
+      dy: switch (p.kine) {
+        TextStageBodyKine.alert => -6.0,
+        TextStageBodyKine.leanIn => -2.0,
+        _ => 0.0,
+      },
+      angle: switch (p.kine) {
+        TextStageBodyKine.leanIn => towardCenter * 0.036,
+        TextStageBodyKine.turnAway => -towardCenter * 0.042,
+        _ => 0.0,
+      },
+      scale: switch (p.kine) {
+        TextStageBodyKine.leanIn => 1.03,
+        TextStageBodyKine.turnAway => 0.96,
+        TextStageBodyKine.alert => 1.02,
+        TextStageBodyKine.none => 1.0,
+      },
+    );
+  }
+
+  ({double dx, double dy, double angle, double scale}) _currentKineValues() {
+    final t = _kineCtrl == null
+        ? 1.0
+        : Curves.easeOutCubic.transform(_kineCtrl!.value);
+    return (
+      dx: ui.lerpDouble(_fromKineX, _toKineX, t) ?? _toKineX,
+      dy: ui.lerpDouble(_fromKineY, _toKineY, t) ?? _toKineY,
+      angle: ui.lerpDouble(_fromKineAngle, _toKineAngle, t) ?? _toKineAngle,
+      scale: ui.lerpDouble(_fromKineScale, _toKineScale, t) ?? _toKineScale,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _lastFxSeq = widget.placement.fxSeq;
+    final initialKine = _kineTarget(widget.placement);
+    _fromKineX = _toKineX = initialKine.dx;
+    _fromKineY = _toKineY = initialKine.dy;
+    _fromKineAngle = _toKineAngle = initialKine.angle;
+    _fromKineScale = _toKineScale = initialKine.scale;
     _syncBreathController();
     if (widget.livingMotion &&
         widget.placement.fx != TextStageSpriteFx.none &&
@@ -595,6 +656,34 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     if (oldWidget.livingMotion != widget.livingMotion ||
         oldWidget.entity.kind != widget.entity.kind) {
       _syncBreathController();
+    }
+    if (oldWidget.placement.kine != widget.placement.kine ||
+        oldWidget.placement.slot != widget.placement.slot) {
+      final cur = _currentKineValues();
+      final next = _kineTarget(widget.placement);
+      if (widget.livingMotion) {
+        _fromKineX = cur.dx;
+        _fromKineY = cur.dy;
+        _fromKineAngle = cur.angle;
+        _fromKineScale = cur.scale;
+        _toKineX = next.dx;
+        _toKineY = next.dy;
+        _toKineAngle = next.angle;
+        _toKineScale = next.scale;
+        _kineCtrl ??= AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 340),
+        );
+        _kineCtrl!
+          ..reset()
+          ..forward();
+      } else {
+        _kineCtrl?.stop();
+        _fromKineX = _toKineX = next.dx;
+        _fromKineY = _toKineY = next.dy;
+        _fromKineAngle = _toKineAngle = next.angle;
+        _fromKineScale = _toKineScale = next.scale;
+      }
     }
     final nextSeq = widget.placement.fxSeq;
     if (nextSeq > 0 && nextSeq != _lastFxSeq) {
@@ -646,6 +735,7 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
   void dispose() {
     _breathCtrl?.dispose();
     _fxCtrl?.dispose();
+    _kineCtrl?.dispose();
     super.dispose();
   }
 
@@ -760,54 +850,33 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
       ],
     );
 
-    // 6. 持续体态姿势微调（lean_in / turn_away / alert）
+    // 6. 持续体态姿势平滑插值 + 活体呼吸 + 一次性动作合成变换
     final towardCenter = p.slot.isLeft ? 1.0 : (p.slot.isRight ? -1.0 : 0.0);
-    final kineShiftX = switch (p.kine) {
-      TextStageBodyKine.leanIn => towardCenter * 10.0,
-      TextStageBodyKine.turnAway => -towardCenter * 10.0,
-      TextStageBodyKine.alert => 0.0,
-      TextStageBodyKine.none => 0.0,
-    };
-    final kineShiftY = switch (p.kine) {
-      TextStageBodyKine.alert => -6.0,
-      TextStageBodyKine.leanIn => -2.0,
-      _ => 0.0,
-    };
-    final kineAngle = switch (p.kine) {
-      TextStageBodyKine.leanIn => towardCenter * 0.036,
-      TextStageBodyKine.turnAway => -towardCenter * 0.042,
-      _ => 0.0,
-    };
-    final kineScale = switch (p.kine) {
-      TextStageBodyKine.leanIn => 1.03,
-      TextStageBodyKine.turnAway => 0.96,
-      TextStageBodyKine.alert => 1.02,
-      TextStageBodyKine.none => 1.0,
-    };
-
-    // 7. 合成活体呼吸 + 持续体态 + 一次性动作变换
     final listenables = <Listenable>[
       if (_breathCtrl != null) _breathCtrl!,
       if (_fxCtrl != null) _fxCtrl!,
+      if (_kineCtrl != null) _kineCtrl!,
     ];
 
+    final curKine = _currentKineValues();
     final Widget animatedActor = listenables.isEmpty
         ? _applyTransforms(
             composed,
-            dx: kineShiftX,
-            dy: kineShiftY,
-            angle: kineAngle,
-            scaleX: kineScale,
-            scaleY: kineScale,
+            dx: curKine.dx,
+            dy: curKine.dy,
+            angle: curKine.angle,
+            scaleX: curKine.scale,
+            scaleY: curKine.scale,
           )
         : AnimatedBuilder(
             animation: Listenable.merge(listenables),
             builder: (_, child) {
-              var dx = kineShiftX;
-              var dy = kineShiftY;
-              var angle = kineAngle;
-              var sx = kineScale;
-              var sy = kineScale;
+              final k = _currentKineValues();
+              var dx = k.dx;
+              var dy = k.dy;
+              var angle = k.angle;
+              var sx = k.scale;
+              var sy = k.scale;
 
               if (animateBreath && _breathCtrl != null) {
                 final s = math.sin(_breathCtrl!.value * math.pi * 2);

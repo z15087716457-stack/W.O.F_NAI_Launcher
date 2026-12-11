@@ -288,6 +288,19 @@ class TextStudioStorageService {
     await _copyDirFiles(srcDir, dstDir);
   }
 
+  /// 删除自定义剧本时清理其专属舞台资产目录。
+  Future<void> deleteScenarioStageAssetsDir(String scenarioId) async {
+    final base = await _resolveDir();
+    final dir = Directory(
+      p.join(base.path, 'scenarios', sanitizeId(scenarioId)),
+    );
+    if (await dir.exists()) {
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   /// 删除故事时级联清理其专属本地目录（`stage_assets` / `audio` / `sessions` / `workspace`）。
   Future<void> deleteStoryLocalDir(String storyId) async {
     final base = await _resolveDir();
@@ -1006,7 +1019,7 @@ final textStudioStorageServiceProvider = Provider<TextStudioStorageService>(
     for (var y = 0; y < working.height; y++) {
       for (var x = 0; x < working.width; x++) {
         final pixel = working.getPixel(x, y);
-        if (pixel.a > 8) {
+        if (pixel.aNormalized > (8.0 / 255.0)) {
           if (x < minX) minX = x;
           if (y < minY) minY = y;
           if (x > maxX) maxX = x;

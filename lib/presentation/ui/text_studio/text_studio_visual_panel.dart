@@ -200,9 +200,18 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 final rawId = idCtrl.text.trim();
-                final id = rawId.isNotEmpty
+                final baseId = rawId.isNotEmpty
                     ? _slugify(rawId, kind.name)
                     : _slugify(name, kind.name);
+                final existingIds = {
+                  for (final e in widget.story.stageEntities) e.id,
+                };
+                var id = baseId;
+                var suffix = 2;
+                while (existingIds.contains(id)) {
+                  id = '${baseId}_$suffix';
+                  suffix++;
+                }
                 Navigator.pop(
                   ctx,
                   TextStageEntity(
@@ -369,9 +378,10 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
-                      onSubmitted: (v) {
-                        if (v.trim().isNotEmpty) {
-                          commit(draft.copyWith(name: v.trim()));
+                      onChanged: (v) {
+                        final trimmed = v.trim();
+                        if (trimmed.isNotEmpty && trimmed != draft.name) {
+                          commit(draft.copyWith(name: trimmed));
                         }
                       },
                     ),
@@ -967,6 +977,30 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                 ),
               ),
             ] else ...[
+              if (live.hasBg)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    onTap: () => widget.actions.onPreviewStageVisual?.call(
+                      const TextStageBgOp(
+                        opIndex: -1,
+                        id: 'none',
+                        transition: TextStageBgTransition.fade,
+                      ),
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        '移除当前背景（保留立绘）',
+                        style: UiText.sans(10.5, color: c.muted),
+                      ),
+                    ),
+                  ),
+                ),
               for (final bg in backdrops)
                 _BackdropRow(
                   storyId: widget.story.id,

@@ -592,6 +592,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         initialActionDeck != null && initialActionDeck.isVisible
         ? initialActionDeck
         : null;
+    final openingVisual =
+        (expandedOpening.isNotEmpty &&
+            (stageEntities.isNotEmpty || stageBackdrops.isNotEmpty))
+        ? TextNarrativeStageParser.extractFinalVisualSnapshot(
+            expandedOpening,
+            entities: stageEntities,
+            backdrops: stageBackdrops,
+          )
+        : null;
     final blocks = <TextStoryBlock>[
       if (expandedOpening.isNotEmpty)
         TextStoryBlock(
@@ -599,6 +608,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           source: TextBlockSource.prompt,
           branches: [expandedOpening],
           deckSnapshotAfter: effectiveInitialDeck,
+          stageVisualSnapshotAfter:
+              (openingVisual != null && openingVisual.isNotEmpty)
+              ? openingVisual
+              : null,
           createdAt: now,
         ),
     ];
@@ -646,6 +659,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       suggestions: List.unmodifiable(suggestions),
       actionDeck: effectiveInitialDeck,
       initialActionDeck: effectiveInitialDeck,
+      stageState: (openingVisual != null && openingVisual.isNotEmpty)
+          ? TextStoryStageState(visualStage: openingVisual)
+          : const TextStoryStageState(),
       stageEntities: List.unmodifiable(stageEntities),
       stageBackdrops: List.unmodifiable(stageBackdrops),
       createdAt: now,
@@ -1213,6 +1229,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     // 第三方「幕后」为纯戏外双边沟通频道：空输入不发请求
     if (isThirdPartyOoc && trimmed.isEmpty) return;
 
+    // 若玩家正处于点击历史台词后的回看状态，发新消息前自动恢复最新舞台以免新演出叠在旧画面上
+    if (!isThirdPartyOoc && state.visualStageRewinding) {
+      _syncVisualStageForActiveStory();
+    }
+
     final stagedActions = isThirdPartyOoc
         ? const <TextInvokedActionRef>[]
         : List<TextInvokedActionRef>.unmodifiable(state.activeStagedDeckActions);
@@ -1415,6 +1436,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         _updateActiveStory(
           (s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)),
         );
+        if (!failed.isOocChat && story.hasVisualStageAssets) {
+          _turnBackdropUpdatedByToolStories.remove(story.id);
+          final beforeSnap = story.blocks.length >= 2
+              ? resolveStoryVisualSnapshot(
+                  story,
+                  upToBlockIndex: story.blocks.length - 2,
+                )
+              : TextStageVisualSnapshot.empty;
+          state = state.copyWith(
+            visualStageLive: beforeSnap,
+            visualStageRewinding: false,
+          );
+        }
         await _runStreamingIntoBlock(
           targetBlockId: updatedLast.id,
           branchIndex: nextBranchIdx,
@@ -1463,6 +1497,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       updatedLast,
     ];
     _updateActiveStory((s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)));
+    if (!retryIsOoc && story.hasVisualStageAssets) {
+      _turnBackdropUpdatedByToolStories.remove(story.id);
+      final beforeSnap = story.blocks.length >= 2
+          ? resolveStoryVisualSnapshot(
+              story,
+              upToBlockIndex: story.blocks.length - 2,
+            )
+          : TextStageVisualSnapshot.empty;
+      state = state.copyWith(
+        visualStageLive: beforeSnap,
+        visualStageRewinding: false,
+      );
+    }
     await _runStreamingIntoBlock(
       targetBlockId: updatedLast.id,
       branchIndex: nextBranchIdx,
@@ -2344,6 +2391,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       );
     }
     _updateActiveStory((s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)));
+    _syncVisualStageForActiveStory();
   }
 
   String _formatError(Object err) {
@@ -2799,7 +2847,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                     )
                   : b.soundscapeSnapshotAfter;
               final nextVisualSnap =
-                  b.source == TextBlockSource.ai &&
+                  (b.source == TextBlockSource.ai ||
+                          b.source == TextBlockSource.edited) &&
                       !b.source.isOoc &&
                       s.hasVisualStageAssets
                   ? TextNarrativeStageParser.extractFinalVisualSnapshot(
@@ -3027,23 +3076,52 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
     }
     _updateActiveStory((s) {
+      final targetIdx = s.blocks.indexWhere((b) => b.id == blockId);
+      final baseVisualBefore = targetIdx > 0 && s.hasVisualStageAssets
+          ? resolveStoryVisualSnapshot(s, upToBlockIndex: targetIdx - 1)
+          : TextStageVisualSnapshot.empty;
+      TextStageVisualSnapshot? updatedTailVisual;
       final next = [
-        for (final b in s.blocks)
-          if (b.id == blockId)
-            b.copyWith(
-              source: b.source == TextBlockSource.ai
-                  ? TextBlockSource.edited
-                  : b.source,
-              branches: List.unmodifiable([
-                for (var i = 0; i < b.branches.length; i++)
-                  i == b.branchIndex ? trimmed : b.branches[i],
-              ]),
-            )
+        for (var i = 0; i < s.blocks.length; i++)
+          if (i == targetIdx)
+            (() {
+              final b = s.blocks[i];
+              final recalcVisual =
+                  !b.source.isOoc &&
+                      !b.source.isUserMessage &&
+                      s.hasVisualStageAssets
+                  ? TextNarrativeStageParser.extractFinalVisualSnapshot(
+                      trimmed,
+                      baseSnapshot: baseVisualBefore,
+                      entities: s.stageEntities,
+                      backdrops: s.stageBackdrops,
+                    )
+                  : b.stageVisualSnapshotAfter;
+              if (i == s.blocks.length - 1 && recalcVisual != null) {
+                updatedTailVisual = recalcVisual;
+              }
+              return b.copyWith(
+                source: b.source == TextBlockSource.ai
+                    ? TextBlockSource.edited
+                    : b.source,
+                branches: List.unmodifiable([
+                  for (var j = 0; j < b.branches.length; j++)
+                    j == b.branchIndex ? trimmed : b.branches[j],
+                ]),
+                stageVisualSnapshotAfter: recalcVisual,
+              );
+            })()
           else
-            b,
+            s.blocks[i],
       ];
-      return s.copyWith(blocks: List.unmodifiable(next));
+      return s.copyWith(
+        blocks: List.unmodifiable(next),
+        stageState: updatedTailVisual != null
+            ? s.stageState.copyWith(visualStage: updatedTailVisual)
+            : s.stageState,
+      );
     });
+    _syncVisualStageForActiveStory();
     if (active != null && previousText != null) {
       String clip(String s) => s.length > 220 ? '${s.substring(0, 220)}…' : s;
       final list = _pendingBlockEdits.putIfAbsent(active.id, () => []);
@@ -3149,8 +3227,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       story,
       upToBlockIndex: prefix.length - 1,
     );
+    final restoredVisual = prefix.isEmpty
+        ? TextStageVisualSnapshot.empty
+        : resolveStoryVisualSnapshot(
+            story,
+            upToBlockIndex: prefix.length - 1,
+          );
     _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
+    _turnBackdropUpdatedByToolStories.remove(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
@@ -3159,6 +3244,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         proactiveBurstCount: 0,
         stageState: s.stageState.copyWith(
           ambLayers: List.unmodifiable(restoredAmb),
+          visualStage: restoredVisual,
         ),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
@@ -3166,6 +3252,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ),
     );
     _syncSoundscapeForActiveStory(forceRestore: true);
+    _syncVisualStageForActiveStory();
     _syncProactiveTicker();
 
     await _runStreamingIntoBlock(
@@ -3761,6 +3848,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     unawaited(_storage.saveCustomScenarios(next));
     if (removed?.coverPath != null) {
       unawaited(_storage.deleteCoverFile(removed!.coverPath));
+    }
+    if (removed != null &&
+        (removed.stageEntities.isNotEmpty ||
+            removed.stageBackdrops.isNotEmpty)) {
+      unawaited(_storage.deleteScenarioStageAssetsDir(removed.id));
     }
   }
 
@@ -5073,7 +5165,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       for (var i = 0; i <= maxIdx; i++) {
         final b = story.blocks[i];
         if ((b.source == TextBlockSource.ai ||
-                b.source == TextBlockSource.prompt) &&
+                b.source == TextBlockSource.prompt ||
+                b.source == TextBlockSource.edited) &&
             !b.source.isOoc) {
           final doc = TextNarrativeStageParser.parse(b.activeText);
           if (doc.hasAudioMarkup) {
@@ -5401,7 +5494,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       for (var i = 0; i <= maxIdx; i++) {
         final b = story.blocks[i];
         if ((b.source == TextBlockSource.ai ||
-                b.source == TextBlockSource.prompt) &&
+                b.source == TextBlockSource.prompt ||
+                b.source == TextBlockSource.edited) &&
             !b.source.isOoc) {
           final doc = TextNarrativeStageParser.parse(b.activeText);
           if (doc.hasVisualMarkup) {

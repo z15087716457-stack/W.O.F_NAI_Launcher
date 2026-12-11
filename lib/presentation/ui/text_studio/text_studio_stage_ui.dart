@@ -258,14 +258,19 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
         widget.rawText,
         streaming: widget.isStreaming,
       );
-      if (widget.rawText.length < oldWidget.rawText.length) {
-        // 切换分支或重生成：重置游标
+      if ((!widget.isStreaming && rawChanged) ||
+          widget.rawText.length < oldWidget.rawText.length) {
+        // 切换任意分支、编辑文本或重生成：清空旧游标并终止未完重演
+        _cancelTimer();
+        final wasReplay = _isUserReplay;
         _consumedPauses.clear();
         _consumedAudioOps.clear();
         _consumedVisualOps.clear();
         _skippedByUser = false;
         _isUserReplay = false;
+        _activelyRevealing = false;
         _revealedRunes = widget.isStreaming ? 0 : _doc.totalVisibleRunes;
+        if (wasReplay) _notifyReplayState(false);
       }
     }
 

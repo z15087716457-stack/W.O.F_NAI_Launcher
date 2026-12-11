@@ -228,4 +228,113 @@ void main() {
     await tester.pump();
     expect(inspectedOps, [0]);
   });
+
+  testWidgets('Black-cut backdrop interrupted mid-flight never stalls dark; bgBlur and kine animate cleanly', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const bgs = [
+      TextStageBackdropAsset(id: 'bg_1', name: '场景一', fileName: 'bg_1.png'),
+      TextStageBackdropAsset(id: 'bg_2', name: '场景二', fileName: 'bg_2.png'),
+    ];
+
+    Widget buildStage(TextStageVisualSnapshot snap) => _wrap(
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          TextStudioVisualBackdropLayer(
+            storyId: 's1',
+            snapshot: snap,
+            backdrops: bgs,
+            displayMode: TextStageVisualDisplayMode.sixSlot,
+            bgDim: 0.54,
+            imageResolver: resolver,
+          ),
+          TextStudioVisualSpritesLayer(
+            storyId: 's1',
+            snapshot: snap,
+            entities: const [ahiu],
+            displayMode: TextStageVisualDisplayMode.sixSlot,
+            livingMotion: true,
+            composerHeight: 112,
+            imageResolver: resolver,
+          ),
+        ],
+      ),
+    );
+
+    // 1. Start with bg_1 + blur + ahiu none
+    await tester.pumpWidget(
+      buildStage(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_1',
+          bgBlur: true,
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.lb,
+              kine: TextStageBodyKine.none,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 2. Trigger black-cut transition to bg_2 + leanIn + unblur
+    await tester.pumpWidget(
+      buildStage(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_2',
+          bgBlur: false,
+          bgTransition: TextStageBgTransition.black,
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.lb,
+              kine: TextStageBodyKine.leanIn,
+              fx: TextStageSpriteFx.recoil,
+              fxSeq: 1,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    // Advance mid-blackout (200ms) then interrupt immediately with fade back to bg_1
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(
+      buildStage(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_1',
+          bgBlur: false,
+          bgTransition: TextStageBgTransition.fade,
+          placements: [
+            TextStageEntityPlacement(
+              entityId: 'ahiu',
+              poseId: 'default',
+              exprId: 'calm',
+              slot: TextStageSlot.lb,
+              kine: TextStageBodyKine.turnAway,
+              orderSeq: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+
+    // Must cleanly display bg_1 with zero stuck blackout ColoredBox
+    expect(find.byKey(const Key('text-studio-visual-backdrop-bg_1')), findsOneWidget);
+    final blackVeils = tester
+        .widgetList<ColoredBox>(find.byType(ColoredBox))
+        .where((b) => b.color.r == 0 && b.color.g == 0 && b.color.b == 0 && b.color.a > 0.01);
+    expect(blackVeils, isEmpty);
+  });
 }
