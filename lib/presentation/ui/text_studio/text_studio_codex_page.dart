@@ -1161,6 +1161,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                   _buildPersonaLibrarySection(
                                     context,
                                     personaTwoCol,
+                                    availableWidth:
+                                        (constraints.maxWidth - 48.0).clamp(
+                                          260.0,
+                                          1024.0,
+                                        ),
                                   )
                                 else ...[
                                   // 选中故事时：可折叠「故事设定档案」
@@ -1748,12 +1753,19 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
-  Widget _buildPersonaLibrarySection(BuildContext context, bool twoCol) {
+  Widget _buildPersonaLibrarySection(
+    BuildContext context,
+    bool twoCol, {
+    required double availableWidth,
+  }) {
     final c = context.ui;
     final personas = widget.data.personas;
     final activeStory = widget.data.activeStory;
     final canBindToActive =
         activeStory != null && activeStory.isThirdPartyEngine;
+    final cardInnerWidth =
+        ((twoCol ? (availableWidth - 12.0) / 2.0 : availableWidth) - 34.0)
+            .clamp(160.0, 990.0);
 
     if (personas.isEmpty) {
       return Container(
@@ -1999,45 +2011,77 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       ),
                     ),
 
-                  // 档案摘要 + 右下角紧凑叠牌立绘盒（文字与右侧叠牌盒并排，双列等高时立绘盒稳贴右下角）
+                  // 档案摘要 + 右下角紧凑叠牌立绘盒：
+                  // 前两行始终占满全宽自然排版；从第 3–4 行起立绘盒稳贴右下角，多余正文顺畅绕排在左下。
                   (() {
                     final desc = p.description.trim();
+                    final descStyle = UiText.sans(
+                      12,
+                      color: c.muted,
+                      height: 1.58,
+                    );
                     final spritePill = hasSprites
                         ? _buildSpriteStrip(context, p, st)
                         : null;
                     Widget? body;
                     if (spritePill != null && desc.isNotEmpty) {
-                      body = Row(
-                        crossAxisAlignment: twoCol
-                            ? CrossAxisAlignment.stretch
-                            : CrossAxisAlignment.end,
-                        spacing: 12,
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: Text(
-                                desc,
-                                maxLines: 5,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiText.sans(
-                                  12,
-                                  color: c.muted,
-                                  height: 1.58,
+                      final split = _splitDescAfterTwoLines(
+                        desc,
+                        descStyle,
+                        cardInnerWidth,
+                        Directionality.of(context),
+                      );
+                      final bottomZone = split.rest.isNotEmpty
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              spacing: 12,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    split.rest,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: descStyle,
+                                  ),
                                 ),
+                                spritePill,
+                              ],
+                            )
+                          : Align(
+                              alignment: Alignment.bottomRight,
+                              child: spritePill,
+                            );
+                      body = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: twoCol
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
+                        spacing: split.rest.isNotEmpty ? 4 : 10,
+                        children: [
+                          Text(
+                            split.top,
+                            maxLines: 2,
+                            overflow: TextOverflow.clip,
+                            style: descStyle,
+                          ),
+                          if (twoCol)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: bottomZone,
                               ),
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment.bottomRight,
-                            child: spritePill,
-                          ),
+                            )
+                          else
+                            bottomZone,
                         ],
                       );
                     } else if (spritePill != null) {
                       body = Align(
                         alignment: Alignment.bottomRight,
-                        child: spritePill,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: spritePill,
+                        ),
                       );
                     } else if (desc.isNotEmpty) {
                       body = Align(
@@ -2046,7 +2090,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           desc,
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(12, color: c.muted, height: 1.58),
+                          style: descStyle,
                         ),
                       );
                     }
@@ -2261,6 +2305,42 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             ],
           ),
       ],
+    );
+  }
+
+  ({String top, String rest}) _splitDescAfterTwoLines(
+    String text,
+    TextStyle style,
+    double maxWidth,
+    TextDirection textDirection,
+  ) {
+    if (text.isEmpty || maxWidth <= 40) return (top: text, rest: '');
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 2,
+      textDirection: textDirection,
+    )..layout(maxWidth: maxWidth);
+    if (!tp.didExceedMaxLines) {
+      tp.dispose();
+      return (top: text, rest: '');
+    }
+    final lines = tp.computeLineMetrics();
+    if (lines.length < 2) {
+      tp.dispose();
+      return (top: text, rest: '');
+    }
+    final line2 = lines[1];
+    final endPos = tp.getPositionForOffset(
+      Offset(line2.left + line2.width, line2.baseline),
+    );
+    tp.dispose();
+    final splitIdx = endPos.offset.clamp(0, text.length);
+    if (splitIdx <= 0 || splitIdx >= text.length) {
+      return (top: text, rest: '');
+    }
+    return (
+      top: text.substring(0, splitIdx).trimRight(),
+      rest: text.substring(splitIdx).trimLeft(),
     );
   }
 
