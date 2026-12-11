@@ -13,6 +13,8 @@ TextStudioActions _noopActions({
   ValueChanged<double>? onSfxVol,
   ValueChanged<String>? onToggleGeneral,
   ValueChanged<String>? onOpenCodexSection,
+  void Function(String storyId, String? personaId)? onBindStoryPersona,
+  VoidCallback? onReloadFromDisk,
 }) => TextStudioActions(
   onSelectStory: (_) {},
   onCreateStory: ({
@@ -65,6 +67,8 @@ TextStudioActions _noopActions({
   onSoundscapeSetSfxVolume: onSfxVol,
   onToggleStoryUseGeneralAssets: onToggleGeneral,
   onOpenCodexSection: onOpenCodexSection,
+  onBindStoryPersona: onBindStoryPersona,
+  onReloadFromDisk: onReloadFromDisk,
 );
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -111,6 +115,7 @@ void main() {
 
       double? lastBgm;
       String? toggledGeneralStoryId;
+      var reloadTapped = false;
 
       final data = TextStudioViewData(
         subPage: NavTextPage.lorebook,
@@ -152,6 +157,8 @@ void main() {
             actions: _noopActions(
               onBgmVol: (v) => lastBgm = v,
               onToggleGeneral: (id) => toggledGeneralStoryId = id,
+              onBindStoryPersona: (_, _) {},
+              onReloadFromDisk: () => reloadTapped = true,
             ),
           ),
         ),
@@ -208,7 +215,7 @@ void main() {
       bgmSlider.onChanged?.call(0.9);
       expect(lastBgm, closeTo(0.9, 0.001));
 
-      // 4. Selecting Official NAI story strictly hides inheritance strip & asset subtabs
+      // 4. Selecting Official NAI story strictly hides inheritance strip, asset subtabs, and persona binding row
       await tester.tap(find.byKey(const Key('codex-group-story-story_nai')));
       await tester.pumpAndSettle();
       expect(
@@ -216,6 +223,12 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const Key('codex-subtab-bar')), findsNothing);
+      expect(find.text('绑定玩家人设'), findsNothing);
+
+      // 5. Manual reload button in Codex sidebar header triggers onReloadFromDisk
+      await tester.tap(find.byKey(const Key('codex-reload-disk-btn')));
+      await tester.pump();
+      expect(reloadTapped, isTrue);
     },
   );
 

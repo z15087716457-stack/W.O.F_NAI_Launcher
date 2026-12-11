@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -51,11 +52,68 @@ class TextStudioStorageService {
   TextStudioStorageService({Future<Directory> Function()? rootDirProvider})
     : _rootDirProvider = rootDirProvider;
 
+  static const Set<String> watchedJsonFiles = {
+    'stories.json',
+    'story_folders.json',
+    'lorebooks.json',
+    'lorebook_groups.json',
+    'general_assets.json',
+    'personas.json',
+    'regex_rules.json',
+    'director_macros.json',
+    'prefs.json',
+    'presets.json',
+    'scenarios.json',
+  };
+
   final Future<Directory> Function()? _rootDirProvider;
   Future<void> _writeQueue = Future.value();
+  final Map<String, String> _knownJsonHashes = {};
 
   /// 等待队列中的异步持久化写盘完成。
   Future<void> flush() => _writeQueue;
+
+  Future<String> _hashFileIfPresent(File file) async {
+    try {
+      if (!await file.exists()) return '';
+      final bytes = await file.readAsBytes();
+      return sha256.convert(bytes).toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _recordCurrentDiskHashes() async {
+    final dir = await _resolveDir();
+    for (final name in watchedJsonFiles) {
+      _knownJsonHashes[name] = await _hashFileIfPresent(
+        File(p.join(dir.path, name)),
+      );
+    }
+  }
+
+  /// 检查 `text_studio/` 下的任一核心 JSON 档案是否在磁盘上被外部进程（如外部 Agent 或同步工具）改动。
+  /// 与 Studio 自身最近一次读写记录的 SHA-256 哈希比对，彻底避免自身落盘触发自回环重载。
+  Future<bool> hasExternalJsonChanges() async {
+    await flush();
+    final dir = await _resolveDir();
+    for (final name in watchedJsonFiles) {
+      final currentHash = await _hashFileIfPresent(
+        File(p.join(dir.path, name)),
+      );
+      final known = _knownJsonHashes[name] ?? '';
+      if (currentHash != known) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 递归监听 `text_studio/` 根目录文件变更（用于外部 Agent 编辑 JSON 或替换 PNG/音频时即时热更新）。
+  Future<Stream<FileSystemEvent>> watchRootDirectory() async {
+    final dir = await _resolveDir();
+    return dir.watch(recursive: true);
+  }
 
   static String sanitizeId(String rawId) =>
       rawId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
@@ -94,7 +152,9 @@ class TextStudioStorageService {
     final target = await _file(fileName);
     final tmp = File('${target.path}.tmp');
     final encoded = const JsonEncoder.withIndent('  ').convert(data);
-    await tmp.writeAsString(encoded, flush: true);
+    final bytes = utf8.encode(encoded);
+    _knownJsonHashes[fileName] = sha256.convert(bytes).toString();
+    await tmp.writeAsBytes(bytes, flush: true);
     if (await target.exists()) {
       try {
         await target.delete();
@@ -841,6 +901,8 @@ class TextStudioStorageService {
         else
           s,
     ];
+
+    await _recordCurrentDiskHashes();
 
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),

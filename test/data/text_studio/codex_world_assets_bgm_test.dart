@@ -369,5 +369,119 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(worldDir.existsSync(), isFalse);
     });
+
+    test('Scheme A hot-reload ignores self-writes, reloads external JSON edits, evicts overwritten images, and restores world backdrop on startup', () async {
+      final storage = TextStudioStorageService(
+        rootDirProvider: () async => tempDir,
+      );
+      final watchedController = TextStudioController(
+        storage: storage,
+        api: NaiTextGenerationApiService(
+          dio: Dio(),
+          readNaiAccessToken: () async => null,
+        ),
+        readExternalApiKey: (_) async => null,
+        readAvailableModels: () => const [
+          TextModelOption(
+            modelId: 'gpt-5',
+            displayName: 'GPT-5',
+            badge: 'OpenAI',
+            subtitle: '',
+            providerId: 'p1',
+            isOfficialNai: false,
+          ),
+        ],
+        enableExternalWatch: true,
+        externalWatchDebounce: const Duration(milliseconds: 60),
+      );
+      addTearDown(watchedController.dispose);
+      await watchedController.ensureLoaded();
+
+      // 1. Self-write does NOT count as external change
+      final localStory = watchedController.createStory(
+        mode: TextStoryMode.adventure,
+        title: '自建故事',
+        opening: '开场。',
+        engine: TextStoryEngine.thirdParty,
+      );
+      await storage.flush();
+      expect(await storage.hasExternalJsonChanges(), isFalse);
+      expect(await watchedController.reloadFromDisk(), isFalse);
+
+      // 2. External Agent writes a new world group + general_assets.json on disk
+      final rootDir = Directory(await storage.resolveRootDirPath());
+      final extGroup = TextLorebookGroup(
+        id: 'lgrp_ext_agent',
+        name: '外部 Agent 创建的世界观',
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'bg_ext_1',
+            name: '外部注入大厅',
+            fileName: 'world:lgrp_ext_agent/bg_ext_1.png',
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 11),
+      );
+      await File('${rootDir.path}/lorebook_groups.json').writeAsString(
+        '[{"id":"${extGroup.id}","name":"${extGroup.name}","stageBackdrops":[{"id":"bg_ext_1","name":"外部注入大厅","fileName":"world:lgrp_ext_agent/bg_ext_1.png"}],"createdAt":"2026-12-11T00:00:00.000"}]',
+        flush: true,
+      );
+      expect(await storage.hasExternalJsonChanges(), isTrue);
+
+      final reloaded = await watchedController.reloadFromDisk();
+      expect(reloaded, isTrue);
+      expect(
+        watchedController.state.lorebookGroups.any((g) => g.id == 'lgrp_ext_agent'),
+        isTrue,
+      );
+      // Preserves user's active story selection
+      expect(watchedController.state.activeStoryId, localStory.id);
+      // Subsequent check with no new external change is clean no-op
+      expect(await storage.hasExternalJsonChanges(), isFalse);
+
+      // 3. Overwriting a PNG in general/stage_assets triggers mediaRevision + eviction path
+      final genStageDir = await storage.resolveGeneralStageAssetsDir();
+      final revBefore = watchedController.state.mediaRevision;
+      final bgFile = File('${genStageDir.path}/live_hot_bg.png');
+      await bgFile.writeAsBytes(await samplePng.readAsBytes(), flush: true);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      expect(watchedController.state.mediaRevision, greaterThan(revBefore));
+      expect(
+        watchedController.state.lastEvictedImagePaths.any(
+          (p) => p.endsWith('live_hot_bg.png'),
+        ),
+        isTrue,
+      );
+
+      // 4. Fresh controller ensureLoaded() immediately resolves inherited world backdrop onto visualStageLive
+      watchedController.toggleStoryAttachedLoreGroup(localStory.id, 'lgrp_ext_agent');
+      watchedController.setStoryDefaultBackdrop(localStory.id, 'bg_ext_1');
+      await storage.flush();
+
+      final freshStorage = TextStudioStorageService(
+        rootDirProvider: () async => tempDir,
+      );
+      final freshController = TextStudioController(
+        storage: freshStorage,
+        api: NaiTextGenerationApiService(
+          dio: Dio(),
+          readNaiAccessToken: () async => null,
+        ),
+        readExternalApiKey: (_) async => null,
+        readAvailableModels: () => const [
+          TextModelOption(
+            modelId: 'gpt-5',
+            displayName: 'GPT-5',
+            badge: 'OpenAI',
+            subtitle: '',
+            providerId: 'p1',
+            isOfficialNai: false,
+          ),
+        ],
+      );
+      addTearDown(freshController.dispose);
+      await freshController.ensureLoaded();
+      expect(freshController.state.visualStageLive.bgId, 'bg_ext_1');
+    });
   });
 }

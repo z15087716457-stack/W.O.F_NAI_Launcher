@@ -52,6 +52,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   final _memoryCtrl = TextEditingController();
   final _authorsNoteCtrl = TextEditingController();
   String? _syncedStoryId;
+  String _lastSyncedMemory = '';
+  String _lastSyncedAuthorsNote = '';
 
   @override
   void initState() {
@@ -177,8 +179,23 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     if (story == null) return;
     if (_syncedStoryId != story.id) {
       _syncedStoryId = story.id;
+      _lastSyncedMemory = story.memory;
+      _lastSyncedAuthorsNote = story.authorsNote;
       _memoryCtrl.text = story.memory;
       _authorsNoteCtrl.text = story.authorsNote;
+    } else {
+      if (story.memory != _lastSyncedMemory) {
+        _lastSyncedMemory = story.memory;
+        if (_memoryCtrl.text != story.memory) {
+          _memoryCtrl.text = story.memory;
+        }
+      }
+      if (story.authorsNote != _lastSyncedAuthorsNote) {
+        _lastSyncedAuthorsNote = story.authorsNote;
+        if (_authorsNoteCtrl.text != story.authorsNote) {
+          _authorsNoteCtrl.text = story.authorsNote;
+        }
+      }
     }
   }
 
@@ -716,6 +733,24 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                               style: UiText.mono(11, color: c.muted),
                             ),
                           ),
+                          const Spacer(),
+                          if (widget.actions.onReloadFromDisk != null)
+                            Tooltip(
+                              message: '从磁盘刷新故事与素材',
+                              child: InkWell(
+                                key: const Key('codex-reload-disk-btn'),
+                                onTap: widget.actions.onReloadFromDisk,
+                                borderRadius: BorderRadius.circular(5),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.refresh_rounded,
+                                    size: 14.5,
+                                    color: c.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -2281,7 +2316,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       ),
                     ],
                   ),
-                  if (widget.actions.onBindStoryPersona != null)
+                  if (story.isThirdPartyEngine &&
+                      widget.actions.onBindStoryPersona != null)
                     Row(
                       spacing: 10,
                       children: [
@@ -2338,7 +2374,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ),
                       ],
                     ),
-                  if (sharedGroups.isNotEmpty)
+                  if (story.isOfficialEngine && sharedGroups.isNotEmpty)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 6,

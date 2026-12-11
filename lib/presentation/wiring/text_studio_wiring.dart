@@ -50,6 +50,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   bool _appResumed = true;
   bool _lastForegroundActive = false;
   bool _lastSoundscapeSuspended = true;
+  int _lastMediaRevision = 0;
 
   @override
   void initState() {
@@ -85,6 +86,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (_appResumed != resumed) {
       _appResumed = resumed;
       _syncProactiveForeground();
+      if (resumed && mounted) {
+        final TextStudioController ctrl =
+            _proactiveController ??
+            ref.read(textStudioControllerProvider.notifier);
+        _proactiveController = ctrl;
+        unawaited(ctrl.reloadFromDisk());
+      }
     }
   }
 
@@ -717,6 +725,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     final soundscapeCtrl = ref.read(textSoundscapeControllerProvider.notifier);
     _proactiveController = controller;
     _soundscapeController = soundscapeCtrl;
+    if (state.mediaRevision != _lastMediaRevision) {
+      _lastMediaRevision = state.mediaRevision;
+      for (final imgPath in state.lastEvictedImagePaths) {
+        unawaited(FileImage(File(imgPath)).evict());
+      }
+    }
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
     final subPage = ref.watch(textStudioSubPageProvider);
     final inStoriesVisible =
@@ -1450,6 +1464,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             setState(() => _pendingCodexSectionJump = null);
           }
         },
+        onReloadFromDisk: () => unawaited(
+          controller.reloadFromDisk(force: true).then((reloaded) {
+            if (reloaded) {
+              _showSnack('已从磁盘刷新故事与设定集素材');
+            }
+          }),
+        ),
         onStageVisualCue: controller.handleStageVisualCue,
         onInspectVisualTimeline: controller.inspectVisualTimeline,
         onResumeLiveVisualStage: controller.resumeLiveVisualStage,

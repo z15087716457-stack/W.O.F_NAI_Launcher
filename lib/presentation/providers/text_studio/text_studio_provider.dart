@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show FileSystemEvent, Platform;
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -70,6 +71,8 @@ class TextStudioState {
     this.visualStageLive = TextStageVisualSnapshot.empty,
     this.visualStageRewinding = false,
     this.storageRootPath,
+    this.mediaRevision = 0,
+    this.lastEvictedImagePaths = const [],
     this.piContextTokens,
     this.piContextWindow,
     this.generationError,
@@ -105,6 +108,8 @@ class TextStudioState {
   final TextStageVisualSnapshot visualStageLive;
   final bool visualStageRewinding;
   final String? storageRootPath;
+  final int mediaRevision;
+  final List<String> lastEvictedImagePaths;
   final int? piContextTokens;
   final int? piContextWindow;
   final String? generationError;
@@ -232,6 +237,8 @@ class TextStudioState {
     TextStageVisualSnapshot? visualStageLive,
     bool? visualStageRewinding,
     String? storageRootPath,
+    int? mediaRevision,
+    List<String>? lastEvictedImagePaths,
     int? piContextTokens,
     int? piContextWindow,
     bool clearPiContextUsage = false,
@@ -277,6 +284,8 @@ class TextStudioState {
     visualStageLive: visualStageLive ?? this.visualStageLive,
     visualStageRewinding: visualStageRewinding ?? this.visualStageRewinding,
     storageRootPath: storageRootPath ?? this.storageRootPath,
+    mediaRevision: mediaRevision ?? this.mediaRevision,
+    lastEvictedImagePaths: lastEvictedImagePaths ?? this.lastEvictedImagePaths,
     piContextTokens: clearPiContextUsage
         ? null
         : (piContextTokens ?? this.piContextTokens),
@@ -308,6 +317,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStoryPiEngineBridge? piBridge,
     TextSoundscapeController? soundscape,
     DateTime Function()? now,
+    bool? enableExternalWatch,
+    Duration externalWatchDebounce = const Duration(milliseconds: 350),
   }) : _storage = storage,
        _api = api,
        _readExternalApiKey = readExternalApiKey,
@@ -317,6 +328,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
        _piBridge = piBridge,
        _soundscape = soundscape,
        _now = now ?? DateTime.now,
+       _enableExternalWatch =
+           enableExternalWatch ?? !Platform.environment.containsKey('FLUTTER_TEST'),
+       _externalWatchDebounceDuration = externalWatchDebounce,
        super(const TextStudioState());
 
   final TextStudioStorageService _storage;
@@ -331,7 +345,28 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   final TextStoryPiEngineBridge? _piBridge;
   final TextSoundscapeController? _soundscape;
   final DateTime Function() _now;
+  final bool _enableExternalWatch;
+  final Duration _externalWatchDebounceDuration;
   final _uuid = const Uuid();
+
+  StreamSubscription<FileSystemEvent>? _externalWatchSub;
+  Timer? _externalWatchDebounce;
+  bool _pendingExternalJsonCheck = false;
+  bool _pendingExternalAudioRefresh = false;
+  final Set<String> _pendingChangedImagePaths = <String>{};
+  bool _deferredExternalReload = false;
+  bool _externalReloadInFlight = false;
+
+  @override
+  set state(TextStudioState value) {
+    final wasBusy = super.state.generating || super.state.compacting;
+    super.state = value;
+    final nowBusy = value.generating || value.compacting;
+    if (wasBusy && !nowBusy && _deferredExternalReload) {
+      _deferredExternalReload = false;
+      unawaited(_processExternalWatchChanges());
+    }
+  }
 
   CancelToken? _activeCancelToken;
   StreamSubscription<TextStreamChunk>? _activeSubscription;
@@ -382,9 +417,6 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final active = snap.stories
           .where((s) => s.id == activeId)
           .firstOrNull;
-      final initialVisual = active == null
-          ? TextStageVisualSnapshot.empty
-          : resolveStoryVisualSnapshot(active);
       state = state.copyWith(
         loaded: true,
         loading: false,
@@ -403,10 +435,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         composerMode: active?.mode == TextStoryMode.story
             ? TextComposerMode.story
             : TextComposerMode.doAction,
-        visualStageLive: initialVisual,
         visualStageRewinding: false,
         storageRootPath: rootPath,
       );
+      _syncVisualStageForActiveStory();
       _soundscape?.applyPreferences(
         muted: snap.readingPrefs.soundscapeMuted,
         bgmVolume: snap.readingPrefs.bgmVolume,
@@ -416,6 +448,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       );
       _syncSoundscapeForActiveStory(forceRestore: true);
       _syncProactiveTicker();
+      if (_enableExternalWatch) {
+        unawaited(_startExternalWatcher());
+      }
     } catch (e, s) {
       AppLogger.e('TextStudio load failed', e, s);
       state = state.copyWith(
@@ -423,6 +458,173 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         loading: false,
         errorMessage: e.toString(),
       );
+    }
+  }
+
+  static const Set<String> _watchedImageExts = {'.png', '.jpg', '.jpeg', '.webp'};
+  static const Set<String> _watchedAudioExts = {'.mp3', '.ogg', '.wav', '.flac', '.m4a'};
+
+  Future<void> _startExternalWatcher() async {
+    if (!mounted || _externalWatchSub != null) return;
+    try {
+      final stream = await _storage.watchRootDirectory();
+      if (!mounted) return;
+      _externalWatchSub = stream.listen(
+        _handleExternalFsEvent,
+        onError: (Object e) {
+          AppLogger.w('TextStudio external watcher error: $e', 'TEXT_STUDIO');
+        },
+        cancelOnError: false,
+      );
+    } catch (e) {
+      AppLogger.w('TextStudio external watcher unavailable: $e', 'TEXT_STUDIO');
+    }
+  }
+
+  void _handleExternalFsEvent(FileSystemEvent event) {
+    if (!mounted) return;
+    final rawPath = event.path;
+    if (rawPath.isEmpty) return;
+    final lower = rawPath.toLowerCase();
+    if (lower.endsWith('.tmp') || lower.endsWith('.jsonl')) return;
+    final norm = rawPath.replaceAll('\\', '/');
+    if (norm.contains('/workspace/') || norm.contains('/sessions/')) return;
+
+    final baseName = p.basename(rawPath).toLowerCase();
+    final ext = p.extension(rawPath).toLowerCase();
+    var relevant = false;
+    if (TextStudioStorageService.watchedJsonFiles.contains(baseName)) {
+      _pendingExternalJsonCheck = true;
+      relevant = true;
+    } else if (_watchedImageExts.contains(ext)) {
+      _pendingChangedImagePaths.add(rawPath);
+      relevant = true;
+    } else if (_watchedAudioExts.contains(ext)) {
+      _pendingExternalAudioRefresh = true;
+      relevant = true;
+    }
+    if (!relevant) return;
+
+    _externalWatchDebounce?.cancel();
+    _externalWatchDebounce = Timer(_externalWatchDebounceDuration, () {
+      if (!mounted) return;
+      unawaited(_processExternalWatchChanges());
+    });
+  }
+
+  Future<void> _processExternalWatchChanges() async {
+    if (!mounted || !state.loaded) return;
+    if (state.generating || state.compacting) {
+      _deferredExternalReload = true;
+      return;
+    }
+    final checkJson = _pendingExternalJsonCheck;
+    final refreshAudio = _pendingExternalAudioRefresh;
+    final changedImages = _pendingChangedImagePaths.toList(growable: false);
+    _pendingExternalJsonCheck = false;
+    _pendingExternalAudioRefresh = false;
+    _pendingChangedImagePaths.clear();
+
+    var jsonReloaded = false;
+    if (checkJson) {
+      jsonReloaded = await reloadFromDisk();
+    }
+    if (!mounted) return;
+    if (!jsonReloaded && changedImages.isNotEmpty) {
+      state = state.copyWith(
+        mediaRevision: state.mediaRevision + 1,
+        lastEvictedImagePaths: List.unmodifiable(changedImages),
+      );
+    } else if (jsonReloaded && changedImages.isNotEmpty) {
+      state = state.copyWith(
+        mediaRevision: state.mediaRevision + 1,
+        lastEvictedImagePaths: List.unmodifiable(changedImages),
+      );
+    }
+    if (!jsonReloaded && refreshAudio) {
+      _syncSoundscapeForActiveStory(forceRestore: false);
+    }
+  }
+
+  /// 检查磁盘是否被外部进程（外部 Agent / 脚本 / 跨设备同步）修改，并在安全时机无感热重载。
+  /// 返回 `true` 表示确实发生了外部数据重载；Studio 自身落盘或无变化时返回 `false` 零抖动。
+  Future<bool> reloadFromDisk({bool force = false}) async {
+    if (!mounted || !state.loaded || _externalReloadInFlight) return false;
+    if (state.generating || state.compacting) {
+      _pendingExternalJsonCheck = true;
+      _deferredExternalReload = true;
+      return false;
+    }
+    _externalReloadInFlight = true;
+    try {
+      if (!force) {
+        final changed = await _storage.hasExternalJsonChanges();
+        if (!changed || !mounted) return false;
+      } else {
+        await _storage.flush();
+      }
+      final snap = await _storage.loadAll();
+      if (!mounted) return false;
+      if (state.generating || state.compacting) {
+        _pendingExternalJsonCheck = true;
+        _deferredExternalReload = true;
+        return false;
+      }
+      final currentActiveId = state.activeStoryId;
+      final nextActiveId =
+          currentActiveId != null &&
+              snap.stories.any((s) => s.id == currentActiveId)
+          ? currentActiveId
+          : (snap.stories.any((s) => s.id == snap.lastActiveStoryId)
+                ? snap.lastActiveStoryId
+                : (snap.stories.isNotEmpty ? snap.stories.first.id : null));
+      final nextActive = snap.stories
+          .where((s) => s.id == nextActiveId)
+          .firstOrNull;
+      final composerAllowed = nextActive != null
+          ? TextComposerMode.forStoryMode(
+              nextActive.mode,
+              isThirdParty: nextActive.isThirdPartyEngine,
+            )
+          : const [TextComposerMode.doAction];
+      final nextComposer = composerAllowed.contains(state.composerMode)
+          ? state.composerMode
+          : composerAllowed.first;
+
+      state = state.copyWith(
+        stories: snap.stories,
+        folders: snap.folders,
+        lorebooks: snap.lorebooks,
+        lorebookGroups: snap.lorebookGroups,
+        generalAssets: snap.generalAssets,
+        personas: snap.personas,
+        regexRules: snap.regexRules,
+        directorMacros: snap.directorMacros,
+        customPresets: snap.customPresets,
+        customScenarios: snap.customScenarios,
+        activeStoryId: nextActiveId,
+        clearActiveStoryId: nextActiveId == null,
+        readingPrefs: snap.readingPrefs,
+        composerMode: nextComposer,
+        mediaRevision: state.mediaRevision + 1,
+      );
+      _syncVisualStageForActiveStory();
+      _soundscape?.applyPreferences(
+        muted: snap.readingPrefs.soundscapeMuted,
+        bgmVolume: snap.readingPrefs.bgmVolume,
+        ambVolume: snap.readingPrefs.ambVolume,
+        sfxVolume: snap.readingPrefs.sfxVolume,
+        voiceVolume: snap.readingPrefs.voiceVolume,
+      );
+      _syncSoundscapeForActiveStory(forceRestore: false);
+      _syncProactiveTicker();
+      return true;
+    } catch (e, s) {
+      AppLogger.w('TextStudio external reload skipped: $e', 'TEXT_STUDIO');
+      AppLogger.d('$s');
+      return false;
+    } finally {
+      _externalReloadInFlight = false;
     }
   }
 
@@ -6720,6 +6922,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   @override
   void dispose() {
+    _externalWatchDebounce?.cancel();
+    _externalWatchDebounce = null;
+    unawaited(_externalWatchSub?.cancel());
+    _externalWatchSub = null;
     _proactiveTickTimer?.cancel();
     _proactiveTickTimer = null;
     stopGeneration();

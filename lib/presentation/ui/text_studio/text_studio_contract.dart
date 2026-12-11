@@ -304,6 +304,7 @@ class TextStudioActions {
     this.onDeleteScopedAudio,
     this.onOpenCodexSection,
     this.onConsumeCodexSectionJump,
+    this.onReloadFromDisk,
     this.onStageVisualCue,
     this.onInspectVisualTimeline,
     this.onResumeLiveVisualStage,
@@ -630,6 +631,7 @@ class TextStudioActions {
   onDeleteScopedAudio;
   final ValueChanged<String>? onOpenCodexSection;
   final VoidCallback? onConsumeCodexSectionJump;
+  final VoidCallback? onReloadFromDisk;
   final void Function(
     String blockId,
     TextStageVisualOp op, {
