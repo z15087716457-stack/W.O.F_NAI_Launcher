@@ -608,6 +608,94 @@ void main() {
       expect(promptConfigured, contains('bg_elevator'));
       expect(promptConfigured, contains('ahiu「阿柊」'));
       expect(promptConfigured, contains('WITHOUT glow by default'));
+      expect(promptConfigured, contains('style="none|silhouette|comms|glitch|memory|backlight"'));
+      expect(promptConfigured, contains('flash_in|dissolve'));
+    });
+
+    test('Sprite visual styles, new FX, dissolve-leave, and envTint parse & persist deterministically', () {
+      // 1. Style aliases + reveal reset
+      expect(TextStageSpriteStyle.tryParse('silhouette'), TextStageSpriteStyle.silhouette);
+      expect(TextStageSpriteStyle.tryParse('shadow'), TextStageSpriteStyle.silhouette);
+      expect(TextStageSpriteStyle.tryParse('comms'), TextStageSpriteStyle.comms);
+      expect(TextStageSpriteStyle.tryParse('hologram'), TextStageSpriteStyle.comms);
+      expect(TextStageSpriteStyle.tryParse('glitch'), TextStageSpriteStyle.glitch);
+      expect(TextStageSpriteStyle.tryParse('memory'), TextStageSpriteStyle.memory);
+      expect(TextStageSpriteStyle.tryParse('ghost'), TextStageSpriteStyle.memory);
+      expect(TextStageSpriteStyle.tryParse('backlight'), TextStageSpriteStyle.backlight);
+      expect(TextStageSpriteStyle.tryParse('rim_light'), TextStageSpriteStyle.backlight);
+      expect(TextStageSpriteStyle.tryParse('reveal'), TextStageSpriteStyle.none);
+
+      // 2. New FX + enter alias
+      expect(TextStageSpriteFx.tryParse('hit'), TextStageSpriteFx.hit);
+      expect(TextStageSpriteFx.tryParse('startle'), TextStageSpriteFx.startle);
+      expect(TextStageSpriteFx.tryParse('flash_in'), TextStageSpriteFx.flashIn);
+      expect(TextStageSpriteFx.tryParse('dissolve'), TextStageSpriteFx.dissolve);
+
+      // 3. Inline cue parsing with style, body alias, enter alias, mid-line reveal, and dissolve leave
+      const script =
+          '<cue id="ahiu" body="action" expr="calm" slot="rb" style="silhouette" enter="flash_in"/>'
+          '<say name="阿柊" style="comms" fx="hit">滋滋……<expr id="shock" style="reveal" fx="startle"/>听见了吗？</say>'
+          '<cue id="ahiu" fx="dissolve" leave="true"/>';
+
+      final doc = TextNarrativeStageParser.parse(script);
+      final cues = doc.blocks
+          .expand((b) => b.ops)
+          .whereType<TextStageCueOp>()
+          .toList();
+      expect(cues.length, 4);
+      expect(cues[0].pose, 'action');
+      expect(cues[0].style, TextStageSpriteStyle.silhouette);
+      expect(cues[0].fx, TextStageSpriteFx.flashIn);
+      expect(cues[1].style, TextStageSpriteStyle.comms);
+      expect(cues[1].fx, TextStageSpriteFx.hit);
+      expect(cues[2].style, TextStageSpriteStyle.none);
+      expect(cues[2].fx, TextStageSpriteFx.startle);
+      expect(cues[3].isLeave, isTrue);
+      expect(cues[3].fx, TextStageSpriteFx.dissolve);
+
+      // Step-by-step reduction preserves style in JSON/context summary and tracks dissolve-leave transiently
+      var snap = TextStageVisualSnapshot.empty;
+      snap = TextNarrativeStageParser.applyVisualOp(
+        snap,
+        cues[0],
+        entities: entities,
+        backdrops: backdrops,
+        fxSeq: 1,
+      );
+      expect(snap.placements.single.style, TextStageSpriteStyle.silhouette);
+      expect(snap.toCompactContextSummary(), contains('style:silhouette'));
+      final roundTrip = TextStageVisualSnapshot.fromJson(snap.toJson());
+      expect(roundTrip.placements.single.style, TextStageSpriteStyle.silhouette);
+
+      // Dissolve-leave removes placement cleanly and sets transient lastDissolveEntityId
+      snap = TextNarrativeStageParser.applyVisualOp(
+        snap,
+        cues[3],
+        entities: entities,
+        backdrops: backdrops,
+        fxSeq: 4,
+      );
+      expect(snap.placements, isEmpty);
+      expect(snap.lastDissolveEntityId, 'ahiu');
+      expect(snap.lastDissolveSeq, 4);
+      final persisted = snap.withoutTransientFx();
+      expect(persisted.lastDissolveEntityId, isEmpty);
+      expect(persisted.lastDissolveSeq, 0);
+
+      // TextReadingPrefs.visualEnvTint default & persistence
+      const defaultPrefs = TextReadingPrefs();
+      expect(defaultPrefs.visualEnvTint, closeTo(0.12, 0.001));
+      expect(defaultPrefs.toJson().containsKey('visualEnvTint'), isFalse);
+      final customPrefs = defaultPrefs.copyWith(visualEnvTint: 0.22);
+      expect(
+        TextReadingPrefs.fromJson(customPrefs.toJson()).visualEnvTint,
+        closeTo(0.22, 0.001),
+      );
+      final offPrefs = defaultPrefs.copyWith(visualEnvTint: 0.0);
+      expect(
+        TextReadingPrefs.fromJson(offPrefs.toJson()).visualEnvTint,
+        0.0,
+      );
     });
   });
 }

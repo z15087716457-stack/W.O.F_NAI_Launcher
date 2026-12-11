@@ -192,6 +192,7 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
             flip: op.flip,
             glow: op.glow,
             hasGlowAttr: op.hasGlowAttr,
+            style: op.style,
             kine: op.kine,
             fx: null,
             solo: op.solo,

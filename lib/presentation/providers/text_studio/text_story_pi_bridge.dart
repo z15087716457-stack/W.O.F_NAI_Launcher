@@ -603,14 +603,14 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       }
       if (effectiveEntities.isNotEmpty) {
         visualLines.add(
-          'Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom" glow? solo? leave?/> or <say name="..." pose? expr? kine? flip?> + mid-line <expr id="..." fx? kine?/>):',
+          'Stage PNG Entities (use <cue id="..." pose? expr|state? slot="lt|lm|lb|rt|rm|rb|center" scale? flip="true|false" style="none|silhouette|comms|glitch|memory|backlight" kine="none|lean_in|turn_away|alert" fx="recoil|nod|tense|loom|hit|startle|flash_in|dissolve" glow? solo? leave?/> or <say name="..." pose? expr? style? kine? flip?> + mid-line <expr id="..." style? fx? kine?/>):',
         );
         for (final e in effectiveEntities) {
           visualLines.add(e.toCompactPromptLine());
         }
       }
       visualLines.add(
-        'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use flip="true|false" when side-profile actors face each other; slot="center" is a neutral center stage position behind prose.',
+        'Visual restraint: keep characters WITHOUT glow by default (only pass glow="amber|crimson|cyan|gold|violet|emerald" for glowing props/anomalies/peak drama); use style="silhouette" for unrevealed mystery figures (then style="none" to reveal smoothly), style="comms" for radio/hologram calls, style="glitch" for anomalies, style="memory" for flashbacks/apparitions, style="backlight" for dramatic rim-lighting; use flip="true|false" when side-profile actors face each other; slot="center" is a neutral center stage position behind prose.',
       );
       visualSection =
           '[Story Visual Stage Assets — configured for this story & linked world packs]\n${visualLines.join('\n')}';

@@ -1429,6 +1429,39 @@ class _TextStudioViewState extends State<TextStudioView> {
                 ),
               ],
             ),
+          if (isThirdParty &&
+              prefs.visualStageMode != TextStageVisualDisplayMode.off)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Text(
+                  '场景自动环境融色',
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+                UiSegmented<int>(
+                  key: const Key('text-studio-visual-env-tint-seg'),
+                  values: const [0, 1, 2],
+                  selected: prefs.visualEnvTint <= 0.01
+                      ? 0
+                      : (prefs.visualEnvTint >= 0.18 ? 2 : 1),
+                  labelOf: (lv) => switch (lv) {
+                    0 => '关闭',
+                    2 => '浓郁',
+                    _ => '克制',
+                  },
+                  onChanged: (lv) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(
+                      visualEnvTint: switch (lv) {
+                        0 => 0.0,
+                        2 => 0.22,
+                        _ => 0.12,
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
           Container(
             padding: const EdgeInsets.only(top: 10),
             decoration: BoxDecoration(
@@ -2077,6 +2110,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                     storyId: story.id,
                                     snapshot: widget.data.visualStageLive,
                                     entities: widget.data.activeStageEntities,
+                                    backdrops: widget.data.activeStageBackdrops,
                                     displayMode: widget
                                         .data
                                         .readingPrefs
@@ -2085,6 +2119,10 @@ class _TextStudioViewState extends State<TextStudioView> {
                                         .data
                                         .readingPrefs
                                         .visualLivingMotion,
+                                    envTintStrength: widget
+                                        .data
+                                        .readingPrefs
+                                        .visualEnvTint,
                                     composerHeight: _composerDockHeight,
                                     imageResolver:
                                         widget.data.visualImageResolver,

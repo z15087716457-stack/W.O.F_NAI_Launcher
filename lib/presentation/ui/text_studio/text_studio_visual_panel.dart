@@ -43,6 +43,7 @@ enum _VisualPanelTab { persons, props, backdrops }
 class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
   var _expanded = false;
   var _tab = _VisualPanelTab.persons;
+  String? _selectedLiveEntityId;
 
   @override
   void initState() {
@@ -1069,6 +1070,192 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     );
   }
 
+  Widget _buildLiveFxPreviewSection(
+    BuildContext context, {
+    required List<TextStageEntityPlacement> placements,
+    required List<TextStageEntity> effectiveEntities,
+  }) {
+    final c = context.ui;
+    final entityMap = {for (final e in effectiveEntities) e.id: e};
+    final visible = placements
+        .where((p) => entityMap.containsKey(p.entityId))
+        .toList(growable: false);
+    if (visible.isEmpty || widget.actions.onPreviewStageVisual == null) {
+      return const SizedBox.shrink();
+    }
+
+    final target = visible.firstWhere(
+      (p) => p.entityId == _selectedLiveEntityId,
+      orElse: () {
+        final speaking = visible.where((p) => p.speaking).toList();
+        if (speaking.isNotEmpty) {
+          speaking.sort((a, b) => b.orderSeq.compareTo(a.orderSeq));
+          return speaking.first;
+        }
+        final sorted = List<TextStageEntityPlacement>.of(visible)
+          ..sort((a, b) => b.orderSeq.compareTo(a.orderSeq));
+        return sorted.first;
+      },
+    );
+    final targetEntity = entityMap[target.entityId]!;
+
+    Widget miniChip({
+      Key? key,
+      required String label,
+      required bool active,
+      required VoidCallback onTap,
+    }) {
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(5),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3.5),
+          decoration: BoxDecoration(
+            color: active ? c.accent.withValues(alpha: .16) : c.control,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: .55) : c.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: UiText.sans(
+              10.5,
+              weight: active ? FontWeight.w600 : FontWeight.w500,
+              color: active ? c.ink : c.muted,
+            ),
+          ),
+        ),
+      );
+    }
+
+    const previewFxList = <TextStageSpriteFx>[
+      TextStageSpriteFx.hit,
+      TextStageSpriteFx.startle,
+      TextStageSpriteFx.flashIn,
+      TextStageSpriteFx.dissolve,
+      TextStageSpriteFx.recoil,
+      TextStageSpriteFx.nod,
+      TextStageSpriteFx.tense,
+      TextStageSpriteFx.loom,
+    ];
+
+    return Container(
+      key: const Key('text-studio-visual-live-fx-card'),
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 7,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              Text(
+                '台上特效试演',
+                style: UiText.sans(11, weight: FontWeight.w600, color: c.ink),
+              ),
+              Text(
+                '${targetEntity.name} · ${target.slot.labelZh}',
+                style: UiText.sans(10.5, color: c.faint),
+              ),
+              const Spacer(),
+              if (target.style == TextStageSpriteStyle.silhouette)
+                InkWell(
+                  key: const Key('text-studio-visual-reveal-btn'),
+                  borderRadius: BorderRadius.circular(5),
+                  onTap: () => widget.actions.onPreviewStageVisual?.call(
+                    TextStageCueOp(
+                      opIndex: -1,
+                      id: target.entityId,
+                      style: TextStageSpriteStyle.none,
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6.5,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '揭晓真容',
+                      style: UiText.sans(
+                        10.5,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (visible.length > 1)
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final p in visible)
+                  miniChip(
+                    label: '${entityMap[p.entityId]!.name}·${p.slot.labelZh}',
+                    active: p.entityId == target.entityId,
+                    onTap: () =>
+                        setState(() => _selectedLiveEntityId = p.entityId),
+                  ),
+              ],
+            ),
+          Text('视觉材质 (style)', style: UiText.sans(10, color: c.faint)),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (final st in TextStageSpriteStyle.values)
+                miniChip(
+                  key: Key('text-studio-visual-style-${st.wireName}'),
+                  label: st.labelZh,
+                  active: target.style == st,
+                  onTap: () => widget.actions.onPreviewStageVisual?.call(
+                    TextStageCueOp(
+                      opIndex: -1,
+                      id: target.entityId,
+                      style: st,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Text('瞬发反馈 (fx)', style: UiText.sans(10, color: c.faint)),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (final fx in previewFxList)
+                miniChip(
+                  key: Key('text-studio-visual-fx-${fx.wireName}'),
+                  label: fx.labelZh,
+                  active: false,
+                  onTap: () => widget.actions.onPreviewStageVisual?.call(
+                    TextStageCueOp(
+                      opIndex: -1,
+                      id: target.entityId,
+                      fx: fx,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -1212,6 +1399,12 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
           ),
 
           if (_expanded) ...[
+            if (live.placements.isNotEmpty)
+              _buildLiveFxPreviewSection(
+                context,
+                placements: live.placements,
+                effectiveEntities: effectiveEntities,
+              ),
             if (widget.story.isThirdPartyEngine &&
                 (linkedLibraryItems.isNotEmpty ||
                     widget.personas.isNotEmpty ||

@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nai_launcher/data/models/text_studio/text_narrative_stage_parser.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_stage_ui.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_panel.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_stage.dart';
 
 Uint8List _makeSolidPng(int w, int h, int r, int g, int b, {int a = 255}) {
@@ -336,5 +338,214 @@ void main() {
         .widgetList<ColoredBox>(find.byType(ColoredBox))
         .where((b) => b.color.r == 0 && b.color.g == 0 && b.color.b == 0 && b.color.a > 0.01);
     expect(blackVeils, isEmpty);
+  });
+
+  testWidgets('All 6 sprite visual styles, silhouette reveal, new FX, and dissolve-leave ghost render cleanly', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget buildSprites(TextStageVisualSnapshot snap) => _wrap(
+      TextStudioVisualSpritesLayer(
+        storyId: 's_fx',
+        snapshot: snap,
+        entities: const [ahiu, radio],
+        backdrops: backdrops,
+        displayMode: TextStageVisualDisplayMode.sixSlot,
+        livingMotion: true,
+        envTintStrength: 0.12,
+        composerHeight: 112,
+        imageResolver: resolver,
+      ),
+    );
+
+    // 1. Silhouette -> Reveal (none) + all styles render without throwing
+    for (final st in const [
+      TextStageSpriteStyle.silhouette,
+      TextStageSpriteStyle.none,
+      TextStageSpriteStyle.comms,
+      TextStageSpriteStyle.glitch,
+      TextStageSpriteStyle.memory,
+      TextStageSpriteStyle.backlight,
+    ]) {
+      await tester.pumpWidget(
+        buildSprites(
+          TextStageVisualSnapshot(
+            bgId: 'bg_13f',
+            placements: [
+              TextStageEntityPlacement(
+                entityId: 'ahiu',
+                poseId: 'default',
+                exprId: 'calm',
+                slot: TextStageSlot.rb,
+                style: st,
+                orderSeq: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(
+        find.byKey(Key('stage-style-ahiu-${st.wireName}')),
+        findsOneWidget,
+      );
+    }
+
+    // 2. Trigger each new one-shot FX (`hit`, `startle`, `flashIn`, `dissolve`)
+    var seq = 1;
+    for (final fx in const [
+      TextStageSpriteFx.hit,
+      TextStageSpriteFx.startle,
+      TextStageSpriteFx.flashIn,
+      TextStageSpriteFx.dissolve,
+    ]) {
+      await tester.pumpWidget(
+        buildSprites(
+          TextStageVisualSnapshot(
+            bgId: 'bg_13f',
+            placements: [
+              TextStageEntityPlacement(
+                entityId: 'ahiu',
+                poseId: 'default',
+                exprId: 'calm',
+                slot: TextStageSlot.rb,
+                style: TextStageSpriteStyle.none,
+                fx: fx,
+                fxSeq: seq++,
+                orderSeq: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    // 3. Dissolve-leave spawns transient ghost and cleans up after 660ms
+    await tester.pumpWidget(
+      buildSprites(
+        const TextStageVisualSnapshot(
+          bgId: 'bg_13f',
+          placements: [],
+          lastDissolveEntityId: 'ahiu',
+          lastDissolveSeq: 99,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('stage-dissolve-ahiu-99')), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byKey(const ValueKey('stage-dissolve-ahiu-99')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TextStudioVisualPanel exposes live FX preview strip and silhouette reveal button', (tester) async {
+    final ops = <TextStageVisualOp>[];
+    final now = DateTime.utc(2026, 12, 11);
+    final story = TextStory(
+      id: 's_panel',
+      mode: TextStoryMode.adventure,
+      title: '特效试演测试',
+      engine: TextStoryEngine.thirdParty,
+      stageEntities: const [ahiu],
+      stageBackdrops: backdrops,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    const liveSil = TextStageVisualSnapshot(
+      bgId: 'bg_13f',
+      placements: [
+        TextStageEntityPlacement(
+          entityId: 'ahiu',
+          poseId: 'default',
+          exprId: 'calm',
+          slot: TextStageSlot.rb,
+          style: TextStageSpriteStyle.silhouette,
+          orderSeq: 1,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        SingleChildScrollView(
+          child: TextStudioVisualPanel(
+            story: story,
+            liveSnapshot: liveSil,
+            imageResolver: resolver,
+            actions: TextStudioActions(
+              onSelectStory: (_) {},
+              onCreateStory: ({
+                required mode,
+                required title,
+                required opening,
+                engine,
+              }) {},
+              onCreateFromScenario: (_, {engine}) {},
+              onDeleteStory: (_) {},
+              onRenameStory: (_) {},
+              onToggleStoryMode: () {},
+              onSelectModel: (_) {},
+              onUpdateMemory: (_) {},
+              onUpdateAuthorsNote: (_) {},
+              onUpdateGenreTags: ({genre, tags}) {},
+              onUpdateAdventureNotes: (_) {},
+              onUpdateParams: (_) {},
+              onUpdateReadingPrefs: (_) {},
+              onSetComposerMode: (_) {},
+              onCycleComposerMode: () {},
+              onSubmitGenerate: (_) {},
+              onStopGeneration: () {},
+              onRetryLast: () {},
+              onUndoLast: () {},
+              onRewindToBlock: (_) {},
+              onCycleBranch: (_, _) {},
+              onEditBlock: (_, _) {},
+              onAttachImageToBlock: (_) {},
+              onToggleIllusCollapsed: (_) {},
+              onRemoveIllus: (_) {},
+              onSendBlockToImageStudio: (_) {},
+              onAddLorebook: ({
+                required name,
+                required keys,
+                required content,
+                storyId,
+                groupId,
+              }) {},
+              onUpdateLorebook: (_) {},
+              onToggleLorebook: (_) {},
+              onDeleteLorebook: (_) {},
+              onImportStory: () {},
+              onExportStory: () {},
+              onImportLorebook: () {},
+              onExportLorebook: () {},
+              onDismissError: () {},
+              onPreviewStageVisual: ops.add,
+            ),
+          ),
+        ),
+        size: const Size(380, 760),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('text-studio-visual-live-fx-card')), findsOneWidget);
+    expect(find.byKey(const Key('text-studio-visual-reveal-btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('text-studio-visual-reveal-btn')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('text-studio-visual-style-comms')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('text-studio-visual-fx-hit')));
+    await tester.pump();
+
+    expect(ops.length, 3);
+    expect((ops[0] as TextStageCueOp).style, TextStageSpriteStyle.none);
+    expect((ops[1] as TextStageCueOp).style, TextStageSpriteStyle.comms);
+    expect((ops[2] as TextStageCueOp).fx, TextStageSpriteFx.hit);
   });
 }

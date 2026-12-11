@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -250,20 +251,138 @@ class _TextStudioVisualBackdropLayerState
   }
 }
 
+/// 场景背景图主光色板（由当前活动背景图的 16×9 缩略图异步饱和度加权采样生成，供自动环境微融色与逆光/剪影轮廓边光共享）。
+@immutable
+class _StageEnvPalette {
+  const _StageEnvPalette({
+    required this.tint,
+    required this.rim,
+    required this.rimSoft,
+    required this.fromBackdrop,
+  });
+
+  static const _StageEnvPalette neutral = _StageEnvPalette(
+    tint: Color(0xFF8894A8),
+    rim: Color(0xFFD2DDF0),
+    rimSoft: Color(0xFF9EB0CC),
+    fromBackdrop: false,
+  );
+
+  final Color tint;
+  final Color rim;
+  final Color rimSoft;
+  final bool fromBackdrop;
+}
+
+final Map<String, _StageEnvPalette> _envPaletteCache = {};
+
+Future<_StageEnvPalette> _samplePaletteFromImage(ui.Image src) async {
+  const sampleW = 16;
+  const sampleH = 9;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawImageRect(
+    src,
+    Rect.fromLTWH(0, 0, src.width.toDouble(), src.height.toDouble()),
+    const Rect.fromLTWH(0, 0, sampleW * 1.0, sampleH * 1.0),
+    Paint()..filterQuality = FilterQuality.low,
+  );
+  final pic = recorder.endRecording();
+  ui.Image? thumb;
+  try {
+    thumb = await pic.toImage(sampleW, sampleH);
+    final bytes = await thumb.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (bytes == null) return _StageEnvPalette.neutral;
+    final data = bytes.buffer.asUint8List();
+
+    double sumR = 0;
+    double sumG = 0;
+    double sumB = 0;
+    double sumW = 0;
+    for (var i = 0; i + 3 < data.length; i += 4) {
+      final a = data[i + 3] / 255.0;
+      if (a < 0.2) continue;
+      final r = data[i] / 255.0;
+      final g = data[i + 1] / 255.0;
+      final b = data[i + 2] / 255.0;
+      final maxC = math.max(r, math.max(g, b));
+      final minC = math.min(r, math.min(g, b));
+      final sat = maxC > 0.001 ? (maxC - minC) / maxC : 0.0;
+      final weight = (sat * sat * 2.6 + 0.06) * (0.35 + maxC * 0.65) * a;
+      sumR += r * weight;
+      sumG += g * weight;
+      sumB += b * weight;
+      sumW += weight;
+    }
+    if (sumW <= 0.001) return _StageEnvPalette.neutral;
+
+    final avgColor = Color.fromARGB(
+      255,
+      ((sumR / sumW).clamp(0.0, 1.0) * 255).round(),
+      ((sumG / sumW).clamp(0.0, 1.0) * 255).round(),
+      ((sumB / sumW).clamp(0.0, 1.0) * 255).round(),
+    );
+    final hsl = HSLColor.fromColor(avgColor);
+    final tintSat = hsl.saturation.clamp(0.18, 0.72);
+    final tintColor = hsl
+        .withSaturation(tintSat)
+        .withLightness(hsl.lightness.clamp(0.42, 0.58))
+        .toColor();
+    final rimColor = hsl
+        .withSaturation((tintSat + 0.14).clamp(0.22, 0.88))
+        .withLightness(0.76)
+        .toColor();
+    final rimSoftColor = hsl
+        .withSaturation(tintSat)
+        .withLightness(0.58)
+        .toColor();
+
+    return _StageEnvPalette(
+      tint: tintColor,
+      rim: rimColor,
+      rimSoft: rimSoftColor,
+      fromBackdrop: true,
+    );
+  } catch (_) {
+    return _StageEnvPalette.neutral;
+  } finally {
+    thumb?.dispose();
+    pic.dispose();
+  }
+}
+
+/// 暂存通过 `<cue id="..." fx="dissolve" leave="true"/>` 消散离场的瞬态幽灵条目。
+class _DissolvingGhost {
+  const _DissolvingGhost({
+    required this.entity,
+    required this.placement,
+    required this.isPrimaryInWing,
+    required this.seq,
+  });
+
+  final TextStageEntity entity;
+  final TextStageEntityPlacement placement;
+  final bool isPrimaryInWing;
+  final int seq;
+}
+
 /// Z2 通用透明 PNG 视觉实体舞台层：
 /// - 严格位于 Z3 正文与 Z4 磨砂悬浮输入框之下，全程 `IgnorePointer` + `Clip.none`；
-/// - 6+1 槽自由调度（左三 `lt/lm/lb` + 右三 `rt/rm/rb` + 中央巨物 `center`）；
-/// - `lb`/`rb` 下翼支持同侧双人前景/后景景深错位与说话平滑换前；半屏巨物/大倍率实体贴边铺展在正文底层；
-/// - 支持单图差分与 Galgame 身体(`pose`)+头部(`expr`) 1:1 分层叠加 + 水平镜像 `flip` + 活体呼吸/体态/瞬发动作；
-/// - 严格克制审美：默认无背光（仅模型显式传入 `glow` 时开启且无方框裁切），游玩画面零名牌/表情胶囊噪音。
-class TextStudioVisualSpritesLayer extends StatelessWidget {
+/// - 6+1 槽自由调度（左三 `lt/lm/lb` + 右三 `rt/rm/rb` + 中央位 `center`）；
+/// - `lb`/`rb` 下翼支持同侧双人前景/后景景深错位与说话平滑换前；大倍率实体贴边铺展在正文底层；
+/// - 支持单图差分与身体(`pose`)+头部(`expr`) 1:1 分层叠加、水平镜像 `flip`、六大持续视觉材质
+///   (`silhouette`/`comms`/`glitch`/`memory`/`backlight`)、场景主光自动环境微融色以及八类一次性演出反馈；
+/// - 严格克制审美：默认无背光、静止不漂浮、全部材质与闪白严格限制在透明 PNG 轮廓内，零方框裁切。
+class TextStudioVisualSpritesLayer extends StatefulWidget {
   const TextStudioVisualSpritesLayer({
     super.key,
     required this.storyId,
     required this.snapshot,
     required this.entities,
+    this.backdrops = const [],
     required this.displayMode,
     required this.livingMotion,
+    this.envTintStrength = 0.12,
     required this.composerHeight,
     this.imageResolver,
   });
@@ -271,31 +390,222 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
   final String storyId;
   final TextStageVisualSnapshot snapshot;
   final List<TextStageEntity> entities;
+  final List<TextStageBackdropAsset> backdrops;
   final TextStageVisualDisplayMode displayMode;
   final bool livingMotion;
+  final double envTintStrength;
   final double composerHeight;
   final TextStageImageResolver? imageResolver;
 
   static const double _sixSlotMinWidth = 1060.0;
 
   @override
+  State<TextStudioVisualSpritesLayer> createState() =>
+      _TextStudioVisualSpritesLayerState();
+}
+
+class _TextStudioVisualSpritesLayerState
+    extends State<TextStudioVisualSpritesLayer> {
+  _StageEnvPalette _envPalette = _StageEnvPalette.neutral;
+  String _sampledBgKey = '';
+  ImageStream? _bgStream;
+  ImageStreamListener? _bgStreamListener;
+
+  final Map<String, _DissolvingGhost> _dissolvingGhosts = {};
+  final Map<String, Timer> _dissolveTimers = {};
+  int _lastHandledDissolveSeq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastHandledDissolveSeq = widget.snapshot.lastDissolveSeq;
+    _syncBackdropPalette();
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStudioVisualSpritesLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.storyId != oldWidget.storyId) {
+      _clearDissolveGhosts();
+      _lastHandledDissolveSeq = widget.snapshot.lastDissolveSeq;
+    } else {
+      _checkDissolveExit(oldWidget);
+    }
+    if (widget.storyId != oldWidget.storyId ||
+        widget.snapshot.bgId != oldWidget.snapshot.bgId ||
+        widget.backdrops != oldWidget.backdrops ||
+        widget.imageResolver != oldWidget.imageResolver) {
+      _syncBackdropPalette();
+    }
+  }
+
+  void _checkDissolveExit(TextStudioVisualSpritesLayer oldWidget) {
+    final dissolveId = widget.snapshot.lastDissolveEntityId;
+    final dissolveSeq = widget.snapshot.lastDissolveSeq;
+    if (dissolveId.isEmpty ||
+        dissolveSeq <= 0 ||
+        dissolveSeq == _lastHandledDissolveSeq) {
+      return;
+    }
+    _lastHandledDissolveSeq = dissolveSeq;
+
+    if (!widget.livingMotion) return;
+    // 若该实体仍在新快照中，则走原地溶解而非离场幽灵
+    if (widget.snapshot.placements.any((p) => p.entityId == dissolveId)) {
+      return;
+    }
+    final oldPlacement = oldWidget.snapshot.placements
+        .where((p) => p.entityId == dissolveId)
+        .firstOrNull;
+    final entity = oldWidget.entities
+        .where((e) => e.id == dissolveId)
+        .firstOrNull;
+    if (oldPlacement == null || entity == null) return;
+
+    final oldSameWing = oldWidget.snapshot.placements
+        .where((p) => p.slot == oldPlacement.slot)
+        .toList()
+      ..sort((a, b) => a.orderSeq.compareTo(b.orderSeq));
+    final isPrimary =
+        oldSameWing.isEmpty || oldSameWing.last.entityId == dissolveId;
+
+    _dissolveTimers[dissolveId]?.cancel();
+    _dissolvingGhosts[dissolveId] = _DissolvingGhost(
+      entity: entity,
+      placement: oldPlacement.copyWith(
+        fx: TextStageSpriteFx.dissolve,
+        fxSeq: dissolveSeq,
+      ),
+      isPrimaryInWing: isPrimary,
+      seq: dissolveSeq,
+    );
+    _dissolveTimers[dissolveId] = Timer(const Duration(milliseconds: 660), () {
+      if (!mounted) return;
+      setState(() {
+        _dissolvingGhosts.remove(dissolveId);
+        _dissolveTimers.remove(dissolveId);
+      });
+    });
+  }
+
+  void _clearDissolveGhosts() {
+    for (final t in _dissolveTimers.values) {
+      t.cancel();
+    }
+    _dissolveTimers.clear();
+    _dissolvingGhosts.clear();
+  }
+
+  void _detachBgStream() {
+    if (_bgStream != null && _bgStreamListener != null) {
+      _bgStream!.removeListener(_bgStreamListener!);
+    }
+    _bgStream = null;
+    _bgStreamListener = null;
+  }
+
+  void _syncBackdropPalette() {
+    final bgId = widget.snapshot.bgId;
+    if (bgId.isEmpty || widget.imageResolver == null) {
+      _detachBgStream();
+      _sampledBgKey = '';
+      if (_envPalette != _StageEnvPalette.neutral) {
+        _envPalette = _StageEnvPalette.neutral;
+      }
+      return;
+    }
+    final asset = widget.backdrops.where((b) => b.id == bgId).firstOrNull;
+    if (asset == null) {
+      _detachBgStream();
+      _sampledBgKey = '';
+      _envPalette = _StageEnvPalette.neutral;
+      return;
+    }
+
+    final cacheKey = '${widget.storyId}:${asset.fileName}';
+    if (cacheKey == _sampledBgKey) return;
+    _sampledBgKey = cacheKey;
+
+    final cached = _envPaletteCache[cacheKey];
+    if (cached != null) {
+      _detachBgStream();
+      _envPalette = cached;
+      return;
+    }
+
+    final provider = widget.imageResolver!(widget.storyId, asset.fileName);
+    if (provider == null) {
+      _detachBgStream();
+      _envPalette = _StageEnvPalette.neutral;
+      return;
+    }
+
+    _detachBgStream();
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        _detachBgStream();
+        final capturedKey = cacheKey;
+        unawaited(
+          _samplePaletteFromImage(info.image)
+              .then((palette) {
+                if (_envPaletteCache.length >= 32) {
+                  _envPaletteCache.remove(_envPaletteCache.keys.first);
+                }
+                _envPaletteCache[capturedKey] = palette;
+                if (mounted && _sampledBgKey == capturedKey) {
+                  setState(() => _envPalette = palette);
+                }
+              })
+              .whenComplete(info.dispose),
+        );
+      },
+      onError: (_, _) {
+        _detachBgStream();
+      },
+    );
+    _bgStream = stream;
+    _bgStreamListener = listener;
+    stream.addListener(listener);
+  }
+
+  @override
+  void dispose() {
+    _detachBgStream();
+    _clearDissolveGhosts();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (displayMode == TextStageVisualDisplayMode.off ||
-        snapshot.placements.isEmpty ||
-        entities.isEmpty ||
-        imageResolver == null) {
+    if (widget.displayMode == TextStageVisualDisplayMode.off ||
+        widget.imageResolver == null) {
       return const SizedBox.shrink();
     }
 
     final entityMap = <String, TextStageEntity>{
-      for (final e in entities) e.id: e,
+      for (final e in widget.entities) e.id: e,
     };
-    final validPlacements = snapshot.placements
+    final validPlacements = widget.snapshot.placements
         .where((p) => entityMap.containsKey(p.entityId))
         .toList(growable: false);
-    if (validPlacements.isEmpty) {
+
+    // 若已重新上台，移除同 ID 的残余离场溶解幽灵
+    for (final p in validPlacements) {
+      if (_dissolvingGhosts.containsKey(p.entityId)) {
+        _dissolveTimers.remove(p.entityId)?.cancel();
+        _dissolvingGhosts.remove(p.entityId);
+      }
+    }
+
+    if (validPlacements.isEmpty && _dissolvingGhosts.isEmpty) {
       return const SizedBox.shrink();
     }
+
+    final effectiveEnvTint = _envPalette.fromBackdrop
+        ? widget.envTintStrength.clamp(0.0, 0.28).toDouble()
+        : 0.0;
 
     return IgnorePointer(
       child: LayoutBuilder(
@@ -306,14 +616,15 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
 
           final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
           final compactCorner =
-              displayMode == TextStageVisualDisplayMode.singleCorner ||
-              w < _sixSlotMinWidth;
+              widget.displayMode == TextStageVisualDisplayMode.singleCorner ||
+              w < TextStudioVisualSpritesLayer._sixSlotMinWidth;
 
           if (compactCorner) {
+            if (validPlacements.isEmpty) return const SizedBox.shrink();
             final focus = _pickCornerFocus(validPlacements, entityMap);
             final entity = entityMap[focus.entityId]!;
             final boxSize = math.min(200.0, math.max(132.0, w * 0.24));
-            final bottomOffset = math.max(16.0, composerHeight + 12.0);
+            final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
             return Stack(
               key: const Key('text-studio-visual-stage-single-corner'),
               clipBehavior: Clip.none,
@@ -329,13 +640,15 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
                   width: boxSize,
                   height: boxSize * 1.15,
                   child: _StageSpriteActor(
-                    storyId: storyId,
+                    storyId: widget.storyId,
                     entity: entity,
                     placement: focus,
                     isBustFramed: entity.kind == TextStageEntityKind.person,
                     isPrimaryInWing: true,
-                    livingMotion: livingMotion && !reduced,
-                    imageResolver: imageResolver!,
+                    livingMotion: widget.livingMotion && !reduced,
+                    envPalette: _envPalette,
+                    envTintStrength: effectiveEnvTint,
+                    imageResolver: widget.imageResolver!,
                   ),
                 ),
               ],
@@ -343,7 +656,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
           }
 
           // 完整 6+1 槽排序：
-          // 1. 中央巨物 / 半屏巨物最先绘制（最底层）
+          // 1. 中央位 / 宽幅实体最先绘制（最底层）
           // 2. 同侧后景次要实体次之
           // 3. 上/中侧槽位与前景主讲者最后绘制
           final hasLeftBottom = validPlacements.any(
@@ -430,13 +743,57 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
                 width: rect.width,
                 height: rect.height,
                 child: _StageSpriteActor(
-                  storyId: storyId,
+                  storyId: widget.storyId,
                   entity: entity,
                   placement: placement,
                   isBustFramed: isBustFramed,
                   isPrimaryInWing: isPrimaryInWing,
-                  livingMotion: livingMotion && !reduced,
-                  imageResolver: imageResolver!,
+                  livingMotion: widget.livingMotion && !reduced,
+                  envPalette: _envPalette,
+                  envTintStrength: effectiveEnvTint,
+                  imageResolver: widget.imageResolver!,
+                ),
+              ),
+            );
+          }
+
+          // 瞬态信号消散离场幽灵（仅在 <cue fx="dissolve" leave="true"/> 后的 660ms 内存在）
+          for (final ghost in _dissolvingGhosts.values) {
+            final p = ghost.placement;
+            final entity = ghost.entity;
+            final isGiant =
+                entity.kind == TextStageEntityKind.giant || p.scale >= 1.35;
+            final rect = _computeSlotRect(
+              canvasWidth: w,
+              canvasHeight: h,
+              slot: p.slot,
+              scale: p.scale,
+              kind: entity.kind,
+              isGiant: isGiant,
+              isPrimaryInWing: ghost.isPrimaryInWing,
+              hasSameSideBottom: p.slot.isLeft ? hasLeftBottom : hasRightBottom,
+            );
+            final isBustFramed =
+                p.slot.isUpperOrMidSide &&
+                entity.kind == TextStageEntityKind.person;
+            children.add(
+              Positioned(
+                key: ValueKey('stage-dissolve-${entity.id}-${ghost.seq}'),
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height,
+                child: _StageSpriteActor(
+                  storyId: widget.storyId,
+                  entity: entity,
+                  placement: p,
+                  isBustFramed: isBustFramed,
+                  isPrimaryInWing: ghost.isPrimaryInWing,
+                  livingMotion: widget.livingMotion && !reduced,
+                  envPalette: _envPalette,
+                  envTintStrength: effectiveEnvTint,
+                  isExitingDissolve: true,
+                  imageResolver: widget.imageResolver!,
                 ),
               ),
             );
@@ -478,7 +835,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
   }) {
     final safeScale = scale.clamp(0.45, 2.2).toDouble();
 
-    // 中央巨物 / 压迫机甲：居中锚定底边，向后贯通正文与底部磨砂输入框
+    // 中央通用演出位：居中锚定底边，向后贯通正文与底部磨砂输入框
     if (slot == TextStageSlot.center) {
       final baseH = (canvasHeight * 0.88).clamp(420.0, 860.0) *
           math.min(safeScale, 1.35);
@@ -491,7 +848,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
       );
     }
 
-    // 半屏侧面巨物（占据左半屏或右半屏底层的超大型 PNG，无裁剪透在正文下方）
+    // 半屏侧面宽幅实体（占据左半屏或右半屏底层的超大型 PNG，无裁剪透在正文下方）
     if (slot.isBottom && isGiant) {
       final giantH = (canvasHeight * 0.92).clamp(460.0, 920.0);
       final giantW = math.min(
@@ -516,7 +873,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
       final baseW = (isProp ? baseH * 0.95 : baseH * 0.66).clamp(160.0, 480.0);
       final sideInset = isPrimaryInWing ? 10.0 : 54.0;
       final bottomLift = isProp
-          ? math.max(120.0, composerHeight + 18.0)
+          ? math.max(120.0, widget.composerHeight + 18.0)
           : (isPrimaryInWing ? 0.0 : 12.0);
       final left = slot == TextStageSlot.lb
           ? sideInset
@@ -551,7 +908,7 @@ class TextStudioVisualSpritesLayer extends StatelessWidget {
 }
 
 /// 单个舞台实体演员：负责 1:1 分层叠加（body + head）、水平镜像 `flip`、无裁切可选 `glow`、
-/// 胸像共享焦点裁切（`focusY`/`focusZoom`）以及活体呼吸 + 持续体态 `kine` + 一次性动作 `fx`。
+/// 胸像共享焦点裁切（`focusY`/`focusZoom`）、六大持续视觉材质、自动环境融色、持续体态 `kine` 与一次性动作 `fx`。
 class _StageSpriteActor extends StatefulWidget {
   const _StageSpriteActor({
     required this.storyId,
@@ -560,6 +917,9 @@ class _StageSpriteActor extends StatefulWidget {
     required this.isBustFramed,
     required this.isPrimaryInWing,
     required this.livingMotion,
+    required this.envPalette,
+    required this.envTintStrength,
+    this.isExitingDissolve = false,
     required this.imageResolver,
   });
 
@@ -569,6 +929,9 @@ class _StageSpriteActor extends StatefulWidget {
   final bool isBustFramed;
   final bool isPrimaryInWing;
   final bool livingMotion;
+  final _StageEnvPalette envPalette;
+  final double envTintStrength;
+  final bool isExitingDissolve;
   final TextStageImageResolver imageResolver;
 
   @override
@@ -577,9 +940,10 @@ class _StageSpriteActor extends StatefulWidget {
 
 class _StageSpriteActorState extends State<_StageSpriteActor>
     with TickerProviderStateMixin {
-  AnimationController? _breathCtrl;
   AnimationController? _fxCtrl;
   AnimationController? _kineCtrl;
+  AnimationController? _styleLoopCtrl;
+  AnimationController? _revealCtrl;
   TextStageSpriteFx _activeFx = TextStageSpriteFx.none;
   int _lastFxSeq = 0;
 
@@ -591,6 +955,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
   double _toKineY = 0.0;
   double _toKineAngle = 0.0;
   double _toKineScale = 1.0;
+
+  bool get _needsStyleLoop =>
+      widget.placement.style == TextStageSpriteStyle.comms ||
+      widget.placement.style == TextStageSpriteStyle.glitch;
 
   ({double dx, double dy, double angle, double scale}) _kineTarget(
     TextStageEntityPlacement p,
@@ -642,10 +1010,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     _fromKineY = _toKineY = initialKine.dy;
     _fromKineAngle = _toKineAngle = initialKine.angle;
     _fromKineScale = _toKineScale = initialKine.scale;
-    _syncBreathController();
+    _syncStyleLoopController();
     if (widget.livingMotion &&
         widget.placement.fx != TextStageSpriteFx.none &&
-        widget.placement.fxSeq > 0) {
+        (widget.placement.fxSeq > 0 || widget.isExitingDissolve)) {
       _fireSpriteFx(widget.placement.fx);
     }
   }
@@ -654,9 +1022,20 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
   void didUpdateWidget(covariant _StageSpriteActor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.livingMotion != widget.livingMotion ||
-        oldWidget.entity.kind != widget.entity.kind) {
-      _syncBreathController();
+        oldWidget.placement.style != widget.placement.style) {
+      _syncStyleLoopController();
     }
+
+    // 剪影平滑揭晓真容（silhouette -> none）
+    if (oldWidget.placement.style == TextStageSpriteStyle.silhouette &&
+        widget.placement.style == TextStageSpriteStyle.none &&
+        widget.livingMotion) {
+      _fireRevealTransition();
+    } else if (widget.placement.style == TextStageSpriteStyle.silhouette) {
+      _revealCtrl?.dispose();
+      _revealCtrl = null;
+    }
+
     if (oldWidget.placement.kine != widget.placement.kine ||
         oldWidget.placement.slot != widget.placement.slot) {
       final cur = _currentKineValues();
@@ -685,6 +1064,7 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
         _fromKineScale = _toKineScale = next.scale;
       }
     }
+
     final nextSeq = widget.placement.fxSeq;
     if (nextSeq > 0 && nextSeq != _lastFxSeq) {
       _lastFxSeq = nextSeq;
@@ -695,18 +1075,46 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     }
   }
 
-  void _syncBreathController() {
-    // #3 移除默认待机呼吸感上下缓动循环，保持立绘静止稳重；仅保留干净的入退场、姿态插值与模型显式触发的一次性动作。
-    _breathCtrl?.dispose();
-    _breathCtrl = null;
+  void _syncStyleLoopController() {
+    if (_needsStyleLoop && widget.livingMotion) {
+      final dur = widget.placement.style == TextStageSpriteStyle.comms
+          ? const Duration(milliseconds: 4200)
+          : const Duration(milliseconds: 2800);
+      if (_styleLoopCtrl == null) {
+        _styleLoopCtrl = AnimationController(vsync: this, duration: dur);
+      } else if (_styleLoopCtrl!.duration != dur) {
+        _styleLoopCtrl!.duration = dur;
+      }
+    } else {
+      _styleLoopCtrl?.dispose();
+      _styleLoopCtrl = null;
+    }
+  }
+
+  void _fireRevealTransition() {
+    _revealCtrl?.dispose();
+    final ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    _revealCtrl = ctrl;
+    ctrl.forward().whenComplete(() {
+      if (!mounted || !identical(_revealCtrl, ctrl)) return;
+      ctrl.dispose();
+      setState(() => _revealCtrl = null);
+    });
   }
 
   void _fireSpriteFx(TextStageSpriteFx fx) {
     final duration = switch (fx) {
-      TextStageSpriteFx.recoil => const Duration(milliseconds: 420),
-      TextStageSpriteFx.nod => const Duration(milliseconds: 360),
+      TextStageSpriteFx.recoil => const Duration(milliseconds: 440),
+      TextStageSpriteFx.nod => const Duration(milliseconds: 380),
       TextStageSpriteFx.tense => const Duration(milliseconds: 420),
       TextStageSpriteFx.loom => const Duration(milliseconds: 560),
+      TextStageSpriteFx.hit => const Duration(milliseconds: 360),
+      TextStageSpriteFx.startle => const Duration(milliseconds: 280),
+      TextStageSpriteFx.flashIn => const Duration(milliseconds: 260),
+      TextStageSpriteFx.dissolve => const Duration(milliseconds: 620),
       TextStageSpriteFx.none => const Duration(milliseconds: 200),
     };
     _fxCtrl?.dispose();
@@ -715,6 +1123,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     setState(() => _activeFx = fx);
     ctrl.forward().whenComplete(() {
       if (!mounted || !identical(_fxCtrl, ctrl)) return;
+      // 离场溶解在播放完后保持透明等待父层移除；原地触发则恢复常态
+      if (widget.isExitingDissolve && fx == TextStageSpriteFx.dissolve) {
+        return;
+      }
       ctrl.dispose();
       _fxCtrl = null;
       setState(() => _activeFx = TextStageSpriteFx.none);
@@ -723,9 +1135,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
 
   @override
   void dispose() {
-    _breathCtrl?.dispose();
     _fxCtrl?.dispose();
     _kineCtrl?.dispose();
+    _styleLoopCtrl?.dispose();
+    _revealCtrl?.dispose();
     super.dispose();
   }
 
@@ -735,13 +1148,13 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     final visible =
         (AppVisibilityScope.maybeOf(context)?.value ?? true) &&
         TickerMode.valuesOf(context).enabled;
-    final animateBreath = visible && widget.livingMotion && _breathCtrl != null;
 
-    if (_breathCtrl != null) {
-      if (animateBreath && !_breathCtrl!.isAnimating) {
-        _breathCtrl!.repeat();
-      } else if (!animateBreath && _breathCtrl!.isAnimating) {
-        _breathCtrl!.stop();
+    if (_styleLoopCtrl != null) {
+      if (visible && widget.livingMotion && !_styleLoopCtrl!.isAnimating) {
+        _styleLoopCtrl!.repeat();
+      } else if ((!visible || !widget.livingMotion) &&
+          _styleLoopCtrl!.isAnimating) {
+        _styleLoopCtrl!.stop();
       }
     }
 
@@ -764,43 +1177,56 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     final isGiant =
         widget.entity.kind == TextStageEntityKind.giant || p.scale >= 1.35;
 
-    // 1. 构建 1:1 分层叠加图像（body 底图 + head 头部表情叠层）
-    Widget spriteContent = _buildLayeredArtwork(
-      bodyProvider: bodyProvider,
-      headProvider: headProvider,
-      bodyKey: '${widget.storyId}-${widget.entity.id}-body-${files.bodyFile}',
-      headKey: '${widget.storyId}-${widget.entity.id}-head-${files.headFile}',
-    );
-
-    // 2. 水平镜像朝向（例如侧面立绘法庭互相对指！）
-    if (p.flip) {
-      spriteContent = Transform.flip(flipX: true, child: spriteContent);
-    }
-
-    // 3. 中/上槽或单角胸像模式：按共享 focusY / focusZoom 自动取胸像并柔化底部边缘
-    if (widget.isBustFramed) {
-      final zoom = widget.entity.focusZoom.clamp(1.0, 3.0);
-      final alignY = ((widget.entity.focusY.clamp(0.0, 0.85)) * 2.0 - 1.0)
-          .clamp(-1.0, 0.7);
-      spriteContent = ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.white, Colors.transparent],
-          stops: [0.0, 0.76, 1.0],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: ClipRect(
-          child: Transform.scale(
-            scale: zoom,
-            alignment: Alignment(0.0, alignY),
-            child: spriteContent,
-          ),
-        ),
+    // 1. 构建 1:1 分层叠加图像（主前景含平滑切换，鬼影轮廓层用无切换静图避免重复状态开销）
+    Widget buildFramedSprite({required bool animated}) {
+      Widget w = _buildLayeredArtwork(
+        bodyProvider: bodyProvider,
+        headProvider: headProvider,
+        bodyKey: '${widget.storyId}-${widget.entity.id}-body-${files.bodyFile}',
+        headKey: '${widget.storyId}-${widget.entity.id}-head-${files.headFile}',
+        animated: animated,
       );
+      // 水平镜像朝向（例如侧面立绘互相对指）
+      if (p.flip) {
+        w = Transform.flip(flipX: true, child: w);
+      }
+      // 中/上槽或单角胸像模式：按共享 focusY / focusZoom 自动取胸像并柔化底部边缘
+      if (widget.isBustFramed) {
+        final zoom = widget.entity.focusZoom.clamp(1.0, 3.0);
+        final alignY = ((widget.entity.focusY.clamp(0.0, 0.85)) * 2.0 - 1.0)
+            .clamp(-1.0, 0.7);
+        w = ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.76, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: ClipRect(
+            child: Transform.scale(
+              scale: zoom,
+              alignment: Alignment(0.0, alignY),
+              child: w,
+            ),
+          ),
+        );
+      }
+      return w;
     }
 
-    // 4. 后景倾听者暗度 / 巨物压迫感调色
+    Widget spriteContent = buildFramedSprite(animated: true);
+    final needsGhostLayer =
+        p.style == TextStageSpriteStyle.silhouette ||
+        p.style == TextStageSpriteStyle.backlight ||
+        p.style == TextStageSpriteStyle.comms ||
+        p.style == TextStageSpriteStyle.glitch ||
+        _revealCtrl != null;
+    final Widget? staticGhostSprite = needsGhostLayer
+        ? buildFramedSprite(animated: false)
+        : null;
+
+    // 4. 后景倾听者暗度
     final rearDim = !widget.isPrimaryInWing;
     final targetOpacity = rearDim
         ? 0.74
@@ -819,93 +1245,143 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
       );
     }
 
-    // 5. 可选背光（严格默认关闭；仅模型显式传入 glow 时开启，且置于 Clip.none 外层绝无方框硬切）
-    final Widget composed = Stack(
-      clipBehavior: Clip.none,
-      fit: StackFit.expand,
-      children: [
-        if (p.hasGlow)
-          Positioned(
-            left: -48,
-            right: -48,
-            top: -48,
-            bottom: -48,
-            child: _UnclippedStageGlowAura(
-              key: Key('stage-glow-${widget.entity.id}-${p.glow}'),
-              color: _resolveGlowColor(c, p.glow),
-              dark: c.dark,
-            ),
-          ),
-        spriteContent,
-      ],
-    );
-
-    // 6. 持续体态姿势平滑插值 + 活体呼吸 + 一次性动作合成变换
+    // 5. 持续视觉材质 + 自动环境微融色 + 瞬发演出动效合成
     final towardCenter = p.slot.isLeft ? 1.0 : (p.slot.isRight ? -1.0 : 0.0);
     final listenables = <Listenable>[
-      if (_breathCtrl != null) _breathCtrl!,
       if (_fxCtrl != null) _fxCtrl!,
       if (_kineCtrl != null) _kineCtrl!,
+      if (_styleLoopCtrl != null) _styleLoopCtrl!,
+      if (_revealCtrl != null) _revealCtrl!,
     ];
 
-    final curKine = _currentKineValues();
+    Widget buildComposedFrame(Widget artwork) {
+      final k = _currentKineValues();
+      var dx = k.dx;
+      var dy = k.dy;
+      var angle = k.angle;
+      var sx = k.scale;
+      var sy = k.scale;
+      var hitFlashAlpha = 0.0;
+      var flashInOpacity = 1.0;
+      var dissolveProgress = 0.0;
+
+      if (_fxCtrl != null && _activeFx != TextStageSpriteFx.none) {
+        final t = _fxCtrl!.value;
+        switch (_activeFx) {
+          case TextStageSpriteFx.recoil:
+            final kick = math.sin(t * math.pi) * (1.0 - t * 0.35);
+            dx += -towardCenter * 18.0 * kick;
+            dy += 5.0 * kick;
+            angle += -towardCenter * 0.06 * kick;
+          case TextStageSpriteFx.nod:
+            final dip = math.sin(t * math.pi);
+            dy += 11.0 * dip;
+          case TextStageSpriteFx.tense:
+            final decay = 1.0 - t;
+            dx += math.sin(t * math.pi * 10) * 5.0 * decay;
+          case TextStageSpriteFx.loom:
+            final surge = math.sin(t * math.pi);
+            sy *= 1.0 + 0.07 * surge;
+            sx *= 1.0 + 0.07 * surge;
+            dy += -12.0 * surge;
+          case TextStageSpriteFx.hit:
+            final decay = math.pow(1.0 - t, 1.4).toDouble();
+            dx += math.sin(t * math.pi * 5.0) * 14.0 * decay;
+            dy += 2.5 * math.sin(t * math.pi) * decay;
+            angle += math.sin(t * math.pi * 5.0) * 0.024 * decay;
+            hitFlashAlpha = ((1.0 - t * 2.5).clamp(0.0, 1.0)) * 0.88;
+          case TextStageSpriteFx.startle:
+            final hop = math.pow(math.sin(t * math.pi).clamp(0.0, 1.0), 0.82);
+            dy += -16.0 * hop;
+            sx *= 1.0 + 0.018 * hop;
+            sy *= 1.0 + 0.018 * hop;
+          case TextStageSpriteFx.flashIn:
+            if (t < 0.25) {
+              dx += -6.0;
+              flashInOpacity = 0.25;
+              sx *= 1.03;
+              sy *= 1.03;
+            } else if (t < 0.58) {
+              dx += 4.0;
+              flashInOpacity = 1.0;
+              hitFlashAlpha = 0.34;
+              sx *= 1.01;
+              sy *= 1.01;
+            } else if (t < 0.82) {
+              dx += -2.0;
+              flashInOpacity = 0.76;
+            } else {
+              flashInOpacity = 1.0;
+            }
+          case TextStageSpriteFx.dissolve:
+            dissolveProgress = Curves.easeOutCubic.transform(t);
+          case TextStageSpriteFx.none:
+            break;
+        }
+      }
+
+      final revealProgress = _revealCtrl == null
+          ? 1.0
+          : Curves.easeOutCubic.transform(_revealCtrl!.value);
+      final loopPhase = _styleLoopCtrl?.value ?? 0.0;
+
+      final Widget styledArtwork = _SpriteMaterialEffect(
+        key: Key('stage-style-${widget.entity.id}-${p.style.wireName}'),
+        style: p.style,
+        revealProgress: revealProgress,
+        loopPhase: loopPhase,
+        envPalette: widget.envPalette,
+        envTintStrength: widget.envTintStrength,
+        hitFlashAlpha: hitFlashAlpha,
+        dissolveProgress: dissolveProgress,
+        ghostArtwork: staticGhostSprite,
+        child: artwork,
+      );
+
+      final Widget withOptionalGlow = Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          if (p.hasGlow)
+            Positioned(
+              left: -48,
+              right: -48,
+              top: -48,
+              bottom: -48,
+              child: _UnclippedStageGlowAura(
+                key: Key('stage-glow-${widget.entity.id}-${p.glow}'),
+                color: _resolveGlowColor(c, p.glow),
+                dark: c.dark,
+              ),
+            ),
+          styledArtwork,
+        ],
+      );
+
+      final Widget transformed = _applyTransforms(
+        withOptionalGlow,
+        dx: dx,
+        dy: dy,
+        angle: angle,
+        scaleX: sx,
+        scaleY: sy,
+      );
+
+      if (flashInOpacity < 0.999) {
+        return Opacity(
+          opacity: flashInOpacity.clamp(0.0, 1.0),
+          child: transformed,
+        );
+      }
+      return transformed;
+    }
+
     final Widget animatedActor = listenables.isEmpty
-        ? _applyTransforms(
-            composed,
-            dx: curKine.dx,
-            dy: curKine.dy,
-            angle: curKine.angle,
-            scaleX: curKine.scale,
-            scaleY: curKine.scale,
-          )
+        ? buildComposedFrame(spriteContent)
         : AnimatedBuilder(
             animation: Listenable.merge(listenables),
-            builder: (_, child) {
-              final k = _currentKineValues();
-              var dx = k.dx;
-              var dy = k.dy;
-              var angle = k.angle;
-              var sx = k.scale;
-              var sy = k.scale;
-
-              if (animateBreath && _breathCtrl != null) {
-                final s = math.sin(_breathCtrl!.value * math.pi * 2);
-                dy += -2.0 * s;
-                sy *= 1.0 + 0.007 * s;
-              }
-              if (_fxCtrl != null && _activeFx != TextStageSpriteFx.none) {
-                final t = _fxCtrl!.value;
-                switch (_activeFx) {
-                  case TextStageSpriteFx.recoil:
-                    final kick = math.sin(t * math.pi) * (1.0 - t * 0.35);
-                    dx += -towardCenter * 18.0 * kick;
-                    dy += 5.0 * kick;
-                    angle += -towardCenter * 0.06 * kick;
-                  case TextStageSpriteFx.nod:
-                    final dip = math.sin(t * math.pi);
-                    dy += 11.0 * dip;
-                  case TextStageSpriteFx.tense:
-                    final decay = 1.0 - t;
-                    dx += math.sin(t * math.pi * 10) * 5.0 * decay;
-                  case TextStageSpriteFx.loom:
-                    final surge = math.sin(t * math.pi);
-                    sy *= 1.0 + 0.07 * surge;
-                    sx *= 1.0 + 0.07 * surge;
-                    dy += -12.0 * surge;
-                  case TextStageSpriteFx.none:
-                    break;
-                }
-              }
-              return _applyTransforms(
-                child!,
-                dx: dx,
-                dy: dy,
-                angle: angle,
-                scaleX: sx,
-                scaleY: sy,
-              );
-            },
-            child: composed,
+            builder: (_, child) => buildComposedFrame(child!),
+            child: spriteContent,
           );
 
     return AnimatedOpacity(
@@ -923,6 +1399,7 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     required ImageProvider? headProvider,
     required String bodyKey,
     required String headKey,
+    bool animated = true,
   }) {
     const fit = BoxFit.contain;
     final align = widget.placement.slot.isBottom ||
@@ -931,7 +1408,7 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
         : Alignment.center;
 
     Widget buildLayerImage(ImageProvider provider, String keyStr) => Image(
-      key: ValueKey(keyStr),
+      key: ValueKey(animated ? keyStr : 'ghost-$keyStr'),
       image: provider,
       fit: fit,
       alignment: align,
@@ -941,6 +1418,10 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     );
 
     if (headProvider == null) {
+      final img = bodyProvider == null
+          ? const SizedBox.shrink()
+          : buildLayerImage(bodyProvider, bodyKey);
+      if (!animated) return img;
       return AnimatedSwitcher(
         duration: widget.livingMotion
             ? const Duration(milliseconds: 190)
@@ -949,9 +1430,17 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
           fit: StackFit.expand,
           children: [...prev, if (cur != null) cur],
         ),
-        child: bodyProvider == null
-            ? const SizedBox.shrink()
-            : buildLayerImage(bodyProvider, bodyKey),
+        child: img,
+      );
+    }
+
+    if (!animated) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (bodyProvider != null) buildLayerImage(bodyProvider, bodyKey),
+          buildLayerImage(headProvider, headKey),
+        ],
       );
     }
 
@@ -1030,6 +1519,463 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
         return resolveStageColor(c, raw, deepenInLight: false);
     }
   }
+}
+
+/// GPU Compositor-原生 Alpha 精确立绘视觉材质与瞬发合成层：
+/// - 全部材质（剪影边光 / 远程通讯扫描线 / 异常色散切片 / 回忆羽化 / 电影逆光）、
+///   自动环境微融色与受击闪白均通过 Flutter 原生合成层（`ColorFiltered` / `ImageFiltered` /
+///   `ShaderMask(BlendMode.srcATop|dstIn)` / `ClipRect`）严格限制在透明 PNG 轮廓内，
+///   完全兼容 `AnimatedSwitcher` 内部合成层与身体+头分层立绘，零方框裁切。
+class _SpriteMaterialEffect extends StatelessWidget {
+  const _SpriteMaterialEffect({
+    super.key,
+    required this.style,
+    required this.revealProgress,
+    required this.loopPhase,
+    required this.envPalette,
+    required this.envTintStrength,
+    required this.hitFlashAlpha,
+    required this.dissolveProgress,
+    this.ghostArtwork,
+    required this.child,
+  });
+
+  final TextStageSpriteStyle style;
+  final double revealProgress;
+  final double loopPhase;
+  final _StageEnvPalette envPalette;
+  final double envTintStrength;
+  final double hitFlashAlpha;
+  final double dissolveProgress;
+  final Widget? ghostArtwork;
+  final Widget child;
+
+  static const ColorFilter _commsColorFilter = ColorFilter.matrix(<double>[
+    0.34, 0.36, 0.16, 0, -6,
+    0.20, 0.56, 0.34, 0, 8,
+    0.16, 0.38, 0.68, 0, 22,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static const ColorFilter _memoryColorFilter = ColorFilter.matrix(<double>[
+    0.34, 0.50, 0.16, 0, 8,
+    0.24, 0.62, 0.18, 0, 10,
+    0.20, 0.50, 0.42, 0, 18,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static const ColorFilter _backlightDarkFilter = ColorFilter.matrix(<double>[
+    0.62, -0.02, -0.02, 0, -10,
+    -0.02, 0.60, -0.02, 0, -10,
+    -0.02, -0.02, 0.64, 0, -6,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static const ColorFilter _glitchBaseFilter = ColorFilter.matrix(<double>[
+    1.08, 0, 0, 0, -6,
+    0, 1.06, 0, 0, -6,
+    0, 0, 1.08, 0, -4,
+    0, 0, 0, 1, 0,
+  ]);
+
+  Widget _applyEnvTint(Widget target, {required double strength}) {
+    final s = strength.clamp(0.0, 0.28);
+    if (s <= 0.005 || !envPalette.fromBackdrop) return target;
+    final tintAlpha = (s * 0.78).clamp(0.0, 0.24);
+    final rimAlpha = (s * 0.46).clamp(0.0, 0.14);
+    final shadowAlpha = (s * 0.95).clamp(0.0, 0.24);
+    final cTop = Color.alphaBlend(
+      envPalette.rim.withValues(alpha: rimAlpha),
+      envPalette.tint.withValues(alpha: tintAlpha),
+    );
+    final cMid = envPalette.tint.withValues(alpha: tintAlpha);
+    final cBot = Color.alphaBlend(
+      const Color(0xFF06070A).withValues(alpha: shadowAlpha),
+      envPalette.tint.withValues(alpha: tintAlpha),
+    );
+    return ShaderMask(
+      blendMode: BlendMode.srcATop,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [cTop, cMid, cBot],
+        stops: const [0.0, 0.50, 1.0],
+      ).createShader(bounds),
+      child: target,
+    );
+  }
+
+  Widget _applyHitFlash(Widget target) {
+    final a = hitFlashAlpha.clamp(0.0, 1.0);
+    if (a <= 0.005) return target;
+    final flash = Colors.white.withValues(alpha: a);
+    return ShaderMask(
+      blendMode: BlendMode.srcATop,
+      shaderCallback: (bounds) => LinearGradient(
+        colors: [flash, flash],
+      ).createShader(bounds),
+      child: target,
+    );
+  }
+
+  Widget _buildStyledCore() {
+    final hasReveal = revealProgress < 0.999;
+    final hasEnv =
+        envTintStrength > 0.005 &&
+        envPalette.fromBackdrop &&
+        style != TextStageSpriteStyle.silhouette &&
+        style != TextStageSpriteStyle.comms;
+    final hasFlash = hitFlashAlpha > 0.005;
+
+    // 零特效快速直通路径（0 额外离屏图层开销）
+    if (style == TextStageSpriteStyle.none &&
+        !hasReveal &&
+        !hasEnv &&
+        !hasFlash) {
+      return child;
+    }
+
+    final ghost = ghostArtwork ?? child;
+
+    // 1. 黑影剪影 或 剪影平滑揭晓过渡
+    if (style == TextStageSpriteStyle.silhouette || hasReveal) {
+      final silFactor = style == TextStageSpriteStyle.silhouette
+          ? 1.0
+          : (1.0 - revealProgress).clamp(0.0, 1.0);
+      final k = ui.lerpDouble(1.0, 0.055, silFactor)!;
+      Widget body = ColorFiltered(
+        colorFilter: ColorFilter.matrix(<double>[
+          k, 0, 0, 0, 0,
+          0, k, 0, 0, 0,
+          0, 0, k, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+        child: child,
+      );
+      if (hasEnv && silFactor < 0.6) {
+        body = _applyEnvTint(body, strength: envTintStrength * (1.0 - silFactor));
+      }
+      body = _applyHitFlash(body);
+      if (silFactor <= 0.01) return body;
+
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 7.0, sigmaY: 7.0),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                envPalette.rim.withValues(alpha: 0.28 * silFactor),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(-1.8, -1.1),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                envPalette.rim.withValues(alpha: 0.82 * silFactor),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(1.5, -0.5),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                envPalette.rimSoft.withValues(alpha: 0.36 * silFactor),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          body,
+        ],
+      );
+    }
+
+    // 2. 电影逆光暗面（正面压暗 + 清晰方向逆光轮廓边）
+    if (style == TextStageSpriteStyle.backlight) {
+      Widget front = ColorFiltered(
+        colorFilter: _backlightDarkFilter,
+        child: child,
+      );
+      if (hasEnv) front = _applyEnvTint(front, strength: envTintStrength);
+      front = _applyHitFlash(front);
+
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 8.5, sigmaY: 8.5),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                envPalette.rim.withValues(alpha: 0.26),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(-2.3, -1.5),
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 0.7, sigmaY: 0.7),
+              child: ColorFiltered(
+                colorFilter: ColorFilter.mode(
+                  envPalette.rim.withValues(alpha: 0.92),
+                  BlendMode.srcIn,
+                ),
+                child: ghost,
+              ),
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(1.2, -0.9),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                envPalette.rimSoft.withValues(alpha: 0.44),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          front,
+        ],
+      );
+    }
+
+    // 3. 远程通讯 / 全息扫描线（GPU TileMode.repeated 扫描线与光带严格裁剪在透明 PNG 轮廓内）
+    if (style == TextStageSpriteStyle.comms) {
+      final flickerOpacity = _computeCommsFlicker(loopPhase);
+      Widget core = ColorFiltered(
+        colorFilter: _commsColorFilter,
+        child: child,
+      );
+      // 硬件重复 4px CRT 扫描线（BlendMode.srcATop 严格遵循 PNG 透明轮廓）
+      core = ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (bounds) {
+          final h = math.max(1.0, bounds.height);
+          final periodY = -1.0 + (8.0 / h);
+          return LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment(0.0, periodY),
+            tileMode: TileMode.repeated,
+            colors: const [
+              Color(0x62081B2C),
+              Color(0x62081B2C),
+              Colors.transparent,
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.38, 0.39, 1.0],
+          ).createShader(bounds);
+        },
+        child: core,
+      );
+      // 缓慢下行的高亮扫描带
+      core = ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (bounds) {
+          final center = (loopPhase * 1.35) - 0.18;
+          return LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: const [
+              Color(0x007DD3FC),
+              Color(0x467DD3FC),
+              Color(0x6CE0F2FE),
+              Color(0x287DD3FC),
+              Color(0x007DD3FC),
+            ],
+            stops: [
+              (center - 0.12).clamp(0.0, 1.0),
+              (center - 0.04).clamp(0.0, 1.0),
+              center.clamp(0.0, 1.0),
+              (center + 0.04).clamp(0.0, 1.0),
+              (center + 0.12).clamp(0.0, 1.0),
+            ],
+          ).createShader(bounds);
+        },
+        child: core,
+      );
+      core = _applyHitFlash(core);
+
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                const Color(0xFF38BDF8).withValues(alpha: 0.24),
+                BlendMode.srcIn,
+              ),
+              child: ghost,
+            ),
+          ),
+          Opacity(opacity: flickerOpacity, child: core),
+        ],
+      );
+    }
+
+    // 4. 异常畸变 / 认知污染间歇红蓝切片
+    if (style == TextStageSpriteStyle.glitch) {
+      Widget base = ColorFiltered(
+        colorFilter: _glitchBaseFilter,
+        child: child,
+      );
+      if (hasEnv) base = _applyEnvTint(base, strength: envTintStrength);
+      base = _applyHitFlash(base);
+
+      if (loopPhase < 0.74 || loopPhase > 0.88) {
+        return base;
+      }
+
+      final step = ((loopPhase - 0.74) / 0.035).floor().clamp(0, 3);
+      const redBands = [
+        (0.16, 0.42, -7.0, 0.0),
+        (0.48, 0.72, -4.5, 1.0),
+        (0.22, 0.54, -9.0, -1.0),
+        (0.66, 0.88, -3.5, 0.0),
+      ];
+      const cyanBands = [
+        (0.20, 0.48, 7.0, 0.0),
+        (0.56, 0.78, 5.0, -1.0),
+        (0.10, 0.36, 8.5, 1.0),
+        (0.38, 0.60, 4.0, 0.0),
+      ];
+      final rb = redBands[step];
+      final cb = cyanBands[step];
+
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          base,
+          ClipRect(
+            clipper: _HorizontalBandClipper(rb.$1, rb.$2),
+            child: Transform.translate(
+              offset: Offset(rb.$3, rb.$4),
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.mode(
+                  Color(0xCCFF3355),
+                  BlendMode.modulate,
+                ),
+                child: ghost,
+              ),
+            ),
+          ),
+          ClipRect(
+            clipper: _HorizontalBandClipper(cb.$1, cb.$2),
+            child: Transform.translate(
+              offset: Offset(cb.$3, cb.$4),
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.mode(
+                  Color(0xC238BDF8),
+                  BlendMode.modulate,
+                ),
+                child: ghost,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 5. 回忆褪色 / 幻影虚化（低饱和 + 半透明 + 下半身渐隐羽化）
+    if (style == TextStageSpriteStyle.memory) {
+      Widget mem = ColorFiltered(
+        colorFilter: _memoryColorFilter,
+        child: child,
+      );
+      if (hasEnv) {
+        mem = _applyEnvTint(mem, strength: envTintStrength * 0.45);
+      }
+      mem = _applyHitFlash(mem);
+      return Opacity(
+        opacity: 0.74,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white,
+              Colors.white,
+              Color(0x58FFFFFF),
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.50, 0.78, 0.98],
+          ).createShader(bounds),
+          child: mem,
+        ),
+      );
+    }
+
+    // 6. 原图 + 自动环境微融色 / 受击闪白
+    Widget plain = child;
+    if (hasEnv) plain = _applyEnvTint(plain, strength: envTintStrength);
+    plain = _applyHitFlash(plain);
+    return plain;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget result = _buildStyledCore();
+    if (dissolveProgress > 0.001) {
+      final p = dissolveProgress.clamp(0.0, 1.0);
+      final opacity = (1.0 - p).clamp(0.0, 1.0);
+      final shiftX = math.sin(p * math.pi * 4.0) * 6.0 * p;
+      final topRatio = p * 0.36;
+      final bottomRatio = math.max(topRatio + 0.02, 1.0 - p * 0.40);
+      if (p > 0.35) {
+        final sigma = (p - 0.35) * 3.8;
+        result = ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: result,
+        );
+      }
+      result = ClipRect(
+        clipper: _HorizontalBandClipper(topRatio, bottomRatio),
+        child: Transform.translate(
+          offset: Offset(shiftX, 0),
+          child: Opacity(opacity: opacity, child: result),
+        ),
+      );
+    }
+    return result;
+  }
+
+  double _computeCommsFlicker(double phase) {
+    if (phase >= 0.91 && phase < 0.925) return 0.78;
+    if (phase >= 0.925 && phase < 0.94) return 0.94;
+    if (phase >= 0.94 && phase < 0.952) return 0.82;
+    return 0.90;
+  }
+}
+
+class _HorizontalBandClipper extends CustomClipper<Rect> {
+  const _HorizontalBandClipper(this.topRatio, this.bottomRatio);
+
+  final double topRatio;
+  final double bottomRatio;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -24.0,
+    size.height * topRatio,
+    size.width + 24.0,
+    size.height * bottomRatio,
+  );
+
+  @override
+  bool shouldReclip(covariant _HorizontalBandClipper oldClipper) =>
+      oldClipper.topRatio != topRatio || oldClipper.bottomRatio != bottomRatio;
 }
 
 class _UnclippedStageGlowAura extends StatelessWidget {

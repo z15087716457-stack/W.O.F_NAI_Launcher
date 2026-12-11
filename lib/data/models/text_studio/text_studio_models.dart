@@ -3659,6 +3659,7 @@ class TextReadingPrefs {
     this.visualStageMode = TextStageVisualDisplayMode.sixSlot,
     this.visualBgDim = 0.54,
     this.visualLivingMotion = true,
+    this.visualEnvTint = 0.12,
     this.soundscapeMuted = false,
     this.bgmVolume = 0.65,
     this.ambVolume = 0.45,
@@ -3689,6 +3690,9 @@ class TextReadingPrefs {
   final TextStageVisualDisplayMode visualStageMode;
   final double visualBgDim;
   final bool visualLivingMotion;
+
+  /// 场景背景自动环境微融色强度（0.0 关闭 / 0.12 克制默认 / 0.22 浓郁）。
+  final double visualEnvTint;
   final bool soundscapeMuted;
   final double bgmVolume;
   final double ambVolume;
@@ -3718,6 +3722,7 @@ class TextReadingPrefs {
     TextStageVisualDisplayMode? visualStageMode,
     double? visualBgDim,
     bool? visualLivingMotion,
+    double? visualEnvTint,
     bool? soundscapeMuted,
     double? bgmVolume,
     double? ambVolume,
@@ -3740,6 +3745,9 @@ class TextReadingPrefs {
     visualStageMode: visualStageMode ?? this.visualStageMode,
     visualBgDim: (visualBgDim ?? this.visualBgDim).clamp(0.15, 0.88).toDouble(),
     visualLivingMotion: visualLivingMotion ?? this.visualLivingMotion,
+    visualEnvTint: (visualEnvTint ?? this.visualEnvTint)
+        .clamp(0.0, 0.28)
+        .toDouble(),
     soundscapeMuted: soundscapeMuted ?? this.soundscapeMuted,
     bgmVolume: (bgmVolume ?? this.bgmVolume).clamp(0.0, 1.0).toDouble(),
     ambVolume: (ambVolume ?? this.ambVolume).clamp(0.0, 1.0).toDouble(),
@@ -3772,6 +3780,8 @@ class TextReadingPrefs {
     if ((visualBgDim - 0.54).abs() > 0.005)
       'visualBgDim': double.parse(visualBgDim.toStringAsFixed(2)),
     if (!visualLivingMotion) 'visualLivingMotion': false,
+    if ((visualEnvTint - 0.12).abs() > 0.005)
+      'visualEnvTint': double.parse(visualEnvTint.toStringAsFixed(2)),
     if (soundscapeMuted) 'soundscapeMuted': true,
     if ((bgmVolume - 0.65).abs() > 0.005)
       'bgmVolume': double.parse(bgmVolume.toStringAsFixed(2)),
@@ -3812,6 +3822,9 @@ class TextReadingPrefs {
             .clamp(0.15, 0.88)
             .toDouble(),
         visualLivingMotion: json['visualLivingMotion'] != false,
+        visualEnvTint: ((json['visualEnvTint'] as num?)?.toDouble() ?? 0.12)
+            .clamp(0.0, 0.28)
+            .toDouble(),
         soundscapeMuted: json['soundscapeMuted'] == true,
         bgmVolume: ((json['bgmVolume'] as num?)?.toDouble() ?? 0.65)
             .clamp(0.0, 1.0)

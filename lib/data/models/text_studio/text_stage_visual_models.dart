@@ -225,16 +225,129 @@ enum TextStageBodyKine {
       tryParse(raw) ?? TextStageBodyKine.none;
 }
 
-/// 一次性身体演出动作（受惊后仰、点头、紧绷微颤、巨物压迫逼近）。
+/// 持续视觉材质与特效（严格按透明 PNG 轮廓生效，绝不出现方形裁切；持久化于舞台快照中）。
+enum TextStageSpriteStyle {
+  none,
+  silhouette,
+  comms,
+  glitch,
+  memory,
+  backlight;
+
+  String get wireName => name;
+
+  String get labelZh => switch (this) {
+    TextStageSpriteStyle.none => '原图',
+    TextStageSpriteStyle.silhouette => '黑影剪影',
+    TextStageSpriteStyle.comms => '远程通讯',
+    TextStageSpriteStyle.glitch => '异常畸变',
+    TextStageSpriteStyle.memory => '回忆幻影',
+    TextStageSpriteStyle.backlight => '电影逆光',
+  };
+
+  static TextStageSpriteStyle? tryParse(String? raw) {
+    final s = (raw ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+    if (s.isEmpty) return null;
+    switch (s) {
+      case 'none':
+      case 'normal':
+      case 'clear':
+      case 'off':
+      case 'reset':
+      case 'reveal':
+        return TextStageSpriteStyle.none;
+      case 'silhouette':
+      case 'shadow':
+      case 'mystery':
+      case 'dark_silhouette':
+      case 'blackout':
+        return TextStageSpriteStyle.silhouette;
+      case 'comms':
+      case 'comm':
+      case 'holo':
+      case 'hologram':
+      case 'radio':
+      case 'transmission':
+      case 'intercom':
+      case 'call':
+        return TextStageSpriteStyle.comms;
+      case 'glitch':
+      case 'corrupt':
+      case 'distortion':
+      case 'anomaly':
+      case 'static':
+      case 'error':
+        return TextStageSpriteStyle.glitch;
+      case 'memory':
+      case 'ghost':
+      case 'flashback':
+      case 'phantom':
+      case 'spirit':
+      case 'apparition':
+      case 'fade':
+        return TextStageSpriteStyle.memory;
+      case 'backlight':
+      case 'rim':
+      case 'rimlight':
+      case 'rim_light':
+      case 'contre_jour':
+      case 'dramatic':
+        return TextStageSpriteStyle.backlight;
+      default:
+        return null;
+    }
+  }
+
+  static TextStageSpriteStyle fromName(String? raw) =>
+      tryParse(raw) ?? TextStageSpriteStyle.none;
+}
+
+/// 一次性身体与瞬发演出反馈（受惊后仰、点头、紧绷微颤、压迫逼近、受击闪白、微惊轻跳、瞬切闪现、信号消散）。
 enum TextStageSpriteFx {
   none,
   recoil,
   nod,
   tense,
-  loom;
+  loom,
+  hit,
+  startle,
+  flashIn,
+  dissolve;
+
+  String get wireName => switch (this) {
+    TextStageSpriteFx.none => 'none',
+    TextStageSpriteFx.recoil => 'recoil',
+    TextStageSpriteFx.nod => 'nod',
+    TextStageSpriteFx.tense => 'tense',
+    TextStageSpriteFx.loom => 'loom',
+    TextStageSpriteFx.hit => 'hit',
+    TextStageSpriteFx.startle => 'startle',
+    TextStageSpriteFx.flashIn => 'flash_in',
+    TextStageSpriteFx.dissolve => 'dissolve',
+  };
+
+  String get labelZh => switch (this) {
+    TextStageSpriteFx.none => '无',
+    TextStageSpriteFx.recoil => '受惊后仰',
+    TextStageSpriteFx.nod => '点头致意',
+    TextStageSpriteFx.tense => '紧绷微颤',
+    TextStageSpriteFx.loom => '压迫逼近',
+    TextStageSpriteFx.hit => '受击闪白',
+    TextStageSpriteFx.startle => '微惊轻跳',
+    TextStageSpriteFx.flashIn => '瞬切闪现',
+    TextStageSpriteFx.dissolve => '信号消散',
+  };
 
   static TextStageSpriteFx? tryParse(String? raw) {
-    final s = (raw ?? '').trim().toLowerCase();
+    final s = (raw ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
     if (s.isEmpty) return null;
     switch (s) {
       case 'none':
@@ -258,6 +371,32 @@ enum TextStageSpriteFx {
       case 'approach':
       case 'step_in':
         return TextStageSpriteFx.loom;
+      case 'hit':
+      case 'impact':
+      case 'strike':
+      case 'damage':
+      case 'hurt':
+      case 'flash_hit':
+        return TextStageSpriteFx.hit;
+      case 'startle':
+      case 'hop':
+      case 'jump':
+      case 'jolt':
+      case 'surprise':
+        return TextStageSpriteFx.startle;
+      case 'flash_in':
+      case 'flashin':
+      case 'snap_in':
+      case 'pop_in':
+      case 'appear':
+      case 'blink_in':
+        return TextStageSpriteFx.flashIn;
+      case 'dissolve':
+      case 'dissolve_out':
+      case 'fade_glitch':
+      case 'vanish':
+      case 'signal_lost':
+        return TextStageSpriteFx.dissolve;
       default:
         return null;
     }
@@ -822,6 +961,7 @@ class TextStageEntityPlacement {
     this.scale = 1.0,
     this.flip = false,
     this.glow = '',
+    this.style = TextStageSpriteStyle.none,
     this.kine = TextStageBodyKine.none,
     this.speaking = false,
     this.orderSeq = 0,
@@ -838,6 +978,9 @@ class TextStageEntityPlacement {
 
   /// 仅模型显式传入发光道具/异象/戏剧高潮时才非空；默认为空字符串（严格无背光）。
   final String glow;
+
+  /// 持续视觉材质（剪影 / 远程通讯 / 异常畸变 / 回忆幻影 / 电影逆光），默认 `none`。
+  final TextStageSpriteStyle style;
   final TextStageBodyKine kine;
   final bool speaking;
 
@@ -849,6 +992,7 @@ class TextStageEntityPlacement {
   final int fxSeq;
 
   bool get hasGlow => glow.isNotEmpty;
+  bool get hasStyle => style != TextStageSpriteStyle.none;
 
   /// 清除瞬态一次性动作标记（供持久化快照和静态回看使用）。
   TextStageEntityPlacement withoutTransientFx() =>
@@ -864,6 +1008,7 @@ class TextStageEntityPlacement {
     double? scale,
     bool? flip,
     String? glow,
+    TextStageSpriteStyle? style,
     TextStageBodyKine? kine,
     bool? speaking,
     int? orderSeq,
@@ -877,6 +1022,7 @@ class TextStageEntityPlacement {
     scale: (scale ?? this.scale).clamp(0.4, 2.4).toDouble(),
     flip: flip ?? this.flip,
     glow: glow ?? this.glow,
+    style: style ?? this.style,
     kine: kine ?? this.kine,
     speaking: speaking ?? this.speaking,
     orderSeq: orderSeq ?? this.orderSeq,
@@ -893,6 +1039,7 @@ class TextStageEntityPlacement {
       'scale': double.parse(scale.toStringAsFixed(2)),
     if (flip) 'flip': true,
     if (glow.isNotEmpty) 'glow': glow,
+    if (style != TextStageSpriteStyle.none) 'style': style.wireName,
     if (kine != TextStageBodyKine.none) 'kine': kine.wireName,
     if (speaking) 'speaking': true,
     if (orderSeq != 0) 'orderSeq': orderSeq,
@@ -911,6 +1058,7 @@ class TextStageEntityPlacement {
           .toDouble(),
       flip: json['flip'] == true,
       glow: normalizeStageGlowToken(json['glow'] as String?),
+      style: TextStageSpriteStyle.fromName(json['style'] as String?),
       kine: TextStageBodyKine.fromName(json['kine'] as String?),
       speaking: json['speaking'] == true,
       orderSeq: (json['orderSeq'] as num?)?.toInt() ?? 0,
@@ -927,6 +1075,7 @@ class TextStageEntityPlacement {
       (other.scale - scale).abs() < 0.001 &&
       other.flip == flip &&
       other.glow == glow &&
+      other.style == style &&
       other.kine == kine &&
       other.speaking == speaking &&
       other.orderSeq == orderSeq &&
@@ -942,6 +1091,7 @@ class TextStageEntityPlacement {
     scale.toStringAsFixed(2),
     flip,
     glow,
+    style,
     kine,
     speaking,
     orderSeq,
@@ -958,6 +1108,8 @@ class TextStageVisualSnapshot {
     this.bgBlur = false,
     this.bgTransition = TextStageBgTransition.fade,
     this.placements = const [],
+    this.lastDissolveEntityId = '',
+    this.lastDissolveSeq = 0,
   });
 
   static const TextStageVisualSnapshot empty = TextStageVisualSnapshot();
@@ -966,6 +1118,11 @@ class TextStageVisualSnapshot {
   final bool bgBlur;
   final TextStageBgTransition bgTransition;
   final List<TextStageEntityPlacement> placements;
+
+  /// 非持久化瞬态：若实体刚通过 `<cue id="..." fx="dissolve" leave="true"/>` 消散离场，
+  /// 舞台层可据此在原位播放一次 620ms 信号切片消散动画后移除，历史快照自动归零。
+  final String lastDissolveEntityId;
+  final int lastDissolveSeq;
 
   bool get hasBg => bgId.isNotEmpty;
   bool get isEmpty => bgId.isEmpty && placements.isEmpty;
@@ -1016,6 +1173,7 @@ class TextStageVisualSnapshot {
             if (p.poseId.isNotEmpty) 'pose:${p.poseId}',
             if (p.exprId.isNotEmpty) p.exprId,
             if (p.flip) 'flip',
+            if (p.hasStyle) 'style:${p.style.wireName}',
             if (p.kine != TextStageBodyKine.none) p.kine.wireName,
             if (p.hasGlow) 'glow:${p.glow}',
             if ((p.scale - 1.0).abs() > 0.04) 'x${p.scale.toStringAsFixed(1)}',
@@ -1031,11 +1189,15 @@ class TextStageVisualSnapshot {
     bool? bgBlur,
     TextStageBgTransition? bgTransition,
     List<TextStageEntityPlacement>? placements,
+    String? lastDissolveEntityId,
+    int? lastDissolveSeq,
   }) => TextStageVisualSnapshot(
     bgId: bgId ?? this.bgId,
     bgBlur: bgBlur ?? this.bgBlur,
     bgTransition: bgTransition ?? this.bgTransition,
     placements: placements ?? this.placements,
+    lastDissolveEntityId: lastDissolveEntityId ?? this.lastDissolveEntityId,
+    lastDissolveSeq: lastDissolveSeq ?? this.lastDissolveSeq,
   );
 
   Map<String, dynamic> toJson() => {
@@ -1068,6 +1230,8 @@ class TextStageVisualSnapshot {
       other.bgId == bgId &&
       other.bgBlur == bgBlur &&
       other.bgTransition == bgTransition &&
+      other.lastDissolveEntityId == lastDissolveEntityId &&
+      other.lastDissolveSeq == lastDissolveSeq &&
       listEquals(other.placements, placements);
 
   @override
@@ -1075,6 +1239,8 @@ class TextStageVisualSnapshot {
     bgId,
     bgBlur,
     bgTransition,
+    lastDissolveEntityId,
+    lastDissolveSeq,
     Object.hashAll(placements),
   );
 }
@@ -1154,6 +1320,7 @@ abstract final class TextStageVisualReducer {
     bool? flip,
     String? glow,
     bool hasGlowAttr = false,
+    TextStageSpriteStyle? style,
     TextStageBodyKine? kine,
     TextStageSpriteFx? fx,
     bool solo = false,
@@ -1180,8 +1347,15 @@ abstract final class TextStageVisualReducer {
 
     if (isLeave) {
       if (existingIdx < 0) return current;
-      list.removeAt(existingIdx);
-      return current.copyWith(placements: List.unmodifiable(list));
+      final removed = list.removeAt(existingIdx);
+      final dissolveLeave = fx == TextStageSpriteFx.dissolve;
+      return current.copyWith(
+        placements: List.unmodifiable(list),
+        lastDissolveEntityId: dissolveLeave ? removed.entityId : '',
+        lastDissolveSeq: dissolveLeave
+            ? (fxSeq > 0 ? fxSeq : removed.orderSeq + 1)
+            : 0,
+      );
     }
 
     if (solo) {
@@ -1242,6 +1416,7 @@ abstract final class TextStageVisualReducer {
     final resolvedGlow = hasGlowAttr
         ? normalizeStageGlowToken(glow)
         : (existing?.glow ?? '');
+    final resolvedStyle = style ?? existing?.style ?? TextStageSpriteStyle.none;
     final resolvedKine = kine ?? existing?.kine ?? TextStageBodyKine.none;
     final resolvedFx = fx ?? TextStageSpriteFx.none;
     final resolvedFxSeq = resolvedFx != TextStageSpriteFx.none
@@ -1282,6 +1457,7 @@ abstract final class TextStageVisualReducer {
         scale: resolvedScale,
         flip: resolvedFlip,
         glow: resolvedGlow,
+        style: resolvedStyle,
         kine: resolvedKine,
         speaking: shouldClaimSpeaking
             ? true

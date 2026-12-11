@@ -358,6 +358,7 @@ class TextStageCueOp extends TextStageVisualOp {
     this.flip,
     this.glow,
     this.hasGlowAttr = false,
+    this.style,
     this.kine,
     this.fx,
     this.solo = false,
@@ -374,6 +375,7 @@ class TextStageCueOp extends TextStageVisualOp {
   final bool? flip;
   final String? glow;
   final bool hasGlowAttr;
+  final TextStageSpriteStyle? style;
   final TextStageBodyKine? kine;
   final TextStageSpriteFx? fx;
   final bool solo;
@@ -629,7 +631,10 @@ class TextNarrativeStageParser {
       if (visualTarget.isNotEmpty) {
         final spriteMotion =
             TextStageSpriteFx.tryParse(
-              attrs['motion'] ?? attrs['sprite_fx'] ?? attrs['spritefx'],
+              attrs['motion'] ??
+                  attrs['sprite_fx'] ??
+                  attrs['spritefx'] ??
+                  attrs['enter'],
             ) ??
             (fx == TextStageSayFx.none
                 ? TextStageSpriteFx.tryParse(rawFx)
@@ -639,13 +644,16 @@ class TextNarrativeStageParser {
           TextStageCueOp(
             opIndex: entryVisualOpIndex,
             id: visualTarget,
-            pose: _nonEmpty(attrs['pose']),
+            pose: _nonEmpty(attrs['pose'] ?? attrs['body']),
             expr: _nonEmpty(attrs['expr'] ?? attrs['state']),
             slot: TextStageSlot.tryParse(attrs['slot']),
             scale: _tryParseScale(attrs['scale']),
             flip: _tryParseBool(attrs['flip']),
             glow: attrs['glow'],
             hasGlowAttr: attrs.containsKey('glow'),
+            style: TextStageSpriteStyle.tryParse(
+              attrs['style'] ?? attrs['vfx'] ?? attrs['visual_fx'],
+            ),
             kine: TextStageBodyKine.tryParse(attrs['kine']),
             fx: spriteMotion,
             solo: _parseBoolFlag(attrs['solo']),
@@ -952,15 +960,23 @@ class TextNarrativeStageParser {
             TextStageCueOp(
               opIndex: idx,
               id: rawId ?? 'all',
-              pose: _nonEmpty(attrs['pose']),
+              pose: _nonEmpty(attrs['pose'] ?? attrs['body']),
               expr: _nonEmpty(attrs['expr'] ?? attrs['state']),
               slot: TextStageSlot.tryParse(attrs['slot']),
               scale: _tryParseScale(attrs['scale']),
               flip: _tryParseBool(attrs['flip']),
               glow: attrs['glow'],
               hasGlowAttr: attrs.containsKey('glow'),
+              style: TextStageSpriteStyle.tryParse(
+                attrs['style'] ??
+                    attrs['vfx'] ??
+                    attrs['visual_fx'] ??
+                    attrs['effect'],
+              ),
               kine: TextStageBodyKine.tryParse(attrs['kine']),
-              fx: TextStageSpriteFx.tryParse(attrs['fx'] ?? attrs['motion']),
+              fx: TextStageSpriteFx.tryParse(
+                attrs['fx'] ?? attrs['motion'] ?? attrs['enter'],
+              ),
               solo: _parseBoolFlag(attrs['solo']),
               isLeave: isLeave,
               isClearAll: isClearAll,
@@ -973,14 +989,23 @@ class TextNarrativeStageParser {
           attrs['actor'] ?? attrs['entity'] ?? attrs['who'] ?? defaultVisualActor,
         );
         final expr = _nonEmpty(attrs['id'] ?? attrs['expr'] ?? attrs['state']);
-        final pose = _nonEmpty(attrs['pose']);
+        final pose = _nonEmpty(attrs['pose'] ?? attrs['body']);
+        final style = TextStageSpriteStyle.tryParse(
+          attrs['style'] ??
+              attrs['vfx'] ??
+              attrs['visual_fx'] ??
+              attrs['effect'],
+        );
         final kine = TextStageBodyKine.tryParse(attrs['kine']);
-        final fx = TextStageSpriteFx.tryParse(attrs['fx'] ?? attrs['motion']);
+        final fx = TextStageSpriteFx.tryParse(
+          attrs['fx'] ?? attrs['motion'] ?? attrs['enter'],
+        );
         final flip = _tryParseBool(attrs['flip']);
         final slot = TextStageSlot.tryParse(attrs['slot']);
         if (actor != null &&
             (expr != null ||
                 pose != null ||
+                style != null ||
                 kine != null ||
                 fx != null ||
                 flip != null ||
@@ -999,6 +1024,7 @@ class TextNarrativeStageParser {
               flip: flip,
               glow: attrs['glow'],
               hasGlowAttr: attrs.containsKey('glow'),
+              style: style,
               kine: kine,
               fx: fx,
               fromSay: defaultVisualActor != null,
@@ -1209,6 +1235,7 @@ class TextNarrativeStageParser {
         flip: op.flip,
         glow: op.glow,
         hasGlowAttr: op.hasGlowAttr,
+        style: op.style,
         kine: op.kine,
         fx: op.fx,
         solo: op.solo,
