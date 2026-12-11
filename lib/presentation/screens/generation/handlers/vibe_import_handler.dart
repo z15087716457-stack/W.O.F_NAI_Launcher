@@ -21,6 +21,9 @@ import '../../../providers/image_generation_provider.dart';
 import '../../../providers/vibe_library_provider.dart';
 import '../../../widgets/common/app_toast.dart';
 import '../../../widgets/common/editable_double_field.dart';
+import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
+import '../../../ui/kit/ui_text.dart';
 import '../../../ui/refs/refs_contract.dart';
 import '../../../wiring/refs_generation_target.dart';
 import '../../../wiring/refs_picker_wiring.dart';
@@ -257,42 +260,44 @@ class VibeImportHandler {
   Future<(bool confirmed, bool encode, bool autoSave)?>
   _showEncodingConfirmDialog(String fileName) async {
     final l10n = context.l10n;
-    return showDialog<(bool confirmed, bool encode, bool autoSave)>(
+    return showStudioDialog<(bool confirmed, bool encode, bool autoSave)>(
       context: context,
       builder: (context) {
-        // 默认都勾选
         var encodeChecked = true;
         var autoSaveChecked = true;
         return StatefulBuilder(
           builder: (context, setState) {
-            // 根据勾选状态动态确定按钮文本
+            final c = context.ui;
             final confirmButtonText = encodeChecked
                 ? l10n.vibe_import_encodeNow
                 : l10n.vibe_addImageOnly;
 
-            return AlertDialog(
-              title: Text(l10n.vibe_import_noEncodingData),
-              content: Column(
+            return StudioDialogFrame(
+              width: 440,
+              title: l10n.vibe_import_noEncodingData,
+              subtitle: fileName,
+              icon: Icons.auto_awesome_outlined,
+              onClose: () => Navigator.of(context).pop((false, false, false)),
+              body: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(fileName),
-                  const SizedBox(height: 8),
                   Text(
                     l10n.vibe_import_encodingCost,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                    style: UiText.sans(
+                      12.5,
+                      weight: FontWeight.w600,
+                      color: c.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     l10n.vibe_import_confirmCost,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: UiText.sans(12, color: c.muted, height: 1.45),
                   ),
-                  const SizedBox(height: 16),
-                  // 提前编码复选框
+                  const SizedBox(height: 14),
                   InkWell(
+                    borderRadius: BorderRadius.circular(6),
                     onTap: () {
                       setState(() {
                         encodeChecked = !encodeChecked;
@@ -302,7 +307,6 @@ class VibeImportHandler {
                       });
                     },
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Checkbox(
                           value: encodeChecked,
@@ -320,15 +324,15 @@ class VibeImportHandler {
                         Expanded(
                           child: Text(
                             l10n.vibe_import_encodeNow,
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: UiText.sans(12.5, color: c.ink),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  // 自动保存到库复选框（仅在提前编码时可用）
+                  const SizedBox(height: 6),
                   InkWell(
+                    borderRadius: BorderRadius.circular(6),
                     onTap: encodeChecked
                         ? () {
                             setState(() {
@@ -337,7 +341,6 @@ class VibeImportHandler {
                           }
                         : null,
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Checkbox(
                           value: autoSaveChecked,
@@ -354,13 +357,10 @@ class VibeImportHandler {
                         Expanded(
                           child: Text(
                             l10n.vibe_import_autoSave,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: encodeChecked
-                                      ? null
-                                      : Theme.of(context).colorScheme.onSurface
-                                            .withValues(alpha: 0.4),
-                                ),
+                            style: UiText.sans(
+                              12.5,
+                              color: encodeChecked ? c.ink : c.faint,
+                            ),
                           ),
                         ),
                       ],
@@ -369,16 +369,17 @@ class VibeImportHandler {
                 ],
               ),
               actions: [
-                TextButton(
+                StudioDialogBtn(
+                  label: context.l10n.common_cancel,
                   onPressed: () =>
                       Navigator.of(context).pop((false, false, false)),
-                  child: Text(context.l10n.common_cancel),
                 ),
-                ElevatedButton(
+                StudioDialogBtn(
+                  label: confirmButtonText,
+                  tone: StudioDialogBtnTone.primary,
                   onPressed: () => Navigator.of(
                     context,
                   ).pop((true, encodeChecked, autoSaveChecked)),
-                  child: Text(confirmButtonText),
                 ),
               ],
             );
@@ -391,19 +392,28 @@ class VibeImportHandler {
   /// 显示编码失败对话框
   Future<bool?> _showEncodingFailedDialog() async {
     final l10n = context.l10n;
-    return showDialog<bool>(
+    return showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.vibe_import_encodingFailed),
-        content: Text(l10n.vibe_import_encodingFailedMessage),
+      builder: (context) => StudioDialogFrame(
+        width: 410,
+        title: l10n.vibe_import_encodingFailed,
+        icon: Icons.warning_amber_rounded,
+        warning: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.of(context).pop(false),
+        body: Text(
+          l10n.vibe_import_encodingFailedMessage,
+          style: UiText.sans(13, color: context.ui.muted, height: 1.5),
+        ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: l10n.common_cancel,
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.common_cancel),
           ),
-          ElevatedButton(
+          StudioDialogBtn(
+            label: l10n.common_continue,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.common_continue),
           ),
         ],
       ),
@@ -438,19 +448,35 @@ class VibeImportHandler {
     BuildContext? dialogContext;
 
     unawaited(
-      showDialog(
+      showStudioDialog<void>(
         context: context,
         barrierDismissible: false,
         useRootNavigator: true,
         builder: (ctx) {
           dialogContext = ctx;
           dialogCompleter.complete();
-          return AlertDialog(
-            content: Row(
+          return StudioDialogFrame(
+            width: 340,
+            title: context.l10n.vibe_import_encodingInProgress,
+            showCloseButton: false,
+            showHeaderDivider: false,
+            body: Row(
               children: [
-                const CircularProgressIndicator(),
-                const SizedBox(width: 16),
-                Text(context.l10n.vibe_import_encodingInProgress),
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: ctx.ui.ink,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    context.l10n.vibe_import_encodingInProgress,
+                    style: UiText.sans(13, color: ctx.ui.muted),
+                  ),
+                ),
               ],
             ),
           );
@@ -776,28 +802,24 @@ class VibeImportHandler {
 
             return StatefulBuilder(
               builder: (context, setState) {
-                return AlertDialog(
-                  title: Text(l10n.vibe_saveToLibrary_title),
-                  content: SizedBox(
-                    width: 400,
+                return StudioDialogFrame(
+                  width: 440,
+                  title: l10n.vibe_saveToLibrary_title,
+                  subtitle: l10n.vibe_saveToLibrary_savingCount(vibes.length),
+                  body: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 14,
                       children: [
-                        Text(l10n.vibe_saveToLibrary_savingCount(vibes.length)),
-                        const SizedBox(height: 16),
-                        // 名称输入
-                        TextField(
-                          controller: nameController,
-                          decoration: InputDecoration(
-                            labelText: l10n.vibe_saveToLibrary_nameLabel,
-                            hintText: l10n.vibe_saveToLibrary_nameHint,
-                            border: const OutlineInputBorder(),
+                        StudioField(
+                          label: l10n.vibe_saveToLibrary_nameLabel,
+                          child: StudioTextField(
+                            controller: nameController,
+                            hint: l10n.vibe_saveToLibrary_nameHint,
+                            autofocus: true,
                           ),
-                          autofocus: true,
                         ),
-                        const SizedBox(height: 24),
-                        // Reference Strength 滑条
                         _buildDialogSlider(
                           context,
                           label: l10n.vibe_saveToLibrary_strength,
@@ -808,8 +830,7 @@ class VibeImportHandler {
                           onChanged: (value) =>
                               setState(() => strengthValue = value),
                         ),
-                        if (showInfoExtractedControl) ...[
-                          const SizedBox(height: 16),
+                        if (showInfoExtractedControl)
                           _buildDialogSlider(
                             context,
                             label: l10n.vibe_saveToLibrary_infoExtracted,
@@ -819,9 +840,7 @@ class VibeImportHandler {
                             onChanged: (value) =>
                                 setState(() => infoExtractedValue = value),
                           ),
-                        ],
-                        if (overwriteCandidate != null) ...[
-                          const SizedBox(height: 16),
+                        if (overwriteCandidate != null)
                           CheckboxListTile(
                             value: overwriteOriginal,
                             dense: true,
@@ -839,16 +858,17 @@ class VibeImportHandler {
                               () => overwriteOriginal = value ?? false,
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ),
                   actions: [
-                    TextButton(
+                    StudioDialogBtn(
+                      label: l10n.common_cancel,
                       onPressed: () => Navigator.of(context).pop(null),
-                      child: Text(l10n.common_cancel),
                     ),
-                    ElevatedButton(
+                    StudioDialogBtn(
+                      label: l10n.common_save,
+                      tone: StudioDialogBtnTone.primary,
                       onPressed: () {
                         if (nameController.text.trim().isNotEmpty) {
                           Navigator.of(context).pop((
@@ -859,7 +879,6 @@ class VibeImportHandler {
                           ));
                         }
                       },
-                      child: Text(l10n.common_save),
                     ),
                   ],
                 );

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/models/upscale/local_upscale_models.dart';
 import '../../../providers/generation/local_upscale_provider.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../widgets/common/local_upscale_labels.dart';
 import 'local_upscale_brand_logo.dart';
 
@@ -92,37 +93,22 @@ class _AdvancedUpscaleComponentsState
                       ),
                       SizedBox(
                         width: constraints.maxWidth < 360 ? 150 : 190,
-                        child: DropdownButtonFormField<String>(
+                        child: StudioSelect<String>(
                           key: const ValueKey('seedvr2-management-model'),
-                          initialValue: selected.id,
-                          isExpanded: true,
-                          style: theme.textTheme.bodySmall,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
+                          compact: true,
+                          value: selected.id,
+                          enabled: !blocked,
+                          options: [
                             for (final model in variants)
-                              DropdownMenuItem(
+                              StudioSelectOption<String>(
                                 value: model.id,
-                                child: Text(
-                                  '${model.name.replaceFirst('SeedVR2 ', '')} · ${model.installed ? l.localUpscale_installed : l.localUpscale_notInstalledShort}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                label:
+                                    '${model.name.replaceFirst('SeedVR2 ', '')} · ${model.installed ? l.localUpscale_installed : l.localUpscale_notInstalledShort}',
                               ),
                           ],
                           onChanged: blocked
                               ? null
-                              : (id) {
-                                  if (id != null) {
-                                    setState(() => _seedvr2Model = id);
-                                  }
-                                },
+                              : (id) => setState(() => _seedvr2Model = id),
                         ),
                       ),
                     ],

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/auth/saved_account.dart';
 import '../../providers/auth_provider.dart';
-import '../../screens/settings/widgets/settings_dialog.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 
 class AccountCredentialsDialog extends ConsumerStatefulWidget {
   const AccountCredentialsDialog({super.key, required this.account});
@@ -47,46 +47,38 @@ class _AccountCredentialsDialogState
   }
 
   @override
-  Widget build(BuildContext context) => SettingsDialogFrame(
+  Widget build(BuildContext context) => StudioDialogFrame(
+    width: 420,
     title: context.l10n.settings_updateCredentials2,
+    subtitle: widget.account.displayName,
+    icon: Icons.key_outlined,
+    onClose: busy ? null : () => Navigator.pop(context),
     actions: [
-      TextButton(
+      StudioDialogBtn(
+        label: context.l10n.common_cancel,
         onPressed: busy ? null : () => Navigator.pop(context),
-        child: Text(context.l10n.common_cancel),
       ),
-      FilledButton(
+      StudioDialogBtn(
+        label: busy
+            ? context.l10n.settings_checking
+            : context.l10n.common_save,
+        tone: StudioDialogBtnTone.primary,
+        loading: busy,
         onPressed: busy ? null : save,
-        child: Text(
-          busy ? context.l10n.settings_checking : context.l10n.common_save,
-        ),
       ),
     ],
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.account.displayName,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.settings_enterNewSignInToken,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('settings-account-credential'),
-            controller: controller,
-            enabled: !busy,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(labelText: 'Token', errorText: error),
-            onSubmitted: (_) => save(),
-          ),
-        ],
+    body: StudioField(
+      label: 'Token',
+      help: context.l10n.settings_enterNewSignInToken,
+      error: error,
+      child: StudioTextField(
+        key: const Key('settings-account-credential'),
+        controller: controller,
+        enabled: !busy,
+        obscureText: true,
+        autofocus: true,
+        error: error != null,
+        onSubmitted: (_) => save(),
       ),
     ),
   );

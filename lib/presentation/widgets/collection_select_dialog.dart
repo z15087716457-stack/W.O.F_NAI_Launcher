@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/gallery/image_collection.dart';
 import '../providers/collection_provider.dart';
-import 'common/inset_shadow_container.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
 
 /// 集合选择结果
 class CollectionSelectResult {
@@ -163,55 +163,39 @@ class _CollectionSelectDialogState
     final collections = collectionState.collections;
     final isLoading = collectionState.isLoading;
 
-    return AlertDialog(
-      title: Text(
-        widget.isRemoveMode
-            ? l10n.collectionSelect_removeTitle
-            : l10n.collectionSelect_dialogTitle,
-      ),
-      content: SizedBox(
-        width: 450,
-        height: 500,
-        child: Column(
-          children: [
-            // 搜索框
-            InsetShadowContainer(
-              borderRadius: 8,
-              child: ThemedInput(
-                controller: _filterController,
-                decoration: InputDecoration(
-                  hintText: l10n.collectionSelect_filterHint,
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _filterQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _filterController.clear();
-                          },
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // 集合列表
-            Expanded(
-              child: _buildCollectionList(theme, l10n, collections, isLoading),
-            ),
-          ],
-        ),
+    final c = context.ui;
+    return StudioDialogFrame(
+      width: 460,
+      maxHeight: 560,
+      title: widget.isRemoveMode
+          ? l10n.collectionSelect_removeTitle
+          : l10n.collectionSelect_dialogTitle,
+      icon: widget.isRemoveMode
+          ? Icons.folder_off_outlined
+          : Icons.collections_bookmark_outlined,
+      body: Column(
+        children: [
+          StudioTextField(
+            controller: _filterController,
+            hint: l10n.collectionSelect_filterHint,
+            prefix: Icon(Icons.search_rounded, size: 16, color: c.faint),
+            suffix: _filterQuery.isNotEmpty
+                ? GestureDetector(
+                    onTap: () => _filterController.clear(),
+                    child: Icon(Icons.close_rounded, size: 15, color: c.muted),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _buildCollectionList(theme, l10n, collections, isLoading),
+          ),
+        ],
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l10n.common_cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.common_cancel),
         ),
       ],
     );

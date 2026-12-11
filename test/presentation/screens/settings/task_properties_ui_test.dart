@@ -9,6 +9,7 @@ import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assi
 import 'package:nai_launcher/presentation/prompt_assistant/services/model_catalog_repository.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/model_management_widgets.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/model_compact_dropdown.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import 'model_management_section_test.dart' as harness;
@@ -126,7 +127,7 @@ void main() {
           if (spec.$3 == 'compact') {
             await harness.tapVisible(
               tester,
-              find.byType(DropdownButtonFormField<LauncherInterface>),
+              find.byType(StudioSelect<LauncherInterface>),
             );
             await tester.tap(find.text(task.title).last);
             await tester.pumpAndSettle();

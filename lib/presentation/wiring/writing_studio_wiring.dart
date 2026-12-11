@@ -21,6 +21,8 @@ import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
 import '../router/app_router.dart';
 import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_svg_icon.dart';
 import '../ui/kit/ui_text.dart';
 import '../ui/writing_studio/writing_studio_contract.dart';
 import '../ui/writing_studio/writing_studio_icons.dart';
@@ -72,7 +74,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   }
 
   Future<void> _createProjectDialog() async {
-    final result = await showDialog<
+    final result = await showStudioDialog<
       ({
         WritingEngineMode engine,
         String name,
@@ -114,10 +116,11 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   }
 
   Future<void> _createWorldDialog() async {
-    final name = await showDialog<String>(
+    final name = await showStudioDialog<String>(
       context: context,
       builder: (_) => const _SingleTextInputDialog(
         title: '新建系列世界',
+        subtitle: '将在当前系列下创建独立的世界正文与资料目录。',
         label: '世界名称',
         hint: '例如：泊舟',
         allowEmpty: false,
@@ -135,10 +138,11 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   }
 
   Future<void> _createChapterDialog() async {
-    final title = await showDialog<String>(
+    final title = await showStudioDialog<String>(
       context: context,
       builder: (_) => const _SingleTextInputDialog(
         title: '新建下一章',
+        subtitle: '按顺序自动递增章节编号并写入正文目录。',
         label: '章节标题',
         hint: '留空则默认「未命名章节」',
         allowEmpty: true,
@@ -153,85 +157,6 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
     } catch (e) {
       _showSnack('创建章节失败：$e');
     }
-  }
-
-  Future<void> _runCheckDialog() async {
-    final ctrl = ref.read(writingStudioControllerProvider.notifier);
-    final report = await ctrl.runCheck(fix: false);
-    if (!mounted || report == null) return;
-    final c = context.ui;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.panel,
-        title: Text(
-          report.ok ? '工作区校验通过' : '发现 ${report.issues.length} 项格式或边界问题',
-          style: UiText.sans(15, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 360),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: [
-                Text(
-                  '世界/书目：${report.world} · ${report.chapterCount} 章 · ${report.totalWords} 字 · note.md ${report.noteChars}/${report.noteLimit} 字',
-                  style: UiText.mono(11.5, color: c.muted),
-                ),
-                if (report.issues.isEmpty)
-                  Text(
-                    '所有章节编号连续，编码为 UTF-8 无 BOM + LF，note.md 未超限。',
-                    style: UiText.sans(12.5, color: c.ok),
-                  )
-                else
-                  for (final issue in report.issues)
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: c.card,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            issue.relativePath,
-                            style: UiText.mono(11, color: c.amber),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            issue.message,
-                            style: UiText.sans(12, color: c.ink),
-                          ),
-                        ],
-                      ),
-                    ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          if (report.issues.any((i) => i.fixable))
-            OutlinedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final fixed = await ctrl.runCheck(fix: true);
-                if (fixed != null) {
-                  _showSnack('已自动修复 ${fixed.fixedCount} 个文件的编码与行尾');
-                }
-              },
-              child: const Text('一键修复编码与行尾'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _openExportDir(String dirPath) async {
@@ -415,7 +340,6 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
           unawaited(ref.read(textAgentWindowControllerProvider).open());
         }
       },
-      onRunCheck: () => unawaited(_runCheckDialog()),
       onRunExport: () => unawaited(_runExportDialog()),
       onRunQuickAudit: () => unawaited(ctrl.runQuickParallelAudit()),
       onOpenWorkspaceFolder: () {
@@ -459,117 +383,109 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
     super.dispose();
   }
 
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(context, (
+      engine: _engine,
+      name: name,
+      kind: _kind,
+      worldName: _worldCtrl.text.trim(),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.ui;
     final isPi = _engine == WritingEngineMode.pi;
-    return AlertDialog(
-      backgroundColor: c.panel,
-      title: Text(
-        '新建写作项目',
-        style: UiText.sans(15.5, weight: FontWeight.w600, color: c.ink),
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Text('写作引擎', style: UiText.sans(12, color: c.muted)),
-                SegmentedButton<WritingEngineMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: WritingEngineMode.pi,
-                      label: Text('Pi 双代理写作'),
-                    ),
-                    ButtonSegment(
-                      value: WritingEngineMode.nai,
-                      label: Text('NovelAI 官方续写'),
-                    ),
-                  ],
-                  selected: {_engine},
-                  onSelectionChanged: (s) => setState(() => _engine = s.first),
-                ),
-              ],
-            ),
-            TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              style: UiText.sans(13.5, color: c.ink),
-              decoration: InputDecoration(
-                labelText: isPi ? '项目 / 书名' : '续写书名',
-                hintText: '例如：雾港夜行记',
-                labelStyle: UiText.sans(12, color: c.muted),
-              ),
-            ),
-            if (isPi) ...[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
-                children: [
-                  Text('目录结构模式', style: UiText.sans(12, color: c.muted)),
-                  SegmentedButton<WritingProjectKind>(
-                    segments: const [
-                      ButtonSegment(
-                        value: WritingProjectKind.singleBook,
-                        label: Text('单书项目'),
-                      ),
-                      ButtonSegment(
-                        value: WritingProjectKind.series,
-                        label: Text('系列多世界'),
-                      ),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.first),
-                  ),
-                ],
-              ),
-              if (_kind == WritingProjectKind.series)
-                TextField(
-                  controller: _worldCtrl,
-                  style: UiText.sans(13.5, color: c.ink),
-                  decoration: InputDecoration(
-                    labelText: '首个世界名称',
-                    hintText: '例如：第一世界',
-                    labelStyle: UiText.sans(12, color: c.muted),
-                  ),
-                ),
-            ],
-            Text(
-              !isPi
-                  ? '使用 NovelAI 官方续写引擎（原生 ATTG / 记忆 / 作者注释 / 原生世界书 / 采样预设），创建后自动切至「NAI 续写」分栏。'
-                  : (_kind == WritingProjectKind.singleBook
-                        ? '将自动生成 正文/、大纲.md、资料/索引.md、人设.md、note.md（全 UTF-8 LF）。'
-                        : '将按系列目录生成 正文/<世界>/、大纲/<世界>.md、资料/<世界>.md、世界图鉴/<世界>.md、note.md。'),
-              style: UiText.sans(11.5, color: c.faint),
-            ),
-          ],
-        ),
+    return StudioDialogFrame(
+      width: 468,
+      title: '新建写作项目',
+      subtitle: '选择写作引擎与本地目录骨架，立即初始化项目工作区。',
+      footerLeading: Text(
+        isPi ? '本地 Markdown 零锁死 · UTF-8 LF' : 'NovelAI 官方续写 · 原生滑窗与采样预设',
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: '取消',
           onPressed: () => Navigator.pop(context),
-          child: Text('取消', style: UiText.sans(12.5, color: c.muted)),
         ),
-        FilledButton(
-          onPressed: () {
-            final name = _nameCtrl.text.trim();
-            if (name.isEmpty) return;
-            Navigator.pop(context, (
-              engine: _engine,
-              name: name,
-              kind: _kind,
-              worldName: _worldCtrl.text.trim(),
-            ));
-          },
-          child: Text('创建', style: UiText.sans(12.5, color: c.bg)),
+        StudioDialogBtn(
+          label: '创建项目',
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _submit,
         ),
       ],
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          StudioField(
+            label: '写作引擎',
+            child: studioSegmented<WritingEngineMode>(
+              values: const [WritingEngineMode.pi, WritingEngineMode.nai],
+              selected: _engine,
+              labelOf: (v) =>
+                  v == WritingEngineMode.pi ? 'Pi 双代理写作' : 'NovelAI 官方续写',
+              iconOf: (v) => Builder(
+                builder: (ctx) => UiSvgIcon.asset(
+                  v == WritingEngineMode.pi
+                      ? 'assets/icons/pi-icon.svg'
+                      : 'assets/icons/novelai-icon.svg',
+                  size: 13,
+                  colorFilter: ColorFilter.mode(
+                    IconTheme.of(ctx).color ?? ctx.ui.ink,
+                    BlendMode.srcIn,
+                  ),
+                  excludeFromSemantics: true,
+                ),
+              ),
+              onChanged: (v) => setState(() => _engine = v),
+            ),
+          ),
+          StudioField(
+            label: isPi ? '项目 / 书名' : '续写书名',
+            child: StudioTextField(
+              controller: _nameCtrl,
+              autofocus: true,
+              hint: '例如：雾港夜行记',
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+          if (isPi) ...[
+            StudioField(
+              label: '目录结构模式',
+              help: _kind == WritingProjectKind.singleBook
+                  ? '自动生成 正文/、大纲.md、资料/索引.md、人设.md、note.md（全 UTF-8 LF）。'
+                  : '按系列目录生成 正文/<世界>/、大纲/<世界>.md、资料/<世界>.md、世界图鉴/<世界>.md、note.md。',
+              child: studioSegmented<WritingProjectKind>(
+                values: const [
+                  WritingProjectKind.singleBook,
+                  WritingProjectKind.series,
+                ],
+                selected: _kind,
+                labelOf: (v) =>
+                    v == WritingProjectKind.singleBook ? '单书项目' : '系列多世界',
+                onChanged: (v) => setState(() => _kind = v),
+              ),
+            ),
+            if (_kind == WritingProjectKind.series)
+              StudioField(
+                label: '首个世界名称',
+                trailing: '可选',
+                child: StudioTextField(
+                  controller: _worldCtrl,
+                  hint: '例如：第一世界',
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+          ] else
+            Text(
+              '使用 NovelAI 官方续写引擎（原生 ATTG / 记忆 / 作者注释 / 原生世界书 / 采样预设），创建后自动切至「NAI 续写」分栏。',
+              style: UiText.sans(11.5, color: context.ui.faint, height: 1.5),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -577,12 +493,14 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
 class _SingleTextInputDialog extends StatefulWidget {
   const _SingleTextInputDialog({
     required this.title,
+    this.subtitle,
     required this.label,
     required this.hint,
     required this.allowEmpty,
   });
 
   final String title;
+  final String? subtitle;
   final String label;
   final String hint;
   final bool allowEmpty;
@@ -608,29 +526,31 @@ class _SingleTextInputDialogState extends State<_SingleTextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.ui;
-    return AlertDialog(
-      backgroundColor: c.panel,
-      title: Text(
-        widget.title,
-        style: UiText.sans(15, weight: FontWeight.w600, color: c.ink),
-      ),
-      content: TextField(
-        controller: _ctrl,
-        autofocus: true,
-        style: UiText.sans(13.5, color: c.ink),
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          labelText: widget.label,
-          hintText: widget.hint,
+    return StudioDialogFrame(
+      width: 396,
+      title: widget.title,
+      subtitle: widget.subtitle,
+      showHeaderDivider: false,
+      footerLeading: const Text('按 Enter 直接确认'),
+      body: StudioField(
+        label: widget.label,
+        child: StudioTextField(
+          controller: _ctrl,
+          autofocus: true,
+          hint: widget.hint,
+          onSubmitted: (_) => _submit(),
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: '取消',
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('创建')),
+        StudioDialogBtn(
+          label: '创建',
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _submit,
+        ),
       ],
     );
   }

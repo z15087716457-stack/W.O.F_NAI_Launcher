@@ -13,6 +13,7 @@ import 'package:nai_launcher/presentation/providers/generation/local_upscale_pro
 import 'package:nai_launcher/presentation/screens/settings/widgets/advanced_upscale_components.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/settings_ui_theme.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 
@@ -279,7 +280,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(install.installs, ['seedvr2-7b']);
       expect(
-        tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged,
+        tester.widget<StudioSelect<String>>(dropdown).onChanged,
         isNull,
       );
       expect(
@@ -293,7 +294,7 @@ void main() {
       await tester.tap(find.text(l.common_cancel));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged,
+        tester.widget<StudioSelect<String>>(dropdown).onChanged,
         isNotNull,
       );
       expect(find.byType(LinearProgressIndicator), findsNothing);

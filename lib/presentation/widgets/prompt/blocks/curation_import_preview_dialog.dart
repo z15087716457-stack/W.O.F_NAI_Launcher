@@ -2,6 +2,9 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 
 import '../../../../core/utils/prompt_block_exchange.dart';
 import '../../../../core/utils/localization_extension.dart';
+import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
+import '../../../ui/kit/ui_text.dart';
 
 /// 用户在策展导入预览中的决定。
 class CurationImportDecision {
@@ -28,7 +31,7 @@ class CurationImportPreviewDialog extends StatefulWidget {
     required String rootPath,
     required PromptBlockExchangePlan plan,
   }) {
-    return showDialog<CurationImportDecision>(
+    return showStudioDialog<CurationImportDecision>(
       context: context,
       builder: (context) =>
           CurationImportPreviewDialog(rootPath: rootPath, plan: plan),
@@ -46,109 +49,94 @@ class _CurationImportPreviewDialogState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.ui;
     final l10n = context.l10n;
     final plan = widget.plan;
 
-    return AlertDialog(
-      title: Text(l10n.promptBlockLibrary_curationTitle),
-      content: SizedBox(
-        width: 560,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.rootPath,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+    return StudioDialogFrame(
+      width: 560,
+      title: l10n.promptBlockLibrary_curationTitle,
+      subtitle: widget.rootPath,
+      icon: Icons.folder_copy_outlined,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.promptBlockLibrary_curationSummary(
+              plan.items.length,
+              plan.createCount,
+              plan.skipCount,
+              plan.updateCount,
             ),
-            const SizedBox(height: 10),
-            Text(
-              l10n.promptBlockLibrary_curationSummary(
-                plan.items.length,
-                plan.createCount,
-                plan.skipCount,
-                plan.updateCount,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 300),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: 0.5,
+            style: UiText.sans(12.5, weight: FontWeight.w600, color: c.ink),
+          ),
+          const SizedBox(height: 10),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 300),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.dark ? const Color(0xFF121212) : c.raised,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: c.border),
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: plan.items.length,
+                  itemBuilder: (context, index) {
+                    final item = plan.items[index];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
                       ),
-                    ),
-                  ),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: plan.items.length,
-                    itemBuilder: (context, index) {
-                      final item = plan.items[index];
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
-                        title: Text(
-                          item.file.path.replaceFirst(widget.rootPath, ''),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        trailing: _actionChip(context, item),
-                      );
-                    },
-                  ),
+                      title: Text(
+                        item.file.path.replaceFirst(widget.rootPath, ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.mono(11.5, color: c.ink),
+                      ),
+                      trailing: _actionChip(context, item),
+                    );
+                  },
                 ),
               ),
             ),
-            if (plan.updateCount > 0) ...[
-              const SizedBox(height: 12),
-              SwitchListTile(
-                value: _updateChanged,
-                onChanged: (value) => setState(() => _updateChanged = value),
-                title: Text(
-                  l10n.promptBlockLibrary_curationUpdateChanged,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+          ),
+          if (plan.updateCount > 0) ...[
+            const SizedBox(height: 10),
+            SwitchListTile(
+              value: _updateChanged,
+              onChanged: (value) => setState(() => _updateChanged = value),
+              title: Text(
+                l10n.promptBlockLibrary_curationUpdateChanged,
+                style: UiText.sans(12.5, color: c.ink),
               ),
-              if (plan.localModifiedCount > 0)
-                Text(
-                  l10n.promptBlockLibrary_curationLocalModifiedHint(
-                    plan.localModifiedCount,
-                  ),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+            ),
+            if (plan.localModifiedCount > 0)
+              Text(
+                l10n.promptBlockLibrary_curationLocalModifiedHint(
+                  plan.localModifiedCount,
                 ),
-            ],
+                style: UiText.sans(11.5, color: c.error),
+              ),
           ],
-        ),
+        ],
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l10n.common_cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.common_cancel),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          label: l10n.common_import,
+          tone: StudioDialogBtnTone.primary,
           onPressed: () => Navigator.of(
             context,
           ).pop(CurationImportDecision(updateChanged: _updateChanged)),
-          child: Text(l10n.common_import),
         ),
       ],
     );

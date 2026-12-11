@@ -18,6 +18,8 @@ import 'package:nai_launcher/core/wiki/wiki_tag_links.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/screens/tag_wiki/tag_wiki_screen.dart';
 import 'package:nai_launcher/presentation/widgets/common/wiki_linked_body.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -315,7 +317,7 @@ void main() {
       tester.element(find.byType(TagWikiScreen)),
     )!;
     await tester.tap(
-      find.widgetWithText(FilledButton, labels.wiki_deleteCollection),
+      find.widgetWithText(StudioDialogBtn, labels.wiki_deleteCollection),
     );
     await tester.pumpAndSettle();
   }
@@ -621,11 +623,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<SegmentedButton<WikiReadingMode>>(
+            .widget<UiSegmented<WikiReadingMode>>(
               find.byKey(const Key('wiki-reading-language')),
             )
             .selected,
-        {WikiReadingMode.original},
+        WikiReadingMode.original,
       );
       await tester.tap(find.text('译文'));
       await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_wrapper.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_dialog.dart';
 
@@ -43,7 +44,11 @@ void main() {
     final imports = <String>[];
     await pumpImport(tester, controller, (prompt, _) => imports.add(prompt));
     controller.text = 'latest user editing';
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is StudioDialogBtn && w.tone == StudioDialogBtnTone.primary,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(imports, isEmpty);
     expect(controller.text, 'latest user editing');
@@ -53,7 +58,11 @@ void main() {
     addTearDown(controller.dispose);
     final imports = <String>[];
     await pumpImport(tester, controller, (prompt, _) => imports.add(prompt));
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is StudioDialogBtn && w.tone == StudioDialogBtnTone.primary,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(imports, ['global scenery, detailed background']);
     expect(controller.text, 'global scenery, detailed background');
@@ -89,7 +98,11 @@ void main() {
     await tester.pumpAndSettle();
     rebuild(() => current = second);
     await tester.pump();
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is StudioDialogBtn && w.tone == StudioDialogBtnTone.primary,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(imports, isEmpty);
     expect(second.text, source);
@@ -99,7 +112,11 @@ void main() {
     addTearDown(controller.dispose);
     final imports = <String>[];
     await pumpImport(tester, controller, (prompt, _) => imports.add(prompt));
-    await tester.tap(find.byType(TextButton));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is StudioDialogBtn && w.tone == StudioDialogBtnTone.normal,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(imports, isEmpty);
     expect(controller.text, source);
@@ -124,7 +141,11 @@ void main() {
       },
     );
     expect(captured, 1);
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is StudioDialogBtn && w.tone == StudioDialogBtnTone.primary,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(imports, isEmpty);
     expect(controller.text, source);

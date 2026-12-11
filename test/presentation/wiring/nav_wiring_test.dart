@@ -30,6 +30,7 @@ import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
 import 'package:nai_launcher/presentation/providers/update_provider.dart';
 import 'package:nai_launcher/presentation/router/app_branch.dart';
 import 'package:nai_launcher/presentation/router/app_router.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_shell.dart';
 import 'package:nai_launcher/presentation/wiring/nav_wiring.dart';
@@ -392,6 +393,10 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: branches != null
               ? selectedBranch == null
                     ? MainShell(navigationShell: shell, children: branches)
@@ -662,7 +667,7 @@ void main() {
       final auth = container.read(authNotifierProvider.notifier) as _Auth;
       view(tester).actions.onLogout();
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(StudioDialogFrame), findsOneWidget);
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(auth.logouts, 0);
@@ -723,12 +728,12 @@ void main() {
       expect(find.byType(UpdateCheckDialog), findsOneWidget);
       expect(update.downloads, 0);
       expect(update.installs, 0);
-      await tester.tap(find.widgetWithText(FilledButton, '下载更新'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, '下载更新'));
       await tester.pumpAndSettle();
       expect(update.downloads, 1);
       expect(view(tester).data.update?.status, NavUpdateStatus.downloading);
       expect(view(tester).data.update?.progress, .46);
-      await tester.tap(find.widgetWithText(FilledButton, '后台下载'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, '后台下载'));
       await tester.pumpAndSettle();
       expect(find.byType(UpdateCheckDialog), findsNothing);
       update.emit(
@@ -746,7 +751,7 @@ void main() {
       await tester.tap(find.byKey(const Key('main-nav-update')));
       await tester.pumpAndSettle();
       expect(update.installs, 0);
-      await tester.tap(find.widgetWithText(FilledButton, '安装并重启'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, '安装并重启'));
       await tester.pump();
       expect(update.installs, 1);
       expect(branchIndex, AppBranch.statistics.index);

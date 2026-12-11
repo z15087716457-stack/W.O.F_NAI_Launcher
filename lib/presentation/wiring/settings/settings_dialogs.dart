@@ -4,6 +4,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../screens/settings/widgets/model_draft_save_controller.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_glyph.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_dialog_kit.dart';
 import '../../ui/settings/settings_kit.dart';
@@ -116,23 +117,31 @@ class _SettingsEditorDialogState extends State<_SettingsEditorDialog> {
     closing = true;
     try {
       if (dirty) {
-        final choice = await showDialog<String>(
+        final choice = await showStudioDialog<String>(
           context: context,
-          builder: (dialog) => AlertDialog(
-            title: Text(context.l10n.modelSettings_keepEditsTitle),
-            content: Text(context.l10n.modelSettings_keepEditsBody),
+          builder: (dialog) => StudioDialogFrame(
+            width: 420,
+            title: context.l10n.modelSettings_keepEditsTitle,
+            icon: Icons.save_outlined,
+            showHeaderDivider: false,
+            body: Text(
+              context.l10n.modelSettings_keepEditsBody,
+              style: UiText.sans(13, color: dialog.ui.muted, height: 1.55),
+            ),
             actions: [
-              TextButton(
+              StudioDialogBtn(
+                label: context.l10n.common_cancel,
                 onPressed: () => Navigator.pop(dialog),
-                child: Text(context.l10n.common_cancel),
               ),
-              TextButton(
+              StudioDialogBtn(
+                label: context.l10n.modelSettings_discard,
+                tone: StudioDialogBtnTone.danger,
                 onPressed: () => Navigator.pop(dialog, 'discard'),
-                child: Text(context.l10n.modelSettings_discard),
               ),
-              FilledButton(
+              StudioDialogBtn(
+                label: context.l10n.common_save,
+                tone: StudioDialogBtnTone.primary,
                 onPressed: () => Navigator.pop(dialog, 'save'),
-                child: Text(context.l10n.common_save),
               ),
             ],
           ),

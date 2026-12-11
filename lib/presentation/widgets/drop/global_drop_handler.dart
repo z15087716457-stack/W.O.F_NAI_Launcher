@@ -34,6 +34,9 @@ import '../../utils/dropped_file_reader.dart';
 import '../../utils/internal_drag_protocol.dart' as internal_drag;
 import '../../utils/metadata_import_coordinator.dart';
 import '../../utils/precise_ref_library_import_helper.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../common/app_toast.dart';
 import 'image_destination_dialog.dart';
 import 'prompt_block_drop_handler.dart';
@@ -666,50 +669,53 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
 
     // 显示保存对话框
     final nameController = TextEditingController(text: defaultName);
-    final result = await showDialog<bool>(
+    final result = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          isBundle
-              ? '${l10n.vibe_saveToLibrary_saveAsBundle} (${vibes.length})'
-              : l10n.vibe_saveToLibrary_title,
-        ),
-        content: Column(
+      builder: (ctx) => StudioDialogFrame(
+        width: 420,
+        title: isBundle
+            ? '${l10n.vibe_saveToLibrary_saveAsBundle} (${vibes.length})'
+            : l10n.vibe_saveToLibrary_title,
+        showHeaderDivider: false,
+        body: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
           children: [
             if (isBundle)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  '${l10n.vibe_saveToLibrary_saveAsBundleDescription(vibes.length)}:\n'
-                  '${vibes.map((v) => '• ${v.displayName}').join('\n')}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              Text(
+                '${l10n.vibe_saveToLibrary_saveAsBundleDescription(vibes.length)}:\n'
+                '${vibes.map((v) => '• ${v.displayName}').join('\n')}',
+                style: UiText.sans(12, color: ctx.ui.muted, height: 1.5),
               ),
-            TextField(
-              controller: nameController,
-              decoration: InputDecoration(
-                labelText: l10n.vibe_saveToLibrary_nameLabel,
-                hintText: l10n.vibe_saveToLibrary_nameHint,
-                border: const OutlineInputBorder(),
+            StudioField(
+              label: l10n.vibe_saveToLibrary_nameLabel,
+              child: StudioTextField(
+                controller: nameController,
+                hint: l10n.vibe_saveToLibrary_nameHint,
+                autofocus: true,
+                onSubmitted: (_) {
+                  if (nameController.text.trim().isNotEmpty) {
+                    Navigator.of(ctx).pop(true);
+                  }
+                },
               ),
-              autofocus: true,
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.common_cancel),
+          StudioDialogBtn(
+            label: l10n.common_cancel,
+            onPressed: () => Navigator.of(ctx).pop(false),
           ),
-          ElevatedButton(
+          StudioDialogBtn(
+            label: l10n.common_save,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () {
               if (nameController.text.trim().isNotEmpty) {
-                Navigator.of(context).pop(true);
+                Navigator.of(ctx).pop(true);
               }
             },
-            child: Text(l10n.common_save),
           ),
         ],
       ),

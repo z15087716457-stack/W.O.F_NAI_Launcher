@@ -5,6 +5,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
 import '../../../data/models/metadata/metadata_import_options.dart';
 import '../../../data/models/vibe/vibe_reference.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 import '../common/studio_icons.dart';
 
 enum ImageDestination {
@@ -356,38 +357,34 @@ class _ImageDestinationDialogState extends State<ImageDestinationDialog> {
                                 l10n.imageUse_characterMode,
                                 style: theme.textTheme.bodySmall,
                               ),
-                              DropdownButton<OfficialCharacterImportMode>(
-                                key: const Key('image-use-character-mode'),
-                                value: _selection.characterMode,
-                                isDense: true,
-                                underline: const SizedBox.shrink(),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurface,
+                              SizedBox(
+                                width: 156,
+                                child: StudioSelect<OfficialCharacterImportMode>(
+                                  key: const Key('image-use-character-mode'),
+                                  compact: true,
+                                  value: _selection.characterMode,
+                                  enabled: _selection.importCharacters,
+                                  options: [
+                                    StudioSelectOption(
+                                      value:
+                                          OfficialCharacterImportMode.replace,
+                                      label:
+                                          l10n.metadataImport_replaceCharacters,
+                                    ),
+                                    StudioSelectOption(
+                                      value: OfficialCharacterImportMode.append,
+                                      label:
+                                          l10n.metadataImport_appendCharacters,
+                                    ),
+                                  ],
+                                  onChanged: (mode) {
+                                    setState(
+                                      () => _selection = _selection.copyWith(
+                                        characterMode: mode,
+                                      ),
+                                    );
+                                  },
                                 ),
-                                items: [
-                                  DropdownMenuItem(
-                                    value: OfficialCharacterImportMode.replace,
-                                    child: Text(
-                                      l10n.metadataImport_replaceCharacters,
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: OfficialCharacterImportMode.append,
-                                    child: Text(
-                                      l10n.metadataImport_appendCharacters,
-                                    ),
-                                  ),
-                                ],
-                                onChanged: !_selection.importCharacters
-                                    ? null
-                                    : (mode) {
-                                        if (mode != null) {
-                                          setState(
-                                            () => _selection = _selection
-                                                .copyWith(characterMode: mode),
-                                          );
-                                        }
-                                      },
                               ),
                             ],
                           ),

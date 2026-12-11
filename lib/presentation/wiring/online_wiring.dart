@@ -23,6 +23,9 @@ import '../providers/canvas_settings_provider.dart';
 import '../providers/character_prompt_provider.dart';
 import '../providers/codex_atlas_provider.dart';
 import '../providers/image_generation_provider.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 import '../providers/online_favorites_provider.dart';
 import '../providers/online_gallery_blacklist_provider.dart';
 import '../providers/online_gallery_media_provider.dart';
@@ -93,20 +96,37 @@ class OnlineGalleryPlatform {
     final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: ValueListenableBuilder<(int, int)>(
-          valueListenable: progress,
-          builder: (_, value, _) => SizedBox(
-            width: 320,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LinearProgressIndicator(
-                  value: value.$2 == 0 ? null : value.$1 / value.$2,
-                ),
-                const SizedBox(height: 12),
-                Text('${value.$1} / ${value.$2}'),
-              ],
+      builder: (ctx) => Center(
+        child: Material(
+          type: MaterialType.transparency,
+          child: StudioDialogFrame(
+            width: 360,
+            title: l10n.onlineGallery_chooseDownloadDirectory,
+            showCloseButton: false,
+            showHeaderDivider: false,
+            body: ValueListenableBuilder<(int, int)>(
+              valueListenable: progress,
+              builder: (_, value, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: value.$2 == 0 ? null : value.$1 / value.$2,
+                      minHeight: 6,
+                      color: ctx.ui.ink,
+                      backgroundColor: ctx.ui.control,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${value.$1} / ${value.$2}',
+                    textAlign: TextAlign.right,
+                    style: UiText.mono(12, color: ctx.ui.muted),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

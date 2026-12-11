@@ -11,6 +11,7 @@ import 'package:nai_launcher/data/models/version/version_info.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/update_provider.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/common/update_check_dialog.dart';
 import '../../helpers/studio_capture_fonts.dart';
 
@@ -110,8 +111,8 @@ void main() {
             await tester.pumpAndSettle();
             final context = tester.element(find.byType(UpdateCheckDialog));
             final l10n = AppLocalizations.of(context)!;
-            final copy = find.widgetWithText(TextButton, l10n.gen_copyDetail);
-            final retry = find.widgetWithText(FilledButton, l10n.common_retry);
+            final copy = find.widgetWithText(StudioDialogBtn, l10n.gen_copyDetail);
+            final retry = find.widgetWithText(StudioDialogBtn, l10n.common_retry);
             expect(copy.hitTestable(), findsOneWidget);
             expect(retry.hitTestable(), findsOneWidget);
             expect(find.text(details), findsNothing);
@@ -214,13 +215,13 @@ void main() {
         ),
       ),
     );
-    final restart = find.widgetWithText(FilledButton, '安装并重启');
-    expect(tester.widget<FilledButton>(restart).onPressed, isNull);
+    final restart = find.widgetWithText(StudioDialogBtn, '安装并重启');
+    expect(tester.widget<StudioDialogBtn>(restart).onPressed, isNull);
     container.read(busy.notifier).state = false;
     await tester.pump();
     await tester.tap(restart);
     expect(notifier.installs, 1);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(StudioDialogFrame), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

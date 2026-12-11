@@ -32,6 +32,7 @@ import '../../../core/wiki/wiki_example_repository.dart';
 import '../../providers/data_source_cache_provider.dart';
 import '../../../core/database/dictionary_revision.dart';
 import '../../themes/studio_typography.dart';
+import '../../ui/kit/ui_controls.dart';
 import '../../wiring/blocks_edit_wiring.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/prototype_typography_scope.dart';
@@ -3138,53 +3139,6 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
     return id;
   }
 
-  ButtonStyle _readingSegmentStyle() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final track = Color.alphaBlend(
-      scheme.onSurface.withValues(alpha: .065),
-      scheme.surface,
-    );
-    final selected = dark
-        ? Color.alphaBlend(
-            scheme.onSurface.withValues(alpha: .16),
-            scheme.surface,
-          )
-        : scheme.surface;
-    return ButtonStyle(
-      backgroundColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) ? selected : track,
-      ),
-      foregroundColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? scheme.onSurface
-            : scheme.onSurfaceVariant,
-      ),
-      textStyle: WidgetStateProperty.resolveWith(
-        (states) => theme.textTheme.labelMedium?.copyWith(
-          fontSize: 12,
-          fontWeight: states.contains(WidgetState.selected)
-              ? FontWeight.w600
-              : FontWeight.w400,
-        ),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-      side: WidgetStatePropertyAll(BorderSide(color: theme.dividerColor)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      ),
-      minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
-      visualDensity: VisualDensity.compact,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
-
-  Widget _readingLabel(String text) =>
-      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
-
   Widget _readingMenuAnchor() => MenuAnchor(
     builder: (context, controller, _) => _squareButton(
       key: const ValueKey('wiki-reading-button'),
@@ -3237,42 +3191,33 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
     ],
   );
 
-  Widget _textSizeChoice({
-    VoidCallback? refreshDialog,
-  }) => SegmentedButton<double>(
+  Widget _textSizeChoice({VoidCallback? refreshDialog}) => UiSegmented<double>(
     key: const ValueKey('wiki-text-size'),
-    style: _readingSegmentStyle(),
-    showSelectedIcon: false,
-    segments: [
-      ButtonSegment(value: 12, label: _readingLabel(context.l10n.wiki_small)),
-      ButtonSegment(
-        value: 14,
-        label: _readingLabel(context.l10n.wiki_standard),
-      ),
-      ButtonSegment(value: 17, label: _readingLabel(context.l10n.wiki_large)),
-    ],
-    selected: {_fontSize},
-    onSelectionChanged: (values) {
-      setState(() => _fontSize = values.first);
+    values: const [12, 14, 17],
+    selected: _fontSize,
+    expand: true,
+    bordered: true,
+    height: 32,
+    labelOf: (v) => v == 12
+        ? context.l10n.wiki_small
+        : (v == 14 ? context.l10n.wiki_standard : context.l10n.wiki_large),
+    onChanged: (value) {
+      setState(() => _fontSize = value);
       refreshDialog?.call();
       _saveReadingSettings();
     },
   );
 
-  Widget _widthChoice({VoidCallback? refreshDialog}) => SegmentedButton<bool>(
+  Widget _widthChoice({VoidCallback? refreshDialog}) => UiSegmented<bool>(
     key: const ValueKey('wiki-reading-width'),
-    style: _readingSegmentStyle(),
-    showSelectedIcon: false,
-    segments: [
-      ButtonSegment(
-        value: false,
-        label: _readingLabel(context.l10n.wiki_standard),
-      ),
-      ButtonSegment(value: true, label: _readingLabel(context.l10n.wiki_wide)),
-    ],
-    selected: {_wideArticle},
-    onSelectionChanged: (values) {
-      setState(() => _wideArticle = values.first);
+    values: const [false, true],
+    selected: _wideArticle,
+    expand: true,
+    bordered: true,
+    height: 32,
+    labelOf: (v) => v ? context.l10n.wiki_wide : context.l10n.wiki_standard,
+    onChanged: (value) {
+      setState(() => _wideArticle = value);
       refreshDialog?.call();
       _saveReadingSettings();
     },
@@ -3325,27 +3270,28 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
         key: const ValueKey('wiki-reading-content-controls'),
         children: [
           Expanded(
-            child: SegmentedButton<WikiReadingMode>(
+            child: UiSegmented<WikiReadingMode>(
               key: const Key('wiki-reading-language'),
-              style: _readingSegmentStyle(),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: WikiReadingMode.original,
-                  label: _readingLabel(wikiReadingStateLabel(context, false)),
-                ),
-                ButtonSegment(
-                  value: WikiReadingMode.translation,
-                  label: _readingLabel(wikiReadingStateLabel(context, true)),
-                ),
-                ButtonSegment(
-                  value: WikiReadingMode.bilingual,
-                  label: _readingLabel(context.l10n.wiki_readingBilingual),
-                ),
+              values: const [
+                WikiReadingMode.original,
+                WikiReadingMode.translation,
+                WikiReadingMode.bilingual,
               ],
-              selected: {_readingMode},
-              onSelectionChanged: (values) {
-                setState(() => _readingMode = values.first);
+              selected: _readingMode,
+              expand: true,
+              bordered: true,
+              height: 32,
+              itemPadding: 8,
+              labelOf: (m) => switch (m) {
+                WikiReadingMode.original =>
+                  wikiReadingStateLabel(context, false),
+                WikiReadingMode.translation =>
+                  wikiReadingStateLabel(context, true),
+                WikiReadingMode.bilingual =>
+                  context.l10n.wiki_readingBilingual,
+              },
+              onChanged: (value) {
+                setState(() => _readingMode = value);
                 refreshDialog?.call();
                 _saveReadingSettings();
               },

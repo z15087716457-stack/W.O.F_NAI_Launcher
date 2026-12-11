@@ -5,6 +5,9 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 
 import '../../data/services/bulk_operation_service.dart';
 import '../providers/bulk_operation_provider.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 
 /// Bulk operation progress dialog
 ///
@@ -30,7 +33,7 @@ class BulkProgressDialog extends ConsumerStatefulWidget {
   /// Returns true if operation completed successfully,
   /// false if cancelled or failed
   static Future<bool?> show(BuildContext context) {
-    return showDialog<bool>(
+    return showStudioDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => const BulkProgressDialog(),
@@ -45,7 +48,6 @@ class _BulkProgressDialogState extends ConsumerState<BulkProgressDialog> {
   var _cancelling = false;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = context.l10n;
 
     // Watch bulk operation state
@@ -68,155 +70,125 @@ class _BulkProgressDialogState extends ConsumerState<BulkProgressDialog> {
     // Get operation icon
     final operationIcon = _getOperationIcon(state.currentOperation);
 
-    return AlertDialog(
-      title: Row(
+    final c = context.ui;
+    return StudioDialogFrame(
+      width: 456,
+      title: operationTitle,
+      icon: operationIcon,
+      danger: state.hasError,
+      showCloseButton: !state.isOperationInProgress,
+      closeTooltip: l10n.common_close,
+      onClose: state.isOperationInProgress
+          ? null
+          : () => Navigator.of(context).pop(false),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(operationIcon, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(operationTitle, overflow: TextOverflow.ellipsis),
-          ),
-          // Close button (only when not in progress)
-          if (!state.isOperationInProgress)
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.of(context).pop(false),
-              tooltip: l10n.common_close,
-            ),
-        ],
-      ),
-      content: SizedBox(
-        width: 450,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Progress text
-            if (state.isOperationInProgress) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Progress label
-                        Text(
-                          state.totalItems > 0
-                              ? l10n.bulkProgress_progress(
-                                  state.currentProgress,
-                                  state.totalItems,
-                                )
-                              : l10n.common_loading,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w500,
-                          ),
+          if (state.isOperationInProgress) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        state.totalItems > 0
+                            ? l10n.bulkProgress_progress(
+                                state.currentProgress,
+                                state.totalItems,
+                              )
+                            : l10n.common_loading,
+                        style: UiText.sans(
+                          13,
+                          weight: FontWeight.w500,
+                          color: c.ink,
                         ),
+                      ),
+                      if (state.currentItem != null) ...[
                         const SizedBox(height: 4),
-                        // Current item (if available)
-                        if (state.currentItem != null)
-                          Text(
-                            state.currentItem!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.outline,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        Text(
+                          state.currentItem!,
+                          style: UiText.sans(11.5, color: c.muted),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  // Progress percentage
-                  Text(
-                    '${state.progressPercentage.toStringAsFixed(0)}%',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Progress bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: state.totalItems > 0
-                      ? state.currentProgress / state.totalItems
-                      : null,
-                  minHeight: 6,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
                 ),
+                Text(
+                  '${state.progressPercentage.toStringAsFixed(0)}%',
+                  style: UiText.mono(13.5, weight: FontWeight.w600, color: c.ink),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: state.totalItems > 0
+                    ? state.currentProgress / state.totalItems
+                    : null,
+                minHeight: 6,
+                color: c.ink,
+                backgroundColor: c.control,
               ),
-              const SizedBox(height: 16),
-            ],
-            // Completed status
-            if (state.isCompleted && !state.isOperationInProgress) ...[
-              Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    color: theme.colorScheme.primary,
-                    size: 20,
+            ),
+          ],
+          if (state.isCompleted && !state.isOperationInProgress) ...[
+            Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: c.ok, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _getCompletionMessage(state, l10n),
+                    style: UiText.sans(13, color: c.ink),
                   ),
+                ),
+              ],
+            ),
+            if (state.lastResult != null) ...[
+              const SizedBox(height: 12),
+              _buildResultStats(context, state.lastResult!),
+            ],
+          ],
+          if (state.hasError) ...[
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: c.error.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: c.error.withValues(alpha: .32)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline, color: c.error, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _getCompletionMessage(state, l10n),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
+                      state.error?.localized(l10n) ?? l10n.common_error,
+                      style: UiText.sans(12, color: c.error),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              // Result statistics
-              if (state.lastResult != null) ...[
-                _buildResultStats(context, state.lastResult!),
-              ],
-            ],
-            // Error message
-            if (state.hasError) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      color: theme.colorScheme.error,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        state.error?.localized(l10n) ?? l10n.common_error,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onErrorContainer,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
       actions: [
         if (state.isOperationInProgress)
-          TextButton(
+          StudioDialogBtn(
+            label: l10n.common_cancel,
             onPressed: _cancelling ? null : () => _handleCancel(context),
-            child: Text(l10n.common_cancel),
           )
         else if (state.hasError || state.isCompleted)
-          FilledButton(
+          StudioDialogBtn(
+            label: l10n.common_close,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.of(context).pop(state.isCompleted),
-            child: Text(l10n.common_close),
           ),
       ],
     );

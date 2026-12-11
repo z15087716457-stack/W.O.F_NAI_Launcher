@@ -5,6 +5,9 @@ import '../../../core/utils/comfyui_prompt_parser.dart';
 import '../../../core/utils/comfyui_prompt_parser/models/comfyui_parse_result.dart';
 import '../../../core/utils/comfyui_prompt_parser/position_converter.dart';
 import '../../../data/models/character/character_prompt.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 
 /// ComfyUI 导入结果
 class ComfyuiImportResult {
@@ -36,7 +39,7 @@ class ComfyuiImportDialog extends StatefulWidget {
     required BuildContext context,
     required ComfyuiParseResult parseResult,
   }) {
-    return showDialog<ComfyuiImportResult>(
+    return showStudioDialog<ComfyuiImportResult>(
       context: context,
       builder: (context) => ComfyuiImportDialog(parseResult: parseResult),
     );
@@ -58,67 +61,31 @@ class _ComfyuiImportDialogState extends State<ComfyuiImportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.ui;
     final l10n = context.l10n;
     final characters = widget.parseResult.characters;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              Icons.transform,
-              color: theme.colorScheme.primary,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(l10n.comfyImport_detectedTitle)),
-        ],
-      ),
-      content: SizedBox(
-        width: 480,
+    return StudioDialogFrame(
+      width: 500,
+      title: l10n.comfyImport_detectedTitle,
+      subtitle: _getSyntaxTypeName(widget.parseResult.syntaxType),
+      icon: Icons.transform_rounded,
+      body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 语法类型提示
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                _getSyntaxTypeName(widget.parseResult.syntaxType),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // 全局提示词卡片
             if (widget.parseResult.globalPrompt.isNotEmpty) ...[
               _GlobalPromptCard(prompt: widget.parseResult.globalPrompt),
               const SizedBox(height: 12),
             ],
-
-            // 角色列表
             Text(
               l10n.comfyImport_characterList(characters.length),
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: UiText.sans(12, weight: FontWeight.w600, color: c.muted),
             ),
             const SizedBox(height: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 200),
+              constraints: const BoxConstraints(maxHeight: 220),
               child: ListView.builder(
                 shrinkWrap: true,
                 itemCount: characters.length,
@@ -128,8 +95,6 @@ class _ComfyuiImportDialogState extends State<ComfyuiImportDialog> {
                 ),
               ),
             ),
-
-            // 位置选项
             if (widget.parseResult.hasPositionInfo) ...[
               const SizedBox(height: 8),
               CheckboxListTile(
@@ -148,11 +113,13 @@ class _ComfyuiImportDialogState extends State<ComfyuiImportDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l10n.common_cancel,
           onPressed: () => Navigator.pop(context),
-          child: Text(l10n.common_cancel),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          label: l10n.comfyImport_convertCharacters(characters.length),
+          tone: StudioDialogBtnTone.primary,
           onPressed: () {
             Navigator.pop(
               context,
@@ -162,7 +129,6 @@ class _ComfyuiImportDialogState extends State<ComfyuiImportDialog> {
               ),
             );
           },
-          child: Text(l10n.comfyImport_convertCharacters(characters.length)),
         ),
       ],
     );

@@ -13,6 +13,9 @@ import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/krita/bridge_agent_feedback.dart';
 import '../../providers/settings_navigation_provider.dart';
 import '../../router/app_router.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../common/app_toast.dart';
 import 'bridge_link_icon.dart';
 
@@ -265,22 +268,27 @@ class BridgeAgentPanel extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => showDialog<void>(
+                onPressed: () => showStudioDialog<void>(
                   context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(l.bridge_copyGuide),
-                    content: SizedBox(
-                      width: 580,
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          bridgeTakeoverGuide(l, bundle!.path),
+                  builder: (ctx) => StudioDialogFrame(
+                    width: 580,
+                    title: l.bridge_copyGuide,
+                    icon: Icons.menu_book_outlined,
+                    body: SingleChildScrollView(
+                      child: SelectableText(
+                        bridgeTakeoverGuide(l, bundle!.path),
+                        style: UiText.mono(
+                          12,
+                          color: ctx.ui.ink,
+                          height: 1.55,
                         ),
                       ),
                     ),
                     actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(l.common_close),
+                      StudioDialogBtn(
+                        label: l.common_close,
+                        tone: StudioDialogBtnTone.primary,
+                        onPressed: () => Navigator.of(ctx).pop(),
                       ),
                     ],
                   ),

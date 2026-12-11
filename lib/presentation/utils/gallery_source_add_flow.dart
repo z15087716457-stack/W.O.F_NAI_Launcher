@@ -11,6 +11,9 @@ import '../../data/services/gallery/tag_index_import_service.dart';
 import '../providers/gallery_category_provider.dart';
 import '../providers/local_gallery_provider.dart';
 import '../providers/tag_index_import_provider.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 import '../widgets/common/app_toast.dart';
 
 /// Shared folder-picker and registration flow for Settings and Local Gallery.
@@ -80,20 +83,31 @@ class GallerySourceAddFlow {
       try {
         final indexFile = await findTagIndexFileForRoot(selected);
         if (indexFile != null && context.mounted) {
-          final confirmed = await showDialog<bool>(
+          final confirmed = await showStudioDialog<bool>(
             context: context,
-            builder: (dialogContext) => AlertDialog(
-              icon: const Icon(Icons.upload_file_outlined),
-              title: Text(l10n.settings_extraRootsIndexImportTitle),
-              content: Text(l10n.settings_extraRootsIndexImportContent(selected)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(l10n.common_cancel),
+            builder: (dialogContext) => StudioDialogFrame(
+              width: 440,
+              title: l10n.settings_extraRootsIndexImportTitle,
+              icon: Icons.upload_file_outlined,
+              showHeaderDivider: false,
+              onClose: () => Navigator.of(dialogContext).pop(false),
+              body: Text(
+                l10n.settings_extraRootsIndexImportContent(selected),
+                style: UiText.sans(
+                  13,
+                  color: dialogContext.ui.muted,
+                  height: 1.55,
                 ),
-                FilledButton(
+              ),
+              actions: [
+                StudioDialogBtn(
+                  label: l10n.common_cancel,
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                ),
+                StudioDialogBtn(
+                  label: l10n.settings_extraRootsIndexImportConfirm,
+                  tone: StudioDialogBtnTone.primary,
                   onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.settings_extraRootsIndexImportConfirm),
                 ),
               ],
             ),

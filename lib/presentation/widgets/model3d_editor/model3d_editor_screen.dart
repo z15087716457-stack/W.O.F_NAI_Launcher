@@ -7,6 +7,9 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:nai_launcher/core/utils/app_support_directory.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../image_editor/widgets/panels/edit_image_controls.dart';
 import '../image_editor/widgets/panels/inpaint_controls.dart';
 import '../image_editor/layers/model3d_layer_data.dart';
@@ -297,22 +300,30 @@ class Model3dEditorState extends State<Model3dEditorScreen> {
 
   Future<bool> _confirmReplace({bool removing = false}) async {
     if (_modelRef == null) return true;
-    final answer = await showDialog<bool>(
+    final answer = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        content: Text(
+      builder: (ctx) => StudioDialogFrame(
+        width: 400,
+        title: ctx.l10n.model3d_editorTitle,
+        icon: Icons.view_in_ar_outlined,
+        warning: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.pop(ctx, false),
+        body: Text(
           removing
-              ? context.l10n.model3d_removeConfirm
-              : context.l10n.model3d_replaceConfirm,
+              ? ctx.l10n.model3d_removeConfirm
+              : ctx.l10n.model3d_replaceConfirm,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          StudioDialogBtn(
+            label: MaterialLocalizations.of(ctx).cancelButtonLabel,
+            onPressed: () => Navigator.pop(ctx, false),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          StudioDialogBtn(
+            label: MaterialLocalizations.of(ctx).okButtonLabel,
+            tone: StudioDialogBtnTone.primary,
+            onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -496,18 +507,28 @@ class Model3dEditorState extends State<Model3dEditorScreen> {
 
   Future<bool> _confirmExit() async {
     if (!_dirty) return true;
-    final answer = await showDialog<bool>(
+    final answer = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        content: Text(context.l10n.model3d_discardConfirm),
+      builder: (ctx) => StudioDialogFrame(
+        width: 400,
+        title: ctx.l10n.model3d_editorTitle,
+        icon: Icons.warning_amber_rounded,
+        warning: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.pop(ctx, false),
+        body: Text(
+          ctx.l10n.model3d_discardConfirm,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          StudioDialogBtn(
+            label: MaterialLocalizations.of(ctx).cancelButtonLabel,
+            onPressed: () => Navigator.pop(ctx, false),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          StudioDialogBtn(
+            label: MaterialLocalizations.of(ctx).okButtonLabel,
+            tone: StudioDialogBtnTone.danger,
+            onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),

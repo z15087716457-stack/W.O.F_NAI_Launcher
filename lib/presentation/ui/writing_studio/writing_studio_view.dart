@@ -7,6 +7,7 @@ import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_lib_controls.dart';
+import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
 import '../text_studio/text_studio_composer_fx.dart';
 import '../text_studio/text_studio_markdown.dart';
@@ -38,6 +39,8 @@ class _WritingStudioViewState extends State<WritingStudioView> {
   final TextEditingController _composerCtrl = TextEditingController();
   final FocusNode _composerFocus = FocusNode();
   final ScrollController _writerScrollCtrl = ScrollController();
+  final GlobalKey _contextTriggerKey = GlobalKey();
+  OverlayEntry? _contextPopoverEntry;
 
   bool _sidebarOpen = true;
   double _sidebarWidth = 248;
@@ -72,10 +75,16 @@ class _WritingStudioViewState extends State<WritingStudioView> {
 
   @override
   void dispose() {
+    _closeContextPopover();
     _composerCtrl.dispose();
     _composerFocus.dispose();
     _writerScrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _closeContextPopover() {
+    _contextPopoverEntry?.remove();
+    _contextPopoverEntry = null;
   }
 
   void _submitWriterPrompt() {
@@ -100,52 +109,73 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     setState(() {});
   }
 
-  void _showContextBreakdownDialog(BuildContext context) {
-    final c = context.ui;
+  void _toggleContextPopover(BuildContext context) {
+    if (_contextPopoverEntry != null) {
+      _closeContextPopover();
+      return;
+    }
+    final box =
+        _contextTriggerKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlayState = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || overlayBox == null) return;
+
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final triggerRect = topLeft & box.size;
+    final screen = overlayBox.size;
     final d = widget.data;
     final snap = d.snapshot;
-    final pct = d.writerContextWindow > 0
-        ? (d.writerContextTokens / d.writerContextWindow * 100)
-              .clamp(0.0, 100.0)
-              .toStringAsFixed(1)
-        : '0.0';
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.panel,
-        title: Text(
-          '主笔上下文构成',
-          style: UiText.sans(15, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Text(
-                '当前估算占用：${_formatTokens(d.writerContextTokens)} / ${_formatTokens(d.writerContextWindow)}（$pct%）',
-                style: UiText.mono(12, color: c.ink),
-              ),
-              Text(
-                '• 历史思维链：默认恒定保留，避免续写长篇时逻辑断层。\n'
-                '• 上下文隔离：跨章考据、索引维护与一致性体检由右侧常驻资料员独自消化，不向主笔灌入无关旧章。\n'
-                '• 切片备稿：开写新章时通过 novel_prep 只切取核心人设、note.md（当前 ${snap?.noteCharCount ?? 0} / ${d.activeProject?.noteLimit ?? 5000} 字）、上章末尾与当前部大纲。\n'
-                '• 换卷清理：写完一整部时点击顶栏「+」即可开启干净的新卷主笔会话。',
-                style: UiText.sans(12.5, color: c.muted).copyWith(height: 1.65),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('关闭', style: UiText.sans(12.5, color: c.ink)),
-          ),
-        ],
+
+    // 估算四项已用占比并确保总和与 writerContextTokens 一致
+    final total = math.max(0, d.writerContextTokens);
+    final window = math.max(1, d.writerContextWindow);
+    final remaining = math.max(0, window - total);
+
+    int systemTok = 0;
+    int prepTok = 0;
+    int thinkingTok = 0;
+    int dialogTok = 0;
+    if (total > 0) {
+      final rawThinkingChars = d.writerTurns.fold<int>(
+        0,
+        (sum, t) => sum + t.thinking.length,
+      );
+      final rawPrepChars =
+          (snap?.noteCharCount ?? 0) +
+          d.writerTurns.fold<int>(
+            0,
+            (sum, t) => sum + (t.prepSummary?.length ?? 0),
+          );
+      systemTok = math.min(total, math.max(400, (total * 0.14).round()));
+      final afterSys = math.max(0, total - systemTok);
+      thinkingTok = math.min(afterSys, (rawThinkingChars * 0.55).round());
+      final afterThink = math.max(0, afterSys - thinkingTok);
+      prepTok = math.min(afterThink, (rawPrepChars * 0.55).round());
+      dialogTok = math.max(0, afterThink - prepTok);
+    }
+
+    const popoverWidth = 224.0;
+    final left = triggerRect.left
+        .clamp(10.0, math.max(10.0, screen.width - popoverWidth - 10.0))
+        .toDouble();
+    final bottomOffset = screen.height - triggerRect.top + 8.0;
+
+    _contextPopoverEntry = OverlayEntry(
+      builder: (_) => _WritingContextUpwardPopover(
+        left: left,
+        bottom: bottomOffset,
+        width: popoverWidth,
+        totalTokens: total,
+        windowTokens: window,
+        systemTokens: systemTok,
+        prepTokens: prepTok,
+        thinkingTokens: thinkingTok,
+        dialogTokens: dialogTok,
+        remainingTokens: remaining,
+        onDismiss: _closeContextPopover,
       ),
     );
+    overlayState.insert(_contextPopoverEntry!);
   }
 
   @override
@@ -1142,7 +1172,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '主笔直写，专注叙事',
+                          '专注叙事与落笔',
                           style: UiText.sans(
                             12.5,
                             weight: FontWeight.w600,
@@ -1615,27 +1645,30 @@ class _WritingStudioViewState extends State<WritingStudioView> {
           padding: const EdgeInsets.fromLTRB(12, 4, 10, 10),
           child: Row(
             children: [
-              // #3 无胶囊上下文占比（纯环形图 + 灰色等宽字）
-              _BorderlessActionChip(
-                key: const Key('writing-context-trigger'),
-                onTap: () => _showContextBreakdownDialog(context),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ContextMicroRing(
-                      fraction: d.writerContextWindow > 0
-                          ? (d.writerContextTokens / d.writerContextWindow)
-                                .clamp(0.0, 1.0)
-                          : 0.0,
-                      color: c.muted,
-                      trackColor: c.border,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${_formatTokens(d.writerContextTokens)} / ${_formatTokens(d.writerContextWindow)}',
-                      style: UiText.mono(11, color: c.faint),
-                    ),
-                  ],
+              // #1 向上弹出 Harness 风格上下文构成浮窗触发器
+              Container(
+                key: _contextTriggerKey,
+                child: _BorderlessActionChip(
+                  key: const Key('writing-context-trigger'),
+                  onTap: () => _toggleContextPopover(context),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ContextMicroRing(
+                        fraction: d.writerContextWindow > 0
+                            ? (d.writerContextTokens / d.writerContextWindow)
+                                  .clamp(0.0, 1.0)
+                            : 0.0,
+                        color: c.muted,
+                        trackColor: c.border,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${_formatTokens(d.writerContextTokens)} / ${_formatTokens(d.writerContextWindow)}',
+                        style: UiText.mono(11, color: c.faint),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -2828,4 +2861,240 @@ class _MicroRingPainter extends CustomPainter {
       oldDelegate.fraction != fraction ||
       oldDelegate.color != color ||
       oldDelegate.trackColor != trackColor;
+}
+
+/// #1 主笔上下文向上弹出极简浮窗（224px Harness 风格：顶部标题+% + 6px 多色条 + 自然短词 5 项）。
+class _WritingContextUpwardPopover extends StatelessWidget {
+  const _WritingContextUpwardPopover({
+    required this.left,
+    required this.bottom,
+    required this.width,
+    required this.totalTokens,
+    required this.windowTokens,
+    required this.systemTokens,
+    required this.prepTokens,
+    required this.thinkingTokens,
+    required this.dialogTokens,
+    required this.remainingTokens,
+    required this.onDismiss,
+  });
+
+  final double left;
+  final double bottom;
+  final double width;
+  final int totalTokens;
+  final int windowTokens;
+  final int systemTokens;
+  final int prepTokens;
+  final int thinkingTokens;
+  final int dialogTokens;
+  final int remainingTokens;
+  final VoidCallback onDismiss;
+
+  static String _fmt(int tok) {
+    if (tok >= 1000000) {
+      final raw = (tok / 1000000).toStringAsFixed(tok % 1000000 == 0 ? 0 : 1);
+      return '${raw.replaceFirst(RegExp(r'\.0$'), '')}M';
+    }
+    if (tok >= 1000) {
+      final raw = (tok / 1000).toStringAsFixed(tok % 1000 == 0 ? 0 : 1);
+      return '${raw.replaceFirst(RegExp(r'\.0$'), '')}k';
+    }
+    return '$tok';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final pct = windowTokens > 0
+        ? (totalTokens / windowTokens * 100).clamp(0.0, 100.0)
+        : 0.0;
+    final pctLabel = pct > 0 && pct < 1
+        ? '${pct.toStringAsFixed(1)}%'
+        : '${pct.toStringAsFixed(pct == 0 ? 0 : 1)}%';
+
+    final sysColor = c.dark
+        ? const Color(0xFFA78BFA)
+        : const Color(0xFF7C3AED);
+    final prepColor = c.dark
+        ? const Color(0xFFD99B52)
+        : const Color(0xFFB4691E);
+    final thinkColor = c.dark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
+    final dialogColor = c.dark
+        ? const Color(0xFF34D399)
+        : const Color(0xFF059669);
+
+    final segments = <(Color, int)>[
+      (sysColor, systemTokens),
+      (prepColor, prepTokens),
+      (thinkColor, thinkingTokens),
+      (dialogColor, dialogTokens),
+    ];
+
+    return Positioned.fill(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) => onDismiss(),
+                  onSecondaryTapDown: (_) => onDismiss(),
+                ),
+              ),
+              Positioned(
+                left: left,
+                bottom: bottom,
+                width: width,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 130),
+                  curve: Curves.easeOutCubic,
+                  builder: (ctx, t, child) => Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, 6 * (1 - t)),
+                      child: child,
+                    ),
+                  ),
+                  child: UiPopoverSurface(
+                    key: const Key('writing-context-popover'),
+                    width: width,
+                    radius: 10,
+                    padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '上下文',
+                              style: UiText.sans(
+                                12,
+                                weight: FontWeight.w600,
+                                color: c.ink,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              pctLabel,
+                              style: UiText.mono(11.5, color: c.muted),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            height: 6,
+                            color: c.control,
+                            child: totalTokens <= 0
+                                ? null
+                                : LayoutBuilder(
+                                    builder: (ctx, box) {
+                                      final usedRatio =
+                                          (totalTokens / windowTokens).clamp(
+                                            0.04,
+                                            1.0,
+                                          );
+                                      final usedW = box.maxWidth * usedRatio;
+                                      return Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: SizedBox(
+                                          width: usedW,
+                                          height: 6,
+                                          child: Row(
+                                            children: [
+                                              for (final (col, tok) in segments)
+                                                if (tok > 0)
+                                                  Expanded(
+                                                    flex: tok,
+                                                    child: Container(
+                                                      color: col,
+                                                    ),
+                                                  ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _row(c, sysColor, '系统', _fmt(systemTokens)),
+                        const SizedBox(height: 6),
+                        _row(c, prepColor, '备稿资料', _fmt(prepTokens)),
+                        const SizedBox(height: 6),
+                        _row(c, thinkColor, '思维链', _fmt(thinkingTokens)),
+                        const SizedBox(height: 6),
+                        _row(c, dialogColor, '对话', _fmt(dialogTokens)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Container(height: 1, color: c.border),
+                        ),
+                        _row(
+                          c,
+                          c.border,
+                          '剩余',
+                          _fmt(remainingTokens),
+                          hollow: true,
+                          dimValue: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    UiColors c,
+    Color swatch,
+    String label,
+    String value, {
+    bool hollow = false,
+    bool dimValue = false,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: hollow ? Colors.transparent : swatch,
+            border: hollow ? Border.all(color: c.strong, width: 1.2) : null,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: UiText.sans(12, color: hollow ? c.faint : c.muted),
+          ),
+        ),
+        Text(
+          value,
+          style: UiText.mono(
+            11.5,
+            color: dimValue ? c.faint : c.ink,
+          ),
+        ),
+      ],
+    );
+  }
 }

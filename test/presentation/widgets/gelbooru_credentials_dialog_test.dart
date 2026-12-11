@@ -19,7 +19,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'User ID *'),
+      find.byKey(const Key('gelbooru-user-id-field')),
       '0',
     );
     await tester.tap(find.text('Verify and Save'));
@@ -41,11 +41,11 @@ void main() {
     expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'User ID *'),
+      find.byKey(const Key('gelbooru-user-id-field')),
       '24680',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'API Key *'),
+      find.byKey(const Key('gelbooru-api-key-field')),
       'secret-key',
     );
     await tester.tap(find.text('Verify and Save'));

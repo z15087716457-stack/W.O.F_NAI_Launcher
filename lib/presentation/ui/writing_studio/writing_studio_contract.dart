@@ -163,7 +163,6 @@ class WritingStudioActions {
     required this.onSetWritePermission,
     required this.onToggleArchivistDock,
     required this.onOpenArchivistDock,
-    required this.onRunCheck,
     required this.onRunExport,
     required this.onRunQuickAudit,
     required this.onOpenWorkspaceFolder,
@@ -200,7 +199,6 @@ class WritingStudioActions {
   final ValueChanged<WritingWritePermission> onSetWritePermission;
   final VoidCallback onToggleArchivistDock;
   final VoidCallback onOpenArchivistDock;
-  final VoidCallback onRunCheck;
   final VoidCallback onRunExport;
   final VoidCallback onRunQuickAudit;
   final VoidCallback onOpenWorkspaceFolder;

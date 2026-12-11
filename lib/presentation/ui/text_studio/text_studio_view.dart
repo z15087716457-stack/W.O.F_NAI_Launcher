@@ -15,6 +15,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_popover.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
@@ -72,6 +73,7 @@ class _TextStudioViewState extends State<TextStudioView> {
   var _popoutOffset = const Offset(28, 56);
   var _popoutSize = const Size(740, 460);
   var _modalDepth = 0;
+  OverlayEntry? _contextPopoverEntry;
   double? _dragLeftWidth;
   double? _dragRightWidth;
   var _resizingSidebar = false;
@@ -332,6 +334,7 @@ class _TextStudioViewState extends State<TextStudioView> {
 
   @override
   void dispose() {
+    _closeContextPopover();
     _scrollController.removeListener(_updateScrollToBottom);
     _scenarioSearchController.dispose();
     _titleController.dispose();
@@ -494,434 +497,232 @@ class _TextStudioViewState extends State<TextStudioView> {
             widget.data.folders.any((f) => f.id == initialFolderId)
         ? initialFolderId
         : null;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final titleCtrl = TextEditingController();
     final openingCtrl = TextEditingController();
 
     final created = await _runWithModalGuard(
-      () => showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Dialog(
-          backgroundColor: c.raised,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: c.border),
-          ),
-          child: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: c.border)),
+      () => showStudioDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final showPersona =
+                engine == TextStoryEngine.thirdParty &&
+                widget.data.personas.any((p) => !p.isEntity);
+            final showFolder = widget.data.folders.isNotEmpty;
+
+            Widget buildPersonaField() => StudioField(
+              label: '主角档案',
+              trailing: '展开 {{user}}',
+              child: StudioSelect<String>(
+                value: selectedPersonaId ?? '',
+                placeholder: '不绑定主角',
+                options: [
+                  const StudioSelectOption<String>(
+                    value: '',
+                    label: '不绑定主角',
                   ),
-                  child: Row(
-                    children: [
-                      Text(
-                        isNaiStoryOnly
-                            ? '新建 NovelAI 小说续写'
-                            : (isAdventureOnly
-                                  ? '新建互动冒险'
-                                  : l.textStudio_newStoryTitle),
-                        style: UiText.sans(
-                          14,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                      const Spacer(),
-                      _ToolbarIconBtn(
-                        icon: Icons.close,
-                        tooltip: l.common_close,
-                        onTap: () => Navigator.pop(ctx, false),
-                      ),
-                    ],
-                  ),
+                  for (final p in widget.data.personas.where(
+                    (e) => !e.isEntity,
+                  ))
+                    StudioSelectOption<String>(
+                      value: p.id,
+                      label: p.name,
+                      subtitle: p.isDefault ? '默认主角' : null,
+                    ),
+                ],
+                onChanged: (v) => setDialogState(
+                  () => selectedPersonaId = v.isEmpty ? null : v,
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 14,
-                    children: [
-                      if (!isNaiStoryOnly)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 6,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  l.textStudio_engineLabel,
-                                  style: UiText.sans(
-                                    11.5,
-                                    weight: FontWeight.w600,
-                                    color: c.muted,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    l.textStudio_engineLockedHint,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: UiText.sans(10.5, color: c.faint),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              spacing: 10,
-                              children: [
-                                Expanded(
-                                  child: _EngineChoiceCard(
-                                    key: const Key('new-story-engine-official'),
-                                    selected:
-                                        engine == TextStoryEngine.officialNai,
-                                    accentColor: c.ink,
-                                    icon: const TextStoryEngineBadge(
-                                      engine: TextStoryEngine.officialNai,
-                                      size: 16,
-                                    ),
-                                    title: l.textStudio_engineOfficial,
-                                    description:
-                                        l.textStudio_engineOfficialDesc,
-                                    onTap: () => setDialogState(() {
-                                      engine = TextStoryEngine.officialNai;
-                                      if (isAdventureOnly) {
-                                        mode = TextStoryMode.adventure;
-                                      }
-                                    }),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _EngineChoiceCard(
-                                    key: const Key(
-                                      'new-story-engine-third-party',
-                                    ),
-                                    selected:
-                                        engine == TextStoryEngine.thirdParty,
-                                    enabled: hasThirdParty,
-                                    accentColor: c.ink,
-                                    icon: const TextStoryEngineBadge(
-                                      engine: TextStoryEngine.thirdParty,
-                                      forcePiIcon: true,
-                                      size: 16,
-                                    ),
-                                    title: l.textStudio_engineThirdParty,
-                                    description: hasThirdParty
-                                        ? l.textStudio_engineThirdPartyDesc
-                                        : l.textStudio_noThirdPartyModelsHint,
-                                    onTap: () {
-                                      if (!hasThirdParty) return;
-                                      setDialogState(() {
-                                        engine = TextStoryEngine.thirdParty;
-                                        mode = TextStoryMode.adventure;
-                                      });
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      if (isNaiStoryOnly)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.control,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: c.border),
-                          ),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              const TextStoryEngineBadge(
-                                engine: TextStoryEngine.officialNai,
-                                size: 15,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  'NovelAI 官方原生小说续写（ATTG / 记忆 / 作者注释 / 原生世界书 / 采样预设）。',
-                                  style: UiText.sans(
-                                    11.5,
-                                    color: c.muted,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else if (isAdventureOnly)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.control,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: c.border),
-                          ),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              Icon(
-                                Icons.casino_outlined,
-                                size: 15,
-                                color: c.muted,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  '互动冒险页专注冒险推演（支持 NovelAI 官方与第三方 Pi 引擎）；小说创作请前往左侧「写作工坊」。',
-                                  style: UiText.sans(
-                                    11.5,
-                                    color: c.muted,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else if (engine == TextStoryEngine.officialNai)
-                        Row(
+              ),
+            );
+
+            Widget buildFolderField() => StudioField(
+              label: '所属文件夹',
+              trailing: '可选',
+              child: StudioSelect<String>(
+                value: selectedFolderId ?? '',
+                placeholder: '不归入文件夹（根目录）',
+                options: [
+                  const StudioSelectOption<String>(
+                    value: '',
+                    label: '不归入文件夹（根目录）',
+                  ),
+                  for (final f in widget.data.folders)
+                    StudioSelectOption<String>(value: f.id, label: f.name),
+                ],
+                onChanged: (v) => setDialogState(
+                  () => selectedFolderId = v.isEmpty ? null : v,
+                ),
+              ),
+            );
+
+            return StudioDialogFrame(
+              width: 520,
+              title: isNaiStoryOnly
+                  ? '新建 NovelAI 小说续写'
+                  : (isAdventureOnly
+                        ? '新建互动冒险'
+                        : l.textStudio_newStoryTitle),
+              subtitle: isNaiStoryOnly
+                  ? '配置书名与开篇场景，立即使用 NovelAI 官方续写引擎。'
+                  : '选择底层驱动引擎并配置主角与开篇场景，引擎在创建后锁定。',
+              onClose: () => Navigator.pop(ctx, false),
+              footerLeading: Text(
+                engine == TextStoryEngine.thirdParty
+                    ? 'Pi 引擎 · 默认启用缓存与思维链'
+                    : 'NovelAI 官方 · 经典滑窗续写模式',
+              ),
+              actions: [
+                StudioDialogBtn(
+                  label: l.common_cancel,
+                  onPressed: () => Navigator.pop(ctx, false),
+                ),
+                StudioDialogBtn(
+                  label: l.textStudio_createAndStart,
+                  tone: StudioDialogBtnTone.primary,
+                  onPressed: () => Navigator.pop(ctx, true),
+                ),
+              ],
+              body: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [
+                    if (!isNaiStoryOnly)
+                      StudioField(
+                        label: l.textStudio_engineLabel,
+                        trailing: l.textStudio_engineLockedHint,
+                        child: Row(
                           spacing: 10,
                           children: [
                             Expanded(
-                              child: _ModeChoiceCard(
-                                selected: mode == TextStoryMode.adventure,
+                              child: _EngineChoiceCard(
+                                key: const Key('new-story-engine-official'),
+                                selected: engine == TextStoryEngine.officialNai,
                                 accentColor: c.ink,
-                                title: l.textStudio_modeAdventure,
-                                badge: 'Do / Say',
-                                description: l.textStudio_modeAdventureDesc,
-                                onTap: () => setDialogState(
-                                  () => mode = TextStoryMode.adventure,
+                                icon: const TextStoryEngineBadge(
+                                  engine: TextStoryEngine.officialNai,
+                                  size: 16,
                                 ),
+                                title: l.textStudio_engineOfficial,
+                                description: l.textStudio_engineOfficialDesc,
+                                onTap: () => setDialogState(() {
+                                  engine = TextStoryEngine.officialNai;
+                                  if (isAdventureOnly) {
+                                    mode = TextStoryMode.adventure;
+                                  }
+                                }),
                               ),
                             ),
                             Expanded(
-                              child: _ModeChoiceCard(
-                                selected: mode == TextStoryMode.story,
+                              child: _EngineChoiceCard(
+                                key: const Key('new-story-engine-third-party'),
+                                selected: engine == TextStoryEngine.thirdParty,
+                                enabled: hasThirdParty,
                                 accentColor: c.ink,
-                                title: l.textStudio_modeStory,
-                                badge: 'Story',
-                                description: l.textStudio_modeStoryDesc,
-                                onTap: () => setDialogState(
-                                  () => mode = TextStoryMode.story,
+                                icon: const TextStoryEngineBadge(
+                                  engine: TextStoryEngine.thirdParty,
+                                  forcePiIcon: true,
+                                  size: 16,
                                 ),
+                                title: l.textStudio_engineThirdParty,
+                                description: hasThirdParty
+                                    ? l.textStudio_engineThirdPartyDesc
+                                    : l.textStudio_noThirdPartyModelsHint,
+                                onTap: () {
+                                  if (!hasThirdParty) return;
+                                  setDialogState(() {
+                                    engine = TextStoryEngine.thirdParty;
+                                    mode = TextStoryMode.adventure;
+                                  });
+                                },
                               ),
                             ),
                           ],
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.control,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: c.border),
-                          ),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              Icon(
-                                Icons.casino_outlined,
-                                size: 15,
-                                color: c.muted,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  '第三方引擎在此页专注互动冒险（RP / ADV 演出）；长篇小说创作请前往左侧「写作工坊」。',
-                                  style: UiText.sans(
-                                    11.5,
-                                    color: c.muted,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 5,
-                        children: [
-                          Text(
-                            l.textStudio_storyTitleLabel,
-                            style: UiText.sans(11.5, color: c.muted),
-                          ),
-                          TextStudioInputField(
-                            controller: titleCtrl,
-                            hint: l.textStudio_storyTitleHint,
-                          ),
-                        ],
                       ),
-                      if (engine == TextStoryEngine.thirdParty &&
-                          widget.data.personas.any((p) => !p.isEntity))
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              '主角档案（可选 · 展开 {{user}}）',
-                              style: UiText.sans(11.5, color: c.muted),
-                            ),
-                            Container(
-                              height: 32,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.control,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: c.border),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: selectedPersonaId ?? '',
-                                  isExpanded: true,
-                                  dropdownColor: c.raised,
-                                  style: UiText.sans(12, color: c.ink),
-                                  items: [
-                                    DropdownMenuItem<String>(
-                                      value: '',
-                                      child: Text(
-                                        '不绑定主角',
-                                        style: UiText.sans(12, color: c.faint),
-                                      ),
-                                    ),
-                                    for (final p in widget.data.personas.where(
-                                      (e) => !e.isEntity,
-                                    ))
-                                      DropdownMenuItem<String>(
-                                        value: p.id,
-                                        child: Text(
-                                          p.isDefault ? '${p.name}（默认）' : p.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (v) => setDialogState(
-                                    () => selectedPersonaId =
-                                        (v == null || v.isEmpty) ? null : v,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (widget.data.folders.isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              '所属文件夹（可选）',
-                              style: UiText.sans(11.5, color: c.muted),
-                            ),
-                            Container(
-                              height: 32,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.control,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: c.border),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: selectedFolderId ?? '',
-                                  isExpanded: true,
-                                  dropdownColor: c.raised,
-                                  style: UiText.sans(12, color: c.ink),
-                                  items: [
-                                    DropdownMenuItem<String>(
-                                      value: '',
-                                      child: Text(
-                                        '不归入文件夹（根目录）',
-                                        style: UiText.sans(12, color: c.faint),
-                                      ),
-                                    ),
-                                    for (final f in widget.data.folders)
-                                      DropdownMenuItem<String>(
-                                        value: f.id,
-                                        child: Text(
-                                          f.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (v) => setDialogState(
-                                    () => selectedFolderId =
-                                        (v == null || v.isEmpty) ? null : v,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 5,
-                        children: [
-                          Text(
-                            l.textStudio_openingLabel,
-                            style: UiText.sans(11.5, color: c.muted),
-                          ),
-                          TextStudioInputField(
-                            controller: openingCtrl,
-                            hint: l.textStudio_openingHint,
-                            minLines: 3,
-                            maxLines: 5,
-                          ),
-                        ],
-                      ),
+                    if (!isNaiStoryOnly &&
+                        !isAdventureOnly &&
+                        engine == TextStoryEngine.officialNai)
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        spacing: 8,
+                        spacing: 10,
                         children: [
-                          UiChipButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            children: [Text(l.common_cancel)],
+                          Expanded(
+                            child: _ModeChoiceCard(
+                              selected: mode == TextStoryMode.adventure,
+                              accentColor: c.ink,
+                              title: l.textStudio_modeAdventure,
+                              badge: 'Do / Say',
+                              description: l.textStudio_modeAdventureDesc,
+                              onTap: () => setDialogState(
+                                () => mode = TextStoryMode.adventure,
+                              ),
+                            ),
                           ),
-                          UiChipButton(
-                            primary: true,
-                            onPressed: () => Navigator.pop(ctx, true),
-                            children: [Text(l.textStudio_createAndStart)],
+                          Expanded(
+                            child: _ModeChoiceCard(
+                              selected: mode == TextStoryMode.story,
+                              accentColor: c.ink,
+                              title: l.textStudio_modeStory,
+                              badge: 'Story',
+                              description: l.textStudio_modeStoryDesc,
+                              onTap: () => setDialogState(
+                                () => mode = TextStoryMode.story,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    StudioField(
+                      label: l.textStudio_storyTitleLabel,
+                      child: StudioTextField(
+                        controller: titleCtrl,
+                        hint: l.textStudio_storyTitleHint,
+                        autofocus: true,
+                      ),
+                    ),
+                    if (showPersona && showFolder)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [
+                          Expanded(child: buildPersonaField()),
+                          Expanded(child: buildFolderField()),
+                        ],
+                      )
+                    else if (showPersona)
+                      buildPersonaField()
+                    else if (showFolder)
+                      buildFolderField(),
+                    StudioField(
+                      label: l.textStudio_openingLabel,
+                      trailing: '可选',
+                      child: StudioTextField(
+                        controller: openingCtrl,
+                        hint: l.textStudio_openingHint,
+                        minLines: 3,
+                        maxLines: 5,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
-      ),
       ),
     );
 
     if (created == true) {
+      final finalTitle = titleCtrl.text.trim();
+      final finalOpening = openingCtrl.text.trim();
       if (widget.actions.onCreateStoryDetailed != null) {
         widget.actions.onCreateStoryDetailed!(
           mode: mode,
-          title: titleCtrl.text.trim(),
-          opening: openingCtrl.text.trim(),
+          title: finalTitle,
+          opening: finalOpening,
           engine: engine,
           personaId: engine == TextStoryEngine.thirdParty
               ? (selectedPersonaId ?? '')
@@ -931,38 +732,107 @@ class _TextStudioViewState extends State<TextStudioView> {
       } else {
         widget.actions.onCreateStory(
           mode: mode,
-          title: titleCtrl.text.trim(),
-          opening: openingCtrl.text.trim(),
+          title: finalTitle,
+          opening: finalOpening,
           engine: engine,
         );
       }
     }
-    titleCtrl.dispose();
-    openingCtrl.dispose();
+    disposeAfterStudioDialog(
+      [titleCtrl, openingCtrl],
+      reduceAnimations: reduceAnimations,
+    );
   }
 
-  Future<void> _openContextDialog() async {
+  void _closeContextPopover() {
+    _contextPopoverEntry?.remove();
+    _contextPopoverEntry = null;
+  }
+
+  void _toggleContextPopover([Rect? triggerRect]) {
+    if (_contextPopoverEntry != null) {
+      _closeContextPopover();
+      return;
+    }
     final assembly = widget.data.contextAssembly;
     final story = widget.data.activeStory;
     if (assembly == null && story == null) return;
     final c = context.ui;
     final l = context.l10n;
+    final p = TextStudioContextPalette.of(c);
     final isThirdParty = story?.isThirdPartyEngine == true;
     final activeModel = widget.data.activeModel;
 
     if (isThirdParty && story != null) {
-      await _openThirdPartyContextDialog(
-        c: c,
-        l: l,
-        story: story,
-        activeModel: activeModel,
-        stats: widget.data.thirdPartyContextStats,
+      final stats = widget.data.thirdPartyContextStats;
+      final windowTokens =
+          (widget.data.piContextWindow != null &&
+                  widget.data.piContextWindow! > 0)
+              ? widget.data.piContextWindow!
+              : (stats?.contextWindow ?? activeModel.contextLimit);
+      final effectiveStats =
+          stats ??
+          ThirdPartyContextStats.compute(
+            story: story,
+            availableLorebooks: widget.data.lorebooks,
+            contextWindow: windowTokens,
+            persona: widget.data.activePersona,
+          );
+      final totalTok =
+          widget.data.piContextTokens ?? effectiveStats.estimatedTotalTokens;
+      final extraOverhead = math.max(
+        0,
+        totalTok - effectiveStats.estimatedTotalTokens,
+      );
+      final segments = <ContextBudgetSegment>[
+        ContextBudgetSegment(
+          id: 'static',
+          label: '静态前缀',
+          tokens: effectiveStats.staticTokens,
+          color: p.staticPrefix,
+        ),
+        ContextBudgetSegment(
+          id: 'lore',
+          label: '世界书',
+          tokens: effectiveStats.loreTokens,
+          color: p.lore,
+        ),
+        ContextBudgetSegment(
+          id: 'board',
+          label: '动态面板',
+          tokens: effectiveStats.boardTokens,
+          color: p.board,
+        ),
+        ContextBudgetSegment(
+          id: 'persona',
+          label: '人设设定',
+          tokens: effectiveStats.personaTokens + effectiveStats.notesTokens,
+          color: p.personaNotes,
+        ),
+        ContextBudgetSegment(
+          id: 'story',
+          label: '剧情正文',
+          tokens: effectiveStats.storyTokens,
+          color: p.story,
+        ),
+      ];
+      _contextPopoverEntry = showTextStudioContextPopover(
+        context: context,
+        popoverKey: const Key('text-studio-third-party-context-popover'),
+        triggerRect: triggerRect,
+        totalTokens: totalTok,
+        windowTokens: windowTokens,
+        segments: segments,
+        extraOverheadTokens: extraOverhead,
+        compactionThreshold: story.params.autoCompact
+            ? story.params.autoCompactThreshold
+            : null,
+        onDismiss: _closeContextPopover,
       );
       return;
     }
-    if (assembly == null) return;
 
-    final p = TextStudioContextPalette.of(c);
+    if (assembly == null) return;
     final naiTotal =
         assembly.memoryTokens +
         assembly.lorebookTokens +
@@ -994,341 +864,19 @@ class _TextStudioViewState extends State<TextStudioView> {
         color: p.personaNotes,
       ),
     ];
-
-    final loreCopy = assembly.triggeredLorebooks
-        .map((e) => '• ${e.name}: ${e.content.trim()}')
-        .join('\n');
-    final stopsCopy = assembly.stopSequences.isEmpty
-        ? '—'
-        : assembly.stopSequences.join(' , ');
-
-    final naiSectionsFront = <ContextInspectSectionData>[
-      if (assembly.systemPreview.trim().isNotEmpty)
-        ContextInspectSectionData(
-          id: 'nai_system',
-          segmentId: 'memory',
-          title: 'System / 模型前导',
-          tokens: estimateTextTokens(assembly.systemPreview),
-          accentColor: p.staticPrefix,
-          copyText: assembly.systemPreview.trim(),
-          bodyText: assembly.systemPreview.trim(),
-          initiallyExpanded: true,
-        ),
-      if (assembly.memoryPreview.trim().isNotEmpty)
-        ContextInspectSectionData(
-          id: 'nai_memory',
-          segmentId: 'memory',
-          title: l.textStudio_memoryTitle,
-          tokens: assembly.memoryTokens,
-          accentColor: p.staticPrefix,
-          copyText: assembly.memoryPreview.trim(),
-          bodyText: assembly.memoryPreview.trim(),
-          initiallyExpanded: assembly.systemPreview.trim().isEmpty,
-        ),
-    ];
-    final naiSectionsDynamic = <ContextInspectSectionData>[
-      if (assembly.triggeredLorebooks.isNotEmpty)
-        ContextInspectSectionData(
-          id: 'nai_lore',
-          segmentId: 'lore',
-          title: l.textStudio_loreTriggered,
-          subtitle: '${assembly.triggeredLorebooks.length} 条命中',
-          tokens: assembly.lorebookTokens,
-          accentColor: p.lore,
-          copyText: loreCopy,
-          bodyText: loreCopy,
-          initiallyExpanded: true,
-        ),
-      ContextInspectSectionData(
-        id: 'nai_stops',
-        segmentId: 'note',
-        title: l.textStudio_stopSequences,
-        subtitle: '${assembly.stopSequences.length} 项',
-        tokens: 0,
-        accentColor: p.personaNotes,
-        copyText: stopsCopy,
-        bodyText: stopsCopy,
-      ),
-    ];
-    final naiCopyAll = [
-      if (assembly.systemPreview.trim().isNotEmpty)
-        '[System]\n${assembly.systemPreview.trim()}',
-      if (assembly.memoryPreview.trim().isNotEmpty)
-        '[Memory]\n${assembly.memoryPreview.trim()}',
-      if (loreCopy.isNotEmpty) '[Lorebook]\n$loreCopy',
-      if (assembly.stopSequences.isNotEmpty) '[Stop Sequences]\n$stopsCopy',
-    ].join('\n\n');
-
-    await _runWithModalGuard(
-      () => showDialog<void>(
-        context: context,
-        builder: (ctx) => TextStudioContextDialog(
-          dialogKey: const Key('text-studio-official-context-dialog'),
-          engineBadge: l.textStudio_engineOfficial,
-          endpointSummary:
-              '${activeModel.displayName} · ${l.textStudio_endpointSummary} · ctx ${formatTextStudioTokens(assembly.contextBudget)}',
-          totalTokens: naiTotal,
-          windowTokens: assembly.contextBudget,
-          segments: naiSegments,
-          groups: [
-            if (naiSectionsFront.isNotEmpty)
-              ContextInspectGroupData(
-                title: '前导与 Memory',
-                badgeLabel: '固定置顶区',
-                badgeColor: p.staticPrefix,
-                totalTokens: assembly.memoryTokens,
-                sections: naiSectionsFront,
-              ),
-            ContextInspectGroupData(
-              title: '世界书与生成控制',
-              badgeLabel: '官方滑窗预算',
-              badgeColor: p.lore,
-              totalTokens: assembly.lorebookTokens + assembly.authorsNoteTokens,
-              sections: naiSectionsDynamic,
-            ),
-          ],
-          fullCopyPayload: naiCopyAll,
-        ),
-      ),
+    _contextPopoverEntry = showTextStudioContextPopover(
+      context: context,
+      popoverKey: const Key('text-studio-official-context-popover'),
+      triggerRect: triggerRect,
+      totalTokens: naiTotal,
+      windowTokens: assembly.contextBudget,
+      segments: naiSegments,
+      onDismiss: _closeContextPopover,
     );
   }
 
-  /// 第三方 Pi `story_gm` 专属上下文与 Token 预算弹窗（与 NovelAI 官方滑窗彻底分治）：
-  /// 按真实模型窗口（如 1M）、静态缓存前缀、每轮 `<turn_context>` 动态挂载与会话配置展示。
-  Future<void> _openThirdPartyContextDialog({
-    required UiColors c,
-    required AppLocalizations l,
-    required TextStory story,
-    required TextModelOption activeModel,
-    required ThirdPartyContextStats? stats,
-  }) async {
-    final p = TextStudioContextPalette.of(c);
-    final windowTokens =
-        (widget.data.piContextWindow != null &&
-                widget.data.piContextWindow! > 0)
-            ? widget.data.piContextWindow!
-            : (stats?.contextWindow ?? activeModel.contextLimit);
-    final effectiveStats =
-        stats ??
-        ThirdPartyContextStats.compute(
-          story: story,
-          availableLorebooks: widget.data.lorebooks,
-          contextWindow: windowTokens,
-          persona: widget.data.activePersona,
-        );
-    final maxOut =
-        activeModel.configuredMaxOutputTokens ??
-        activeModel.catalogMaxOutputTokens ??
-        activeModel.maxOutputTokensLimit;
-
-    final staticPreview = effectiveStats.staticPreview;
-    final staticTok = effectiveStats.staticTokens;
-    final loreTok = effectiveStats.loreTokens;
-    final boardTok = effectiveStats.boardTokens;
-    final personaNotesTok =
-        effectiveStats.personaTokens + effectiveStats.notesTokens;
-    final storyTextTok = effectiveStats.storyTokens;
-    final pinnedSnippets = effectiveStats.pinnedBoardSnippets;
-    final triggeredLore = effectiveStats.triggeredLorebooks;
-    final totalTok =
-        widget.data.piContextTokens ?? effectiveStats.estimatedTotalTokens;
-    final extraOverhead = math.max(
-      0,
-      totalTok - effectiveStats.estimatedTotalTokens,
-    );
-
-    final customStops = story.params.sendThirdPartySampling &&
-            story.params.sendStopSequences
-        ? story.params.stopSequences
-              .map((s) => s.trim())
-              .where((s) => s.isNotEmpty)
-              .toList()
-        : const <String>[];
-    final endpointSummary = [
-      activeModel.displayName,
-      if (activeModel.protocol.isNotEmpty) activeModel.protocol,
-      'ctx ${formatTextStudioTokens(windowTokens)}',
-      if (maxOut != null && maxOut > 0) 'out ${formatTextStudioTokens(maxOut)}',
-    ].join(' · ');
-
-    final enabledModules =
-        story.params.promptModules.where((m) => m.enabled).length;
-    final totalModules = story.params.promptModules.length;
-    final staticSubParts = <String>[
-      if (story.params.systemPromptPrefix.trim().isNotEmpty) '含前置',
-      if (totalModules > 0) '$enabledModules/$totalModules 预设模块',
-    ];
-
-    final personaAndNotesParts = <String>[
-      if (effectiveStats.personaPreview.trim().isNotEmpty)
-        '[主角档案]\n${effectiveStats.personaPreview.trim()}',
-      if (story.memory.trim().isNotEmpty)
-        '[${l.textStudio_boardNotesBackground}]\n${story.memory.trim()}',
-      if (story.authorsNote.trim().isNotEmpty)
-        '[${l.textStudio_boardNotesDirector}]\n${story.authorsNote.trim()}',
-    ];
-    final personaNotesBody = personaAndNotesParts.join('\n\n');
-    final personaNotesSubParts = <String>[
-      if (widget.data.activePersona != null &&
-          effectiveStats.personaPreview.trim().isNotEmpty)
-        widget.data.activePersona!.name,
-      if (story.memory.trim().isNotEmpty) '含背景设定',
-      if (story.authorsNote.trim().isNotEmpty) '含导演提示',
-    ];
-
-    final loreEval = effectiveStats.loreEvaluation;
-    final loreCopy = [
-      for (final item in loreEval.active)
-        '• ${item.entry.name} [${lorebookHitReasonLabel(item)}]: ${item.entry.content.trim()}',
-      if (loreEval.skipped.isNotEmpty)
-        '— 未注入：${loreEval.skipped.map((s) => '${s.entry.name}(${lorebookSkipReasonLabel(s)})').join('、')}',
-    ].join('\n');
-    final boardCopy = pinnedSnippets.join('\n\n');
-    final stopsCopy = customStops.join(' , ');
-
-    final segments = <ContextBudgetSegment>[
-      ContextBudgetSegment(
-        id: 'static',
-        label: '静态前缀',
-        tokens: staticTok,
-        color: p.staticPrefix,
-      ),
-      ContextBudgetSegment(
-        id: 'lore',
-        label: '世界书',
-        tokens: loreTok,
-        color: p.lore,
-      ),
-      ContextBudgetSegment(
-        id: 'board',
-        label: '动态面板',
-        tokens: boardTok,
-        color: p.board,
-      ),
-      ContextBudgetSegment(
-        id: 'persona',
-        label: '人设设定',
-        tokens: personaNotesTok,
-        color: p.personaNotes,
-      ),
-      ContextBudgetSegment(
-        id: 'story',
-        label: '剧情正文',
-        tokens: storyTextTok,
-        color: p.story,
-      ),
-    ];
-
-    final dynamicSections = <ContextInspectSectionData>[
-      if (triggeredLore.isNotEmpty)
-        ContextInspectSectionData(
-          id: 'tp_lore',
-          segmentId: 'lore',
-          title: '命中世界书',
-          subtitle: loreEval.skipped.isNotEmpty
-              ? '${loreEval.active.length} / ${loreEval.active.length + loreEval.skipped.length} 条命中'
-              : '${triggeredLore.length} 条命中',
-          tokens: loreTok,
-          accentColor: p.lore,
-          copyText: loreCopy,
-          loreEvaluation: loreEval,
-          initiallyExpanded: true,
-        ),
-      if (pinnedSnippets.isNotEmpty)
-        ContextInspectSectionData(
-          id: 'tp_board',
-          segmentId: 'board',
-          title: '动态面板挂载',
-          subtitle: '${pinnedSnippets.length} 张置顶卡',
-          tokens: boardTok,
-          accentColor: p.board,
-          copyText: boardCopy,
-          bodyText: boardCopy,
-        ),
-      if (personaNotesBody.isNotEmpty)
-        ContextInspectSectionData(
-          id: 'tp_persona_notes',
-          segmentId: 'persona',
-          title: '主角档案与背景 / 导演提示',
-          subtitle: personaNotesSubParts.join(' · '),
-          tokens: personaNotesTok,
-          accentColor: p.personaNotes,
-          copyText: personaNotesBody,
-          bodyText: personaNotesBody,
-        ),
-      if (customStops.isNotEmpty)
-        ContextInspectSectionData(
-          id: 'tp_stops',
-          segmentId: 'static',
-          title: l.textStudio_stopSequences,
-          subtitle: '${customStops.length} 项',
-          tokens: 0,
-          accentColor: p.story,
-          copyText: stopsCopy,
-          bodyText: stopsCopy,
-        ),
-    ];
-
-    final fullCopyPayload = [
-      if (staticPreview.trim().isNotEmpty) staticPreview.trim(),
-      if (loreCopy.isNotEmpty) '[命中世界书]\n$loreCopy',
-      if (boardCopy.isNotEmpty) '[动态面板]\n$boardCopy',
-      if (personaNotesBody.isNotEmpty) personaNotesBody,
-      if (stopsCopy.isNotEmpty) '[停止序列]\n$stopsCopy',
-    ].join('\n\n');
-
-    await _runWithModalGuard(
-      () => showDialog<void>(
-        context: context,
-        builder: (ctx) => TextStudioContextDialog(
-          dialogKey: const Key('text-studio-third-party-context-dialog'),
-          engineBadge: l.textStudio_engineThirdParty,
-          endpointSummary: endpointSummary,
-          totalTokens: totalTok,
-          windowTokens: windowTokens,
-          segments: segments,
-          extraOverheadTokens: extraOverhead,
-          compactionThreshold: story.params.autoCompact
-              ? story.params.autoCompactThreshold
-              : null,
-          keepThinkingEnabled: story.params.keepThinkingHistory,
-          autoCompactEnabled: story.params.autoCompact,
-          compacting: widget.data.compacting,
-          canCompact: !widget.data.generating && story.blocks.length >= 2,
-          onCompactNow: widget.actions.onCompactNow,
-          groups: [
-            ContextInspectGroupData(
-              title: '静态前缀层',
-              badgeLabel: '护 KV 缓存 · 跨回合不变',
-              badgeColor: p.staticPrefix,
-              totalTokens: staticTok,
-              sections: [
-                ContextInspectSectionData(
-                  id: 'tp_static',
-                  segmentId: 'static',
-                  title: 'System 与静态预设',
-                  subtitle: staticSubParts.join(' · '),
-                  tokens: staticTok,
-                  accentColor: p.staticPrefix,
-                  copyText: staticPreview.trim(),
-                  bodyText: staticPreview.trim(),
-                  initiallyExpanded: true,
-                ),
-              ],
-            ),
-            if (dynamicSections.isNotEmpty)
-              ContextInspectGroupData(
-                title: '动态上下文挂载',
-                badgeLabel: '<turn_context> · 慢变化区差量去重',
-                badgeColor: p.board,
-                totalTokens: effectiveStats.dynamicTokens,
-                sections: dynamicSections,
-              ),
-          ],
-          fullCopyPayload: fullCopyPayload,
-        ),
-      ),
-    );
+  Future<void> _openContextDialog() async {
+    _toggleContextPopover();
   }
 
   Future<void> _openCompactionSummaryDialog(
@@ -2661,6 +2209,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       data: widget.data,
                                       actions: widget.actions,
                                       onOpenContextModal: _openContextDialog,
+                                      onOpenContextWithRect:
+                                          _toggleContextPopover,
                                       externalFillNotifier:
                                           _composerFillNotifier,
                                       showScrollToBottom: _showScrollToBottom,
@@ -3952,61 +3502,29 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       ),
                                     ),
                                     Expanded(
-                                      child: Container(
-                                        height: 30,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: c.control,
-                                          borderRadius: BorderRadius.circular(
-                                            6,
+                                      child: StudioSelect<String>(
+                                        compact: true,
+                                        value: selectedPersonaId ?? '',
+                                        placeholder: '不绑定主角（{{user}} → 你）',
+                                        options: [
+                                          const StudioSelectOption<String>(
+                                            value: '',
+                                            label: '不绑定主角（{{user}} → 你）',
                                           ),
-                                          border: Border.all(color: c.border),
-                                        ),
-                                        child: DropdownButtonHideUnderline(
-                                          child: DropdownButton<String>(
-                                            value: selectedPersonaId ?? '',
-                                            isExpanded: true,
-                                            dropdownColor: c.raised,
-                                            style: UiText.sans(
-                                              12,
-                                              color: c.ink,
+                                          for (final p
+                                              in widget.data.personas.where(
+                                                (e) => !e.isEntity,
+                                              ))
+                                            StudioSelectOption<String>(
+                                              value: p.id,
+                                              label: p.isDefault
+                                                  ? '${p.name}（默认）'
+                                                  : p.name,
                                             ),
-                                            items: [
-                                              DropdownMenuItem<String>(
-                                                value: '',
-                                                child: Text(
-                                                  '不绑定主角（{{user}} → 你）',
-                                                  style: UiText.sans(
-                                                    12,
-                                                    color: c.faint,
-                                                  ),
-                                                ),
-                                              ),
-                                              for (final p
-                                                  in widget.data.personas.where(
-                                                    (e) => !e.isEntity,
-                                                  ))
-                                                DropdownMenuItem<String>(
-                                                  value: p.id,
-                                                  child: Text(
-                                                    p.isDefault
-                                                        ? '${p.name}（默认）'
-                                                        : p.name,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                            ],
-                                            onChanged: (v) => setDialogState(
-                                              () => selectedPersonaId =
-                                                  (v == null || v.isEmpty)
-                                                  ? null
-                                                  : v,
-                                            ),
-                                          ),
+                                        ],
+                                        onChanged: (v) => setDialogState(
+                                          () => selectedPersonaId =
+                                              v.isEmpty ? null : v,
                                         ),
                                       ),
                                     ),
@@ -6824,11 +6342,13 @@ class _EngineChoiceCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: selected ? accentColor.withValues(alpha: .10) : c.page,
+              color: selected
+                  ? c.control
+                  : (c.dark ? const Color(0xFF121212) : c.page),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: selected ? accentColor : c.border,
-                width: selected ? 1.5 : 1,
+                width: selected ? 1.2 : 1,
               ),
             ),
             child: Column(
@@ -6850,6 +6370,28 @@ class _EngineChoiceCard extends StatelessWidget {
                           color: c.ink,
                         ),
                       ),
+                    ),
+                    Container(
+                      width: 14,
+                      height: 14,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected ? accentColor : c.strong,
+                          width: 1.4,
+                        ),
+                      ),
+                      child: selected
+                          ? Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: accentColor,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          : null,
                     ),
                   ],
                 ),

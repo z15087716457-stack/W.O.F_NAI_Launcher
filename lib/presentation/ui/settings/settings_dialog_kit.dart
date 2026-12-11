@@ -131,15 +131,20 @@ class SettingsDialogFrame extends StatelessWidget {
                       height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: (danger ? c.error : c.accent).withValues(
-                          alpha: .09,
+                        color: danger
+                            ? c.error.withValues(alpha: .10)
+                            : c.control,
+                        border: Border.all(
+                          color: danger
+                              ? c.error.withValues(alpha: .34)
+                              : c.border,
                         ),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: UiGlyph(
                         glyph!,
-                        size: 17,
-                        color: danger ? c.error : c.accent,
+                        size: 16,
+                        color: danger ? c.error : c.ink,
                       ),
                     ),
                   Expanded(
@@ -321,16 +326,16 @@ class _SettingsTextAreaState extends State<SettingsTextArea> {
           color: widget.error
               ? c.error
               : on
-              ? c.accent
+              ? (c.dark ? const Color(0xFF6E6E6E) : const Color(0xFF525252))
               : c.border,
         ),
         boxShadow: on
             ? [
                 BoxShadow(
-                  color: (widget.error ? c.error : c.accent).withValues(
-                    alpha: .16,
+                  color: (widget.error ? c.error : c.ink).withValues(
+                    alpha: c.dark ? .09 : .07,
                   ),
-                  spreadRadius: 3,
+                  spreadRadius: 2.5,
                 ),
               ]
             : null,
@@ -342,7 +347,7 @@ class _SettingsTextAreaState extends State<SettingsTextArea> {
         minLines: widget.minLines,
         maxLines: widget.maxLines,
         style: style,
-        cursorColor: c.accent,
+        cursorColor: c.ink,
         decoration: uiBareDecoration(
           hintText: widget.hint,
           hintStyle: style.copyWith(color: c.faint),

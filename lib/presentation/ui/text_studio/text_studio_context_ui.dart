@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_v2_dialogs.dart';
 
@@ -95,6 +96,7 @@ class TextStudioContextCapsule extends StatefulWidget {
     required this.budgetTok,
     this.compactionThreshold,
     required this.onTap,
+    this.onTapWithRect,
   });
 
   final TextContextAssembly? assembly;
@@ -103,6 +105,7 @@ class TextStudioContextCapsule extends StatefulWidget {
   final int budgetTok;
   final double? compactionThreshold;
   final VoidCallback onTap;
+  final ValueChanged<Rect>? onTapWithRect;
 
   @override
   State<TextStudioContextCapsule> createState() =>
@@ -110,7 +113,24 @@ class TextStudioContextCapsule extends StatefulWidget {
 }
 
 class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
+  final _capsuleAnchorKey = GlobalKey();
   var _hover = false;
+
+  void _handleTap() {
+    final withRect = widget.onTapWithRect;
+    if (withRect != null) {
+      final box =
+          _capsuleAnchorKey.currentContext?.findRenderObject() as RenderBox?;
+      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize && overlayBox != null) {
+        final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+        withRect(topLeft & box.size);
+        return;
+      }
+    }
+    widget.onTap();
+  }
 
   List<ContextBudgetSegment> _buildSegments(TextStudioContextPalette p) {
     final tp = widget.thirdPartyStats;
@@ -230,11 +250,13 @@ class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          key: const Key('text-studio-context-capsule'),
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
+        child: Container(
+          key: _capsuleAnchorKey,
+          child: GestureDetector(
+            key: const Key('text-studio-context-capsule'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _handleTap,
+            child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -288,6 +310,7 @@ class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1574,6 +1597,330 @@ class _CompactSessionButtonState extends State<_CompactSessionButton> {
               Text(
                 widget.label,
                 style: UiText.sans(11.5, weight: FontWeight.w600, color: fg),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// #3 互动冒险 / NovelAI 续写 精简向上上下文浮窗（只保留顶部水位与构成卡片，去掉整屏弹窗和折叠大段）。
+OverlayEntry showTextStudioContextPopover({
+  required BuildContext context,
+  required Key popoverKey,
+  required int totalTokens,
+  required int windowTokens,
+  required List<ContextBudgetSegment> segments,
+  required VoidCallback onDismiss,
+  Rect? triggerRect,
+  int extraOverheadTokens = 0,
+  double? compactionThreshold,
+}) {
+  final overlayState = Overlay.of(context, rootOverlay: true);
+  final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
+  final screen = overlayBox?.size ?? MediaQuery.sizeOf(context);
+  const popoverWidth = 436.0;
+  final clampedWidth = math.min(popoverWidth, math.max(280.0, screen.width - 20));
+  final left = triggerRect != null
+      ? triggerRect.left
+            .clamp(10.0, math.max(10.0, screen.width - clampedWidth - 10.0))
+            .toDouble()
+      : ((screen.width - clampedWidth) / 2)
+            .clamp(10.0, math.max(10.0, screen.width - clampedWidth - 10.0))
+            .toDouble();
+  final bottom = triggerRect != null
+      ? (screen.height - triggerRect.top + 8.0)
+            .clamp(16.0, math.max(16.0, screen.height - 80.0))
+            .toDouble()
+      : 84.0;
+
+  final entry = OverlayEntry(
+    builder: (_) => _TextStudioContextUpwardPopover(
+      popoverKey: popoverKey,
+      left: left,
+      bottom: bottom,
+      width: clampedWidth,
+      totalTokens: totalTokens,
+      windowTokens: windowTokens,
+      segments: segments,
+      extraOverheadTokens: extraOverheadTokens,
+      compactionThreshold: compactionThreshold,
+      onDismiss: onDismiss,
+    ),
+  );
+  overlayState.insert(entry);
+  return entry;
+}
+
+class _TextStudioContextUpwardPopover extends StatelessWidget {
+  const _TextStudioContextUpwardPopover({
+    required this.popoverKey,
+    required this.left,
+    required this.bottom,
+    required this.width,
+    required this.totalTokens,
+    required this.windowTokens,
+    required this.segments,
+    required this.extraOverheadTokens,
+    required this.compactionThreshold,
+    required this.onDismiss,
+  });
+
+  final Key popoverKey;
+  final double left;
+  final double bottom;
+  final double width;
+  final int totalTokens;
+  final int windowTokens;
+  final List<ContextBudgetSegment> segments;
+  final int extraOverheadTokens;
+  final double? compactionThreshold;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final p = TextStudioContextPalette.of(c);
+    final window = windowTokens <= 0 ? 28672 : windowTokens;
+    final remaining = math.max(0, window - totalTokens);
+    final ratio = (totalTokens / window).clamp(0.0, 1.0);
+    final usagePct = ratio * 100;
+    final threshold = compactionThreshold?.clamp(0.5, 0.98);
+    final isCritical = ratio >= 0.92;
+    final isWarn =
+        !isCritical &&
+        ((threshold != null && ratio >= threshold) || ratio >= 0.80);
+    final statusColor = isCritical
+        ? p.critical
+        : isWarn
+        ? p.warn
+        : p.lore;
+    final statusLabel = isCritical
+        ? '接近上限'
+        : isWarn
+        ? '建议压缩'
+        : '窗口充裕';
+    final pctLabel = usagePct < 1 && totalTokens > 0
+        ? '${usagePct.toStringAsFixed(2)}%'
+        : '${usagePct.toStringAsFixed(1)}%';
+
+    final nonZeroSegments = segments
+        .where((s) => s.tokens > 0)
+        .toList(growable: false);
+    final compositionSum = math.max(
+      1,
+      nonZeroSegments.fold<int>(0, (sum, e) => sum + e.tokens),
+    );
+
+    return Positioned.fill(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) => onDismiss(),
+                  onSecondaryTapDown: (_) => onDismiss(),
+                ),
+              ),
+              Positioned(
+                left: left,
+                bottom: bottom,
+                width: width,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 130),
+                  curve: Curves.easeOutCubic,
+                  builder: (ctx, t, child) => Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, 6 * (1 - t)),
+                      child: child,
+                    ),
+                  ),
+                  child: UiPopoverSurface(
+                    key: popoverKey,
+                    width: width,
+                    radius: 12,
+                    padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 11,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: formatTextStudioTokens(totalTokens),
+                                      style: UiText.mono(
+                                        19,
+                                        weight: FontWeight.w700,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          ' / ${formatTextStudioTokens(window)} tokens',
+                                      style: UiText.mono(11.5, color: c.faint),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: .11),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: statusColor.withValues(alpha: .26),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 5,
+                                children: [
+                                  Container(
+                                    width: 5.5,
+                                    height: 5.5,
+                                    decoration: BoxDecoration(
+                                      color: statusColor,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$pctLabel · $statusLabel',
+                                    style: UiText.mono(
+                                      10.5,
+                                      weight: FontWeight.w500,
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 5,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '窗口总水位',
+                                  style: UiText.sans(10.5, color: c.muted),
+                                ),
+                                const Spacer(),
+                                if (threshold != null) ...[
+                                  Text(
+                                    '自动压缩 ${(threshold * 100).round()}%',
+                                    style: UiText.mono(
+                                      10,
+                                      color: p.warn.withValues(alpha: .9),
+                                    ),
+                                  ),
+                                  Text(
+                                    ' · ',
+                                    style: UiText.mono(10, color: c.faint),
+                                  ),
+                                ],
+                                Text(
+                                  '余量 ${formatTextStudioTokens(remaining)}',
+                                  style: UiText.mono(10.5, color: c.muted),
+                                ),
+                              ],
+                            ),
+                            SizedBox(
+                              height: 11,
+                              child: CustomPaint(
+                                painter: _WindowWatermarkPainter(
+                                  ratio: ratio,
+                                  threshold: threshold,
+                                  trackColor: c.dark
+                                      ? const Color(0xFF1F1F24)
+                                      : c.control,
+                                  fillColor: isCritical
+                                      ? p.critical
+                                      : isWarn
+                                      ? p.warn
+                                      : p.board,
+                                  tickColor: p.warn.withValues(alpha: .72),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (nonZeroSegments.isNotEmpty) ...[
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 5,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '已用构成（按 ${formatTextStudioTokens(compositionSum)} 拆分）',
+                                    style: UiText.sans(10.5, color: c.muted),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    extraOverheadTokens > 50
+                                        ? '含会话历史 +${formatTextStudioTokens(extraOverheadTokens)}'
+                                        : '${nonZeroSegments.length} 个注入段',
+                                    style: UiText.mono(10, color: c.faint),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(
+                                height: 6.5,
+                                child: CustomPaint(
+                                  painter: _CompositionBarPainter(
+                                    segments: nonZeroSegments,
+                                    total: compositionSum,
+                                    highlightedId: null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            spacing: 6,
+                            children: [
+                              for (final seg in segments)
+                                Expanded(
+                                  child: _SegmentMetricTile(
+                                    segment: seg,
+                                    pct: seg.tokens <= 0
+                                        ? 0
+                                        : ((seg.tokens / compositionSum) * 100)
+                                              .round(),
+                                    selected: false,
+                                    dimmed: false,
+                                    onTap: null,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

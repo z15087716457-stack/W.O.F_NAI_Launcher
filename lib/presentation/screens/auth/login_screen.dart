@@ -12,6 +12,9 @@ import '../../providers/auth_mode_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/guest_session_provider.dart';
 import '../../themes/studio_typography.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../../widgets/auth/account_avatar.dart';
 import '../../widgets/auth/entry_controls.dart';
 import '../../widgets/auth/login_form_container.dart';
@@ -422,22 +425,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     SavedAccount account,
   ) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showStudioDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.auth_deleteAccount),
-        content: Text(l10n.auth_deleteAccountConfirm(account.displayName)),
+      builder: (dialogContext) => StudioDialogFrame(
+        width: 408,
+        title: l10n.auth_deleteAccount,
+        icon: Icons.delete_outline_rounded,
+        danger: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.pop(dialogContext, false),
+        body: Text(
+          l10n.auth_deleteAccountConfirm(account.displayName),
+          style: UiText.sans(13, color: dialogContext.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: l10n.common_cancel,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.common_cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
+          StudioDialogBtn(
+            label: l10n.common_delete,
+            tone: StudioDialogBtnTone.danger,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.common_delete),
           ),
         ],
       ),

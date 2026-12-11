@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:nai_launcher/presentation/widgets/autocomplete/tag_meaning.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_edit.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -719,10 +721,10 @@ void main() {
       // The reading-width choice lives in the Aa popover on the header now.
       await tester.tap(find.byKey(const ValueKey('wiki-reading-button')));
       await tester.pumpAndSettle();
-      final width = tester.widget<SegmentedButton<bool>>(
+      final width = tester.widget<UiSegmented<bool>>(
         find.byKey(const ValueKey('wiki-reading-width')),
       );
-      width.onSelectionChanged!({true});
+      width.onChanged(true);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -739,10 +741,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wiki-reading-button')));
       await tester.pumpAndSettle();
       tester
-          .widget<SegmentedButton<bool>>(
+          .widget<UiSegmented<bool>>(
             find.byKey(const ValueKey('wiki-reading-width')),
           )
-          .onSelectionChanged!({false});
+          .onChanged(false);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -802,15 +804,11 @@ void main() {
         'wiki-reading-width',
         'wiki-reading-language',
       ]) {
-        final dynamic segment = tester.widget(find.byKey(ValueKey(key)));
-        final ButtonStyle style = segment.style;
-        final selected = style.backgroundColor!.resolve({
-          WidgetState.selected,
-        })!;
-        final unselected = style.backgroundColor!.resolve({})!;
+        final ctx = tester.element(find.byKey(ValueKey(key)));
+        final ui = ctx.ui;
         expect(
-          selected.computeLuminance(),
-          greaterThan(unselected.computeLuminance()),
+          ui.selectedSegment.computeLuminance(),
+          greaterThan(ui.control.computeLuminance()),
         );
       }
       final button = find.byKey(const ValueKey('wiki-auto-translate'));
@@ -874,18 +872,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(auto.enabled, isFalse);
       tester
-          .widget<SegmentedButton<bool>>(
+          .widget<UiSegmented<bool>>(
             find.byKey(const ValueKey('wiki-reading-width')),
           )
-          .onSelectionChanged!({true});
+          .onChanged(true);
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<SegmentedButton<bool>>(
+            .widget<UiSegmented<bool>>(
               find.byKey(const ValueKey('wiki-reading-width')),
             )
             .selected,
-        {true},
+        isTrue,
       );
       await capture(tester, 'narrow-reading-dialog');
       expect(tester.takeException(), isNull);
@@ -1559,10 +1557,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wiki-reading-button')));
       await tester.pumpAndSettle();
       tester
-          .widget<SegmentedButton<double>>(
+          .widget<UiSegmented<double>>(
             find.byKey(const ValueKey('wiki-text-size')),
           )
-          .onSelectionChanged!({17});
+          .onChanged(17);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -2072,11 +2070,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<SegmentedButton<WikiReadingMode>>(
+            .widget<UiSegmented<WikiReadingMode>>(
               find.byKey(const Key('wiki-reading-language')),
             )
             .selected,
-        {WikiReadingMode.original},
+        WikiReadingMode.original,
       );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -2092,11 +2090,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<SegmentedButton<WikiReadingMode>>(
+            .widget<UiSegmented<WikiReadingMode>>(
               find.byKey(const Key('wiki-reading-language')),
             )
             .selected,
-        {WikiReadingMode.translation},
+        WikiReadingMode.translation,
       );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -2450,10 +2448,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wiki-reading-button')));
       await tester.pumpAndSettle();
       tester
-          .widget<SegmentedButton<WikiReadingMode>>(
+          .widget<UiSegmented<WikiReadingMode>>(
             find.byKey(const Key('wiki-reading-language')),
           )
-          .onSelectionChanged!({WikiReadingMode.bilingual});
+          .onChanged(WikiReadingMode.bilingual);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();

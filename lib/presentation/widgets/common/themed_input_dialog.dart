@@ -1,6 +1,6 @@
-import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
+import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 
 /// 通用输入对话框
 ///
@@ -72,7 +72,7 @@ class ThemedInputDialog extends StatefulWidget {
     bool multiline = false,
     int maxLines = 5,
   }) {
-    return showDialog<String>(
+    return showStudioDialog<String>(
       context: context,
       builder: (ctx) => ThemedInputDialog(
         title: title,
@@ -138,53 +138,56 @@ class _ThemedInputDialogState extends State<ThemedInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = context.l10n;
     final confirmText = widget.confirmText ?? l10n.common_confirm;
     final cancelText = widget.cancelText ?? l10n.common_cancel;
+    final input = StudioTextField(
+      controller: _controller,
+      autofocus: true,
+      hint: widget.hintText,
+      minLines: widget.multiline ? 3 : 1,
+      maxLines: widget.multiline ? widget.maxLines : 1,
+      error: _errorText != null,
+      onChanged: _validate,
+      onSubmitted: widget.multiline ? null : (_) => _submit(),
+    );
 
-    return AlertDialog(
-      backgroundColor: theme.colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      title: Text(
-        widget.title,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: theme.colorScheme.onSurface,
-        ),
-      ),
-      content: SizedBox(
-        width: widget.multiline ? 400 : 280,
-        child: ThemedInput(
-          controller: _controller,
-          autofocus: true,
-          maxLines: widget.multiline ? widget.maxLines : 1,
-          minLines: widget.multiline ? 3 : 1,
-          decoration: InputDecoration(
-            labelText: widget.labelText,
-            hintText: widget.hintText,
-            border: const OutlineInputBorder(),
-            errorText: _errorText,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
+    return StudioDialogFrame(
+      width: widget.multiline ? 460 : 396,
+      title: widget.title,
+      showHeaderDivider: false,
+      body: widget.labelText != null && widget.labelText!.isNotEmpty
+          ? StudioField(
+              label: widget.labelText!,
+              error: _errorText,
+              child: input,
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                input,
+                if (_errorText != null && _errorText!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _errorText!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ),
-          onChanged: _validate,
-          onSubmitted: widget.multiline ? null : (_) => _submit(),
-        ),
-      ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: cancelText,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            cancelText,
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          ),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          label: confirmText,
+          tone: StudioDialogBtnTone.primary,
           onPressed: _canSubmit ? _submit : null,
-          child: Text(confirmText),
         ),
       ],
     );

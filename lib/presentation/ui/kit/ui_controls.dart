@@ -14,16 +14,22 @@ class UiSegmented<T> extends StatelessWidget {
     required this.selected,
     required this.labelOf,
     required this.onChanged,
+    this.iconOf,
     this.height = 30,
     this.itemPadding = 11,
+    this.expand = false,
+    this.bordered = false,
   });
 
   final List<T> values;
   final T selected;
   final String Function(T value) labelOf;
+  final Widget? Function(T value)? iconOf;
   final ValueChanged<T> onChanged;
   final double height;
   final double itemPadding;
+  final bool expand;
+  final bool bordered;
 
   @override
   Widget build(BuildContext context) {
@@ -34,18 +40,31 @@ class UiSegmented<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.control,
         borderRadius: BorderRadius.circular(8),
+        border: bordered ? Border.all(color: c.border) : null,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
           for (final (i, v) in values.indexed) ...[
             if (i > 0) const SizedBox(width: 2),
-            _Segment(
-              label: labelOf(v),
-              selected: v == selected,
-              padding: itemPadding,
-              onTap: () => onChanged(v),
-            ),
+            if (expand)
+              Expanded(
+                child: _Segment(
+                  label: labelOf(v),
+                  icon: iconOf?.call(v),
+                  selected: v == selected,
+                  padding: itemPadding,
+                  onTap: () => onChanged(v),
+                ),
+              )
+            else
+              _Segment(
+                label: labelOf(v),
+                icon: iconOf?.call(v),
+                selected: v == selected,
+                padding: itemPadding,
+                onTap: () => onChanged(v),
+              ),
           ],
         ],
       ),
@@ -59,9 +78,11 @@ class _Segment extends StatefulWidget {
     required this.selected,
     required this.padding,
     required this.onTap,
+    this.icon,
   });
 
   final String label;
+  final Widget? icon;
   final bool selected;
   final double padding;
   final VoidCallback onTap;
@@ -77,6 +98,7 @@ class _SegmentState extends State<_Segment> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final on = widget.selected;
+    final fg = on || _hover ? c.ink : c.muted;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -100,14 +122,30 @@ class _SegmentState extends State<_Segment> {
                   ]
                 : null,
           ),
-          child: Text(
-            widget.label,
-            maxLines: 1,
-            style: UiText.sans(
-              12.5,
-              weight: on ? FontWeight.w600 : FontWeight.w400,
-              color: on || _hover ? c.ink : c.muted,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (widget.icon != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(color: fg, size: 13.5),
+                  child: widget.icon!,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(
+                    12.5,
+                    weight: on ? FontWeight.w600 : FontWeight.w400,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -196,10 +234,11 @@ class _UiChipButtonState extends State<UiChipButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final primaryHover = Color.lerp(c.ink, c.dark ? Colors.white : c.muted, .18)!;
     final bg = widget.primary
-        ? (_hover ? Color.lerp(c.brand, Colors.black, .08)! : c.brand)
+        ? (_hover ? primaryHover : c.ink)
         : (_hover ? c.hover : c.card);
-    final fg = widget.primary ? c.onBrand : c.ink;
+    final fg = widget.primary ? c.bg : c.ink;
     return Semantics(
       button: true,
       label: widget.semanticLabel,
@@ -217,13 +256,17 @@ class _UiChipButtonState extends State<UiChipButton> {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               color: bg,
-              border: Border.all(color: widget.primary ? c.brand : c.border),
+              border: Border.all(color: widget.primary ? c.ink : c.border),
               borderRadius: BorderRadius.circular(8),
             ),
             child: IconTheme.merge(
               data: IconThemeData(color: fg),
               child: DefaultTextStyle.merge(
-                style: UiText.sans(12.5, color: fg),
+                style: UiText.sans(
+                  12.5,
+                  weight: widget.primary ? FontWeight.w600 : FontWeight.w400,
+                  color: fg,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 8,

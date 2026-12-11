@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_character_workbench.dart';
 import 'text_studio_contract.dart';
@@ -76,6 +77,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     required TextStageEntityKind initialKind,
   }) async {
     final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final nameCtrl = TextEditingController();
     final idCtrl = TextEditingController();
     var kind = initialKind;
@@ -84,120 +86,103 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     var scale = initialKind == TextStageEntityKind.giant ? 1.45 : 1.0;
     var flip = false;
 
-    final created = await showDialog<TextStageEntity>(
+    final created = await showStudioDialog<TextStageEntity>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => AlertDialog(
-          backgroundColor: c.raised,
-          title: Text(
-            initialKind == TextStageEntityKind.person
-                ? '新建角色立绘'
-                : '新建道具 / 实体',
-            style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-          ),
-          content: SizedBox(
-            width: 390,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [
-                  TextField(
+        builder: (ctx, setModal) => StudioDialogFrame(
+          width: 448,
+          title: initialKind == TextStageEntityKind.person
+              ? '新建角色立绘'
+              : '新建道具 / 实体',
+          body: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                StudioField(
+                  label: '实体名称',
+                  trailing: '如 阿柊 / 旧无线电',
+                  child: StudioTextField(
                     controller: nameCtrl,
                     autofocus: true,
-                    style: UiText.sans(12.5, color: c.ink),
-                    decoration: InputDecoration(
-                      labelText: '实体名称（如 阿柊 / 旧无线电 / 场景物件）',
-                      labelStyle: UiText.sans(11.5, color: c.muted),
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
+                    hint: '输入实体显示名',
                   ),
-                  TextField(
+                ),
+                StudioField(
+                  label: '调用 ID',
+                  trailing: '留空自动生成',
+                  child: StudioTextField(
                     controller: idCtrl,
-                    style: UiText.mono(12, color: c.ink),
-                    decoration: InputDecoration(
-                      labelText: '调用 ID（留空自动生成，GM 通过 id 调用）',
-                      labelStyle: UiText.sans(11.5, color: c.muted),
-                      hintText: 'ahiu / radio / titan',
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
+                    mono: true,
+                    hint: 'ahiu / radio / titan',
                   ),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Text('类型', style: UiText.sans(11.5, color: c.muted)),
-                      for (final k in TextStageEntityKind.values)
-                        ChoiceChip(
-                          label: Text(
-                            k.labelZh,
-                            style: UiText.sans(11, color: c.ink),
-                          ),
-                          selected: kind == k,
-                          onSelected: (_) => setModal(() {
-                            kind = k;
-                            if (k == TextStageEntityKind.giant) {
-                              scale = 1.45;
-                              layered = false;
-                            } else if (k == TextStageEntityKind.prop) {
-                              scale = 1.0;
-                              layered = false;
-                            } else {
-                              scale = 1.0;
-                            }
-                          }),
-                        ),
-                    ],
+                ),
+                StudioField(
+                  label: '类型',
+                  child: studioSegmented<TextStageEntityKind>(
+                    values: TextStageEntityKind.values,
+                    selected: kind,
+                    height: 30,
+                    labelOf: (k) => k.labelZh,
+                    onChanged: (k) => setModal(() {
+                      kind = k;
+                      if (k == TextStageEntityKind.giant) {
+                        scale = 1.45;
+                        layered = false;
+                      } else if (k == TextStageEntityKind.prop) {
+                        scale = 1.0;
+                        layered = false;
+                      } else {
+                        scale = 1.0;
+                      }
+                    }),
                   ),
-                  if (kind == TextStageEntityKind.person)
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        'Galgame 身体 + 头部表情分层结构',
-                        style: UiText.sans(12, color: c.ink),
-                      ),
-                      subtitle: Text(
-                        '开启后可分别上传同画布身体图与透明头部表情图，自由组合换装与表情。',
-                        style: UiText.sans(10.5, color: c.muted),
-                      ),
-                      value: layered,
-                      onChanged: (v) => setModal(() => layered = v),
-                    ),
-                  _SlotPickerRow(
-                    value: slot,
-                    onChanged: (s) => setModal(() => slot = s),
-                  ),
+                ),
+                if (kind == TextStageEntityKind.person)
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      '默认水平镜像朝向（flip）',
+                      'Galgame 身体 + 头部表情分层结构',
                       style: UiText.sans(12, color: c.ink),
                     ),
                     subtitle: Text(
-                      '适合侧面立绘互相对峙；演出中 GM 也可随时通过 flip 动态转向。',
+                      '开启后可分别上传同画布身体图与透明头部表情图，自由组合换装与表情。',
                       style: UiText.sans(10.5, color: c.muted),
                     ),
-                    value: flip,
-                    onChanged: (v) => setModal(() => flip = v),
+                    value: layered,
+                    onChanged: (v) => setModal(() => layered = v),
                   ),
-                ],
-              ),
+                _SlotPickerRow(
+                  value: slot,
+                  onChanged: (s) => setModal(() => slot = s),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '默认水平镜像朝向（flip）',
+                    style: UiText.sans(12, color: c.ink),
+                  ),
+                  subtitle: Text(
+                    '适合侧面立绘互相对峙；演出中 GM 也可随时通过 flip 动态转向。',
+                    style: UiText.sans(10.5, color: c.muted),
+                  ),
+                  value: flip,
+                  onChanged: (v) => setModal(() => flip = v),
+                ),
+              ],
             ),
           ),
           actions: [
-            TextButton(
+            StudioDialogBtn(
+              label: '取消',
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
             ),
-            FilledButton(
+            StudioDialogBtn(
+              label: '创建并配置图片',
+              tone: StudioDialogBtnTone.primary,
               onPressed: () {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
@@ -232,14 +217,15 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                   ),
                 );
               },
-              child: const Text('创建并配置图片'),
             ),
           ],
         ),
       ),
     );
-    nameCtrl.dispose();
-    idCtrl.dispose();
+    disposeAfterStudioDialog(
+      [nameCtrl, idCtrl],
+      reduceAnimations: reduceAnimations,
+    );
 
     if (created != null && mounted) {
       widget.actions.onUpsertStageEntity?.call(created);
@@ -249,6 +235,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
 
   Future<void> _openEntityEditorDialog(TextStageEntity initial) async {
     final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     var draft = initial;
     final nameCtrl = TextEditingController(text: initial.name);
 
@@ -335,56 +322,40 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
             );
           }
 
-          return AlertDialog(
-            backgroundColor: c.raised,
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '配置实体 · ${draft.name} (${draft.id})',
-                    style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          return StudioDialogFrame(
+            width: 510,
+            title: '配置实体 · ${draft.name}',
+            subtitle: '调用 ID：${draft.id}',
+            headerTrailing: StudioDialogBtn(
+              small: true,
+              icon: Icons.visibility_outlined,
+              label: '试演上台',
+              onPressed: () => widget.actions.onPreviewStageVisual?.call(
+                TextStageCueOp(
+                  opIndex: -1,
+                  id: draft.id,
+                  pose: draft.defaultPoseId.isEmpty
+                      ? null
+                      : draft.defaultPoseId,
+                  expr: draft.defaultExprId.isEmpty
+                      ? null
+                      : draft.defaultExprId,
+                  slot: draft.defaultSlot,
+                  scale: draft.defaultScale,
+                  flip: draft.defaultFlip,
                 ),
-                TextButton.icon(
-                  onPressed: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageCueOp(
-                      opIndex: -1,
-                      id: draft.id,
-                      pose: draft.defaultPoseId.isEmpty
-                          ? null
-                          : draft.defaultPoseId,
-                      expr: draft.defaultExprId.isEmpty
-                          ? null
-                          : draft.defaultExprId,
-                      slot: draft.defaultSlot,
-                      scale: draft.defaultScale,
-                      flip: draft.defaultFlip,
-                    ),
-                  ),
-                  icon: const Icon(Icons.visibility_outlined, size: 14),
-                  label: const Text('试演上台'),
-                ),
-              ],
+              ),
             ),
-            content: SizedBox(
-              width: 470,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    TextField(
+            body: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  StudioField(
+                    label: '显示名',
+                    child: StudioTextField(
                       controller: nameCtrl,
-                      style: UiText.sans(12.5, color: c.ink),
-                      decoration: InputDecoration(
-                        labelText: '显示名',
-                        isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                      ),
                       onChanged: (v) {
                         final trimmed = v.trim();
                         if (trimmed.isNotEmpty && trimmed != draft.name) {
@@ -392,6 +363,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                         }
                       },
                     ),
+                  ),
                     _SlotPickerRow(
                       value: draft.defaultSlot,
                       onChanged: (s) => commit(
@@ -600,9 +572,10 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                   ],
                 ),
               ),
-            ),
             actions: [
-              TextButton(
+              StudioDialogBtn(
+                label: '完成',
+                tone: StudioDialogBtnTone.primary,
                 onPressed: () {
                   final nextName = nameCtrl.text.trim();
                   if (nextName.isNotEmpty && nextName != draft.name) {
@@ -610,14 +583,13 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                   }
                   Navigator.pop(ctx);
                 },
-                child: const Text('完成'),
               ),
             ],
           );
         },
       ),
     );
-    nameCtrl.dispose();
+    disposeAfterStudioDialog([nameCtrl], reduceAnimations: reduceAnimations);
   }
 
   Future<({String id, String label, String note})?> _promptAssetMeta({
@@ -625,69 +597,56 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     required String idHint,
     required String noteHint,
   }) async {
-    final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final idCtrl = TextEditingController();
     final labelCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
-    final res = await showDialog<({String id, String label, String note})>(
+    final res = await showStudioDialog<({String id, String label, String note})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        title: Text(
-          title,
-          style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 350,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              TextField(
+      builder: (ctx) => StudioDialogFrame(
+        width: 410,
+        title: title,
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            StudioField(
+              label: '状态 ID',
+              trailing: '英文短键，如 $idHint',
+              child: StudioTextField(
                 controller: idCtrl,
                 autofocus: true,
-                style: UiText.mono(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '状态 ID（英文短键，如 $idHint）',
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                mono: true,
+                hint: idHint,
               ),
-              TextField(
+            ),
+            StudioField(
+              label: '中文短名',
+              trailing: '可选',
+              child: StudioTextField(
                 controller: labelCtrl,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '中文短名（可选）',
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                hint: '用于面板显示',
               ),
-              TextField(
+            ),
+            StudioField(
+              label: '给 GM 的简短备注',
+              trailing: '可选 · 最多 60 字',
+              child: StudioTextField(
                 controller: noteCtrl,
-                maxLength: 60,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '给 GM 的简短备注（可选）',
-                  hintText: noteHint,
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                hint: noteHint,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: '取消',
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
           ),
-          FilledButton(
+          StudioDialogBtn(
+            label: '选择图片',
+            tone: StudioDialogBtnTone.primary,
             onPressed: () {
               final raw = idCtrl.text.trim();
               final label = labelCtrl.text.trim();
@@ -699,68 +658,58 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                 (id: id, label: label, note: noteCtrl.text.trim()),
               );
             },
-            child: const Text('选择图片'),
           ),
         ],
       ),
     );
-    idCtrl.dispose();
-    labelCtrl.dispose();
-    noteCtrl.dispose();
+    disposeAfterStudioDialog(
+      [idCtrl, labelCtrl, noteCtrl],
+      reduceAnimations: reduceAnimations,
+    );
     return res;
   }
 
   Future<void> _editBackdropNote(TextStageBackdropAsset bg) async {
-    final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final nameCtrl = TextEditingController(text: bg.name);
     final noteCtrl = TextEditingController(text: bg.note);
-    final saved = await showDialog<TextStageBackdropAsset>(
+    final saved = await showStudioDialog<TextStageBackdropAsset>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        title: Text(
-          '场景背景信息 · ${bg.id}',
-          style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              TextField(
+      builder: (ctx) => StudioDialogFrame(
+        width: 410,
+        title: '场景背景信息 · ${bg.id}',
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            StudioField(
+              label: '场景名',
+              child: StudioTextField(
                 controller: nameCtrl,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '场景名',
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                autofocus: true,
               ),
-              TextField(
+            ),
+            StudioField(
+              label: '给 GM 的氛围备注',
+              trailing: '可选',
+              child: StudioTextField(
                 controller: noteCtrl,
-                maxLength: 80,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '给 GM 的氛围备注',
-                  hintText: '如「深夜冷色调 13F 走廊，应急红灯闪烁」',
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                minLines: 2,
+                maxLines: 3,
+                hint: '如「深夜冷色调 13F 走廊，应急红灯闪烁」',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: '取消',
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
           ),
-          FilledButton(
+          StudioDialogBtn(
+            label: '保存',
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.pop(
               ctx,
               bg.copyWith(
@@ -770,13 +719,14 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                 note: noteCtrl.text.trim(),
               ),
             ),
-            child: const Text('保存'),
           ),
         ],
       ),
     );
-    nameCtrl.dispose();
-    noteCtrl.dispose();
+    disposeAfterStudioDialog(
+      [nameCtrl, noteCtrl],
+      reduceAnimations: reduceAnimations,
+    );
     if (saved != null) {
       widget.actions.onUpdateStageBackdrop?.call(saved);
     }

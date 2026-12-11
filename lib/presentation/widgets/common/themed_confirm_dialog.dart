@@ -1,3 +1,6 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 
 import '../../../core/utils/localization_extension.dart';
@@ -75,7 +78,7 @@ class ThemedConfirmDialog extends StatelessWidget {
     IconData? icon,
   }) async {
     final l10n = context.l10n;
-    final result = await showDialog<bool>(
+    final result = await showStudioDialog<bool>(
       context: context,
       builder: (ctx) => ThemedConfirmDialog(
         title: title,
@@ -141,7 +144,7 @@ class ThemedConfirmDialog extends StatelessWidget {
     IconData? icon,
   }) async {
     final l10n = context.l10n;
-    final result = await showDialog<bool>(
+    final result = await showStudioDialog<bool>(
       context: context,
       builder: (ctx) => ThemedConfirmDialog(
         title: title,
@@ -157,74 +160,35 @@ class ThemedConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.ui;
+    final isDanger = type == ThemedConfirmDialogType.danger;
+    final isWarning = type == ThemedConfirmDialogType.warning;
+    final confirmTone = isDanger
+        ? StudioDialogBtnTone.danger
+        : StudioDialogBtnTone.primary;
 
-    // 根据类型确定颜色
-    final Color accentColor;
-    switch (type) {
-      case ThemedConfirmDialogType.danger:
-        accentColor = theme.colorScheme.error;
-      case ThemedConfirmDialogType.warning:
-        accentColor = Colors.orange;
-      case ThemedConfirmDialogType.info:
-        accentColor = theme.colorScheme.primary;
-      case ThemedConfirmDialogType.normal:
-        accentColor = theme.colorScheme.primary;
-    }
-
-    return AlertDialog(
-      backgroundColor: theme.colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      title: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, color: accentColor, size: 24),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
-      content: Text(
+    return StudioDialogFrame(
+      width: 408,
+      title: title,
+      icon: icon,
+      danger: isDanger,
+      warning: isWarning,
+      showHeaderDivider: false,
+      onClose: () => Navigator.of(context).pop(false),
+      body: Text(
         content,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.5,
-        ),
+        style: UiText.sans(13, color: c.muted, height: 1.55),
       ),
       actions: [
-        // 取消按钮（info 类型不显示）
         if (cancelText != null && type != ThemedConfirmDialogType.info)
-          TextButton(
+          StudioDialogBtn(
+            label: cancelText!,
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              cancelText!,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
           ),
-        // 确认按钮
-        FilledButton(
+        StudioDialogBtn(
+          label: confirmText,
+          tone: confirmTone,
           onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(
-            backgroundColor:
-                type == ThemedConfirmDialogType.danger ||
-                    type == ThemedConfirmDialogType.warning
-                ? accentColor
-                : null,
-            foregroundColor:
-                type == ThemedConfirmDialogType.danger ||
-                    type == ThemedConfirmDialogType.warning
-                ? theme.colorScheme.onError
-                : null,
-          ),
-          child: Text(confirmText),
         ),
       ],
     );

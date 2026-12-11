@@ -211,10 +211,10 @@ class WritingEngineSwitchPill extends StatelessWidget {
     return Container(
       key: const Key('writing-engine-switch-pill'),
       height: 30,
-      padding: const EdgeInsets.all(2.5),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: c.dark ? const Color(0xFF0E0E10) : c.control,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: c.border),
       ),
       child: Row(
@@ -286,7 +286,7 @@ class _EngineSegmentOptionState extends State<_EngineSegmentOption> {
                 : (_hover
                       ? c.hover.withValues(alpha: 0.55)
                       : Colors.transparent),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
             border: widget.active
                 ? Border.all(
                     color: c.dark

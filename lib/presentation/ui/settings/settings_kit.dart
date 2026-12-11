@@ -370,9 +370,11 @@ class SettingsBtn extends StatelessWidget {
       builder: (context, hover) {
         final (bg, border, fg) = switch (tone) {
           SettingsBtnTone.primary => (
-            hover ? Color.lerp(c.brand, Colors.black, .08)! : c.brand,
-            c.brand,
-            c.onBrand,
+            hover
+                ? Color.lerp(c.ink, c.dark ? Colors.white : c.muted, .18)!
+                : c.ink,
+            c.ink,
+            c.bg,
           ),
           SettingsBtnTone.ghost => (
             hover ? c.hover : Colors.transparent,

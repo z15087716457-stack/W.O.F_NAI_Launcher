@@ -11,9 +11,9 @@ import '../../../../data/services/local_upscale_service.dart';
 import '../../../providers/generation/image_workflow_controller.dart';
 import '../../../providers/generation/local_upscale_provider.dart';
 import '../../../providers/image_generation_provider.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../widgets/common/editable_double_field.dart';
 import '../../settings/sections/local_upscale_settings_section.dart';
-import 'generation_sidebar_style.dart';
 import 'upscale_control_style.dart';
 
 class LocalUpscalePanel extends ConsumerWidget {
@@ -238,57 +238,23 @@ class LocalUpscalePanel extends ConsumerWidget {
               ),
             ],
           ),
-          DropdownButtonFormField<String>(
+          StudioSelect<String>(
             key: ValueKey('local-upscale-model-${selected?.id}'),
-            initialValue: selected?.id,
-            isExpanded: true,
-            style: labelStyle,
-            iconSize: 16,
-            borderRadius: BorderRadius.circular(4),
-            dropdownColor: UpscaleControlStyle.selected(theme),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
-              filled: true,
-              fillColor: UpscaleControlStyle.selected(theme),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(4),
-                borderSide: BorderSide(color: GenSidebarStyle.border(theme)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(4),
-                borderSide: BorderSide(color: GenSidebarStyle.border(theme)),
-              ),
-            ),
-            hint: Text(
-              method == LocalUpscaleMethod.standard
-                  ? l.localUpscale_modelMissing
-                  : l.localUpscale_notInstalled,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: captionStyle,
-            ),
-            items: methodModels
-                .map(
-                  (model) => DropdownMenuItem(
-                    value: model.id,
-                    child: Text(
+            compact: true,
+            value: selected?.id,
+            enabled: !busy,
+            placeholder: method == LocalUpscaleMethod.standard
+                ? l.localUpscale_modelMissing
+                : l.localUpscale_notInstalled,
+            options: [
+              for (final model in methodModels)
+                StudioSelectOption<String>(
+                  value: model.id,
+                  label:
                       '${localUpscaleModelName(context, model)}${model.installed ? '' : ' · ${l.localUpscale_notInstalled}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: labelStyle,
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: busy
-                ? null
-                : (id) {
-                    if (id != null) controller.updateLocalUpscaleModel(id);
-                  },
+                ),
+            ],
+            onChanged: busy ? null : controller.updateLocalUpscaleModel,
           ),
           const SizedBox(height: 12),
           Row(
@@ -550,37 +516,22 @@ class _Seedvr2AdvancedSettings extends ConsumerWidget {
             children: [
               Text(l.localUpscale_seedvr2Color, style: label),
               const SizedBox(height: 4),
-              DropdownButtonFormField<String>(
+              StudioSelect<String>(
                 key: ValueKey('seedvr2-color-${options.colorCorrection}'),
-                initialValue: options.colorCorrection,
-                isExpanded: true,
-                style: label,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                ),
-                items: [
+                compact: true,
+                value: options.colorCorrection,
+                enabled: enabled,
+                options: [
                   for (final color in Seedvr2Options.colors)
-                    DropdownMenuItem(
+                    StudioSelectOption<String>(
                       value: color,
-                      child: Text(
-                        color == 'none' ? l.localUpscale_colorNone : color,
-                        style: label,
-                      ),
+                      label: color == 'none' ? l.localUpscale_colorNone : color,
                     ),
                 ],
                 onChanged: enabled
-                    ? (value) {
-                        if (value != null) {
-                          update(
-                            (current) =>
-                                current.copyWith(colorCorrection: value),
-                          );
-                        }
-                      }
+                    ? (value) => update(
+                        (current) => current.copyWith(colorCorrection: value),
+                      )
                     : null,
               ),
               const SizedBox(height: 8),

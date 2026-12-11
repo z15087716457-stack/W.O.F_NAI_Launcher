@@ -7,6 +7,7 @@ import '../../../ui/model_providers/model_providers_contract.dart';
 import '../../../ui/model_providers/model_providers_kit.dart';
 import '../../../ui/kit/ui_colors.dart';
 import '../../../ui/kit/ui_glyph.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../../core/nai_agent/mcp_config.dart';
 import '../../../../core/nai_agent/tool_catalog.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -77,18 +78,17 @@ class NaiAgentMcpSettings extends ConsumerWidget {
     BuildContext context,
     String value,
     ValueChanged<String> changed,
-  ) => DropdownButton<String>(
-    value: value,
-    items: [
-      for (final mode in naiAgentMcpExposures)
-        DropdownMenuItem(
-          value: mode,
-          child: Text(mode, style: const TextStyle(fontSize: 12)),
-        ),
-    ],
-    onChanged: (mode) {
-      if (mode != null) changed(mode);
-    },
+  ) => SizedBox(
+    width: 148,
+    child: StudioSelect<String>(
+      compact: true,
+      value: value,
+      options: [
+        for (final mode in naiAgentMcpExposures)
+          StudioSelectOption<String>(value: mode, label: mode),
+      ],
+      onChanged: changed,
+    ),
   );
 
   @override

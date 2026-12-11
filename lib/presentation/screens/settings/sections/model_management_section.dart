@@ -8,6 +8,9 @@ import '../../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../../prompt_assistant/providers/model_request_history_provider.dart';
 import '../../../prompt_assistant/providers/provider_connection_health_provider.dart';
+import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
+import '../../../ui/kit/ui_text.dart';
 import '../widgets/ai_service_editor.dart';
 import '../widgets/model_management_widgets.dart';
 import '../widgets/model_task_editor.dart';
@@ -60,19 +63,27 @@ class ModelManagementSectionState
     if (_leaving) return false;
     _leaving = true;
     try {
-      final action = await showDialog<_LeaveAction>(
+      final action = await showStudioDialog<_LeaveAction>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.l10n.modelSettings_keepEditsTitle),
-          content: Text(context.l10n.modelSettings_keepEditsBody),
+        builder: (ctx) => StudioDialogFrame(
+          width: 410,
+          title: ctx.l10n.modelSettings_keepEditsTitle,
+          icon: Icons.save_outlined,
+          showHeaderDivider: false,
+          body: Text(
+            ctx.l10n.modelSettings_keepEditsBody,
+            style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+          ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, _LeaveAction.discard),
-              child: Text(context.l10n.modelSettings_discard),
+            StudioDialogBtn(
+              label: ctx.l10n.modelSettings_discard,
+              tone: StudioDialogBtnTone.danger,
+              onPressed: () => Navigator.pop(ctx, _LeaveAction.discard),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _LeaveAction.save),
-              child: Text(context.l10n.modelSettings_saveAndSwitch),
+            StudioDialogBtn(
+              label: ctx.l10n.modelSettings_saveAndSwitch,
+              tone: StudioDialogBtnTone.primary,
+              onPressed: () => Navigator.pop(ctx, _LeaveAction.save),
             ),
           ],
         ),
@@ -181,25 +192,30 @@ class ModelManagementSectionState
               provider.id,
         )
         .length;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.l10n.modelSettings_deleteProviderTitle(provider.name),
-        ),
-        content: Text(
+      builder: (ctx) => StudioDialogFrame(
+        width: 410,
+        title: ctx.l10n.modelSettings_deleteProviderTitle(provider.name),
+        icon: Icons.delete_outline_rounded,
+        danger: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.pop(ctx, false),
+        body: Text(
           used == 0
-              ? context.l10n.modelSettings_deleteProviderBody
-              : '${context.l10n.modelSettings_deleteProviderBody}${context.l10n.modelSettings_deleteProviderBindings(used)}',
+              ? ctx.l10n.modelSettings_deleteProviderBody
+              : '${ctx.l10n.modelSettings_deleteProviderBody}${ctx.l10n.modelSettings_deleteProviderBindings(used)}',
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.common_cancel),
+          StudioDialogBtn(
+            label: ctx.l10n.common_cancel,
+            onPressed: () => Navigator.pop(ctx, false),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.common_delete),
+          StudioDialogBtn(
+            label: ctx.l10n.common_delete,
+            tone: StudioDialogBtnTone.danger,
+            onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -223,19 +239,28 @@ class ModelManagementSectionState
 
   Future<void> _deletePreset(TaskPresetConfig preset) async {
     if (!await _leave() || !mounted) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.modelSettings_deletePresetTitle(preset.name)),
-        content: Text(context.l10n.modelSettings_deletePresetBody),
+      builder: (ctx) => StudioDialogFrame(
+        width: 410,
+        title: ctx.l10n.modelSettings_deletePresetTitle(preset.name),
+        icon: Icons.delete_outline_rounded,
+        danger: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.pop(ctx, false),
+        body: Text(
+          ctx.l10n.modelSettings_deletePresetBody,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.common_cancel),
+          StudioDialogBtn(
+            label: ctx.l10n.common_cancel,
+            onPressed: () => Navigator.pop(ctx, false),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.common_delete),
+          StudioDialogBtn(
+            label: ctx.l10n.common_delete,
+            tone: StudioDialogBtnTone.danger,
+            onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
@@ -281,66 +306,61 @@ class ModelManagementSectionState
     final input = TextEditingController();
     String? error;
     PromptAssistantConfigState? preview;
-    final raw = await showDialog<String>(
+    final raw = await showStudioDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: Text(context.l10n.modelSettings_importConfig),
-          content: SizedBox(
-            width: 580,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(context.l10n.modelSettings_importConfigHint),
-                  const SizedBox(height: 16),
-                  TextField(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => StudioDialogFrame(
+          width: 580,
+          title: ctx.l10n.modelSettings_importConfig,
+          subtitle: ctx.l10n.modelSettings_importConfigHint,
+          icon: Icons.file_upload_outlined,
+          body: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                StudioField(
+                  label: ctx.l10n.modelSettings_configJson,
+                  error: error,
+                  child: StudioTextField(
                     controller: input,
+                    mono: true,
                     minLines: 7,
                     maxLines: 12,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.modelSettings_configJson,
-                    ),
+                    hint: ctx.l10n.modelSettings_configJson,
+                    error: error != null,
                     onChanged: (_) => update(() {
                       preview = null;
                       error = null;
                     }),
                   ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
+                ),
+                if (preview != null)
+                  Text(
+                    ctx.l10n.modelSettings_importPreview(
+                      preview!.providers.length,
+                      preview!.models.length,
+                      preview!.presets.length,
                     ),
-                  if (preview != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        context.l10n.modelSettings_importPreview(
-                          preview!.providers.length,
-                          preview!.models.length,
-                          preview!.presets.length,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                    style: UiText.sans(12.5, color: ctx.ui.ok),
+                  ),
+              ],
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.l10n.common_cancel),
+            StudioDialogBtn(
+              label: ctx.l10n.common_cancel,
+              onPressed: () => Navigator.pop(ctx),
             ),
-            FilledButton(
+            StudioDialogBtn(
+              label: preview == null
+                  ? ctx.l10n.modelSettings_checkConfig
+                  : ctx.l10n.modelSettings_importAndReplace,
+              tone: StudioDialogBtnTone.primary,
               onPressed: () {
                 if (preview != null) {
-                  Navigator.pop(context, input.text);
+                  Navigator.pop(ctx, input.text);
                   return;
                 }
                 try {
@@ -349,7 +369,7 @@ class ModelManagementSectionState
                       decoded['providers'] is! List ||
                       decoded['models'] is! List) {
                     throw FormatException(
-                      context.l10n.modelSettings_importMissingProviders,
+                      ctx.l10n.modelSettings_importMissingProviders,
                     );
                   }
                   update(
@@ -360,11 +380,6 @@ class ModelManagementSectionState
                   update(() => error = '$exception');
                 }
               },
-              child: Text(
-                preview == null
-                    ? context.l10n.modelSettings_checkConfig
-                    : context.l10n.modelSettings_importAndReplace,
-              ),
             ),
           ],
         ),
@@ -477,52 +492,47 @@ class ModelManagementSectionState
                           compactPicker: Row(
                             children: [
                               Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  borderRadius: modelMenuRadius,
-                                  elevation: 3,
-                                  dropdownColor:
-                                      theme.colorScheme.surfaceContainerLow,
-                                  key: ValueKey(
-                                    'provider-picker-${provider?.id}',
-                                  ),
-                                  initialValue: provider?.id,
-                                  isExpanded: true,
-                                  decoration: InputDecoration(
-                                    labelText:
-                                        context.l10n.modelSettings_tabProviders,
-                                    isDense: true,
-                                  ),
-                                  items: [
-                                    for (final item in config.providers)
-                                      DropdownMenuItem(
-                                        value: item.id,
-                                        child: Row(
-                                          children: [
-                                            ProviderLogo(item.preset, size: 20),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text(
-                                                item.name,
-                                                overflow: TextOverflow.ellipsis,
+                                child: StudioField(
+                                  label:
+                                      context.l10n.modelSettings_tabProviders,
+                                  child: StudioSelect<String>(
+                                    key: ValueKey(
+                                      'provider-picker-${provider?.id}',
+                                    ),
+                                    compact: true,
+                                    value: provider?.id,
+                                    options: [
+                                      for (final item in config.providers)
+                                        StudioSelectOption<String>(
+                                          value: item.id,
+                                          label: item.name,
+                                          leading: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              ProviderLogo(
+                                                item.preset,
+                                                size: 18,
                                               ),
-                                            ),
-                                            if (item.enabled)
-                                              ProviderConnectionStatusDot(
-                                                key: ValueKey(
-                                                  'provider-health-compact-${item.id}',
+                                              if (item.enabled) ...[
+                                                const SizedBox(width: 6),
+                                                ProviderConnectionStatusDot(
+                                                  key: ValueKey(
+                                                    'provider-health-compact-${item.id}',
+                                                  ),
+                                                  providerName: item.name,
+                                                  result: connectionHealth
+                                                      .resultFor(item.id),
                                                 ),
-                                                providerName: item.name,
-                                                result: connectionHealth
-                                                    .resultFor(item.id),
-                                              ),
-                                          ],
+                                              ],
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                  ],
-                                  onChanged: (value) => _switch(() {
-                                    _providerId = value;
-                                    _addingService = false;
-                                  }),
+                                    ],
+                                    onChanged: (value) => _switch(() {
+                                      _providerId = value;
+                                      _addingService = false;
+                                    }),
+                                  ),
                                 ),
                               ),
                               _addServiceButton(),
@@ -670,28 +680,21 @@ class ModelManagementSectionState
                         )
                       : _tab == 1
                       ? ManagementSplit(
-                          compactPicker:
-                              DropdownButtonFormField<LauncherInterface>(
-                                borderRadius: modelMenuRadius,
-                                elevation: 3,
-                                dropdownColor:
-                                    theme.colorScheme.surfaceContainerLow,
-                                initialValue: _task,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  labelText:
-                                      context.l10n.modelSettings_tabInterfaces,
-                                ),
-                                items: [
-                                  for (final task in LauncherInterface.values)
-                                    DropdownMenuItem(
-                                      value: task,
-                                      child: Text(task.titleIn(context.l10n)),
-                                    ),
-                                ],
-                                onChanged: (value) => _openTask(value!),
-                              ),
+                          compactPicker: StudioField(
+                            label: context.l10n.modelSettings_tabInterfaces,
+                            child: StudioSelect<LauncherInterface>(
+                              compact: true,
+                              value: _task,
+                              options: [
+                                for (final task in LauncherInterface.values)
+                                  StudioSelectOption<LauncherInterface>(
+                                    value: task,
+                                    label: task.titleIn(context.l10n),
+                                  ),
+                              ],
+                              onChanged: _openTask,
+                            ),
+                          ),
                           list: ListView(
                             padding: const EdgeInsets.only(top: 14),
                             children: [
@@ -720,29 +723,21 @@ class ModelManagementSectionState
                         )
                       : _tab == 2
                       ? ManagementSplit(
-                          compactPicker: DropdownButtonFormField<String>(
-                            borderRadius: modelMenuRadius,
-                            elevation: 3,
-                            dropdownColor:
-                                theme.colorScheme.surfaceContainerLow,
-                            key: ValueKey('preset-picker-${preset.id}'),
-                            initialValue: preset.id,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              labelText: context.l10n.modelSettings_preset,
-                            ),
-                            items: [
-                              for (final item in presets)
-                                DropdownMenuItem(
-                                  value: item.id,
-                                  child: Text(
-                                    item.displayNameIn(context.l10n),
-                                    overflow: TextOverflow.ellipsis,
+                          compactPicker: StudioField(
+                            label: context.l10n.modelSettings_preset,
+                            child: StudioSelect<String>(
+                              key: ValueKey('preset-picker-${preset.id}'),
+                              compact: true,
+                              value: preset.id,
+                              options: [
+                                for (final item in presets)
+                                  StudioSelectOption<String>(
+                                    value: item.id,
+                                    label: item.displayNameIn(context.l10n),
                                   ),
-                                ),
-                            ],
-                            onChanged: (value) => _openPreset(value!),
+                              ],
+                              onChanged: _openPreset,
+                            ),
                           ),
                           list: ListView(
                             padding: const EdgeInsets.only(top: 14),

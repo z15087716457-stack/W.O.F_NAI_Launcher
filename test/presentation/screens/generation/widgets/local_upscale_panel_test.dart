@@ -16,6 +16,7 @@ import 'package:nai_launcher/presentation/providers/image_generation_provider.da
 import 'package:nai_launcher/presentation/screens/generation/widgets/local_upscale_panel.dart';
 import 'package:nai_launcher/presentation/screens/settings/sections/local_upscale_settings_section.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/common/editable_double_field.dart';
 import '../../../../helpers/studio_capture_fonts.dart';
 
@@ -126,10 +127,10 @@ void main() {
         } else {
           await tester.pumpAndSettle();
         }
-        final dropdown = find.byType(DropdownButtonFormField<String>);
+        final dropdown = find.byType(StudioSelect<String>);
         if (busy) {
           expect(
-            tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged,
+            tester.widget<StudioSelect<String>>(dropdown).onChanged,
             isNull,
           );
           expect(
@@ -181,9 +182,7 @@ void main() {
               .updateLocalUpscaleModel('anime');
           await tester.pumpAndSettle();
           expect(
-            tester
-                .widget<DropdownButtonFormField<String>>(dropdown)
-                .initialValue,
+            tester.widget<StudioSelect<String>>(dropdown).value,
             isNull,
           );
         }

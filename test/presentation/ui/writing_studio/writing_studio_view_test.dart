@@ -109,7 +109,6 @@ WritingStudioActions _noopActions({
   onSetWritePermission: (_) {},
   onToggleArchivistDock: () {},
   onOpenArchivistDock: () {},
-  onRunCheck: () {},
   onRunExport: () {},
   onRunQuickAudit: () {},
   onOpenWorkspaceFolder: () {},
@@ -420,7 +419,6 @@ void main() {
               onSetWritePermission: (_) {},
               onToggleArchivistDock: () {},
               onOpenArchivistDock: () {},
-              onRunCheck: () {},
               onRunExport: () {},
               onRunQuickAudit: () {},
               onOpenWorkspaceFolder: () {},
@@ -505,5 +503,62 @@ void main() {
     expect(find.text('确认写入并重核行号'), findsOneWidget);
     await tester.tap(find.byKey(const Key('writing-diff-approve-btn')));
     expect(approved, isTrue);
+  });
+
+  testWidgets('主笔上下文向上浮窗、欢迎卡标题及引擎方正切换条回归检查', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1360, 820);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      _host(
+        WritingStudioView(
+          data: _sampleData(
+            activeProject: sampleProject,
+            snapshot: sampleSnapshot,
+            stageMode: WritingStageMode.writer,
+          ),
+          actions: _noopActions(onSetEngineMode: (_) {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // #4 欢迎卡主标题避免与「全自动直写」撞词
+    expect(find.text('专注叙事与落笔'), findsOneWidget);
+    expect(find.text('主笔直写，专注叙事'), findsNothing);
+
+    // #5 左上角 Pi/NAI 切换条采用方正 8px 圆角
+    final pill = tester.widget<Container>(
+      find.byKey(const Key('writing-engine-switch-pill')),
+    );
+    final pillDeco = pill.decoration! as BoxDecoration;
+    expect(pillDeco.borderRadius, BorderRadius.circular(8));
+
+    // #1 点击上下文触发条后在触发条正上方弹出精简浮窗
+    final triggerFinder = find.byKey(const Key('writing-context-trigger'));
+    expect(triggerFinder, findsOneWidget);
+    final triggerRect = tester.getRect(triggerFinder);
+
+    await tester.tap(triggerFinder);
+    await tester.pumpAndSettle();
+
+    final popoverFinder = find.byKey(const Key('writing-context-popover'));
+    expect(popoverFinder, findsOneWidget);
+    final popoverRect = tester.getRect(popoverFinder);
+    expect(popoverRect.bottom, lessThanOrEqualTo(triggerRect.top));
+
+    for (final label in const ['上下文', '系统', '备稿资料', '思维链', '对话', '剩余']) {
+      expect(
+        find.descendant(of: popoverFinder, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+
+    // 点外部遮罩收起浮窗
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(popoverFinder, findsNothing);
   });
 }

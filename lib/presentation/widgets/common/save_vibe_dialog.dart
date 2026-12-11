@@ -5,6 +5,9 @@ import 'package:nai_launcher/core/utils/localization_extension.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 import 'app_toast.dart';
 
@@ -35,7 +38,7 @@ class SaveVibeDialog extends ConsumerStatefulWidget {
     List<VibeReference>? vibes,
     String? defaultName,
   }) async {
-    final result = await showDialog<bool>(
+    final result = await showStudioDialog<bool>(
       context: context,
       builder: (context) =>
           SaveVibeDialog(vibe: vibe, vibes: vibes, defaultName: defaultName),
@@ -153,208 +156,193 @@ class _SaveVibeDialogState extends ConsumerState<SaveVibeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final c = context.ui;
     final l10n = context.l10n;
 
-    // 监听分类列表
     final categories = ref.watch(
       vibeLibraryNotifierProvider.select((s) => s.categories),
     );
 
     final hasMultipleVibes = widget.vibes != null && widget.vibes!.length > 1;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Icon(StudioIcons.vibeLibrary, color: colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(l10n.vibe_saveToLibrary_title),
-        ],
-      ),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 名称输入
-              TextField(
+    return StudioDialogFrame(
+      width: 440,
+      title: l10n.vibe_saveToLibrary_title,
+      icon: StudioIcons.vibeLibrary,
+      onClose: _isSaving ? null : () => Navigator.of(context).pop(false),
+      body: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            StudioField(
+              label: l10n.vibe_saveToLibrary_nameLabel,
+              child: StudioTextField(
                 controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: l10n.vibe_saveToLibrary_nameLabel,
-                  hintText: l10n.vibe_saveToLibrary_nameHint,
-                  prefixIcon: const Icon(Icons.label_outline),
-                ),
+                hint: l10n.vibe_saveToLibrary_nameHint,
                 enabled: !_isSaving,
+                autofocus: true,
               ),
-              const SizedBox(height: 16),
-
-              // 分类选择
-              if (categories.isNotEmpty)
-                DropdownButtonFormField<String?>(
-                  initialValue: _selectedCategoryId,
-                  decoration: InputDecoration(
-                    labelText: l10n.common_category,
-                    prefixIcon: const Icon(Icons.folder_outlined),
-                  ),
-                  items: [
-                    DropdownMenuItem<String?>(
+            ),
+            if (categories.isNotEmpty)
+              StudioField(
+                label: l10n.common_category,
+                child: StudioSelect<String?>(
+                  value: _selectedCategoryId,
+                  enabled: !_isSaving,
+                  options: [
+                    StudioSelectOption<String?>(
                       value: null,
-                      child: Text(l10n.vibeLibrary_uncategorized),
+                      label: l10n.vibeLibrary_uncategorized,
                     ),
-                    ...categories.map((category) {
-                      return DropdownMenuItem<String?>(
+                    for (final category in categories)
+                      StudioSelectOption<String?>(
                         value: category.id,
-                        child: Text(category.displayName),
-                      );
-                    }),
-                  ],
-                  onChanged: _isSaving
-                      ? null
-                      : (value) {
-                          setState(() {
-                            _selectedCategoryId = value;
-                          });
-                        },
-                ),
-              if (categories.isNotEmpty) const SizedBox(height: 16),
-
-              // 保存为组合选项（仅当有多个 vibes 时显示）
-              if (hasMultipleVibes)
-                CheckboxListTile(
-                  title: Text(l10n.vibe_saveToLibrary_saveAsBundle),
-                  subtitle: Text(
-                    l10n.vibe_saveToLibrary_saveAsBundleDescription(
-                      widget.vibes!.length,
-                    ),
-                  ),
-                  value: _saveAsBundle,
-                  onChanged: _isSaving
-                      ? null
-                      : (value) {
-                          setState(() {
-                            _saveAsBundle = value ?? false;
-                          });
-                        },
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              if (hasMultipleVibes) const SizedBox(height: 16),
-
-              // 标签输入
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _tagController,
-                      decoration: InputDecoration(
-                        labelText: l10n.tagLibrary_tags,
-                        hintText: l10n.vibe_saveToLibrary_tagHint,
-                        prefixIcon: const Icon(Icons.tag),
+                        label: category.displayName,
                       ),
-                      enabled: !_isSaving,
-                      onSubmitted: (_) => _addTag(),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _selectedCategoryId = value),
+                ),
+              ),
+            if (hasMultipleVibes)
+              CheckboxListTile(
+                title: Text(
+                  l10n.vibe_saveToLibrary_saveAsBundle,
+                  style: UiText.sans(12.5, weight: FontWeight.w500, color: c.ink),
+                ),
+                subtitle: Text(
+                  l10n.vibe_saveToLibrary_saveAsBundleDescription(
+                    widget.vibes!.length,
+                  ),
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+                value: _saveAsBundle,
+                onChanged: _isSaving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _saveAsBundle = value ?? false;
+                        });
+                      },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+            StudioField(
+              label: l10n.tagLibrary_tags,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: StudioTextField(
+                          controller: _tagController,
+                          hint: l10n.vibe_saveToLibrary_tagHint,
+                          enabled: !_isSaving,
+                          onSubmitted: (_) => _addTag(),
+                        ),
+                      ),
+                      StudioDialogBtn(
+                        icon: Icons.add_rounded,
+                        label: l10n.tag_addTag,
+                        onPressed: _isSaving ? null : _addTag,
+                      ),
+                    ],
+                  ),
+                  if (_tags.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _tags.map((tag) {
+                        return Container(
+                          padding: const EdgeInsets.fromLTRB(9, 4, 5, 4),
+                          decoration: BoxDecoration(
+                            color: c.control,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Text(tag, style: UiText.sans(11.5, color: c.ink)),
+                              GestureDetector(
+                                onTap: _isSaving ? null : () => _removeTag(tag),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 13,
+                                  color: c.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.dark ? const Color(0xFF121212) : c.raised,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.vibe_info,
+                    style: UiText.sans(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: c.ink,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: _isSaving ? null : _addTag,
-                    icon: const Icon(Icons.add),
-                    tooltip: l10n.tag_addTag,
+                  const SizedBox(height: 8),
+                  _buildInfoRow(
+                    context,
+                    label: l10n.vibe_name,
+                    value: widget.vibe.displayName,
+                  ),
+                  _buildInfoRow(
+                    context,
+                    label: l10n.vibe_saveToLibrary_strength,
+                    value:
+                        '${(widget.vibe.strength * 100).toStringAsFixed(0)}%',
+                  ),
+                  _buildInfoRow(
+                    context,
+                    label: l10n.vibe_saveToLibrary_infoExtracted,
+                    value:
+                        '${(widget.vibe.infoExtracted * 100).toStringAsFixed(0)}%',
+                  ),
+                  _buildInfoRow(
+                    context,
+                    label: l10n.vibe_sourceType,
+                    value: context.vibeSourceTypeLabel(widget.vibe.sourceType),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-
-              // 标签列表
-              if (_tags.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _tags.map((tag) {
-                    return Chip(
-                      label: Text(tag),
-                      deleteIcon: const Icon(Icons.close, size: 18),
-                      onDeleted: _isSaving ? null : () => _removeTag(tag),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    );
-                  }).toList(),
-                ),
-
-              // Vibe 信息预览
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.5,
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: colorScheme.outline.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.vibe_info,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildInfoRow(
-                      context,
-                      label: l10n.vibe_name,
-                      value: widget.vibe.displayName,
-                    ),
-                    _buildInfoRow(
-                      context,
-                      label: l10n.vibe_saveToLibrary_strength,
-                      value:
-                          '${(widget.vibe.strength * 100).toStringAsFixed(0)}%',
-                    ),
-                    _buildInfoRow(
-                      context,
-                      label: l10n.vibe_saveToLibrary_infoExtracted,
-                      value:
-                          '${(widget.vibe.infoExtracted * 100).toStringAsFixed(0)}%',
-                    ),
-                    _buildInfoRow(
-                      context,
-                      label: l10n.vibe_sourceType,
-                      value: context.vibeSourceTypeLabel(
-                        widget.vibe.sourceType,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l10n.common_cancel,
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
-          child: Text(l10n.common_cancel),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          label: l10n.common_save,
+          tone: StudioDialogBtnTone.primary,
+          loading: _isSaving,
           onPressed: _isSaving ? null : _save,
-          child: _isSaving
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colorScheme.onPrimary,
-                  ),
-                )
-              : Text(l10n.common_save),
         ),
       ],
     );
@@ -365,28 +353,19 @@ class _SaveVibeDialogState extends ConsumerState<SaveVibeDialog> {
     required String label,
     required String value,
   }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
+    final c = context.ui;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
           SizedBox(
-            width: 60,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
+            width: 68,
+            child: Text(label, style: UiText.sans(11.5, color: c.muted)),
           ),
           Expanded(
             child: Text(
               value,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: UiText.sans(11.5, weight: FontWeight.w500, color: c.ink),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

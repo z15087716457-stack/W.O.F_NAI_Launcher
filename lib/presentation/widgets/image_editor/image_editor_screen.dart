@@ -22,6 +22,9 @@ import '../../providers/image_generation_provider.dart';
 import '../../providers/cost_estimate_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../providers/generation/image_workflow_controller.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../../ui/tools/tools_contract.dart';
 import '../../ui/tools/tools_editor.dart';
 import '../../wiring/tools_editor_layer_actions.dart';
@@ -673,28 +676,38 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         (_activeModelEditor?.hasChanges ?? false);
 
     if (hasChanges) {
-      final shouldExit = await showDialog<bool>(
+      final shouldExit = await showStudioDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.l10n.editor_confirmExitTitle),
-          content: Text(context.l10n.editor_confirmExitContent),
+        builder: (ctx) => StudioDialogFrame(
+          width: 430,
+          title: ctx.l10n.editor_confirmExitTitle,
+          icon: Icons.warning_amber_rounded,
+          warning: true,
+          showHeaderDivider: false,
+          onClose: () => Navigator.pop(ctx, false),
+          body: Text(
+            ctx.l10n.editor_confirmExitContent,
+            style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+          ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(context.l10n.common_cancel),
+            StudioDialogBtn(
+              label: ctx.l10n.common_cancel,
+              onPressed: () => Navigator.pop(ctx, false),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(context.l10n.editor_exit),
+            StudioDialogBtn(
+              label: ctx.l10n.editor_exit,
+              tone: StudioDialogBtnTone.danger,
+              onPressed: () => Navigator.pop(ctx, true),
             ),
-            FilledButton(
+            StudioDialogBtn(
+              label: ctx.l10n.editor_saveAndExit,
+              tone: StudioDialogBtnTone.primary,
               onPressed: _canExportAndClose
                   ? () async {
-                      Navigator.pop(context, false);
+                      Navigator.pop(ctx, false);
                       await _exportAndClose();
                     }
                   : null,
-              child: Text(context.l10n.editor_saveAndExit),
             ),
           ],
         ),

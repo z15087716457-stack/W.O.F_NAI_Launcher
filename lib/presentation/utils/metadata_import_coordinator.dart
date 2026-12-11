@@ -9,6 +9,7 @@ import '../../data/models/metadata/metadata_import_options.dart';
 import '../../l10n/app_localizations.dart';
 import '../providers/character_prompt_provider.dart';
 import '../providers/image_generation_provider.dart';
+import '../ui/kit/ui_studio_dialog.dart';
 import 'metadata_import_applier.dart';
 import 'prompt_preset_import_utils.dart';
 
@@ -209,31 +210,25 @@ class MetadataImportCoordinator {
   }) {
     final items = _buildMetadataItems(metadata, options, l10n, currentModel);
 
-    return showDialog<void>(
+    return showStudioDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.check_circle, color: Colors.green),
-            const SizedBox(width: 8),
-            Text(l10n.metadataImport_appliedTitle),
-          ],
-        ),
-        content: SingleChildScrollView(
+      builder: (context) => StudioDialogFrame(
+        width: 440,
+        title: l10n.metadataImport_appliedTitle,
+        subtitle: l10n.metadataImport_appliedDescription,
+        icon: Icons.check_circle_outline_rounded,
+        body: SingleChildScrollView(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.metadataImport_appliedDescription),
-              const SizedBox(height: 12),
-              ...items,
-            ],
+            children: items,
           ),
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: l10n.common_confirm,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.common_confirm),
           ),
         ],
       ),

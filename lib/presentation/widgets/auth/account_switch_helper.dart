@@ -6,6 +6,9 @@ import 'package:nai_launcher/core/utils/localization_extension.dart';
 import '../../../data/models/auth/saved_account.dart';
 import '../../providers/account_manager_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../common/app_toast.dart';
 
 /// 已保存账号的切换与删除共享逻辑
@@ -83,22 +86,28 @@ abstract final class AccountSwitchHelper {
     SavedAccount account, {
     String? message,
   }) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showStudioDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.l10n.auth_switchAccount),
-        content: Text(message ?? context.l10n.auth_switchFailedDeletePrompt),
+      builder: (dialogContext) => StudioDialogFrame(
+        width: 410,
+        title: context.l10n.auth_switchAccount,
+        icon: Icons.person_off_outlined,
+        danger: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.of(dialogContext).pop(false),
+        body: Text(
+          message ?? context.l10n.auth_switchFailedDeletePrompt,
+          style: UiText.sans(13, color: dialogContext.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: context.l10n.common_cancel,
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(context.l10n.common_cancel),
           ),
-          TextButton(
+          StudioDialogBtn(
+            label: context.l10n.common_delete,
+            tone: StudioDialogBtnTone.danger,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            child: Text(context.l10n.common_delete),
           ),
         ],
       ),
@@ -117,28 +126,32 @@ abstract final class AccountSwitchHelper {
   ) async {
     final isCurrent = ref.read(authNotifierProvider).accountId == account.id;
 
-    final confirm = await showDialog<bool>(
+    final confirm = await showStudioDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.l10n.auth_deleteAccount),
-        content: Text(
+      builder: (dialogContext) => StudioDialogFrame(
+        width: 410,
+        title: context.l10n.auth_deleteAccount,
+        icon: Icons.delete_outline_rounded,
+        danger: true,
+        showHeaderDivider: false,
+        onClose: () => Navigator.of(dialogContext).pop(false),
+        body: Text(
           isCurrent
               ? context.l10n.auth_deleteCurrentAccountConfirm(
                   account.displayName,
                 )
               : context.l10n.auth_deleteAccountConfirm(account.displayName),
+          style: UiText.sans(13, color: dialogContext.ui.muted, height: 1.55),
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: context.l10n.common_cancel,
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(context.l10n.common_cancel),
           ),
-          TextButton(
+          StudioDialogBtn(
+            label: context.l10n.common_delete,
+            tone: StudioDialogBtnTone.danger,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            child: Text(context.l10n.common_delete),
           ),
         ],
       ),

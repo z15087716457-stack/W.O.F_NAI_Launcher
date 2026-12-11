@@ -1750,14 +1750,14 @@ void main() {
       expect(find.byKey(const Key('text-studio-scene-dock-back-banner')), findsOneWidget);
       expect(find.byKey(const Key('fake-scene-viewport-park_map')), findsOneWidget);
 
-      // Opening third-party 1M context dialog renders dedicated dialog without NAI official endpoint
+      // Opening third-party 1M context popover renders compact upward summary without NAI official endpoint
       await tester.tap(find.text('4.2k / 1M'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(
-        find.byKey(const Key('text-studio-third-party-context-dialog')),
+        find.byKey(const Key('text-studio-third-party-context-popover')),
         findsOneWidget,
       );
-      expect(find.textContaining('ctx 1M'), findsOneWidget);
+      expect(find.textContaining('/ 1M tokens'), findsOneWidget);
       expect(find.textContaining('text.novelai.net'), findsNothing);
     },
   );
@@ -3646,26 +3646,33 @@ void main() {
         isFalse,
       );
 
-      // Open redesigned Scheme B context capsule & dual-track Context Budget Dialog
+      // Open redesigned Scheme B context capsule & compact upward Context Summary Popover (#3)
       expect(find.byKey(const Key('text-studio-context-capsule')), findsOneWidget);
       await tester.tap(find.byKey(const Key('text-studio-context-capsule')));
       await tester.pumpAndSettle();
+      final popover = find.byKey(
+        const Key('text-studio-third-party-context-popover'),
+      );
+      expect(popover, findsOneWidget);
       expect(
-        find.byKey(const Key('text-studio-third-party-context-dialog')),
+        find.descendant(of: popover, matching: find.text('窗口总水位')),
         findsOneWidget,
       );
-      expect(find.text('窗口总水位'), findsOneWidget);
-      expect(find.text('静态前缀层'), findsOneWidget);
-      expect(find.text('命中世界书'), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-context-copy-all')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-context-compact-btn')), findsOneWidget);
+      expect(
+        find.descendant(of: popover, matching: find.text('静态前缀')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: popover, matching: find.text('世界书')),
+        findsOneWidget,
+      );
       await captureUiuxRegion(
         tester,
         find.byKey(boundaryKey),
         'b10-context-dialog',
         const Rect.fromLTWH(395, 95, 650, 710),
       );
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
       // Honest empty state when promptModules is empty (never secretly pre-fills 4/5)

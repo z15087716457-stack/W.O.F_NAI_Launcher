@@ -14,6 +14,7 @@ import 'package:nai_launcher/presentation/providers/prompt_block_library_provide
 import 'package:nai_launcher/presentation/providers/tips_provider.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_wrapper.dart';
 import 'package:nai_launcher/presentation/wiring/generation_editor_wiring.dart';
@@ -121,9 +122,14 @@ void main() {
           await t.pump();
         }
         if (scenario == 'cancel') {
-          await t.tap(find.widgetWithText(TextButton, '取消'));
+          await t.tap(find.widgetWithText(StudioDialogBtn, '取消'));
         } else {
-          await t.tap(find.byType(FilledButton));
+          await t.tap(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is StudioDialogBtn && w.tone == StudioDialogBtnTone.primary,
+            ),
+          );
         }
         await t.pumpAndSettle();
         expect(commits, scenario == 'confirm' ? 1 : 0);

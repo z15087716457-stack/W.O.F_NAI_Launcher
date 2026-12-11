@@ -21,6 +21,7 @@ import 'package:nai_launcher/presentation/providers/generation/local_upscale_pro
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/history_click_behavior_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_token_counter_provider.dart';
 import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
 import 'package:nai_launcher/presentation/screens/generation/widgets/history_batch.dart';
@@ -61,6 +62,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         groupedCanvasBatchesOverride,
+        promptTokenDebounceDurationProvider.overrideWithValue(Duration.zero),
         localStorageServiceProvider.overrideWithValue(storage),
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
         promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),

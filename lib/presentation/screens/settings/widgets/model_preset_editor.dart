@@ -190,12 +190,17 @@ class _ModelPresetEditorState extends ConsumerState<ModelPresetEditor> {
                     const SizedBox(height: 16),
                   ],
                   if (_tab == 0) ...[
+                    Text(
+                      context.l10n.modelPreset_name,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 6),
                     TextFormField(
                       key: const Key('preset-name'),
                       controller: _name,
                       readOnly: _builtin,
                       decoration: InputDecoration(
-                        labelText: context.l10n.modelPreset_name,
+                        hintText: context.l10n.modelPreset_name,
                       ),
                       onChanged: _changed,
                       validator: (value) => value?.trim().isEmpty != false

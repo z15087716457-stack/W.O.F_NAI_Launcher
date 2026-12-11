@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_visual_stage.dart';
@@ -2989,42 +2990,17 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
   Widget build(BuildContext context) {
     final c = context.ui;
     final align = Alignment(_offsetX, _offsetY);
-    return AlertDialog(
+    return StudioDialogFrame(
       key: const Key('persona-avatar-crop-dialog'),
-      backgroundColor: c.raised,
-      titlePadding: const EdgeInsets.fromLTRB(18, 16, 14, 10),
-      contentPadding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
-      actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '调整头像取景 · ${widget.personaName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-            ),
-          ),
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: Icon(Icons.close_rounded, size: 17, color: c.muted),
-            splashRadius: 16,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 420,
+      width: 460,
+      title: '调整头像取景 · ${widget.personaName}',
+      subtitle: '在框内拖拽移动位置，使用滚轮或下方滑块缩放，对准脸部或主体构图后保存。',
+      body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            Text(
-              '在框内拖拽移动位置，使用滚轮或下方滑块缩放，对准脸部或主体构图后保存。',
-              style: UiText.sans(11.5, color: c.muted, height: 1.45),
-            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -3164,18 +3140,19 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: '取消',
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
         ),
-        FilledButton(
+        StudioDialogBtn(
           key: const Key('persona-avatar-crop-apply'),
+          label: '应用取景',
+          tone: StudioDialogBtnTone.primary,
           onPressed: () => Navigator.pop(context, (
             zoom: _zoom,
             offsetX: _offsetX,
             offsetY: _offsetY,
           )),
-          child: const Text('应用取景'),
         ),
       ],
     );

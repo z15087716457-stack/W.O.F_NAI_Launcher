@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/services/danbooru_auth_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/danbooru_login_dialog.dart';
 
 class OfflineLogin extends DanbooruAuth {
@@ -60,7 +61,9 @@ void main() {
           'dummy-not-a-real-key',
         );
         final dynamic handler = tester
-            .widget<FilledButton>(find.byType(FilledButton))
+            .widget<StudioDialogBtn>(
+              find.byKey(const Key('danbooru-login-submit')),
+            )
             .onPressed;
         Object? failure;
         final task = (handler() as Future<void>).then<void>(
@@ -107,7 +110,11 @@ void main() {
           );
           if (!response) {
             expect(
-              tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+              tester
+                  .widget<StudioDialogBtn>(
+                    find.byKey(const Key('danbooru-login-submit')),
+                  )
+                  .onPressed,
               isNotNull,
             );
           }

@@ -93,24 +93,28 @@ abstract final class GeistTheme {
         );
     final textTheme = StudioTypography.textTheme(ink);
     final primaryButton = FilledButton.styleFrom(
-      backgroundColor: blue,
-      foregroundColor: Colors.white,
+      backgroundColor: ink,
+      foregroundColor: background,
       disabledBackgroundColor: control,
       disabledForegroundColor: muted,
-      minimumSize: const Size(0, 36),
+      minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       elevation: 0,
-      shape: shape,
-      textStyle: text(14, FontWeight.w500),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+      ),
+      textStyle: text(13, FontWeight.w600),
     );
     final secondaryButton = OutlinedButton.styleFrom(
       foregroundColor: ink,
       disabledForegroundColor: muted,
-      side: BorderSide(color: strongBorder),
-      minimumSize: const Size(0, 36),
+      side: BorderSide(color: border),
+      minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      shape: shape,
-      textStyle: text(14, FontWeight.w500),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+      ),
+      textStyle: text(13, FontWeight.w500),
     );
     OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
         OutlineInputBorder(
@@ -155,15 +159,15 @@ abstract final class GeistTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: raised,
+        backgroundColor: panel,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: RoundedRectangleBorder(
-          borderRadius: popoverRadius,
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
           side: BorderSide(color: border),
         ),
-        titleTextStyle: text(20, FontWeight.w600),
-        contentTextStyle: text(14),
+        titleTextStyle: text(15, FontWeight.w600),
+        contentTextStyle: text(13.5),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: raised,
@@ -172,18 +176,21 @@ abstract final class GeistTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: raised,
+        fillColor: dark ? const Color(0xFF121212) : raised,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
-          vertical: 14,
+          vertical: 11,
         ),
-        labelStyle: text(14).copyWith(color: muted),
-        hintStyle: text(14).copyWith(color: muted),
+        labelStyle: text(13).copyWith(color: muted),
+        hintStyle: text(13).copyWith(color: muted),
         prefixIconColor: muted,
         suffixIconColor: muted,
-        border: inputBorder(strongBorder),
-        enabledBorder: inputBorder(strongBorder),
-        focusedBorder: inputBorder(accent, 1.5),
+        border: inputBorder(border),
+        enabledBorder: inputBorder(border),
+        focusedBorder: inputBorder(
+          dark ? const Color(0xFF6E6E6E) : const Color(0xFF525252),
+          1.2,
+        ),
         disabledBorder: inputBorder(border),
         errorBorder: inputBorder(error),
         focusedErrorBorder: inputBorder(error, 1.5),
@@ -193,10 +200,12 @@ abstract final class GeistTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(style: secondaryButton),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: accent,
+          foregroundColor: ink,
           disabledForegroundColor: muted,
-          shape: shape,
-          textStyle: text(14, FontWeight.w500),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+          ),
+          textStyle: text(13, FontWeight.w500),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(

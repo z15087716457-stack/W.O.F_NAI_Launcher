@@ -1,6 +1,6 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
-import 'model_compact_dropdown.dart';
 import '../../../prompt_assistant/models/prompt_assistant_models.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
 import 'provider_logo.dart';
 import '../../../../core/utils/localization_extension.dart';
 
@@ -79,31 +79,19 @@ class CompactServiceConnection extends StatelessWidget {
     );
     final format = field(
       context.l10n.modelConnection_protocol,
-      DropdownButtonFormField<ProviderProtocol>(
-        borderRadius: modelMenuRadius,
-        elevation: 3,
-        dropdownColor: theme.colorScheme.surfaceContainerLow,
+      StudioSelect<ProviderProtocol>(
         key: ValueKey('service-protocol-${protocol.name}'),
-        initialValue: protocol,
-        isExpanded: true,
-        style: theme.textTheme.bodySmall,
-        decoration: decoration(''),
-        items: [
+        compact: true,
+        value: protocol,
+        enabled: enabled,
+        options: [
           for (final value in ProviderProtocol.values)
-            DropdownMenuItem(
+            StudioSelectOption<ProviderProtocol>(
               value: value,
-              child: Text(
-                value.label,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
+              label: value.label,
             ),
         ],
-        onChanged: enabled
-            ? (value) {
-                if (value != null) onProtocolChanged(value);
-              }
-            : null,
+        onChanged: enabled ? onProtocolChanged : null,
       ),
     );
     final address = field(

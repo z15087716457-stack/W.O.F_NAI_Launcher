@@ -10,6 +10,7 @@ import '../../../ui/kit/ui_colors.dart';
 import '../../../ui/kit/ui_dialog.dart';
 import '../../../ui/kit/ui_glyph.dart';
 import '../../../ui/kit/ui_popover.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 
 class PromptBlockFolderDeleteDecision {
@@ -285,41 +286,27 @@ class _PromptBlockFolderDeleteDialogState
     final matches = widget.destinationPaths.entries
         .where((entry) => entry.value.toLowerCase().contains(query))
         .toList();
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: c.line),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        TextField(
-          controller: _search,
-          style: UiText.sans(13, color: c.ink),
-          decoration: InputDecoration(
-            labelText: l10n.promptBlockLibrary_destinationFolder,
-            hintText: l10n.promptBlockLibrary_searchDestinationFolders,
-            filled: true,
-            fillColor: c.raised,
-            isDense: true,
-            border: border,
-            enabledBorder: border,
-            focusedBorder: border.copyWith(
-              borderSide: BorderSide(color: c.accent),
-            ),
-            prefixIcon: Icon(Icons.search, size: 17, color: c.muted),
-            suffixIcon: _search.text.isEmpty
+        StudioField(
+          label: l10n.promptBlockLibrary_destinationFolder,
+          child: StudioTextField(
+            controller: _search,
+            hint: l10n.promptBlockLibrary_searchDestinationFolders,
+            prefix: Icon(Icons.search_rounded, size: 16, color: c.muted),
+            suffix: _search.text.isEmpty
                 ? null
-                : IconButton(
-                    tooltip: l10n.common_clear,
-                    icon: Icon(Icons.close, size: 16, color: c.muted),
-                    onPressed: () {
+                : GestureDetector(
+                    onTap: () {
                       _search.clear();
                       _refreshDestinations();
                     },
+                    child: Icon(Icons.close_rounded, size: 15, color: c.muted),
                   ),
+            onChanged: (_) => _refreshDestinations(),
           ),
-          onChanged: (_) => _refreshDestinations(),
         ),
         SizedBox(
           height:

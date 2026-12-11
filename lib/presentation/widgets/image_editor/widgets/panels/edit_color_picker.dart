@@ -220,9 +220,13 @@ class _EditColorPickerState extends State<EditColorPicker> {
               style: const TextStyle(fontSize: 11),
               decoration: InputDecoration(
                 isDense: true,
+                filled: false,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 counterText: '',
-                labelText: context.l10n.editor_colorHex,
+                prefixText: '${context.l10n.editor_colorHex} #',
+                hintText: 'FFFFFF',
               ),
               onChanged: (t) {
                 final n = int.tryParse(t, radix: 16);

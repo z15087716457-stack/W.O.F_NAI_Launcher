@@ -10,6 +10,7 @@ import '../../../core/utils/tag_normalizer.dart';
 import '../../../core/wiki/wiki_example_repository.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_controls.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 import 'wiki_example_gallery.dart';
 
@@ -220,54 +221,15 @@ class _WikiImagePanelState extends ConsumerState<WikiImagePanel> {
                       itemPadding: 9,
                     );
                   }
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const Key('wiki-image-group'),
-                          value: selected,
-                          isExpanded: true,
-                          isDense: true,
-                          itemHeight: null,
-                          style: UiText.sans(12, color: c.ink),
-                          dropdownColor: Theme.of(context).colorScheme.surface,
-                          selectedItemBuilder: (context) => [
-                            for (final id in values)
-                              Tooltip(
-                                message: title(id),
-                                child: Text(
-                                  title(id),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          items: [
-                            for (final id in values)
-                              DropdownMenuItem(
-                                value: id,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  child: Text(title(id)),
-                                ),
-                              ),
-                          ],
-                          onChanged: (id) {
-                            if (id != null) _select(id);
-                          },
-                        ),
-                      ),
-                    ),
+                  return StudioSelect<int>(
+                    key: const Key('wiki-image-group'),
+                    compact: true,
+                    value: selected,
+                    options: [
+                      for (final id in values)
+                        StudioSelectOption<int>(value: id, label: title(id)),
+                    ],
+                    onChanged: _select,
                   );
                 },
               ),

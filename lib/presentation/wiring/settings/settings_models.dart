@@ -15,6 +15,9 @@ import '../../providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import 'providers_workbench.dart';
 import '../../screens/settings/widgets/model_preset_editor.dart';
 import '../../screens/settings/widgets/model_request_details_dialog.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import '../../ui/settings/settings_contract.dart';
 import 'settings_dialogs.dart';
 
@@ -191,15 +194,22 @@ class SettingsModelActions {
     final account = ref.read(naiAgentChatGptProvider);
     if (!await account.claimPlanNotice() || !context.mounted) return;
     final l = context.l10n;
-    await showDialog<void>(
+    await showStudioDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.naiAgent_chatGptUsingPlan),
-        content: Text(l.naiAgent_chatGptHint),
+      builder: (ctx) => StudioDialogFrame(
+        width: 430,
+        title: l.naiAgent_chatGptUsingPlan,
+        icon: Icons.info_outline_rounded,
+        showHeaderDivider: false,
+        body: Text(
+          l.naiAgent_chatGptHint,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l.common_gotIt),
+          StudioDialogBtn(
+            label: l.common_gotIt,
+            tone: StudioDialogBtnTone.primary,
+            onPressed: () => Navigator.pop(ctx),
           ),
         ],
       ),
@@ -262,16 +272,56 @@ class SettingsModelActions {
 
   Future<void> editPreset(String? id) async {
     if (id == null) {
-      final task = await showDialog<LauncherInterface>(
+      final task = await showStudioDialog<LauncherInterface>(
         context: context,
-        builder: (dialog) => SimpleDialog(
-          title: Text(context.l10n.modelSettings_tabPresets),
-          children: [
-            for (final task in LauncherInterface.values)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialog, task),
-                child: Text(task.titleIn(context.l10n)),
-              ),
+        builder: (dialog) => StudioDialogFrame(
+          width: 390,
+          title: context.l10n.modelSettings_tabPresets,
+          icon: Icons.tune_rounded,
+          body: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                for (final task in LauncherInterface.values)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => Navigator.pop(dialog, task),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: dialog.ui.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              task.titleIn(context.l10n),
+                              style: UiText.sans(13, color: dialog.ui.ink),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: dialog.ui.faint,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            StudioDialogBtn(
+              label: context.l10n.common_cancel,
+              onPressed: () => Navigator.pop(dialog),
+            ),
           ],
         ),
       );

@@ -16,6 +16,9 @@ import '../../providers/image_generation_provider.dart';
 import '../../providers/style_explore/explore_run_runner.dart';
 import '../../providers/nav_activity_provider.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
+import '../../ui/kit/ui_text.dart';
 import 'app_toast.dart';
 
 /// 安装前等待生成、探索、放大／批量任务及所有已创建的 Agent 会话。
@@ -58,39 +61,50 @@ class UpdateCheckDialog extends ConsumerWidget {
     final canClose = state.status != UpdateStatus.installing;
     final ready = state.hasDownloadedUpdate;
     final busy = ready && ref.watch(updateTaskBusyProvider);
+    final isError = state.status == UpdateStatus.error;
+    final headerIcon = switch (state.status) {
+      UpdateStatus.available => Icons.download_rounded,
+      UpdateStatus.downloading => Icons.downloading_rounded,
+      UpdateStatus.downloaded => Icons.check_circle_outline_rounded,
+      UpdateStatus.installing => Icons.system_update_alt_rounded,
+      UpdateStatus.upToDate => Icons.verified_outlined,
+      UpdateStatus.error => Icons.error_outline_rounded,
+      _ => Icons.update_rounded,
+    };
+
     return PopScope(
       canPop: canClose,
-      child: AlertDialog(
-        title: Row(
-          children: [
-            Expanded(child: Text(_getTitle(context, state))),
-            IconButton(
-              tooltip: context.l10n.common_close,
-              onPressed: canClose ? () => Navigator.of(context).pop() : null,
-              icon: const Icon(Icons.close_rounded, size: 20),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (state.versionInfo != null &&
-                    state.status != UpdateStatus.available)
-                  _buildUpdateAvailableContent(context, state.versionInfo!),
-                _buildContent(context, ref, state),
-                if (busy)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      context.l10n.updateWaitForTask,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
+      child: StudioDialogFrame(
+        width: 520,
+        title: _getTitle(context, state),
+        subtitle: state.versionInfo?.publishedAt != null
+            ? state.versionInfo!.publishedAt!.split('T').first
+            : null,
+        icon: headerIcon,
+        danger: isError,
+        showCloseButton: canClose,
+        closeTooltip: context.l10n.common_close,
+        onClose: canClose ? () => Navigator.of(context).pop() : null,
+        body: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (state.versionInfo != null &&
+                  state.status != UpdateStatus.available) ...[
+                _buildUpdateAvailableContent(context, state.versionInfo!),
+                const SizedBox(height: 14),
               ],
-            ),
+              _buildContent(context, ref, state),
+              if (busy)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    context.l10n.updateWaitForTask,
+                    style: UiText.sans(12, color: context.ui.muted),
+                  ),
+                ),
+            ],
           ),
         ),
         actions: _buildActions(context, ref, state),
@@ -156,73 +170,104 @@ class UpdateCheckDialog extends ConsumerWidget {
     BuildContext context,
     VersionInfo versionInfo,
   ) {
-    final theme = Theme.of(context);
+    final c = context.ui;
+    final currentDisp = AppVersion.formatDisplayVersion(
+      versionInfo.currentVersion ?? '',
+    );
+    final latestDisp = AppVersion.formatDisplayVersion(versionInfo.version);
+    final currentTag =
+        currentDisp.endsWith(' Preview') ? currentDisp : 'v$currentDisp';
+    final latestTag =
+        latestDisp.endsWith(' Preview') ? latestDisp : 'v$latestDisp';
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 版本信息
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 版本对照条（Geist 风格）
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.dark ? const Color(0xFF121212) : c.raised,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
             children: [
               Expanded(
-                child: _buildVersionInfoTile(
-                  context,
-                  label: context.l10n.currentVersion,
-                  value: AppVersion.formatDisplayVersion(
-                    versionInfo.currentVersion ?? '',
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.currentVersion,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      currentTag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(12.5, color: c.muted),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 15,
+                  color: c.faint,
+                ),
+              ),
               Expanded(
-                child: _buildVersionInfoTile(
-                  context,
-                  label: context.l10n.latestVersion,
-                  value: AppVersion.formatDisplayVersion(versionInfo.version),
-                  isHighlighted: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.latestVersion,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      latestTag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(
+                        12.5,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          if (versionInfo.publishedAt != null) ...[
-            Text(
-              versionInfo.publishedAt!.split('T').first,
-              style: theme.textTheme.bodySmall,
+        ),
+        // 更新日志
+        if (updateNotesMarkdown(versionInfo.releaseNotes).isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+            context.l10n.releaseNotes,
+            style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 240),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.dark ? const Color(0xFF121212) : c.raised,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: c.border),
             ),
-            const SizedBox(height: 12),
-          ],
-          // 更新日志
-          if (updateNotesMarkdown(versionInfo.releaseNotes).isNotEmpty) ...[
-            Text(
-              context.l10n.releaseNotes,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            child: SingleChildScrollView(
+              child: _buildReleaseNotes(context, versionInfo),
             ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxHeight: 240),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.5,
-                  ),
-                ),
-              ),
-              child: SingleChildScrollView(
-                child: _buildReleaseNotes(context, versionInfo),
-              ),
-            ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -304,50 +349,6 @@ class UpdateCheckDialog extends ConsumerWidget {
             Text(context.l10n.updateInstallingHint),
           ],
         ),
-      ),
-    );
-  }
-
-  /// 构建版本信息卡片
-  Widget _buildVersionInfoTile(
-    BuildContext context, {
-    required String label,
-    required String value,
-    bool isHighlighted = false,
-  }) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isHighlighted
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-            : theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isHighlighted
-              ? theme.colorScheme.primary.withValues(alpha: 0.3)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value.endsWith(' Preview') ? value : 'v$value',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: isHighlighted ? theme.colorScheme.primary : null,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -517,21 +518,21 @@ class UpdateCheckDialog extends ConsumerWidget {
   ) {
     return switch (state.status) {
       UpdateStatus.checking => [
-        TextButton(
+        StudioDialogBtn(
+          label: context.l10n.common_cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.common_cancel),
         ),
       ],
       UpdateStatus.available => [
-        // 稍后提醒
-        TextButton(
-          onPressed: () async {
-            Navigator.of(context).pop();
-          },
-          child: Text(context.l10n.updateLater),
+        StudioDialogBtn(
+          label: context.l10n.updateLater,
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        // 下载并安装 / 前往下载
-        FilledButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.primary,
+          label: state.versionInfo?.supportsInAppInstall == true
+              ? context.l10n.updateDownload
+              : context.l10n.goToDownload,
           onPressed: () async {
             final versionInfo = state.versionInfo;
             if (versionInfo?.supportsInAppInstall == true) {
@@ -543,57 +544,53 @@ class UpdateCheckDialog extends ConsumerWidget {
               Navigator.of(context).pop();
             }
           },
-          child: Text(
-            state.versionInfo?.supportsInAppInstall == true
-                ? context.l10n.updateDownload
-                : context.l10n.goToDownload,
-          ),
         ),
       ],
       UpdateStatus.downloading => [
-        TextButton(
+        StudioDialogBtn(
+          label: context.l10n.common_cancel,
           onPressed: () {
             ref.read(updateStateProvider.notifier).cancelDownload();
             AppToast.info(context, context.l10n.updateDownloadCancelled);
           },
-          child: Text(context.l10n.common_cancel),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.primary,
+          label: context.l10n.updateDownloadInBackground,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.updateDownloadInBackground),
         ),
       ],
       UpdateStatus.downloaded => [
-        TextButton(
-          onPressed: () async {
-            Navigator.of(context).pop();
-          },
-          child: Text(context.l10n.updateInstallLater),
+        StudioDialogBtn(
+          label: context.l10n.updateInstallLater,
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.primary,
+          label: state.downloadedUpdate?.asset.requiresManualReplace == true
+              ? context.l10n.updateMacReveal
+              : context.l10n.updateInstallAndRestart,
           onPressed: ref.watch(updateTaskBusyProvider)
               ? null
               : () => _install(ref),
-          child: Text(
-            state.downloadedUpdate?.asset.requiresManualReplace == true
-                ? context.l10n.updateMacReveal
-                : context.l10n.updateInstallAndRestart,
-          ),
         ),
       ],
       UpdateStatus.installing => const [],
       UpdateStatus.upToDate => [
-        FilledButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.primary,
+          label: context.l10n.common_ok,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.common_ok),
         ),
       ],
       UpdateStatus.error => [
-        TextButton(
+        StudioDialogBtn(
+          label: context.l10n.common_close,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.common_close),
         ),
-        TextButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.ghost,
+          label: context.l10n.gen_copyDetail,
           onPressed: () async {
             await Clipboard.setData(
               ClipboardData(
@@ -607,22 +604,20 @@ class UpdateCheckDialog extends ConsumerWidget {
               AppToast.success(context, context.l10n.common_copied);
             }
           },
-          child: Text(context.l10n.gen_copyDetail),
         ),
-        // 下载失败时提供浏览器手动下载的退路
         if (state.versionInfo != null)
-          TextButton(
+          StudioDialogBtn(
+            label: context.l10n.goToDownload,
             onPressed: () => _openDownloadUrl(context, state.versionInfo),
-            child: Text(context.l10n.goToDownload),
           ),
-        FilledButton(
+        StudioDialogBtn(
+          tone: StudioDialogBtnTone.primary,
+          label: context.l10n.common_retry,
           onPressed:
               state.hasDownloadedUpdate && ref.watch(updateTaskBusyProvider)
               ? null
               : () {
                   final notifier = ref.read(updateStateProvider.notifier);
-                  // 已有版本信息说明是下载/安装阶段出错，直接重试下载；
-                  // 否则重新走检查更新流程。
                   if (state.downloadedUpdate != null) {
                     _install(ref);
                   } else if (state.versionInfo != null &&
@@ -632,13 +627,12 @@ class UpdateCheckDialog extends ConsumerWidget {
                     notifier.checkForUpdates(manual: true);
                   }
                 },
-          child: Text(context.l10n.common_retry),
         ),
       ],
       UpdateStatus.idle || UpdateStatus.skipped => [
-        TextButton(
+        StudioDialogBtn(
+          label: context.l10n.common_cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.common_cancel),
         ),
       ],
     };
@@ -667,7 +661,7 @@ class UpdateCheckDialog extends ConsumerWidget {
 
   /// 显示更新检查弹窗
   static Future<void> show(BuildContext context) {
-    return showDialog<void>(
+    return showStudioDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => const UpdateCheckDialog(),

@@ -18,6 +18,8 @@ import '../providers/image_generation_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../screens/generation/services/generation_save_service.dart';
 import '../services/image_workflow_launcher.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
 import '../ui/tools/tools_contract.dart';
 import '../ui/tools/tools_director.dart';
 import '../utils/dropped_file_reader.dart';
@@ -274,28 +276,41 @@ class _ToolsDirectorWiringState extends ConsumerState<ToolsDirectorWiring> {
         .where((image) => image.canUseAsGenerationInput)
         .toList();
     if (images.isEmpty) return [];
-    final selected = await showDialog<GeneratedImage>(
+    final selected = await showStudioDialog<GeneratedImage>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.generation_history),
-        content: SizedBox(
-          width: 600,
-          height: 400,
+      builder: (ctx) => StudioDialogFrame(
+        width: 620,
+        maxHeight: 520,
+        title: ctx.l10n.generation_history,
+        icon: Icons.history_rounded,
+        body: SizedBox(
+          height: 380,
           child: GridView.builder(
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
             ),
             itemCount: images.length,
             itemBuilder: (context, index) => InkWell(
-              onTap: () => Navigator.pop(context, images[index]),
-              child: Image.memory(images[index].bytes, fit: BoxFit.contain),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => Navigator.pop(ctx, images[index]),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: ctx.ui.control,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: ctx.ui.border),
+                ),
+                child: Image.memory(images[index].bytes, fit: BoxFit.contain),
+              ),
             ),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.common_cancel),
+          StudioDialogBtn(
+            label: ctx.l10n.common_cancel,
+            onPressed: () => Navigator.pop(ctx),
           ),
         ],
       ),

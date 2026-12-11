@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'text_codex_icons.dart';
 import 'text_studio_contract.dart';
@@ -328,61 +329,46 @@ class CodexBackdropsGalleryView extends StatelessWidget {
     BuildContext context,
     TextStageBackdropAsset asset,
   ) async {
-    final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final nameCtrl = TextEditingController(text: asset.name);
     final noteCtrl = TextEditingController(text: asset.note);
-    final saved = await showDialog<TextStageBackdropAsset>(
+    final saved = await showStudioDialog<TextStageBackdropAsset>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        title: Text(
-          '编辑场景背景 · ${asset.id}',
-          style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              TextField(
+      builder: (ctx) => StudioDialogFrame(
+        width: 440,
+        title: '编辑场景背景 · ${asset.id}',
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            StudioField(
+              label: '场景名称',
+              child: StudioTextField(
                 controller: nameCtrl,
-                style: UiText.sans(12.5, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '场景名称',
-                  labelStyle: UiText.sans(11.5, color: c.muted),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                autofocus: true,
               ),
-              TextField(
+            ),
+            StudioField(
+              label: '给 GM 的氛围与切景提示',
+              trailing: '可选',
+              child: StudioTextField(
                 controller: noteCtrl,
                 minLines: 2,
                 maxLines: 3,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  labelText: '给 GM 的氛围与切景提示',
-                  hintText: '如：冷白荧光灯尽头的十三楼电梯厅，适合诡异巡检或初次踏入',
-                  labelStyle: UiText.sans(11.5, color: c.muted),
-                  hintStyle: UiText.sans(11.5, color: c.faint),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
+                hint: '如：冷白荧光灯尽头的十三楼电梯厅，适合诡异巡检或初次踏入',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: '取消',
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
           ),
-          FilledButton(
+          StudioDialogBtn(
+            label: '保存',
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.pop(
               ctx,
               asset.copyWith(
@@ -392,13 +378,14 @@ class CodexBackdropsGalleryView extends StatelessWidget {
                 note: noteCtrl.text.trim(),
               ),
             ),
-            child: const Text('保存'),
           ),
         ],
       ),
     );
-    nameCtrl.dispose();
-    noteCtrl.dispose();
+    disposeAfterStudioDialog(
+      [nameCtrl, noteCtrl],
+      reduceAnimations: reduceAnimations,
+    );
     if (saved != null) {
       onEditBackdrop?.call(saved);
     }

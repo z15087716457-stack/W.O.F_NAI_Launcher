@@ -1,4 +1,4 @@
-import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,8 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/services/gelbooru_auth_service.dart';
 import '../providers/online_gallery_provider.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 import 'common/app_toast.dart';
-import 'common/floating_label_input.dart';
 
 class GelbooruCredentialsDialog extends ConsumerStatefulWidget {
   const GelbooruCredentialsDialog({super.key});
@@ -104,52 +106,79 @@ class _GelbooruCredentialsDialogState
     }
   }
 
+  InputDecoration _fieldDecoration(
+    UiColors c, {
+    required String hint,
+    required IconData prefixIcon,
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    isDense: true,
+    filled: true,
+    fillColor: c.control,
+    hintText: hint,
+    hintStyle: UiText.sans(13, color: c.faint),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+    prefixIcon: Icon(prefixIcon, size: 16, color: c.muted),
+    prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+    suffixIcon: suffixIcon,
+    suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.strong),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.error),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c.error),
+    ),
+    errorStyle: UiText.sans(11, color: c.error),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.ui;
     final authState = ref.watch(gelbooruAuthProvider);
 
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.key_rounded, color: theme.colorScheme.primary),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        context.l10n.gelbooru_configureTitle,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  context.l10n.gelbooru_configureHint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                FloatingLabelInput(
-                  label: context.l10n.gelbooru_userId,
+    return StudioDialogFrame(
+      width: 440,
+      title: context.l10n.gelbooru_configureTitle,
+      subtitle: context.l10n.gelbooru_configureHint,
+      icon: Icons.key_rounded,
+      body: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              StudioField(
+                label: context.l10n.gelbooru_userId,
+                trailing: '*',
+                child: TextFormField(
+                  key: const Key('gelbooru-user-id-field'),
                   controller: _userIdController,
-                  hintText: context.l10n.gelbooru_userIdHint,
-                  prefixIcon: Icons.person_outline,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   enabled: !_isLoading,
-                  required: true,
+                  style: UiText.sans(13, color: c.ink),
+                  cursorColor: c.ink,
+                  decoration: _fieldDecoration(
+                    c,
+                    hint: context.l10n.gelbooru_userIdHint,
+                    prefixIcon: Icons.person_outline,
+                  ),
                   validator: (value) {
                     final userId = int.tryParse(value?.trim() ?? '');
                     if (userId == null || userId <= 0) {
@@ -158,28 +187,38 @@ class _GelbooruCredentialsDialogState
                     return null;
                   },
                 ),
-                const SizedBox(height: 16),
-                FloatingLabelInput(
-                  label: 'API Key',
+              ),
+              const SizedBox(height: 14),
+              StudioField(
+                label: 'API Key',
+                trailing: '*',
+                child: TextFormField(
+                  key: const Key('gelbooru-api-key-field'),
                   controller: _apiKeyController,
-                  hintText: context.l10n.gelbooru_apiKeyHint,
-                  prefixIcon: Icons.key_outlined,
                   obscureText: _obscureApiKey,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _save(),
                   enabled: !_isLoading,
-                  required: true,
-                  suffix: IconButton(
-                    icon: Icon(
-                      _obscureApiKey
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
+                  style: UiText.sans(13, color: c.ink),
+                  cursorColor: c.ink,
+                  decoration: _fieldDecoration(
+                    c,
+                    hint: context.l10n.gelbooru_apiKeyHint,
+                    prefixIcon: Icons.key_outlined,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureApiKey
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 16,
+                        color: c.muted,
+                      ),
+                      onPressed: _isLoading
+                          ? null
+                          : () => setState(
+                              () => _obscureApiKey = !_obscureApiKey,
+                            ),
                     ),
-                    onPressed: _isLoading
-                        ? null
-                        : () =>
-                              setState(() => _obscureApiKey = !_obscureApiKey),
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -188,69 +227,79 @@ class _GelbooruCredentialsDialogState
                     return null;
                   },
                 ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: _isLoading
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: _isLoading
                       ? null
                       : () => launchUrl(
                           _accountSettingsUri,
                           mode: LaunchMode.externalApplication,
                         ),
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: Text(context.l10n.gelbooru_openAccountSettings),
-                ),
-                if (authState.error != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      _errorText(authState.error!),
-                      style: TextStyle(
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.open_in_new_rounded,
+                          size: 13,
+                          color: c.muted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          context.l10n.gelbooru_openAccountSettings,
+                          style: UiText.sans(
+                            12,
+                            color: c.muted,
+                          ).copyWith(decoration: TextDecoration.underline),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 24),
-                OverflowBar(
-                  alignment: MainAxisAlignment.end,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: 12,
-                  overflowSpacing: 8,
-                  children: [
-                    if (authState.isConfigured)
-                      TextButton(
-                        onPressed: _isLoading ? null : _removeCredentials,
-                        child: Text(context.l10n.gelbooru_removeCredentials),
-                      ),
-                    TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(context.l10n.common_cancel),
-                    ),
-                    FilledButton(
-                      onPressed: _isLoading ? null : _save,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(context.l10n.gelbooru_save),
-                    ),
-                  ],
+                ),
+              ),
+              if (authState.error != null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: c.error.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: c.error.withValues(alpha: .35)),
+                  ),
+                  child: Text(
+                    _errorText(authState.error!),
+                    style: UiText.sans(12, color: c.error),
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
+      actions: [
+        if (authState.isConfigured)
+          StudioDialogBtn(
+            label: context.l10n.gelbooru_removeCredentials,
+            tone: StudioDialogBtnTone.danger,
+            onPressed: _isLoading ? null : _removeCredentials,
+          ),
+        StudioDialogBtn(
+          label: context.l10n.common_cancel,
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+        ),
+        StudioDialogBtn(
+          label: context.l10n.gelbooru_save,
+          tone: StudioDialogBtnTone.primary,
+          loading: _isLoading,
+          onPressed: _isLoading ? null : _save,
+        ),
+      ],
     );
   }
 }

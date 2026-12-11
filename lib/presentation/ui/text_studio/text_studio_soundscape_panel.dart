@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_contract.dart';
 
@@ -38,57 +39,39 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
   TextAudioFilter _previewFilter = TextAudioFilter.none;
 
   Future<void> _editCustomNote(TextCustomAudioEntry entry) async {
-    final c = context.ui;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final ctrl = TextEditingController(text: entry.note);
-    final saved = await showDialog<String>(
+    final saved = await showStudioDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.raised,
-        title: Text(
-          '音频用途备注 · ${entry.name}',
-          style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-        ),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Text(
-                '填写简短用途（如「关键回忆八音盒」「主角专属异象铺底」），GM 将按此备注通过 ${entry.customRef} 在恰当时机调用。',
-                style: UiText.sans(11, color: c.muted, height: 1.45),
-              ),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                maxLength: 80,
-                style: UiText.sans(12, color: c.ink),
-                decoration: InputDecoration(
-                  hintText: '可选用途说明…',
-                  hintStyle: UiText.sans(12, color: c.faint),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                ),
-              ),
-            ],
+      builder: (ctx) => StudioDialogFrame(
+        width: 410,
+        title: '音频用途备注 · ${entry.name}',
+        subtitle:
+            '填写简短用途（如「关键回忆八音盒」「主角专属异象铺底」），GM 将按此备注通过 ${entry.customRef} 在恰当时机调用。',
+        body: StudioField(
+          label: '用途说明',
+          trailing: '最多 80 字',
+          child: StudioTextField(
+            controller: ctrl,
+            autofocus: true,
+            hint: '可选用途说明…',
+            onSubmitted: (_) => Navigator.pop(ctx, ctrl.text.trim()),
           ),
         ),
         actions: [
-          TextButton(
+          StudioDialogBtn(
+            label: '取消',
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
           ),
-          FilledButton(
+          StudioDialogBtn(
+            label: '保存',
+            tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('保存'),
           ),
         ],
       ),
     );
-    ctrl.dispose();
+    disposeAfterStudioDialog([ctrl], reduceAnimations: reduceAnimations);
     if (saved != null) {
       widget.actions.onUpdateCustomAudioNote?.call(entry.id, saved);
     }

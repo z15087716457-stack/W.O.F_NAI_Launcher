@@ -26,6 +26,9 @@ import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/update_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
 import '../router/app_branch.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 import '../ui/nav/nav_contract.dart';
 import '../ui/nav/nav_shell.dart';
 import '../widgets/auth/account_switch_helper.dart';
@@ -266,19 +269,27 @@ class NavCommands {
   Future<void> logout(BuildContext context, WidgetRef ref) async {
     final auth = ref.read(authNotifierProvider);
     if (auth.isLoading || !auth.isAuthenticated) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showStudioDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.auth_logout),
-        content: Text(context.l10n.auth_logoutConfirm),
+      builder: (ctx) => StudioDialogFrame(
+        width: 400,
+        title: ctx.l10n.auth_logout,
+        icon: Icons.logout_rounded,
+        showHeaderDivider: false,
+        onClose: () => Navigator.of(ctx).pop(false),
+        body: Text(
+          ctx.l10n.auth_logoutConfirm,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.l10n.common_cancel),
+          StudioDialogBtn(
+            label: ctx.l10n.common_cancel,
+            onPressed: () => Navigator.of(ctx).pop(false),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.l10n.common_confirm),
+          StudioDialogBtn(
+            label: ctx.l10n.common_confirm,
+            tone: StudioDialogBtnTone.primary,
+            onPressed: () => Navigator.of(ctx).pop(true),
           ),
         ],
       ),

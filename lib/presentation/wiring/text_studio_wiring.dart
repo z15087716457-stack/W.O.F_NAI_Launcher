@@ -23,6 +23,9 @@ import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
 import '../ui/agent/agent_mark.dart';
 import '../ui/kit/app_visibility_scope.dart';
+import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_studio_dialog.dart';
+import '../ui/kit/ui_text.dart';
 import '../ui/nav/nav_contract.dart';
 import '../ui/text_studio/text_studio_contract.dart';
 import '../ui/text_studio/text_studio_view.dart';
@@ -165,29 +168,36 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (!mounted || request.questions.isEmpty) return;
     final q = request.questions.first;
     final l = context.l10n;
-    final chosen = await showDialog<String>(
+    final chosen = await showStudioDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.naiAgent_permissionTitle),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: SelectableText(q.text),
+      builder: (ctx) => StudioDialogFrame(
+        width: 448,
+        title: l.naiAgent_permissionTitle,
+        icon: Icons.verified_user_outlined,
+        showCloseButton: false,
+        body: SelectableText(
+          q.text,
+          style: UiText.sans(13, color: ctx.ui.ink, height: 1.55),
         ),
         actions: [
-          for (final opt in q.options)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, opt),
-              child: Text(opt),
+          for (var i = 0; i < q.options.length; i++)
+            StudioDialogBtn(
+              label: q.options[i],
+              tone: i == q.options.length - 1
+                  ? StudioDialogBtnTone.primary
+                  : StudioDialogBtnTone.normal,
+              onPressed: () => Navigator.pop(ctx, q.options[i]),
             ),
           if (q.options.isEmpty) ...[
-            TextButton(
+            StudioDialogBtn(
+              label: l.common_cancel,
               onPressed: () => Navigator.pop(ctx),
-              child: Text(l.common_cancel),
             ),
-            FilledButton(
+            StudioDialogBtn(
+              label: l.common_confirm,
+              tone: StudioDialogBtnTone.primary,
               onPressed: () => Navigator.pop(ctx, l.common_confirm),
-              child: Text(l.common_confirm),
             ),
           ],
         ],

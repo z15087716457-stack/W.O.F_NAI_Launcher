@@ -10,6 +10,9 @@ import '../../../../core/shortcuts/shortcut_config.dart';
 import '../../../../core/shortcuts/shortcut_manager.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../providers/shortcuts_provider.dart';
+import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_dialog.dart';
+import '../../../ui/kit/ui_text.dart';
 import '../../../widgets/shortcuts/shortcut_binding_editor.dart';
 import '../../../widgets/shortcuts/shortcut_help_dialog.dart';
 
@@ -409,21 +412,18 @@ class _ShortcutSettingsPanelState extends ConsumerState<ShortcutSettingsPanel> {
                   horizontal: 18,
                   vertical: 4,
                 ),
-                child: DropdownButton<ShortcutContext>(
+                child: StudioSelect<ShortcutContext>(
                   key: const Key('shortcut-category-compact'),
+                  compact: true,
                   value: selected,
-                  isExpanded: true,
-                  underline: const SizedBox.shrink(),
-                  items: [
+                  options: [
                     for (final category in categories)
-                      DropdownMenuItem(
+                      StudioSelectOption<ShortcutContext>(
                         value: category,
-                        child: Text(_getContextDisplayName(category)),
+                        label: _getContextDisplayName(category),
                       ),
                   ],
-                  onChanged: (value) {
-                    if (value != null) _selectContext(value);
-                  },
+                  onChanged: _selectContext,
                 ),
               ),
               Expanded(child: list),
@@ -604,26 +604,34 @@ class _ShortcutSettingsPanelState extends ConsumerState<ShortcutSettingsPanel> {
   }
 
   void _showResetConfirmDialog() {
-    showDialog(
+    showStudioDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.shortcut_settings_reset_all_title),
-        content: Text(context.l10n.shortcut_settings_reset_all_confirm),
+      builder: (ctx) => StudioDialogFrame(
+        width: 408,
+        title: context.l10n.shortcut_settings_reset_all_title,
+        icon: Icons.restart_alt_rounded,
+        warning: true,
+        showHeaderDivider: false,
+        body: Text(
+          context.l10n.shortcut_settings_reset_all_confirm,
+          style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.common_cancel),
+          StudioDialogBtn(
+            label: context.l10n.common_cancel,
+            onPressed: () => Navigator.pop(ctx),
           ),
-          FilledButton(
+          StudioDialogBtn(
+            label: context.l10n.common_reset,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () async {
               await ref
                   .read(shortcutConfigNotifierProvider.notifier)
                   .resetAllToDefault();
-              if (context.mounted) {
-                Navigator.pop(context);
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
               }
             },
-            child: Text(context.l10n.common_reset),
           ),
         ],
       ),

@@ -7,8 +7,8 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 
 import '../providers/bulk_operation_provider.dart';
 import '../providers/selection_mode_provider.dart';
+import '../ui/kit/ui_studio_dialog.dart';
 import 'bulk_progress_dialog.dart';
-import '../widgets/common/themed_divider.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/tag_expansion/tag_expansion_wrapper.dart';
 import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
@@ -183,186 +183,98 @@ class _BulkMetadataEditDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final isDark = theme.brightness == Brightness.dark;
     final selectionState = ref.watch(localGallerySelectionNotifierProvider);
     final selectedCount = selectionState.selectedIds.length;
 
-    return AlertDialog(
-      backgroundColor: Colors.transparent,
-      content: Container(
-        width: 500,
-        constraints: const BoxConstraints(maxHeight: 600),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isDark
-              ? theme.colorScheme.surfaceContainerHigh
-              : theme.colorScheme.surface,
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
-          border: Border.all(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.3 : 0.2),
-          ),
-        ),
+    return StudioDialogFrame(
+      width: 512,
+      maxHeight: 620,
+      title: 'Bulk Edit Metadata ($selectedCount images)',
+      icon: Icons.edit_outlined,
+      closeTooltip: l10n.common_close,
+      body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Row(
-              children: [
-                Icon(
-                  Icons.edit_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 20,
+            _buildEditSection(
+              theme,
+              'Tags to Add',
+              Icons.add_circle_outline,
+              [
+                _buildTagInputField(
+                  theme,
+                  _tagsToAddController,
+                  _tagsToAddFocus,
+                  'Enter tags to add...',
+                  _addTagToAdd,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Bulk Edit Metadata ($selectedCount images)',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: l10n.common_close,
+                const SizedBox(height: 8),
+                _buildChipsList(
+                  theme,
+                  _chipsToAdd,
+                  Colors.green,
+                  _removeTagToAdd,
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const ThemedDivider(),
-            const SizedBox(height: 16),
-
-            // Scrollable content
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Tags to Add section
-                    _buildEditSection(
-                      theme,
-                      'Tags to Add',
-                      Icons.add_circle_outline,
-                      [
-                        _buildTagInputField(
-                          theme,
-                          _tagsToAddController,
-                          _tagsToAddFocus,
-                          'Enter tags to add...',
-                          _addTagToAdd,
-                        ),
-                        const SizedBox(height: 8),
-                        _buildChipsList(
-                          theme,
-                          _chipsToAdd,
-                          Colors.green,
-                          _removeTagToAdd,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Tags to Remove section
-                    _buildEditSection(
-                      theme,
-                      'Tags to Remove',
-                      Icons.remove_circle_outline,
-                      [
-                        _buildTagInputField(
-                          theme,
-                          _tagsToRemoveController,
-                          _tagsToRemoveFocus,
-                          'Enter tags to remove...',
-                          _addTagToRemove,
-                        ),
-                        const SizedBox(height: 8),
-                        _buildChipsList(
-                          theme,
-                          _chipsToRemove,
-                          Colors.red,
-                          _removeTagToRemove,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Prompt section (disabled for now)
-                    _buildEditSection(
-                      theme,
-                      'Prompt (Not Implemented)',
-                      Icons.edit_note_outlined,
-                      [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: theme.dividerColor.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline,
-                                size: 16,
-                                color: theme.colorScheme.outline,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Bulk prompt editing will be available in a future update',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.outline,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+            const SizedBox(height: 20),
+            _buildEditSection(
+              theme,
+              'Tags to Remove',
+              Icons.remove_circle_outline,
+              [
+                _buildTagInputField(
+                  theme,
+                  _tagsToRemoveController,
+                  _tagsToRemoveFocus,
+                  'Enter tags to remove...',
+                  _addTagToRemove,
                 ),
-              ),
+                const SizedBox(height: 8),
+                _buildChipsList(
+                  theme,
+                  _chipsToRemove,
+                  Colors.red,
+                  _removeTagToRemove,
+                ),
+              ],
             ),
-
-            const SizedBox(height: 16),
-            const ThemedDivider(),
-            const SizedBox(height: 16),
-
-            // Action buttons
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, size: 18),
-                    label: Text(l10n.common_cancel),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
+            const SizedBox(height: 20),
+            _buildEditSection(
+              theme,
+              'Prompt (Not Implemented)',
+              Icons.edit_note_outlined,
+              [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: theme.dividerColor.withValues(alpha: 0.2),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _applyEdit,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: Text(context.l10n.common_apply),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 16,
+                        color: theme.colorScheme.outline,
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Bulk prompt editing will be available in a future update',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.outline,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -370,6 +282,17 @@ class _BulkMetadataEditDialogState
           ],
         ),
       ),
+      actions: [
+        StudioDialogBtn(
+          label: l10n.common_cancel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        StudioDialogBtn(
+          label: context.l10n.common_apply,
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _applyEdit,
+        ),
+      ],
     );
   }
 

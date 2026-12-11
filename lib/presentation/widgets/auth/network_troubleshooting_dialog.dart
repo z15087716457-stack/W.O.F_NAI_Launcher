@@ -1,3 +1,6 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
 
@@ -9,7 +12,7 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
 
   /// 显示对话框
   static Future<void> show(BuildContext context) {
-    return showDialog(
+    return showStudioDialog(
       context: context,
       builder: (context) => const NetworkTroubleshootingDialog(),
     );
@@ -17,24 +20,17 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = context.l10n;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Icon(Icons.wifi_find, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(l10n.api_error_network),
-        ],
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 450),
+    return StudioDialogFrame(
+      width: 468,
+      title: l10n.api_error_network,
+      icon: Icons.wifi_find_rounded,
+      body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
           children: [
             _buildTipItem(
               context,
@@ -42,28 +38,24 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
               title: l10n.auth_troubleshoot_checkConnection_title,
               description: l10n.auth_troubleshoot_checkConnection_desc,
             ),
-            const SizedBox(height: 12),
             _buildTipItem(
               context,
               icon: Icons.refresh,
               title: l10n.auth_troubleshoot_retry_title,
               description: l10n.auth_troubleshoot_retry_desc,
             ),
-            const SizedBox(height: 12),
             _buildTipItem(
               context,
               icon: Icons.vpn_lock,
               title: l10n.auth_troubleshoot_proxy_title,
               description: l10n.auth_troubleshoot_proxy_desc,
             ),
-            const SizedBox(height: 12),
             _buildTipItem(
               context,
               icon: Icons.security,
               title: l10n.auth_troubleshoot_firewall_title,
               description: l10n.auth_troubleshoot_firewall_desc,
             ),
-            const SizedBox(height: 12),
             _buildTipItem(
               context,
               icon: Icons.cloud_off,
@@ -74,9 +66,10 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l10n.common_close,
+          tone: StudioDialogBtnTone.primary,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.common_close),
         ),
       ],
     );
@@ -89,13 +82,22 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
     required String title,
     required String description,
   }) {
-    final theme = Theme.of(context);
-
+    final c = context.ui;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: theme.colorScheme.primary),
-        const SizedBox(width: 12),
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.control,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: c.border),
+          ),
+          child: Icon(icon, size: 15, color: c.ink),
+        ),
+        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,16 +105,12 @@ class NetworkTroubleshootingDialog extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: UiText.sans(12.5, weight: FontWeight.w600, color: c.ink),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 description,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
+                style: UiText.sans(12, color: c.muted, height: 1.45),
               ),
             ],
           ),

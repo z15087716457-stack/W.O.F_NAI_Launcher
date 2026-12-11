@@ -21,6 +21,7 @@ import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
 import 'text_codex_icons.dart';
@@ -2319,6 +2320,7 @@ class TextStudioComposerDock extends StatefulWidget {
     required this.data,
     required this.actions,
     required this.onOpenContextModal,
+    this.onOpenContextWithRect,
     this.externalFillNotifier,
     this.showScrollToBottom = false,
     this.onScrollToBottom,
@@ -2328,6 +2330,7 @@ class TextStudioComposerDock extends StatefulWidget {
   final TextStudioViewData data;
   final TextStudioActions actions;
   final VoidCallback onOpenContextModal;
+  final ValueChanged<Rect>? onOpenContextWithRect;
   final ValueNotifier<({String text, TextComposerMode mode})?>?
   externalFillNotifier;
   final bool showScrollToBottom;
@@ -2918,6 +2921,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                         ? story.params.autoCompactThreshold
                                         : null,
                                     onTap: widget.onOpenContextModal,
+                                    onTapWithRect: widget.onOpenContextWithRect,
                                   ),
                                   if (story.isThirdPartyEngine)
                                     TextProactiveControlButton(
@@ -4501,184 +4505,153 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             );
           }
 
-          return AlertDialog(
+          return StudioDialogFrame(
             key: Key('story-pack-tune-dialog-${group.id}'),
-            backgroundColor: c.raised,
-            title: Row(
-              spacing: 8,
-              children: [
-                TextCodexIcon(
-                  group.isLightweightLorebook
-                      ? TextCodexIconKind.lightLorebook
-                      : TextCodexIconKind.worldProject,
-                  size: 16,
-                  color: c.muted,
-                ),
-                Flexible(
-                  child: Text(
-                    group.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(
-                      14,
-                      weight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                ),
-                if (exCount > 0)
-                  Container(
+            width: 480,
+            title: group.name,
+            subtitle:
+                '在这里临时移出本会话不需要的素材或词条。改动仅作用于当前会话，设定库母包保持原样。',
+            headerTrailing: exCount > 0
+                ? Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
+                      horizontal: 7,
+                      vertical: 2,
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFE5A00D).withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
                       '已微调 · 移除 $exCount 项',
                       style: UiText.sans(
-                        10,
+                        10.5,
                         weight: FontWeight.w600,
                         color: const Color(0xFFF5C76B),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            content: SizedBox(
-              width: 440,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 420),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '在这里临时移出本会话不需要的素材或词条。改动仅作用于当前会话，设定库母包保持原样。',
-                        style: UiText.sans(11.5, color: c.muted, height: 1.45),
+                  )
+                : null,
+            body: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (liveStory.isThirdPartyEngine &&
+                      group.stageBackdrops.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '场景背景 (${group.stageBackdrops.length})',
+                        style: UiText.sans(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.faint,
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      if (liveStory.isThirdPartyEngine &&
-                          group.stageBackdrops.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(
-                            '场景背景 (${group.stageBackdrops.length})',
-                            style: UiText.sans(
-                              11,
-                              weight: FontWeight.w600,
-                              color: c.faint,
+                    ),
+                    for (final b in group.stageBackdrops)
+                      itemRow(
+                        icon: Icons.landscape_outlined,
+                        title: b.name,
+                        excluded: ex.backdropIds.contains(b.id),
+                        onToggle: () =>
+                            widget.actions.onToggleStoryGroupExclusion?.call(
+                              liveStory.id,
+                              group.id,
+                              backdropId: b.id,
                             ),
-                          ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (liveStory.isThirdPartyEngine &&
+                      group.customAudioEntries.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '配乐与音效 (${group.customAudioEntries.length})',
+                        style: UiText.sans(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.faint,
                         ),
-                        for (final b in group.stageBackdrops)
-                          itemRow(
-                            icon: Icons.landscape_outlined,
-                            title: b.name,
-                            excluded: ex.backdropIds.contains(b.id),
-                            onToggle: () =>
-                                widget.actions.onToggleStoryGroupExclusion
-                                    ?.call(
-                                      liveStory.id,
-                                      group.id,
-                                      backdropId: b.id,
-                                    ),
-                          ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (liveStory.isThirdPartyEngine &&
-                          group.customAudioEntries.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(
-                            '配乐与音效 (${group.customAudioEntries.length})',
-                            style: UiText.sans(
-                              11,
-                              weight: FontWeight.w600,
-                              color: c.faint,
+                      ),
+                    ),
+                    for (final a in group.customAudioEntries)
+                      itemRow(
+                        icon: Icons.music_note_outlined,
+                        title: a.name,
+                        excluded: ex.audioIds.contains(a.id),
+                        onToggle: () =>
+                            widget.actions.onToggleStoryGroupExclusion?.call(
+                              liveStory.id,
+                              group.id,
+                              audioId: a.id,
                             ),
-                          ),
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (liveStory.isThirdPartyEngine &&
+                      group.linkedPersonaIds.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '关联角色与实体 (${group.linkedPersonaIds.length})',
+                        style: UiText.sans(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.faint,
                         ),
-                        for (final a in group.customAudioEntries)
-                          itemRow(
-                            icon: Icons.music_note_outlined,
-                            title: a.name,
-                            excluded: ex.audioIds.contains(a.id),
-                            onToggle: () =>
-                                widget.actions.onToggleStoryGroupExclusion
-                                    ?.call(
-                                      liveStory.id,
-                                      group.id,
-                                      audioId: a.id,
-                                    ),
-                          ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (liveStory.isThirdPartyEngine &&
-                          group.linkedPersonaIds.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(
-                            '关联角色与实体 (${group.linkedPersonaIds.length})',
-                            style: UiText.sans(
-                              11,
-                              weight: FontWeight.w600,
-                              color: c.faint,
-                            ),
-                          ),
+                      ),
+                    ),
+                    for (final pid in group.linkedPersonaIds)
+                      if (personaById[pid] != null)
+                        itemRow(
+                          icon: Icons.person_outline_rounded,
+                          title: personaById[pid]!.name,
+                          excluded: ex.personaIds.contains(pid),
+                          onToggle: () =>
+                              widget.actions.onToggleStoryGroupExclusion?.call(
+                                liveStory.id,
+                                group.id,
+                                personaId: pid,
+                              ),
                         ),
-                        for (final pid in group.linkedPersonaIds)
-                          if (personaById[pid] != null)
-                            itemRow(
-                              icon: Icons.person_outline_rounded,
-                              title: personaById[pid]!.name,
-                              excluded: ex.personaIds.contains(pid),
-                              onToggle: () =>
-                                  widget.actions.onToggleStoryGroupExclusion
-                                      ?.call(
-                                        liveStory.id,
-                                        group.id,
-                                        personaId: pid,
-                                      ),
-                            ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (packLore.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(
-                            '世界书词条 (${packLore.length})',
-                            style: UiText.sans(
-                              11,
-                              weight: FontWeight.w600,
-                              color: c.faint,
-                            ),
-                          ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (packLore.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '世界书词条 (${packLore.length})',
+                        style: UiText.sans(
+                          11,
+                          weight: FontWeight.w600,
+                          color: c.faint,
                         ),
-                        for (final entry in packLore)
-                          itemRow(
-                            icon: Icons.menu_book_outlined,
-                            title: entry.name,
-                            excluded: ex.lorebookIds.contains(entry.id),
-                            onToggle: () =>
-                                widget.actions.onToggleStoryGroupExclusion
-                                    ?.call(
-                                      liveStory.id,
-                                      group.id,
-                                      lorebookId: entry.id,
-                                    ),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
+                      ),
+                    ),
+                    for (final entry in packLore)
+                      itemRow(
+                        icon: Icons.menu_book_outlined,
+                        title: entry.name,
+                        excluded: ex.lorebookIds.contains(entry.id),
+                        onToggle: () =>
+                            widget.actions.onToggleStoryGroupExclusion?.call(
+                              liveStory.id,
+                              group.id,
+                              lorebookId: entry.id,
+                            ),
+                      ),
+                  ],
+                ],
               ),
             ),
-            actions: [
-              TextButton(
+            footerLeading: Align(
+              alignment: Alignment.centerLeft,
+              child: StudioDialogBtn(
+                label: '取消挂载',
+                tone: StudioDialogBtnTone.danger,
+                small: true,
                 onPressed: () {
                   widget.actions.onToggleStoryLoreGroup?.call(
                     liveStory.id,
@@ -4686,11 +4659,13 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                   );
                   Navigator.pop(ctx);
                 },
-                child: Text('取消挂载', style: TextStyle(color: c.error)),
               ),
+            ),
+            actions: [
               if (exCount > 0)
-                TextButton(
+                StudioDialogBtn(
                   key: const Key('story-pack-tune-restore-btn'),
+                  label: '恢复默认',
                   onPressed: () {
                     widget.actions.onResetStoryGroupExclusions?.call(
                       liveStory.id,
@@ -4698,11 +4673,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                     );
                     setDialog(() {});
                   },
-                  child: const Text('恢复默认'),
                 ),
-              FilledButton(
+              StudioDialogBtn(
+                label: '完成',
+                tone: StudioDialogBtnTone.primary,
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('完成'),
               ),
             ],
           );
@@ -6279,53 +6254,26 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 l.textStudio_suggestionsModelLabel,
                 style: UiText.sans(11, color: c.faint),
               ),
-              Container(
-                height: 30,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: c.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    key: const Key('text-studio-suggestions-model-dropdown'),
-                    value: effectiveModelKey,
-                    isExpanded: true,
-                    dropdownColor: c.raised,
-                    style: UiText.sans(11.5, color: c.ink),
-                    icon: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: c.muted,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: '',
-                        child: Text(
-                          l.textStudio_suggestionsFollowCurrent,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      for (final m in models)
-                        DropdownMenuItem(
-                          value: m.selectionKey,
-                          child: Text(
-                            '${m.displayName} · ${m.badge}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      widget.actions.onUpdateReadingPrefs(
-                        prefs.copyWith(suggestionsModelKey: v),
-                      );
-                    },
+              StudioSelect<String>(
+                key: const Key('text-studio-suggestions-model-dropdown'),
+                compact: true,
+                value: effectiveModelKey,
+                options: [
+                  StudioSelectOption<String>(
+                    value: '',
+                    label: l.textStudio_suggestionsFollowCurrent,
                   ),
-                ),
+                  for (final m in models)
+                    StudioSelectOption<String>(
+                      value: m.selectionKey,
+                      label: '${m.displayName} · ${m.badge}',
+                    ),
+                ],
+                onChanged: (v) {
+                  widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(suggestionsModelKey: v),
+                  );
+                },
               ),
             ],
           ),
@@ -6337,45 +6285,22 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 l.textStudio_suggestionsEffortLabel,
                 style: UiText.sans(11, color: c.faint),
               ),
-              Container(
-                height: 30,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: c.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    key: const Key('text-studio-suggestions-effort-dropdown'),
-                    value: currentEffort,
-                    isExpanded: true,
-                    dropdownColor: c.raised,
-                    style: UiText.sans(11.5, color: c.ink),
-                    icon: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: c.muted,
+              StudioSelect<String>(
+                key: const Key('text-studio-suggestions-effort-dropdown'),
+                compact: true,
+                value: currentEffort,
+                options: [
+                  for (final e in effortItems)
+                    StudioSelectOption<String>(
+                      value: e,
+                      label: effortLabel(e),
                     ),
-                    items: [
-                      for (final e in effortItems)
-                        DropdownMenuItem(
-                          value: e,
-                          child: Text(
-                            effortLabel(e),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      widget.actions.onUpdateReadingPrefs(
-                        prefs.copyWith(suggestionsReasoningEffort: v),
-                      );
-                    },
-                  ),
-                ),
+                ],
+                onChanged: (v) {
+                  widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(suggestionsReasoningEffort: v),
+                  );
+                },
               ),
             ],
           ),
@@ -6407,53 +6332,26 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                         ),
                       ],
                     ),
-                    Container(
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      decoration: BoxDecoration(
-                        color: c.control,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          key: const Key('text-studio-scene-forge-model-dropdown'),
-                          value: effectiveForgeKey,
-                          isExpanded: true,
-                          dropdownColor: c.raised,
-                          style: UiText.sans(11.5, color: c.ink),
-                          icon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: c.muted,
-                          ),
-                          items: [
-                            DropdownMenuItem(
-                              value: '',
-                              child: Text(
-                                l.textStudio_suggestionsFollowCurrent,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            for (final m in thirdPartyModels)
-                              DropdownMenuItem(
-                                value: m.selectionKey,
-                                child: Text(
-                                  '${m.displayName} (${m.badge})',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v == null) return;
-                            widget.actions.onUpdateReadingPrefs(
-                              prefs.copyWith(sceneForgeModelKey: v),
-                            );
-                          },
+                    StudioSelect<String>(
+                      key: const Key('text-studio-scene-forge-model-dropdown'),
+                      compact: true,
+                      value: effectiveForgeKey,
+                      options: [
+                        StudioSelectOption<String>(
+                          value: '',
+                          label: l.textStudio_suggestionsFollowCurrent,
                         ),
-                      ),
+                        for (final m in thirdPartyModels)
+                          StudioSelectOption<String>(
+                            value: m.selectionKey,
+                            label: '${m.displayName} (${m.badge})',
+                          ),
+                      ],
+                      onChanged: (v) {
+                        widget.actions.onUpdateReadingPrefs(
+                          prefs.copyWith(sceneForgeModelKey: v),
+                        );
+                      },
                     ),
                   ],
                 );
@@ -10764,24 +10662,16 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
       TextStoryBoardCardKind.svg => '<svg viewBox="0 0 240 120">...</svg>',
       TextStoryBoardCardKind.scene => 'Scene summary',
     };
-    return AlertDialog(
-      backgroundColor: c.raised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
-      ),
-      title: Text(
-        widget.editing == null
-            ? l.textStudio_boardAddCard
-            : widget.editing!.title,
-        style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-      ),
-      content: SizedBox(
-        width: 440,
+    return StudioDialogFrame(
+      width: 468,
+      title: widget.editing == null
+          ? l.textStudio_boardAddCard
+          : widget.editing!.title,
+      body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+          spacing: 12,
           children: [
             _LabeledDialogField(
               label: l.textStudio_loreName,
@@ -10794,6 +10684,7 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
                 selected: _kind,
                 height: 28,
                 itemPadding: 7,
+                bordered: true,
                 labelOf: (k) => switch (k) {
                   TextStoryBoardCardKind.text => 'Text',
                   TextStoryBoardCardKind.tags => 'Tags',
@@ -10805,7 +10696,7 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
                 },
                 onChanged: (k) => setState(() => _kind = k),
               ),
-            TextStudioInputField(
+            StudioTextField(
               controller: _bodyCtrl,
               hint: hint,
               minLines: 4,
@@ -10974,13 +10865,14 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        StudioDialogBtn(
+          label: l.common_cancel,
           onPressed: () => Navigator.pop(context),
-          child: Text(l.common_cancel),
         ),
-        FilledButton(
+        StudioDialogBtn(
+          label: l.common_confirm,
+          tone: StudioDialogBtnTone.primary,
           onPressed: _submit,
-          child: Text(l.common_confirm),
         ),
       ],
     );

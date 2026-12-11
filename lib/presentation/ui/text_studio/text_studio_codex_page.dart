@@ -7,6 +7,7 @@ import '../agent/agent_mark.dart';
 import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'text_codex_icons.dart';
@@ -2976,49 +2977,30 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ),
                         SizedBox(
                           width: 240,
-                          child: Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color: c.control,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: widget.data.personas.any(
-                                        (p) => p.id == story.personaId,
-                                      )
-                                    ? story.personaId
-                                    : '',
-                                isExpanded: true,
-                                dropdownColor: c.raised,
-                                style: UiText.sans(12, color: c.ink),
-                                items: [
-                                  DropdownMenuItem<String>(
-                                    value: '',
-                                    child: Text(
-                                      '不绑定人设',
-                                      style: UiText.sans(12, color: c.faint),
-                                    ),
-                                  ),
-                                  for (final p in widget.data.personas)
-                                    DropdownMenuItem<String>(
-                                      value: p.id,
-                                      child: Text(
-                                        p.isDefault ? '${p.name}（默认）' : p.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (val) => widget.actions
-                                    .onBindStoryPersona!(
-                                      story.id,
-                                      val == null || val.isEmpty ? null : val,
-                                    ),
+                          child: StudioSelect<String>(
+                            compact: true,
+                            value: widget.data.personas.any(
+                                    (p) => p.id == story.personaId,
+                                  )
+                                ? story.personaId
+                                : '',
+                            placeholder: '不绑定人设',
+                            options: [
+                              const StudioSelectOption<String>(
+                                value: '',
+                                label: '不绑定人设',
                               ),
-                            ),
+                              for (final p in widget.data.personas)
+                                StudioSelectOption<String>(
+                                  value: p.id,
+                                  label: p.isDefault ? '${p.name}（默认）' : p.name,
+                                ),
+                            ],
+                            onChanged: (val) => widget.actions
+                                .onBindStoryPersona!(
+                                  story.id,
+                                  val.isEmpty ? null : val,
+                                ),
                           ),
                         ),
                       ],

@@ -8,6 +8,7 @@ import '../../providers/account_manager_provider.dart';
 import '../auth/account_avatar.dart';
 import '../auth/subscription_expiry_text.dart';
 import '../common/app_toast.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 import '../../screens/settings/widgets/settings_dialog.dart';
 import '../../screens/settings/widgets/settings_tile.dart';
 
@@ -119,36 +120,44 @@ class _AccountProfileBottomSheetState
   /// 编辑昵称
   Future<void> _editNickname() async {
     if (_isOperationInProgress) return;
+    final reduceAnimations = studioDialogReduceAnimations(context);
     final controller = TextEditingController(text: currentAccount.nickname);
-    final value = await showDialog<String>(
+    final value = await showStudioDialog<String>(
       context: context,
-      builder: (dialogContext) => SettingsDialogFrame(
+      builder: (dialogContext) => StudioDialogFrame(
+        width: 396,
         title: context.l10n.settings_nickname,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(context.l10n.common_cancel),
+        showHeaderDivider: false,
+        body: StudioField(
+          label: context.l10n.settings_nickname,
+          child: StudioTextField(
+            controller: controller,
+            autofocus: true,
+            onSubmitted: (_) {
+              if (controller.text.trim().isNotEmpty) {
+                Navigator.pop(dialogContext, controller.text.trim());
+              }
+            },
           ),
-          FilledButton(
+        ),
+        actions: [
+          StudioDialogBtn(
+            label: context.l10n.common_cancel,
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
+          StudioDialogBtn(
+            label: context.l10n.common_save,
+            tone: StudioDialogBtnTone.primary,
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
                 Navigator.pop(dialogContext, controller.text.trim());
               }
             },
-            child: Text(context.l10n.common_save),
           ),
         ],
-        child: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 64,
-          decoration: InputDecoration(
-            labelText: context.l10n.settings_nickname,
-          ),
-        ),
       ),
     );
-    controller.dispose();
+    disposeAfterStudioDialog([controller], reduceAnimations: reduceAnimations);
     if (value == null || !mounted) return;
     _isOperationInProgress = true;
     try {
