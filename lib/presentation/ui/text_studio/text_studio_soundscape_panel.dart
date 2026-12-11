@@ -204,21 +204,21 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
           // 统一三轨总线音量滑条（与设定集「音乐与音频」双向实时同步，单一数据源）
           _SoundBusSlider(
             key: const Key('text-studio-soundscape-bgm-slider'),
-            label: '背景音乐',
+            label: 'BGM',
             value: st.bgmVolume,
             muted: st.muted,
             onChanged: (v) => widget.actions.onSoundscapeSetBgmVolume?.call(v),
           ),
           _SoundBusSlider(
             key: const Key('text-studio-soundscape-amb-slider'),
-            label: '持续声场',
+            label: '环境音',
             value: st.ambVolume,
             muted: st.muted,
             onChanged: (v) => widget.actions.onSoundscapeSetAmbVolume?.call(v),
           ),
           _SoundBusSlider(
             key: const Key('text-studio-soundscape-sfx-slider'),
-            label: '瞬发音效',
+            label: '音效',
             value: st.sfxVolume,
             muted: st.muted,
             onChanged: (v) => widget.actions.onSoundscapeSetSfxVolume?.call(v),
@@ -256,7 +256,7 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                                   activeBgm.id,
                                   customEntries: customEntries,
                                 )
-                              : 'BGM 配乐就绪 (${bgmEntries.length} 首)',
+                              : 'BGM 就绪 (${bgmEntries.length} 首)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: UiText.sans(
@@ -304,7 +304,7 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                 border: Border.all(color: c.border),
               ),
               child: Text(
-                '当前无持续声层 · 剧情流式演出时将自动混音，也可在下方手动叠轨试听',
+                '当前无环境音 · 剧情流式演出时将自动混音，也可在下方手动叠轨试听',
                 style: UiText.sans(10.5, color: c.faint, height: 1.4),
               ),
             )
@@ -400,20 +400,20 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        // 持续声场 / 写实音效 切换
+        // 环境音 / 音效 切换
         Row(
           spacing: 6,
           children: [
             Expanded(
               child: _ModeTabChip(
-                label: '持续声场 (${ambSounds.length})',
+                label: '环境音 (${ambSounds.length})',
                 selected: _browseAmb,
                 onTap: () => setState(() => _browseAmb = true),
               ),
             ),
             Expanded(
               child: _ModeTabChip(
-                label: '写实音效 (${sfxSounds.length})',
+                label: '音效 (${sfxSounds.length})',
                 selected: !_browseAmb,
                 onTap: () => setState(() => _browseAmb = false),
               ),
@@ -636,7 +636,7 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                             )
                           else ...[
                             _SoundMiniButton(
-                              label: '▶ 瞬发试听',
+                              label: '▶ 音效试听',
                               onTap: () =>
                                   widget.actions.onSoundscapePlaySfx?.call(
                                     entry.customRef,

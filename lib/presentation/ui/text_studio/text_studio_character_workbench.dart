@@ -1946,7 +1946,7 @@ class _TextStudioCharacterWorkbenchState
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       _SegPill(
-                                        label: '道具·异象',
+                                        label: '常规实体',
                                         selected:
                                             (st?.kind ??
                                                 TextStageEntityKind.prop) !=
@@ -1958,7 +1958,7 @@ class _TextStudioCharacterWorkbenchState
                                         ),
                                       ),
                                       _SegPill(
-                                        label: '半屏巨物',
+                                        label: '宽幅实体',
                                         selected:
                                             st?.kind ==
                                             TextStageEntityKind.giant,

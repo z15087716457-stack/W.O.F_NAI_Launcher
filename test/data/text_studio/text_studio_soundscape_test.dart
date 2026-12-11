@@ -46,6 +46,7 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundBgmState bgm,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
     bgmPlayCalls.add((bgm: bgm, path: sourcePath, isFilePath: isFilePath));
   }
@@ -60,6 +61,7 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundAmbLayer layer,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
     ambSetCalls.add((layer: layer, path: sourcePath, isFilePath: isFilePath));
   }
@@ -159,6 +161,13 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   void evictCachedFile(String filePath) {}
+
+  @override
+  Future<double> measureNormalizeGainDb({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool isAmb,
+  }) async => 0.0;
 
   @override
   Future<void> dispose() async {

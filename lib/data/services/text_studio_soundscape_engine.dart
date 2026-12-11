@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:path/path.dart' as p;
@@ -18,6 +20,7 @@ abstract class TextSoundscapeBackend {
     required TextSoundBgmState bgm,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   });
 
   Future<void> stopBgm({int fadeMs = 1000});
@@ -26,6 +29,7 @@ abstract class TextSoundscapeBackend {
     required TextSoundAmbLayer layer,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   });
 
   Future<void> updateAmbLayerVolume(
@@ -82,6 +86,13 @@ abstract class TextSoundscapeBackend {
   /// 替换或外部覆写音频文件后清理缓存句柄，确保立即播放新音频。
   void evictCachedFile(String filePath);
 
+  /// 测算任意本地音频（.ogg / .mp3 / .wav / .flac）或内置声库资源对齐基准响度所需的自动补偿增益（dB）。
+  Future<double> measureNormalizeGainDb({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool isAmb,
+  });
+
   Future<void> dispose();
 }
 
@@ -95,6 +106,7 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundBgmState bgm,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {}
 
   @override
@@ -105,6 +117,7 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundAmbLayer layer,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {}
 
   @override
@@ -174,6 +187,13 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
 
   @override
   void evictCachedFile(String filePath) {}
+
+  @override
+  Future<double> measureNormalizeGainDb({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool isAmb,
+  }) async => 0.0;
 
   @override
   Future<void> dispose() async {}
@@ -250,6 +270,8 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
 
   final Map<String, AudioSource> _sourceCache = {};
   final Map<String, Future<AudioSource?>> _loadingSources = {};
+  final Map<String, double> _normGainCache = {};
+  final Map<String, Future<double>> _normGainPending = {};
   _ActiveBgmVoice? _activeBgm;
   int _bgmGen = 0;
   SoundHandle? _previewHandle;
@@ -491,18 +513,20 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundBgmState bgm,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
     if (!await ensureInitialized()) return;
     final soloud = SoLoud.instance;
     final fade = Duration(milliseconds: bgm.fadeMs.clamp(120, 8000));
+    final targetVol = (bgm.vol * gainMultiplier).clamp(0.02, 2.2);
     final existing = _activeBgm;
 
     if (existing != null &&
         existing.id == bgm.id &&
         existing.sourcePath == sourcePath) {
-      existing.volume = bgm.vol;
+      existing.volume = targetVol;
       try {
-        soloud.fadeVolume(existing.handle, bgm.vol, fade);
+        soloud.fadeVolume(existing.handle, targetVol, fade);
       } catch (_) {}
       return;
     }
@@ -538,13 +562,13 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         paused: _suspended,
       );
       if (!_suspended) {
-        soloud.fadeVolume(handle, bgm.vol, fade);
+        soloud.fadeVolume(handle, targetVol, fade);
       }
       _activeBgm = _ActiveBgmVoice(
         id: bgm.id,
         sourcePath: sourcePath,
         handle: handle,
-        volume: bgm.vol,
+        volume: targetVol,
       );
     } catch (e) {
       AppLogger.w('Failed to start bgm "${bgm.id}": $e', 'Soundscape');
@@ -574,19 +598,21 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     required TextSoundAmbLayer layer,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
     if (!await ensureInitialized()) return;
     final soloud = SoLoud.instance;
     final existing = _activeAmb[layer.id];
     final fade = Duration(milliseconds: layer.fadeMs.clamp(60, 6000));
+    final targetVol = (layer.vol * gainMultiplier).clamp(0.02, 2.2);
 
     if (existing != null &&
         existing.filter == layer.filter &&
         (existing.pan - layer.pan).abs() < 0.02 &&
         (existing.pitch - layer.pitch).abs() < 0.02) {
-      existing.volume = layer.vol;
+      existing.volume = targetVol;
       try {
-        soloud.fadeVolume(existing.handle, layer.vol, fade);
+        soloud.fadeVolume(existing.handle, targetVol, fade);
       } catch (_) {}
       return;
     }
@@ -615,7 +641,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         soloud.setRelativePlaySpeed(handle, layer.pitch);
       }
       if (!_suspended) {
-        soloud.fadeVolume(handle, layer.vol, fade);
+        soloud.fadeVolume(handle, targetVol, fade);
       }
       _activeAmb[layer.id] = _ActiveAmbVoice(
         id: layer.id,
@@ -623,7 +649,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         filter: layer.filter,
         pan: layer.pan,
         pitch: layer.pitch,
-        volume: layer.vol,
+        volume: targetVol,
         startedAt: DateTime.now(),
       );
     } catch (e) {
@@ -826,10 +852,79 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   @override
   void evictCachedFile(String filePath) {
     final key = 'file:$filePath';
+    _normGainCache.remove('$key|amb');
+    _normGainCache.remove('$key|sfx');
     final src = _sourceCache.remove(key);
     if (src != null && _initialized && !_disposed && src.handles.isEmpty) {
       unawaited(SoLoud.instance.disposeSource(src).catchError((_) {}));
     }
+  }
+
+  @override
+  Future<double> measureNormalizeGainDb({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool isAmb,
+  }) async {
+    final key = '${isFilePath ? "file" : "asset"}:$sourcePath|${isAmb ? "amb" : "sfx"}';
+    final cached = _normGainCache[key];
+    if (cached != null) return cached;
+    final pending = _normGainPending[key];
+    if (pending != null) return pending;
+
+    final future = () async {
+      try {
+        final samples = isFilePath
+            ? await SoLoud.instance.readSamplesFromFile(
+                sourcePath,
+                4096,
+                average: false,
+              )
+            : await () async {
+                final byteData = await rootBundle.load(sourcePath);
+                final bytes = byteData.buffer.asUint8List(
+                  byteData.offsetInBytes,
+                  byteData.lengthInBytes,
+                );
+                return SoLoud.instance.readSamplesFromMem(
+                  bytes,
+                  4096,
+                  average: false,
+                );
+              }();
+        if (samples.isEmpty) return 0.0;
+        // 门控活跃采样：排除首尾静音拖尾对瞬发音效/渐入曲目 RMS 的拉低干扰
+        var activeSumSq = 0.0;
+        var activeCount = 0;
+        var allSumSq = 0.0;
+        for (var i = 0; i < samples.length; i++) {
+          final v = samples[i].toDouble();
+          if (!v.isFinite) continue;
+          final sq = v * v;
+          allSumSq += sq;
+          if (v.abs() >= 0.002) {
+            activeSumSq += sq;
+            activeCount++;
+          }
+        }
+        final rms = activeCount >= 32
+            ? math.sqrt(activeSumSq / activeCount)
+            : math.sqrt(allSumSq / samples.length);
+        if (rms <= 1e-6) return 0.0;
+        final dbfs = 20.0 * math.log(rms) / math.ln10;
+        final targetDbfs = isAmb ? -18.0 : -15.0;
+        final gainDb = (targetDbfs - dbfs).clamp(-12.0, 9.0).toDouble();
+        _normGainCache[key] = gainDb;
+        return gainDb;
+      } catch (e) {
+        AppLogger.d('Auto-normalize measure skipped for "$sourcePath": $e', 'Soundscape');
+        return 0.0;
+      } finally {
+        _normGainPending.remove(key);
+      }
+    }();
+    _normGainPending[key] = future;
+    return future;
   }
 
   @override
@@ -1172,6 +1267,22 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     required bool isAmb,
     bool isBgm = false,
   }) async {
+    Future<double> combineGain({
+      required double userGainMultiplier,
+      required bool autoNormalize,
+      required String sourcePath,
+      required bool isFilePath,
+    }) async {
+      if (!autoNormalize) return userGainMultiplier;
+      final normDb = await _backend.measureNormalizeGainDb(
+        sourcePath: sourcePath,
+        isFilePath: isFilePath,
+        isAmb: isAmb,
+      );
+      final normMult = math.pow(10.0, normDb / 20.0).toDouble();
+      return (userGainMultiplier * normMult).clamp(0.08, 3.0).toDouble();
+    }
+
     if (TextSoundscapeCatalog.isCustomId(resolvedId) || isBgm) {
       final slug = TextSoundscapeCatalog.isCustomId(resolvedId)
           ? resolvedId.substring(7)
@@ -1194,10 +1305,16 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       if (match == null) return null;
       final filePath = await _resolveCustomEntryFilePath(match);
       if (filePath == null) return null;
+      final gain = await combineGain(
+        userGainMultiplier: match.gainMultiplier,
+        autoNormalize: match.autoNormalize,
+        sourcePath: filePath,
+        isFilePath: true,
+      );
       return (
         path: filePath,
         isFile: true,
-        gainMultiplier: match.gainMultiplier,
+        gainMultiplier: gain,
       );
     }
     final spec = isAmb
@@ -1206,7 +1323,8 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     if (spec == null) return null;
     final ov = _builtinOverrides[spec.id];
     if (ov != null && ov.hidden) return null;
-    final gain = ov?.gainMultiplier ?? 1.0;
+    final userGain = ov?.gainMultiplier ?? 1.0;
+    final autoNorm = ov?.autoNormalize ?? true;
     if (ov != null && ov.hasReplacedFile) {
       final rawFile = ov.customFileName!;
       final parsedGen = TextWorldAssetRef.parseGeneralRef(rawFile);
@@ -1217,17 +1335,30 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
           dirPath = dir.path;
           _generalAudioDirCache = dirPath;
         }
+        final fullPath = p.join(dirPath, parsedGen);
+        final gain = await combineGain(
+          userGainMultiplier: userGain,
+          autoNormalize: autoNorm,
+          sourcePath: fullPath,
+          isFilePath: true,
+        );
         return (
-          path: p.join(dirPath, parsedGen),
+          path: fullPath,
           isFile: true,
           gainMultiplier: gain,
         );
       }
     }
+    final gain = await combineGain(
+      userGainMultiplier: userGain,
+      autoNormalize: autoNorm,
+      sourcePath: spec.assetPath,
+      isFilePath: false,
+    );
     return (path: spec.assetPath, isFile: false, gainMultiplier: gain);
   }
 
-  /// 播放单轨互斥背景音乐（自动交叉淡入淡出，绝不打断 AMB 持续声场）。
+  /// 播放单轨互斥背景音乐（自动交叉淡入淡出，绝不打断环境音铺底）。
   Future<void> playBgm(
     String rawId, {
     double vol = 0.65,
@@ -1249,7 +1380,6 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     );
     if (playable == null || !mounted) return;
 
-    final effectiveVol = (vol * playable.gainMultiplier).clamp(0.05, 1.8);
     final bgm = TextSoundBgmState(
       id: resolved,
       vol: vol.clamp(0.05, 1.0),
@@ -1258,9 +1388,10 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     );
     state = state.copyWith(activeBgm: bgm);
     await _backend.playBgm(
-      bgm: bgm.copyWith(vol: effectiveVol.clamp(0.05, 1.0)),
+      bgm: bgm,
       sourcePath: playable.path,
       isFilePath: playable.isFile,
+      gainMultiplier: playable.gainMultiplier,
     );
   }
 
@@ -1306,11 +1437,21 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     );
     if (filePath == null || !mounted) return;
 
+    final normDb = entry.autoNormalize
+        ? await _backend.measureNormalizeGainDb(
+            sourcePath: filePath,
+            isFilePath: true,
+            isAmb: entry.isAmb && !entry.isBgm && !entry.isSfx,
+          )
+        : 0.0;
+    if (!mounted) return;
+    final normMult = math.pow(10.0, normDb / 20.0).toDouble();
     final busVol = entry.isBgm
         ? state.bgmVolume
         : (entry.isSfx ? state.sfxVolume : state.ambVolume);
-    final vol = (busVol * (entry.isSfx ? 0.90 : 0.72) * entry.gainMultiplier)
-        .clamp(0.04, 1.8);
+    final vol =
+        (busVol * (entry.isSfx ? 0.90 : 0.72) * entry.gainMultiplier * normMult)
+            .clamp(0.04, 2.0);
     _previewAutoClearTimer?.cancel();
     state = state.copyWith(previewingId: previewKey);
     await _backend.playPreview(
@@ -1355,12 +1496,20 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         isFile = true;
       }
     }
+    final autoNorm = ov?.autoNormalize ?? true;
+    final normDb = autoNorm
+        ? await _backend.measureNormalizeGainDb(
+            sourcePath: sourcePath,
+            isFilePath: isFile,
+            isAmb: spec.isAmbience,
+          )
+        : 0.0;
+    if (!mounted) return;
+    final normMult = math.pow(10.0, normDb / 20.0).toDouble();
     final busVol = spec.isAmbience ? state.ambVolume : state.sfxVolume;
     final gain = ov?.gainMultiplier ?? 1.0;
-    final vol = (busVol * (spec.isAmbience ? 0.70 : 0.90) * gain).clamp(
-      0.04,
-      1.8,
-    );
+    final vol = (busVol * (spec.isAmbience ? 0.70 : 0.90) * gain * normMult)
+        .clamp(0.04, 2.0);
     _previewAutoClearTimer?.cancel();
     state = state.copyWith(previewingId: spec.id);
     await _backend.playPreview(
@@ -1426,11 +1575,10 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
 
     state = state.copyWith(activeLayers: List.unmodifiable(next));
     await _backend.setAmbLayer(
-      layer: layer.copyWith(
-        vol: (layer.vol * playable.gainMultiplier).clamp(0.05, 1.0),
-      ),
+      layer: layer,
       sourcePath: playable.path,
       isFilePath: playable.isFile,
+      gainMultiplier: playable.gainMultiplier,
     );
   }
 

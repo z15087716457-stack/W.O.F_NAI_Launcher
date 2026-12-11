@@ -1134,6 +1134,7 @@ class TextBaseSoundOverride {
     this.customNote,
     this.customFileName,
     this.gainDb = 0.0,
+    this.autoNormalize = true,
     this.hidden = false,
   });
 
@@ -1147,6 +1148,9 @@ class TextBaseSoundOverride {
   /// 单轨实时增益微调（dB，范围 -12.0 ~ +6.0，默认 0.0）。
   final double gainDb;
 
+  /// 是否在播放/试听前自动对齐基准响度（默认开启，先归一化再叠加单轨增益微调）。
+  final bool autoNormalize;
+
   /// 是否已从基础声库暴露池移除（内置条目随时可还原）。
   final bool hidden;
 
@@ -1158,6 +1162,7 @@ class TextBaseSoundOverride {
 
   bool get hasAnyCustomization =>
       hidden ||
+      !autoNormalize ||
       hasReplacedFile ||
       (customLabelZh != null && customLabelZh!.trim().isNotEmpty) ||
       (customNote != null && customNote!.trim().isNotEmpty) ||
@@ -1171,6 +1176,7 @@ class TextBaseSoundOverride {
     String? customFileName,
     bool clearCustomFileName = false,
     double? gainDb,
+    bool? autoNormalize,
     bool? hidden,
   }) => TextBaseSoundOverride(
     id: id,
@@ -1182,6 +1188,7 @@ class TextBaseSoundOverride {
         ? null
         : (customFileName ?? this.customFileName),
     gainDb: (gainDb ?? this.gainDb).clamp(-12.0, 6.0).toDouble(),
+    autoNormalize: autoNormalize ?? this.autoNormalize,
     hidden: hidden ?? this.hidden,
   );
 
@@ -1194,6 +1201,7 @@ class TextBaseSoundOverride {
     if (customFileName != null && customFileName!.trim().isNotEmpty)
       'customFileName': customFileName!.trim(),
     if (gainDb.abs() >= 0.05) 'gainDb': double.parse(gainDb.toStringAsFixed(1)),
+    if (!autoNormalize) 'autoNormalize': false,
     if (hidden) 'hidden': true,
   };
 
@@ -1209,6 +1217,7 @@ class TextBaseSoundOverride {
       gainDb: ((json['gainDb'] as num?)?.toDouble() ?? 0.0)
           .clamp(-12.0, 6.0)
           .toDouble(),
+      autoNormalize: json['autoNormalize'] != false,
       hidden: json['hidden'] == true,
     );
   }
@@ -1224,6 +1233,7 @@ class TextCustomAudioEntry {
     this.note = '',
     this.kindHint = 'auto',
     this.gainDb = 0.0,
+    this.autoNormalize = true,
     required this.createdAt,
   });
 
@@ -1237,6 +1247,9 @@ class TextCustomAudioEntry {
 
   /// 单轨实时无损增益微调（dB，范围 -12.0 ~ +6.0，默认 0.0）。
   final double gainDb;
+
+  /// 是否在播放/试听前自动对齐基准响度（默认开启，先归一化再叠加单轨增益微调）。
+  final bool autoNormalize;
   final DateTime createdAt;
 
   bool get isBgm => kindHint == 'bgm';
@@ -1254,6 +1267,7 @@ class TextCustomAudioEntry {
     String? note,
     String? kindHint,
     double? gainDb,
+    bool? autoNormalize,
   }) => TextCustomAudioEntry(
     id: id,
     name: name ?? this.name,
@@ -1261,6 +1275,7 @@ class TextCustomAudioEntry {
     note: note ?? this.note,
     kindHint: kindHint ?? this.kindHint,
     gainDb: (gainDb ?? this.gainDb).clamp(-12.0, 6.0).toDouble(),
+    autoNormalize: autoNormalize ?? this.autoNormalize,
     createdAt: createdAt,
   );
 
@@ -1271,6 +1286,7 @@ class TextCustomAudioEntry {
     if (note.trim().isNotEmpty) 'note': note.trim(),
     if (kindHint != 'auto') 'kindHint': kindHint,
     if (gainDb.abs() >= 0.05) 'gainDb': double.parse(gainDb.toStringAsFixed(1)),
+    if (!autoNormalize) 'autoNormalize': false,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -1284,6 +1300,7 @@ class TextCustomAudioEntry {
         gainDb: ((json['gainDb'] as num?)?.toDouble() ?? 0.0)
             .clamp(-12.0, 6.0)
             .toDouble(),
+        autoNormalize: json['autoNormalize'] != false,
         createdAt:
             DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
             DateTime.now(),

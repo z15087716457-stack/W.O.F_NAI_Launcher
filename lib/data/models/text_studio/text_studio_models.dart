@@ -1023,7 +1023,12 @@ class TextGeneralAssetPool {
     this.customAudioEntries = const [],
     this.baseAudioEntries = const [],
     this.builtinSoundOverrides = const {},
+    this.lorebookCategories = defaultLoreCategories,
+    this.lorebookCategoryIcons = const {},
   });
+
+  /// 通用素材库默认只预置 1 个「规则」分类，不铺满 5 类；用户删空后持久化为 `[]`，永不自动复活。
+  static const List<String> defaultLoreCategories = ['规则'];
 
   static const TextGeneralAssetPool empty = TextGeneralAssetPool();
 
@@ -1035,6 +1040,10 @@ class TextGeneralAssetPool {
 
   /// 对内置 72 轨基础声库的全局覆写表（键为内置音轨 `id`）。
   final Map<String, TextBaseSoundOverride> builtinSoundOverrides;
+
+  /// 通用素材库「通用词条」自由自定义分类清单与分类图标。
+  final List<String> lorebookCategories;
+  final Map<String, String> lorebookCategoryIcons;
 
   bool get isEmpty => stageBackdrops.isEmpty && customAudioEntries.isEmpty;
   int get totalCount => stageBackdrops.length + customAudioEntries.length;
@@ -1058,11 +1067,15 @@ class TextGeneralAssetPool {
     List<TextCustomAudioEntry>? customAudioEntries,
     List<TextCustomAudioEntry>? baseAudioEntries,
     Map<String, TextBaseSoundOverride>? builtinSoundOverrides,
+    List<String>? lorebookCategories,
+    Map<String, String>? lorebookCategoryIcons,
   }) => TextGeneralAssetPool(
     stageBackdrops: stageBackdrops ?? this.stageBackdrops,
     customAudioEntries: customAudioEntries ?? this.customAudioEntries,
     baseAudioEntries: baseAudioEntries ?? this.baseAudioEntries,
     builtinSoundOverrides: builtinSoundOverrides ?? this.builtinSoundOverrides,
+    lorebookCategories: lorebookCategories ?? this.lorebookCategories,
+    lorebookCategoryIcons: lorebookCategoryIcons ?? this.lorebookCategoryIcons,
   );
 
   Map<String, dynamic> toJson() => {
@@ -1077,6 +1090,10 @@ class TextGeneralAssetPool {
         for (final e in builtinSoundOverrides.entries)
           if (e.value.hasAnyCustomization) e.key: e.value.toJson(),
       },
+    // 始终落盘以准确区分「用户主动删空 []」与「历史旧文件未配置」
+    'lorebookCategories': lorebookCategories,
+    if (lorebookCategoryIcons.isNotEmpty)
+      'lorebookCategoryIcons': lorebookCategoryIcons,
   };
 
   factory TextGeneralAssetPool.fromJson(Map<String, dynamic> json) {
@@ -1097,6 +1114,20 @@ class TextGeneralAssetPool {
         }
       }
     }
+    final loreCats =
+        json.containsKey('lorebookCategories') &&
+            json['lorebookCategories'] is List
+        ? LorebookCategories.normalizeList(
+            (json['lorebookCategories'] as List).map((e) => e.toString()),
+          )
+        : defaultLoreCategories;
+    final loreCatIcons = json['lorebookCategoryIcons'] is Map
+        ? LorebookCategories.normalizeIconMap(
+            (json['lorebookCategoryIcons'] as Map).map(
+              (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+            ),
+          )
+        : const <String, String>{};
     return TextGeneralAssetPool(
       stageBackdrops: List.unmodifiable(
         ((json['stageBackdrops'] as List?) ?? const [])
@@ -1117,6 +1148,8 @@ class TextGeneralAssetPool {
             .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
       ),
       builtinSoundOverrides: Map.unmodifiable(overrides),
+      lorebookCategories: loreCats,
+      lorebookCategoryIcons: loreCatIcons,
     );
   }
 }

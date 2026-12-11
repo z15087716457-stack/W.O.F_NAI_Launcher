@@ -33,7 +33,7 @@ enum TextStageVisualDisplayMode {
   }
 }
 
-/// 舞台 PNG 实体大类：角色立绘 / 道具异象 / 半屏巨物。
+/// 舞台 PNG 实体大类：角色立绘 / 道具实体 / 宽幅实体。
 enum TextStageEntityKind {
   person,
   prop,
@@ -41,8 +41,8 @@ enum TextStageEntityKind {
 
   String get labelZh => switch (this) {
     TextStageEntityKind.person => '角色立绘',
-    TextStageEntityKind.prop => '道具 · 异象',
-    TextStageEntityKind.giant => '巨物 · 机甲',
+    TextStageEntityKind.prop => '道具 · 实体',
+    TextStageEntityKind.giant => '宽幅实体',
   };
 
   static TextStageEntityKind fromName(String? raw) {

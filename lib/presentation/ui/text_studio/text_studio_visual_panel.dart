@@ -90,7 +90,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
           title: Text(
             initialKind == TextStageEntityKind.person
                 ? '新建角色立绘'
-                : '新建道具 / 巨物实体',
+                : '新建道具 / 实体',
             style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
           ),
           content: SizedBox(
@@ -106,7 +106,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                     autofocus: true,
                     style: UiText.sans(12.5, color: c.ink),
                     decoration: InputDecoration(
-                      labelText: '实体名称（如 阿柊 / 旧无线电 / 机甲巨影）',
+                      labelText: '实体名称（如 阿柊 / 旧无线电 / 场景物件）',
                       labelStyle: UiText.sans(11.5, color: c.muted),
                       isDense: true,
                       border: OutlineInputBorder(
@@ -1239,7 +1239,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                     onTap: () => setState(() => _tab = _VisualPanelTab.persons),
                   ),
                   _MiniTabBtn(
-                    label: '道具·巨物 (${propsAndGiants.length})',
+                    label: '道具·实体 (${propsAndGiants.length})',
                     selected: _tab == _VisualPanelTab.props,
                     onTap: () => setState(() => _tab = _VisualPanelTab.props),
                   ),
@@ -1324,7 +1324,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                       widget.actions.onDeleteStageEntity?.call(entity.id),
                 ),
               _AddRowButton(
-                label: '新建道具 / 异象 / 半屏巨物',
+                label: '新建道具 / 实体',
                 onTap: () => _openCreateEntityDialog(
                   initialKind: TextStageEntityKind.prop,
                 ),

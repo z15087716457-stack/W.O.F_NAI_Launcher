@@ -297,6 +297,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             .firstOrNull
             ?.lorebookCategories ??
             LorebookCategories.defaultCategories,
+      _CodexBucketKind.unassigned =>
+        widget.data.generalAssets.lorebookCategories,
       _ => LorebookCategories.defaultCategories,
     };
     return LorebookCategories.effectiveCategories(
@@ -318,6 +320,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
               .firstOrNull
               ?.lorebookCategoryIcons ??
           const {},
+    _CodexBucketKind.unassigned =>
+      widget.data.generalAssets.lorebookCategoryIcons,
     _ => const {},
   };
 
@@ -1861,7 +1865,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                                   _CodexBucketKind.story ||
                                               _bucketKind ==
                                                   _CodexBucketKind
-                                                      .sharedGroup) &&
+                                                      .sharedGroup ||
+                                              _bucketKind ==
+                                                  _CodexBucketKind
+                                                      .unassigned) &&
                                           widget.actions
                                                   .onUpdateLorebookCategories !=
                                               null)

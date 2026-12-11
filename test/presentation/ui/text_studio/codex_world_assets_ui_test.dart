@@ -83,6 +83,14 @@ TextStudioActions _noopActions({
   onReloadFromDisk: onReloadFromDisk,
   onUpgradeCodexPackToProject: onUpgradeLorebookGroupToProject,
   onToggleStoryLoreGroup: (_, _) {},
+  onUpdateLorebookCategories: ({
+    storyId,
+    groupId,
+    required categories,
+    categoryIcons,
+    renames = const {},
+    deleted = const {},
+  }) {},
   onResetStoryGroupExclusions: onResetStoryGroupExclusions,
   onToggleStoryGroupExclusion: onToggleStoryGroupExclusion,
 );
@@ -266,10 +274,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-audio-inspector')), findsOneWidget);
       expect(find.byKey(const Key('codex-audio-gain-slider')), findsOneWidget);
+      // #2: Mixer header has no redundant ? tip; #3: auto-normalize switch replaces old button
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('codex-unified-audio-mixer')),
+          matching: find.text('?'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('codex-audio-auto-normalize-toggle')),
+        findsOneWidget,
+      );
+      expect(find.text('一键响度归一化'), findsNothing);
 
       await tester.tap(find.byKey(const Key('codex-audio-inspector-close')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-audio-inspector')), findsNothing);
+
+      // #1: General asset pool -> 通用词条 shows minimal default ['规则'] + '+ 管理分类'
+      await tester.tap(find.byKey(const Key('codex-subtab-lore')));
+      await tester.pumpAndSettle();
+      expect(find.text('规则'), findsOneWidget);
+      expect(find.text('势力'), findsNothing);
+      expect(
+        find.byKey(const Key('codex-manage-categories-btn')),
+        findsOneWidget,
+      );
 
       // 5. Manual reload button in Codex sidebar header triggers onReloadFromDisk
       await tester.tap(find.byKey(const Key('codex-reload-disk-btn')));
@@ -333,6 +364,12 @@ void main() {
         find.byKey(const Key('text-studio-soundscape-sfx-slider')),
         findsOneWidget,
       );
+      // #5: Plain audio terminology (BGM / 环境音 / 音效)
+      expect(find.text('BGM'), findsOneWidget);
+      expect(find.text('环境音'), findsOneWidget);
+      expect(find.text('音效'), findsOneWidget);
+      expect(find.text('持续声场'), findsNothing);
+      expect(find.text('瞬发音效'), findsNothing);
 
       tester
           .widget<Slider>(

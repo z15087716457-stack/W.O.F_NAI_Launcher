@@ -3791,6 +3791,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           touchUpdatedAt: false,
         );
       }
+      return;
+    }
+    // 通用素材库（无 storyId 且无 groupId）
+    if (!state.generalAssets.lorebookCategories.contains(norm)) {
+      _updateGeneralAssets(
+        state.generalAssets.copyWith(
+          lorebookCategories: List.unmodifiable([
+            ...state.generalAssets.lorebookCategories,
+            norm,
+          ]),
+        ),
+      );
     }
   }
 
@@ -3846,6 +3858,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           lorebookCategoryIcons: mergeIcons(s.lorebookCategoryIcons),
         ),
         touchUpdatedAt: false,
+      );
+    } else {
+      _updateGeneralAssets(
+        state.generalAssets.copyWith(
+          lorebookCategories: normalizedCats,
+          lorebookCategoryIcons: mergeIcons(
+            state.generalAssets.lorebookCategoryIcons,
+          ),
+        ),
       );
     }
 

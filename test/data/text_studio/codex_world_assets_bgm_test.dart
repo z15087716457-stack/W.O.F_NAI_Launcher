@@ -12,14 +12,19 @@ import 'package:nai_launcher/presentation/providers/text_studio/text_story_pi_br
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 
 class _TestBgmBackend implements TextSoundscapeBackend {
-  final List<({TextSoundBgmState bgm, String path, bool isFilePath})> bgmPlays =
-      [];
+  final List<
+    ({TextSoundBgmState bgm, String path, bool isFilePath, double gain})
+  >
+  bgmPlays = [];
   int bgmStops = 0;
   final List<double> bgmVolumes = [];
   final List<double> ambVolumes = [];
   final List<double> sfxVolumes = [];
-  final List<({TextSoundAmbLayer layer, String path, bool isFilePath})>
+  final List<
+    ({TextSoundAmbLayer layer, String path, bool isFilePath, double gain})
+  >
   ambPlays = [];
+  double mockNormalizeGainDb = 0.0;
 
   @override
   Future<bool> ensureInitialized() async => true;
@@ -29,8 +34,14 @@ class _TestBgmBackend implements TextSoundscapeBackend {
     required TextSoundBgmState bgm,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
-    bgmPlays.add((bgm: bgm, path: sourcePath, isFilePath: isFilePath));
+    bgmPlays.add((
+      bgm: bgm,
+      path: sourcePath,
+      isFilePath: isFilePath,
+      gain: gainMultiplier,
+    ));
   }
 
   @override
@@ -43,8 +54,14 @@ class _TestBgmBackend implements TextSoundscapeBackend {
     required TextSoundAmbLayer layer,
     required String sourcePath,
     required bool isFilePath,
+    double gainMultiplier = 1.0,
   }) async {
-    ambPlays.add((layer: layer, path: sourcePath, isFilePath: isFilePath));
+    ambPlays.add((
+      layer: layer,
+      path: sourcePath,
+      isFilePath: isFilePath,
+      gain: gainMultiplier,
+    ));
   }
 
   @override
@@ -127,6 +144,13 @@ class _TestBgmBackend implements TextSoundscapeBackend {
 
   @override
   void evictCachedFile(String filePath) {}
+
+  @override
+  Future<double> measureNormalizeGainDb({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool isAmb,
+  }) async => mockNormalizeGainDb;
 
   @override
   Future<void> dispose() async {}
@@ -735,6 +759,46 @@ void main() {
         controller.state.lorebookGroups.any((g) => g.id == fullPack.id),
         isTrue,
       );
+
+      // #1 General asset pool defaults to single ['规则'] category, supports delete-to-empty persistence without resurrecting
+      expect(controller.state.generalAssets.lorebookCategories, ['规则']);
+      controller.updateLorebookCategories(
+        categories: const [],
+        deleted: const {'规则'},
+      );
+      expect(controller.state.generalAssets.lorebookCategories, isEmpty);
+      final roundTripEmpty = TextGeneralAssetPool.fromJson(
+        controller.state.generalAssets.toJson(),
+      );
+      expect(roundTripEmpty.lorebookCategories, isEmpty);
+      controller.updateLorebookCategories(
+        categories: const ['世界观', '旁白规范'],
+        categoryIcons: const {'旁白规范': 'feather'},
+      );
+      expect(
+        controller.state.generalAssets.lorebookCategories,
+        ['世界观', '旁白规范'],
+      );
+      expect(
+        controller.state.generalAssets.lorebookCategoryIcons['旁白规范'],
+        'feather',
+      );
+
+      // #3 Auto-normalize defaults ON (applies measured dB + user gainDb), disabling it bypasses measured dB
+      backend.mockNormalizeGainDb = 6.0;
+      await soundscape.auditionBuiltinSound(targetBuiltin);
+      final volAutoOn = backend.previewPlays.last.volume;
+      await soundscape.stopPreview();
+
+      controller.updateBuiltinSoundOverride(
+        targetBuiltin,
+        (cur) => cur.copyWith(autoNormalize: false),
+      );
+      await soundscape.auditionBuiltinSound(targetBuiltin);
+      final volAutoOff = backend.previewPlays.last.volume;
+      await soundscape.stopPreview();
+      expect(volAutoOn, greaterThan(volAutoOff * 1.5));
+      backend.mockNormalizeGainDb = 0.0;
     });
   });
 }

@@ -975,6 +975,7 @@ class _CompactAudioItem {
     required this.categoryLabel,
     required this.note,
     required this.gainDb,
+    required this.autoNormalize,
     required this.tagSnippet,
     required this.isBuiltin,
     required this.isBaseCustom,
@@ -994,6 +995,7 @@ class _CompactAudioItem {
   final String categoryLabel;
   final String note;
   final double gainDb;
+  final bool autoNormalize;
   final String tagSnippet;
   final bool isBuiltin;
   final bool isBaseCustom;
@@ -1046,7 +1048,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
     for (final entry in widget.generalAssets.baseAudioEntries) {
       final kind = entry.isBgm
           ? 'BGM'
-          : (entry.isSfx ? 'SFX' : 'AMB');
+          : (entry.isSfx ? '音效' : '环境音');
       final tag = entry.isBgm
           ? '<bgm id="${entry.customRef}" vol="0.65" fade="1200"/>'
           : (entry.isSfx
@@ -1061,6 +1063,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
           categoryLabel: '用户基础',
           note: entry.note,
           gainDb: entry.gainDb,
+          autoNormalize: entry.autoNormalize,
           tagSnippet: tag,
           isBuiltin: false,
           isBaseCustom: true,
@@ -1090,10 +1093,11 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
           tileKey: 'builtin:${spec.id}',
           displayId: spec.id,
           name: name,
-          kindLabel: spec.isAmbience ? 'AMB' : 'SFX',
+          kindLabel: spec.isAmbience ? '环境音' : '音效',
           categoryLabel: spec.category.labelZh,
           note: note,
           gainDb: ov?.gainDb ?? 0.0,
+          autoNormalize: ov?.autoNormalize ?? true,
           tagSnippet: tag,
           isBuiltin: true,
           isBaseCustom: false,
@@ -1116,7 +1120,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
       for (final item in widget.items)
         () {
           final e = item.entry;
-          final kind = e.isBgm ? 'BGM' : (e.isSfx ? 'SFX' : 'AMB');
+          final kind = e.isBgm ? 'BGM' : (e.isSfx ? '音效' : '环境音');
           final tag = e.isBgm
               ? '<bgm id="${e.customRef}" vol="0.65" fade="1200"/>'
               : (e.isSfx
@@ -1130,6 +1134,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
             categoryLabel: item.sourceLabel,
             note: e.note,
             gainDb: e.gainDb,
+            autoNormalize: e.autoNormalize,
             tagSnippet: tag,
             isBuiltin: false,
             isBaseCustom: false,
@@ -1217,6 +1222,23 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
     }
   }
 
+  void _updateItemAutoNormalize(_CompactAudioItem item, bool enabled) {
+    if (item.isBuiltin && item.builtinSpec != null) {
+      widget.actions.onUpdateBuiltinSoundOverride?.call(
+        item.builtinSpec!.id,
+        (cur) => cur.copyWith(autoNormalize: enabled),
+      );
+    } else if (item.isBaseCustom && item.customEntry != null) {
+      widget.actions.onUpdateBaseAudio?.call(
+        item.customEntry!.copyWith(autoNormalize: enabled),
+      );
+    } else if (!item.isInherited && item.customEntry != null) {
+      widget.onEditAudio?.call(
+        item.customEntry!.copyWith(autoNormalize: enabled),
+      );
+    }
+  }
+
   void _updateItemKind(_CompactAudioItem item, String kindHint) {
     if (item.customEntry == null || item.isInherited) return;
     final next = item.customEntry!.copyWith(kindHint: kindHint);
@@ -1246,7 +1268,10 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
       }
     }
     if (showingBase &&
-        activeSource.any((it) => it.isReplaced || it.gainDb.abs() >= 0.05)) {
+        activeSource.any(
+          (it) =>
+              it.isReplaced || it.gainDb.abs() >= 0.05 || !it.autoNormalize,
+        )) {
       categories.add('已修改');
     }
     if (!categories.contains(_categoryFilter)) {
@@ -1256,7 +1281,9 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
     final q = _searchQuery.trim().toLowerCase();
     final filtered = activeSource.where((it) {
       if (_categoryFilter == '已修改') {
-        if (!it.isReplaced && it.gainDb.abs() < 0.05) return false;
+        if (!it.isReplaced && it.gainDb.abs() < 0.05 && it.autoNormalize) {
+          return false;
+        }
       } else if (_categoryFilter != '全部' &&
           it.categoryLabel != _categoryFilter) {
         return false;
@@ -1313,10 +1340,6 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                       color: c.ink,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const CodexHelpTip(
-                    message: '与故事工坊右侧声场控制台实时双向同步；设定集试听使用独立通道，不打断或污染故事声场。',
-                  ),
                   const Spacer(),
                   if (soundscape.previewingId != null)
                     Padding(
@@ -1344,7 +1367,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                   final sliders = [
                     _CodexBusSlider(
                       key: const Key('codex-mixer-bgm-slider'),
-                      title: 'BGM 配乐',
+                      title: 'BGM',
                       subtitle: '单轨淡入淡出',
                       value: soundscape.bgmVolume,
                       muted: soundscape.muted,
@@ -1353,7 +1376,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                     ),
                     _CodexBusSlider(
                       key: const Key('codex-mixer-amb-slider'),
-                      title: 'AMB 环境',
+                      title: '环境音',
                       subtitle: '多轨铺底',
                       value: soundscape.ambVolume,
                       muted: soundscape.muted,
@@ -1362,8 +1385,8 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                     ),
                     _CodexBusSlider(
                       key: const Key('codex-mixer-sfx-slider'),
-                      title: 'SFX 音效',
-                      subtitle: '瞬发事件',
+                      title: '音效',
+                      subtitle: '单次触发',
                       value: soundscape.sfxVolume,
                       muted: soundscape.muted,
                       onChanged: (v) =>
@@ -1499,7 +1522,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                     onPressed: () => widget.onImportAudio!('amb'),
                     children: const [
                       Icon(Icons.add_rounded, size: 14),
-                      Text('导入环境 / 音效'),
+                      Text('导入环境音 / 音效'),
                     ],
                   ),
                 ],
@@ -1771,16 +1794,16 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
               ),
             ],
           ),
-          // 自定义音频类型切换（BGM / AMB / SFX）
+          // 自定义音频类型切换（BGM / 环境音 / 音效）
           if (!item.isBuiltin && canEdit && item.customEntry != null)
             Wrap(
               spacing: 5,
               runSpacing: 5,
               children: [
                 for (final opt in const [
-                  ('bgm', 'BGM 配乐'),
-                  ('amb', 'AMB 环境'),
-                  ('sfx', 'SFX 音效'),
+                  ('bgm', 'BGM'),
+                  ('amb', '环境音'),
+                  ('sfx', '音效'),
                 ])
                   _SmallActionChip(
                     label: opt.$2,
@@ -1791,19 +1814,41 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                   ),
               ],
             ),
-          // 单轨无损增益微调 & 一键响度归一化
+          // 单轨无损增益微调 & 自动响度归一化开关（默认开启，先统一响度再叠加动态范围微调）
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 4,
+            spacing: 6,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('单轨增益（无损）', style: UiText.sans(11, color: c.muted)),
+                  const Spacer(),
                   Text(
                     '$gainSign${item.gainDb.toStringAsFixed(1)} dB',
                     style: UiText.mono(11, color: c.ink),
                   ),
+                  if (canEdit && item.gainDb.abs() >= 0.05) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      key: const Key('codex-audio-gain-reset-btn'),
+                      onTap: () => _updateItemGain(item, 0.0),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        child: Text(
+                          '归零',
+                          style: UiText.sans(
+                            10.5,
+                            weight: FontWeight.w500,
+                            color: c.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               SliderTheme(
@@ -1828,34 +1873,44 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                   onChanged: canEdit ? (v) => _updateItemGain(item, v) : null,
                 ),
               ),
-              if (canEdit)
-                Row(
-                  spacing: 6,
-                  children: [
-                    Expanded(
-                      child: UiChipButton(
-                        key: const Key('codex-audio-normalize-btn'),
-                        height: 24,
-                        onPressed: widget.actions.onNormalizeAudioTrack == null
-                            ? null
-                            : () => widget.actions.onNormalizeAudioTrack!(
-                                builtinId: item.builtinSpec?.id,
-                                audioId: item.customEntry?.id,
-                                groupId: widget.groupIdForScope,
-                                isGeneral:
-                                    widget.isGeneralPool && !item.isBaseCustom,
-                                isBaseCustom: item.isBaseCustom,
-                              ),
-                        children: const [Text('一键响度归一化')],
+              // 自动响度归一化独立开关行（默认开启，视觉上与下方操作按钮区分）
+              InkWell(
+                key: const Key('codex-audio-auto-normalize-toggle'),
+                onTap: canEdit
+                    ? () => _updateItemAutoNormalize(item, !item.autoNormalize)
+                    : null,
+                borderRadius: BorderRadius.circular(7),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.control,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        '自动响度归一化',
+                        style: UiText.sans(
+                          11.5,
+                          weight: FontWeight.w500,
+                          color: c.ink,
+                        ),
                       ),
-                    ),
-                    UiChipButton(
-                      height: 24,
-                      onPressed: () => _updateItemGain(item, 0.0),
-                      children: const [Text('归零')],
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      const CodexHelpTip(
+                        message:
+                            '默认开启：播放与试听前自动将音频对齐至统一基准响度（环境音 -18 dBFS / BGM·音效 -15 dBFS），再叠加你的单轨增益微调；避免不同来源素材忽大忽小或叠轨失衡。',
+                      ),
+                      const Spacer(),
+                      UiSwitch(value: item.autoNormalize),
+                    ],
+                  ),
                 ),
+              ),
             ],
           ),
           // GM 演出标注
@@ -1928,7 +1983,9 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                         );
                       }
                     },
-                    children: const [Text('替换文件')],
+                    children: const [
+                      Expanded(child: Center(child: Text('替换文件'))),
+                    ],
                   ),
                 ),
               Expanded(
@@ -1945,7 +2002,9 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                         ),
                       );
                   },
-                  children: const [Text('复制标签')],
+                  children: const [
+                    Expanded(child: Center(child: Text('复制标签'))),
+                  ],
                 ),
               ),
             ],
@@ -1963,7 +2022,9 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                           widget.actions.onRestoreBuiltinSoundDefault?.call(
                             item.builtinSpec!.id,
                           ),
-                      children: const [Text('还原默认')],
+                      children: const [
+                        Expanded(child: Center(child: Text('还原默认'))),
+                      ],
                     ),
                   ),
                 Expanded(
@@ -1989,9 +2050,13 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
                       }
                     },
                     children: [
-                      Text(
-                        item.isBuiltin ? '移出基础声库' : '删除此音频',
-                        style: TextStyle(color: c.error),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            item.isBuiltin ? '移出基础声库' : '删除此音频',
+                            style: TextStyle(color: c.error),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -2060,7 +2125,7 @@ class _CompactAudioTile extends StatelessWidget {
     final c = context.ui;
     final kindColor = switch (item.kindLabel) {
       'BGM' => c.accent,
-      'AMB' => const Color(0xFF47B881),
+      '环境音' || 'AMB' => const Color(0xFF47B881),
       _ => const Color(0xFFE5A00D),
     };
     final gainText = item.gainDb.abs() >= 0.05
