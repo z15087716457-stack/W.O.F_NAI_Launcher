@@ -6,6 +6,7 @@ import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_codex_page.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_soundscape_panel.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_view.dart';
 
 TextStudioActions _noopActions({
   ValueChanged<double>? onBgmVol,
@@ -15,6 +16,17 @@ TextStudioActions _noopActions({
   ValueChanged<String>? onOpenCodexSection,
   void Function(String storyId, String? personaId)? onBindStoryPersona,
   VoidCallback? onReloadFromDisk,
+  ValueChanged<String>? onUpgradeLorebookGroupToProject,
+  void Function(String storyId, String groupId)? onResetStoryGroupExclusions,
+  void Function(
+    String storyId,
+    String groupId, {
+    String? backdropId,
+    String? audioId,
+    String? personaId,
+    String? lorebookId,
+  })?
+  onToggleStoryGroupExclusion,
 }) => TextStudioActions(
   onSelectStory: (_) {},
   onCreateStory: ({
@@ -69,6 +81,10 @@ TextStudioActions _noopActions({
   onOpenCodexSection: onOpenCodexSection,
   onBindStoryPersona: onBindStoryPersona,
   onReloadFromDisk: onReloadFromDisk,
+  onUpgradeCodexPackToProject: onUpgradeLorebookGroupToProject,
+  onToggleStoryLoreGroup: (_, _) {},
+  onResetStoryGroupExclusions: onResetStoryGroupExclusions,
+  onToggleStoryGroupExclusion: onToggleStoryGroupExclusion,
 );
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -81,7 +97,7 @@ Widget _wrap(Widget child) => MaterialApp(
 
 void main() {
   testWidgets(
-    'Codex 3.0 3-tier rail places 通用素材库 under 角色与实体库, exposes 4 tabs & unified 3-track mixer on Pi stories, and hides them on Official NAI',
+    'Codex 3.1 independent sidebar removes 故事专属, supports folders & 2-tier packs, compact soundboard grid + inspector, single ? tip, and unified 3-track mixer',
     (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -98,46 +114,56 @@ void main() {
         createdAt: now,
         updatedAt: now,
       );
-      final officialStory = TextStory(
-        id: 'story_nai',
-        mode: TextStoryMode.story,
-        title: '官方纯续写',
-        engine: TextStoryEngine.officialNai,
-        modelId: TextModels.xialongV1,
+      final folder = TextCodexFolder(
+        id: 'fld_1',
+        name: '奇幻与散装世界书',
+        order: 0,
         createdAt: now,
-        updatedAt: now,
       );
-      final worldGroup = TextLorebookGroup(
-        id: 'grp_1',
+      final worldProject = TextLorebookGroup(
+        id: 'grp_proj',
         name: '十三楼怪谈世界观',
+        kind: TextCodexPackKind.project,
+        order: 0,
+        createdAt: now,
+      );
+      final lightLorebook = TextLorebookGroup(
+        id: 'grp_lore',
+        name: '类脑散装规则书',
+        kind: TextCodexPackKind.lorebook,
+        folderId: folder.id,
+        order: 1,
         createdAt: now,
       );
 
       double? lastBgm;
-      String? toggledGeneralStoryId;
+      String? upgradedGroupId;
       var reloadTapped = false;
 
       final data = TextStudioViewData(
         subPage: NavTextPage.lorebook,
-        stories: [piStory, officialStory],
+        stories: [piStory],
         activeStory: piStory,
         lorebooks: const [],
-        lorebookGroups: [worldGroup],
+        lorebookGroups: [worldProject, lightLorebook],
+        codexFolders: [folder],
         availableModels: const [
           TextModelOption(
-            modelId: TextModels.xialongV1,
-            displayName: 'Xialong v1',
-            badge: 'Opus',
+            modelId: 'gpt-5',
+            displayName: 'GPT-5',
+            badge: 'OpenAI',
             subtitle: '',
-            isOfficialNai: true,
+            providerId: 'p1',
+            isOfficialNai: false,
           ),
         ],
         activeModel: const TextModelOption(
-          modelId: TextModels.xialongV1,
-          displayName: 'Xialong v1',
-          badge: 'Opus',
+          modelId: 'gpt-5',
+          displayName: 'GPT-5',
+          badge: 'OpenAI',
           subtitle: '',
-          isOfficialNai: true,
+          providerId: 'p1',
+          isOfficialNai: false,
         ),
         contextAssembly: null,
         readingPrefs: const TextReadingPrefs(),
@@ -156,46 +182,40 @@ void main() {
             data: data,
             actions: _noopActions(
               onBgmVol: (v) => lastBgm = v,
-              onToggleGeneral: (id) => toggledGeneralStoryId = id,
-              onBindStoryPersona: (_, _) {},
               onReloadFromDisk: () => reloadTapped = true,
+              onUpgradeLorebookGroupToProject: (id) => upgradedGroupId = id,
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // 1. 通用素材库 sits directly below 角色与实体库 in top 全局资产库 section (above 故事专属)
+      // 1. Codex 3.1 sidebar: 角色与实体库 -> 通用素材库 -> 世界与设定包 (with folder), zero 故事专属 rows
       final personasRect = tester.getRect(
         find.byKey(const Key('codex-group-personas')),
       );
       final generalRect = tester.getRect(
         find.byKey(const Key('codex-group-unassigned')),
       );
-      final storyRect = tester.getRect(
-        find.byKey(const Key('codex-group-story-story_pi')),
+      final projectRect = tester.getRect(
+        find.byKey(const Key('codex-group-shared-grp_proj')),
       );
       expect(generalRect.top, greaterThan(personasRect.top));
-      expect(generalRect.top, lessThan(storyRect.top));
-
-      // 2. Third-party story shows inheritance bar + 4 subtabs
+      expect(generalRect.top, lessThan(projectRect.top));
+      expect(find.byKey(const Key('codex-group-story-story_pi')), findsNothing);
+      expect(find.text('故事专属'), findsNothing);
+      expect(find.byKey(const Key('codex-folder-fld_1')), findsOneWidget);
       expect(
-        find.byKey(const Key('codex-story-inheritance-strip')),
+        find.byKey(const Key('codex-group-shared-grp_lore')),
         findsOneWidget,
       );
+
+      // 2. Full project pack exposes all 4 subtabs + unified 3-track mixer
       expect(find.byKey(const Key('codex-subtab-lore')), findsOneWidget);
       expect(find.byKey(const Key('codex-subtab-backdrops')), findsOneWidget);
       expect(find.byKey(const Key('codex-subtab-audio')), findsOneWidget);
       expect(find.byKey(const Key('codex-subtab-characters')), findsOneWidget);
 
-      // Tapping opt-in 通用素材库 chip invokes callback for story_pi
-      await tester.tap(
-        find.byKey(const Key('codex-inherit-general-assets')),
-      );
-      await tester.pump();
-      expect(toggledGeneralStoryId, 'story_pi');
-
-      // 3. Switching to 音乐与音频 tab renders unified 3-track BGM/AMB/SFX mixer
       await tester.tap(find.byKey(const Key('codex-subtab-audio')));
       await tester.pumpAndSettle();
       expect(
@@ -215,15 +235,41 @@ void main() {
       bgmSlider.onChanged?.call(0.9);
       expect(lastBgm, closeTo(0.9, 0.001));
 
-      // 4. Selecting Official NAI story strictly hides inheritance strip, asset subtabs, and persona binding row
-      await tester.tap(find.byKey(const Key('codex-group-story-story_nai')));
+      // 3. Lightweight lorebook pack hides empty visual/audio/cast subtabs and offers lossless upgrade
+      await tester.tap(find.byKey(const Key('codex-group-shared-grp_lore')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-subtab-backdrops')), findsNothing);
+      expect(find.byKey(const Key('codex-subtab-audio')), findsNothing);
+      expect(find.text('升级为完整项目'), findsOneWidget);
+      await tester.tap(find.text('升级为完整项目'));
+      await tester.pump();
+      expect(upgradedGroupId, 'grp_lore');
+
+      // 4. General asset pool -> 音乐与音频: compact soundboard grid + base/custom switcher + single ? tip + collapsible inspector
+      await tester.tap(find.byKey(const Key('codex-group-unassigned')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-subtab-audio')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-audio-tab-base')), findsOneWidget);
+      expect(find.byKey(const Key('codex-audio-tab-custom')), findsOneWidget);
       expect(
-        find.byKey(const Key('codex-story-inheritance-strip')),
-        findsNothing,
+        find.byKey(const Key('codex-audio-scope-help-tip')),
+        findsOneWidget,
       );
-      expect(find.byKey(const Key('codex-subtab-bar')), findsNothing);
-      expect(find.text('绑定玩家人设'), findsNothing);
+      expect(find.byKey(const Key('codex-audio-inspector')), findsNothing);
+
+      final firstBuiltinTile = find.byKey(
+        Key('codex-audio-tile-builtin:${kTextBuiltinAmbSounds.first.id}'),
+      );
+      expect(firstBuiltinTile, findsOneWidget);
+      await tester.tap(firstBuiltinTile);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-audio-inspector')), findsOneWidget);
+      expect(find.byKey(const Key('codex-audio-gain-slider')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('codex-audio-inspector-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-audio-inspector')), findsNothing);
 
       // 5. Manual reload button in Codex sidebar header triggers onReloadFromDisk
       await tester.tap(find.byKey(const Key('codex-reload-disk-btn')));
@@ -324,6 +370,117 @@ void main() {
       );
       await tester.pump();
       expect(jumpedSection, 'story:story_pi:audio');
+    },
+  );
+
+  testWidgets(
+    'Story right rail (#8) displays mounted pack capsules with 已微调 badge and opens per-session tune dialog',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final now = DateTime(2026, 12, 11);
+      final worldPack = TextLorebookGroup(
+        id: 'grp_13f',
+        name: '十三楼怪谈 · 物业异常档案',
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'bg_corridor',
+            name: '十三楼荧光走廊',
+            fileName: 'world:grp_13f/bg_corridor.png',
+          ),
+          TextStageBackdropAsset(
+            id: 'bg_elevator',
+            name: '96 号老式电梯厅',
+            fileName: 'world:grp_13f/bg_elevator.png',
+          ),
+        ],
+        createdAt: now,
+      );
+      final story = TextStory(
+        id: 'story_pi',
+        mode: TextStoryMode.adventure,
+        title: '电梯值班记录',
+        engine: TextStoryEngine.thirdParty,
+        modelId: 'gpt-5',
+        providerId: 'p1',
+        attachedLoreGroupIds: const ['grp_13f'],
+        attachedGroupExclusions: const {
+          'grp_13f': TextStoryPackExclusions(backdropIds: {'bg_elevator'}),
+        },
+        createdAt: now,
+        updatedAt: now,
+      );
+      String? resetGroupId;
+
+      final data = TextStudioViewData(
+        subPage: NavTextPage.stories,
+        stories: [story],
+        activeStory: story,
+        lorebooks: const [],
+        lorebookGroups: [worldPack],
+        availableModels: const [
+          TextModelOption(
+            modelId: 'gpt-5',
+            displayName: 'GPT-5',
+            badge: 'OpenAI',
+            subtitle: '',
+            providerId: 'p1',
+            isOfficialNai: false,
+          ),
+        ],
+        activeModel: const TextModelOption(
+          modelId: 'gpt-5',
+          displayName: 'GPT-5',
+          badge: 'OpenAI',
+          subtitle: '',
+          providerId: 'p1',
+          isOfficialNai: false,
+        ),
+        contextAssembly: null,
+        readingPrefs: const TextReadingPrefs(),
+        composerMode: TextComposerMode.doAction,
+        scenarios: const [],
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          TextStudioView(
+            data: data,
+            actions: _noopActions(
+              onToggleStoryGroupExclusion:
+                  (_, _, {backdropId, audioId, personaId, lorebookId}) {},
+              onResetStoryGroupExclusions: (_, gid) => resetGroupId = gid,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Switch right inspector rail to the 世界书 tab
+      await tester.tap(find.text('世界书').last);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(
+        find.byKey(const Key('text-studio-shared-groups-tray')),
+        findsOneWidget,
+      );
+      expect(find.text('十三楼怪谈 · 物业异常档案'), findsOneWidget);
+      expect(find.text('已微调'), findsOneWidget);
+
+      await tester.tap(find.text('十三楼怪谈 · 物业异常档案'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        find.byKey(const Key('story-pack-tune-dialog-grp_13f')),
+        findsOneWidget,
+      );
+      expect(find.text('十三楼荧光走廊'), findsOneWidget);
+      expect(find.text('96 号老式电梯厅'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('story-pack-tune-restore-btn')));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(resetGroupId, 'grp_13f');
     },
   );
 }

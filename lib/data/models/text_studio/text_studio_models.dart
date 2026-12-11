@@ -731,13 +731,155 @@ class TextStoryFolder {
   }
 }
 
-/// 跨故事复用的共享世界观组（在「设定集」创建并按需挂载到目标故事，承载词条、场景背景、音乐音频与常驻角色）。
+/// 设定包轻重分级：
+/// - `project`：完整设定项目（世界书 + 场景背景 + 音乐与音频 + 关联角色 + 预设开场背景）；
+/// - `lorebook`：轻量世界书（纯词条包，适合类脑/ST 散装世界书，不展示多余空模块，随时可无损升级为完整设定项目）。
+enum TextCodexPackKind {
+  project,
+  lorebook;
+
+  static TextCodexPackKind fromName(String? raw) =>
+      switch (raw?.trim().toLowerCase()) {
+        'lorebook' || 'light' || 'lightweight' => TextCodexPackKind.lorebook,
+        _ => TextCodexPackKind.project,
+      };
+}
+
+/// 设定库「世界与设定包」文件夹分组（支持自定义排序、折叠收纳与拖拽整理）。
+@immutable
+class TextCodexFolder {
+  const TextCodexFolder({
+    required this.id,
+    required this.name,
+    this.collapsed = false,
+    this.order = 0,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final bool collapsed;
+  final int order;
+  final DateTime createdAt;
+
+  TextCodexFolder copyWith({
+    String? id,
+    String? name,
+    bool? collapsed,
+    int? order,
+    DateTime? createdAt,
+  }) => TextCodexFolder(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    collapsed: collapsed ?? this.collapsed,
+    order: order ?? this.order,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (collapsed) 'collapsed': true,
+    if (order != 0) 'order': order,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory TextCodexFolder.fromJson(Map<String, dynamic> json) =>
+      TextCodexFolder(
+        id: (json['id'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        collapsed: json['collapsed'] == true,
+        order: (json['order'] as num?)?.toInt() ?? 0,
+        createdAt:
+            DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
+/// 某篇故事会话针对单个已挂载设定包的局部排除/裁剪表（仅影响当前会话，不污染设定库母包）。
+@immutable
+class TextStoryPackExclusions {
+  const TextStoryPackExclusions({
+    this.backdropIds = const {},
+    this.audioIds = const {},
+    this.personaIds = const {},
+    this.lorebookIds = const {},
+  });
+
+  static const TextStoryPackExclusions empty = TextStoryPackExclusions();
+
+  final Set<String> backdropIds;
+  final Set<String> audioIds;
+  final Set<String> personaIds;
+  final Set<String> lorebookIds;
+
+  bool get isEmpty =>
+      backdropIds.isEmpty &&
+      audioIds.isEmpty &&
+      personaIds.isEmpty &&
+      lorebookIds.isEmpty;
+
+  int get totalCount =>
+      backdropIds.length +
+      audioIds.length +
+      personaIds.length +
+      lorebookIds.length;
+
+  TextStoryPackExclusions copyWith({
+    Set<String>? backdropIds,
+    Set<String>? audioIds,
+    Set<String>? personaIds,
+    Set<String>? lorebookIds,
+  }) => TextStoryPackExclusions(
+    backdropIds: backdropIds ?? this.backdropIds,
+    audioIds: audioIds ?? this.audioIds,
+    personaIds: personaIds ?? this.personaIds,
+    lorebookIds: lorebookIds ?? this.lorebookIds,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (backdropIds.isNotEmpty) 'backdropIds': backdropIds.toList(),
+    if (audioIds.isNotEmpty) 'audioIds': audioIds.toList(),
+    if (personaIds.isNotEmpty) 'personaIds': personaIds.toList(),
+    if (lorebookIds.isNotEmpty) 'lorebookIds': lorebookIds.toList(),
+  };
+
+  factory TextStoryPackExclusions.fromJson(Map<String, dynamic> json) =>
+      TextStoryPackExclusions(
+        backdropIds: Set.unmodifiable(
+          ((json['backdropIds'] as List?) ?? const [])
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty),
+        ),
+        audioIds: Set.unmodifiable(
+          ((json['audioIds'] as List?) ?? const [])
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty),
+        ),
+        personaIds: Set.unmodifiable(
+          ((json['personaIds'] as List?) ?? const [])
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty),
+        ),
+        lorebookIds: Set.unmodifiable(
+          ((json['lorebookIds'] as List?) ?? const [])
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty),
+        ),
+      );
+}
+
+/// 独立的世界与设定包（与故事会话生命周期解耦，支持轻量世界书与完整设定项目两级形态，以及自定义文件夹和排序）。
 @immutable
 class TextLorebookGroup {
   const TextLorebookGroup({
     required this.id,
     required this.name,
     this.description = '',
+    this.kind = TextCodexPackKind.project,
+    this.folderId,
+    this.order = 0,
+    this.defaultBackdropId,
     this.lorebookCategories = LorebookCategories.defaultCategories,
     this.lorebookCategoryIcons = const {},
     this.stageBackdrops = const [],
@@ -749,6 +891,10 @@ class TextLorebookGroup {
   final String id;
   final String name;
   final String description;
+  final TextCodexPackKind kind;
+  final String? folderId;
+  final int order;
+  final String? defaultBackdropId;
   final List<String> lorebookCategories;
   final Map<String, String> lorebookCategoryIcons;
   final List<TextStageBackdropAsset> stageBackdrops;
@@ -756,10 +902,19 @@ class TextLorebookGroup {
   final List<String> linkedPersonaIds;
   final DateTime createdAt;
 
+  bool get isLightweightLorebook => kind == TextCodexPackKind.lorebook;
+  bool get isFullProject => kind == TextCodexPackKind.project;
+
   TextLorebookGroup copyWith({
     String? id,
     String? name,
     String? description,
+    TextCodexPackKind? kind,
+    String? folderId,
+    bool clearFolderId = false,
+    int? order,
+    String? defaultBackdropId,
+    bool clearDefaultBackdropId = false,
     List<String>? lorebookCategories,
     Map<String, String>? lorebookCategoryIcons,
     List<TextStageBackdropAsset>? stageBackdrops,
@@ -770,6 +925,12 @@ class TextLorebookGroup {
     id: id ?? this.id,
     name: name ?? this.name,
     description: description ?? this.description,
+    kind: kind ?? this.kind,
+    folderId: clearFolderId ? null : (folderId ?? this.folderId),
+    order: order ?? this.order,
+    defaultBackdropId: clearDefaultBackdropId
+        ? null
+        : (defaultBackdropId ?? this.defaultBackdropId),
     lorebookCategories: lorebookCategories ?? this.lorebookCategories,
     lorebookCategoryIcons:
         lorebookCategoryIcons ?? this.lorebookCategoryIcons,
@@ -783,6 +944,11 @@ class TextLorebookGroup {
     'id': id,
     'name': name,
     if (description.isNotEmpty) 'description': description,
+    if (kind != TextCodexPackKind.project) 'kind': kind.name,
+    if (folderId != null && folderId!.isNotEmpty) 'folderId': folderId,
+    if (order != 0) 'order': order,
+    if (defaultBackdropId != null && defaultBackdropId!.isNotEmpty)
+      'defaultBackdropId': defaultBackdropId,
     if (!listEquals(lorebookCategories, LorebookCategories.defaultCategories))
       'lorebookCategories': lorebookCategories,
     if (lorebookCategoryIcons.isNotEmpty)
@@ -795,53 +961,68 @@ class TextLorebookGroup {
     'createdAt': createdAt.toIso8601String(),
   };
 
-  factory TextLorebookGroup.fromJson(Map<String, dynamic> json) =>
-      TextLorebookGroup(
-        id: (json['id'] as String?) ?? '',
-        name: (json['name'] as String?) ?? '',
-        description: (json['description'] as String?) ?? '',
-        lorebookCategories:
-            json.containsKey('lorebookCategories') &&
-                json['lorebookCategories'] is List
-            ? LorebookCategories.normalizeList(
-                (json['lorebookCategories'] as List).map((e) => e.toString()),
-              )
-            : LorebookCategories.defaultCategories,
-        lorebookCategoryIcons: json['lorebookCategoryIcons'] is Map
-            ? LorebookCategories.normalizeIconMap({
-                for (final e in (json['lorebookCategoryIcons'] as Map).entries)
-                  e.key.toString(): e.value.toString(),
-              })
-            : const {},
-        stageBackdrops: List.unmodifiable(
-          ((json['stageBackdrops'] as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextStageBackdropAsset.tryFromJson)
-              .whereType<TextStageBackdropAsset>(),
-        ),
-        customAudioEntries: List.unmodifiable(
-          ((json['customAudioEntries'] as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextCustomAudioEntry.fromJson)
-              .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
-        ),
-        linkedPersonaIds: List.unmodifiable(
-          ((json['linkedPersonaIds'] as List?) ?? const [])
-              .map((e) => e.toString().trim())
-              .where((e) => e.isNotEmpty),
-        ),
-        createdAt:
-            DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
-            DateTime.now(),
-      );
+  factory TextLorebookGroup.fromJson(Map<String, dynamic> json) {
+    final rawFolderId = (json['folderId'] as String?)?.trim();
+    final rawDefBg = (json['defaultBackdropId'] as String?)?.trim();
+    return TextLorebookGroup(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      kind: TextCodexPackKind.fromName(json['kind'] as String?),
+      folderId: (rawFolderId != null && rawFolderId.isNotEmpty)
+          ? rawFolderId
+          : null,
+      order: (json['order'] as num?)?.toInt() ?? 0,
+      defaultBackdropId: (rawDefBg != null && rawDefBg.isNotEmpty)
+          ? rawDefBg
+          : null,
+      lorebookCategories:
+          json.containsKey('lorebookCategories') &&
+              json['lorebookCategories'] is List
+          ? LorebookCategories.normalizeList(
+              (json['lorebookCategories'] as List).map((e) => e.toString()),
+            )
+          : LorebookCategories.defaultCategories,
+      lorebookCategoryIcons: json['lorebookCategoryIcons'] is Map
+          ? LorebookCategories.normalizeIconMap({
+              for (final e in (json['lorebookCategoryIcons'] as Map).entries)
+                e.key.toString(): e.value.toString(),
+            })
+          : const {},
+      stageBackdrops: List.unmodifiable(
+        ((json['stageBackdrops'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageBackdropAsset.tryFromJson)
+            .whereType<TextStageBackdropAsset>(),
+      ),
+      customAudioEntries: List.unmodifiable(
+        ((json['customAudioEntries'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextCustomAudioEntry.fromJson)
+            .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+      ),
+      linkedPersonaIds: List.unmodifiable(
+        ((json['linkedPersonaIds'] as List?) ?? const [])
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty),
+      ),
+      createdAt:
+          DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
 
-/// 全局「通用素材库」（存放跨题材复用的通用场景背景与 BGM/AMB/SFX 音频，按故事显式勾选 `useGeneralAssets` 启用）。
+/// 全局「通用素材库」：
+/// - `stageBackdrops` / `customAudioEntries`：跨题材通用场景与自定义配乐/音效，按故事显式勾选 `useGeneralAssets` 暴露；
+/// - `baseAudioEntries` / `builtinSoundOverrides`：全局「基础声库」（默认对所有第三方故事开放，支持自由新增、替换、单轨增益微调与移除隐藏）。
 @immutable
 class TextGeneralAssetPool {
   const TextGeneralAssetPool({
     this.stageBackdrops = const [],
     this.customAudioEntries = const [],
+    this.baseAudioEntries = const [],
+    this.builtinSoundOverrides = const {},
   });
 
   static const TextGeneralAssetPool empty = TextGeneralAssetPool();
@@ -849,15 +1030,39 @@ class TextGeneralAssetPool {
   final List<TextStageBackdropAsset> stageBackdrops;
   final List<TextCustomAudioEntry> customAudioEntries;
 
+  /// 用户自由新增到「基础声库（默认暴露）」的音频条目。
+  final List<TextCustomAudioEntry> baseAudioEntries;
+
+  /// 对内置 72 轨基础声库的全局覆写表（键为内置音轨 `id`）。
+  final Map<String, TextBaseSoundOverride> builtinSoundOverrides;
+
   bool get isEmpty => stageBackdrops.isEmpty && customAudioEntries.isEmpty;
   int get totalCount => stageBackdrops.length + customAudioEntries.length;
+
+  List<String> get hiddenBuiltinIds => List.unmodifiable(
+    builtinSoundOverrides.values
+        .where((o) => o.hidden)
+        .map((o) => o.id),
+  );
+
+  int get visibleBuiltinCount {
+    final hiddenCount = builtinSoundOverrides.values
+        .where((o) => o.hidden)
+        .length;
+    final total = kTextBuiltinAmbSounds.length + kTextBuiltinSfxSounds.length;
+    return (total - hiddenCount).clamp(0, total);
+  }
 
   TextGeneralAssetPool copyWith({
     List<TextStageBackdropAsset>? stageBackdrops,
     List<TextCustomAudioEntry>? customAudioEntries,
+    List<TextCustomAudioEntry>? baseAudioEntries,
+    Map<String, TextBaseSoundOverride>? builtinSoundOverrides,
   }) => TextGeneralAssetPool(
     stageBackdrops: stageBackdrops ?? this.stageBackdrops,
     customAudioEntries: customAudioEntries ?? this.customAudioEntries,
+    baseAudioEntries: baseAudioEntries ?? this.baseAudioEntries,
+    builtinSoundOverrides: builtinSoundOverrides ?? this.builtinSoundOverrides,
   );
 
   Map<String, dynamic> toJson() => {
@@ -865,23 +1070,55 @@ class TextGeneralAssetPool {
       'stageBackdrops': stageBackdrops.map((b) => b.toJson()).toList(),
     if (customAudioEntries.isNotEmpty)
       'customAudioEntries': customAudioEntries.map((e) => e.toJson()).toList(),
+    if (baseAudioEntries.isNotEmpty)
+      'baseAudioEntries': baseAudioEntries.map((e) => e.toJson()).toList(),
+    if (builtinSoundOverrides.isNotEmpty)
+      'builtinSoundOverrides': {
+        for (final e in builtinSoundOverrides.entries)
+          if (e.value.hasAnyCustomization) e.key: e.value.toJson(),
+      },
   };
 
-  factory TextGeneralAssetPool.fromJson(Map<String, dynamic> json) =>
-      TextGeneralAssetPool(
-        stageBackdrops: List.unmodifiable(
-          ((json['stageBackdrops'] as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextStageBackdropAsset.tryFromJson)
-              .whereType<TextStageBackdropAsset>(),
-        ),
-        customAudioEntries: List.unmodifiable(
-          ((json['customAudioEntries'] as List?) ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map(TextCustomAudioEntry.fromJson)
-              .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
-        ),
-      );
+  factory TextGeneralAssetPool.fromJson(Map<String, dynamic> json) {
+    final rawOverrides = json['builtinSoundOverrides'];
+    final overrides = <String, TextBaseSoundOverride>{};
+    if (rawOverrides is Map) {
+      for (final entry in rawOverrides.entries) {
+        final v = entry.value;
+        if (v is Map<String, dynamic>) {
+          final parsed = TextBaseSoundOverride.fromJson({
+            ...v,
+            if ((v['id'] as String? ?? '').trim().isEmpty)
+              'id': entry.key.toString().trim(),
+          });
+          if (parsed.id.isNotEmpty && parsed.hasAnyCustomization) {
+            overrides[parsed.id] = parsed;
+          }
+        }
+      }
+    }
+    return TextGeneralAssetPool(
+      stageBackdrops: List.unmodifiable(
+        ((json['stageBackdrops'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextStageBackdropAsset.tryFromJson)
+            .whereType<TextStageBackdropAsset>(),
+      ),
+      customAudioEntries: List.unmodifiable(
+        ((json['customAudioEntries'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextCustomAudioEntry.fromJson)
+            .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+      ),
+      baseAudioEntries: List.unmodifiable(
+        ((json['baseAudioEntries'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TextCustomAudioEntry.fromJson)
+            .where((e) => e.id.isNotEmpty && e.fileName.isNotEmpty),
+      ),
+      builtinSoundOverrides: Map.unmodifiable(overrides),
+    );
+  }
 }
 
 /// 主动世界事件类型：
@@ -2077,7 +2314,8 @@ class TextLorebookEntry {
       return storyId == story.id;
     }
     if (groupId != null && groupId!.isNotEmpty) {
-      return story.attachedLoreGroupIds.contains(groupId);
+      if (!story.attachedLoreGroupIds.contains(groupId)) return false;
+      return !story.exclusionsForGroup(groupId!).lorebookIds.contains(id);
     }
     return true;
   }
@@ -2566,6 +2804,7 @@ class TextStory {
     this.blocks = const [],
     this.suggestions = const [],
     this.attachedLoreGroupIds = const [],
+    this.attachedGroupExclusions = const {},
     this.useGeneralAssets = false,
     this.defaultBackdropId,
     this.lorebookCategories = LorebookCategories.defaultCategories,
@@ -2622,7 +2861,10 @@ class TextStory {
   final List<TextAdventureSuggestion> suggestions;
   final List<String> attachedLoreGroupIds;
 
-  /// 是否在本故事中显式启用全局「通用素材库」（场景背景 + 音乐音频；默认关闭避免跨题材串味）。
+  /// 本会话针对各已挂载设定包的局部排除/微调记录（仅影响本会话，不污染设定库母包）。
+  final Map<String, TextStoryPackExclusions> attachedGroupExclusions;
+
+  /// 是否在本故事中显式启用全局「通用素材库」（场景背景 + 自定义配乐与音效；基础声库默认暴露不受此项限制）。
   final bool useGeneralAssets;
 
   /// 可选开场默认背景图 ID（进入故事尚无 `<bg/>` 指令时兜底展示）。
@@ -2664,7 +2906,16 @@ class TextStory {
   bool get hasVisualStageAssets =>
       stageEntities.isNotEmpty || stageBackdrops.isNotEmpty;
 
-  /// 解析当前故事挂载的全局参演角色 / 实体列表（含手动挂载 + 挂载共享世界观组的常驻角色，去重并排除主角 `personaId`）。
+  TextStoryPackExclusions exclusionsForGroup(String groupId) =>
+      attachedGroupExclusions[groupId] ?? TextStoryPackExclusions.empty;
+
+  bool hasExclusionsForGroup(String groupId) =>
+      !exclusionsForGroup(groupId).isEmpty;
+
+  int exclusionCountForGroup(String groupId) =>
+      exclusionsForGroup(groupId).totalCount;
+
+  /// 解析当前故事挂载的全局参演角色 / 实体列表（含手动挂载 + 挂载设定包的常驻角色，遵守本会话局部排除，去重并排除主角 `personaId`）。
   List<TextPersona> resolveMountedCast(
     List<TextPersona> personas, {
     List<TextLorebookGroup> lorebookGroups = const [],
@@ -2688,7 +2939,9 @@ class TextStory {
       for (final gid in attachedLoreGroupIds) {
         final group = groupById[gid];
         if (group == null) continue;
+        final excludedPersonas = exclusionsForGroup(gid).personaIds;
         for (final pid in group.linkedPersonaIds) {
+          if (excludedPersonas.contains(pid)) continue;
           addId(pid);
         }
       }
@@ -2755,7 +3008,9 @@ class TextStory {
       for (final gid in attachedLoreGroupIds) {
         final group = groupById[gid];
         if (group == null) continue;
+        final excludedBgs = exclusionsForGroup(gid).backdropIds;
         for (final bg in group.stageBackdrops) {
+          if (excludedBgs.contains(bg.id)) continue;
           final normalizedFile = TextWorldAssetRef.isScopedRef(bg.fileName)
               ? bg.fileName
               : TextWorldAssetRef.worldRef(group.id, bg.fileName);
@@ -2782,7 +3037,32 @@ class TextStory {
     return List.unmodifiable(merged);
   }
 
-  /// 合并有效自定义音频列表（BGM / AMB / SFX）：本故事专属 > 已挂载共享世界观组 > 通用素材库（仅当 `useGeneralAssets == true`）。
+  /// 解析当前故事有效的开场默认背景 ID（本故事显式设置 > 已挂载完整项目的预设开场背景，且需未被排除）。
+  String? resolveEffectiveDefaultBackdropId({
+    List<TextLorebookGroup> lorebookGroups = const [],
+    TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
+  }) {
+    final eff = resolveEffectiveBackdrops(
+      lorebookGroups: lorebookGroups,
+      generalAssets: generalAssets,
+    );
+    final validIds = {for (final b in eff) b.id};
+    if (defaultBackdropId != null && validIds.contains(defaultBackdropId)) {
+      return defaultBackdropId;
+    }
+    if (attachedLoreGroupIds.isNotEmpty && lorebookGroups.isNotEmpty) {
+      final groupById = {for (final g in lorebookGroups) g.id: g};
+      for (final gid in attachedLoreGroupIds) {
+        final candidate = groupById[gid]?.defaultBackdropId;
+        if (candidate != null && validIds.contains(candidate)) {
+          return candidate;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// 合并有效自定义音频列表（BGM / AMB / SFX）：本故事专属 > 已挂载设定包（遵守本会话局部排除） > 基础声库自定义项（默认暴露） > 通用素材库（仅当 `useGeneralAssets == true`）。
   List<TextCustomAudioEntry> resolveEffectiveAudioEntries({
     List<TextLorebookGroup> lorebookGroups = const [],
     TextGeneralAssetPool generalAssets = TextGeneralAssetPool.empty,
@@ -2804,7 +3084,9 @@ class TextStory {
       for (final gid in attachedLoreGroupIds) {
         final group = groupById[gid];
         if (group == null) continue;
+        final excludedAudio = exclusionsForGroup(gid).audioIds;
         for (final entry in group.customAudioEntries) {
+          if (excludedAudio.contains(entry.id)) continue;
           final normalizedFile = TextWorldAssetRef.isScopedRef(entry.fileName)
               ? entry.fileName
               : TextWorldAssetRef.worldRef(group.id, entry.fileName);
@@ -2815,6 +3097,17 @@ class TextStory {
           );
         }
       }
+    }
+    // 基础声库内用户新增的音频默认对所有第三方故事开放暴露
+    for (final entry in generalAssets.baseAudioEntries) {
+      final normalizedFile = TextWorldAssetRef.isScopedRef(entry.fileName)
+          ? entry.fileName
+          : TextWorldAssetRef.generalRef(entry.fileName);
+      addIfMissing(
+        normalizedFile == entry.fileName
+            ? entry
+            : entry.copyWith(fileName: normalizedFile),
+      );
     }
     if (useGeneralAssets && generalAssets.customAudioEntries.isNotEmpty) {
       for (final entry in generalAssets.customAudioEntries) {
@@ -2927,6 +3220,7 @@ class TextStory {
     List<TextStoryBlock>? blocks,
     List<TextAdventureSuggestion>? suggestions,
     List<String>? attachedLoreGroupIds,
+    Map<String, TextStoryPackExclusions>? attachedGroupExclusions,
     bool? useGeneralAssets,
     String? defaultBackdropId,
     bool clearDefaultBackdropId = false,
@@ -2985,6 +3279,8 @@ class TextStory {
     blocks: blocks ?? this.blocks,
     suggestions: suggestions ?? this.suggestions,
     attachedLoreGroupIds: attachedLoreGroupIds ?? this.attachedLoreGroupIds,
+    attachedGroupExclusions:
+        attachedGroupExclusions ?? this.attachedGroupExclusions,
     useGeneralAssets: useGeneralAssets ?? this.useGeneralAssets,
     defaultBackdropId: clearDefaultBackdropId
         ? null
@@ -3052,6 +3348,11 @@ class TextStory {
       'suggestions': suggestions.map((s) => s.toJson()).toList(),
     if (attachedLoreGroupIds.isNotEmpty)
       'attachedLoreGroupIds': attachedLoreGroupIds,
+    if (attachedGroupExclusions.values.any((v) => !v.isEmpty))
+      'attachedGroupExclusions': {
+        for (final e in attachedGroupExclusions.entries)
+          if (!e.value.isEmpty) e.key: e.value.toJson(),
+      },
     if (useGeneralAssets) 'useGeneralAssets': true,
     if (defaultBackdropId != null && defaultBackdropId!.isNotEmpty)
       'defaultBackdropId': defaultBackdropId,
@@ -3149,6 +3450,19 @@ class TextStory {
             .map((e) => e.toString())
             .where((e) => e.isNotEmpty),
       ),
+      attachedGroupExclusions: (() {
+        final raw = json['attachedGroupExclusions'];
+        if (raw is! Map) return const <String, TextStoryPackExclusions>{};
+        final map = <String, TextStoryPackExclusions>{};
+        for (final e in raw.entries) {
+          final v = e.value;
+          if (v is Map<String, dynamic>) {
+            final parsed = TextStoryPackExclusions.fromJson(v);
+            if (!parsed.isEmpty) map[e.key.toString()] = parsed;
+          }
+        }
+        return Map<String, TextStoryPackExclusions>.unmodifiable(map);
+      })(),
       useGeneralAssets: json['useGeneralAssets'] == true,
       defaultBackdropId: (() {
         final raw = (json['defaultBackdropId'] as String?)?.trim();

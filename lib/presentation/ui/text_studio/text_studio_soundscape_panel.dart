@@ -14,12 +14,14 @@ class TextStudioSoundscapePanel extends StatefulWidget {
     required this.story,
     required this.state,
     this.effectiveAudioEntries,
+    this.generalAssets,
     required this.actions,
   });
 
   final TextStory story;
   final TextSoundscapeLiveState state;
   final List<TextCustomAudioEntry>? effectiveAudioEntries;
+  final TextGeneralAssetPool? generalAssets;
   final TextStudioActions actions;
 
   @override
@@ -317,6 +319,9 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
                     label: TextSoundscapeCatalog.labelFor(
                       layer.id,
                       customEntries: customEntries,
+                      builtinOverrides:
+                          widget.generalAssets?.builtinSoundOverrides ??
+                          const {},
                     ),
                     isCustom: TextSoundscapeCatalog.isCustomId(layer.id),
                     onVolumeChanged: (v) => widget.actions
@@ -333,9 +338,9 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
           // 折叠 1：内置全量声库快速叠轨 / 试听
           _CollapsibleSectionHeader(
             key: const Key('text-studio-soundscape-library-toggle'),
-            title: '内置声库试听与叠轨',
+            title: '基础声库试听与叠轨',
             trailingText:
-                '${kTextBuiltinAmbSounds.length + kTextBuiltinSfxSounds.length} 轨',
+                '${_visibleAmbSounds.length + _visibleSfxSounds.length} 轨',
             expanded: _libraryExpanded,
             onTap: () => setState(() => _libraryExpanded = !_libraryExpanded),
           ),
@@ -358,6 +363,17 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
     );
   }
 
+  Map<String, TextBaseSoundOverride> get _builtinOverrides =>
+      widget.generalAssets?.builtinSoundOverrides ?? const {};
+
+  List<TextSoundAssetSpec> get _visibleAmbSounds => kTextBuiltinAmbSounds
+      .where((e) => !(_builtinOverrides[e.id]?.hidden ?? false))
+      .toList(growable: false);
+
+  List<TextSoundAssetSpec> get _visibleSfxSounds => kTextBuiltinSfxSounds
+      .where((e) => !(_builtinOverrides[e.id]?.hidden ?? false))
+      .toList(growable: false);
+
   Widget _buildLibraryBrowser(UiColors c, Set<String> activeIds) {
     final cats = _browseAmb
         ? const [
@@ -374,9 +390,11 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
             TextSoundCategory.tech,
             TextSoundCategory.check,
           ];
+    final ambSounds = _visibleAmbSounds;
+    final sfxSounds = _visibleSfxSounds;
     final items = _browseAmb
-        ? kTextBuiltinAmbSounds.where((e) => e.category == _ambCat).toList()
-        : kTextBuiltinSfxSounds.where((e) => e.category == _sfxCat).toList();
+        ? ambSounds.where((e) => e.category == _ambCat).toList()
+        : sfxSounds.where((e) => e.category == _sfxCat).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,14 +406,14 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
           children: [
             Expanded(
               child: _ModeTabChip(
-                label: '持续声场 (${kTextBuiltinAmbSounds.length})',
+                label: '持续声场 (${ambSounds.length})',
                 selected: _browseAmb,
                 onTap: () => setState(() => _browseAmb = true),
               ),
             ),
             Expanded(
               child: _ModeTabChip(
-                label: '写实音效 (${kTextBuiltinSfxSounds.length})',
+                label: '写实音效 (${sfxSounds.length})',
                 selected: !_browseAmb,
                 onTap: () => setState(() => _browseAmb = false),
               ),
@@ -442,7 +460,10 @@ class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
           children: [
             for (final item in items)
               _TrackPadButton(
-                label: item.labelZh,
+                label: TextSoundscapeCatalog.labelFor(
+                  item.id,
+                  builtinOverrides: _builtinOverrides,
+                ),
                 active: _browseAmb && activeIds.contains(item.id),
                 onTap: () {
                   if (_browseAmb) {

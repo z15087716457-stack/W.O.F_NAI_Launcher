@@ -696,19 +696,9 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
   }
 
   void _syncBreathController() {
-    final needsBreath =
-        widget.livingMotion && widget.entity.kind != TextStageEntityKind.prop;
-    if (needsBreath) {
-      _breathCtrl ??= AnimationController(
-        vsync: this,
-        duration: widget.entity.kind == TextStageEntityKind.giant
-            ? const Duration(milliseconds: 5800)
-            : const Duration(milliseconds: 4200),
-      );
-    } else {
-      _breathCtrl?.dispose();
-      _breathCtrl = null;
-    }
+    // #3 移除默认待机呼吸感上下缓动循环，保持立绘静止稳重；仅保留干净的入退场、姿态插值与模型显式触发的一次性动作。
+    _breathCtrl?.dispose();
+    _breathCtrl = null;
   }
 
   void _fireSpriteFx(TextStageSpriteFx fx) {

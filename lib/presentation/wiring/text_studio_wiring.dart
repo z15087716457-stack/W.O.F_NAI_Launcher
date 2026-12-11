@@ -49,7 +49,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   TextSoundscapeController? _soundscapeController;
   bool _appResumed = true;
   bool _lastForegroundActive = false;
-  bool _lastSoundscapeSuspended = true;
+  bool? _lastSoundscapeSuspended;
+  bool _lastInCodexVisible = false;
   int _lastMediaRevision = 0;
 
   @override
@@ -113,20 +114,31 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       _proactiveController = ctrl;
       ctrl.setProactiveForegroundActive(active);
     }
-    // 声场在故事页与设定集试听页保持活跃，最小化/隐藏或切回图像工作区/预设页时淡出暂停；普通未最小化失焦继续播放
-    final inAudioVisible =
+    // #2 故事声场严格限定仅在故事主会话页内播放，切去设定集/预设/图像工作区立即淡出暂停；
+    // 设定集手动试听走独立 _previewBus 互不干扰，切离设定集（去故事/预设/图像工作区）时自动停止试听。
+    final inStoryAudioVisible =
         workspace == StudioWorkspaceMode.text &&
-        (subPage == TextStudioSubPage.stories ||
-            subPage == TextStudioSubPage.lorebook) &&
+        subPage == TextStudioSubPage.stories &&
         (_visibility?.value ?? true);
-    final soundscapeSuspended = !inAudioVisible;
-    if (soundscapeSuspended != _lastSoundscapeSuspended) {
-      _lastSoundscapeSuspended = soundscapeSuspended;
+    final inCodexVisible =
+        workspace == StudioWorkspaceMode.text &&
+        subPage == TextStudioSubPage.lorebook &&
+        (_visibility?.value ?? true);
+    final soundscapeSuspended = !inStoryAudioVisible;
+    final leavingCodex = _lastInCodexVisible && !inCodexVisible;
+    _lastInCodexVisible = inCodexVisible;
+    if (soundscapeSuspended != _lastSoundscapeSuspended || leavingCodex) {
       final TextSoundscapeController sc =
           _soundscapeController ??
           ref.read(textSoundscapeControllerProvider.notifier);
       _soundscapeController = sc;
-      sc.setSuspended(soundscapeSuspended);
+      if (soundscapeSuspended != _lastSoundscapeSuspended) {
+        _lastSoundscapeSuspended = soundscapeSuspended;
+        sc.setSuspended(soundscapeSuspended);
+      }
+      if (leavingCodex || inStoryAudioVisible || !(_visibility?.value ?? true)) {
+        unawaited(sc.stopPreview());
+      }
     }
   }
 
@@ -136,6 +148,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     _visibility?.removeListener(_syncProactiveForeground);
     _proactiveController?.setProactiveForegroundActive(false);
     _soundscapeController?.setSuspended(true);
+    unawaited(_soundscapeController?.stopPreview());
     super.dispose();
   }
 
@@ -259,6 +272,105 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       _showSnack('$importLabel: +$count');
     } catch (e) {
       _showSnack(e.toString());
+    }
+  }
+
+  /// 一键导入 `.lorebook / .json` 并自动生成一本「轻量世界书」独立设定包（#12）。
+  Future<void> _importLorebookAsNewPack() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['lorebook', 'json'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    try {
+      final raw = await File(path).readAsString();
+      final ctrl = ref.read(textStudioControllerProvider.notifier);
+      final baseName = p.basenameWithoutExtension(path).trim();
+      final pack = ctrl.addLorebookGroup(
+        name: baseName.isEmpty ? '导入世界书' : baseName,
+        description: '从 ${p.basename(path)} 导入的轻量世界书',
+        kind: TextCodexPackKind.lorebook,
+      );
+      final count = ctrl.importLorebookJson(raw, groupId: pack.id);
+      _showSnack('已导入轻量世界书「${pack.name}」：+$count 条词条');
+    } catch (e) {
+      _showSnack(e.toString());
+    }
+  }
+
+  Future<String?> _pickAudioFilePath() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp3', 'ogg', 'wav', 'flac', 'm4a'],
+    );
+    return result?.files.single.path;
+  }
+
+  Future<void> _pickAndReplaceBuiltinAudio(String builtinId) async {
+    final path = await _pickAudioFilePath();
+    if (path == null) return;
+    try {
+      await ref
+          .read(textStudioControllerProvider.notifier)
+          .replaceBuiltinSoundFile(builtinId, sourcePath: path);
+      _showSnack('已替换内置音效：$builtinId（随时可还原默认）');
+    } catch (e) {
+      _showSnack('替换失败：$e');
+    }
+  }
+
+  Future<TextCustomAudioEntry?> _pickAndImportBaseAudio({
+    String kindHint = 'sfx',
+  }) async {
+    final path = await _pickAudioFilePath();
+    if (path == null) return null;
+    try {
+      final entry = await ref
+          .read(textStudioControllerProvider.notifier)
+          .importGeneralBaseAudio(sourcePath: path, kindHint: kindHint);
+      if (entry != null) {
+        _showSnack('已加入基础声库「${entry.name}」');
+      }
+      return entry;
+    } catch (e) {
+      _showSnack('导入失败：$e');
+      return null;
+    }
+  }
+
+  Future<void> _pickAndReplaceBaseAudio(String audioId) async {
+    final path = await _pickAudioFilePath();
+    if (path == null) return;
+    try {
+      await ref
+          .read(textStudioControllerProvider.notifier)
+          .replaceGeneralBaseAudioFile(audioId, sourcePath: path);
+      _showSnack('已替换音频文件');
+    } catch (e) {
+      _showSnack('替换失败：$e');
+    }
+  }
+
+  Future<void> _pickAndReplaceScopedAudio({
+    required String audioId,
+    String? groupId,
+    bool isGeneral = false,
+  }) async {
+    final path = await _pickAudioFilePath();
+    if (path == null) return;
+    try {
+      await ref
+          .read(textStudioControllerProvider.notifier)
+          .replaceScopedAudioFile(
+            audioId: audioId,
+            groupId: groupId,
+            isGeneral: isGeneral,
+            sourcePath: path,
+          );
+      _showSnack('已替换音频文件');
+    } catch (e) {
+      _showSnack('替换失败：$e');
     }
   }
 
@@ -744,16 +856,30 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         if (mounted) controller.setProactiveForegroundActive(foregroundActive);
       });
     }
-    final inAudioVisible =
+    final inStoryAudioVisible =
         workspaceMode == StudioWorkspaceMode.text &&
-        (subPage == TextStudioSubPage.stories ||
-            subPage == TextStudioSubPage.lorebook) &&
+        subPage == TextStudioSubPage.stories &&
         (_visibility?.value ?? true);
-    final soundscapeSuspended = !inAudioVisible;
-    if (soundscapeSuspended != _lastSoundscapeSuspended) {
+    final inCodexVisible =
+        workspaceMode == StudioWorkspaceMode.text &&
+        subPage == TextStudioSubPage.lorebook &&
+        (_visibility?.value ?? true);
+    final soundscapeSuspended = !inStoryAudioVisible;
+    final leavingCodex = _lastInCodexVisible && !inCodexVisible;
+    _lastInCodexVisible = inCodexVisible;
+    if (soundscapeSuspended != _lastSoundscapeSuspended || leavingCodex) {
+      final changedSuspend = soundscapeSuspended != _lastSoundscapeSuspended;
       _lastSoundscapeSuspended = soundscapeSuspended;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) soundscapeCtrl.setSuspended(soundscapeSuspended);
+        if (!mounted) return;
+        if (changedSuspend) {
+          soundscapeCtrl.setSuspended(soundscapeSuspended);
+        }
+        if (leavingCodex ||
+            inStoryAudioVisible ||
+            !(_visibility?.value ?? true)) {
+          unawaited(soundscapeCtrl.stopPreview());
+        }
       });
     }
     final models = ref.watch(textStudioAvailableModelsProvider);
@@ -835,6 +961,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           subPage: _mapSubPage(subPage),
           stories: state.stories,
           folders: state.folders,
+          codexFolders: state.codexFolders,
           activeStory: activeStory,
           lorebooks: state.lorebooks,
           lorebookGroups: state.lorebookGroups,
@@ -972,6 +1099,61 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onExportLorebook: () => unawaited(_exportLorebook()),
         onCreateLorebookGroup: ({required name, description = ''}) =>
             controller.addLorebookGroup(name: name, description: description),
+        onCreateCodexPack:
+            ({
+              required name,
+              description = '',
+              kind = TextCodexPackKind.project,
+              folderId,
+            }) => controller.addLorebookGroup(
+              name: name,
+              description: description,
+              kind: kind,
+              folderId: folderId,
+            ),
+        onUpgradeCodexPackToProject: (gid) {
+          controller.upgradeLorebookGroupToProject(gid);
+          _showSnack('已无损升级为完整设定项目');
+        },
+        onSetWorldGroupDefaultBackdrop:
+            controller.setWorldGroupDefaultBackdrop,
+        onImportLorebookAsNewPack: () => unawaited(_importLorebookAsNewPack()),
+        onCreateCodexFolder: (name) => controller.createCodexFolder(name),
+        onUpdateCodexFolder: (id, {name, collapsed}) =>
+            controller.updateCodexFolder(id, name: name, collapsed: collapsed),
+        onDeleteCodexFolder: (id) {
+          controller.deleteCodexFolder(id);
+          _showSnack('已删除文件夹，内部设定包已回到顶层');
+        },
+        onMoveCodexPackToFolder: controller.moveLorebookGroupToFolder,
+        onReorderCodexPacks: (
+          ids, {
+          movedGroupId,
+          targetFolderId,
+          updateMovedFolder = false,
+        }) => controller.reorderLorebookGroups(
+          ids,
+          movedGroupId: movedGroupId,
+          targetFolderId: targetFolderId,
+          updateMovedFolder: updateMovedFolder,
+        ),
+        onReorderCodexFolders: controller.reorderCodexFolders,
+        onToggleStoryGroupExclusion: (
+          storyId,
+          groupId, {
+          backdropId,
+          audioId,
+          personaId,
+          lorebookId,
+        }) => controller.toggleStoryGroupExclusion(
+          storyId,
+          groupId,
+          backdropId: backdropId,
+          audioId: audioId,
+          personaId: personaId,
+          lorebookId: lorebookId,
+        ),
+        onResetStoryGroupExclusions: controller.resetStoryGroupExclusions,
         onUpdateLorebookGroup: controller.updateLorebookGroup,
         onDeleteLorebookGroup: controller.deleteLorebookGroup,
         onToggleStoryLoreGroup: controller.toggleStoryAttachedLoreGroup,
@@ -1314,6 +1496,53 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         onAuditionCustomAudio: (entry, {storyId}) => unawaited(
           controller.auditionCustomAudio(entry, storyId: storyId),
         ),
+        onAuditionBuiltinSound: (id) =>
+            unawaited(controller.auditionBuiltinSound(id)),
+        onStopSoundscapePreview: () =>
+            unawaited(controller.stopSoundscapePreview()),
+        onUpdateBuiltinSoundOverride: controller.updateBuiltinSoundOverride,
+        onReplaceBuiltinSoundFile: _pickAndReplaceBuiltinAudio,
+        onRestoreBuiltinSoundDefault: (id) async {
+          await controller.restoreBuiltinSoundDefault(id);
+          _showSnack('已还原内置默认音效');
+        },
+        onRestoreAllRemovedBuiltinSounds: () {
+          controller.restoreAllRemovedBuiltinSounds();
+          _showSnack('已还原所有被移除的内置基础音效');
+        },
+        onImportBaseAudio: ({kindHint = 'sfx'}) =>
+            _pickAndImportBaseAudio(kindHint: kindHint),
+        onUpdateBaseAudio: controller.updateGeneralBaseAudio,
+        onReplaceBaseAudioFile: _pickAndReplaceBaseAudio,
+        onDeleteBaseAudio: (id) =>
+            unawaited(controller.deleteGeneralBaseAudio(id)),
+        onReplaceScopedAudioFile: ({
+          required audioId,
+          groupId,
+          isGeneral = false,
+        }) => _pickAndReplaceScopedAudio(
+          audioId: audioId,
+          groupId: groupId,
+          isGeneral: isGeneral,
+        ),
+        onNormalizeAudioTrack: ({
+          builtinId,
+          audioId,
+          groupId,
+          isGeneral = false,
+          isBaseCustom = false,
+        }) async {
+          final db = await controller.normalizeAudioTrackGain(
+            builtinId: builtinId,
+            audioId: audioId,
+            groupId: groupId,
+            isGeneral: isGeneral,
+            isBaseCustom: isBaseCustom,
+          );
+          final sign = db >= 0 ? '+' : '';
+          _showSnack('已响度对齐：$sign${db.toStringAsFixed(1)} dB');
+          return db;
+        },
         onSoundscapeToggleAmbLayer:
             (
               id, {

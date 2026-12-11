@@ -47,6 +47,7 @@ class TextStudioState {
     this.loading = false,
     this.stories = const [],
     this.folders = const [],
+    this.codexFolders = const [],
     this.lorebooks = const [],
     this.lorebookGroups = const [],
     this.generalAssets = TextGeneralAssetPool.empty,
@@ -84,6 +85,7 @@ class TextStudioState {
   final bool loading;
   final List<TextStory> stories;
   final List<TextStoryFolder> folders;
+  final List<TextCodexFolder> codexFolders;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
   final TextGeneralAssetPool generalAssets;
@@ -211,6 +213,7 @@ class TextStudioState {
     bool? loading,
     List<TextStory>? stories,
     List<TextStoryFolder>? folders,
+    List<TextCodexFolder>? codexFolders,
     List<TextLorebookEntry>? lorebooks,
     List<TextLorebookGroup>? lorebookGroups,
     TextGeneralAssetPool? generalAssets,
@@ -253,6 +256,7 @@ class TextStudioState {
     loading: loading ?? this.loading,
     stories: stories ?? this.stories,
     folders: folders ?? this.folders,
+    codexFolders: codexFolders ?? this.codexFolders,
     lorebooks: lorebooks ?? this.lorebooks,
     lorebookGroups: lorebookGroups ?? this.lorebookGroups,
     generalAssets: generalAssets ?? this.generalAssets,
@@ -422,6 +426,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         loading: false,
         stories: snap.stories,
         folders: snap.folders,
+        codexFolders: snap.codexFolders,
         lorebooks: snap.lorebooks,
         lorebookGroups: snap.lorebookGroups,
         generalAssets: snap.generalAssets,
@@ -439,6 +444,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         storageRootPath: rootPath,
       );
       _syncVisualStageForActiveStory();
+      _soundscape?.syncGlobalSoundLibrary(snap.generalAssets);
       _soundscape?.applyPreferences(
         muted: snap.readingPrefs.soundscapeMuted,
         bgmVolume: snap.readingPrefs.bgmVolume,
@@ -594,6 +600,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       state = state.copyWith(
         stories: snap.stories,
         folders: snap.folders,
+        codexFolders: snap.codexFolders,
         lorebooks: snap.lorebooks,
         lorebookGroups: snap.lorebookGroups,
         generalAssets: snap.generalAssets,
@@ -609,6 +616,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         mediaRevision: state.mediaRevision + 1,
       );
       _syncVisualStageForActiveStory();
+      _soundscape?.syncGlobalSoundLibrary(snap.generalAssets);
       _soundscape?.applyPreferences(
         muted: snap.readingPrefs.soundscapeMuted,
         bgmVolume: snap.readingPrefs.bgmVolume,
@@ -3906,17 +3914,244 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   TextLorebookGroup addLorebookGroup({
     required String name,
     String description = '',
+    TextCodexPackKind kind = TextCodexPackKind.project,
+    String? folderId,
   }) {
+    final maxOrder = state.lorebookGroups.fold<int>(
+      -1,
+      (m, g) => g.order > m ? g.order : m,
+    );
     final group = TextLorebookGroup(
       id: 'lgrp_${_uuid.v4()}',
       name: name.trim().isEmpty ? 'Untitled Group' : name.trim(),
       description: description.trim(),
+      kind: kind,
+      folderId: (folderId != null && folderId.trim().isNotEmpty)
+          ? folderId.trim()
+          : null,
+      order: maxOrder + 1,
       createdAt: DateTime.now(),
     );
     final next = [...state.lorebookGroups, group];
     state = state.copyWith(lorebookGroups: List.unmodifiable(next));
     unawaited(_storage.saveLorebookGroups(next));
     return group;
+  }
+
+  /// 将「轻量世界书」无损升级为「完整设定项目」（解锁场景背景/音频/关联角色模块）。
+  void upgradeLorebookGroupToProject(String groupId) {
+    final group = state.lorebookGroups
+        .where((g) => g.id == groupId)
+        .firstOrNull;
+    if (group == null || group.isFullProject) return;
+    updateLorebookGroup(group.copyWith(kind: TextCodexPackKind.project));
+  }
+
+  void setWorldGroupDefaultBackdrop(String groupId, String? backdropId) {
+    final group = state.lorebookGroups
+        .where((g) => g.id == groupId)
+        .firstOrNull;
+    if (group == null) return;
+    final clean = backdropId?.trim();
+    updateLorebookGroup(
+      group.copyWith(
+        defaultBackdropId: clean,
+        clearDefaultBackdropId: clean == null || clean.isEmpty,
+      ),
+    );
+    if (state.activeStory?.attachedLoreGroupIds.contains(groupId) == true) {
+      _syncVisualStageForActiveStory();
+    }
+  }
+
+  // ==================== CODEX FOLDERS & PACK ORDERING (#11) ====================
+
+  TextCodexFolder createCodexFolder(String name) {
+    final maxOrder = state.codexFolders.fold<int>(
+      -1,
+      (m, f) => f.order > m ? f.order : m,
+    );
+    final folder = TextCodexFolder(
+      id: 'cfld_${_uuid.v4()}',
+      name: name.trim().isEmpty ? '新文件夹' : name.trim(),
+      order: maxOrder + 1,
+      createdAt: DateTime.now(),
+    );
+    final next = [...state.codexFolders, folder];
+    state = state.copyWith(codexFolders: List.unmodifiable(next));
+    unawaited(_storage.saveCodexFolders(next));
+    return folder;
+  }
+
+  void updateCodexFolder(
+    String folderId, {
+    String? name,
+    bool? collapsed,
+  }) {
+    final next = [
+      for (final f in state.codexFolders)
+        if (f.id == folderId)
+          f.copyWith(
+            name: (name != null && name.trim().isNotEmpty)
+                ? name.trim()
+                : f.name,
+            collapsed: collapsed ?? f.collapsed,
+          )
+        else
+          f,
+    ];
+    state = state.copyWith(codexFolders: List.unmodifiable(next));
+    unawaited(_storage.saveCodexFolders(next));
+  }
+
+  void deleteCodexFolder(String folderId) {
+    final nextFolders = state.codexFolders
+        .where((f) => f.id != folderId)
+        .toList();
+    var groupsChanged = false;
+    final nextGroups = [
+      for (final g in state.lorebookGroups)
+        if (g.folderId == folderId)
+          (() {
+            groupsChanged = true;
+            return g.copyWith(clearFolderId: true);
+          })()
+        else
+          g,
+    ];
+    state = state.copyWith(
+      codexFolders: List.unmodifiable(nextFolders),
+      lorebookGroups: groupsChanged
+          ? List.unmodifiable(nextGroups)
+          : state.lorebookGroups,
+    );
+    unawaited(_storage.saveCodexFolders(nextFolders));
+    if (groupsChanged) {
+      unawaited(_storage.saveLorebookGroups(nextGroups));
+    }
+  }
+
+  void moveLorebookGroupToFolder(String groupId, String? folderId) {
+    final cleanFolder =
+        (folderId != null &&
+            folderId.trim().isNotEmpty &&
+            state.codexFolders.any((f) => f.id == folderId.trim()))
+        ? folderId.trim()
+        : null;
+    final next = [
+      for (final g in state.lorebookGroups)
+        if (g.id == groupId)
+          g.copyWith(
+            folderId: cleanFolder,
+            clearFolderId: cleanFolder == null,
+          )
+        else
+          g,
+    ];
+    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
+    unawaited(_storage.saveLorebookGroups(next));
+  }
+
+  /// 按指定 ID 顺序重排设定包（可选同步设置拖放后的目标文件夹）。
+  void reorderLorebookGroups(
+    List<String> orderedGroupIds, {
+    String? movedGroupId,
+    String? targetFolderId,
+    bool updateMovedFolder = false,
+  }) {
+    final byId = {for (final g in state.lorebookGroups) g.id: g};
+    final result = <TextLorebookGroup>[];
+    final seen = <String>{};
+    for (final id in orderedGroupIds) {
+      final g = byId[id];
+      if (g == null || !seen.add(id)) continue;
+      final adjusted = (updateMovedFolder && id == movedGroupId)
+          ? g.copyWith(
+              folderId: targetFolderId,
+              clearFolderId: targetFolderId == null || targetFolderId.isEmpty,
+            )
+          : g;
+      result.add(adjusted.copyWith(order: result.length));
+    }
+    for (final g in state.lorebookGroups) {
+      if (seen.add(g.id)) {
+        result.add(g.copyWith(order: result.length));
+      }
+    }
+    state = state.copyWith(lorebookGroups: List.unmodifiable(result));
+    unawaited(_storage.saveLorebookGroups(result));
+  }
+
+  void reorderCodexFolders(List<String> orderedFolderIds) {
+    final byId = {for (final f in state.codexFolders) f.id: f};
+    final result = <TextCodexFolder>[];
+    final seen = <String>{};
+    for (final id in orderedFolderIds) {
+      final f = byId[id];
+      if (f == null || !seen.add(id)) continue;
+      result.add(f.copyWith(order: result.length));
+    }
+    for (final f in state.codexFolders) {
+      if (seen.add(f.id)) {
+        result.add(f.copyWith(order: result.length));
+      }
+    }
+    state = state.copyWith(codexFolders: List.unmodifiable(result));
+    unawaited(_storage.saveCodexFolders(result));
+  }
+
+  /// 本会话局部排除/恢复某个已挂载设定包中的单项素材（#8：不污染设定库母包）。
+  void toggleStoryGroupExclusion(
+    String storyId,
+    String groupId, {
+    String? backdropId,
+    String? audioId,
+    String? personaId,
+    String? lorebookId,
+  }) {
+    updateStoryById(storyId, (s) {
+      final cur = s.exclusionsForGroup(groupId);
+      Set<String> toggle(Set<String> base, String? id) {
+        if (id == null || id.isEmpty) return base;
+        final copy = {...base};
+        if (!copy.remove(id)) copy.add(id);
+        return Set.unmodifiable(copy);
+      }
+
+      final nextExcl = cur.copyWith(
+        backdropIds: toggle(cur.backdropIds, backdropId),
+        audioIds: toggle(cur.audioIds, audioId),
+        personaIds: toggle(cur.personaIds, personaId),
+        lorebookIds: toggle(cur.lorebookIds, lorebookId),
+      );
+      final map = Map<String, TextStoryPackExclusions>.from(
+        s.attachedGroupExclusions,
+      );
+      if (nextExcl.isEmpty) {
+        map.remove(groupId);
+      } else {
+        map[groupId] = nextExcl;
+      }
+      return s.copyWith(attachedGroupExclusions: Map.unmodifiable(map));
+    });
+    if (storyId == state.activeStoryId) {
+      _syncSoundscapeForActiveStory(forceRestore: false);
+      _syncVisualStageForActiveStory();
+    }
+  }
+
+  void resetStoryGroupExclusions(String storyId, String groupId) {
+    updateStoryById(storyId, (s) {
+      if (!s.attachedGroupExclusions.containsKey(groupId)) return s;
+      final map = Map<String, TextStoryPackExclusions>.from(
+        s.attachedGroupExclusions,
+      )..remove(groupId);
+      return s.copyWith(attachedGroupExclusions: Map.unmodifiable(map));
+    });
+    if (storyId == state.activeStoryId) {
+      _syncSoundscapeForActiveStory(forceRestore: false);
+      _syncVisualStageForActiveStory();
+    }
   }
 
   void updateLorebookGroup(TextLorebookGroup updated) {
@@ -6392,7 +6627,313 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void _updateGeneralAssets(TextGeneralAssetPool next) {
     state = state.copyWith(generalAssets: next);
+    _soundscape?.syncGlobalSoundLibrary(next);
     unawaited(_storage.saveGeneralAssets(next));
+  }
+
+  Future<void> auditionBuiltinSound(String builtinId) async {
+    await _soundscape?.auditionBuiltinSound(builtinId);
+  }
+
+  Future<void> stopSoundscapePreview() async {
+    await _soundscape?.stopPreview();
+  }
+
+  /// 更新内置 72 轨基础声库单条的覆写记录（改名 / GM 标注 / 单轨增益 / 隐藏移除）。
+  void updateBuiltinSoundOverride(
+    String builtinId,
+    TextBaseSoundOverride Function(TextBaseSoundOverride current) updater,
+  ) {
+    final cur =
+        state.generalAssets.builtinSoundOverrides[builtinId] ??
+        TextBaseSoundOverride(id: builtinId);
+    final updated = updater(cur);
+    final map = Map<String, TextBaseSoundOverride>.from(
+      state.generalAssets.builtinSoundOverrides,
+    );
+    if (updated.hasAnyCustomization) {
+      map[builtinId] = updated;
+    } else {
+      map.remove(builtinId);
+    }
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        builtinSoundOverrides: Map.unmodifiable(map),
+      ),
+    );
+  }
+
+  /// 替换内置基础声库某条目的本地音频文件（保留同 ID，随时可还原内置默认）。
+  Future<void> replaceBuiltinSoundFile(
+    String builtinId, {
+    required String sourcePath,
+  }) async {
+    final slugId = 'builtin_${TextStudioStorageService.sanitizeId(builtinId)}';
+    final rawFile = await _storage.copyGeneralCustomAudioFile(
+      sourcePath,
+      slugId: slugId,
+    );
+    final dir = await _storage.resolveGeneralAudioDir();
+    _soundscape?.evictCachedFile(p.join(dir.path, rawFile));
+    updateBuiltinSoundOverride(
+      builtinId,
+      (cur) => cur.copyWith(
+        customFileName: TextWorldAssetRef.generalRef(rawFile),
+        hidden: false,
+      ),
+    );
+  }
+
+  Future<void> restoreBuiltinSoundDefault(String builtinId) async {
+    final prev = state.generalAssets.builtinSoundOverrides[builtinId];
+    if (prev == null) return;
+    final map = Map<String, TextBaseSoundOverride>.from(
+      state.generalAssets.builtinSoundOverrides,
+    )..remove(builtinId);
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        builtinSoundOverrides: Map.unmodifiable(map),
+      ),
+    );
+    if (prev.hasReplacedFile) {
+      final parsed = TextWorldAssetRef.parseGeneralRef(prev.customFileName!);
+      if (parsed != null) {
+        final dir = await _storage.resolveGeneralAudioDir();
+        _soundscape?.evictCachedFile(p.join(dir.path, parsed));
+        await _storage.deleteGeneralCustomAudioFile(parsed);
+      }
+    }
+  }
+
+  void restoreAllRemovedBuiltinSounds() {
+    final map = Map<String, TextBaseSoundOverride>.from(
+      state.generalAssets.builtinSoundOverrides,
+    );
+    var changed = false;
+    for (final key in map.keys.toList()) {
+      final ov = map[key]!;
+      if (ov.hidden) {
+        changed = true;
+        final next = ov.copyWith(hidden: false);
+        if (next.hasAnyCustomization) {
+          map[key] = next;
+        } else {
+          map.remove(key);
+        }
+      }
+    }
+    if (!changed) return;
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        builtinSoundOverrides: Map.unmodifiable(map),
+      ),
+    );
+  }
+
+  /// 在「基础声库（默认暴露）」中新增一条用户自定义音频。
+  Future<TextCustomAudioEntry?> importGeneralBaseAudio({
+    required String sourcePath,
+    String? name,
+    String note = '',
+    String kindHint = 'sfx',
+  }) async {
+    final baseName = (name ?? p.basenameWithoutExtension(sourcePath)).trim();
+    final displayName = baseName.isEmpty ? '基础音效' : baseName;
+    final slugId = _buildAudioSlug(displayName);
+    final rawFile = await _storage.copyGeneralCustomAudioFile(
+      sourcePath,
+      slugId: slugId,
+    );
+    final entry = TextCustomAudioEntry(
+      id: slugId,
+      name: displayName,
+      fileName: TextWorldAssetRef.generalRef(rawFile),
+      note: note.trim(),
+      kindHint: kindHint,
+      createdAt: _now(),
+    );
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        baseAudioEntries: List.unmodifiable([
+          ...state.generalAssets.baseAudioEntries,
+          entry,
+        ]),
+      ),
+    );
+    _syncSoundscapeForActiveStory(forceRestore: false);
+    return entry;
+  }
+
+  void updateGeneralBaseAudio(TextCustomAudioEntry entry) {
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        baseAudioEntries: List.unmodifiable([
+          for (final e in state.generalAssets.baseAudioEntries)
+            e.id == entry.id ? entry : e,
+        ]),
+      ),
+    );
+    _syncSoundscapeForActiveStory(forceRestore: false);
+  }
+
+  Future<void> replaceGeneralBaseAudioFile(
+    String audioId, {
+    required String sourcePath,
+  }) async {
+    final target = state.generalAssets.baseAudioEntries
+        .where((e) => e.id == audioId)
+        .firstOrNull;
+    if (target == null) return;
+    final rawFile = await _storage.copyGeneralCustomAudioFile(
+      sourcePath,
+      slugId: target.id,
+    );
+    final dir = await _storage.resolveGeneralAudioDir();
+    _soundscape?.evictCachedFile(p.join(dir.path, rawFile));
+    updateGeneralBaseAudio(
+      target.copyWith(fileName: TextWorldAssetRef.generalRef(rawFile)),
+    );
+  }
+
+  Future<void> deleteGeneralBaseAudio(String audioId) async {
+    final target = state.generalAssets.baseAudioEntries
+        .where((e) => e.id == audioId)
+        .firstOrNull;
+    if (target == null) return;
+    await _soundscape?.stopPreview();
+    _updateGeneralAssets(
+      state.generalAssets.copyWith(
+        baseAudioEntries: List.unmodifiable(
+          state.generalAssets.baseAudioEntries
+              .where((e) => e.id != audioId)
+              .toList(),
+        ),
+      ),
+    );
+    final parsed = TextWorldAssetRef.parseGeneralRef(target.fileName);
+    await _storage.deleteGeneralCustomAudioFile(parsed ?? target.fileName);
+    _syncSoundscapeForActiveStory(forceRestore: false);
+  }
+
+  /// 替换世界观组或通用自定义音频的本地源文件（保留 ID、备注与增益）。
+  Future<void> replaceScopedAudioFile({
+    required String audioId,
+    String? groupId,
+    bool isGeneral = false,
+    required String sourcePath,
+  }) async {
+    if (isGeneral) {
+      final target = state.generalAssets.customAudioEntries
+          .where((e) => e.id == audioId)
+          .firstOrNull;
+      if (target == null) return;
+      final rawFile = await _storage.copyGeneralCustomAudioFile(
+        sourcePath,
+        slugId: target.id,
+      );
+      final dir = await _storage.resolveGeneralAudioDir();
+      _soundscape?.evictCachedFile(p.join(dir.path, rawFile));
+      updateGeneralAudio(
+        target.copyWith(fileName: TextWorldAssetRef.generalRef(rawFile)),
+      );
+      return;
+    }
+    if (groupId != null && groupId.isNotEmpty) {
+      final group = state.lorebookGroups
+          .where((g) => g.id == groupId)
+          .firstOrNull;
+      final target = group?.customAudioEntries
+          .where((e) => e.id == audioId)
+          .firstOrNull;
+      if (group == null || target == null) return;
+      final rawFile = await _storage.copyWorldCustomAudioFile(
+        groupId,
+        sourcePath,
+        slugId: target.id,
+      );
+      final dir = await _storage.resolveWorldAudioDir(groupId);
+      _soundscape?.evictCachedFile(p.join(dir.path, rawFile));
+      updateWorldAudio(
+        groupId,
+        target.copyWith(fileName: TextWorldAssetRef.worldRef(groupId, rawFile)),
+      );
+    }
+  }
+
+  /// 对单条音频执行一键响度对齐（写入无损 `gainDb`，不破坏原音频文件），返回计算后的推荐 dB 值。
+  Future<double> normalizeAudioTrackGain({
+    String? builtinId,
+    String? audioId,
+    String? groupId,
+    bool isGeneral = false,
+    bool isBaseCustom = false,
+  }) async {
+    if (builtinId != null && builtinId.isNotEmpty) {
+      final spec =
+          TextSoundscapeCatalog.findAmb(builtinId) ??
+          TextSoundscapeCatalog.findSfx(builtinId);
+      final ov = state.generalAssets.builtinSoundOverrides[builtinId];
+      double gain = 0.0;
+      if (ov != null && ov.hasReplacedFile) {
+        final parsed = TextWorldAssetRef.parseGeneralRef(ov.customFileName!);
+        if (parsed != null) {
+          final dir = await _storage.resolveGeneralAudioDir();
+          gain = await _storage.estimateNormalizeGainDb(
+            p.join(dir.path, parsed),
+            isAmb: spec?.isAmbience ?? false,
+          );
+        }
+      }
+      updateBuiltinSoundOverride(builtinId, (c) => c.copyWith(gainDb: gain));
+      return gain;
+    }
+    if (audioId == null || audioId.isEmpty) return 0.0;
+    if (isBaseCustom) {
+      final entry = state.generalAssets.baseAudioEntries
+          .where((e) => e.id == audioId)
+          .firstOrNull;
+      if (entry == null) return 0.0;
+      final parsed = TextWorldAssetRef.parseGeneralRef(entry.fileName);
+      final dir = await _storage.resolveGeneralAudioDir();
+      final gain = await _storage.estimateNormalizeGainDb(
+        p.join(dir.path, parsed ?? entry.fileName),
+        isAmb: entry.isAmb,
+      );
+      updateGeneralBaseAudio(entry.copyWith(gainDb: gain));
+      return gain;
+    }
+    if (isGeneral) {
+      final entry = state.generalAssets.customAudioEntries
+          .where((e) => e.id == audioId)
+          .firstOrNull;
+      if (entry == null) return 0.0;
+      final parsed = TextWorldAssetRef.parseGeneralRef(entry.fileName);
+      final dir = await _storage.resolveGeneralAudioDir();
+      final gain = await _storage.estimateNormalizeGainDb(
+        p.join(dir.path, parsed ?? entry.fileName),
+        isAmb: entry.isAmb,
+      );
+      updateGeneralAudio(entry.copyWith(gainDb: gain));
+      return gain;
+    }
+    if (groupId != null && groupId.isNotEmpty) {
+      final group = state.lorebookGroups
+          .where((g) => g.id == groupId)
+          .firstOrNull;
+      final entry = group?.customAudioEntries
+          .where((e) => e.id == audioId)
+          .firstOrNull;
+      if (entry == null) return 0.0;
+      final parsed = TextWorldAssetRef.parseWorldRef(entry.fileName);
+      final dir = await _storage.resolveWorldAudioDir(groupId);
+      final gain = await _storage.estimateNormalizeGainDb(
+        p.join(dir.path, parsed?.fileName ?? entry.fileName),
+        isAmb: entry.isAmb,
+      );
+      updateWorldAudio(groupId, entry.copyWith(gainDb: gain));
+      return gain;
+    }
+    return 0.0;
   }
 
   Future<TextStageBackdropAsset?> importGeneralBackdrop({
@@ -6552,7 +7093,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     TextStageVisualSnapshot withDefaultBackdrop(TextStageVisualSnapshot snap) {
       if (snap.bgId.isNotEmpty) return snap;
-      final defId = story.defaultBackdropId?.trim() ?? '';
+      final defId =
+          story.resolveEffectiveDefaultBackdropId(
+            lorebookGroups: state.lorebookGroups,
+            generalAssets: state.generalAssets,
+          )?.trim() ??
+          '';
       if (defId.isEmpty) return snap;
       final exists = effectiveBackdrops.any((b) => b.id == defId);
       return exists ? snap.copyWith(bgId: defId) : snap;

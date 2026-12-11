@@ -434,6 +434,17 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         );
       }
     }
+    if (!isOocChat && generalAssets.builtinSoundOverrides.isNotEmpty) {
+      final hiddenBuiltins = generalAssets.builtinSoundOverrides.entries
+          .where((e) => e.value.hidden)
+          .map((e) => e.key)
+          .toList(growable: false);
+      if (hiddenBuiltins.isNotEmpty) {
+        dynamicNotes.add(
+          '[Disabled Built-in Sound IDs — user removed these from Base Sound Library, do not invoke]\n${hiddenBuiltins.join(', ')}',
+        );
+      }
+    }
 
     final referencedPersonas = <TextPersona>[
       if (persona != null) persona,

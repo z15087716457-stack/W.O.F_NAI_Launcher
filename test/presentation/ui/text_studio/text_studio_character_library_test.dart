@@ -321,9 +321,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Upload avatar then hit Back WITHOUT saving -> orphan file must be cleaned up!
+    // Upload avatar -> cropper dialog pops up automatically (#6), confirm crop then hit Back WITHOUT saving -> orphan file must be cleaned up!
     await tester.tap(find.byKey(const Key('workbench-upload-avatar')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('persona-avatar-crop-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('persona-avatar-crop-apply')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('workbench-adjust-avatar-crop')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('character-workbench-back')));
     await tester.pumpAndSettle();
 

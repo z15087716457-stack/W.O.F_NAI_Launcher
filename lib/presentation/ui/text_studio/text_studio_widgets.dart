@@ -23,6 +23,7 @@ import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
 import 'text_pixel_icon.dart';
+import 'text_studio_character_workbench.dart';
 import 'text_studio_composer_fx.dart';
 import 'text_studio_context_ui.dart';
 import 'text_studio_contract.dart';
@@ -4376,6 +4377,279 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     }
   }
 
+  Future<void> _openStoryPackTuneDialog(
+    TextStory story,
+    TextLorebookGroup group,
+  ) async {
+    final c = context.ui;
+    final packLore = widget.data.lorebooks
+        .where((e) => e.storyId == null && e.groupId == group.id)
+        .toList(growable: false);
+    final personaById = {for (final p in widget.data.personas) p.id: p};
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) {
+          final liveStory =
+              widget.data.stories.where((s) => s.id == story.id).firstOrNull ??
+              story;
+          final ex = liveStory.exclusionsForGroup(group.id);
+          final exCount = ex.totalCount;
+
+          Widget itemRow({
+            required IconData icon,
+            required String title,
+            required bool excluded,
+            required VoidCallback onToggle,
+          }) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: c.control,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: excluded ? c.faint : c.muted,
+                  ),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        12,
+                        color: excluded ? c.faint : c.ink,
+                      ).copyWith(
+                        decoration: excluded
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                  ),
+                  UiChipButton(
+                    height: 24,
+                    primary: excluded,
+                    onPressed: () {
+                      onToggle();
+                      setDialog(() {});
+                    },
+                    children: [Text(excluded ? '恢复启用' : '本会话移除')],
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return AlertDialog(
+            key: Key('story-pack-tune-dialog-${group.id}'),
+            backgroundColor: c.raised,
+            title: Row(
+              spacing: 8,
+              children: [
+                Flexible(
+                  child: Text(
+                    group.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      14,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                if (exCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5A00D).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '已微调 · 移除 $exCount 项',
+                      style: UiText.sans(
+                        10,
+                        weight: FontWeight.w600,
+                        color: const Color(0xFFF5C76B),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '在这里临时移出本会话不需要的素材或词条。改动仅作用于当前会话，设定库母包保持原样。',
+                        style: UiText.sans(11.5, color: c.muted, height: 1.45),
+                      ),
+                      const SizedBox(height: 12),
+                      if (liveStory.isThirdPartyEngine &&
+                          group.stageBackdrops.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(
+                            '场景背景 (${group.stageBackdrops.length})',
+                            style: UiText.sans(
+                              11,
+                              weight: FontWeight.w600,
+                              color: c.faint,
+                            ),
+                          ),
+                        ),
+                        for (final b in group.stageBackdrops)
+                          itemRow(
+                            icon: Icons.landscape_outlined,
+                            title: b.name,
+                            excluded: ex.backdropIds.contains(b.id),
+                            onToggle: () =>
+                                widget.actions.onToggleStoryGroupExclusion
+                                    ?.call(
+                                      liveStory.id,
+                                      group.id,
+                                      backdropId: b.id,
+                                    ),
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (liveStory.isThirdPartyEngine &&
+                          group.customAudioEntries.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(
+                            '配乐与音效 (${group.customAudioEntries.length})',
+                            style: UiText.sans(
+                              11,
+                              weight: FontWeight.w600,
+                              color: c.faint,
+                            ),
+                          ),
+                        ),
+                        for (final a in group.customAudioEntries)
+                          itemRow(
+                            icon: Icons.music_note_outlined,
+                            title: a.name,
+                            excluded: ex.audioIds.contains(a.id),
+                            onToggle: () =>
+                                widget.actions.onToggleStoryGroupExclusion
+                                    ?.call(
+                                      liveStory.id,
+                                      group.id,
+                                      audioId: a.id,
+                                    ),
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (liveStory.isThirdPartyEngine &&
+                          group.linkedPersonaIds.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(
+                            '关联角色与实体 (${group.linkedPersonaIds.length})',
+                            style: UiText.sans(
+                              11,
+                              weight: FontWeight.w600,
+                              color: c.faint,
+                            ),
+                          ),
+                        ),
+                        for (final pid in group.linkedPersonaIds)
+                          if (personaById[pid] != null)
+                            itemRow(
+                              icon: Icons.person_outline_rounded,
+                              title: personaById[pid]!.name,
+                              excluded: ex.personaIds.contains(pid),
+                              onToggle: () =>
+                                  widget.actions.onToggleStoryGroupExclusion
+                                      ?.call(
+                                        liveStory.id,
+                                        group.id,
+                                        personaId: pid,
+                                      ),
+                            ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (packLore.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Text(
+                            '世界书词条 (${packLore.length})',
+                            style: UiText.sans(
+                              11,
+                              weight: FontWeight.w600,
+                              color: c.faint,
+                            ),
+                          ),
+                        ),
+                        for (final entry in packLore)
+                          itemRow(
+                            icon: Icons.menu_book_outlined,
+                            title: entry.name,
+                            excluded: ex.lorebookIds.contains(entry.id),
+                            onToggle: () =>
+                                widget.actions.onToggleStoryGroupExclusion
+                                    ?.call(
+                                      liveStory.id,
+                                      group.id,
+                                      lorebookId: entry.id,
+                                    ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  widget.actions.onToggleStoryLoreGroup?.call(
+                    liveStory.id,
+                    group.id,
+                  );
+                  Navigator.pop(ctx);
+                },
+                child: Text('取消挂载', style: TextStyle(color: c.error)),
+              ),
+              if (exCount > 0)
+                TextButton(
+                  key: const Key('story-pack-tune-restore-btn'),
+                  onPressed: () {
+                    widget.actions.onResetStoryGroupExclusions?.call(
+                      liveStory.id,
+                      group.id,
+                    );
+                    setDialog(() {});
+                  },
+                  child: const Text('恢复默认'),
+                ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('完成'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _openPersonaDialog({TextPersona? editing}) async {
     widget.onModalOverlayChanged?.call(true);
     try {
@@ -4666,44 +4940,35 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             child: Row(
               spacing: 8,
               children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: activePersona != null
-                        ? c.accent.withValues(alpha: .16)
-                        : c.control,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: activePersona != null
-                          ? c.accent.withValues(alpha: .35)
-                          : c.border,
+                if (activePersona != null)
+                  TextPersonaAvatar(
+                    persona: activePersona,
+                    imageResolver: widget.data.visualImageResolver,
+                    size: 28,
+                    radius: 7,
+                  )
+                else
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: c.border),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 14,
+                      color: c.muted,
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: activePersona != null
-                      ? Text(
-                          activePersona.name.characters.first,
-                          style: UiText.sans(
-                            11.5,
-                            weight: FontWeight.w700,
-                            color: c.accent,
-                          ),
-                        )
-                      : Icon(
-                          Icons.person_outline_rounded,
-                          size: 14,
-                          color: c.muted,
-                        ),
-                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        activePersona != null
-                            ? activePersona.name
-                            : '未绑定玩家人设',
+                        activePersona != null ? activePersona.name : '未绑定主角',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(
@@ -4716,7 +4981,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                         activePersona != null &&
                                 activePersona.summary.trim().isNotEmpty
                             ? activePersona.summary.trim()
-                            : '在每轮上下文注入主角身份与 {{user}}',
+                            : '在每轮上下文注入主角档案与 {{user}}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(10.5, color: c.faint),
@@ -4726,7 +4991,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                 ),
                 if (widget.actions.onBindStoryPersona != null)
                   PopupMenuButton<String>(
-                    tooltip: '切换或新建玩家人设',
+                    tooltip: '切换或新建主角档案',
                     color: c.raised,
                     onSelected: (val) {
                       if (val == '__create__') {
@@ -4741,11 +5006,11 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                       PopupMenuItem<String>(
                         value: '__clear__',
                         child: Text(
-                          '不绑定人设',
+                          '不绑定主角',
                           style: UiText.sans(12, color: c.muted),
                         ),
                       ),
-                      for (final p in personas)
+                      for (final p in personas.where((e) => !e.isEntity))
                         PopupMenuItem<String>(
                           value: p.id,
                           child: Row(
@@ -4784,7 +5049,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                             children: [
                               Icon(Icons.add, size: 14, color: c.accent),
                               Text(
-                                '新建玩家人设…',
+                                '新建主角档案…',
                                 style: UiText.sans(
                                   12,
                                   weight: FontWeight.w600,
@@ -5441,8 +5706,10 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             ],
           ),
         ),
-        if (widget.data.lorebookGroups.isNotEmpty &&
-            widget.actions.onToggleStoryLoreGroup != null)
+        if ((widget.data.lorebookGroups.isNotEmpty &&
+                widget.actions.onToggleStoryLoreGroup != null) ||
+            (story.isThirdPartyEngine &&
+                widget.actions.onToggleStoryUseGeneralAssets != null))
           Builder(
             builder: (_) {
               final allGroups = widget.data.lorebookGroups;
@@ -5452,6 +5719,12 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
               final visibleGroups = _sharedGroupsExpanded
                   ? allGroups
                   : mountedGroups;
+              final showGeneralChip =
+                  story.isThirdPartyEngine &&
+                  widget.actions.onToggleStoryUseGeneralAssets != null &&
+                  (_sharedGroupsExpanded || story.useGeneralAssets);
+              final hasVisibleItems =
+                  visibleGroups.isNotEmpty || showGeneralChip;
               return AnimatedContainer(
                 key: const Key('text-studio-shared-groups-tray'),
                 duration: const Duration(milliseconds: 120),
@@ -5479,9 +5752,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                             8,
                             6,
                             9,
-                            visibleGroups.isEmpty || _sharedGroupsExpanded
-                                ? 6
-                                : 5,
+                            !hasVisibleItems || _sharedGroupsExpanded ? 6 : 5,
                           ),
                           child: Row(
                             spacing: 4,
@@ -5496,7 +5767,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                     : c.faint,
                               ),
                               Text(
-                                l.textStudio_codexMountSharedGroups,
+                                '挂载设定包',
                                 style: UiText.sans(
                                   11,
                                   weight: FontWeight.w600,
@@ -5507,13 +5778,16 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                               ),
                               const Spacer(),
                               Text(
-                                mountedGroups.isEmpty
-                                    ? '未挂载 · 0/${allGroups.length}'
-                                    : '${mountedGroups.length}/${allGroups.length}',
+                                _sharedGroupsExpanded
+                                    ? '收起'
+                                    : (mountedGroups.isEmpty &&
+                                              !story.useGeneralAssets
+                                          ? '+ 挂载'
+                                          : '${mountedGroups.length} 包 · + 挂载'),
                                 style: UiText.mono(
                                   10,
-                                  color: mountedGroups.isEmpty
-                                      ? c.faint
+                                  color: _sharedGroupsExpanded
+                                      ? c.accent
                                       : c.muted,
                                 ),
                               ),
@@ -5522,7 +5796,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                         ),
                       ),
                     ),
-                    if (visibleGroups.isNotEmpty)
+                    if (hasVisibleItems)
                       Container(
                         padding: EdgeInsets.fromLTRB(
                           9,
@@ -5542,30 +5816,80 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                           runSpacing: 5,
                           children: [
                             for (final g in visibleGroups)
+                              Builder(
+                                builder: (_) {
+                                  final isMounted = story.attachedLoreGroupIds
+                                      .contains(g.id);
+                                  final isEdited =
+                                      isMounted &&
+                                      story.hasExclusionsForGroup(g.id);
+                                  final canTune =
+                                      isMounted &&
+                                      widget
+                                              .actions
+                                              .onToggleStoryGroupExclusion !=
+                                          null;
+                                  return Tooltip(
+                                    message: _sharedGroupsExpanded
+                                        ? (isMounted
+                                              ? '点击取消挂载（可点右侧微调按钮局部删减）'
+                                              : '点击挂载到此会话')
+                                        : (canTune
+                                              ? '点击本会话局部微调（删减场景/音频/角色/词条，不污染设定库母包）'
+                                              : '点击展开管理挂载设定包'),
+                                    child: _SharedGroupToggleChip(
+                                      key: Key(
+                                        'text-studio-shared-group-chip-${g.id}',
+                                      ),
+                                      label: g.name,
+                                      selected: isMounted,
+                                      badgeText: isEdited ? '已微调' : null,
+                                      leadingIcon: g.isLightweightLorebook
+                                          ? Icons.menu_book_outlined
+                                          : Icons.public_outlined,
+                                      onTune: _sharedGroupsExpanded && canTune
+                                          ? () => _openStoryPackTuneDialog(
+                                              story,
+                                              g,
+                                            )
+                                          : null,
+                                      onTap: _sharedGroupsExpanded
+                                          ? () => widget
+                                                .actions
+                                                .onToggleStoryLoreGroup!(
+                                              story.id,
+                                              g.id,
+                                            )
+                                          : (canTune
+                                                ? () =>
+                                                      _openStoryPackTuneDialog(
+                                                        story,
+                                                        g,
+                                                      )
+                                                : () => setState(
+                                                    () =>
+                                                        _sharedGroupsExpanded =
+                                                            true,
+                                                  )),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (showGeneralChip)
                               Tooltip(
-                                message: _sharedGroupsExpanded
-                                    ? (story.attachedLoreGroupIds.contains(g.id)
-                                          ? '点击取消挂载'
-                                          : '点击挂载到此故事')
-                                    : '点击展开管理共享组',
+                                message: story.useGeneralAssets
+                                    ? '已启用通用素材库（通用背景/自定义配乐/通用词条），点击关闭'
+                                    : '点击启用全局通用素材库（基础声库默认始终可用）',
                                 child: _SharedGroupToggleChip(
-                                  key: Key(
-                                    'text-studio-shared-group-chip-${g.id}',
+                                  key: const Key(
+                                    'text-studio-shared-group-chip-general',
                                   ),
-                                  label: g.name,
-                                  selected: story.attachedLoreGroupIds.contains(
-                                    g.id,
-                                  ),
-                                  onTap: _sharedGroupsExpanded
-                                      ? () => widget
-                                            .actions
-                                            .onToggleStoryLoreGroup!(
-                                          story.id,
-                                          g.id,
-                                        )
-                                      : () => setState(
-                                          () => _sharedGroupsExpanded = true,
-                                        ),
+                                  label: '通用素材库',
+                                  selected: story.useGeneralAssets,
+                                  leadingIcon: Icons.inventory_2_outlined,
+                                  onTap: () => widget
+                                      .actions
+                                      .onToggleStoryUseGeneralAssets!(story.id),
                                 ),
                               ),
                           ],
@@ -6094,6 +6418,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             story: story,
             state: widget.data.soundscape,
             effectiveAudioEntries: widget.data.activeAudioEntries,
+            generalAssets: widget.data.generalAssets,
             actions: widget.actions,
           ),
 
@@ -8325,11 +8650,17 @@ class _SharedGroupToggleChip extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badgeText,
+    this.leadingIcon,
+    this.onTune,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final String? badgeText;
+  final IconData? leadingIcon;
+  final VoidCallback? onTune;
 
   @override
   State<_SharedGroupToggleChip> createState() => _SharedGroupToggleChipState();
@@ -8341,6 +8672,7 @@ class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final edited = widget.badgeText != null && widget.badgeText!.isNotEmpty;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -8350,23 +8682,31 @@ class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 110),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: widget.selected
                 ? (c.dark ? const Color(0xFF232328) : c.control)
                 : (_hover ? c.hover : c.panel),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: widget.selected
-                  ? c.strong
-                  : (_hover ? c.strong.withValues(alpha: .7) : c.border),
+              color: edited
+                  ? const Color(0xFFE5A00D).withValues(alpha: 0.45)
+                  : (widget.selected
+                        ? c.strong
+                        : (_hover ? c.strong.withValues(alpha: .7) : c.border)),
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: 6,
+            spacing: 5,
             children: [
-              if (widget.selected)
+              if (widget.leadingIcon != null)
+                Icon(
+                  widget.leadingIcon,
+                  size: 12,
+                  color: widget.selected ? c.ink : c.faint,
+                )
+              else if (widget.selected)
                 Container(
                   width: 5.5,
                   height: 5.5,
@@ -8385,6 +8725,35 @@ class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
                       : (_hover ? c.ink : c.muted),
                 ),
               ),
+              if (edited)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4.5,
+                    vertical: 0.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5A00D).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    widget.badgeText!,
+                    style: UiText.sans(
+                      9.5,
+                      weight: FontWeight.w600,
+                      color: const Color(0xFFF5C76B),
+                    ),
+                  ),
+                ),
+              if (widget.onTune != null)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onTune,
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 12,
+                    color: c.muted,
+                  ),
+                ),
             ],
           ),
         ),

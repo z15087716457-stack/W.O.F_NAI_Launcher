@@ -27,6 +27,7 @@ class TextStudioViewData {
     required this.subPage,
     required this.stories,
     this.folders = const [],
+    this.codexFolders = const [],
     required this.activeStory,
     required this.lorebooks,
     this.lorebookGroups = const [],
@@ -73,6 +74,7 @@ class TextStudioViewData {
   final NavTextPage subPage;
   final List<TextStory> stories;
   final List<TextStoryFolder> folders;
+  final List<TextCodexFolder> codexFolders;
   final TextStory? activeStory;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
@@ -198,6 +200,18 @@ class TextStudioActions {
     required this.onImportLorebook,
     required this.onExportLorebook,
     this.onCreateLorebookGroup,
+    this.onCreateCodexPack,
+    this.onUpgradeCodexPackToProject,
+    this.onSetWorldGroupDefaultBackdrop,
+    this.onImportLorebookAsNewPack,
+    this.onCreateCodexFolder,
+    this.onUpdateCodexFolder,
+    this.onDeleteCodexFolder,
+    this.onMoveCodexPackToFolder,
+    this.onReorderCodexPacks,
+    this.onReorderCodexFolders,
+    this.onToggleStoryGroupExclusion,
+    this.onResetStoryGroupExclusions,
     this.onUpdateLorebookGroup,
     this.onDeleteLorebookGroup,
     this.onToggleStoryLoreGroup,
@@ -285,6 +299,18 @@ class TextStudioActions {
     this.onSoundscapePlayBgm,
     this.onSoundscapeStopBgm,
     this.onAuditionCustomAudio,
+    this.onAuditionBuiltinSound,
+    this.onStopSoundscapePreview,
+    this.onUpdateBuiltinSoundOverride,
+    this.onReplaceBuiltinSoundFile,
+    this.onRestoreBuiltinSoundDefault,
+    this.onRestoreAllRemovedBuiltinSounds,
+    this.onImportBaseAudio,
+    this.onUpdateBaseAudio,
+    this.onReplaceBaseAudioFile,
+    this.onDeleteBaseAudio,
+    this.onReplaceScopedAudioFile,
+    this.onNormalizeAudioTrack,
     this.onSoundscapeToggleAmbLayer,
     this.onSoundscapeSetLayerVol,
     this.onSoundscapeStopLayer,
@@ -371,6 +397,42 @@ class TextStudioActions {
   final VoidCallback onExportLorebook;
   final void Function({required String name, String description})?
   onCreateLorebookGroup;
+  final TextLorebookGroup? Function({
+    required String name,
+    String description,
+    TextCodexPackKind kind,
+    String? folderId,
+  })?
+  onCreateCodexPack;
+  final ValueChanged<String>? onUpgradeCodexPackToProject;
+  final void Function(String groupId, String? backdropId)?
+  onSetWorldGroupDefaultBackdrop;
+  final VoidCallback? onImportLorebookAsNewPack;
+  final ValueChanged<String>? onCreateCodexFolder;
+  final void Function(String folderId, {String? name, bool? collapsed})?
+  onUpdateCodexFolder;
+  final ValueChanged<String>? onDeleteCodexFolder;
+  final void Function(String groupId, String? folderId)?
+  onMoveCodexPackToFolder;
+  final void Function(
+    List<String> orderedGroupIds, {
+    String? movedGroupId,
+    String? targetFolderId,
+    bool updateMovedFolder,
+  })?
+  onReorderCodexPacks;
+  final ValueChanged<List<String>>? onReorderCodexFolders;
+  final void Function(
+    String storyId,
+    String groupId, {
+    String? backdropId,
+    String? audioId,
+    String? personaId,
+    String? lorebookId,
+  })?
+  onToggleStoryGroupExclusion;
+  final void Function(String storyId, String groupId)?
+  onResetStoryGroupExclusions;
   final ValueChanged<TextLorebookGroup>? onUpdateLorebookGroup;
   final ValueChanged<String>? onDeleteLorebookGroup;
   final void Function(String storyId, String groupId)? onToggleStoryLoreGroup;
@@ -567,6 +629,35 @@ class TextStudioActions {
   final void Function(String id, double vol)? onSoundscapeSetLayerVol;
   final ValueChanged<String>? onSoundscapeStopLayer;
   final VoidCallback? onSoundscapeFadeAll;
+  final ValueChanged<String>? onAuditionBuiltinSound;
+  final VoidCallback? onStopSoundscapePreview;
+  final void Function(
+    String builtinId,
+    TextBaseSoundOverride Function(TextBaseSoundOverride current) updater,
+  )?
+  onUpdateBuiltinSoundOverride;
+  final Future<void> Function(String builtinId)? onReplaceBuiltinSoundFile;
+  final Future<void> Function(String builtinId)? onRestoreBuiltinSoundDefault;
+  final VoidCallback? onRestoreAllRemovedBuiltinSounds;
+  final Future<TextCustomAudioEntry?> Function({String kindHint})?
+  onImportBaseAudio;
+  final ValueChanged<TextCustomAudioEntry>? onUpdateBaseAudio;
+  final Future<void> Function(String audioId)? onReplaceBaseAudioFile;
+  final ValueChanged<String>? onDeleteBaseAudio;
+  final Future<void> Function({
+    required String audioId,
+    String? groupId,
+    bool isGeneral,
+  })?
+  onReplaceScopedAudioFile;
+  final Future<double> Function({
+    String? builtinId,
+    String? audioId,
+    String? groupId,
+    bool isGeneral,
+    bool isBaseCustom,
+  })?
+  onNormalizeAudioTrack;
   final void Function(
     String id, {
     double vol,

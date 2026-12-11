@@ -1165,28 +1165,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 默认选中当前活跃故事，仅展示该故事专属词条与设定档案
+    // 3.1 独立设定库默认选中独立设定包，不再镜像故事工坊会话列表
     expect(find.byKey(const Key('text-studio-lorebook-page')), findsOneWidget);
     expect(find.byKey(const Key('text-studio-codex-sidebar')), findsOneWidget);
-    expect(find.text('潮汐钟楼'), findsOneWidget);
-    expect(find.text('深海公约'), findsNothing);
-    expect(find.text('旧遗留词条'), findsNothing);
-
-    // 点击「前往故事工坊」触发回调
-    await tester.tap(find.text('前往故事工坊'));
-    await tester.pump();
-    expect(openedStoryId, storyA.id);
-
-    // 切换到共享世界观组
-    await tester.tap(find.byKey(const Key('codex-group-shared-grp_ocean')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('codex-group-shared-grp_ocean')), findsOneWidget);
     expect(find.text('深海公约'), findsOneWidget);
     expect(find.text('潮汐钟楼'), findsNothing);
+    expect(find.text('旧遗留词条'), findsNothing);
+    expect(openedStoryId, isNull);
 
-    // 切换到未归类桶
+    // 切换到通用素材库 → 通用词条标签（已移除旧版「未归类 / 全部归入故事」横条）
     await tester.tap(find.byKey(const Key('codex-group-unassigned')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('codex-subtab-lore')));
+    await tester.pumpAndSettle();
     expect(find.text('旧遗留词条'), findsOneWidget);
+    expect(find.byKey(const Key('codex-batch-move-unassigned')), findsNothing);
   });
 
   testWidgets('third-party story renders Dynamic Story Board, inline Harness thinking/tools, and lossless compaction divider', (
@@ -2315,17 +2309,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Sidebar story row has zero TextStoryEngineBadge / provider SVG
-      final sidebarRow = find.byKey(const Key('codex-group-story-st_b6'));
+      // 3.1 独立设定库左侧为独立世界与设定包（无提供商图标），标题右侧展示通用双框架徽标（NAI + Pi）
+      final packRow = find.byKey(const Key('codex-group-shared-grp_b6'));
+      expect(packRow, findsOneWidget);
       expect(
         find.descendant(
-          of: sidebarRow,
+          of: packRow,
           matching: find.byType(TextStoryEngineBadge),
         ),
         findsNothing,
       );
 
-      // Header right of title shows official Pi framework badge (forcePiIcon: true -> pi-icon.svg)
       final piHeaderBadge = find.byKey(const Key('codex-header-engine-thirdParty'));
       expect(piHeaderBadge, findsOneWidget);
       final piSvg = tester.widget<SvgPicture>(
@@ -2335,13 +2329,7 @@ void main() {
         (piSvg.bytesLoader as SvgAssetLoader).assetName,
         'assets/icons/pi-icon.svg',
       );
-      expect(find.byKey(const Key('codex-header-engine-officialNai')), findsNothing);
-
-      // Switching to Shared Worldbook Group shows BOTH NAI + Pi framework icons
-      await tester.tap(find.byKey(const Key('codex-group-shared-grp_b6')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-header-engine-officialNai')), findsOneWidget);
-      expect(find.byKey(const Key('codex-header-engine-thirdParty')), findsOneWidget);
     },
   );
 
@@ -2748,12 +2736,9 @@ void main() {
       expect(find.byKey(const Key('text-studio-director-macros-bar')), findsOneWidget);
       expect(find.text('放慢节奏'), findsOneWidget);
 
-      // 3. Codex page: third-party dossier uses 背景设定 / 导演提示 (B8 12.2) and Persona Library bucket works
+      // 3. Codex page (3.1): independent Codex with 角色与实体库 & 通用素材库
       await tester.pumpWidget(wrap(subPage: NavTextPage.lorebook));
       await tester.pumpAndSettle();
-      expect(find.text('背景设定'), findsOneWidget);
-      expect(find.text('导演提示'), findsOneWidget);
-      expect(find.text('长期记忆 (Memory)'), findsNothing);
       expect(find.byKey(const Key('codex-group-personas')), findsOneWidget);
       await tester.tap(find.byKey(const Key('codex-group-personas')));
       await tester.pumpAndSettle();
@@ -3573,9 +3558,9 @@ void main() {
         find.descendant(of: loreFilterBar, matching: find.byType(Scrollable)),
       );
       expect(loreFilterScroll.position.maxScrollExtent, greaterThan(0));
-      // Shared groups collapsible tray (Form 1): 0-mounted single bar -> expand -> mount 1 -> collapse shows ONLY mounted with dot
+      // Mounted packs collapsible tray (3.1): 0-mounted shows '+ 挂载' -> expand -> mount 1 -> collapse shows ONLY mounted
       expect(find.byKey(const Key('text-studio-shared-groups-tray')), findsOneWidget);
-      expect(find.text('未挂载 · 0/2'), findsOneWidget);
+      expect(find.text('+ 挂载'), findsOneWidget);
       expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsNothing);
       await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
       await tester.pumpAndSettle();
@@ -3583,9 +3568,9 @@ void main() {
       expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsOneWidget);
       await tester.tap(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')));
       await pumpStudio();
-      expect(find.text('1/2'), findsOneWidget);
       await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
       await tester.pumpAndSettle();
+      expect(find.text('1 包 · + 挂载'), findsOneWidget);
       expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsOneWidget);
       expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsNothing);
 

@@ -130,8 +130,35 @@ class _RecordingSoundscapeBackend implements TextSoundscapeBackend {
   @override
   void setVoiceDucking(bool active) => duckingCalls.add(active);
 
+  final List<({String path, bool isFilePath, bool loop, double volume})>
+  previewCalls = [];
+  int stopPreviewCalls = 0;
+
   @override
   void setSuspended(bool suspended) => suspendedCalls.add(suspended);
+
+  @override
+  Future<void> playPreview({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool loop,
+    double volume = 0.85,
+  }) async {
+    previewCalls.add((
+      path: sourcePath,
+      isFilePath: isFilePath,
+      loop: loop,
+      volume: volume,
+    ));
+  }
+
+  @override
+  Future<void> stopPreview({int fadeMs = 180}) async {
+    stopPreviewCalls++;
+  }
+
+  @override
+  void evictCachedFile(String filePath) {}
 
   @override
   Future<void> dispose() async {

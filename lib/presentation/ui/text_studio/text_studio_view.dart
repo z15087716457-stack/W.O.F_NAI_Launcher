@@ -652,7 +652,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                           spacing: 5,
                           children: [
                             Text(
-                              '玩家人设（可选 · 展开 {{user}}）',
+                              '主角档案（可选 · 展开 {{user}}）',
                               style: UiText.sans(11.5, color: c.muted),
                             ),
                             Container(
@@ -675,7 +675,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                     DropdownMenuItem<String>(
                                       value: '',
                                       child: Text(
-                                        '不绑定人设',
+                                        '不绑定主角',
                                         style: UiText.sans(12, color: c.faint),
                                       ),
                                     ),
@@ -1039,7 +1039,7 @@ class _TextStudioViewState extends State<TextStudioView> {
 
     final personaAndNotesParts = <String>[
       if (effectiveStats.personaPreview.trim().isNotEmpty)
-        '[玩家人设]\n${effectiveStats.personaPreview.trim()}',
+        '[主角档案]\n${effectiveStats.personaPreview.trim()}',
       if (story.memory.trim().isNotEmpty)
         '[${l.textStudio_boardNotesBackground}]\n${story.memory.trim()}',
       if (story.authorsNote.trim().isNotEmpty)
@@ -1127,7 +1127,7 @@ class _TextStudioViewState extends State<TextStudioView> {
         ContextInspectSectionData(
           id: 'tp_persona_notes',
           segmentId: 'persona',
-          title: '玩家人设与背景 / 导演提示',
+          title: '主角档案与背景 / 导演提示',
           subtitle: personaNotesSubParts.join(' · '),
           tokens: personaNotesTok,
           accentColor: p.personaNotes,

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_studio_models.dart';
@@ -125,12 +126,20 @@ class TextPersonaAvatar extends StatelessWidget {
           ),
         );
       } else {
-        content = Image(
+        final zoom = persona.avatarZoom.clamp(1.0, 3.2);
+        final ox = persona.avatarOffsetX.clamp(-1.0, 1.0);
+        final oy = persona.avatarOffsetY.clamp(-1.0, 1.0);
+        final align = Alignment(ox, oy);
+        final img = Image(
           image: bodyProvider,
           fit: BoxFit.cover,
+          alignment: align,
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, _, _) => _monogram(c, initial),
         );
+        content = (zoom - 1.0).abs() > 0.005
+            ? Transform.scale(scale: zoom, alignment: align, child: img)
+            : img;
       }
     } else {
       content = _monogram(c, initial);
@@ -279,6 +288,9 @@ class _TextStudioCharacterWorkbenchState
   late TextEditingController _varNoteCtrl;
 
   _LeftTab _leftTab = _LeftTab.profile;
+  double _leftPaneRatio = 0.46;
+  bool _splitterHover = false;
+  bool _splitterDragging = false;
   bool _darkPreviewBg = false;
   bool _showBustPreview = true;
   bool _busy = false;
@@ -579,19 +591,56 @@ class _TextStudioCharacterWorkbenchState
     final fn = widget.actions.onImportPersonaAvatar;
     if (fn == null || _busy) return;
     setState(() => _busy = true);
+    String? uploadedFile;
     try {
       final fileName = await fn(_draft.id);
       if (fileName != null && fileName.isNotEmpty && mounted) {
+        uploadedFile = fileName;
         _uploadedSessionFiles.add(fileName);
         setState(() {
           _draft = _draft.copyWith(
             avatarPath: fileName,
             avatarSource: TextPersonaAvatarSource.custom,
+            resetAvatarCrop: true,
           );
         });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+    if (uploadedFile != null && mounted) {
+      await _openAvatarCropper();
+    }
+  }
+
+  Future<void> _openAvatarCropper() async {
+    final resolved = _draft.resolveAvatarRender();
+    if (_draft.resolvedAvatarSource != TextPersonaAvatarSource.custom ||
+        resolved.bodyRef == null ||
+        widget.imageResolver == null) {
+      return;
+    }
+    final provider = widget.imageResolver!('', resolved.bodyRef!);
+    if (provider == null) return;
+    final res =
+        await showDialog<({double zoom, double offsetX, double offsetY})>(
+          context: context,
+          builder: (_) => _PersonaAvatarCropDialog(
+            personaName: _draft.name,
+            image: provider,
+            initialZoom: _draft.avatarZoom,
+            initialOffsetX: _draft.avatarOffsetX,
+            initialOffsetY: _draft.avatarOffsetY,
+          ),
+        );
+    if (res != null && mounted) {
+      setState(() {
+        _draft = _draft.copyWith(
+          avatarZoom: res.zoom,
+          avatarOffsetX: res.offsetX,
+          avatarOffsetY: res.offsetY,
+        );
+      });
     }
   }
 
@@ -925,28 +974,81 @@ class _TextStudioCharacterWorkbenchState
                   ),
                 );
               }
+              final totalW = constraints.maxWidth;
+              const minLeft = 300.0;
+              const minRight = 320.0;
+              final leftW = (totalW * _leftPaneRatio)
+                  .clamp(minLeft, math.max(minLeft, totalW - minRight))
+                  .toDouble();
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    flex: 46,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: c.page,
-                        border: Border(right: BorderSide(color: c.border)),
-                      ),
+                  SizedBox(
+                    width: leftW,
+                    child: ColoredBox(
+                      color: c.page,
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 18, 32),
                         child: _buildLeftPane(context),
                       ),
                     ),
                   ),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.resizeColumn,
+                    onEnter: (_) => setState(() => _splitterHover = true),
+                    onExit: (_) => setState(() => _splitterHover = false),
+                    child: GestureDetector(
+                      key: const Key('character-workbench-splitter'),
+                      behavior: HitTestBehavior.translucent,
+                      onHorizontalDragStart: (_) =>
+                          setState(() => _splitterDragging = true),
+                      onHorizontalDragUpdate: (d) {
+                        if (totalW <= 0) return;
+                        setState(() {
+                          _leftPaneRatio =
+                              ((leftW + d.delta.dx) / totalW).clamp(0.28, 0.72);
+                        });
+                      },
+                      onHorizontalDragEnd: (_) =>
+                          setState(() => _splitterDragging = false),
+                      onDoubleTap: () => setState(() => _leftPaneRatio = 0.46),
+                      child: Tooltip(
+                        message: '拖动调整左右栏宽度，双击复位',
+                        waitDuration: const Duration(milliseconds: 500),
+                        child: SizedBox(
+                          width: 9,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 120),
+                                width: (_splitterHover || _splitterDragging)
+                                    ? 2.5
+                                    : 1,
+                                color: (_splitterHover || _splitterDragging)
+                                    ? c.accent
+                                    : c.border,
+                              ),
+                              if (_splitterHover || _splitterDragging)
+                                Container(
+                                  width: 5,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: c.accent,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   Expanded(
-                    flex: 54,
                     child: ColoredBox(
                       color: c.panel,
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                        padding: const EdgeInsets.fromLTRB(18, 16, 20, 32),
                         child: _buildRightStagePane(context),
                       ),
                     ),
@@ -1014,7 +1116,11 @@ class _TextStudioCharacterWorkbenchState
                   size: 76,
                   radius: 14,
                   borderColor: c.strong,
-                  onTap: _pickAvatar,
+                  onTap:
+                      _draft.resolvedAvatarSource ==
+                          TextPersonaAvatarSource.custom
+                      ? _openAvatarCropper
+                      : _pickAvatar,
                 ),
                 Expanded(
                   child: Column(
@@ -1050,7 +1156,8 @@ class _TextStudioCharacterWorkbenchState
                         ],
                       ),
                       Text(
-                        '支持上传任意透明/方图 PNG；也可直接从右侧默认立绘一键截取胸像（复用胸像焦点）。',
+                        '上传 PNG/JPG 后可弹出取景框缩放拖拽适配头像；也可从右侧默认立绘直接取胸像。',
+                        softWrap: true,
                         style: UiText.sans(11, color: c.faint, height: 1.45),
                       ),
                       Wrap(
@@ -1064,6 +1171,17 @@ class _TextStudioCharacterWorkbenchState
                             onPressed: _busy ? null : _pickAvatar,
                             children: const [Text('上传本地 PNG')],
                           ),
+                          if (_draft.resolvedAvatarSource ==
+                              TextPersonaAvatarSource.custom)
+                            UiChipButton(
+                              key: const Key('workbench-adjust-avatar-crop'),
+                              height: 26,
+                              onPressed: _openAvatarCropper,
+                              children: const [
+                                Icon(Icons.crop_free_rounded, size: 13),
+                                Text('调整取景'),
+                              ],
+                            ),
                           UiChipButton(
                             key: const Key('workbench-crop-avatar-from-sprite'),
                             height: 26,
@@ -1071,6 +1189,7 @@ class _TextStudioCharacterWorkbenchState
                                 ? () => setState(() {
                                     _draft = _draft.copyWith(
                                       clearAvatarPath: true,
+                                      resetAvatarCrop: true,
                                       avatarSource:
                                           TextPersonaAvatarSource.sprite,
                                     );
@@ -1086,6 +1205,7 @@ class _TextStudioCharacterWorkbenchState
                               onPressed: () => setState(() {
                                 _draft = _draft.copyWith(
                                   clearAvatarPath: true,
+                                  resetAvatarCrop: true,
                                   avatarSource: TextPersonaAvatarSource.none,
                                 );
                               }),
@@ -2803,4 +2923,301 @@ class _AddAssetTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 弹出式头像取景调整框（参考提示词块预览图调整框：拖动平移 + 滚轮/滑块缩放 + 实时大小头像预览）。
+class _PersonaAvatarCropDialog extends StatefulWidget {
+  const _PersonaAvatarCropDialog({
+    required this.personaName,
+    required this.image,
+    required this.initialZoom,
+    required this.initialOffsetX,
+    required this.initialOffsetY,
+  });
+
+  final String personaName;
+  final ImageProvider image;
+  final double initialZoom;
+  final double initialOffsetX;
+  final double initialOffsetY;
+
+  @override
+  State<_PersonaAvatarCropDialog> createState() =>
+      _PersonaAvatarCropDialogState();
+}
+
+class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
+  late double _zoom;
+  late double _offsetX;
+  late double _offsetY;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoom = widget.initialZoom.clamp(1.0, 3.2);
+    _offsetX = widget.initialOffsetX.clamp(-1.0, 1.0);
+    _offsetY = widget.initialOffsetY.clamp(-1.0, 1.0);
+  }
+
+  Widget _buildCroppedPreview(double size, double radius) {
+    final c = context.ui;
+    final align = Alignment(_offsetX, _offsetY);
+    final img = Image(
+      image: widget.image,
+      fit: BoxFit.cover,
+      alignment: align,
+      filterQuality: FilterQuality.medium,
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.raised,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: c.strong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: (_zoom - 1.0).abs() > 0.005
+          ? Transform.scale(scale: _zoom, alignment: align, child: img)
+          : img,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final align = Alignment(_offsetX, _offsetY);
+    return AlertDialog(
+      key: const Key('persona-avatar-crop-dialog'),
+      backgroundColor: c.raised,
+      titlePadding: const EdgeInsets.fromLTRB(18, 16, 14, 10),
+      contentPadding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+      actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '调整头像取景 · ${widget.personaName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
+            ),
+          ),
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.close_rounded, size: 17, color: c.muted),
+            splashRadius: 16,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            Text(
+              '在框内拖拽移动位置，使用滚轮或下方滑块缩放，对准脸部或主体构图后保存。',
+              style: UiText.sans(11.5, color: c.muted, height: 1.45),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 20,
+              children: [
+                Listener(
+                  onPointerSignal: (event) {
+                    if (event is PointerScrollEvent) {
+                      GestureBinding.instance.pointerSignalResolver.register(
+                        event,
+                        (_) {
+                          if (!mounted) return;
+                          setState(() {
+                            _zoom = (_zoom - event.scrollDelta.dy / 520)
+                                .clamp(1.0, 3.2);
+                          });
+                        },
+                      );
+                    }
+                  },
+                  child: GestureDetector(
+                    key: const Key('persona-avatar-crop-canvas'),
+                    onPanUpdate: (d) {
+                      setState(() {
+                        _offsetX = (_offsetX - d.delta.dx / (115 * _zoom))
+                            .clamp(-1.0, 1.0);
+                        _offsetY = (_offsetY - d.delta.dy / (115 * _zoom))
+                            .clamp(-1.0, 1.0);
+                      });
+                    },
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.move,
+                      child: SizedBox(
+                        width: 240,
+                        height: 240,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              const TextStageCheckerboard(cellSize: 12),
+                              Transform.scale(
+                                scale: _zoom,
+                                alignment: align,
+                                child: Image(
+                                  image: widget.image,
+                                  fit: BoxFit.cover,
+                                  alignment: align,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                              ),
+                              IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _AvatarCropGuidePainter(
+                                    borderColor: c.accent.withValues(
+                                      alpha: 0.85,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 12,
+                  children: [
+                    Column(
+                      spacing: 4,
+                      children: [
+                        _buildCroppedPreview(68, 12),
+                        Text('卡片头像', style: UiText.sans(10.5, color: c.faint)),
+                      ],
+                    ),
+                    Column(
+                      spacing: 4,
+                      children: [
+                        _buildCroppedPreview(38, 8),
+                        Text('侧栏小像', style: UiText.sans(10.5, color: c.faint)),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Row(
+              spacing: 8,
+              children: [
+                Text('缩放', style: UiText.sans(11.5, color: c.muted)),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 2.5,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 5.5,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 11,
+                      ),
+                      activeTrackColor: c.accent,
+                      inactiveTrackColor: c.border,
+                      thumbColor: c.ink,
+                    ),
+                    child: Slider(
+                      key: const Key('persona-avatar-crop-zoom-slider'),
+                      value: _zoom,
+                      min: 1.0,
+                      max: 3.2,
+                      onChanged: (v) => setState(() => _zoom = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 38,
+                  child: Text(
+                    '${_zoom.toStringAsFixed(2)}x',
+                    textAlign: TextAlign.right,
+                    style: UiText.mono(11, color: c.muted),
+                  ),
+                ),
+                UiChipButton(
+                  height: 24,
+                  onPressed: () => setState(() {
+                    _zoom = 1.0;
+                    _offsetX = 0.0;
+                    _offsetY = 0.0;
+                  }),
+                  children: const [Text('复位')],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          key: const Key('persona-avatar-crop-apply'),
+          onPressed: () => Navigator.pop(context, (
+            zoom: _zoom,
+            offsetX: _offsetX,
+            offsetY: _offsetY,
+          )),
+          child: const Text('应用取景'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AvatarCropGuidePainter extends CustomPainter {
+  const _AvatarCropGuidePainter({required this.borderColor});
+
+  final Color borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final guide = Paint()
+      ..color = Colors.white.withValues(alpha: 0.24)
+      ..strokeWidth = 1;
+    final thirdW = size.width / 3;
+    final thirdH = size.height / 3;
+    canvas.drawLine(Offset(thirdW, 0), Offset(thirdW, size.height), guide);
+    canvas.drawLine(
+      Offset(thirdW * 2, 0),
+      Offset(thirdW * 2, size.height),
+      guide,
+    );
+    canvas.drawLine(Offset(0, thirdH), Offset(size.width, thirdH), guide);
+    canvas.drawLine(
+      Offset(0, thirdH * 2),
+      Offset(size.width, thirdH * 2),
+      guide,
+    );
+    final rim = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(14),
+      ).deflate(1),
+      rim,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _AvatarCropGuidePainter oldDelegate) =>
+      oldDelegate.borderColor != borderColor;
 }

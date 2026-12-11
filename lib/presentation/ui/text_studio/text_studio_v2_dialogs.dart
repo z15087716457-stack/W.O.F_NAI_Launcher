@@ -853,7 +853,7 @@ class _TextStudioPersonaEditorDialogState
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      isEdit ? '编辑玩家人设' : '新建玩家人设',
+                      isEdit ? '编辑主角档案' : '新建主角档案',
                       style: UiText.sans(
                         14.5,
                         weight: FontWeight.w600,

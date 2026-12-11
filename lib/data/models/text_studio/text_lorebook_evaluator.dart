@@ -265,6 +265,9 @@ class TextPersona {
     this.povHint = '',
     this.avatarPath,
     this.avatarSource = TextPersonaAvatarSource.none,
+    this.avatarZoom = 1.0,
+    this.avatarOffsetX = 0.0,
+    this.avatarOffsetY = 0.0,
     this.sayTone = '',
     this.subHint = '',
     this.visualPrompt = '',
@@ -315,6 +318,15 @@ class TextPersona {
   final String povHint;
   final String? avatarPath;
   final TextPersonaAvatarSource avatarSource;
+
+  /// 自定义 PNG 头像缩放倍率（1.0 ~ 3.2，配合弹出式取景框拖拽调整）。
+  final double avatarZoom;
+
+  /// 自定义 PNG 头像水平取景偏移（-1.0 ~ 1.0）。
+  final double avatarOffsetX;
+
+  /// 自定义 PNG 头像垂直取景偏移（-1.0 ~ 1.0）。
+  final double avatarOffsetY;
 
   /// 可选：默认 `<say>` 对话色调提示（如 `#38BDF8`；留空则由模型自由决定）。
   final String sayTone;
@@ -540,6 +552,10 @@ class TextPersona {
     String? avatarPath,
     bool clearAvatarPath = false,
     TextPersonaAvatarSource? avatarSource,
+    double? avatarZoom,
+    double? avatarOffsetX,
+    double? avatarOffsetY,
+    bool resetAvatarCrop = false,
     String? sayTone,
     String? subHint,
     String? visualPrompt,
@@ -558,6 +574,15 @@ class TextPersona {
     povHint: povHint ?? this.povHint,
     avatarPath: clearAvatarPath ? null : (avatarPath ?? this.avatarPath),
     avatarSource: avatarSource ?? this.avatarSource,
+    avatarZoom: resetAvatarCrop
+        ? 1.0
+        : (avatarZoom ?? this.avatarZoom).clamp(1.0, 3.2).toDouble(),
+    avatarOffsetX: resetAvatarCrop
+        ? 0.0
+        : (avatarOffsetX ?? this.avatarOffsetX).clamp(-1.0, 1.0).toDouble(),
+    avatarOffsetY: resetAvatarCrop
+        ? 0.0
+        : (avatarOffsetY ?? this.avatarOffsetY).clamp(-1.0, 1.0).toDouble(),
     sayTone: sayTone ?? this.sayTone,
     subHint: subHint ?? this.subHint,
     visualPrompt: visualPrompt ?? this.visualPrompt,
@@ -578,6 +603,12 @@ class TextPersona {
     if (avatarPath != null && avatarPath!.isNotEmpty) 'avatarPath': avatarPath,
     if (avatarSource != TextPersonaAvatarSource.none)
       'avatarSource': avatarSource.name,
+    if ((avatarZoom - 1.0).abs() >= 0.005)
+      'avatarZoom': double.parse(avatarZoom.toStringAsFixed(3)),
+    if (avatarOffsetX.abs() >= 0.005)
+      'avatarOffsetX': double.parse(avatarOffsetX.toStringAsFixed(3)),
+    if (avatarOffsetY.abs() >= 0.005)
+      'avatarOffsetY': double.parse(avatarOffsetY.toStringAsFixed(3)),
     if (sayTone.isNotEmpty) 'sayTone': sayTone,
     if (subHint.isNotEmpty) 'subHint': subHint,
     if (visualPrompt.isNotEmpty) 'visualPrompt': visualPrompt,
@@ -604,6 +635,15 @@ class TextPersona {
         json['avatarSource'] as String?,
         hasAvatarPath: hasAvatar,
       ),
+      avatarZoom: ((json['avatarZoom'] as num?)?.toDouble() ?? 1.0)
+          .clamp(1.0, 3.2)
+          .toDouble(),
+      avatarOffsetX: ((json['avatarOffsetX'] as num?)?.toDouble() ?? 0.0)
+          .clamp(-1.0, 1.0)
+          .toDouble(),
+      avatarOffsetY: ((json['avatarOffsetY'] as num?)?.toDouble() ?? 0.0)
+          .clamp(-1.0, 1.0)
+          .toDouble(),
       sayTone: (json['sayTone'] as String?)?.trim() ?? '',
       subHint: (json['subHint'] as String?)?.trim() ?? '',
       visualPrompt: (json['visualPrompt'] as String?)?.trim() ?? '',

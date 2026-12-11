@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -20,6 +21,7 @@ class TextStudioSnapshot {
     required this.lorebooks,
     required this.readingPrefs,
     this.folders = const [],
+    this.codexFolders = const [],
     this.lorebookGroups = const [],
     this.generalAssets = TextGeneralAssetPool.empty,
     this.personas = const [],
@@ -32,6 +34,7 @@ class TextStudioSnapshot {
 
   final List<TextStory> stories;
   final List<TextStoryFolder> folders;
+  final List<TextCodexFolder> codexFolders;
   final List<TextLorebookEntry> lorebooks;
   final List<TextLorebookGroup> lorebookGroups;
   final TextGeneralAssetPool generalAssets;
@@ -55,6 +58,7 @@ class TextStudioStorageService {
   static const Set<String> watchedJsonFiles = {
     'stories.json',
     'story_folders.json',
+    'codex_folders.json',
     'lorebooks.json',
     'lorebook_groups.json',
     'general_assets.json',
@@ -663,6 +667,7 @@ class TextStudioStorageService {
   Future<TextStudioSnapshot> loadAll() async {
     final storiesFile = await _file('stories.json');
     final foldersFile = await _file('story_folders.json');
+    final codexFoldersFile = await _file('codex_folders.json');
     final loreFile = await _file('lorebooks.json');
     final loreGroupsFile = await _file('lorebook_groups.json');
     final generalAssetsFile = await _file('general_assets.json');
@@ -713,6 +718,26 @@ class TextStudioStorageService {
       }
     }
 
+    List<TextCodexFolder> codexFolders = [];
+    if (await codexFoldersFile.exists()) {
+      try {
+        final raw = jsonDecode(await codexFoldersFile.readAsString());
+        if (raw is List) {
+          codexFolders = raw
+              .whereType<Map<String, dynamic>>()
+              .map(TextCodexFolder.fromJson)
+              .where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty)
+              .toList();
+          codexFolders.sort((a, b) {
+            final c = a.order.compareTo(b.order);
+            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+          });
+        }
+      } catch (e, s) {
+        AppLogger.e('Failed to parse text_studio/codex_folders.json', e, s);
+      }
+    }
+
     List<TextLorebookEntry> lorebooks = [];
     if (await loreFile.exists()) {
       try {
@@ -738,6 +763,10 @@ class TextStudioStorageService {
               .map(TextLorebookGroup.fromJson)
               .where((g) => g.id.isNotEmpty && g.name.trim().isNotEmpty)
               .toList();
+          lorebookGroups.sort((a, b) {
+            final c = a.order.compareTo(b.order);
+            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+          });
         }
       } catch (e, s) {
         AppLogger.e('Failed to parse text_studio/lorebook_groups.json', e, s);
@@ -907,6 +936,7 @@ class TextStudioStorageService {
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),
       folders: List.unmodifiable(folders),
+      codexFolders: List.unmodifiable(codexFolders),
       lorebooks: List.unmodifiable(lorebooks),
       lorebookGroups: List.unmodifiable(lorebookGroups),
       generalAssets: generalAssets,
@@ -937,6 +967,96 @@ class TextStudioStorageService {
       folders.map((f) => f.toJson()).toList(),
     ),
   );
+
+  Future<void> saveCodexFolders(List<TextCodexFolder> folders) => _enqueueWrite(
+    () => _writeJsonAtomic(
+      'codex_folders.json',
+      folders.map((f) => f.toJson()).toList(),
+    ),
+  );
+
+  /// 估算本地音频文件的响度归一化建议增益（dB，范围 -12.0 ~ +6.0）：
+  /// - 对 PCM WAV（8/16/24-bit）直接测算真实 RMS 响度对齐至目标（AMB -18 dBFS / 其他 -15 dBFS）；
+  /// - 对压缩格式（OGG/MP3/FLAC）优先探测文件头或平滑回退 0.0 dB，零外部依赖、无损原文件。
+  Future<double> estimateNormalizeGainDb(
+    String filePath, {
+    required bool isAmb,
+  }) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) return 0.0;
+      final ext = p.extension(filePath).toLowerCase();
+      if (ext != '.wav') return 0.0;
+      final bytes = await file.readAsBytes();
+      if (bytes.length < 44) return 0.0;
+      final bd = ByteData.sublistView(bytes);
+      // Verify 'RIFF' + 'WAVE'
+      if (bytes[0] != 0x52 ||
+          bytes[1] != 0x49 ||
+          bytes[2] != 0x46 ||
+          bytes[3] != 0x46 ||
+          bytes[8] != 0x57 ||
+          bytes[9] != 0x41 ||
+          bytes[10] != 0x56 ||
+          bytes[11] != 0x45) {
+        return 0.0;
+      }
+      int offset = 12;
+      int bitsPerSample = 16;
+      int audioFormat = 1;
+      int dataOffset = -1;
+      int dataSize = 0;
+      while (offset + 8 <= bytes.length) {
+        final chunkId = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+        final chunkSize = bd.getUint32(offset + 4, Endian.little);
+        final payload = offset + 8;
+        if (chunkId == 'fmt ' && payload + 16 <= bytes.length) {
+          audioFormat = bd.getUint16(payload, Endian.little);
+          bitsPerSample = bd.getUint16(payload + 14, Endian.little);
+        } else if (chunkId == 'data') {
+          dataOffset = payload;
+          dataSize = math.min(chunkSize, bytes.length - payload);
+          break;
+        }
+        offset = payload + chunkSize + (chunkSize.isOdd ? 1 : 0);
+      }
+      if (dataOffset < 0 || dataSize <= 0 || audioFormat != 1) return 0.0;
+      final bytesPerSample = bitsPerSample ~/ 8;
+      if (bytesPerSample != 2 && bytesPerSample != 3 && bytesPerSample != 1) {
+        return 0.0;
+      }
+      final totalSamples = dataSize ~/ bytesPerSample;
+      if (totalSamples <= 0) return 0.0;
+      final step = math.max(1, totalSamples ~/ 16000);
+      double sumSq = 0.0;
+      int count = 0;
+      for (int i = 0; i < totalSamples; i += step) {
+        final pos = dataOffset + i * bytesPerSample;
+        if (pos + bytesPerSample > bytes.length) break;
+        double sample;
+        if (bytesPerSample == 2) {
+          sample = bd.getInt16(pos, Endian.little) / 32768.0;
+        } else if (bytesPerSample == 1) {
+          sample = (bytes[pos] - 128) / 128.0;
+        } else {
+          int v = bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16);
+          if ((v & 0x800000) != 0) v |= 0xFF000000;
+          sample = v.toSigned(32) / 8388608.0;
+        }
+        sumSq += sample * sample;
+        count++;
+      }
+      if (count == 0) return 0.0;
+      final rms = math.sqrt(sumSq / count);
+      if (rms < 1e-5) return 0.0;
+      final rmsDb = 20.0 * (math.log(rms) / math.ln10);
+      final targetDb = isAmb ? -18.0 : -15.0;
+      final delta = (targetDb - rmsDb).clamp(-12.0, 6.0);
+      return (delta * 2.0).round() / 2.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
 
   Future<void> saveLorebooks(List<TextLorebookEntry> entries) => _enqueueWrite(
     () => _writeJsonAtomic(

@@ -13,6 +13,57 @@ import 'text_studio_visual_stage.dart';
 /// 设定集 3.0 子标签枚举。
 enum CodexSubTab { lore, backdrops, audio, characters }
 
+/// 统一轻量化 `?` 悬浮提示图标（合并作用域说明与 GM 演出标签语法，保持主界面短句克制）。
+class CodexHelpTip extends StatelessWidget {
+  const CodexHelpTip({
+    super.key,
+    required this.message,
+  });
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Tooltip(
+      message: message,
+      waitDuration: const Duration(milliseconds: 220),
+      preferBelow: true,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      textStyle: UiText.sans(11.5, color: c.ink, height: 1.5),
+      decoration: BoxDecoration(
+        color: c.raised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.strong),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.dark ? 0.45 : 0.14),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.help,
+        child: Container(
+          width: 16,
+          height: 16,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: c.control,
+            border: Border.all(color: c.strong),
+          ),
+          child: Text(
+            '?',
+            style: UiText.sans(10, weight: FontWeight.w700, color: c.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 故事顶部「继承来源条」（仅第三方 Pi 故事显示）：
 /// 一键勾选本故事要挂载的共享世界观组，以及是否显式启用全局「通用素材库」（策略 2A：按故事勾选，默认不串味）。
 class CodexStoryInheritanceStrip extends StatelessWidget {
@@ -370,12 +421,16 @@ class CodexBackdropsGalleryView extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                '16:9 场景背景画廊 · GM 可通过 <bg id="..." transition="fade|black" blur="true|false"/> 实时切换',
-                style: UiText.sans(11.5, color: c.muted),
-              ),
+            Text(
+              '16:9 场景背景',
+              style: UiText.sans(13, weight: FontWeight.w600, color: c.ink),
             ),
+            const SizedBox(width: 6),
+            const CodexHelpTip(
+              message:
+                  '点击任意缩略图可试看阅读暗角与景深模糊效果；可设为默认开场背景。\nGM 实时切景语法：<bg id="..." transition="fade|black" blur="true|false"/>',
+            ),
+            const Spacer(),
             if (onImportBackdrop != null)
               UiChipButton(
                 key: const Key('codex-import-backdrop-btn'),
@@ -436,7 +491,7 @@ class CodexBackdropsGalleryView extends StatelessWidget {
                         isInherited: item.isInherited,
                         isLocalOverride: item.isLocalOverride,
                         isDefault:
-                            isStoryScope &&
+                            defaultBackdropId != null &&
                             defaultBackdropId == item.asset.id,
                         image: imageResolver?.call(
                           storyIdForResolver,
@@ -461,8 +516,7 @@ class CodexBackdropsGalleryView extends StatelessWidget {
                               ),
                             );
                         },
-                        onSetDefault:
-                            isStoryScope && onSetDefaultBackdrop != null
+                        onSetDefault: onSetDefaultBackdrop != null
                             ? () => onSetDefaultBackdrop!(item.asset.id)
                             : null,
                         onOverride:
@@ -866,10 +920,11 @@ class _BackdropLightboxDialogState extends State<_BackdropLightboxDialog> {
   }
 }
 
-/// 设定集「音乐与音频」页：
-/// 顶部内置统一三轨总线混音条（BGM / AMB / SFX），与故事右侧 320px 控制台双向实时同步（单一数据源）；
-/// 下方分「BGM 背景音乐」与「自定义环境声场与音效」两区管理并支持直接试听。
-class CodexAudioLibraryView extends StatelessWidget {
+/// 设定集「音乐与音频」页（#4 + #5 + #9）：
+/// - 顶部内置统一三轨总线混音条（BGM / AMB / SFX），与故事右侧控制台双向实时同步；
+/// - 通用素材库区分「基础声库（默认暴露，含内置 72 轨覆写/替换/增删/增益）」与「自定义配乐与音效（按故事勾选暴露）」；
+/// - 全部采用紧凑多列音效网格，点 ▶ 极速试听，点卡片在右侧展开详情与响度归一化检查器。
+class CodexAudioLibraryView extends StatefulWidget {
   const CodexAudioLibraryView({
     super.key,
     required this.scopeLabel,
@@ -880,6 +935,9 @@ class CodexAudioLibraryView extends StatelessWidget {
     required this.onImportAudio,
     required this.onEditAudio,
     required this.onDeleteAudio,
+    this.isGeneralPool = false,
+    this.generalAssets = TextGeneralAssetPool.empty,
+    this.groupIdForScope,
   });
 
   final String scopeLabel;
@@ -897,128 +955,336 @@ class CodexAudioLibraryView extends StatelessWidget {
   final ValueChanged<String>? onImportAudio;
   final ValueChanged<TextCustomAudioEntry>? onEditAudio;
   final ValueChanged<TextCustomAudioEntry>? onDeleteAudio;
+  final bool isGeneralPool;
+  final TextGeneralAssetPool generalAssets;
+  final String? groupIdForScope;
 
-  Future<void> _openEditAudioDialog(
-    BuildContext context,
-    TextCustomAudioEntry entry,
-  ) async {
-    final c = context.ui;
-    final nameCtrl = TextEditingController(text: entry.name);
-    final noteCtrl = TextEditingController(text: entry.note);
-    var kind = entry.kindHint;
-    final saved = await showDialog<TextCustomAudioEntry>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-          backgroundColor: c.raised,
-          title: Text(
-            '编辑音频资产 · ${entry.customRef}',
-            style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-          ),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  style: UiText.sans(12.5, color: c.ink),
-                  decoration: InputDecoration(
-                    labelText: '曲目 / 音频名称',
-                    labelStyle: UiText.sans(11.5, color: c.muted),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final opt in const [
-                      ('bgm', 'BGM 配乐'),
-                      ('amb', 'AMB 持续声场'),
-                      ('sfx', 'SFX 瞬发音效'),
-                      ('auto', '通用 (AMB/SFX)'),
-                    ])
-                      _SmallActionChip(
-                        label: opt.$2,
-                        active: kind == opt.$1,
-                        onTap: () => setDialog(() => kind = opt.$1),
-                      ),
-                  ],
-                ),
-                TextField(
-                  controller: noteCtrl,
-                  minLines: 2,
-                  maxLines: 3,
-                  style: UiText.sans(12, color: c.ink),
-                  decoration: InputDecoration(
-                    labelText: '给 GM 的情绪与时机备注',
-                    hintText: '如：压抑低沉的钢琴配乐，适合真相揭晓或深夜独白',
-                    labelStyle: UiText.sans(11.5, color: c.muted),
-                    hintStyle: UiText.sans(11.5, color: c.faint),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                ctx,
-                entry.copyWith(
-                  name: nameCtrl.text.trim().isEmpty
-                      ? entry.name
-                      : nameCtrl.text.trim(),
-                  note: noteCtrl.text.trim(),
-                  kindHint: kind,
-                ),
-              ),
-              child: const Text('保存'),
-            ),
-          ],
+  @override
+  State<CodexAudioLibraryView> createState() => _CodexAudioLibraryViewState();
+}
+
+enum _AudioScopeTab { base, custom }
+
+class _CompactAudioItem {
+  const _CompactAudioItem({
+    required this.tileKey,
+    required this.displayId,
+    required this.name,
+    required this.kindLabel,
+    required this.categoryLabel,
+    required this.note,
+    required this.gainDb,
+    required this.tagSnippet,
+    required this.isBuiltin,
+    required this.isBaseCustom,
+    required this.isReplaced,
+    required this.isPlaying,
+    required this.fileLabel,
+    this.builtinSpec,
+    this.builtinOverride,
+    this.customEntry,
+    this.isInherited = false,
+  });
+
+  final String tileKey;
+  final String displayId;
+  final String name;
+  final String kindLabel;
+  final String categoryLabel;
+  final String note;
+  final double gainDb;
+  final String tagSnippet;
+  final bool isBuiltin;
+  final bool isBaseCustom;
+  final bool isReplaced;
+  final bool isPlaying;
+  final String fileLabel;
+  final TextSoundAssetSpec? builtinSpec;
+  final TextBaseSoundOverride? builtinOverride;
+  final TextCustomAudioEntry? customEntry;
+  final bool isInherited;
+}
+
+class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
+  _AudioScopeTab _scopeTab = _AudioScopeTab.base;
+  String _categoryFilter = '全部';
+  String _searchQuery = '';
+  String? _selectedTileKey;
+  final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _inspNameCtrl = TextEditingController();
+  final TextEditingController _inspNoteCtrl = TextEditingController();
+  String? _syncedInspKey;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _inspNameCtrl.dispose();
+    _inspNoteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant CodexAudioLibraryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isGeneralPool != widget.isGeneralPool ||
+        oldWidget.groupIdForScope != widget.groupIdForScope) {
+      _selectedTileKey = null;
+      _syncedInspKey = null;
+      _categoryFilter = '全部';
+      _searchQuery = '';
+      _searchCtrl.clear();
+    }
+  }
+
+  List<_CompactAudioItem> _buildBaseSoundItems() {
+    final previewId = widget.soundscape.previewingId;
+    final overrides = widget.generalAssets.builtinSoundOverrides;
+    final out = <_CompactAudioItem>[];
+
+    // 1. 用户自由新增到「基础声库（默认暴露）」的条目放最前便于编辑
+    for (final entry in widget.generalAssets.baseAudioEntries) {
+      final kind = entry.isBgm
+          ? 'BGM'
+          : (entry.isSfx ? 'SFX' : 'AMB');
+      final tag = entry.isBgm
+          ? '<bgm id="${entry.customRef}" vol="0.65" fade="1200"/>'
+          : (entry.isSfx
+                ? '<sfx id="${entry.customRef}"/>'
+                : '<amb id="${entry.customRef}" vol="0.6"/>');
+      out.add(
+        _CompactAudioItem(
+          tileKey: 'base_custom:${entry.id}',
+          displayId: entry.customRef,
+          name: entry.name,
+          kindLabel: kind,
+          categoryLabel: '用户基础',
+          note: entry.note,
+          gainDb: entry.gainDb,
+          tagSnippet: tag,
+          isBuiltin: false,
+          isBaseCustom: true,
+          isReplaced: false,
+          isPlaying: previewId == entry.customRef,
+          fileLabel: entry.fileName,
+          customEntry: entry,
         ),
-      ),
-    );
-    nameCtrl.dispose();
-    noteCtrl.dispose();
-    if (saved != null) {
-      onEditAudio?.call(saved);
+      );
+    }
+
+    // 2. 内置 72 轨基础声库（应用用户改名/标注/替换/增益/移除状态）
+    for (final spec in [...kTextBuiltinAmbSounds, ...kTextBuiltinSfxSounds]) {
+      final ov = overrides[spec.id];
+      if (ov != null && ov.hidden) continue;
+      final name = (ov?.customLabelZh?.trim().isNotEmpty ?? false)
+          ? ov!.customLabelZh!.trim()
+          : spec.labelZh;
+      final note = (ov?.customNote?.trim().isNotEmpty ?? false)
+          ? ov!.customNote!.trim()
+          : spec.labelEn;
+      final tag = spec.isAmbience
+          ? '<amb id="${spec.id}" vol="0.6"/>'
+          : '<sfx id="${spec.id}"/>';
+      out.add(
+        _CompactAudioItem(
+          tileKey: 'builtin:${spec.id}',
+          displayId: spec.id,
+          name: name,
+          kindLabel: spec.isAmbience ? 'AMB' : 'SFX',
+          categoryLabel: spec.category.labelZh,
+          note: note,
+          gainDb: ov?.gainDb ?? 0.0,
+          tagSnippet: tag,
+          isBuiltin: true,
+          isBaseCustom: false,
+          isReplaced: ov?.hasReplacedFile ?? false,
+          isPlaying: previewId == spec.id,
+          fileLabel: (ov?.hasReplacedFile ?? false)
+              ? '已替换: ${ov!.customFileName}'
+              : '内置 ${spec.assetPath.split('/').last}',
+          builtinSpec: spec,
+          builtinOverride: ov,
+        ),
+      );
+    }
+    return out;
+  }
+
+  List<_CompactAudioItem> _buildCustomItems() {
+    final previewId = widget.soundscape.previewingId;
+    return [
+      for (final item in widget.items)
+        () {
+          final e = item.entry;
+          final kind = e.isBgm ? 'BGM' : (e.isSfx ? 'SFX' : 'AMB');
+          final tag = e.isBgm
+              ? '<bgm id="${e.customRef}" vol="0.65" fade="1200"/>'
+              : (e.isSfx
+                    ? '<sfx id="${e.customRef}"/>'
+                    : '<amb id="${e.customRef}" vol="0.6"/>');
+          return _CompactAudioItem(
+            tileKey: 'custom:${e.id}',
+            displayId: e.customRef,
+            name: e.name,
+            kindLabel: kind,
+            categoryLabel: item.sourceLabel,
+            note: e.note,
+            gainDb: e.gainDb,
+            tagSnippet: tag,
+            isBuiltin: false,
+            isBaseCustom: false,
+            isReplaced: false,
+            isPlaying: previewId == e.customRef,
+            fileLabel: e.fileName,
+            customEntry: e,
+            isInherited: item.isInherited,
+          );
+        }(),
+    ];
+  }
+
+  void _syncInspectorFields(_CompactAudioItem? item) {
+    if (item == null) {
+      _syncedInspKey = null;
+      return;
+    }
+    if (_syncedInspKey != item.tileKey) {
+      _syncedInspKey = item.tileKey;
+      _inspNameCtrl.text = item.name;
+      _inspNoteCtrl.text = item.note;
+    }
+  }
+
+  void _auditionItem(_CompactAudioItem item) {
+    if (item.isBuiltin && item.builtinSpec != null) {
+      widget.actions.onAuditionBuiltinSound?.call(item.builtinSpec!.id);
+    } else if (item.customEntry != null) {
+      widget.actions.onAuditionCustomAudio?.call(
+        item.customEntry!,
+        storyId: widget.storyIdForAudition,
+      );
+    }
+  }
+
+  void _saveInspectorText(_CompactAudioItem item) {
+    final newName = _inspNameCtrl.text.trim();
+    final newNote = _inspNoteCtrl.text.trim();
+    if (item.isBuiltin && item.builtinSpec != null) {
+      final spec = item.builtinSpec!;
+      widget.actions.onUpdateBuiltinSoundOverride?.call(
+        spec.id,
+        (cur) => cur.copyWith(
+          customLabelZh: newName == spec.labelZh || newName.isEmpty
+              ? null
+              : newName,
+          clearCustomLabelZh: newName == spec.labelZh || newName.isEmpty,
+          customNote: newNote == spec.labelEn || newNote.isEmpty
+              ? null
+              : newNote,
+          clearCustomNote: newNote == spec.labelEn || newNote.isEmpty,
+        ),
+      );
+    } else if (item.isBaseCustom && item.customEntry != null) {
+      widget.actions.onUpdateBaseAudio?.call(
+        item.customEntry!.copyWith(
+          name: newName.isEmpty ? item.customEntry!.name : newName,
+          note: newNote,
+        ),
+      );
+    } else if (!item.isInherited && item.customEntry != null) {
+      widget.onEditAudio?.call(
+        item.customEntry!.copyWith(
+          name: newName.isEmpty ? item.customEntry!.name : newName,
+          note: newNote,
+        ),
+      );
+    }
+  }
+
+  void _updateItemGain(_CompactAudioItem item, double db) {
+    final snapped = (db * 2).round() / 2.0;
+    if (item.isBuiltin && item.builtinSpec != null) {
+      widget.actions.onUpdateBuiltinSoundOverride?.call(
+        item.builtinSpec!.id,
+        (cur) => cur.copyWith(gainDb: snapped),
+      );
+    } else if (item.isBaseCustom && item.customEntry != null) {
+      widget.actions.onUpdateBaseAudio?.call(
+        item.customEntry!.copyWith(gainDb: snapped),
+      );
+    } else if (!item.isInherited && item.customEntry != null) {
+      widget.onEditAudio?.call(item.customEntry!.copyWith(gainDb: snapped));
+    }
+  }
+
+  void _updateItemKind(_CompactAudioItem item, String kindHint) {
+    if (item.customEntry == null || item.isInherited) return;
+    final next = item.customEntry!.copyWith(kindHint: kindHint);
+    if (item.isBaseCustom) {
+      widget.actions.onUpdateBaseAudio?.call(next);
+    } else {
+      widget.onEditAudio?.call(next);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final bgmItems = items
-        .where((i) => i.entry.isBgm)
-        .toList(growable: false);
-    final ambSfxItems = items
-        .where((i) => !i.entry.isBgm)
-        .toList(growable: false);
-    final activeBgmId = soundscape.activeBgm?.id;
-    final activeAmbIds = {for (final l in soundscape.activeLayers) l.id};
+    final soundscape = widget.soundscape;
+    final showingBase = widget.isGeneralPool && _scopeTab == _AudioScopeTab.base;
+    final baseItems = widget.isGeneralPool
+        ? _buildBaseSoundItems()
+        : const <_CompactAudioItem>[];
+    final customItems = _buildCustomItems();
+    final activeSource = showingBase ? baseItems : customItems;
+
+    // 分类胶囊（含「已修改」）
+    final categories = <String>['全部'];
+    for (final it in activeSource) {
+      if (!categories.contains(it.categoryLabel)) {
+        categories.add(it.categoryLabel);
+      }
+    }
+    if (showingBase &&
+        activeSource.any((it) => it.isReplaced || it.gainDb.abs() >= 0.05)) {
+      categories.add('已修改');
+    }
+    if (!categories.contains(_categoryFilter)) {
+      _categoryFilter = '全部';
+    }
+
+    final q = _searchQuery.trim().toLowerCase();
+    final filtered = activeSource.where((it) {
+      if (_categoryFilter == '已修改') {
+        if (!it.isReplaced && it.gainDb.abs() < 0.05) return false;
+      } else if (_categoryFilter != '全部' &&
+          it.categoryLabel != _categoryFilter) {
+        return false;
+      }
+      if (q.isNotEmpty &&
+          !it.name.toLowerCase().contains(q) &&
+          !it.displayId.toLowerCase().contains(q) &&
+          !it.note.toLowerCase().contains(q)) {
+        return false;
+      }
+      return true;
+    }).toList(growable: false);
+
+    final selectedItem = _selectedTileKey == null
+        ? null
+        : activeSource.where((it) => it.tileKey == _selectedTileKey).firstOrNull;
+    _syncInspectorFields(selectedItem);
+
+    final hiddenBuiltinCount = widget.generalAssets.hiddenBuiltinIds.length;
 
     return Column(
       key: const Key('codex-audio-library'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+      spacing: 14,
       children: [
         // 统一三轨总线音量混音条（与故事右侧控制台实时双向同步）
         Container(
           key: const Key('codex-unified-audio-mixer'),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           decoration: BoxDecoration(
             color: c.card,
             borderRadius: BorderRadius.circular(10),
@@ -1026,7 +1292,7 @@ class CodexAudioLibraryView extends StatelessWidget {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
+            spacing: 8,
             children: [
               Row(
                 children: [
@@ -1046,51 +1312,52 @@ class CodexAudioLibraryView extends StatelessWidget {
                       color: c.ink,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '与故事右侧控制台实时同步',
-                    style: UiText.sans(11, color: c.faint),
+                  const SizedBox(width: 6),
+                  const CodexHelpTip(
+                    message: '与故事工坊右侧声场控制台实时双向同步；设定集试听使用独立通道，不打断或污染故事声场。',
                   ),
                   const Spacer(),
-                  if (soundscape.activeBgm != null ||
-                      soundscape.activeLayers.isNotEmpty)
+                  if (soundscape.previewingId != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: _SmallActionChip(
-                        label: '全部淡出',
-                        onTap: () => actions.onSoundscapeFadeAll?.call(),
+                        key: const Key('codex-mixer-stop-preview-btn'),
+                        label: '停止试听',
+                        onTap: () =>
+                            widget.actions.onStopSoundscapePreview?.call(),
                       ),
                     ),
                   _SmallActionChip(
                     key: const Key('codex-mixer-mute-btn'),
                     label: soundscape.muted ? '已静音 · 恢复' : '静音',
                     active: soundscape.muted,
-                    onTap: () =>
-                        actions.onSoundscapeSetMuted?.call(!soundscape.muted),
+                    onTap: () => widget.actions.onSoundscapeSetMuted?.call(
+                      !soundscape.muted,
+                    ),
                   ),
                 ],
               ),
               LayoutBuilder(
                 builder: (ctx, box) {
-                  final wide = box.maxWidth >= 660;
+                  final wide = box.maxWidth >= 640;
                   final sliders = [
                     _CodexBusSlider(
                       key: const Key('codex-mixer-bgm-slider'),
                       title: 'BGM 配乐',
-                      subtitle: '单轨互斥淡入淡出',
+                      subtitle: '单轨淡入淡出',
                       value: soundscape.bgmVolume,
                       muted: soundscape.muted,
                       onChanged: (v) =>
-                          actions.onSoundscapeSetBgmVolume?.call(v),
+                          widget.actions.onSoundscapeSetBgmVolume?.call(v),
                     ),
                     _CodexBusSlider(
                       key: const Key('codex-mixer-amb-slider'),
                       title: 'AMB 环境',
-                      subtitle: '多轨铺底不打断',
+                      subtitle: '多轨铺底',
                       value: soundscape.ambVolume,
                       muted: soundscape.muted,
                       onChanged: (v) =>
-                          actions.onSoundscapeSetAmbVolume?.call(v),
+                          widget.actions.onSoundscapeSetAmbVolume?.call(v),
                     ),
                     _CodexBusSlider(
                       key: const Key('codex-mixer-sfx-slider'),
@@ -1099,15 +1366,13 @@ class CodexAudioLibraryView extends StatelessWidget {
                       value: soundscape.sfxVolume,
                       muted: soundscape.muted,
                       onChanged: (v) =>
-                          actions.onSoundscapeSetSfxVolume?.call(v),
+                          widget.actions.onSoundscapeSetSfxVolume?.call(v),
                     ),
                   ];
                   if (wide) {
                     return Row(
                       spacing: 14,
-                      children: [
-                        for (final s in sliders) Expanded(child: s),
-                      ],
+                      children: [for (final s in sliders) Expanded(child: s)],
                     );
                   }
                   return Column(spacing: 8, children: sliders);
@@ -1117,85 +1382,792 @@ class CodexAudioLibraryView extends StatelessWidget {
           ),
         ),
 
-        // 区段 1：BGM 背景音乐
-        _AudioSectionHeader(
-          title: 'BGM 背景音乐',
-          subtitle: 'GM 使用 <bgm id="custom:..." vol="0.65" fade="1200"/> 切歌，绝不打断雨声等环境铺底',
-          count: bgmItems.length,
-          actionLabel: '导入 BGM',
-          actionKey: const Key('codex-import-bgm-btn'),
-          onAction: onImportAudio == null ? null : () => onImportAudio!('bgm'),
-        ),
-        if (bgmItems.isEmpty)
-          _EmptyAudioHint(
-            text: '$scopeLabel 暂无背景音乐 · 支持 .mp3 / .ogg / .wav / .flac / .m4a',
-          )
-        else
-          Column(
-            spacing: 8,
-            children: [
-              for (final item in bgmItems)
-                _AudioTrackRow(
-                  entry: item.entry,
-                  sourceLabel: item.sourceLabel,
-                  isInherited: item.isInherited,
-                  isPlaying: activeBgmId == item.entry.customRef,
-                  tagSnippet:
-                      '<bgm id="${item.entry.customRef}" vol="0.65" fade="1200"/>',
-                  onPlayToggle: () => actions.onAuditionCustomAudio?.call(
-                    item.entry,
-                    storyId: storyIdForAudition,
+        // 作用域切换栏（通用素材库：基础声库 vs 自定义配乐与音效；设定包：项目配乐与音效）
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                if (widget.isGeneralPool) ...[
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _AudioScopePill(
+                          key: const Key('codex-audio-tab-base'),
+                          label: '基础声库 (${baseItems.length})',
+                          selected: showingBase,
+                          onTap: () => setState(() {
+                            _scopeTab = _AudioScopeTab.base;
+                            _categoryFilter = '全部';
+                            _selectedTileKey = null;
+                          }),
+                        ),
+                        _AudioScopePill(
+                          key: const Key('codex-audio-tab-custom'),
+                          label: '自定义配乐与音效 (${customItems.length})',
+                          selected: !showingBase,
+                          onTap: () => setState(() {
+                            _scopeTab = _AudioScopeTab.custom;
+                            _categoryFilter = '全部';
+                            _selectedTileKey = null;
+                          }),
+                        ),
+                      ],
+                    ),
                   ),
-                  onEdit: !item.isInherited && onEditAudio != null
-                      ? () => _openEditAudioDialog(context, item.entry)
-                      : null,
-                  onDelete: !item.isInherited && onDeleteAudio != null
-                      ? () => onDeleteAudio!(item.entry)
-                      : null,
+                  Text(
+                    showingBase ? '默认暴露给所有第三方故事' : '按故事勾选「通用素材库」后暴露',
+                    style: UiText.sans(11.5, color: c.muted),
+                  ),
+                  // 合并为单个 ? 悬浮提示（包含作用域区别 + GM 调用语法）
+                  CodexHelpTip(
+                    key: const Key('codex-audio-scope-help-tip'),
+                    message: showingBase
+                        ? '基础声库（默认暴露）：无需在故事中手动勾选，所有第三方故事默认可用。\n支持自由新增、编辑、替换本地音频、单轨增益/响度归一化与移除（内置项随时可还原默认）。\nGM 调用示例：<amb id="rain" vol="0.6"/>  /  <sfx id="knock"/>'
+                        : '自定义配乐与音效（按需暴露）：仅在故事会话中勾选「通用素材库」后才暴露给该故事的 GM，避免特定题材配乐串味。\nGM 调用示例：<bgm id="custom:..." vol="0.65" fade="1200"/>  /  <amb id="custom:..."/>',
+                  ),
+                ] else ...[
+                  Text(
+                    '项目配乐与音效',
+                    style: UiText.sans(
+                      13,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  Text(
+                    '${customItems.length}',
+                    style: UiText.mono(11, color: c.faint),
+                  ),
+                  const CodexHelpTip(
+                    message:
+                        '点卡片左侧 ▶ 极速试听，点卡片本体在右侧展开详情微调单轨增益或替换文件。\nGM 调用示例：<bgm id="custom:..." vol="0.65" fade="1200"/>  /  <amb id="custom:..."/>  /  <sfx id="custom:..."/>',
+                  ),
+                ],
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (showingBase && hiddenBuiltinCount > 0)
+                  UiChipButton(
+                    key: const Key('codex-restore-removed-builtins-btn'),
+                    height: 28,
+                    onPressed: widget.actions.onRestoreAllRemovedBuiltinSounds,
+                    children: [Text('还原已移除 ($hiddenBuiltinCount)')],
+                  ),
+                if (showingBase && widget.actions.onImportBaseAudio != null)
+                  UiChipButton(
+                    key: const Key('codex-import-base-audio-btn'),
+                    height: 28,
+                    primary: true,
+                    onPressed: () =>
+                        widget.actions.onImportBaseAudio!(kindHint: 'sfx'),
+                    children: const [
+                      Icon(Icons.add_rounded, size: 14),
+                      Text('新增基础音效'),
+                    ],
+                  )
+                else if (!showingBase && widget.onImportAudio != null) ...[
+                  UiChipButton(
+                    key: const Key('codex-import-bgm-btn'),
+                    height: 28,
+                    primary: true,
+                    onPressed: () => widget.onImportAudio!('bgm'),
+                    children: const [
+                      Icon(Icons.add_rounded, size: 14),
+                      Text('导入 BGM'),
+                    ],
+                  ),
+                  UiChipButton(
+                    key: const Key('codex-import-amb-sfx-btn'),
+                    height: 28,
+                    onPressed: () => widget.onImportAudio!('amb'),
+                    children: const [
+                      Icon(Icons.add_rounded, size: 14),
+                      Text('导入环境 / 音效'),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+
+        // 筛选行（搜索 + 分类胶囊 + 操作提示）
+        if (activeSource.length > 4 || showingBase)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: 170,
+                height: 27,
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  style: UiText.sans(11.5, color: c.ink),
+                  decoration: InputDecoration(
+                    hintText: '搜索名称 / ID…',
+                    hintStyle: UiText.sans(11.5, color: c.faint),
+                    isDense: true,
+                    filled: true,
+                    fillColor: c.control,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide(
+                        color: c.accent.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              for (final cat in categories)
+                _SmallActionChip(
+                  label: cat,
+                  active: _categoryFilter == cat,
+                  onTap: () => setState(() => _categoryFilter = cat),
+                ),
+              if (selectedItem == null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    '点 ▶ 极速试听 · 点卡片展开详情与增益',
+                    style: UiText.sans(11, color: c.faint),
+                  ),
                 ),
             ],
           ),
 
-        // 区段 2：自定义环境声场与音效
-        _AudioSectionHeader(
-          title: '自定义环境声场与音效',
-          subtitle: 'GM 可通过 <amb id="custom:..."/> 循环铺底或 <sfx id="custom:..."/> 瞬发播放',
-          count: ambSfxItems.length,
-          actionLabel: '导入环境声 / 音效',
-          actionKey: const Key('codex-import-amb-sfx-btn'),
-          onAction: onImportAudio == null ? null : () => onImportAudio!('amb'),
+        // 主体：左侧紧凑多列音效网格 + 右侧点击展开详情检查器（#5）
+        LayoutBuilder(
+          builder: (ctx, box) {
+            final showSideInspector = selectedItem != null && box.maxWidth >= 680;
+            final gridArea = filtered.isEmpty
+                ? _EmptyAudioHint(
+                    text: showingBase
+                        ? '没有匹配的基础声库条目'
+                        : '${widget.scopeLabel} 暂无音频 · 支持 .mp3 / .ogg / .wav / .flac / .m4a',
+                  )
+                : LayoutBuilder(
+                    builder: (_, gridBox) {
+                      const minTileW = 166.0;
+                      const gap = 8.0;
+                      final cols = ((gridBox.maxWidth + gap) / (minTileW + gap))
+                          .floor()
+                          .clamp(1, 5);
+                      final tileW =
+                          (gridBox.maxWidth - gap * (cols - 1)) / cols;
+                      return Wrap(
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: [
+                          for (final item in filtered)
+                            SizedBox(
+                              width: tileW,
+                              child: _CompactAudioTile(
+                                key: Key('codex-audio-tile-${item.tileKey}'),
+                                item: item,
+                                selected: _selectedTileKey == item.tileKey,
+                                onPlayToggle: () => _auditionItem(item),
+                                onSelect: () => setState(() {
+                                  _selectedTileKey =
+                                      _selectedTileKey == item.tileKey
+                                      ? null
+                                      : item.tileKey;
+                                  _syncedInspKey = null;
+                                }),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  );
+
+            if (selectedItem == null) {
+              return gridArea;
+            }
+            final inspector = _buildAudioInspector(context, selectedItem);
+            if (showSideInspector) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 14,
+                children: [
+                  Expanded(child: gridArea),
+                  SizedBox(width: 292, child: inspector),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [inspector, gridArea],
+            );
+          },
         ),
-        if (ambSfxItems.isEmpty)
-          _EmptyAudioHint(
-            text: '$scopeLabel 暂无自定义环境声场或音效（内置 38+ 通用声场随时可用，无需重复导入）',
-          )
-        else
-          Column(
-            spacing: 8,
+      ],
+    );
+  }
+
+  Widget _buildAudioInspector(BuildContext context, _CompactAudioItem item) {
+    final c = context.ui;
+    final canEdit = !item.isInherited;
+    final gainSign = item.gainDb > 0 ? '+' : '';
+    final canRestoreBuiltin =
+        item.isBuiltin &&
+        item.builtinOverride != null &&
+        item.builtinOverride!.hasAnyCustomization;
+
+    return Container(
+      key: const Key('codex-audio-inspector'),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.strong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
             children: [
-              for (final item in ambSfxItems)
-                _AudioTrackRow(
-                  entry: item.entry,
-                  sourceLabel: item.sourceLabel,
-                  isInherited: item.isInherited,
-                  isPlaying: activeAmbIds.contains(item.entry.customRef),
-                  tagSnippet: item.entry.isSfx
-                      ? '<sfx id="${item.entry.customRef}"/>'
-                      : '<amb id="${item.entry.customRef}" vol="0.6"/>',
-                  onPlayToggle: () => actions.onAuditionCustomAudio?.call(
-                    item.entry,
-                    storyId: storyIdForAudition,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              13,
+                              weight: FontWeight.w700,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        if (item.isReplaced)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE5A00D)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '已替换',
+                              style: UiText.sans(
+                                9.5,
+                                weight: FontWeight.w600,
+                                color: const Color(0xFFF5C76B),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      item.displayId,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.mono(10.5, color: c.faint),
+                    ),
+                  ],
+                ),
+              ),
+              _SmallActionChip(
+                label: item.isPlaying ? '■ 停止' : '▶ 试听',
+                active: item.isPlaying,
+                onTap: () => _auditionItem(item),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                key: const Key('codex-audio-inspector-close'),
+                onTap: () => setState(() => _selectedTileKey = null),
+                borderRadius: BorderRadius.circular(5),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(Icons.close_rounded, size: 15, color: c.muted),
+                ),
+              ),
+            ],
+          ),
+          Divider(height: 1, color: c.border),
+          // 名称
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('名称', style: UiText.sans(11, color: c.muted)),
+                  Text(
+                    item.isBuiltin
+                        ? '内置底库'
+                        : (item.isBaseCustom ? '基础声库自建' : item.categoryLabel),
+                    style: UiText.sans(10.5, color: c.faint),
                   ),
-                  onEdit: !item.isInherited && onEditAudio != null
-                      ? () => _openEditAudioDialog(context, item.entry)
-                      : null,
-                  onDelete: !item.isInherited && onDeleteAudio != null
-                      ? () => onDeleteAudio!(item.entry)
-                      : null,
+                ],
+              ),
+              TextField(
+                controller: _inspNameCtrl,
+                enabled: canEdit,
+                style: UiText.sans(12, color: c.ink),
+                onSubmitted: (_) => _saveInspectorText(item),
+                onTapOutside: (_) => _saveInspectorText(item),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: c.control,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // 自定义音频类型切换（BGM / AMB / SFX）
+          if (!item.isBuiltin && canEdit && item.customEntry != null)
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final opt in const [
+                  ('bgm', 'BGM 配乐'),
+                  ('amb', 'AMB 环境'),
+                  ('sfx', 'SFX 音效'),
+                ])
+                  _SmallActionChip(
+                    label: opt.$2,
+                    active: item.customEntry!.kindHint == opt.$1 ||
+                        (opt.$1 == 'amb' &&
+                            item.customEntry!.kindHint == 'auto'),
+                    onTap: () => _updateItemKind(item, opt.$1),
+                  ),
+              ],
+            ),
+          // 单轨无损增益微调 & 一键响度归一化
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('单轨增益（无损）', style: UiText.sans(11, color: c.muted)),
+                  Text(
+                    '$gainSign${item.gainDb.toStringAsFixed(1)} dB',
+                    style: UiText.mono(11, color: c.ink),
+                  ),
+                ],
+              ),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 5.5,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 10,
+                  ),
+                  activeTrackColor: c.accent,
+                  inactiveTrackColor: c.border,
+                  thumbColor: c.ink,
+                ),
+                child: Slider(
+                  key: const Key('codex-audio-gain-slider'),
+                  value: item.gainDb.clamp(-12.0, 6.0),
+                  min: -12.0,
+                  max: 6.0,
+                  divisions: 36,
+                  onChanged: canEdit ? (v) => _updateItemGain(item, v) : null,
+                ),
+              ),
+              if (canEdit)
+                Row(
+                  spacing: 6,
+                  children: [
+                    Expanded(
+                      child: UiChipButton(
+                        key: const Key('codex-audio-normalize-btn'),
+                        height: 24,
+                        onPressed: widget.actions.onNormalizeAudioTrack == null
+                            ? null
+                            : () => widget.actions.onNormalizeAudioTrack!(
+                                builtinId: item.builtinSpec?.id,
+                                audioId: item.customEntry?.id,
+                                groupId: widget.groupIdForScope,
+                                isGeneral:
+                                    widget.isGeneralPool && !item.isBaseCustom,
+                                isBaseCustom: item.isBaseCustom,
+                              ),
+                        children: const [Text('一键响度归一化')],
+                      ),
+                    ),
+                    UiChipButton(
+                      height: 24,
+                      onPressed: () => _updateItemGain(item, 0.0),
+                      children: const [Text('归零')],
+                    ),
+                  ],
                 ),
             ],
           ),
-      ],
+          // GM 演出标注
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text('GM 演出标注', style: UiText.sans(11, color: c.muted)),
+              TextField(
+                controller: _inspNoteCtrl,
+                enabled: canEdit,
+                minLines: 2,
+                maxLines: 3,
+                style: UiText.sans(11.5, color: c.ink),
+                onSubmitted: (_) => _saveInspectorText(item),
+                onTapOutside: (_) => _saveInspectorText(item),
+                decoration: InputDecoration(
+                  hintText: '填写使用时机或氛围备注…',
+                  hintStyle: UiText.sans(11.5, color: c.faint),
+                  isDense: true,
+                  filled: true,
+                  fillColor: c.control,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            '音源：${item.fileLabel}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.mono(10, color: c.faint),
+          ),
+          Divider(height: 1, color: c.border),
+          // 底部操作按钮
+          Row(
+            spacing: 6,
+            children: [
+              if (canEdit)
+                Expanded(
+                  child: UiChipButton(
+                    key: const Key('codex-audio-replace-btn'),
+                    height: 26,
+                    onPressed: () {
+                      if (item.isBuiltin && item.builtinSpec != null) {
+                        widget.actions.onReplaceBuiltinSoundFile?.call(
+                          item.builtinSpec!.id,
+                        );
+                      } else if (item.isBaseCustom &&
+                          item.customEntry != null) {
+                        widget.actions.onReplaceBaseAudioFile?.call(
+                          item.customEntry!.id,
+                        );
+                      } else if (item.customEntry != null) {
+                        widget.actions.onReplaceScopedAudioFile?.call(
+                          audioId: item.customEntry!.id,
+                          groupId: widget.groupIdForScope,
+                          isGeneral: widget.isGeneralPool,
+                        );
+                      }
+                    },
+                    children: const [Text('替换文件')],
+                  ),
+                ),
+              Expanded(
+                child: UiChipButton(
+                  height: 26,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: item.tagSnippet));
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text('已复制 ${item.tagSnippet}'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                  },
+                  children: const [Text('复制标签')],
+                ),
+              ),
+            ],
+          ),
+          if (canEdit)
+            Row(
+              spacing: 6,
+              children: [
+                if (canRestoreBuiltin)
+                  Expanded(
+                    child: UiChipButton(
+                      key: const Key('codex-audio-restore-builtin-btn'),
+                      height: 26,
+                      onPressed: () =>
+                          widget.actions.onRestoreBuiltinSoundDefault?.call(
+                            item.builtinSpec!.id,
+                          ),
+                      children: const [Text('还原默认')],
+                    ),
+                  ),
+                Expanded(
+                  child: UiChipButton(
+                    key: const Key('codex-audio-delete-btn'),
+                    height: 26,
+                    onPressed: () {
+                      if (item.isBuiltin && item.builtinSpec != null) {
+                        widget.actions.onUpdateBuiltinSoundOverride?.call(
+                          item.builtinSpec!.id,
+                          (cur) => cur.copyWith(hidden: true),
+                        );
+                        setState(() => _selectedTileKey = null);
+                      } else if (item.isBaseCustom &&
+                          item.customEntry != null) {
+                        widget.actions.onDeleteBaseAudio?.call(
+                          item.customEntry!.id,
+                        );
+                        setState(() => _selectedTileKey = null);
+                      } else if (item.customEntry != null) {
+                        widget.onDeleteAudio?.call(item.customEntry!);
+                        setState(() => _selectedTileKey = null);
+                      }
+                    },
+                    children: [
+                      Text(
+                        item.isBuiltin ? '移出基础声库' : '删除此音频',
+                        style: TextStyle(color: c.error),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudioScopePill extends StatelessWidget {
+  const _AudioScopePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? c.raised : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(
+          label,
+          style: UiText.sans(
+            11.5,
+            weight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? c.ink : c.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactAudioTile extends StatelessWidget {
+  const _CompactAudioTile({
+    super.key,
+    required this.item,
+    required this.selected,
+    required this.onPlayToggle,
+    required this.onSelect,
+  });
+
+  final _CompactAudioItem item;
+  final bool selected;
+  final VoidCallback onPlayToggle;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final kindColor = switch (item.kindLabel) {
+      'BGM' => c.accent,
+      'AMB' => const Color(0xFF47B881),
+      _ => const Color(0xFFE5A00D),
+    };
+    final gainText = item.gainDb.abs() >= 0.05
+        ? '${item.gainDb > 0 ? '+' : ''}${item.gainDb.toStringAsFixed(1)}dB'
+        : null;
+    return InkWell(
+      onTap: onSelect,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.fromLTRB(7, 0, 9, 0),
+        decoration: BoxDecoration(
+          color: item.isPlaying
+              ? const Color(0xFF30A46C).withValues(alpha: 0.12)
+              : (selected ? c.raised : c.card),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: item.isPlaying
+                ? const Color(0xFF30A46C).withValues(alpha: 0.45)
+                : (selected ? c.accent.withValues(alpha: 0.5) : c.border),
+          ),
+        ),
+        child: Row(
+          spacing: 8,
+          children: [
+            InkWell(
+              onTap: onPlayToggle,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: item.isPlaying
+                      ? const Color(0xFF30A46C)
+                      : c.control,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: item.isPlaying
+                        ? const Color(0xFF30A46C)
+                        : c.border,
+                  ),
+                ),
+                child: Icon(
+                  item.isPlaying
+                      ? Icons.stop_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 16,
+                  color: item.isPlaying ? Colors.white : c.ink,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 1,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w500,
+                      color: c.ink,
+                    ),
+                  ),
+                  Row(
+                    spacing: 5,
+                    children: [
+                      Text(
+                        item.kindLabel,
+                        style: UiText.mono(
+                          9.5,
+                          weight: FontWeight.w600,
+                          color: kindColor,
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          item.categoryLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(10, color: c.faint),
+                        ),
+                      ),
+                      if (gainText != null)
+                        Text(
+                          gainText,
+                          style: UiText.mono(9.5, color: c.muted),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (item.isReplaced)
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFFE5A00D),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1222,7 +2194,7 @@ class _CodexBusSlider extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 82,
+          width: 78,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 1,
@@ -1275,66 +2247,6 @@ class _CodexBusSlider extends StatelessWidget {
   }
 }
 
-class _AudioSectionHeader extends StatelessWidget {
-  const _AudioSectionHeader({
-    required this.title,
-    required this.subtitle,
-    required this.count,
-    required this.actionLabel,
-    required this.actionKey,
-    this.onAction,
-  });
-
-  final String title;
-  final String subtitle;
-  final int count;
-  final String actionLabel;
-  final Key actionKey;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Row(
-                spacing: 6,
-                children: [
-                  Text(
-                    title,
-                    style: UiText.sans(
-                      13.5,
-                      weight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                  Text('$count', style: UiText.mono(11, color: c.faint)),
-                ],
-              ),
-              Text(subtitle, style: UiText.sans(11, color: c.faint)),
-            ],
-          ),
-        ),
-        if (onAction != null)
-          UiChipButton(
-            key: actionKey,
-            height: 28,
-            onPressed: onAction,
-            children: [
-              const Icon(Icons.add_rounded, size: 14),
-              Text(actionLabel),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
 class _EmptyAudioHint extends StatelessWidget {
   const _EmptyAudioHint({required this.text});
 
@@ -1344,150 +2256,13 @@ class _EmptyAudioHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: c.border),
       ),
       child: Text(text, style: UiText.sans(11.5, color: c.faint)),
-    );
-  }
-}
-
-class _AudioTrackRow extends StatelessWidget {
-  const _AudioTrackRow({
-    required this.entry,
-    required this.sourceLabel,
-    required this.isInherited,
-    required this.isPlaying,
-    required this.tagSnippet,
-    required this.onPlayToggle,
-    this.onEdit,
-    this.onDelete,
-  });
-
-  final TextCustomAudioEntry entry;
-  final String sourceLabel;
-  final bool isInherited;
-  final bool isPlaying;
-  final String tagSnippet;
-  final VoidCallback onPlayToggle;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final kindLabel = entry.isBgm
-        ? 'BGM'
-        : (entry.isSfx ? 'SFX' : (entry.isAmb ? 'AMB' : 'AMB/SFX'));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: isPlaying ? c.accent.withValues(alpha: .5) : c.border,
-        ),
-      ),
-      child: Row(
-        spacing: 10,
-        children: [
-          InkWell(
-            onTap: onPlayToggle,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isPlaying ? c.accent : c.control,
-                border: Border.all(
-                  color: isPlaying ? c.accent : c.border,
-                ),
-              ),
-              child: Icon(
-                isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                size: 17,
-                color: isPlaying ? Colors.white : c.ink,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                Row(
-                  spacing: 6,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          13,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                    ),
-                    _SmallMetaTag(label: kindLabel),
-                    _SmallMetaTag(label: sourceLabel),
-                    Text(
-                      entry.customRef,
-                      style: UiText.mono(10.5, color: c.faint),
-                    ),
-                  ],
-                ),
-                Text(
-                  entry.note.trim().isNotEmpty
-                      ? entry.note.trim()
-                      : '暂无 GM 情绪与时机备注',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(
-                    11.5,
-                    color: entry.note.trim().isNotEmpty ? c.muted : c.faint,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: '复制调用标签',
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: tagSnippet));
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text('已复制 $tagSnippet'),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-            },
-            icon: Icon(Icons.copy_rounded, size: 15, color: c.muted),
-            visualDensity: VisualDensity.compact,
-          ),
-          if (onEdit != null)
-            IconButton(
-              tooltip: '编辑音频信息',
-              onPressed: onEdit,
-              icon: Icon(Icons.edit_outlined, size: 15, color: c.muted),
-              visualDensity: VisualDensity.compact,
-            ),
-          if (onDelete != null)
-            IconButton(
-              tooltip: '删除音频',
-              onPressed: onDelete,
-              icon: Icon(Icons.delete_outline_rounded, size: 15, color: c.error),
-              visualDensity: VisualDensity.compact,
-            ),
-        ],
-      ),
     );
   }
 }
@@ -1684,7 +2459,7 @@ class CodexLinkedCharactersView extends StatelessWidget {
   }
 }
 
-/// 设定集左侧栏底部的迷你试听状态条（仅当有 BGM 或 AMB 正在播放时显现）。
+/// 设定集左侧栏底部的迷你试听状态条（优先显示设定集独立试听通道；故事声场在离开会话后已自动暂停不打扰）。
 class CodexMiniAudioBar extends StatelessWidget {
   const CodexMiniAudioBar({
     super.key,
@@ -1699,22 +2474,13 @@ class CodexMiniAudioBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgm = soundscape.activeBgm;
-    final layers = soundscape.activeLayers;
-    if (bgm == null && layers.isEmpty) return const SizedBox.shrink();
+    final previewId = soundscape.previewingId;
+    if (previewId == null || previewId.isEmpty) return const SizedBox.shrink();
     final c = context.ui;
-    final title = bgm != null
-        ? TextSoundscapeCatalog.labelFor(
-            bgm.id,
-            customEntries: allCustomEntries,
-          )
-        : TextSoundscapeCatalog.labelFor(
-            layers.first.id,
-            customEntries: allCustomEntries,
-          );
-    final subtitle = bgm != null && layers.isNotEmpty
-        ? 'BGM + ${layers.length} 轨环境声'
-        : (bgm != null ? '正在播放 BGM' : '${layers.length} 轨环境声');
+    final title = TextSoundscapeCatalog.labelFor(
+      previewId,
+      customEntries: allCustomEntries,
+    );
     return Container(
       key: const Key('codex-mini-audio-bar'),
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
@@ -1728,7 +2494,7 @@ class CodexMiniAudioBar extends StatelessWidget {
           Icon(
             Icons.graphic_eq_rounded,
             size: 15,
-            color: soundscape.muted ? c.faint : c.accent,
+            color: soundscape.muted ? c.faint : const Color(0xFF30A46C),
           ),
           Expanded(
             child: Column(
@@ -1746,14 +2512,14 @@ class CodexMiniAudioBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  soundscape.muted ? '已静音 · $subtitle' : subtitle,
+                  soundscape.muted ? '已静音 · 正在试听' : '设定集独立试听中',
                   style: UiText.sans(10, color: c.faint),
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: '停止全部声音',
+            tooltip: '停止试听',
             onPressed: onStopAll,
             icon: Icon(Icons.stop_circle_outlined, size: 17, color: c.muted),
             visualDensity: VisualDensity.compact,
@@ -1762,25 +2528,6 @@ class CodexMiniAudioBar extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SmallMetaTag extends StatelessWidget {
-  const _SmallMetaTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
-      decoration: BoxDecoration(
-        color: c.control,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(label, style: UiText.mono(9.5, color: c.muted)),
     );
   }
 }

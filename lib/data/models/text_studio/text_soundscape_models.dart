@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 /// 实时空间 / DSP 滤镜模式（映射至 SoLoud 独立滤镜总线，同时预留给未来 TTS 角色语音总线）。
@@ -856,6 +858,7 @@ class TextSoundscapeCatalog {
   static String labelFor(
     String id, {
     List<TextCustomAudioEntry> customEntries = const [],
+    Map<String, TextBaseSoundOverride> builtinOverrides = const {},
   }) {
     final slug = isCustomId(id) ? id.substring(7) : id;
     for (final entry in customEntries) {
@@ -864,6 +867,8 @@ class TextSoundscapeCatalog {
       }
     }
     if (isCustomId(id)) return slug;
+    final customLabel = builtinOverrides[id]?.customLabelZh?.trim();
+    if (customLabel != null && customLabel.isNotEmpty) return customLabel;
     return _ambById[id]?.labelZh ?? _sfxById[id]?.labelZh ?? id;
   }
 
@@ -1120,6 +1125,95 @@ class TextSoundBgmState {
   int get hashCode => Object.hash(id, (vol * 100).round(), loop);
 }
 
+/// 内置基础声库（72 轨）的全局用户覆写记录：支持替换本地音频文件、自定义名称/标注、单轨无损增益微调与移除隐藏（随时可还原内置默认）。
+@immutable
+class TextBaseSoundOverride {
+  const TextBaseSoundOverride({
+    required this.id,
+    this.customLabelZh,
+    this.customNote,
+    this.customFileName,
+    this.gainDb = 0.0,
+    this.hidden = false,
+  });
+
+  final String id;
+  final String? customLabelZh;
+  final String? customNote;
+
+  /// 用户替换的本地音频文件引用（通常为 `general:<fileName>`）。
+  final String? customFileName;
+
+  /// 单轨实时增益微调（dB，范围 -12.0 ~ +6.0，默认 0.0）。
+  final double gainDb;
+
+  /// 是否已从基础声库暴露池移除（内置条目随时可还原）。
+  final bool hidden;
+
+  double get gainMultiplier =>
+      math.pow(10.0, gainDb.clamp(-12.0, 6.0) / 20.0).toDouble();
+
+  bool get hasReplacedFile =>
+      customFileName != null && customFileName!.trim().isNotEmpty;
+
+  bool get hasAnyCustomization =>
+      hidden ||
+      hasReplacedFile ||
+      (customLabelZh != null && customLabelZh!.trim().isNotEmpty) ||
+      (customNote != null && customNote!.trim().isNotEmpty) ||
+      gainDb.abs() >= 0.05;
+
+  TextBaseSoundOverride copyWith({
+    String? customLabelZh,
+    bool clearCustomLabelZh = false,
+    String? customNote,
+    bool clearCustomNote = false,
+    String? customFileName,
+    bool clearCustomFileName = false,
+    double? gainDb,
+    bool? hidden,
+  }) => TextBaseSoundOverride(
+    id: id,
+    customLabelZh: clearCustomLabelZh
+        ? null
+        : (customLabelZh ?? this.customLabelZh),
+    customNote: clearCustomNote ? null : (customNote ?? this.customNote),
+    customFileName: clearCustomFileName
+        ? null
+        : (customFileName ?? this.customFileName),
+    gainDb: (gainDb ?? this.gainDb).clamp(-12.0, 6.0).toDouble(),
+    hidden: hidden ?? this.hidden,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    if (customLabelZh != null && customLabelZh!.trim().isNotEmpty)
+      'customLabelZh': customLabelZh!.trim(),
+    if (customNote != null && customNote!.trim().isNotEmpty)
+      'customNote': customNote!.trim(),
+    if (customFileName != null && customFileName!.trim().isNotEmpty)
+      'customFileName': customFileName!.trim(),
+    if (gainDb.abs() >= 0.05) 'gainDb': double.parse(gainDb.toStringAsFixed(1)),
+    if (hidden) 'hidden': true,
+  };
+
+  factory TextBaseSoundOverride.fromJson(Map<String, dynamic> json) {
+    final label = (json['customLabelZh'] as String?)?.trim();
+    final note = (json['customNote'] as String?)?.trim();
+    final file = (json['customFileName'] as String?)?.trim();
+    return TextBaseSoundOverride(
+      id: (json['id'] as String? ?? '').trim(),
+      customLabelZh: (label != null && label.isNotEmpty) ? label : null,
+      customNote: (note != null && note.isNotEmpty) ? note : null,
+      customFileName: (file != null && file.isNotEmpty) ? file : null,
+      gainDb: ((json['gainDb'] as num?)?.toDouble() ?? 0.0)
+          .clamp(-12.0, 6.0)
+          .toDouble(),
+      hidden: json['hidden'] == true,
+    );
+  }
+}
+
 /// 本地导入的自定义音频（`.mp3 / .ogg / .wav / .flac`，支持故事专属、共享世界观组与全局通用素材库）。
 @immutable
 class TextCustomAudioEntry {
@@ -1129,6 +1223,7 @@ class TextCustomAudioEntry {
     required this.fileName,
     this.note = '',
     this.kindHint = 'auto',
+    this.gainDb = 0.0,
     required this.createdAt,
   });
 
@@ -1139,11 +1234,17 @@ class TextCustomAudioEntry {
 
   /// `'bgm'` | `'amb'` | `'sfx'` | `'auto'`
   final String kindHint;
+
+  /// 单轨实时无损增益微调（dB，范围 -12.0 ~ +6.0，默认 0.0）。
+  final double gainDb;
   final DateTime createdAt;
 
   bool get isBgm => kindHint == 'bgm';
   bool get isSfx => kindHint == 'sfx';
   bool get isAmb => kindHint == 'amb' || kindHint == 'auto';
+
+  double get gainMultiplier =>
+      math.pow(10.0, gainDb.clamp(-12.0, 6.0) / 20.0).toDouble();
 
   String get customRef => 'custom:$id';
 
@@ -1152,12 +1253,14 @@ class TextCustomAudioEntry {
     String? fileName,
     String? note,
     String? kindHint,
+    double? gainDb,
   }) => TextCustomAudioEntry(
     id: id,
     name: name ?? this.name,
     fileName: fileName ?? this.fileName,
     note: note ?? this.note,
     kindHint: kindHint ?? this.kindHint,
+    gainDb: (gainDb ?? this.gainDb).clamp(-12.0, 6.0).toDouble(),
     createdAt: createdAt,
   );
 
@@ -1167,6 +1270,7 @@ class TextCustomAudioEntry {
     'fileName': fileName,
     if (note.trim().isNotEmpty) 'note': note.trim(),
     if (kindHint != 'auto') 'kindHint': kindHint,
+    if (gainDb.abs() >= 0.05) 'gainDb': double.parse(gainDb.toStringAsFixed(1)),
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -1177,6 +1281,9 @@ class TextCustomAudioEntry {
         fileName: (json['fileName'] as String? ?? '').trim(),
         note: (json['note'] as String? ?? '').trim(),
         kindHint: (json['kindHint'] as String? ?? 'auto').trim(),
+        gainDb: ((json['gainDb'] as num?)?.toDouble() ?? 0.0)
+            .clamp(-12.0, 6.0)
+            .toDouble(),
         createdAt:
             DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
             DateTime.now(),
@@ -1196,6 +1303,7 @@ class TextSoundscapeLiveState {
     this.suspended = false,
     this.activeBgm,
     this.activeLayers = const [],
+    this.previewingId,
   });
 
   final bool muted;
@@ -1209,13 +1317,16 @@ class TextSoundscapeLiveState {
   /// 预留给未来 TTS 的自动闪避状态（激活时 BGM 与持续声场自动压低）。
   final bool voiceDucking;
 
-  /// 窗口最小化或切离文字工作区时的暂停挂起状态。
+  /// 窗口最小化或切离故事主会话时的暂停挂起状态。
   final bool suspended;
 
   /// 当前正在播放的单轨背景音乐 BGM（为空表示静默）。
   final TextSoundBgmState? activeBgm;
 
   final List<TextSoundAmbLayer> activeLayers;
+
+  /// 设定集音频库独立试听通道当前正在试听的音轨 ID（不干扰故事声场快照）。
+  final String? previewingId;
 
   TextSoundscapeLiveState copyWith({
     bool? muted,
@@ -1228,6 +1339,8 @@ class TextSoundscapeLiveState {
     TextSoundBgmState? activeBgm,
     bool clearActiveBgm = false,
     List<TextSoundAmbLayer>? activeLayers,
+    String? previewingId,
+    bool clearPreviewingId = false,
   }) => TextSoundscapeLiveState(
     muted: muted ?? this.muted,
     bgmVolume: bgmVolume ?? this.bgmVolume,
@@ -1238,5 +1351,8 @@ class TextSoundscapeLiveState {
     suspended: suspended ?? this.suspended,
     activeBgm: clearActiveBgm ? null : (activeBgm ?? this.activeBgm),
     activeLayers: activeLayers ?? this.activeLayers,
+    previewingId: clearPreviewingId
+        ? null
+        : (previewingId ?? this.previewingId),
   );
 }

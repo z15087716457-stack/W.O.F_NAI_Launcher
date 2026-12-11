@@ -98,8 +98,35 @@ class _TestBgmBackend implements TextSoundscapeBackend {
   @override
   void setVoiceDucking(bool active) {}
 
+  final List<({String path, bool isFilePath, bool loop, double volume})>
+  previewPlays = [];
+  int previewStops = 0;
+
   @override
   void setSuspended(bool suspended) {}
+
+  @override
+  Future<void> playPreview({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool loop,
+    double volume = 0.85,
+  }) async {
+    previewPlays.add((
+      path: sourcePath,
+      isFilePath: isFilePath,
+      loop: loop,
+      volume: volume,
+    ));
+  }
+
+  @override
+  Future<void> stopPreview({int fadeMs = 180}) async {
+    previewStops++;
+  }
+
+  @override
+  void evictCachedFile(String filePath) {}
 
   @override
   Future<void> dispose() async {}
@@ -167,6 +194,7 @@ void main() {
 
   group('Codex 3.0 world group & general asset pool inheritance (2A)', () {
     late Directory tempDir;
+    late TextStudioStorageService testStorage;
     late _TestBgmBackend backend;
     late TextSoundscapeController soundscape;
     late TextStudioController controller;
@@ -182,16 +210,16 @@ void main() {
       sampleOgg = File('${tempDir.path}/sample_bgm.ogg');
       await sampleOgg.writeAsBytes(List<int>.filled(1024, 0x4F));
 
-      final storage = TextStudioStorageService(
+      testStorage = TextStudioStorageService(
         rootDirProvider: () async => tempDir,
       );
       backend = _TestBgmBackend();
       soundscape = TextSoundscapeController(
         backend: backend,
-        storage: storage,
+        storage: testStorage,
       );
       controller = TextStudioController(
-        storage: storage,
+        storage: testStorage,
         api: NaiTextGenerationApiService(
           dio: Dio(),
           readNaiAccessToken: () async => null,
@@ -220,8 +248,10 @@ void main() {
     });
 
     tearDown(() async {
+      await testStorage.flush();
       controller.dispose();
       soundscape.dispose();
+      await testStorage.flush();
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
       }
@@ -482,6 +512,229 @@ void main() {
       addTearDown(freshController.dispose);
       await freshController.ensureLoaded();
       expect(freshController.state.visualStageLive.bgId, 'bg_ext_1');
+    });
+
+    test('Codex 3.1: isolated preview (#2), base sound overrides & normalization (#4), per-session exclusions (#8), and independent folders/tiers (#10-#12)', () async {
+      // #2 Preview runs on isolated preview bus even when story audio is suspended, without mutating activeBgm/activeLayers
+      soundscape.setSuspended(true);
+      await soundscape.auditionBuiltinSound(kTextBuiltinAmbSounds.first.id);
+      expect(backend.previewPlays, hasLength(1));
+      expect(soundscape.state.previewingId, kTextBuiltinAmbSounds.first.id);
+      expect(soundscape.state.activeBgm, isNull);
+      expect(soundscape.state.activeLayers, isEmpty);
+      await soundscape.stopPreview();
+      expect(soundscape.state.previewingId, isNull);
+      soundscape.setSuspended(false);
+
+      // #4 Base Sound Library: user-added base audio exposed by default even when useGeneralAssets == false
+      final baseSfx = await controller.importGeneralBaseAudio(
+        sourcePath: sampleOgg.path,
+        name: '通用提示音',
+        note: '默认暴露给所有第三方故事',
+        kindHint: 'sfx',
+      );
+      expect(baseSfx, isNotNull);
+
+      final story = controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '独立会话',
+        opening: '开始。',
+        engine: TextStoryEngine.thirdParty,
+      );
+      expect(story.useGeneralAssets, isFalse);
+      expect(
+        controller.state.resolveAudioEntriesFor(story).map((a) => a.id),
+        contains(baseSfx!.id),
+      );
+
+      // #4 Builtin override: replace file, adjust gain, hide & restore + GM disabled list
+      final targetBuiltin = kTextBuiltinAmbSounds.first.id;
+      await controller.replaceBuiltinSoundFile(
+        targetBuiltin,
+        sourcePath: sampleOgg.path,
+      );
+      controller.updateBuiltinSoundOverride(
+        targetBuiltin,
+        (cur) => cur.copyWith(customLabelZh: '定制暴雨', gainDb: -4.0),
+      );
+      expect(
+        TextSoundscapeCatalog.labelFor(
+          targetBuiltin,
+          builtinOverrides: controller.state.generalAssets.builtinSoundOverrides,
+        ),
+        '定制暴雨',
+      );
+      controller.updateBuiltinSoundOverride(
+        targetBuiltin,
+        (cur) => cur.copyWith(hidden: true),
+      );
+      final hiddenPayload = TextStoryPiBridge.buildTurnUserPayload(
+        story: controller.state.activeStory!,
+        availableLorebooks: const [],
+        lorebookGroups: controller.state.lorebookGroups,
+        generalAssets: controller.state.generalAssets,
+        userInputText: '观察窗外',
+        isOpeningSeed: false,
+      );
+      expect(hiddenPayload, contains('[Disabled Built-in Sound IDs'));
+      expect(hiddenPayload, contains(targetBuiltin));
+      await controller.restoreBuiltinSoundDefault(targetBuiltin);
+      expect(
+        controller.state.generalAssets.builtinSoundOverrides[targetBuiltin],
+        isNull,
+      );
+
+      // #4 Pure-Dart WAV PCM loudness normalization estimator
+      final quietWav = File('${tempDir.path}/quiet_test.wav');
+      const sampleRate = 8000;
+      const numSamples = 800;
+      const dataSize = numSamples * 2;
+      final bytes = <int>[
+        // RIFF header
+        ...'RIFF'.codeUnits,
+        (36 + dataSize) & 0xFF,
+        ((36 + dataSize) >> 8) & 0xFF,
+        ((36 + dataSize) >> 16) & 0xFF,
+        ((36 + dataSize) >> 24) & 0xFF,
+        ...'WAVE'.codeUnits,
+        ...'fmt '.codeUnits,
+        16, 0, 0, 0,
+        1, 0, // PCM
+        1, 0, // mono
+        sampleRate & 0xFF, (sampleRate >> 8) & 0xFF, 0, 0,
+        (sampleRate * 2) & 0xFF, ((sampleRate * 2) >> 8) & 0xFF, 0, 0,
+        2, 0, // block align
+        16, 0, // 16-bit
+        ...'data'.codeUnits,
+        dataSize & 0xFF,
+        (dataSize >> 8) & 0xFF,
+        (dataSize >> 16) & 0xFF,
+        (dataSize >> 24) & 0xFF,
+      ];
+      for (var i = 0; i < numSamples; i++) {
+        final v = (i.isEven ? 600 : -600);
+        bytes.add(v & 0xFF);
+        bytes.add((v >> 8) & 0xFF);
+      }
+      await quietWav.writeAsBytes(bytes, flush: true);
+      final storage = TextStudioStorageService(
+        rootDirProvider: () async => tempDir,
+      );
+      final normGain = await storage.estimateNormalizeGainDb(
+        quietWav.path,
+        isAmb: false,
+      );
+      expect(normGain, greaterThan(0.0));
+      expect(normGain, lessThanOrEqualTo(6.0));
+
+      // #10/#11/#12 Independent folders, 2-tier packs, reorder, upgrade, and session deletion never deletes packs
+      final folder = controller.createCodexFolder('跑团归档');
+      final lightPack = controller.addLorebookGroup(
+        name: '散装世界书',
+        kind: TextCodexPackKind.lorebook,
+        folderId: folder.id,
+      );
+      final fullPack = controller.addLorebookGroup(
+        name: '完整设定项目',
+        kind: TextCodexPackKind.project,
+      );
+      expect(lightPack.isLightweightLorebook, isTrue);
+      expect(fullPack.isFullProject, isTrue);
+
+      controller.upgradeLorebookGroupToProject(lightPack.id);
+      expect(
+        controller.state.lorebookGroups
+            .firstWhere((g) => g.id == lightPack.id)
+            .isFullProject,
+        isTrue,
+      );
+
+      controller.reorderLorebookGroups([fullPack.id, lightPack.id]);
+      expect(controller.state.lorebookGroups.first.id, fullPack.id);
+
+      controller.deleteCodexFolder(folder.id);
+      expect(
+        controller.state.lorebookGroups
+            .firstWhere((g) => g.id == lightPack.id)
+            .folderId,
+        isNull,
+      );
+
+      // #8 Per-session pack exclusions do not mutate master pack, and reset restores all
+      final bgA = await controller.importWorldBackdrop(
+        fullPack.id,
+        sourcePath: samplePng.path,
+        name: '大厅',
+      );
+      final bgB = await controller.importWorldBackdrop(
+        fullPack.id,
+        sourcePath: samplePng.path,
+        name: '地下室',
+      );
+      final npc = controller.createPersona(name: '守门人', summary: 'NPC');
+      controller.toggleWorldGroupPersona(fullPack.id, npc.id);
+      controller.addLorebook(
+        name: '守门人暗号',
+        keys: const ['暗号'],
+        content: '午夜敲三下。',
+        groupId: fullPack.id,
+      );
+      final loreEntry = controller.state.lorebooks.firstWhere(
+        (e) => e.groupId == fullPack.id,
+      );
+
+      controller.toggleStoryAttachedLoreGroup(story.id, fullPack.id);
+      controller.toggleStoryGroupExclusion(
+        story.id,
+        fullPack.id,
+        backdropId: bgB!.id,
+      );
+      controller.toggleStoryGroupExclusion(
+        story.id,
+        fullPack.id,
+        personaId: npc.id,
+      );
+      controller.toggleStoryGroupExclusion(
+        story.id,
+        fullPack.id,
+        lorebookId: loreEntry.id,
+      );
+
+      final tunedStory = controller.state.stories.firstWhere(
+        (s) => s.id == story.id,
+      );
+      expect(tunedStory.hasExclusionsForGroup(fullPack.id), isTrue);
+      expect(
+        controller.state.resolveBackdropsFor(tunedStory).map((b) => b.id),
+        [bgA!.id],
+      );
+      expect(controller.state.resolveMountedCastFor(tunedStory), isEmpty);
+      expect(loreEntry.appliesToStory(tunedStory), isFalse);
+      // Master pack untouched
+      expect(
+        controller.state.lorebookGroups
+            .firstWhere((g) => g.id == fullPack.id)
+            .stageBackdrops,
+        hasLength(2),
+      );
+
+      controller.resetStoryGroupExclusions(story.id, fullPack.id);
+      final restoredStory = controller.state.stories.firstWhere(
+        (s) => s.id == story.id,
+      );
+      expect(restoredStory.hasExclusionsForGroup(fullPack.id), isFalse);
+      expect(
+        controller.state.resolveBackdropsFor(restoredStory),
+        hasLength(2),
+      );
+      expect(loreEntry.appliesToStory(restoredStory), isTrue);
+
+      // Deleting story session NEVER deletes independent Codex packs (#10)
+      controller.deleteStory(story.id);
+      expect(
+        controller.state.lorebookGroups.any((g) => g.id == fullPack.id),
+        isTrue,
+      );
     });
   });
 }
