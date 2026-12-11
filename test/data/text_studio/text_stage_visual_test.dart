@@ -302,6 +302,53 @@ void main() {
       expect(actionFiles.bodyFile, 'ahiu_body_action.png');
       expect(actionFiles.headFile, 'ahiu_head_action_shock.png');
     });
+
+    test('defaultSlot defaults to null (unconstrained) and auto-assigns unoccupied slots on cue', () {
+      const freeA = TextStageEntity(
+        id: 'free_a',
+        name: '自由角色A',
+        variants: [TextStageSpriteVariant(id: 'neutral', fileName: 'a.png')],
+      );
+      const freeB = TextStageEntity(
+        id: 'free_b',
+        name: '自由角色B',
+        variants: [TextStageSpriteVariant(id: 'neutral', fileName: 'b.png')],
+      );
+      expect(freeA.defaultSlot, isNull);
+      expect(freeA.toCompactPromptLine(), isNot(contains('slot=')));
+      expect(freeA.toJson().containsKey('defaultSlot'), isFalse);
+      expect(TextStageEntity.tryFromJson(freeA.toJson())?.defaultSlot, isNull);
+
+      final pinned = freeA.copyWith(defaultSlot: TextStageSlot.rt);
+      expect(pinned.defaultSlot, TextStageSlot.rt);
+      expect(pinned.toCompactPromptLine(), contains('slot=rt'));
+      expect(
+        TextStageEntity.tryFromJson(pinned.toJson())?.defaultSlot,
+        TextStageSlot.rt,
+      );
+      expect(pinned.copyWith(clearDefaultSlot: true).defaultSlot, isNull);
+
+      // When both cue and defaultSlot omit slot, first person gets lb and second gets unoccupied rb
+      var snap = TextStageVisualSnapshot.empty;
+      snap = TextStageVisualReducer.applyEntityCue(
+        snap,
+        rawId: 'free_a',
+        entities: const [freeA, freeB],
+      );
+      snap = TextStageVisualReducer.applyEntityCue(
+        snap,
+        rawId: 'free_b',
+        entities: const [freeA, freeB],
+      );
+      expect(
+        snap.placements.firstWhere((p) => p.entityId == 'free_a').slot,
+        TextStageSlot.lb,
+      );
+      expect(
+        snap.placements.firstWhere((p) => p.entityId == 'free_b').slot,
+        TextStageSlot.rb,
+      );
+    });
   });
 
   group('Visual stage models JSON & Storage lifecycle', () {

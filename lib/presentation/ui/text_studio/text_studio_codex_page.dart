@@ -2266,8 +2266,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     final hasNotes =
         st.poses.any((x) => x.note.trim().isNotEmpty) ||
         st.variants.any((x) => x.note.trim().isNotEmpty);
+    final slotPart = st.defaultSlot != null
+        ? ' · 默认槽位 ${st.defaultSlot!.labelZh}'
+        : '';
     final metaLine =
-        'id=${p.effectiveStageId} · 默认槽位 ${st.defaultSlot.labelZh} · ${st.defaultFlip ? '镜像' : '正向'}${hasNotes ? ' · 含 GM 标注' : ''}';
+        'id=${p.effectiveStageId}$slotPart · ${st.defaultFlip ? '镜像' : '正向'}${hasNotes ? ' · 含 GM 标注' : ''}';
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),

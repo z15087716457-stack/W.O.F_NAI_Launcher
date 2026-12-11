@@ -229,8 +229,15 @@ void main() {
     expect(find.byKey(const Key('character-workbench-p_mio')), findsOneWidget);
     expect(find.text('演出立绘实时预览'), findsOneWidget);
     expect(find.text('身体姿态层（pose · 1:1 叠底）'), findsOneWidget);
+    expect(find.text('默认 6+1 槽位 · 左下'), findsOneWidget);
 
-    // Edit name and save
+    // Tapping currently selected slot (lb) deselects it to unconstrained auto; tapping rt selects rt
+    await tester.ensureVisible(find.byKey(const Key('workbench-slot-lb')));
+    await tester.tap(find.byKey(const Key('workbench-slot-lb')));
+    await tester.pumpAndSettle();
+    expect(find.text('默认 6+1 槽位 · 自动'), findsOneWidget);
+
+    // Edit name and save -> cleared defaultSlot persists as null
     await tester.enterText(
       find.byKey(const Key('workbench-name-field')),
       '苍羽澪·改',
@@ -240,6 +247,7 @@ void main() {
 
     expect(savedPersona, isNotNull);
     expect(savedPersona!.name, '苍羽澪·改');
+    expect(savedPersona!.stageEntity?.defaultSlot, isNull);
     expect(find.byKey(const Key('character-workbench-p_mio')), findsNothing);
   });
 

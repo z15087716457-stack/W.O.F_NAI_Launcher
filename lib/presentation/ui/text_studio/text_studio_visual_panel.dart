@@ -74,11 +74,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     final idCtrl = TextEditingController();
     var kind = initialKind;
     var layered = false;
-    var slot = switch (initialKind) {
-      TextStageEntityKind.person => TextStageSlot.lb,
-      TextStageEntityKind.prop => TextStageSlot.rm,
-      TextStageEntityKind.giant => TextStageSlot.center,
-    };
+    TextStageSlot? slot;
     var scale = initialKind == TextStageEntityKind.giant ? 1.45 : 1.0;
     var flip = false;
 
@@ -141,15 +137,12 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                           onSelected: (_) => setModal(() {
                             kind = k;
                             if (k == TextStageEntityKind.giant) {
-                              slot = TextStageSlot.center;
                               scale = 1.45;
                               layered = false;
                             } else if (k == TextStageEntityKind.prop) {
-                              slot = TextStageSlot.rm;
                               scale = 1.0;
                               layered = false;
                             } else {
-                              slot = TextStageSlot.lb;
                               scale = 1.0;
                             }
                           }),
@@ -395,7 +388,11 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                     ),
                     _SlotPickerRow(
                       value: draft.defaultSlot,
-                      onChanged: (s) => commit(draft.copyWith(defaultSlot: s)),
+                      onChanged: (s) => commit(
+                        s == null
+                            ? draft.copyWith(clearDefaultSlot: true)
+                            : draft.copyWith(defaultSlot: s),
+                      ),
                     ),
                     Row(
                       children: [
@@ -926,11 +923,12 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                 final isLead = item.id == boundProtag?.id;
                 final eff = item.toEffectiveStageEntity();
                 final onStage = eff != null && activeIds.contains(eff.id);
+                final slotLabel = eff?.defaultSlot?.labelZh;
                 final spriteSummary = eff == null
                     ? '纯文字档案'
                     : (eff.layered
-                          ? '${eff.poses.length}姿 ${eff.variants.length}表 · ${eff.defaultSlot.labelZh}'
-                          : '${eff.variants.length}张 · ${eff.defaultSlot.labelZh}');
+                          ? '${eff.poses.length}姿 ${eff.variants.length}表${slotLabel != null ? ' · $slotLabel' : ''}'
+                          : '${eff.variants.length}张${slotLabel != null ? ' · $slotLabel' : ''}');
                 return InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: eff == null
@@ -1416,8 +1414,8 @@ class _MiniTabBtn extends StatelessWidget {
 class _SlotPickerRow extends StatelessWidget {
   const _SlotPickerRow({required this.value, required this.onChanged});
 
-  final TextStageSlot value;
-  final ValueChanged<TextStageSlot> onChanged;
+  final TextStageSlot? value;
+  final ValueChanged<TextStageSlot?> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1426,7 +1424,12 @@ class _SlotPickerRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Text('默认槽位（6+1 舞台）', style: UiText.sans(11.5, color: c.muted)),
+        Text(
+          value == null
+              ? '默认槽位（未指定 · 由 GM 决定）'
+              : '默认槽位（${value!.labelZh} · 再点取消）',
+          style: UiText.sans(11.5, color: c.muted),
+        ),
         Wrap(
           spacing: 5,
           runSpacing: 5,
@@ -1438,7 +1441,7 @@ class _SlotPickerRow extends StatelessWidget {
                   style: UiText.sans(10.5, color: c.ink),
                 ),
                 selected: value == s,
-                onSelected: (_) => onChanged(s),
+                onSelected: (_) => onChanged(value == s ? null : s),
               ),
           ],
         ),
@@ -1519,10 +1522,11 @@ class _EntityRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Text(
-                      entity.defaultSlot.labelZh,
-                      style: UiText.sans(10, color: c.faint),
-                    ),
+                    if (entity.defaultSlot != null)
+                      Text(
+                        entity.defaultSlot!.labelZh,
+                        style: UiText.sans(10, color: c.faint),
+                      ),
                     if (entity.layered)
                       Text('分层', style: UiText.sans(9.5, color: c.accent)),
                     if (entity.defaultFlip)

@@ -390,7 +390,6 @@ class _TextStudioCharacterWorkbenchState
           : _draft.effectiveStageId,
       name: _draft.name,
       kind: stageKind,
-      defaultSlot: _draft.isEntity ? TextStageSlot.lm : TextStageSlot.lb,
     );
   }
 
@@ -1428,8 +1427,7 @@ class _TextStudioCharacterWorkbenchState
     final c = context.ui;
     final st = _draft.stageEntity;
     final layered = st?.layered == true;
-    final effectiveSlot = st?.defaultSlot ??
-        (_draft.isEntity ? TextStageSlot.lm : TextStageSlot.lb);
+    final effectiveSlot = st?.defaultSlot;
     final effectiveScale = st?.defaultScale ?? 1.0;
     final effectiveFlip = st?.defaultFlip ?? false;
     final effectiveFocusY = st?.focusY ?? 0.20;
@@ -1744,13 +1742,17 @@ class _TextStudioCharacterWorkbenchState
                       spacing: 5,
                       children: [
                         Text(
-                          '默认 6+1 槽位',
+                          effectiveSlot == null
+                              ? '默认 6+1 槽位 · 自动'
+                              : '默认 6+1 槽位 · ${effectiveSlot.labelZh}',
                           style: UiText.sans(10.5, color: c.faint),
                         ),
                         _SlotMatrixPicker(
                           selected: effectiveSlot,
                           onSelected: (slot) => _updateStage(
-                            (s) => s.copyWith(defaultSlot: slot),
+                            (s) => slot == null
+                                ? s.copyWith(clearDefaultSlot: true)
+                                : s.copyWith(defaultSlot: slot),
                           ),
                         ),
                       ],
@@ -1843,7 +1845,6 @@ class _TextStudioCharacterWorkbenchState
                                         onTap: () => _updateStage(
                                           (s) => s.copyWith(
                                             kind: TextStageEntityKind.giant,
-                                            defaultSlot: TextStageSlot.center,
                                           ),
                                         ),
                                       ),
@@ -2494,8 +2495,8 @@ class _LabeledField extends StatelessWidget {
 class _SlotMatrixPicker extends StatelessWidget {
   const _SlotMatrixPicker({required this.selected, required this.onSelected});
 
-  final TextStageSlot selected;
-  final ValueChanged<TextStageSlot> onSelected;
+  final TextStageSlot? selected;
+  final ValueChanged<TextStageSlot?> onSelected;
 
   static const _matrix = <TextStageSlot?>[
     TextStageSlot.lt,
@@ -2541,24 +2542,28 @@ class _SlotMatrixPicker extends StatelessWidget {
             );
           }
           final isSel = slot == selected;
-          return InkWell(
-            onTap: () => onSelected(slot),
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              decoration: BoxDecoration(
-                color: isSel ? CharacterLibraryTone.leadBg(c) : c.control,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: isSel ? CharacterLibraryTone.leadRim(c) : c.border,
+          return Tooltip(
+            message: isSel ? '再次点击取消默认槽位' : '设为默认 ${slot.labelZh}',
+            child: InkWell(
+              key: Key('workbench-slot-${slot.wireName}'),
+              onTap: () => onSelected(isSel ? null : slot),
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSel ? CharacterLibraryTone.leadBg(c) : c.control,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: isSel ? CharacterLibraryTone.leadRim(c) : c.border,
+                  ),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                slot == TextStageSlot.center ? '中' : slot.labelZh,
-                style: UiText.sans(
-                  9.5,
-                  weight: isSel ? FontWeight.w700 : FontWeight.w500,
-                  color: isSel ? CharacterLibraryTone.leadFg(c) : c.muted,
+                alignment: Alignment.center,
+                child: Text(
+                  slot == TextStageSlot.center ? '中' : slot.labelZh,
+                  style: UiText.sans(
+                    9.5,
+                    weight: isSel ? FontWeight.w700 : FontWeight.w500,
+                    color: isSel ? CharacterLibraryTone.leadFg(c) : c.muted,
+                  ),
                 ),
               ),
             ),

@@ -465,7 +465,7 @@ class TextStageEntity {
     required this.name,
     this.kind = TextStageEntityKind.person,
     this.layered = false,
-    this.defaultSlot = TextStageSlot.lb,
+    this.defaultSlot,
     this.defaultScale = 1.0,
     this.defaultFlip = false,
     this.focusY = 0.24,
@@ -482,7 +482,9 @@ class TextStageEntity {
 
   /// `false` = 单图差分模式（`variants` 为整图）；`true` = Galgame 身体(`poses`) + 头部表情(`variants`) 分层叠加模式。
   final bool layered;
-  final TextStageSlot defaultSlot;
+
+  /// 可选默认槽位；`null` 表示不固定默认位置，由 GM 演出时自由选择（若 GM 未指定则按类型与空位自动分配）。
+  final TextStageSlot? defaultSlot;
   final double defaultScale;
 
   /// 默认水平镜像朝向（用于侧面立绘默认朝左/朝右）。
@@ -592,7 +594,7 @@ class TextStageEntity {
   String toCompactPromptLine() {
     final meta = <String>[
       kind.name,
-      'slot=${defaultSlot.wireName}',
+      if (defaultSlot != null) 'slot=${defaultSlot!.wireName}',
       if ((defaultScale - 1.0).abs() > 0.04)
         'scale=${defaultScale.toStringAsFixed(2)}',
       if (defaultFlip) 'flip=true',
@@ -622,6 +624,7 @@ class TextStageEntity {
     TextStageEntityKind? kind,
     bool? layered,
     TextStageSlot? defaultSlot,
+    bool clearDefaultSlot = false,
     double? defaultScale,
     bool? defaultFlip,
     double? focusY,
@@ -635,7 +638,7 @@ class TextStageEntity {
     name: name ?? this.name,
     kind: kind ?? this.kind,
     layered: layered ?? this.layered,
-    defaultSlot: defaultSlot ?? this.defaultSlot,
+    defaultSlot: clearDefaultSlot ? null : (defaultSlot ?? this.defaultSlot),
     defaultScale: (defaultScale ?? this.defaultScale).clamp(0.4, 2.4).toDouble(),
     defaultFlip: defaultFlip ?? this.defaultFlip,
     focusY: (focusY ?? this.focusY).clamp(0.0, 0.85).toDouble(),
@@ -651,7 +654,7 @@ class TextStageEntity {
     'name': name,
     if (kind != TextStageEntityKind.person) 'kind': kind.name,
     if (layered) 'layered': true,
-    if (defaultSlot != TextStageSlot.lb) 'defaultSlot': defaultSlot.wireName,
+    if (defaultSlot != null) 'defaultSlot': defaultSlot!.wireName,
     if ((defaultScale - 1.0).abs() > 0.005)
       'defaultScale': double.parse(defaultScale.toStringAsFixed(2)),
     if (defaultFlip) 'defaultFlip': true,
@@ -671,20 +674,12 @@ class TextStageEntity {
     final name = (json['name'] as String? ?? '').trim();
     if (id.isEmpty) return null;
     final kind = TextStageEntityKind.fromName(json['kind'] as String?);
-    final defaultSlotFallback = switch (kind) {
-      TextStageEntityKind.person => TextStageSlot.lb,
-      TextStageEntityKind.prop => TextStageSlot.rm,
-      TextStageEntityKind.giant => TextStageSlot.center,
-    };
     return TextStageEntity(
       id: id,
       name: name.isEmpty ? id : name,
       kind: kind,
       layered: json['layered'] == true,
-      defaultSlot: TextStageSlot.fromName(
-        json['defaultSlot'] as String?,
-        fallback: defaultSlotFallback,
-      ),
+      defaultSlot: TextStageSlot.tryParse(json['defaultSlot'] as String?),
       defaultScale: ((json['defaultScale'] as num?)?.toDouble() ?? 1.0)
           .clamp(0.4, 2.4)
           .toDouble(),
@@ -1202,7 +1197,33 @@ abstract final class TextStageVisualReducer {
         ) +
         1;
 
-    final targetSlot = slot ?? existing?.slot ?? entity.defaultSlot;
+    TextStageSlot resolveAutoSlot() {
+      final occupied = {for (final p in list) p.slot};
+      final candidates = switch (entity.kind) {
+        TextStageEntityKind.giant => const [TextStageSlot.center],
+        TextStageEntityKind.prop => const [
+          TextStageSlot.rm,
+          TextStageSlot.lm,
+          TextStageSlot.rt,
+          TextStageSlot.lt,
+        ],
+        TextStageEntityKind.person => const [
+          TextStageSlot.lb,
+          TextStageSlot.rb,
+          TextStageSlot.lm,
+          TextStageSlot.rm,
+          TextStageSlot.lt,
+          TextStageSlot.rt,
+        ],
+      };
+      for (final candidate in candidates) {
+        if (!occupied.contains(candidate)) return candidate;
+      }
+      return candidates.first;
+    }
+
+    final targetSlot =
+        slot ?? existing?.slot ?? entity.defaultSlot ?? resolveAutoSlot();
     final resolvedPose = entity.layered
         ? entity.resolvePoseId(
             (pose != null && pose.trim().isNotEmpty)
