@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <rect id="box" x="3.5" y="4.2" width="17" height="15.6" rx="2.4"/>
+  <path id="divider" d="M3.8 11.4H20.2" stroke-width="1.35"/>
+  <circle id="sun" cx="7.6" cy="7.8" r="1.05" fill="currentColor" stroke="none"/>
+  <path id="ridge" d="M11.2 9.2L13.5 6.8L16.8 9.2" stroke-width="1.35"/>
+  <path id="wave" d="M8 14.6V16.6 M10.7 13.6V17.4 M13.4 14.4V16.8 M16.1 15V16.2" stroke-width="1.35"/>
+</svg>

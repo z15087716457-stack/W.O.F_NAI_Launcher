@@ -18,6 +18,7 @@ import '../kit/ui_popover.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
+import 'text_codex_icons.dart';
 import 'text_studio_canvas_fx.dart';
 import 'text_studio_character_workbench.dart';
 import 'text_studio_codex_page.dart';
@@ -1836,9 +1837,8 @@ class _TextStudioViewState extends State<TextStudioView> {
                                       child: Row(
                                         spacing: 6,
                                         children: [
-                                          Icon(
-                                            Icons.groups_outlined,
-                                            size: 14,
+                                          TextCodexIcon.personas(
+                                            size: 15,
                                             color: c.ink,
                                           ),
                                           Text(

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path id="globe" d="M19.8 11.8A8 8 0 1 1 12.2 4.2"/>
+  <path id="meridian" d="M12 4.2C9.5 6.4 8.6 9.1 8.6 12C8.6 14.9 9.5 17.6 12 19.8C14.1 17.9 15.1 15.6 15.3 13.1" stroke-width="1.35"/>
+  <path id="equator" d="M4.4 12H15.2" stroke-width="1.35"/>
+  <path id="star" stroke="none" fill="currentColor" d="M18.1 3.2L19 5.5L21.3 6.4L19 7.3L18.1 9.6L17.2 7.3L14.9 6.4L17.2 5.5Z"/>
+</svg>

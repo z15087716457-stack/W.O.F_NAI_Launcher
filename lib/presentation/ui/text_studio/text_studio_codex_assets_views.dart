@@ -7,6 +7,7 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_text.dart';
+import 'text_codex_icons.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_visual_stage.dart';
 
@@ -2323,7 +2324,7 @@ class CodexLinkedCharactersView extends StatelessWidget {
               height: 28,
               onPressed: () => onOpenPersonaLibrary(null),
               children: const [
-                Icon(Icons.groups_outlined, size: 14),
+                TextCodexIcon.personas(size: 14.5),
                 Text('角色与实体库 →'),
               ],
             ),

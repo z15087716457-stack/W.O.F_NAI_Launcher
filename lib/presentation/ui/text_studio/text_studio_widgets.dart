@@ -22,6 +22,7 @@ import '../kit/ui_controls.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import 'scene_forge_icon.dart';
+import 'text_codex_icons.dart';
 import 'text_pixel_icon.dart';
 import 'text_studio_character_workbench.dart';
 import 'text_studio_composer_fx.dart';
@@ -4453,6 +4454,13 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
             title: Row(
               spacing: 8,
               children: [
+                TextCodexIcon(
+                  group.isLightweightLorebook
+                      ? TextCodexIconKind.lightLorebook
+                      : TextCodexIconKind.worldProject,
+                  size: 16,
+                  color: c.muted,
+                ),
                 Flexible(
                   child: Text(
                     group.name,
@@ -5844,9 +5852,9 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                       label: g.name,
                                       selected: isMounted,
                                       badgeText: isEdited ? '已微调' : null,
-                                      leadingIcon: g.isLightweightLorebook
-                                          ? Icons.menu_book_outlined
-                                          : Icons.public_outlined,
+                                      leadingCodexIcon: g.isLightweightLorebook
+                                          ? TextCodexIconKind.lightLorebook
+                                          : TextCodexIconKind.worldProject,
                                       onTune: _sharedGroupsExpanded && canTune
                                           ? () => _openStoryPackTuneDialog(
                                               story,
@@ -5886,7 +5894,8 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
                                   ),
                                   label: '通用素材库',
                                   selected: story.useGeneralAssets,
-                                  leadingIcon: Icons.inventory_2_outlined,
+                                  leadingCodexIcon:
+                                      TextCodexIconKind.generalPool,
                                   onTap: () => widget
                                       .actions
                                       .onToggleStoryUseGeneralAssets!(story.id),
@@ -8651,7 +8660,7 @@ class _SharedGroupToggleChip extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.badgeText,
-    this.leadingIcon,
+    this.leadingCodexIcon,
     this.onTune,
   });
 
@@ -8659,7 +8668,7 @@ class _SharedGroupToggleChip extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final String? badgeText;
-  final IconData? leadingIcon;
+  final TextCodexIconKind? leadingCodexIcon;
   final VoidCallback? onTune;
 
   @override
@@ -8700,10 +8709,10 @@ class _SharedGroupToggleChipState extends State<_SharedGroupToggleChip> {
             mainAxisSize: MainAxisSize.min,
             spacing: 5,
             children: [
-              if (widget.leadingIcon != null)
-                Icon(
-                  widget.leadingIcon,
-                  size: 12,
+              if (widget.leadingCodexIcon != null)
+                TextCodexIcon(
+                  widget.leadingCodexIcon!,
+                  size: 13.5,
                   color: widget.selected ? c.ink : c.faint,
                 )
               else if (widget.selected)

@@ -9,6 +9,7 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
+import 'text_codex_icons.dart';
 import 'text_studio_character_workbench.dart';
 import 'text_studio_codex_assets_views.dart';
 import 'text_studio_contract.dart';
@@ -450,7 +451,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       Expanded(
                         child: _CodexKindCard(
                           selected: kind == TextCodexPackKind.lorebook,
-                          icon: Icons.menu_book_outlined,
+                          iconKind: TextCodexIconKind.lightLorebook,
                           title: '轻量世界书',
                           subtitle: '纯词条包，适合散装世界书',
                           onTap: () => setDialog(
@@ -461,7 +462,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       Expanded(
                         child: _CodexKindCard(
                           selected: kind == TextCodexPackKind.project,
-                          icon: Icons.public_outlined,
+                          iconKind: TextCodexIconKind.worldProject,
                           title: '完整设定项目',
                           subtitle: '含世界书、场景、音频与角色',
                           onTap: () => setDialog(
@@ -642,11 +643,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           for (final g in widget.data.lorebookGroups)
                             _MoveOptionRow(
                               label: g.name,
-                              leading: Icon(
+                              leading: TextCodexIcon(
                                 g.isLightweightLorebook
-                                    ? Icons.menu_book_outlined
-                                    : Icons.public_outlined,
-                                size: 14,
+                                    ? TextCodexIconKind.lightLorebook
+                                    : TextCodexIconKind.worldProject,
+                                size: 15,
                                 color: c.muted,
                               ),
                               onTap: () => Navigator.pop(ctx, (
@@ -659,9 +660,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                           padding: const EdgeInsets.only(top: 6),
                           child: _MoveOptionRow(
                             label: '通用素材库',
-                            leading: Icon(
-                              Icons.inventory_2_outlined,
-                              size: 14,
+                            leading: TextCodexIcon.generalPool(
+                              size: 15,
                               color: c.faint,
                             ),
                             onTap: () => Navigator.pop(ctx, (
@@ -910,9 +910,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         title: '角色与实体库',
                         subtitle: '跨故事主角 · 参演 · 立绘差分',
                         count: widget.data.personas.length,
-                        leading: Icon(
-                          Icons.groups_outlined,
-                          size: 15,
+                        leading: TextCodexIcon.personas(
+                          size: 16,
                           color: _bucketKind == _CodexBucketKind.personas
                               ? c.ink
                               : c.muted,
@@ -933,9 +932,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                             widget.data.generalAssets.visibleBuiltinCount +
                             widget.data.generalAssets.baseAudioEntries.length +
                             unassignedEntries.length,
-                        leading: Icon(
-                          Icons.inventory_2_outlined,
-                          size: 14.5,
+                        leading: TextCodexIcon.generalPool(
+                          size: 16,
                           color: _bucketKind == _CodexBucketKind.unassigned
                               ? c.ink
                               : c.muted,
@@ -996,9 +994,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                     child: Row(
                                       spacing: 8,
                                       children: [
-                                        Icon(
-                                          Icons.menu_book_outlined,
-                                          size: 15,
+                                        TextCodexIcon.lightLorebook(
+                                          size: 16,
                                           color: c.ink,
                                         ),
                                         Column(
@@ -1030,9 +1027,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                     child: Row(
                                       spacing: 8,
                                       children: [
-                                        Icon(
-                                          Icons.public_outlined,
-                                          size: 15,
+                                        TextCodexIcon.worldProject(
+                                          size: 16,
                                           color: c.accent,
                                         ),
                                         Column(
@@ -1092,9 +1088,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                                       child: Row(
                                         spacing: 8,
                                         children: [
-                                          Icon(
-                                            Icons.create_new_folder_outlined,
-                                            size: 15,
+                                          TextCodexIcon.folder(
+                                            size: 15.5,
                                             color: c.muted,
                                           ),
                                           Text(
@@ -2317,7 +2312,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    Icon(Icons.folder_outlined, size: 14, color: c.accent),
+                    TextCodexIcon.folder(size: 15, color: c.accent),
                     Text(
                       folder.name,
                       style: UiText.sans(
@@ -2465,9 +2460,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       title: g.name,
       subtitle: subtitle,
       count: loreCount,
-      leading: Icon(
-        isLight ? Icons.menu_book_outlined : Icons.public_outlined,
-        size: 14.5,
+      leading: TextCodexIcon(
+        isLight
+            ? TextCodexIconKind.lightLorebook
+            : TextCodexIconKind.worldProject,
+        size: 15.5,
         color: selected ? c.ink : c.muted,
       ),
       onDelete: widget.actions.onDeleteLorebookGroup != null
@@ -2519,11 +2516,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    Icon(
+                    TextCodexIcon(
                       isLight
-                          ? Icons.menu_book_outlined
-                          : Icons.public_outlined,
-                      size: 14,
+                          ? TextCodexIconKind.lightLorebook
+                          : TextCodexIconKind.worldProject,
+                      size: 15,
                       color: c.accent,
                     ),
                     Text(
@@ -3051,7 +3048,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         child: Column(
           spacing: 10,
           children: [
-            Icon(Icons.groups_outlined, size: 30, color: c.faint),
+            TextCodexIcon.personas(size: 32, color: c.faint),
             Text(
               '还没有角色或常驻实体',
               style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
@@ -4581,14 +4578,14 @@ class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
 class _CodexKindCard extends StatelessWidget {
   const _CodexKindCard({
     required this.selected,
-    required this.icon,
+    required this.iconKind,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final bool selected;
-  final IconData icon;
+  final TextCodexIconKind iconKind;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -4615,7 +4612,11 @@ class _CodexKindCard extends StatelessWidget {
             Row(
               spacing: 6,
               children: [
-                Icon(icon, size: 15, color: selected ? c.accent : c.muted),
+                TextCodexIcon(
+                  iconKind,
+                  size: 16,
+                  color: selected ? c.accent : c.muted,
+                ),
                 Text(
                   title,
                   style: UiText.sans(
@@ -4694,7 +4695,7 @@ class _CodexFolderHeaderState extends State<_CodexFolderHeader> {
                 size: 14,
                 color: c.faint,
               ),
-              Icon(Icons.folder_outlined, size: 14, color: c.muted),
+              TextCodexIcon.folder(size: 15, color: c.muted),
               Expanded(
                 child: Text(
                   widget.folder.name,
