@@ -4163,6 +4163,19 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
   }
 
+  /// 清理装配台取消保存或中途替换留下的孤立 PNG 文件，避免 `personas/<safeId>/` 磁盘泄漏。
+  void deletePersonaAssetFiles(String personaId, Set<String> fileNames) {
+    if (fileNames.isEmpty) return;
+    final current = state.personas
+        .where((p) => p.id == personaId)
+        .firstOrNull;
+    final stillReferenced = current?.referencedAssetFileNames ?? const <String>{};
+    for (final file in fileNames) {
+      if (stillReferenced.contains(file)) continue;
+      unawaited(_storage.deletePersonaAssetFile(personaId, file));
+    }
+  }
+
   /// 导出单个角色/实体（含 PNG 头像与差分立绘）为便携 `.charpack` JSON。
   Future<String?> exportPersonaBundleJson(String personaId) async {
     final target = state.personas.where((p) => p.id == personaId).firstOrNull;

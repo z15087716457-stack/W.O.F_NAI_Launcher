@@ -25,6 +25,9 @@ TextStudioActions _noopActions({
   void Function(String storyId, String? personaId)? onBindStoryPersona,
   void Function(String storyId, String personaId)? onToggleStoryMountedPersona,
   ValueChanged<String?>? onOpenCharacterLibrary,
+  Future<String?> Function(String personaId)? onImportPersonaAvatar,
+  void Function(String personaId, Set<String> fileNames)?
+  onDeletePersonaAssetFiles,
 }) => TextStudioActions(
   onSelectStory: (_) {},
   onCreateStory: ({required mode, required title, required opening, engine}) {},
@@ -70,6 +73,8 @@ TextStudioActions _noopActions({
   onUpdatePersona: onUpdatePersona,
   onBindStoryPersona: onBindStoryPersona,
   onToggleStoryMountedPersona: onToggleStoryMountedPersona,
+  onImportPersonaAvatar: onImportPersonaAvatar,
+  onDeletePersonaAssetFiles: onDeletePersonaAssetFiles,
   onOpenCharacterLibrary: onOpenCharacterLibrary,
 );
 
@@ -268,5 +273,50 @@ void main() {
     await tester.tap(find.text('管理库'));
     await tester.pump();
     expect(jumpedId, isNull);
+  });
+
+  testWidgets('Workbench cleans up orphan uploaded avatar on cancel and renders cleanly on narrow viewport', (tester) async {
+    tester.view.physicalSize = const Size(860, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Set<String> cleanedFiles = const {};
+    await tester.pumpWidget(
+      wrapApp(
+        TextStudioCodexPage(
+          data: TextStudioViewData(
+            subPage: NavTextPage.lorebook,
+            stories: [story],
+            activeStory: story,
+            lorebooks: const [],
+            personas: [mio, radio],
+            activePersona: mio,
+            initialCodexPersonaId: mio.id,
+            availableModels: const [testModel],
+            activeModel: testModel,
+            contextAssembly: null,
+            readingPrefs: const TextReadingPrefs(),
+            composerMode: TextComposerMode.doAction,
+            scenarios: const [],
+            visualImageResolver: resolver,
+          ),
+          actions: _noopActions(
+            onBindStoryPersona: (_, _) {},
+            onToggleStoryMountedPersona: (_, _) {},
+            onImportPersonaAvatar: (_) async => 'avatar_temp_orphan.png',
+            onDeletePersonaAssetFiles: (_, files) => cleanedFiles = files,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Upload avatar then hit Back WITHOUT saving -> orphan file must be cleaned up!
+    await tester.tap(find.byKey(const Key('workbench-upload-avatar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('character-workbench-back')));
+    await tester.pumpAndSettle();
+
+    expect(cleanedFiles, contains('avatar_temp_orphan.png'));
   });
 }

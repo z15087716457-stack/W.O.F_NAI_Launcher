@@ -629,6 +629,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
             availableLorebooks: state.lorebooks,
             contextWindow: state.piContextWindow ?? activeModel.contextLimit,
             persona: activePersona,
+            mountedCast: state.activeMountedCast,
           )
         : null;
 
@@ -1094,6 +1095,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                   suggestedSlug: suggestedSlug,
                   layered: layered,
                 ),
+        onDeletePersonaAssetFiles: controller.deletePersonaAssetFiles,
         onImportPersonaBundle: _importPersonaBundle,
         onExportPersonaBundle: (personaId) =>
             unawaited(_exportPersonaBundle(personaId)),

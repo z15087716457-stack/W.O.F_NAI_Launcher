@@ -217,6 +217,7 @@ class TextStudioActions {
     this.onToggleStoryMountedPersona,
     this.onImportPersonaAvatar,
     this.onImportPersonaStageImage,
+    this.onDeletePersonaAssetFiles,
     this.onImportPersonaBundle,
     this.onExportPersonaBundle,
     this.onOpenCharacterLibrary,
@@ -458,6 +459,8 @@ class TextStudioActions {
     required bool layered,
   })?
   onImportPersonaStageImage;
+  final void Function(String personaId, Set<String> fileNames)?
+  onDeletePersonaAssetFiles;
   final Future<TextPersona?> Function()? onImportPersonaBundle;
   final ValueChanged<String>? onExportPersonaBundle;
   final ValueChanged<String?>? onOpenCharacterLibrary;

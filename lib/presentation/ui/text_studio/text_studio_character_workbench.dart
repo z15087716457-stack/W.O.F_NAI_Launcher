@@ -286,6 +286,8 @@ class _TextStudioCharacterWorkbenchState
   String _selHeadId = '';
   String _selFlatId = '';
   _NoteScope _noteScope = _NoteScope.flat;
+  final Set<String> _uploadedSessionFiles = <String>{};
+  bool _savedInSession = false;
 
   @override
   void initState() {
@@ -297,16 +299,30 @@ class _TextStudioCharacterWorkbenchState
   void didUpdateWidget(covariant TextStudioCharacterWorkbench oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.persona.id != widget.persona.id) {
+      _cleanupOrphansFor(oldWidget.persona);
       _disposeControllers();
       _initFromPersona(widget.persona);
     }
   }
 
+  void _cleanupOrphansFor(TextPersona baseline) {
+    if (_uploadedSessionFiles.isEmpty) return;
+    final orphans = _uploadedSessionFiles.difference(
+      baseline.referencedAssetFileNames,
+    );
+    _uploadedSessionFiles.clear();
+    if (orphans.isNotEmpty) {
+      widget.actions.onDeletePersonaAssetFiles?.call(baseline.id, orphans);
+    }
+  }
+
   void _initFromPersona(TextPersona p) {
     _draft = p;
+    _savedInSession = false;
+    _uploadedSessionFiles.clear();
     _nameCtrl = TextEditingController(text: p.name);
     _stageIdCtrl = TextEditingController(
-      text: p.stageEntity?.id ?? p.effectiveStageId,
+      text: p.stageEntity?.id ?? '',
     );
     _summaryCtrl = TextEditingController(text: p.summary);
     _descCtrl = TextEditingController(text: p.description);
@@ -355,6 +371,9 @@ class _TextStudioCharacterWorkbenchState
 
   @override
   void dispose() {
+    if (!_savedInSession) {
+      _cleanupOrphansFor(widget.persona);
+    }
     _disposeControllers();
     super.dispose();
   }
@@ -527,6 +546,19 @@ class _TextStudioCharacterWorkbenchState
       final nextVariants = st.variants
           .where((v) => v.id != cur.id)
           .toList(growable: false);
+      final nextPoses = st.layered
+          ? [
+              for (final p in st.poses)
+                p.headOverrides.containsKey(cur.id)
+                    ? p.copyWith(
+                        headOverrides: Map.unmodifiable(
+                          Map<String, String>.from(p.headOverrides)
+                            ..remove(cur.id),
+                        ),
+                      )
+                    : p,
+            ]
+          : st.poses;
       final nextId = nextVariants.isNotEmpty ? nextVariants.first.id : '';
       if (st.layered) {
         _selHeadId = nextId;
@@ -535,6 +567,7 @@ class _TextStudioCharacterWorkbenchState
       }
       _updateStage(
         (s) => s.copyWith(
+          poses: List.unmodifiable(nextPoses),
           variants: List.unmodifiable(nextVariants),
           defaultExprId: s.defaultExprId == cur.id ? nextId : s.defaultExprId,
         ),
@@ -550,6 +583,7 @@ class _TextStudioCharacterWorkbenchState
     try {
       final fileName = await fn(_draft.id);
       if (fileName != null && fileName.isNotEmpty && mounted) {
+        _uploadedSessionFiles.add(fileName);
         setState(() {
           _draft = _draft.copyWith(
             avatarPath: fileName,
@@ -580,6 +614,7 @@ class _TextStudioCharacterWorkbenchState
         layered: isLayered,
       );
       if (fileName == null || fileName.isEmpty || !mounted) return;
+      _uploadedSessionFiles.add(fileName);
       if (target == _NoteScope.pose) {
         final nextIdx = st.poses.length + 1;
         final id = st.poses.isEmpty ? 'default' : 'pose_$nextIdx';
@@ -644,6 +679,7 @@ class _TextStudioCharacterWorkbenchState
         layered: true,
       );
       if (fileName == null || fileName.isEmpty || !mounted) return;
+      _uploadedSessionFiles.add(fileName);
       _updateStage(
         (s) => s.copyWith(
           poses: List.unmodifiable([
@@ -694,17 +730,21 @@ class _TextStudioCharacterWorkbenchState
         : _nameCtrl.text.trim();
     final rawStageId = _stageIdCtrl.text.trim();
     final st = _draft.stageEntity;
-    final cleanedStage = (st != null && st.hasAnyAssets)
-        ? st.copyWith(
+    final hasCustomStageMeta =
+        st != null || rawStageId.isNotEmpty;
+    final cleanedStage = hasCustomStageMeta
+        ? (st ?? _ensureStageEntity()).copyWith(
             id: rawStageId.isNotEmpty ? rawStageId : _draft.effectiveStageId,
             name: cleanName,
           )
         : null;
+    final hasAnySprite = cleanedStage != null && cleanedStage.hasAnyAssets;
     final effectiveAvatarSource =
-        _draft.avatarSource == TextPersonaAvatarSource.sprite &&
-            cleanedStage == null
+        _draft.avatarSource == TextPersonaAvatarSource.sprite && !hasAnySprite
         ? TextPersonaAvatarSource.none
         : _draft.avatarSource;
+    final clearAvatar =
+        effectiveAvatarSource != TextPersonaAvatarSource.custom;
     return _draft.copyWith(
       name: cleanName,
       summary: _summaryCtrl.text.trim(),
@@ -713,15 +753,23 @@ class _TextStudioCharacterWorkbenchState
       subHint: _subHintCtrl.text.trim(),
       visualPrompt: _visualPromptCtrl.text.trim(),
       avatarSource: effectiveAvatarSource,
+      clearAvatarPath: clearAvatar,
       stageEntity: cleanedStage,
       clearStageEntity: cleanedStage == null,
       isDefault: _draft.isEntity ? false : _draft.isDefault,
     );
   }
 
+  void _cancelAndBack() {
+    _cleanupOrphansFor(widget.persona);
+    widget.onBack();
+  }
+
   void _saveAndClose() {
     final finalPersona = _buildFinalDraft();
+    _savedInSession = true;
     widget.actions.onUpdatePersona?.call(finalPersona);
+    _cleanupOrphansFor(finalPersona);
     widget.onBack();
   }
 
@@ -766,7 +814,7 @@ class _TextStudioCharacterWorkbenchState
                     UiChipButton(
                       key: const Key('character-workbench-back'),
                       height: 28,
-                      onPressed: widget.onBack,
+                      onPressed: _cancelAndBack,
                       children: const [
                         Icon(Icons.arrow_back_rounded, size: 14),
                         Text('返回'),
@@ -1023,6 +1071,7 @@ class _TextStudioCharacterWorkbenchState
                             onPressed: _draft.hasStageAssets
                                 ? () => setState(() {
                                     _draft = _draft.copyWith(
+                                      clearAvatarPath: true,
                                       avatarSource:
                                           TextPersonaAvatarSource.sprite,
                                     );
@@ -1078,7 +1127,7 @@ class _TextStudioCharacterWorkbenchState
                   child: TextStudioInputField(
                     key: const Key('workbench-stage-id-field'),
                     controller: _stageIdCtrl,
-                    hint: '例如：cangyumio',
+                    hint: '自动（${_draft.effectiveStageId}）',
                     onChanged: (v) {
                       if (_draft.stageEntity != null) {
                         _updateStage((s) => s.copyWith(id: v.trim()));

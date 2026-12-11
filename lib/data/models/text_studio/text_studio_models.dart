@@ -3921,6 +3921,7 @@ class ThirdPartyContextStats {
     required List<TextLorebookEntry> availableLorebooks,
     required int contextWindow,
     TextPersona? persona,
+    List<TextPersona> mountedCast = const [],
   }) {
     final expander = TextStudioMacroExpander.forStory(story, persona: persona);
     final composedSys = story.params.composeEffectiveSystemPrompt(
@@ -3935,7 +3936,18 @@ class ThirdPartyContextStats {
     final staticPreview = staticParts.join('\n\n');
     final staticTok = estimateTextTokens(staticPreview);
 
-    final personaBlock = persona?.toContextBlock() ?? '';
+    final castLines = mountedCast
+        .where((p) => p.id != persona?.id)
+        .map((p) => expander.expand(p.toCastContextBlock()).trim())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+    final personaSections = <String>[
+      if (persona != null && persona.toContextBlock().trim().isNotEmpty)
+        expander.expand(persona.toContextBlock()).trim(),
+      if (castLines.isNotEmpty)
+        '[Mounted Cast & Entities]\n${castLines.join('\n')}',
+    ];
+    final personaBlock = personaSections.join('\n\n');
     final personaTok = estimateTextTokens(personaBlock);
 
     final pinnedSnippets = story.boardCards

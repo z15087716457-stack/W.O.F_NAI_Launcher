@@ -298,6 +298,25 @@ void main() {
       expect(payload, contains('blush(被直接夸可爱时)'));
       expect(payload, contains('- old_radio「旧无线电」'));
       expect(payload, contains('danger(红灯过载)'));
+
+      // ThirdPartyContextStats counts mounted cast tokens alongside protagonist
+      final statsWithoutCast = ThirdPartyContextStats.compute(
+        story: story,
+        availableLorebooks: const [],
+        contextWindow: 128000,
+        persona: protag,
+      );
+      final statsWithCast = ThirdPartyContextStats.compute(
+        story: story,
+        availableLorebooks: const [],
+        contextWindow: 128000,
+        persona: protag,
+        mountedCast: [radio],
+      );
+      expect(statsWithCast.personaTokens, greaterThan(statsWithoutCast.personaTokens));
+      expect(statsWithCast.personaPreview, contains('[Mounted Cast & Entities]'));
+      expect(statsWithCast.personaPreview, contains('旧无线电'));
+      expect(statsWithCast.personaPreview, isNot(contains('SHOULD_NOT_LEAK')));
     });
   });
 

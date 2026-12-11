@@ -334,10 +334,17 @@ class NaiTextAgentTools {
   Map<String, dynamic> _serializePersona(TextPersona p) => {
     'id': p.id,
     'name': p.name,
+    'kind': p.kind.name,
+    'stage_id': p.effectiveStageId,
     'summary': p.summary,
     'description': p.description,
     'pov_hint': p.povHint,
     'is_default': p.isDefault,
+    'has_avatar': p.resolvedAvatarSource != TextPersonaAvatarSource.none,
+    'has_stage_assets': p.hasStageAssets,
+    if (p.sayTone.isNotEmpty) 'say_tone': p.sayTone,
+    if (p.subHint.isNotEmpty) 'sub_hint': p.subHint,
+    if (p.visualPrompt.isNotEmpty) 'visual_prompt': p.visualPrompt,
     'estimated_tokens': p.estimatedTokens,
   };
 
@@ -898,9 +905,13 @@ class NaiTextAgentTools {
         }
         final created = ctrl.createPersona(
           name: name,
+          kind: TextPersonaKind.fromName(params['kind'] as String?),
           summary: (params['summary'] as String? ?? '').trim(),
           description: (params['description'] as String? ?? '').trim(),
           povHint: (params['pov_hint'] as String? ?? '').trim(),
+          sayTone: (params['say_tone'] as String? ?? '').trim(),
+          subHint: (params['sub_hint'] as String? ?? '').trim(),
+          visualPrompt: (params['visual_prompt'] as String? ?? '').trim(),
           isDefault: params['is_default'] == true,
         );
         return naiAgentTextResult({
@@ -918,6 +929,9 @@ class NaiTextAgentTools {
           name: params.containsKey('name')
               ? (params['name'] as String? ?? existing.name).trim()
               : null,
+          kind: params.containsKey('kind')
+              ? TextPersonaKind.fromName(params['kind'] as String?)
+              : null,
           summary: params.containsKey('summary')
               ? (params['summary'] as String? ?? '').trim()
               : null,
@@ -927,12 +941,24 @@ class NaiTextAgentTools {
           povHint: params.containsKey('pov_hint')
               ? (params['pov_hint'] as String? ?? '').trim()
               : null,
+          sayTone: params.containsKey('say_tone')
+              ? (params['say_tone'] as String? ?? '').trim()
+              : null,
+          subHint: params.containsKey('sub_hint')
+              ? (params['sub_hint'] as String? ?? '').trim()
+              : null,
+          visualPrompt: params.containsKey('visual_prompt')
+              ? (params['visual_prompt'] as String? ?? '').trim()
+              : null,
           isDefault: params['is_default'] as bool?,
         );
         ctrl.updatePersona(updated);
+        final persisted =
+            _readState().personas.where((p) => p.id == id).firstOrNull ??
+            updated;
         return naiAgentTextResult({
           'ok': true,
-          'persona': _serializePersona(updated),
+          'persona': _serializePersona(persisted),
         });
 
       case 'delete':
@@ -960,17 +986,51 @@ class NaiTextAgentTools {
         final story = _requireStory(params['story_id'] as String?);
         final rawPid = (params['persona_id'] ?? params['id']) as String?;
         final pid = rawPid?.trim();
-        if (pid != null &&
-            pid.isNotEmpty &&
-            !state.personas.any((p) => p.id == pid)) {
-          throw NaiAgentToolError('not_found', 'Persona not found: $pid');
+        if (pid != null && pid.isNotEmpty) {
+          final targetPersona = state.personas
+              .where((p) => p.id == pid)
+              .firstOrNull;
+          if (targetPersona == null) {
+            throw NaiAgentToolError('not_found', 'Persona not found: $pid');
+          }
+          if (targetPersona.isEntity) {
+            throw const NaiAgentToolError(
+              'invalid_args',
+              'Cannot bind an entity as player protagonist {{user}}; use mount_story instead.',
+            );
+          }
         }
-        ctrl.bindStoryPersona(story.id, pid != null && pid.isNotEmpty ? pid : null);
+        ctrl.bindStoryPersona(
+          story.id,
+          pid != null && pid.isNotEmpty ? pid : null,
+        );
         final updatedStory = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
           'story_id': updatedStory.id,
           'persona_id': updatedStory.personaId,
+          'mounted_persona_ids': updatedStory.mountedPersonaIds,
+          'story_version': storyVersionOf(updatedStory),
+        });
+
+      case 'mount_story':
+      case 'unmount_story':
+        final story = _requireStory(params['story_id'] as String?);
+        final pid = ((params['persona_id'] ?? params['id']) as String? ?? '')
+            .trim();
+        if (pid.isEmpty || !state.personas.any((p) => p.id == pid)) {
+          throw NaiAgentToolError('not_found', 'Persona not found: $pid');
+        }
+        final alreadyMounted = story.mountedPersonaIds.contains(pid);
+        if ((action == 'mount_story' && !alreadyMounted) ||
+            (action == 'unmount_story' && alreadyMounted)) {
+          ctrl.toggleStoryMountedPersona(story.id, pid);
+        }
+        final updatedStory = _requireStory(story.id);
+        return naiAgentTextResult({
+          'ok': true,
+          'story_id': updatedStory.id,
+          'mounted_persona_ids': updatedStory.mountedPersonaIds,
           'story_version': storyVersionOf(updatedStory),
         });
 

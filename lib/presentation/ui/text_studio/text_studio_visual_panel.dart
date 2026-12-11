@@ -208,6 +208,11 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
                     : _slugify(name, kind.name);
                 final existingIds = {
                   for (final e in widget.story.stageEntities) e.id,
+                  if (rawId.isEmpty)
+                    for (final e in widget.story.resolveEffectiveStageEntities(
+                      widget.personas,
+                    ))
+                      e.id,
                 };
                 var id = baseId;
                 var suffix = 2;
