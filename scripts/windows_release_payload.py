@@ -111,7 +111,7 @@ def finish(root, destination, version, display, flutter_json, crt_json):
     pi_version = json.loads((destination / 'tools/nai-agent/node_modules/@earendil-works/pi-coding-agent/package.json').read_text(encoding='utf-8'))['version']
     write_json(destination / 'package-info.json', {
         'product': 'W.O.F NAI Studio', 'version': display, 'buildVersion': version,
-        'channel': 'stable', 'platform': 'windows-x64',
+        'channel': 'preview' if '-' in display else 'stable', 'platform': 'windows-x64',
         'sourceCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
         'aotSha256': sha(destination / 'data/app.so'),
         'flutterVersion': flutter['frameworkVersion'], 'dartVersion': flutter['dartSdkVersion'],

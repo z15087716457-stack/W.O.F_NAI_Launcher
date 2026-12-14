@@ -94,6 +94,7 @@ void main() {
         nativeResourceWindowsProvider.overrideWithValue(false),
         imageGenerationNotifierProvider.overrideWith(DataGeneration.new),
         subscriptionNotifierProvider.overrideWith(DataSubscription.new),
+        tipJournalProvider.overrideWithValue(TipJournal()),
         tipEpochProvider.overrideWith((ref) => Stream.value(0)),
         shortcutConfigNotifierProvider.overrideWith(DataShortcuts.new),
         promptTranslationCoordinatorProvider.overrideWith(
