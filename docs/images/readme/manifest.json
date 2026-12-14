@@ -4,7 +4,7 @@
     "locale": "en",
     "w": 1200,
     "h": 2552,
-    "bytes": 82634
+    "bytes": 83980
   },
   {
     "name": "agent-card-ask",
@@ -95,14 +95,14 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 175086
+    "bytes": 175012
   },
   {
     "name": "blocks-library",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 191568
+    "bytes": 188508
   },
   {
     "name": "blocks-locked",
@@ -137,14 +137,14 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 183754
+    "bytes": 180950
   },
   {
     "name": "channel-dark",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 153432
+    "bytes": 150350
   },
   {
     "name": "channel-themes",
@@ -158,35 +158,35 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 93110
+    "bytes": 92716
   },
   {
     "name": "explore-main",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 209128
+    "bytes": 210192
   },
   {
     "name": "gallery",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 176330
+    "bytes": 175052
   },
   {
     "name": "gen-agent",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 169824
+    "bytes": 169728
   },
   {
     "name": "hero",
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 272196
+    "bytes": 272038
   },
   {
     "name": "hero-collapsed",
@@ -200,7 +200,7 @@
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 298044
+    "bytes": 298348
   },
   {
     "name": "online",
@@ -228,14 +228,14 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 210270
+    "bytes": 210470
   },
   {
     "name": "settings-agent",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 51264
+    "bytes": 51762
   },
   {
     "name": "settings-dictionaries",
@@ -249,28 +249,28 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 65698
+    "bytes": 61526
   },
   {
     "name": "settings-rag",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 69554
+    "bytes": 65522
   },
   {
     "name": "stats",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 91348
+    "bytes": 109508
   },
   {
     "name": "tag-expansion",
     "locale": "en",
     "w": 1920,
     "h": 1124,
-    "bytes": 108440
+    "bytes": 107952
   },
   {
     "name": "tools-director",
@@ -291,35 +291,35 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 174186
+    "bytes": 174664
   },
   {
     "name": "translation",
     "locale": "en",
     "w": 1920,
     "h": 1350,
-    "bytes": 78514
+    "bytes": 78308
   },
   {
     "name": "viewer",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 103678
+    "bytes": 102480
   },
   {
     "name": "wiki",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 67788
+    "bytes": 67254
   },
   {
     "name": "agent-approval",
     "locale": "zh",
     "w": 1200,
     "h": 2552,
-    "bytes": 78948
+    "bytes": 80090
   },
   {
     "name": "agent-card-ask",
@@ -410,14 +410,14 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 171218
+    "bytes": 170890
   },
   {
     "name": "blocks-library",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 187290
+    "bytes": 181922
   },
   {
     "name": "blocks-locked",
@@ -452,14 +452,14 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 180536
+    "bytes": 178038
   },
   {
     "name": "channel-dark",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 149150
+    "bytes": 147204
   },
   {
     "name": "channel-themes",
@@ -473,35 +473,35 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 116404
+    "bytes": 112894
   },
   {
     "name": "explore-main",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 181556
+    "bytes": 173348
   },
   {
     "name": "gallery",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 173002
+    "bytes": 172196
   },
   {
     "name": "gen-agent",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 165060
+    "bytes": 165048
   },
   {
     "name": "hero",
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 269796
+    "bytes": 269850
   },
   {
     "name": "hero-collapsed",
@@ -515,7 +515,7 @@
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 296228
+    "bytes": 296220
   },
   {
     "name": "online",
@@ -543,14 +543,14 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 206432
+    "bytes": 206620
   },
   {
     "name": "settings-agent",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 43250
+    "bytes": 43736
   },
   {
     "name": "settings-dictionaries",
@@ -564,28 +564,28 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 60684
+    "bytes": 57012
   },
   {
     "name": "settings-rag",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 61814
+    "bytes": 58284
   },
   {
     "name": "stats",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 87224
+    "bytes": 102032
   },
   {
     "name": "tag-expansion",
     "locale": "zh",
     "w": 1920,
     "h": 1126,
-    "bytes": 108640
+    "bytes": 108100
   },
   {
     "name": "tools-director",
@@ -606,27 +606,27 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 171404
+    "bytes": 171936
   },
   {
     "name": "translation",
     "locale": "zh",
     "w": 1920,
     "h": 1354,
-    "bytes": 82262
+    "bytes": 81622
   },
   {
     "name": "viewer",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 102802
+    "bytes": 102210
   },
   {
     "name": "wiki",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 49874
+    "bytes": 49150
   }
 ]
