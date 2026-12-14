@@ -79,6 +79,14 @@ void main() {
   late Completer<void> services;
   late _Client network;
 
+  List<Override> overrides(Future<void> ready) => [
+    // Keep the splash screen's widget clock independent of Hive I/O.
+    tipJournalProvider.overrideWithValue(TipJournal()),
+    appStartupReadyProvider.overrideWithValue(ready),
+    localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
+    authNotifierProvider.overrideWith(_Auth.new),
+  ];
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     directory = await Directory.systemTemp.createTemp('startup-warmup-');
@@ -89,16 +97,7 @@ void main() {
     services = Completer<void>();
     network = _Client();
     _Auth.starts = 0;
-    container = ProviderContainer(
-      overrides: [
-        // The splash screen runs on the widget test clock. Keep its tips in
-        // memory so Hive.close never waits for an I/O callback on that clock.
-        tipJournalProvider.overrideWithValue(TipJournal()),
-        appStartupReadyProvider.overrideWithValue(services.future),
-        localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
-        authNotifierProvider.overrideWith(_Auth.new),
-      ],
-    );
+    container = ProviderContainer(overrides: overrides(services.future));
   });
   tearDown(() async {
     subscription.close();
@@ -181,11 +180,7 @@ void main() {
       final first = expectLater(notifier.whenComplete, throwsStateError);
       services.completeError(StateError('temporary preparation failure'));
       await first;
-      container.updateOverrides([
-        appStartupReadyProvider.overrideWithValue(Future<void>.value()),
-        localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
-        authNotifierProvider.overrideWith(_Auth.new),
-      ]);
+      container.updateOverrides(overrides(Future<void>.value()));
       notifier.retry();
       await notifier.whenComplete;
       expect(container.read(warmupNotifierProvider).isComplete, isTrue);
