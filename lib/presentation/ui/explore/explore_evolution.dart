@@ -124,8 +124,7 @@ bool _isLineBusy(ExploreScope scope, ExploreLine line) {
   final p = scope.data.run?.progress;
   final lineBusy =
       p != null &&
-      (p.lineId == line.id ||
-          (p.lineId == null && p.round == null && p.lineName == line.name));
+      (p.lineId == line.id || (p.lineId == null && p.lineName == line.name));
   final phase = scope.data.generate.phase;
   return lineBusy ||
       phase == ExploreGeneratePhase.running ||

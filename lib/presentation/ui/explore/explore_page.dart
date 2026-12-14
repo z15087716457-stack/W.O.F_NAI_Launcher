@@ -58,7 +58,7 @@ abstract class ExploreController {
   ExploreFilter get filter;
   void setFilter(ExploreFilter filter);
 
-  /// 轮按新到旧排（默认）。
+  /// 默认按候选编号从新到旧排列。
   bool get newestFirst;
   void toggleOrder();
 
@@ -91,7 +91,6 @@ abstract class ExploreController {
   /// 缓存的 O(1) 索引与统计，避免每个子组件在 build 中重复全量扫描。
   ExploreCandidate? candidateByKey(String key);
   Map<String, ExploreGroup> get groupsById;
-  List<ExploreRound> get orderedBasicRounds;
   int get basicCandidateCount;
   int get basicFavoriteCount;
   int get basicUngroupedCount;
@@ -210,9 +209,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   ExploreRunView? _indexedRun;
   Map<String, ExploreCandidate> _candidatesByKey = const {};
   Map<String, ExploreGroup> _groupsById = const {};
-  List<ExploreRound> _basicRoundsAsc = const [];
-  List<ExploreRound> _basicRoundsDesc = const [];
-  var _basicCount = 0;
+  List<ExploreCandidate> _basic = const [];
   var _basicFavorites = 0;
   var _basicUngrouped = 0;
   Map<String, int> _groupCounts = const {};
@@ -229,9 +226,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     if (run == null) {
       _candidatesByKey = const {};
       _groupsById = const {};
-      _basicRoundsAsc = const [];
-      _basicRoundsDesc = const [];
-      _basicCount = 0;
+      _basic = const [];
       _basicFavorites = 0;
       _basicUngrouped = 0;
       _groupCounts = const {};
@@ -240,24 +235,13 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     final byKey = <String, ExploreCandidate>{
       for (final c in run.candidates) c.key: c,
     };
-    final groups = <String, ExploreGroup>{
-      for (final g in run.groups) g.id: g,
-    };
-    final asc = [
-      for (final r in run.rounds)
-        if (r.kind == ExploreRoundKind.basic) r,
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final basicKeySet = <String>{
-      for (final r in asc) ...r.keys,
-    };
-    var count = 0;
+    final groups = <String, ExploreGroup>{for (final g in run.groups) g.id: g};
+    final basic = run.candidates.where((c) => c.op == null).toList()
+      ..sort((a, b) => a.number.compareTo(b.number));
     var favs = 0;
     var ungrouped = 0;
     final counts = <String, int>{for (final g in run.groups) g.id: 0};
-    for (final k in basicKeySet) {
-      final c = byKey[k];
-      if (c == null) continue;
-      count++;
+    for (final c in basic) {
       if (c.favorite) favs++;
       final gid = c.groupId;
       if (gid == null) {
@@ -268,9 +252,7 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     }
     _candidatesByKey = byKey;
     _groupsById = groups;
-    _basicRoundsAsc = asc;
-    _basicRoundsDesc = asc.reversed.toList();
-    _basicCount = count;
+    _basic = basic;
     _basicFavorites = favs;
     _basicUngrouped = ungrouped;
     _groupCounts = counts;
@@ -519,15 +501,9 @@ class _StyleExplorePageState extends State<StyleExplorePage>
   }
 
   @override
-  List<ExploreRound> get orderedBasicRounds {
-    _ensureIndex();
-    return _newestFirst ? _basicRoundsDesc : _basicRoundsAsc;
-  }
-
-  @override
   int get basicCandidateCount {
     _ensureIndex();
-    return _basicCount;
+    return _basic.length;
   }
 
   @override
@@ -604,11 +580,10 @@ class _StyleExplorePageState extends State<StyleExplorePage>
         _visibleKeysNewest == _newestFirst) {
       return _visibleKeysCache;
     }
-    final ordered = _newestFirst ? _basicRoundsDesc : _basicRoundsAsc;
+    final ordered = _newestFirst ? _basic.reversed : _basic;
     final list = [
-      for (final r in ordered)
-        for (final k in r.keys)
-          if (_candidatesByKey[k] case final c? when _filter.accepts(c)) k,
+      for (final c in ordered)
+        if (_filter.accepts(c)) c.key,
     ];
     _visibleKeysRun = run;
     _visibleKeysFilter = _filter;
@@ -991,16 +966,13 @@ class _StyleExplorePageState extends State<StyleExplorePage>
     if (_data.loading) return const ExploreLoadingStage();
     final run = _run;
     if (run == null) return const ExploreOnboarding();
-    final basic = run.rounds.any(
-      (r) => r.kind == ExploreRoundKind.basic && r.keys.isNotEmpty,
-    );
     return Stack(
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const ExploreStageHeader(),
-            if (!basic && run.lines.isEmpty)
+            if (basicCandidateCount == 0 && run.lines.isEmpty)
               const Expanded(child: ExploreOnboarding(compact: true))
             else ...[
               ExploreTabsRow(key: ValueKey((run.id, _tab))),

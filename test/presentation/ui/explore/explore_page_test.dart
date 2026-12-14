@@ -82,13 +82,17 @@ void main() {
   });
 
   group('候选墙', () {
-    testWidgets('默认看最新一轮的第一张：检查器写 #27', (t) async {
+    testWidgets('最新候选排在最前，检查器只显示编号和时间', (t) async {
       await pump(t);
-      expect(find.byKey(const Key('explore-round-r3')), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'第 \d+ 轮|\d+ 轮'), findRichText: true),
+        findsNothing,
+      );
+      expect(text('今天 18:33'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const Key('explore-inspector')),
-          matching: find.text('#27'),
+          matching: find.text('#38'),
         ),
         findsOneWidget,
       );
@@ -128,44 +132,44 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('explore-inspector')),
-          matching: find.text('#28'),
+          matching: find.text('#37'),
         ),
         findsOneWidget,
       );
       await key(t, LogicalKeyboardKey.keyF);
-      expect(rec.calls.last, 'favorite:c28:true');
+      expect(rec.calls.last, 'favorite:c37:true');
       await key(t, LogicalKeyboardKey.delete);
-      expect(rec.calls.last, 'delete:c28');
+      expect(rec.calls.last, 'delete:c37');
       await key(t, LogicalKeyboardKey.keyE);
       expect(find.byKey(const Key('explore-evolution-dialog')), findsOneWidget);
     });
 
     testWidgets('数字键归组，0 移出，再按一次同组移出', (t) async {
       await pump(t);
-      // #27 在“冷色调”（g1）。
+      // #38 在“冷色调”（g1）。
       await key(t, LogicalKeyboardKey.digit2);
-      expect(rec.calls.last, 'group:c27:g2');
+      expect(rec.calls.last, 'group:c38:g2');
       await key(t, LogicalKeyboardKey.digit1);
-      expect(rec.calls.last, 'group:c27:null');
+      expect(rec.calls.last, 'group:c38:null');
       await key(t, LogicalKeyboardKey.digit0);
-      expect(rec.calls.last, 'group:c27:null');
+      expect(rec.calls.last, 'group:c38:null');
       await ctrlKey(t, LogicalKeyboardKey.keyC);
-      expect(rec.calls.last, 'copy:c27');
+      expect(rec.calls.last, 'copy:c38');
     });
 
     testWidgets('悬停操作条：收藏 / 存为块 / 看大图', (t) async {
       await pump(t);
-      await hoverOver(t, find.byKey(const Key('explore-card-c28')));
-      await tapKey(t, 'explore-hover-fav-c28');
-      expect(rec.calls.last, 'favorite:c28:true');
-      await tapKey(t, 'explore-hover-block-c28');
+      await hoverOver(t, find.byKey(const Key('explore-card-c37')));
+      await tapKey(t, 'explore-hover-fav-c37');
+      expect(rec.calls.last, 'favorite:c37:true');
+      await tapKey(t, 'explore-hover-block-c37');
       expect(find.byKey(const Key('explore-block-dialog')), findsOneWidget);
     });
 
     testWidgets('右键菜单归到新分组：原地输入回车创建', (t) async {
       await pump(t);
       await t.tap(
-        find.byKey(const Key('explore-card-c28')),
+        find.byKey(const Key('explore-card-c37')),
         buttons: kSecondaryButton,
       );
       await t.pumpAndSettle();
@@ -173,13 +177,13 @@ void main() {
       await t.enterText(find.byKey(const Key('explore-group-input')), '冷暖对比');
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
-      expect(rec.calls.last, 'newGroup:冷暖对比:c28');
+      expect(rec.calls.last, 'newGroup:冷暖对比:c37');
     });
 
     testWidgets('筛选“收藏”只剩收藏的，空筛选可以一键回到全部', (t) async {
       await pump(t);
       await tapKey(t, 'explore-filter-favorites');
-      expect(find.byKey(const Key('explore-card-c28')), findsNothing);
+      expect(find.byKey(const Key('explore-card-c37')), findsNothing);
       expect(find.byKey(const Key('explore-card-c27')), findsOneWidget);
       await tapKey(t, 'explore-filter-g2');
       await t.scrollUntilVisible(
@@ -193,21 +197,31 @@ void main() {
       expect(find.byKey(const Key('explore-card-c27')), findsNothing);
     });
 
-    testWidgets('排序切成旧的在上：第 1 轮排最前', (t) async {
+    testWidgets('排序切换整个网格，并同步检查器和大图顺序', (t) async {
       await pump(t);
-      final before = t.getTopLeft(find.byKey(const Key('explore-round-r3'))).dy;
+      final newest = t.getTopLeft(find.byKey(const Key('explore-card-c38')));
       await tapKey(t, 'explore-sort');
-      expect(find.byKey(const Key('explore-round-r1')), findsOneWidget);
-      expect(find.byKey(const Key('explore-round-r3')), findsNothing);
+      expect(t.getTopLeft(find.byKey(const Key('explore-card-c1'))), newest);
+      expect(find.byKey(const Key('explore-card-c38')), findsNothing);
+      await key(t, LogicalKeyboardKey.enter);
+      await key(t, LogicalKeyboardKey.arrowRight);
       expect(
-        t.getTopLeft(find.byKey(const Key('explore-round-r1'))).dy,
-        before,
+        find.descendant(
+          of: find.byKey(const Key('explore-detail-info')),
+          matching: find.text('#2'),
+        ),
+        findsOneWidget,
       );
     });
 
-    testWidgets('失败的轮标题有“重试”', (t) async {
+    testWidgets('失败候选可从卡片菜单重试', (t) async {
       await pump(t, data: ExploreFixture.view(failed: true));
-      await tapKey(t, 'explore-retry-r3');
+      await t.tap(
+        find.byKey(const Key('explore-card-c32')),
+        buttons: kSecondaryButton,
+      );
+      await t.pumpAndSettle();
+      await tapKey(t, 'explore-menu-retry');
       expect(rec.calls.last, 'retry');
     });
   });
@@ -216,13 +230,13 @@ void main() {
     testWidgets('多选：点卡片勾选、Shift 连选、Ctrl+A 全选、浮条批量', (t) async {
       await pump(t);
       await tapKey(t, 'explore-select');
-      await tapKey(t, 'explore-card-c27');
+      await tapKey(t, 'explore-card-c38');
       await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tapKey(t, 'explore-card-c30');
+      await tapKey(t, 'explore-card-c35');
       await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       expect(text('已选 4 张'), findsWidgets);
       await tapKey(t, 'explore-sel-fav');
-      expect(rec.calls.last, 'favorite:c27,c28,c29,c30:true');
+      expect(rec.calls.last, 'favorite:c38,c37,c36,c35:true');
       await ctrlKey(t, LogicalKeyboardKey.keyA);
       expect(text('已选 38 张'), findsWidgets);
       await tapKey(t, 'explore-sel-close');
@@ -241,11 +255,14 @@ void main() {
       expect(find.byKey(const Key('explore-selection-bar')), findsNothing);
     });
 
-    testWidgets('“挑几张去进化”勾上本轮收藏的', (t) async {
+    testWidgets('按收藏筛选后全选，能从所有候选中挑选父本', (t) async {
       await pump(t);
-      await tapKey(t, 'explore-pick-r3');
-      // 第 3 轮收藏的：#27 #29 #31 #34。
-      expect(text('已选 4 张'), findsWidgets);
+      await tapKey(t, 'explore-filter-favorites');
+      await tapKey(t, 'explore-select');
+      await tapKey(t, 'explore-select-all');
+      expect(text('已选 6 张'), findsWidgets);
+      await tapKey(t, 'explore-sel-evo');
+      expect(find.byKey(const Key('explore-evolution-dialog')), findsOneWidget);
     });
 
     testWidgets('删除 → 撤销提示 → 撤销', (t) async {
@@ -263,15 +280,15 @@ void main() {
     testWidgets('检查器：分组胶囊、复制画师串、完整提示词、删除', (t) async {
       await pump(t);
       await tapKey(t, 'explore-insp-group-g2');
-      expect(rec.calls.last, 'group:c27:g2');
+      expect(rec.calls.last, 'group:c38:g2');
       await tapKey(t, 'explore-copy-artists');
-      expect(rec.calls.last, 'copy:c27');
+      expect(rec.calls.last, 'copy:c38');
       await tapKey(t, 'explore-inspector-prompt-toggle');
       expect(find.byKey(const Key('explore-inspector-prompt')), findsOneWidget);
       await tapKey(t, 'explore-act-apply');
-      expect(rec.calls.last, 'apply:c27');
+      expect(rec.calls.last, 'apply:c38');
       await tapKey(t, 'explore-inspector-delete');
-      expect(rec.calls.last, 'delete:c27');
+      expect(rec.calls.last, 'delete:c38');
     });
 
     testWidgets('检查器左右切换，点图开大图', (t) async {
@@ -280,7 +297,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('explore-inspector')),
-          matching: find.text('#28'),
+          matching: find.text('#37'),
         ),
         findsOneWidget,
       );
@@ -396,14 +413,14 @@ void main() {
     testWidgets('开始进化：去掉一个父本、加自定义串、切模式、创建并生成', (t) async {
       await pump(t);
       await tapKey(t, 'explore-select');
-      for (final n in [27, 29, 30]) {
+      for (final n in [38, 36, 35]) {
         await tapKey(t, 'explore-card-c$n');
       }
       await tapKey(t, 'explore-sel-evo');
       await t.tap(
         find
             .descendant(
-              of: find.byKey(const Key('explore-evo-parent-c29')),
+              of: find.byKey(const Key('explore-evo-parent-c36')),
               matching: find.byType(GestureDetector),
             )
             .last,
@@ -423,7 +440,7 @@ void main() {
       await tapKey(t, 'explore-evo-create-generate');
       expect(
         rec.calls.last,
-        'evolution:c27,c30:artist:rella:进化线 3:null:1:explore',
+        'evolution:c38,c35:artist:rella:进化线 3:null:1:explore',
       );
       expect(find.byKey(const Key('explore-evolution-dialog')), findsNothing);
     });
@@ -443,7 +460,7 @@ void main() {
       await tapKey(t, 'explore-variable-genetic-toggle-0');
       expect(rec.calls.last, 'toggleVarEvo:0');
 
-      await tapKey(t, 'explore-card-c28');
+      await tapKey(t, 'explore-card-c37');
       await key(t, LogicalKeyboardKey.keyE);
       await tapKey(t, 'explore-evo-enable-target-0');
       expect(rec.calls.last, 'toggleVarEvo:0');
@@ -451,11 +468,11 @@ void main() {
 
     testWidgets('开始进化：加入现有线的当前代', (t) async {
       await pump(t);
-      await tapKey(t, 'explore-card-c28');
+      await tapKey(t, 'explore-card-c37');
       await key(t, LogicalKeyboardKey.keyE);
       await tapKey(t, 'explore-seg-_EvoMode.join');
       await tapKey(t, 'explore-evo-create');
-      expect(rec.calls.last, 'evolution:c28::null:l2:null:balanced');
+      expect(rec.calls.last, 'evolution:c37::null:l2:null:balanced');
     });
 
     testWidgets('没有进化线时进化页签引导去候选里挑', (t) async {
@@ -472,7 +489,6 @@ void main() {
             name: run.name,
             createdAt: run.createdAt,
             candidates: run.candidates,
-            rounds: run.rounds,
             groups: run.groups,
           ),
         ),
@@ -487,6 +503,7 @@ void main() {
     testWidgets('多张合并去重；点 × 去掉一个画师；保存', (t) async {
       await pump(t);
       await tapKey(t, 'explore-select');
+      await tapKey(t, 'explore-filter-favorites');
       await tapKey(t, 'explore-card-c27');
       await tapKey(t, 'explore-card-c29');
       await tapKey(t, 'explore-sel-block');
@@ -508,7 +525,7 @@ void main() {
       await tapKey(t, 'explore-seg-_BlockMode.full');
       expect(find.byKey(const Key('explore-block-full')), findsOneWidget);
       await tapKey(t, 'explore-block-save');
-      expect(rec.calls.last, startsWith('block:柔光画风 · 400 池 #27::true:'));
+      expect(rec.calls.last, startsWith('block:柔光画风 · 400 池 #38::true:'));
     });
   });
 
@@ -658,12 +675,14 @@ void main() {
       expect(t.state<ScrollableState>(scrollable).position.pixels, offset);
     });
 
-    testWidgets('生成条：张数、抽、停止；进度条暂停只给子代批次', (t) async {
+    testWidgets('生成条：单张抽取仅显示生成中和停止', (t) async {
       await pump(t);
       await tapKey(t, 'explore-generate');
       expect(rec.calls.last, 'generate');
       await pump(t, data: ExploreFixture.view(running: true));
       expect(text('停止生成'), findsOneWidget);
+      expect(text('生成中'), findsOneWidget);
+      expect(text('生成中 0 / 1'), findsNothing);
       await tapKey(t, 'explore-generate');
       expect(rec.calls.last, 'stop');
       expect(find.byKey(const Key('explore-pause')), findsNothing);
@@ -685,7 +704,7 @@ void main() {
   });
 
   group('首次使用', () {
-    testWidgets('首次使用：三步说明，抽第一批', (t) async {
+    testWidgets('首次使用：三步说明，抽第一张', (t) async {
       await pump(t, data: ExploreFixture.empty());
       expect(find.byKey(const Key('explore-onboarding')), findsOneWidget);
       await tapKey(t, 'explore-onboarding-draw');
@@ -705,19 +724,19 @@ void main() {
       await key(t, LogicalKeyboardKey.enter);
       expect(find.byKey(const Key('explore-detail')), findsOneWidget);
       await key(t, LogicalKeyboardKey.keyF);
-      expect(rec.calls.last, 'favorite:c27:false');
+      expect(rec.calls.last, 'favorite:c38:true');
       await key(t, LogicalKeyboardKey.digit2);
-      expect(rec.calls.last, 'group:c27:g2');
+      expect(rec.calls.last, 'group:c38:g2');
       await key(t, LogicalKeyboardKey.arrowRight);
       expect(
         find.descendant(
           of: find.byKey(const Key('explore-detail-info')),
-          matching: find.text('#28'),
+          matching: find.text('#37'),
         ),
         findsOneWidget,
       );
       await tapKey(t, 'explore-detail-delete');
-      expect(rec.calls.last, 'delete:c28');
+      expect(rec.calls.last, 'delete:c37');
     });
 
     testWidgets('大图内点击不会劫持焦点，Esc 与方向键仍可用', (t) async {
@@ -730,7 +749,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('explore-detail-info')),
-          matching: find.text('#28'),
+          matching: find.text('#37'),
         ),
         findsOneWidget,
       );
@@ -761,7 +780,6 @@ void main() {
           candidates: [
             ExploreCandidate(
               key: 'c1',
-              roundId: 'r1',
               number: 1,
               draws: [
                 ExploreDraw(
@@ -773,7 +791,6 @@ void main() {
             ),
             ExploreCandidate(
               key: 'c2',
-              roundId: 'r1',
               number: 2,
               draws: [
                 ExploreDraw(
@@ -782,14 +799,6 @@ void main() {
                   atoms: [ExploreAtom.parse('1.2::artist:rurudo::')],
                 ),
               ],
-            ),
-          ],
-          rounds: [
-            ExploreRound(
-              id: 'r1',
-              number: 1,
-              createdAt: now,
-              keys: const ['c1', 'c2'],
             ),
           ],
         ),
@@ -805,7 +814,7 @@ void main() {
 
     testWidgets('开始进化：未按回车的新自定义父本自动提交，并可切换目标进化线', (t) async {
       await pump(t);
-      await tapKey(t, 'explore-card-c28');
+      await tapKey(t, 'explore-card-c37');
       await key(t, LogicalKeyboardKey.keyE);
       await tapKey(t, 'explore-seg-_EvoMode.join');
       await tapKey(t, 'explore-evo-join-line-l1');
@@ -821,7 +830,7 @@ void main() {
       await tapKey(t, 'explore-evo-create');
       expect(
         rec.calls.last,
-        'evolution:c28:artist:unsubmitted:null:l1:null:balanced',
+        'evolution:c37:artist:unsubmitted:null:l1:null:balanced',
       );
     });
 
@@ -835,7 +844,7 @@ void main() {
         window: 960,
         height: 760,
       );
-      await hoverOver(t, find.byKey(const Key('explore-card-c28')));
+      await hoverOver(t, find.byKey(const Key('explore-card-c37')));
       expect(t.takeException(), isNull);
       await pump(
         t,
@@ -889,7 +898,6 @@ void main() {
           candidates: [
             ExploreCandidate(
               key: 'c1',
-              roundId: 'r1',
               number: 1,
               draws: [
                 ExploreDraw(
@@ -898,14 +906,6 @@ void main() {
                   atoms: [ExploreAtom.parse('artist:rurudo')],
                 ),
               ],
-            ),
-          ],
-          rounds: [
-            ExploreRound(
-              id: 'r1',
-              number: 1,
-              createdAt: now,
-              keys: const ['c1'],
             ),
           ],
           lines: [

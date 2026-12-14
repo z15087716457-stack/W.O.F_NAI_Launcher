@@ -13,7 +13,7 @@ import 'explore_format.dart';
 import 'explore_page.dart';
 import 'explore_parts.dart';
 
-/// 检查器 340：头部 61（#27 · 第 3 轮 · 18:54）+ 可滚动内容 + 底部（完整提示词 · 删除）。
+/// 检查器 340：头部 61（#27 · 今天 18:54）+ 可滚动内容 + 底部（完整提示词 · 删除）。
 /// 内容按当前对象切换：单张 / 子代 / 多选 / 排队失败 / 空。
 /// [drawer] 时是窄窗口里盖在舞台上的抽屉（带关闭）。
 class ExploreInspector extends StatelessWidget {
@@ -26,7 +26,6 @@ class ExploreInspector extends StatelessWidget {
     final l = context.l10n;
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
-    final run = scope.data.run!;
     final multi = ctrl.selecting && ctrl.selected.length > 1;
     final x = multi
         ? null
@@ -45,7 +44,6 @@ class ExploreInspector extends StatelessWidget {
       title = Text(l.explore_inspector);
       body = const _Empty();
     } else {
-      final round = run.rounds.where((r) => r.id == x.roundId).firstOrNull;
       title = Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
@@ -59,9 +57,9 @@ class ExploreInspector extends StatelessWidget {
               ),
               tone: ExplorePillTone.evo,
             )
-          else if (round != null)
+          else if (x.createdAt case final time?)
             Text(
-              '${l.explore_round(round.number)} · ${ExploreFormat.clock(x.createdAt ?? round.createdAt)}',
+              ExploreFormat.when(context, time, scope.data.now),
               style: UiText.sans(12, color: c.muted),
             ),
         ],

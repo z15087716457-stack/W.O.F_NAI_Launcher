@@ -3879,7 +3879,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_lab_guide_1 =>
-      '스타일 탐색은 일종의 오디션입니다. 먼저 탐색 작업을 만들어 프롬프트와 파라미터를 고정하고, 후보를 한꺼번에 생성합니다. 고른 자손이 다음 세대의 부모가 되면서 화풍이 세대마다 원하는 방향으로 다가갑니다.';
+      '뽑은 후보는 현재 탐색에 남습니다. 마음에 드는 이미지를 부모로 골라 진화 라인을 시작하세요.';
 
   @override
   String get tips_lab_guide_2 =>
@@ -3891,7 +3891,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_lab_guide_4 =>
-      '다음 라운드를 생성하려면 메인 프롬프트에 유전을 켠 무작위 블록이 하나는 있어야 합니다. 바뀔 유전자가 없으면 변이 엔진도 손쓸 방법이 없습니다.';
+      '자손을 생성하려면 메인 프롬프트에 유전을 켠 랜덤 블록이 하나 이상 있어야 합니다.';
 
   @override
   String get tips_lab_guide_5 =>
@@ -3903,7 +3903,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_lab_trick_1 =>
-      '부모마다 최소 한 장은 배정되니까 부모가 많을수록 한 라운드에 필요한 장수도 늘어요. 욕심부리면 Anlas가 먼저 그만하라고 할 거예요.';
+      '즐겨찾기한 후보를 함께 진화시키려면 즐겨찾기로 필터링한 뒤 다중 선택에서 전체 선택을 누르세요.';
 
   @override
   String get tips_lab_trick_2 =>
@@ -4034,7 +4034,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '유전은 블록 인스턴스를 켠 뒤에야 켤 수 있습니다. 회색이라면 블록부터 켜세요.';
 
   @override
-  String get tips_explore_guide_3 => '\'후보 생성\' 옆의 숫자가 이번 라운드에 몇 장을 만들지 정합니다.';
+  String get tips_explore_guide_3 =>
+      '“후보 1장 뽑기”를 누를 때마다 이미지가 한 장 추가됩니다. 정렬 버튼으로 최신순과 오래된 순을 전환하세요.';
 
   @override
   String get tips_explore_guide_4 =>
@@ -4042,7 +4043,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_explore_guide_5 =>
-      '탐색 작업은 프롬프트와 파라미터의 스냅숏을 고정합니다. 나중에 여기를 고쳐도 이미 끝난 라운드에는 영향이 없습니다.';
+      '각 후보에는 생성 당시의 프롬프트와 설정이 저장되어 나중에 수정해도 기존 후보에 영향을 주지 않습니다.';
 
   @override
   String get tips_explore_guide_6 =>
@@ -4071,7 +4072,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_explore_wolf_1 => '늑대 무리의 혈통은 한 세대씩 골라 온 거야. 네 화풍도 그래.';
 
   @override
-  String get tips_explore_wolf_2 => '매 라운드가 오디션이고 심사위원은 너 하나야. 나는 박수 담당.';
+  String get tips_explore_wolf_2 => '이번 화풍 오디션의 심사위원은 너 하나야. 나는 박수 담당.';
 
   @override
   String get tips_explore_wolf_3 =>
@@ -11510,9 +11511,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_evolutionTarget => '유전 대상';
 
   @override
-  String explore_draw(Object count) {
-    return '후보 $count장 뽑기';
-  }
+  String get explore_draw => '후보 1장 뽑기';
 
   @override
   String get explore_stopGenerating => '생성 중지';
@@ -11534,18 +11533,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String explore_roundsCount(Object count) {
-    return '$count라운드';
-  }
-
-  @override
   String explore_linesCount(Object count) {
     return '진화 라인 $count개';
-  }
-
-  @override
-  String explore_progressRound(Object round, Object done, Object total) {
-    return '$round라운드 · $done / $total';
   }
 
   @override
@@ -11642,31 +11631,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_sortNewest => '새 라운드가 위 (누르면 오래된 순)';
+  String get explore_sortNewest => '최신순 (누르면 오래된 순으로 변경)';
 
   @override
-  String get explore_sortOldest => '오래된 라운드가 위 (누르면 새로운 순)';
-
-  @override
-  String explore_round(Object number) {
-    return '$number라운드';
-  }
+  String get explore_sortOldest => '오래된 순 (누르면 최신순으로 변경)';
 
   @override
   String explore_generatingShort(Object done, Object total) {
     return '생성 중 $done / $total';
   }
-
-  @override
-  String explore_failedRetry(Object count) {
-    return '$count장 실패 · 다시 시도';
-  }
-
-  @override
-  String get explore_pick => '진화할 이미지 고르기';
-
-  @override
-  String get explore_pickTip => '이 라운드의 즐겨찾기가 선택된 상태로 여러 개 선택을 시작합니다';
 
   @override
   String get explore_filterEmpty => '이 필터에 맞는 후보가 없습니다';
@@ -11877,7 +11850,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => '아직 자손이 없습니다 · 모드와 장수를 정한 뒤 생성을 누르세요';
+  String get explore_noChildren => '아직 자손이 없습니다 · 모드를 선택한 뒤 생성을 누르세요';
 
   @override
   String get explore_opMutation => '변이';
@@ -11942,7 +11915,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get explore_onboardingTitle => '랜덤 블록으로 화풍을 한꺼번에 시험하기';
+  String get explore_onboardingTitle => '랜덤 블록으로 화풍 시험하기';
 
   @override
   String get explore_onboardingBody =>
@@ -11955,12 +11928,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get explore_step1Body => '라이브러리의 랜덤 블록(예: 작가 풀)을 프롬프트에 넣습니다.';
 
   @override
-  String get explore_step2 => '후보 한 묶음 뽑기';
+  String get explore_step2 => '후보 뽑기';
 
   @override
-  String explore_step2Body(Object count) {
-    return '왼쪽 아래 \"후보 $count장 뽑기\"를 누르면 이미지마다 작가를 다시 뽑습니다.';
-  }
+  String get explore_step2Body => '“후보 1장 뽑기”를 누르면 새 이미지가 맨 앞에 추가됩니다.';
 
   @override
   String get explore_step3 => '즐겨찾기, 진화, 저장';

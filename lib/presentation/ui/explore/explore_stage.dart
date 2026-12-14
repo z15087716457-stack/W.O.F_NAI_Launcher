@@ -20,7 +20,7 @@ import 'explore_format.dart';
 import 'explore_page.dart';
 import 'explore_parts.dart';
 
-/// 舞台顶栏 61：探索切换（双击改名）· 张数 / 收藏 / 轮 / 进化线 —— 进度 · 卡片大小 · 检查器开关。
+/// 舞台顶栏 61：探索切换（双击改名）· 张数 / 收藏 / 进化线 —— 进度 · 卡片大小 · 检查器开关。
 /// 检查器没停靠在右边时窗口按钮落在这里，让出位置。
 class ExploreStageHeader extends StatelessWidget {
   const ExploreStageHeader({super.key});
@@ -40,10 +40,8 @@ class ExploreStageHeader extends StatelessWidget {
     final meta = [
       l.explore_count(ctrl.basicCandidateCount),
       l.explore_favoritesCount(ctrl.basicFavoriteCount),
-      if (p == null) ...[
-        l.explore_roundsCount(ctrl.orderedBasicRounds.length),
-        if (run.lines.isNotEmpty) l.explore_linesCount(run.lines.length),
-      ],
+      if (p == null && run.lines.isNotEmpty)
+        l.explore_linesCount(run.lines.length),
     ];
 
     return WindowHeader(
@@ -240,7 +238,7 @@ class _RunButton extends StatelessWidget {
   }
 }
 
-/// 进度胶囊（原型 `.prog`）：34 高、圆角 8、强调色 8% 底、12.5 / w600；转圈 · 第 3 轮 · 9 / 12 · 进度条 90 · 暂停 · 停止。
+/// 进度胶囊（原型 `.prog`）：34 高、圆角 8、强调色 8% 底、12.5 / w600；转圈 · 生成进度 · 进度条 90 · 暂停 · 停止。
 class _Progress extends StatelessWidget {
   const _Progress(this.p, {this.tight = false});
   final ExploreProgress p;
@@ -252,14 +250,16 @@ class _Progress extends StatelessWidget {
     final l = context.l10n;
     final actions = ExploreScope.of(context).actions;
     final ink = p.paused ? c.warn : c.accent;
-    final where = p.round != null
-        ? l.explore_progressRound(p.round!, p.done, p.total)
-        : l.explore_progressChildren(
-            p.lineName ?? '',
-            p.generation ?? 1,
-            p.done,
-            p.total,
-          );
+    final where = switch (p.generation) {
+      final gen? => l.explore_progressChildren(
+        p.lineName ?? '',
+        gen,
+        p.done,
+        p.total,
+      ),
+      null when p.total > 1 => l.explore_generatingShort(p.done, p.total),
+      null => l.explore_busy,
+    };
     Widget btn(
       String glyph,
       String tip,
@@ -301,11 +301,11 @@ class _Progress extends StatelessWidget {
               style: UiText.sans(12.5, weight: FontWeight.w600, color: ink),
             ),
           ),
-          if (!tight)
+          if (!tight && p.total > 1)
             SizedBox(
               width: 90,
               child: ExplorePrefBar(
-                p.total == 0 ? 0 : p.done / p.total,
+                p.done / p.total,
                 color: ink,
                 background: ink.withValues(alpha: .18),
               ),
@@ -322,7 +322,7 @@ class _Progress extends StatelessWidget {
                   fill: true,
                   size: 13,
                 )
-              else if (p.round == null)
+              else if (p.generation != null)
                 btn(
                   UiGlyphs.pause,
                   l.explore_pause,
@@ -1062,7 +1062,7 @@ class ExploreOnboarding extends StatelessWidget {
                   step(
                     2,
                     l.explore_step2,
-                    l.explore_step2Body(1),
+                    l.explore_step2Body,
                     _ScaleDown(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

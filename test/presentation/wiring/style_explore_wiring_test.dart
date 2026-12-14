@@ -489,6 +489,27 @@ void main() {
   ExploreActions actions(WidgetTester tester) =>
       tester.widget<StyleExplorePage>(find.byType(StyleExplorePage)).actions;
 
+  testWidgets('旧探索追加新候选后同排显示，旧记录和排序保留', (tester) async {
+    final container = await mount(tester);
+    final list = container.read(exploreRunListNotifierProvider.notifier);
+    final old = storage.runs['first']!;
+    final fresh = (await list.addManualCandidates('first', count: 1)).single;
+    await tester.pumpAndSettle();
+
+    Offset position(String id) =>
+        tester.getTopLeft(find.byKey(Key('explore-card-$id')));
+    final first = position(fresh.id);
+    expect(position('b').dy, first.dy);
+    expect(position('a').dy, first.dy);
+    expect(position('b').dx, greaterThan(first.dx));
+    expect(position('a').dx, greaterThan(position('b').dx));
+    expect(storage.runs['first']!.rounds, old.rounds);
+    expect(find.textContaining('轮', findRichText: true), findsNothing);
+    await tapKey(tester, 'explore-sort');
+    expect(position('a'), first);
+    expect(position(fresh.id).dx, greaterThan(position('b').dx));
+  });
+
   testWidgets('旧探索没有缩略图且未打开时也能连续删除', (tester) async {
     final container = await mount(
       tester,
@@ -795,7 +816,7 @@ void main() {
         container.read(layoutStateNotifierProvider).styleExploreEditorWidth,
         560,
       );
-      expect(container.read(generationParamsNotifierProvider).nSamples, 100);
+      expect(container.read(generationParamsNotifierProvider).nSamples, 1);
     },
   );
 
@@ -1104,7 +1125,7 @@ void main() {
         family.activeParentSetId,
       )!;
       expect(runner.calls, [
-        'children:first:${family.id}:${parentSet.id}:2:explore',
+        'children:first:${family.id}:${parentSet.id}:1:explore',
       ]);
       actions(tester).onSetGeneState!(
         family.id,
@@ -1173,7 +1194,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         runner.calls.last,
-        'children:first:${family.id}:${parentSet.id}:3:explore',
+        'children:first:${family.id}:${parentSet.id}:1:explore',
       );
       actions(tester).onPromoteToCurrentGen!(
         family.id,

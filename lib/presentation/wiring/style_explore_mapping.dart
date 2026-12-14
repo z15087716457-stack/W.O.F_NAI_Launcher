@@ -136,7 +136,6 @@ ui.ExploreCandidate _styleExploreCandidateIndexed(
         ];
   return ui.ExploreCandidate(
     key: candidate.id,
-    roundId: candidate.roundId,
     number: candidate.number > 0
         ? candidate.number
         : (index.candidatePosById[candidate.id] ?? 0) + 1,
@@ -236,15 +235,7 @@ String? styleExploreRunningCandidate(
   ExploreManualCaptureState capture,
 ) {
   if (runner.isRunning && runner.runId == run.id) {
-    return run.rounds
-        .where((round) => round.status == domain.ExploreRoundStatus.generating)
-        .expand((round) => round.candidateIds)
-        .where(
-          (id) =>
-              run.candidateById(id)?.generation.status ==
-              domain.ExploreCandidateGenerationStatus.pending,
-        )
-        .firstOrNull;
+    return run.pendingCandidates.firstOrNull?.id;
   }
   if (capture.armed && capture.runId == run.id) {
     return capture.candidateIds
@@ -263,53 +254,38 @@ ui.ExploreProgress? styleExploreProgress(
   ExploreRunRunnerState runner,
   ExploreManualCaptureState capture,
 ) {
-  final manual = capture.armed && capture.runId == run.id;
-  final running = runner.isRunning && runner.runId == run.id;
-  if (!manual && !running && run.status != domain.ExploreRunStatus.paused) {
-    return null;
-  }
-  final currentId = styleExploreRunningCandidate(run, runner, capture);
-  final round =
-      run.roundById(run.candidateById(currentId ?? '')?.roundId ?? '') ??
-      run.rounds
-          .where(
-            (round) =>
-                round.status == domain.ExploreRoundStatus.pending ||
-                round.status == domain.ExploreRoundStatus.generating,
-          )
-          .firstOrNull ??
-      (manual
-          ? run.roundById(
-              run
-                      .candidateById(capture.candidateIds.firstOrNull ?? '')
-                      ?.roundId ??
-                  '',
-            )
-          : null);
-  if (round == null) return null;
-  final set = run.parentSetById(round.parentSetId ?? '');
-  final family = run.familyById(set?.familyId ?? round.familyId ?? '');
-  final ids = manual ? capture.candidateIds : round.candidateIds;
-  final done = ids
+  int completed(List<String> ids) => ids
       .where(
         (id) =>
             run.candidateById(id)?.generation.status !=
             domain.ExploreCandidateGenerationStatus.pending,
       )
       .length;
-  final basics = run.rounds
-      .where((entry) => entry.phase != domain.ExploreRoundPhase.deep)
-      .toList();
+
+  if (capture.armed && capture.runId == run.id) {
+    final ids = capture.candidateIds;
+    if (ids.isEmpty) return null;
+    return ui.ExploreProgress(done: completed(ids), total: ids.length);
+  }
+
+  final running = runner.isRunning && runner.runId == run.id;
+  if (!running && run.status != domain.ExploreRunStatus.paused) return null;
+  final pending = run.pendingCandidates;
+  final current = pending.firstOrNull;
+  if (current == null) return null;
+  final round = run.roundById(current.roundId);
+  final set = run.parentSetById(round?.parentSetId ?? '');
+  final family = run.familyById(set?.familyId ?? round?.familyId ?? '');
+  final ids = round?.candidateIds ?? const [];
   return ui.ExploreProgress(
-    done: running ? runner.processedCount : done,
-    total: running ? runner.totalCount : ids.length,
-    round: round.phase == domain.ExploreRoundPhase.deep
-        ? null
-        : basics.indexWhere((entry) => entry.id == round.id) + 1,
+    done: running ? runner.processedCount : completed(ids),
+    total: running
+        ? runner.totalCount
+        : round?.candidateIds.length ?? pending.length,
     lineId: family?.id,
     lineName: family?.name,
     generation: set?.generation,
-    paused: !running && !manual && run.status == domain.ExploreRunStatus.paused,
+    paused: !running,
   );
 }
 
@@ -321,9 +297,6 @@ ui.ExploreRunView styleExploreRunView(
 }) {
   final index = _ExploreRunIndex(run, library);
   final runningId = styleExploreRunningCandidate(run, runner, capture);
-  var basicNumber = 0;
-  final rounds = [...run.rounds]
-    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   return ui.ExploreRunView(
     id: run.id,
     name: run.displayName,
@@ -331,28 +304,6 @@ ui.ExploreRunView styleExploreRunView(
     candidates: [
       for (final candidate in run.candidates)
         _styleExploreCandidateIndexed(index, candidate, runningId: runningId),
-    ],
-    rounds: [
-      for (final round in rounds)
-        (() {
-          final parentSet = round.parentSetId == null
-              ? null
-              : index.parentSetsById[round.parentSetId!];
-          final famId = parentSet?.familyId ?? round.familyId;
-          return ui.ExploreRound(
-            id: round.id,
-            number: round.phase == domain.ExploreRoundPhase.deep
-                ? round.number
-                : ++basicNumber,
-            createdAt: round.createdAt,
-            keys: round.candidateIds,
-            kind: round.phase == domain.ExploreRoundPhase.deep
-                ? ui.ExploreRoundKind.deep
-                : ui.ExploreRoundKind.basic,
-            lineName: famId == null ? null : index.familiesById[famId]?.name,
-            generation: parentSet?.generation,
-          );
-        })(),
     ],
     groups: [
       for (final folder in run.folders)
@@ -465,13 +416,10 @@ ui.ExploreRunSummary styleExploreRunSummary(
   ExploreRunRunnerState runner = const ExploreRunRunnerState(),
   ExploreManualCaptureState capture = const ExploreManualCaptureState(),
 }) {
-  final roundPhases = {for (final r in run.rounds) r.id: r.phase};
   var basicCount = 0;
   var favoriteCount = 0;
   for (final candidate in run.candidates) {
-    if (roundPhases[candidate.roundId] != domain.ExploreRoundPhase.deep) {
-      basicCount++;
-    }
+    if (!exploreHasLineage(candidate)) basicCount++;
     if (candidate.review.heart) favoriteCount++;
   }
   final latest = [...run.candidates]
@@ -555,6 +503,4 @@ ui.ExploreGenerate styleExploreGenerate({
       : generation.isGenerating || runner.isRunning || otherBusy
       ? ui.ExploreGeneratePhase.busy
       : ui.ExploreGeneratePhase.ready,
-  done: generation.currentImage,
-  total: generation.totalImages,
 );

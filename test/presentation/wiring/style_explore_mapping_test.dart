@@ -211,25 +211,25 @@ void main() {
       );
       expect(view.lines.single.current.childKeys, ['child']);
       expect(view.lines.single.current.parents.single.id, 'parent');
-      expect(
-        view.rounds
-            .where((round) => round.kind == ui.ExploreRoundKind.basic)
-            .map((round) => round.number),
-        [1, 2],
-      );
+      expect(view.candidates.where((c) => c.op == null).map((c) => c.key), [
+        'a',
+        'b',
+      ]);
       expect(styleExploreRunSummary(runFixture()).total, 2);
     },
   );
 
   test('only a pending slot in the owned run is reported as running', () {
     final run = runFixture().copyWith(
+      rounds: const [],
       candidates: [
         runFixture().candidates.first.copyWith(
+          roundId: '',
           generation: const domain.ExploreCandidateGeneration(
             status: domain.ExploreCandidateGenerationStatus.pending,
           ),
         ),
-        runFixture().candidates[1],
+        runFixture().candidates[1].copyWith(roundId: ''),
       ],
     );
     const capture = ExploreManualCaptureState(
@@ -242,10 +242,9 @@ void main() {
     expect(view.candidates.last.state, ui.ExploreCandidateState.failed);
     expect(view.progress?.done, 1);
     expect(view.progress?.total, 2);
-    expect(
-      styleExploreRunSummary(run, capture: capture).state,
-      ui.ExploreRunState.running,
-    );
+    final summary = styleExploreRunSummary(run, capture: capture);
+    expect(summary.state, ui.ExploreRunState.running);
+    expect(summary.total, 2);
     expect(
       styleExploreRunningCandidate(
         run.copyWith(id: 'other'),

@@ -3989,7 +3989,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_lab_guide_1 =>
-      'Style Explore is an audition. Start an explore run to lock in the prompt and settings, then generate a batch of candidates. The children you pick become the next generation\'s parents, and the style moves toward what you want one generation at a time.';
+      'Each image stays in the current exploration. Pick a few favorites as parents to start an evolution line.';
 
   @override
   String get tips_lab_guide_2 =>
@@ -4001,7 +4001,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_lab_guide_4 =>
-      'To generate the next round, the main prompt needs at least one random block with evolution enabled. No variable genes, nothing for the mutation engine to work with.';
+      'To generate a child, enable inheritance on at least one random block in the main prompt.';
 
   @override
   String get tips_lab_guide_5 =>
@@ -4013,7 +4013,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_lab_trick_1 =>
-      'Every parent is guaranteed at least one child per round, so more parents means more images per round. Get greedy and your Anlas will call time for you.';
+      'To evolve your favorites together, filter by Favorites, then choose Select and Select all.';
 
   @override
   String get tips_lab_trick_2 =>
@@ -4152,7 +4152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_explore_guide_3 =>
-      'The number next to Generate candidates sets how many images this round makes.';
+      'Each click on “Draw 1 candidate” adds one image. Use Sort to switch between newest and oldest first.';
 
   @override
   String get tips_explore_guide_4 =>
@@ -4160,7 +4160,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_explore_guide_5 =>
-      'An explore run keeps a snapshot of the prompt and settings. Editing here afterwards won\'t change rounds that already finished.';
+      'Each candidate keeps its own prompt and settings, even after you edit them.';
 
   @override
   String get tips_explore_guide_6 =>
@@ -4192,7 +4192,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_explore_wolf_2 =>
-      'Every round is an open audition with exactly one judge: you. I\'m in charge of applause.';
+      'You’re the only judge at this audition. I’m in charge of applause.';
 
   @override
   String get tips_explore_wolf_3 =>
@@ -11826,9 +11826,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explore_evolutionTarget => 'Genetic target';
 
   @override
-  String explore_draw(Object count) {
-    return 'Draw $count candidates';
-  }
+  String get explore_draw => 'Draw 1 candidate';
 
   @override
   String get explore_stopGenerating => 'Stop';
@@ -11850,18 +11848,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String explore_roundsCount(Object count) {
-    return '$count rounds';
-  }
-
-  @override
   String explore_linesCount(Object count) {
     return '$count lines';
-  }
-
-  @override
-  String explore_progressRound(Object round, Object done, Object total) {
-    return 'Round $round · $done / $total';
   }
 
   @override
@@ -11958,34 +11946,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get explore_sortNewest =>
-      'Newest round first (click for oldest first)';
+  String get explore_sortNewest => 'Newest first. Click for oldest first.';
 
   @override
-  String get explore_sortOldest =>
-      'Oldest round first (click for newest first)';
-
-  @override
-  String explore_round(Object number) {
-    return 'Round $number';
-  }
+  String get explore_sortOldest => 'Oldest first. Click for newest first.';
 
   @override
   String explore_generatingShort(Object done, Object total) {
     return 'Generating $done / $total';
   }
-
-  @override
-  String explore_failedRetry(Object count) {
-    return '$count failed · Retry';
-  }
-
-  @override
-  String get explore_pick => 'Pick for evolution';
-
-  @override
-  String get explore_pickTip =>
-      'Enter selection with this round\'s favorites ticked';
 
   @override
   String get explore_filterEmpty => 'No candidates match this filter';
@@ -12200,7 +12169,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explore_noChildren =>
-      'No children yet · Choose a mode and count, then click Generate';
+      'No children yet · Choose a mode and click Generate';
 
   @override
   String get explore_opMutation => 'Mutation';
@@ -12267,7 +12236,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get explore_onboardingTitle => 'Try styles in bulk with random blocks';
+  String get explore_onboardingTitle => 'Explore styles with random blocks';
 
   @override
   String get explore_onboardingBody =>
@@ -12281,12 +12250,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Insert a random block from the library into the prompt, e.g. an artist pool.';
 
   @override
-  String get explore_step2 => 'Draw a batch';
+  String get explore_step2 => 'Draw a candidate';
 
   @override
-  String explore_step2Body(Object count) {
-    return 'Press \"Draw $count candidates\" at the bottom left; each image draws new artists.';
-  }
+  String get explore_step2Body =>
+      'Click “Draw 1 candidate” to add a new image at the top.';
 
   @override
   String get explore_step3 => 'Keep, evolve, save';

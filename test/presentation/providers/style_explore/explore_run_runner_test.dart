@@ -434,6 +434,27 @@ void main() {
       expect(after.rounds, hasLength(1));
     });
 
+    test('retry keeps a manual candidate in place without a round', () async {
+      final run = await seedRun();
+      final c = container(generateFn: (_) async => okResult(42));
+      final runner = c.read(exploreRunRunnerProvider.notifier);
+      await runner.ready;
+      final list = c.read(exploreRunListNotifierProvider.notifier);
+      final shell = (await list.addManualCandidates(run.id, count: 1)).single;
+      await list.updateGeneration(
+        run.id,
+        shell.id,
+        const ExploreCandidateGeneration(
+          status: ExploreCandidateGenerationStatus.failed,
+        ),
+      );
+      expect(await runner.retryFailed(run.id), isTrue);
+      final saved = await reload(c, run.id);
+      expect(saved.rounds, isEmpty);
+      expect(saved.candidates.single.id, shell.id);
+      expect(saved.candidates.single.generation.seed, 42);
+    });
+
     test('reentrant start is rejected while running', () async {
       final run = await seedRun(targetCount: 2);
       final inFlight = Completer<void>();

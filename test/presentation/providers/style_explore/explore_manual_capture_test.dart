@@ -102,11 +102,11 @@ void main() {
       expect(capture.candidateIds, hasLength(2));
       expect(capture.rollSnapshots.single!.positive, 'girl');
 
-      // 自动建 draft run 并选中；手动轮 + 两个 pending 壳（首张带快照）。
+      // 自动建 draft run 并选中；两个 pending 壳（首张带快照）。
       var run = await reloadRun(c, capture.runId!);
       expect(run.name, '手动候选 测试');
       expect(run.status, ExploreRunStatus.draft);
-      expect(run.rounds.single.phase, ExploreRoundPhase.manual);
+      expect(run.rounds, isEmpty);
       expect(run.candidates, hasLength(2));
       expect(run.candidates.first.rollSnapshot, isNotNull);
       expect(run.candidates[1].rollSnapshot, isNull);

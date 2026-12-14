@@ -3875,8 +3875,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '夜もふけて、遠くのサーバールームの GPU もあくびをした。このバッチが終わったら寝よう。ギャラリーはぼくが見張っておく。';
 
   @override
-  String get tips_lab_guide_1 =>
-      'スタイル探索はオーディションです。まず探索ランを作ってプロンプトとパラメーターを固定し、候補をまとめて生成します。選んだ子世代が次の世代の親になり、画風は世代ごとに理想へ近づいていきます。';
+  String get tips_lab_guide_1 => '引いた候補は今の探索に残ります。気に入った画像を親に選ぶと、進化ラインを始められます。';
 
   @override
   String get tips_lab_guide_2 =>
@@ -3888,7 +3887,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tips_lab_guide_4 =>
-      '次のラウンドを生成するには、メインプロンプトに遺伝を有効化したランダムブロックが必要です。変わる遺伝子がなければ、変異エンジンも手が出せません。';
+      '子を生成するには、メインプロンプトに遺伝を有効にしたランダムブロックが 1 つ以上必要です。';
 
   @override
   String get tips_lab_guide_5 =>
@@ -3899,8 +3898,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '探索ランを削除しても、消えるのはランフォルダー内の候補コピーだけ。ギャラリーの元画像は残ります。安心して片付けて。実験場は少し散らかっているくらいでいい。';
 
   @override
-  String get tips_lab_trick_1 =>
-      '親には必ず 1 枚以上の枠が割り当てられるので、親が多いほど 1 ラウンドに必要な枚数も増えます。欲張ると、先に Anlas がストップをかけてくれます。';
+  String get tips_lab_trick_1 => 'お気に入りをまとめて進化させるには、お気に入りで絞り込み、複数選択からすべて選択します。';
 
   @override
   String get tips_lab_trick_2 =>
@@ -4030,7 +4028,8 @@ class AppLocalizationsJa extends AppLocalizations {
       '遺伝は、ブロックインスタンスを有効にしてから使えます。グレーなら、まずブロックを有効に。';
 
   @override
-  String get tips_explore_guide_3 => '「候補を生成」の横の数字で、このラウンドの枚数が決まります。';
+  String get tips_explore_guide_3 =>
+      '「候補を 1 枚引く」を押すたびに画像が 1 枚追加されます。並べ替えボタンで新しい順と古い順を切り替えられます。';
 
   @override
   String get tips_explore_guide_4 =>
@@ -4038,7 +4037,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tips_explore_guide_5 =>
-      '探索ランはプロンプトとパラメーターのスナップショットを固定します。あとからここを変えても、終わったラウンドには影響しません。';
+      '候補ごとに生成時のプロンプトと設定が残るので、あとで編集しても過去の候補には影響しません。';
 
   @override
   String get tips_explore_guide_6 =>
@@ -4067,7 +4066,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_explore_wolf_1 => '群れの血筋は、一世代ずつ選ばれてきた。君の画風もね。';
 
   @override
-  String get tips_explore_wolf_2 => '毎ラウンドがオーディションで、審査員は君ひとり。ぼくは拍手係。';
+  String get tips_explore_wolf_2 => 'このオーディションの審査員は君ひとり。ぼくは拍手係。';
 
   @override
   String get tips_explore_wolf_3 => 'いい遺伝子はいい親から。いい親は、手がすべらなかったあの一回のクリックから。';
@@ -11481,9 +11480,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_evolutionTarget => '遺伝対象';
 
   @override
-  String explore_draw(Object count) {
-    return '候補を $count 枚引く';
-  }
+  String get explore_draw => '候補を 1 枚引く';
 
   @override
   String get explore_stopGenerating => '生成を停止';
@@ -11505,18 +11502,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String explore_roundsCount(Object count) {
-    return '$count ラウンド';
-  }
-
-  @override
   String explore_linesCount(Object count) {
     return '進化ライン $count';
-  }
-
-  @override
-  String explore_progressRound(Object round, Object done, Object total) {
-    return 'ラウンド $round · $done / $total';
   }
 
   @override
@@ -11613,31 +11600,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_sortNewest => '新しいラウンドが上（クリックで古い順）';
+  String get explore_sortNewest => '新しい順（クリックで古い順に変更）';
 
   @override
-  String get explore_sortOldest => '古いラウンドが上（クリックで新しい順）';
-
-  @override
-  String explore_round(Object number) {
-    return 'ラウンド $number';
-  }
+  String get explore_sortOldest => '古い順（クリックで新しい順に変更）';
 
   @override
   String explore_generatingShort(Object done, Object total) {
     return '生成中 $done / $total';
   }
-
-  @override
-  String explore_failedRetry(Object count) {
-    return '$count 枚失敗 · 再試行';
-  }
-
-  @override
-  String get explore_pick => '進化用に選ぶ';
-
-  @override
-  String get explore_pickTip => 'このラウンドのお気に入りを選択した状態で複数選択に入ります';
 
   @override
   String get explore_filterEmpty => 'このフィルターに一致する候補はありません';
@@ -11848,7 +11819,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => 'まだ子がありません · モードと枚数を選んで「生成」をクリック';
+  String get explore_noChildren => 'まだ子がありません · モードを選んで「生成」をクリック';
 
   @override
   String get explore_opMutation => '変異';
@@ -11913,7 +11884,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get explore_onboardingTitle => 'ランダムブロックで画風をまとめて試す';
+  String get explore_onboardingTitle => 'ランダムブロックで画風を試す';
 
   @override
   String get explore_onboardingBody => '1 枚ごとに絵師プールから抽選。気に入った組み合わせを残して進化させます。';
@@ -11925,12 +11896,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_step1Body => 'ライブラリのランダムブロック（絵師プールなど）をプロンプトに挿入します。';
 
   @override
-  String get explore_step2 => '候補をまとめて引く';
+  String get explore_step2 => '候補を引く';
 
   @override
-  String explore_step2Body(Object count) {
-    return '左下の「候補を $count 枚引く」を押すと、1 枚ずつ絵師を抽選します。';
-  }
+  String get explore_step2Body => '「候補を 1 枚引く」を押すと、新しい画像が先頭に追加されます。';
 
   @override
   String get explore_step3 => 'お気に入り・進化・保存';

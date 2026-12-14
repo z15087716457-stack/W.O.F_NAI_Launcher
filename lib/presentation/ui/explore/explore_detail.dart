@@ -123,7 +123,7 @@ class _ExploreDetailState extends State<ExploreDetail> {
   }
 }
 
-/// 大图右侧信息栏 340：头部 61（#27 · 第 3 轮 · 18:54）· 2 × 2 操作 · 本张抽到 · 完整提示词（高亮，可展开）·
+/// 大图右侧信息栏 340：头部 61（#27 · 今天 18:54）· 2 × 2 操作 · 本张抽到 · 完整提示词（高亮，可展开）·
 /// 负面（展开）· 分组（键帽 1–9）· 参数 —— 底部“删除这张”。
 class _DetailInfo extends StatefulWidget {
   const _DetailInfo({required this.candidateKey, required this.drawer});
@@ -157,7 +157,6 @@ class _DetailInfoState extends State<_DetailInfo> {
     final ctrl = scope.controller;
     final x = ctrl.candidateByKey(widget.candidateKey);
     if (x == null) return const SizedBox(width: 340);
-    final round = run.rounds.where((r) => r.id == x.roundId).firstOrNull;
     final child = x.op != null;
     final currentLine = run.lines
         .where((e) => e.id == ctrl.lineId)
@@ -226,9 +225,9 @@ class _DetailInfoState extends State<_DetailInfo> {
                       ),
                       tone: ExplorePillTone.evo,
                     )
-                  else if (round != null)
+                  else if (x.createdAt case final time?)
                     Text(
-                      '${l.explore_round(round.number)} · ${ExploreFormat.clock(x.createdAt ?? round.createdAt)}',
+                      ExploreFormat.when(context, time, scope.data.now),
                       style: UiText.sans(12, color: c.muted),
                     ),
                   const Spacer(),

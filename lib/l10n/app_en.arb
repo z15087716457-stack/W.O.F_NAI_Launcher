@@ -2160,9 +2160,9 @@
   "tips_studio_wolf_7": "When the canvas is empty, I curl up here for a nap. Hit Generate and I'm awake.",
   "tips_studio_night_1": "It's the middle of the night. Friendly reminder: your taste runs about 30% bolder at this hour. Take another look in the morning.",
   "tips_studio_night_2": "It's late, and somewhere in a server room a GPU just yawned. Finish this batch and get some sleep. I'll guard the gallery.",
-  "tips_lab_guide_1": "Style Explore is an audition. Start an explore run to lock in the prompt and settings, then generate a batch of candidates. The children you pick become the next generation's parents, and the style moves toward what you want one generation at a time.",
+  "tips_lab_guide_1": "Each image stays in the current exploration. Pick a few favorites as parents to start an evolution line.",
   "@tips_lab_guide_1": {
-    "description": "Explore runs snapshot prompt and parameters; branches turn picked children into parents."
+    "description": "ExploreWall and explore_startEvolution."
   },
   "tips_lab_guide_2": "Hearts and folders are for your own organizing; they don't affect inheritance. What decides the next generation is the set you pick with \"Select for branch.\"",
   "@tips_lab_guide_2": {
@@ -2172,7 +2172,7 @@
   "@tips_lab_guide_3": {
     "description": "Preference values weight parent selection in ExploreMutationEngine."
   },
-  "tips_lab_guide_4": "To generate the next round, the main prompt needs at least one random block with evolution enabled. No variable genes, nothing for the mutation engine to work with.",
+  "tips_lab_guide_4": "To generate a child, enable inheritance on at least one random block in the main prompt.",
   "@tips_lab_guide_4": {
     "description": "styleExplore_deepRoundNoInstance."
   },
@@ -2184,9 +2184,9 @@
   "@tips_lab_guide_6": {
     "description": "styleExplore_deleteRunMessage."
   },
-  "tips_lab_trick_1": "Every parent is guaranteed at least one child per round, so more parents means more images per round. Get greedy and your Anlas will call time for you.",
+  "tips_lab_trick_1": "To evolve your favorites together, filter by Favorites, then choose Select and Select all.",
   "@tips_lab_trick_1": {
-    "description": "styleExplore_deepRoundCountHint."
+    "description": "ExploreTabsRow favorites filter, selection and select all."
   },
   "tips_lab_trick_2": "You can only branch from the latest generation's pile. You can look back, but you can't fork from halfway. Evolution is ruthless like that.",
   "@tips_lab_trick_2": {
@@ -2282,17 +2282,17 @@
   "@tips_explore_guide_2": {
     "description": "pillCardEvolutionRequiresEnabled."
   },
-  "tips_explore_guide_3": "The number next to Generate candidates sets how many images this round makes.",
+  "tips_explore_guide_3": "Each click on “Draw 1 candidate” adds one image. Use Sort to switch between newest and oldest first.",
   "@tips_explore_guide_3": {
-    "description": "styleExplore_createDeepRound count box."
+    "description": "explore_draw and explore_sortNewest."
   },
   "tips_explore_guide_4": "Block instances can step back and forward one scene at a time through the combinations they have already rolled.",
   "@tips_explore_guide_4": {
     "description": "pillCardStepBack / pillCardStepForward."
   },
-  "tips_explore_guide_5": "An explore run keeps a snapshot of the prompt and settings. Editing here afterwards won't change rounds that already finished.",
+  "tips_explore_guide_5": "Each candidate keeps its own prompt and settings, even after you edit them.",
   "@tips_explore_guide_5": {
-    "description": "styleExplore_runEmptyHint."
+    "description": "ExploreCandidate rollSnapshot and paramsSnapshot."
   },
   "tips_explore_guide_6": "A block's random settings control draw count, trigger chance and random weight — that's where all the genetic variety lives.",
   "@tips_explore_guide_6": {
@@ -2310,7 +2310,7 @@
   },
   "tips_explore_trick_5": "Expecting perfection in the first generation? That's called wishing, not exploring.",
   "tips_explore_wolf_1": "A pack's bloodline is chosen one generation at a time. So is your style.",
-  "tips_explore_wolf_2": "Every round is an open audition with exactly one judge: you. I'm in charge of applause.",
+  "tips_explore_wolf_2": "You’re the only judge at this audition. I’m in charge of applause.",
   "tips_explore_wolf_3": "Good genes come from good parents. Good parents come from that one click where your hand didn't slip.",
   "tips_explore_wolf_4": "I don't know much genetics, but I know this: picky judges raise the best-looking pups.",
   "tips_character_guide_1": "A character box is really a placement box: cats, lamps, signs — it doesn't have to be a person.",
@@ -6611,12 +6611,7 @@
     }
   },
   "explore_evolutionTarget": "Genetic target",
-  "explore_draw": "Draw {count} candidates",
-  "@explore_draw": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_draw": "Draw 1 candidate",
   "explore_stopGenerating": "Stop",
   "explore_busy": "Generating",
   "explore_insufficient": "Not enough Anlas",
@@ -6632,24 +6627,10 @@
       "count": {}
     }
   },
-  "explore_roundsCount": "{count} rounds",
-  "@explore_roundsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "explore_linesCount": "{count} lines",
   "@explore_linesCount": {
     "placeholders": {
       "count": {}
-    }
-  },
-  "explore_progressRound": "Round {round} · {done} / {total}",
-  "@explore_progressRound": {
-    "placeholders": {
-      "round": {},
-      "done": {},
-      "total": {}
     }
   },
   "explore_progressChildren": "{line} G{gen} · {done} / {total}",
@@ -6697,14 +6678,8 @@
       "count": {}
     }
   },
-  "explore_sortNewest": "Newest round first (click for oldest first)",
-  "explore_sortOldest": "Oldest round first (click for newest first)",
-  "explore_round": "Round {number}",
-  "@explore_round": {
-    "placeholders": {
-      "number": {}
-    }
-  },
+  "explore_sortNewest": "Newest first. Click for oldest first.",
+  "explore_sortOldest": "Oldest first. Click for newest first.",
   "explore_generatingShort": "Generating {done} / {total}",
   "@explore_generatingShort": {
     "placeholders": {
@@ -6712,14 +6687,6 @@
       "total": {}
     }
   },
-  "explore_failedRetry": "{count} failed · Retry",
-  "@explore_failedRetry": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pick": "Pick for evolution",
-  "explore_pickTip": "Enter selection with this round's favorites ticked",
   "explore_filterEmpty": "No candidates match this filter",
   "explore_showAll": "Show all",
   "explore_queued": "Queued #{number}",
@@ -6858,7 +6825,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "No children yet · Choose a mode and count, then click Generate",
+  "explore_noChildren": "No children yet · Choose a mode and click Generate",
   "explore_opMutation": "Mutation",
   "explore_opCrossover": "Crossover",
   "explore_opInjection": "Injection",
@@ -6912,17 +6879,12 @@
       "count": {}
     }
   },
-  "explore_onboardingTitle": "Try styles in bulk with random blocks",
+  "explore_onboardingTitle": "Explore styles with random blocks",
   "explore_onboardingBody": "Every image draws again from your artist pool — keep the mixes you like and let them evolve.",
   "explore_step1": "Add a random block",
   "explore_step1Body": "Insert a random block from the library into the prompt, e.g. an artist pool.",
-  "explore_step2": "Draw a batch",
-  "explore_step2Body": "Press \"Draw {count} candidates\" at the bottom left; each image draws new artists.",
-  "@explore_step2Body": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_step2": "Draw a candidate",
+  "explore_step2Body": "Click “Draw 1 candidate” to add a new image at the top.",
   "explore_step3": "Keep, evolve, save",
   "explore_step3Body": "Favorite what you like, evolve it, and save the mixes you love as blocks.",
   "explore_detected": "{count} detected",

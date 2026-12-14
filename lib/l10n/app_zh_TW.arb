@@ -2212,9 +2212,9 @@
   "tips_studio_wolf_7": "畫布空著的時候，我就趴在這裡打個盹。按下生成，我就醒了。",
   "tips_studio_night_1": "現在是深夜。友情提醒：這個時間段你的審美會悄悄上調 30%，明早起來記得再看一遍。",
   "tips_studio_night_2": "夜深了，遠方機房裡的顯示卡也打了個哈欠。抽完這一批就去睡吧，畫廊我替你守著。",
-  "tips_lab_guide_1": "畫風探索是一場選秀：先建一個探索任務，把提示詞和參數固定下來，再批次生成候選圖。你挑中的子代會成為下一代的父本，畫風就這樣一代代朝你想要的方向靠近。",
+  "tips_lab_guide_1": "每次抽到的候選圖都會留在當前探索裡。挑幾張喜歡的作為父本，就能開始一條進化線。",
   "@tips_lab_guide_1": {
-    "description": "Explore runs snapshot prompt and parameters; branches turn picked children into parents."
+    "description": "ExploreWall and explore_startEvolution."
   },
   "tips_lab_guide_2": "紅心和資料夾是給你自己整理用的，不會影響遺傳。真正決定下一代的，是你用「多選建分支」挑進去的那幾張。",
   "@tips_lab_guide_2": {
@@ -2224,7 +2224,7 @@
   "@tips_lab_guide_3": {
     "description": "Preference values weight parent selection in ExploreMutationEngine."
   },
-  "tips_lab_guide_4": "想生成下一輪候選，主提示詞裡得有一個啟用了遺傳的隨機塊。沒有可變的基因，變異引擎也無從下手。",
+  "tips_lab_guide_4": "生成子代時，主提示詞裡需要有至少一個開啟了遺傳的隨機塊。",
   "@tips_lab_guide_4": {
     "description": "styleExplore_deepRoundNoInstance."
   },
@@ -2236,9 +2236,9 @@
   "@tips_lab_guide_6": {
     "description": "styleExplore_deleteRunMessage."
   },
-  "tips_lab_trick_1": "每個父本至少會分到一張出圖名額，所以父本越多，一輪需要的張數也越多。貪心的話，Anlas 會先替你喊停。",
+  "tips_lab_trick_1": "想把收藏的候選一起拿去進化？先篩選“收藏”，再點“多選”和“全選”。",
   "@tips_lab_trick_1": {
-    "description": "styleExplore_deepRoundCountHint."
+    "description": "ExploreTabsRow favorites filter, selection and select all."
   },
   "tips_lab_trick_2": "只能從最新一代的候選堆建分支。回頭路可以看，但不能從半路岔出去——進化論就是這麼無情。",
   "@tips_lab_trick_2": {
@@ -2334,17 +2334,17 @@
   "@tips_explore_guide_2": {
     "description": "pillCardEvolutionRequiresEnabled."
   },
-  "tips_explore_guide_3": "「生成候選圖」旁邊的數字，決定這一輪出幾張。",
+  "tips_explore_guide_3": "每次點選“抽 1 張候選”都會新增一張圖。點排序按鈕可以切換最新或最早的圖排在前面。",
   "@tips_explore_guide_3": {
-    "description": "styleExplore_createDeepRound count box."
+    "description": "explore_draw and explore_sortNewest."
   },
   "tips_explore_guide_4": "塊實例可以「退回一幕」「前進一幕」，在抽過的組合之間來回翻。",
   "@tips_explore_guide_4": {
     "description": "pillCardStepBack / pillCardStepForward."
   },
-  "tips_explore_guide_5": "探索任務會固化提示詞和參數快照。之後再改這裡，不會影響已經跑完的那幾輪。",
+  "tips_explore_guide_5": "每張候選圖都保留了當時的提示詞和參數，之後修改編輯區也不會影響它。",
   "@tips_explore_guide_5": {
-    "description": "styleExplore_runEmptyHint."
+    "description": "ExploreCandidate rollSnapshot and paramsSnapshot."
   },
   "tips_explore_guide_6": "塊的「隨機設定」裡能調抽取數量、觸發機率和隨機權重——基因的花樣都藏在這裡。",
   "@tips_explore_guide_6": {
@@ -2362,7 +2362,7 @@
   },
   "tips_explore_trick_5": "第一代就想看到完美答案？那叫許願，不叫探索。",
   "tips_explore_wolf_1": "狼群的血統是一代代挑出來的。你的畫風也是。",
-  "tips_explore_wolf_2": "每一輪生成都是一場海選，評委只有你一個。我負責鼓掌。",
+  "tips_explore_wolf_2": "這場畫風選秀只有你一個評委。我負責鼓掌。",
   "tips_explore_wolf_3": "好基因來自好父本，好父本來自你那一下沒手滑的點選。",
   "tips_explore_wolf_4": "我不太懂遺傳學，但我知道：挑剔的評委，才養得出好看的狼崽。",
   "tips_character_guide_1": "角色框本質是定位框：貓、燈、招牌都能放，不一定是人。",
@@ -6661,12 +6661,7 @@
     }
   },
   "explore_evolutionTarget": "遺傳目標",
-  "explore_draw": "抽 {count} 張候選",
-  "@explore_draw": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_draw": "抽 1 張候選",
   "explore_stopGenerating": "停止生成",
   "explore_busy": "生成中",
   "explore_insufficient": "Anlas 不夠",
@@ -6682,24 +6677,10 @@
       "count": {}
     }
   },
-  "explore_roundsCount": "{count} 輪",
-  "@explore_roundsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "explore_linesCount": "{count} 條進化線",
   "@explore_linesCount": {
     "placeholders": {
       "count": {}
-    }
-  },
-  "explore_progressRound": "第 {round} 輪 · {done} / {total}",
-  "@explore_progressRound": {
-    "placeholders": {
-      "round": {},
-      "done": {},
-      "total": {}
     }
   },
   "explore_progressChildren": "{line} 第 {gen} 代 · {done} / {total}",
@@ -6747,14 +6728,8 @@
       "count": {}
     }
   },
-  "explore_sortNewest": "新的輪在上（點一下改為舊的在上）",
-  "explore_sortOldest": "舊的輪在上（點一下改為新的在上）",
-  "explore_round": "第 {number} 輪",
-  "@explore_round": {
-    "placeholders": {
-      "number": {}
-    }
-  },
+  "explore_sortNewest": "最新候選在前，點選改為最早在前",
+  "explore_sortOldest": "最早候選在前，點選改為最新在前",
   "explore_generatingShort": "生成中 {done} / {total}",
   "@explore_generatingShort": {
     "placeholders": {
@@ -6762,14 +6737,6 @@
       "total": {}
     }
   },
-  "explore_failedRetry": "{count} 張失敗 · 重試",
-  "@explore_failedRetry": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pick": "挑幾張去進化",
-  "explore_pickTip": "進入多選，本輪收藏的已經勾上",
   "explore_filterEmpty": "這個篩選下還沒有候選",
   "explore_showAll": "顯示全部",
   "explore_queued": "排隊 #{number}",
@@ -6908,7 +6875,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "還沒有子代 · 選好進化節奏與張數後點“生成”",
+  "explore_noChildren": "還沒有子代 · 選好進化節奏後點“生成”",
   "explore_opMutation": "變異",
   "explore_opCrossover": "交叉",
   "explore_opInjection": "注入",
@@ -6962,17 +6929,12 @@
       "count": {}
     }
   },
-  "explore_onboardingTitle": "用隨機塊批次試畫風",
+  "explore_onboardingTitle": "用隨機塊試畫風",
   "explore_onboardingBody": "每張圖從畫師池裡重新抽，挑出喜歡的組合，再讓它們進化。",
   "explore_step1": "放一個隨機塊",
   "explore_step1Body": "在提示詞裡插入塊庫裡的隨機塊，比如畫師池。",
-  "explore_step2": "抽一批候選",
-  "explore_step2Body": "點左下角“抽 {count} 張候選”，每張都會重新抽畫師。",
-  "@explore_step2Body": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_step2": "抽取候選圖",
+  "explore_step2Body": "點選“抽 1 張候選”，新圖會排在候選列表最前面。",
   "explore_step3": "收藏、進化、存為塊",
   "explore_step3Body": "喜歡的收藏起來，拿去進化，滿意的組合存成塊。",
   "explore_detected": "已檢測到 {count} 個",

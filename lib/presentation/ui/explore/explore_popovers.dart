@@ -76,7 +76,9 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
       ].join(' · ');
       final pill = switch (r.state) {
         ExploreRunState.running => ExplorePill(
-          l.explore_runRunning(r.done, r.target),
+          r.target > 1
+              ? l.explore_runRunning(r.done, r.target)
+              : l.explore_busy,
           tone: ExplorePillTone.run,
         ),
         ExploreRunState.paused => ExplorePill(

@@ -2212,9 +2212,9 @@
   "tips_studio_wolf_7": "キャンバスが空っぽのあいだは、ここで丸くなって昼寝してる。生成を押せば、すぐ起きるよ。",
   "tips_studio_night_1": "いまは真夜中。念のため言っておくと、この時間帯の審美眼はこっそり 3 割増しになっている。朝起きたらもう一度見直してね。",
   "tips_studio_night_2": "夜もふけて、遠くのサーバールームの GPU もあくびをした。このバッチが終わったら寝よう。ギャラリーはぼくが見張っておく。",
-  "tips_lab_guide_1": "スタイル探索はオーディションです。まず探索ランを作ってプロンプトとパラメーターを固定し、候補をまとめて生成します。選んだ子世代が次の世代の親になり、画風は世代ごとに理想へ近づいていきます。",
+  "tips_lab_guide_1": "引いた候補は今の探索に残ります。気に入った画像を親に選ぶと、進化ラインを始められます。",
   "@tips_lab_guide_1": {
-    "description": "Explore runs snapshot prompt and parameters; branches turn picked children into parents."
+    "description": "ExploreWall and explore_startEvolution."
   },
   "tips_lab_guide_2": "ハートとフォルダーは自分用の整理で、遺伝には影響しません。次の世代を決めるのは「複数選択でブランチ」で選んだ候補です。",
   "@tips_lab_guide_2": {
@@ -2224,7 +2224,7 @@
   "@tips_lab_guide_3": {
     "description": "Preference values weight parent selection in ExploreMutationEngine."
   },
-  "tips_lab_guide_4": "次のラウンドを生成するには、メインプロンプトに遺伝を有効化したランダムブロックが必要です。変わる遺伝子がなければ、変異エンジンも手が出せません。",
+  "tips_lab_guide_4": "子を生成するには、メインプロンプトに遺伝を有効にしたランダムブロックが 1 つ以上必要です。",
   "@tips_lab_guide_4": {
     "description": "styleExplore_deepRoundNoInstance."
   },
@@ -2236,9 +2236,9 @@
   "@tips_lab_guide_6": {
     "description": "styleExplore_deleteRunMessage."
   },
-  "tips_lab_trick_1": "親には必ず 1 枚以上の枠が割り当てられるので、親が多いほど 1 ラウンドに必要な枚数も増えます。欲張ると、先に Anlas がストップをかけてくれます。",
+  "tips_lab_trick_1": "お気に入りをまとめて進化させるには、お気に入りで絞り込み、複数選択からすべて選択します。",
   "@tips_lab_trick_1": {
-    "description": "styleExplore_deepRoundCountHint."
+    "description": "ExploreTabsRow favorites filter, selection and select all."
   },
   "tips_lab_trick_2": "ブランチを作れるのは最新世代の候補の山からだけ。振り返るのは自由でも、途中から枝分かれはできません。進化とはそういう非情なものです。",
   "@tips_lab_trick_2": {
@@ -2334,17 +2334,17 @@
   "@tips_explore_guide_2": {
     "description": "pillCardEvolutionRequiresEnabled."
   },
-  "tips_explore_guide_3": "「候補を生成」の横の数字で、このラウンドの枚数が決まります。",
+  "tips_explore_guide_3": "「候補を 1 枚引く」を押すたびに画像が 1 枚追加されます。並べ替えボタンで新しい順と古い順を切り替えられます。",
   "@tips_explore_guide_3": {
-    "description": "styleExplore_createDeepRound count box."
+    "description": "explore_draw and explore_sortNewest."
   },
   "tips_explore_guide_4": "ブロックインスタンスは「一幕戻る」「一幕進む」で、これまで引いた組み合わせを行き来できます。",
   "@tips_explore_guide_4": {
     "description": "pillCardStepBack / pillCardStepForward."
   },
-  "tips_explore_guide_5": "探索ランはプロンプトとパラメーターのスナップショットを固定します。あとからここを変えても、終わったラウンドには影響しません。",
+  "tips_explore_guide_5": "候補ごとに生成時のプロンプトと設定が残るので、あとで編集しても過去の候補には影響しません。",
   "@tips_explore_guide_5": {
-    "description": "styleExplore_runEmptyHint."
+    "description": "ExploreCandidate rollSnapshot and paramsSnapshot."
   },
   "tips_explore_guide_6": "ブロックの「ランダム設定」では抽出数、発動確率、ランダム重みを調整できます。遺伝子のバリエーションはここに詰まっています。",
   "@tips_explore_guide_6": {
@@ -2362,7 +2362,7 @@
   },
   "tips_explore_trick_5": "第 1 世代で完璧を期待するのは、探索じゃなくてお願いごとです。",
   "tips_explore_wolf_1": "群れの血筋は、一世代ずつ選ばれてきた。君の画風もね。",
-  "tips_explore_wolf_2": "毎ラウンドがオーディションで、審査員は君ひとり。ぼくは拍手係。",
+  "tips_explore_wolf_2": "このオーディションの審査員は君ひとり。ぼくは拍手係。",
   "tips_explore_wolf_3": "いい遺伝子はいい親から。いい親は、手がすべらなかったあの一回のクリックから。",
   "tips_explore_wolf_4": "遺伝学はよく知らないけど、これだけは分かる。うるさい審査員ほど、きれいな子オオカミを育てる。",
   "tips_character_guide_1": "キャラクター枠の正体は配置枠。猫でもランプでも看板でも、人である必要はありません。",
@@ -6661,12 +6661,7 @@
     }
   },
   "explore_evolutionTarget": "遺伝対象",
-  "explore_draw": "候補を {count} 枚引く",
-  "@explore_draw": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_draw": "候補を 1 枚引く",
   "explore_stopGenerating": "生成を停止",
   "explore_busy": "生成中",
   "explore_insufficient": "Anlas が足りません",
@@ -6682,24 +6677,10 @@
       "count": {}
     }
   },
-  "explore_roundsCount": "{count} ラウンド",
-  "@explore_roundsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "explore_linesCount": "進化ライン {count}",
   "@explore_linesCount": {
     "placeholders": {
       "count": {}
-    }
-  },
-  "explore_progressRound": "ラウンド {round} · {done} / {total}",
-  "@explore_progressRound": {
-    "placeholders": {
-      "round": {},
-      "done": {},
-      "total": {}
     }
   },
   "explore_progressChildren": "{line} 第 {gen} 世代 · {done} / {total}",
@@ -6747,14 +6728,8 @@
       "count": {}
     }
   },
-  "explore_sortNewest": "新しいラウンドが上（クリックで古い順）",
-  "explore_sortOldest": "古いラウンドが上（クリックで新しい順）",
-  "explore_round": "ラウンド {number}",
-  "@explore_round": {
-    "placeholders": {
-      "number": {}
-    }
-  },
+  "explore_sortNewest": "新しい順（クリックで古い順に変更）",
+  "explore_sortOldest": "古い順（クリックで新しい順に変更）",
   "explore_generatingShort": "生成中 {done} / {total}",
   "@explore_generatingShort": {
     "placeholders": {
@@ -6762,14 +6737,6 @@
       "total": {}
     }
   },
-  "explore_failedRetry": "{count} 枚失敗 · 再試行",
-  "@explore_failedRetry": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pick": "進化用に選ぶ",
-  "explore_pickTip": "このラウンドのお気に入りを選択した状態で複数選択に入ります",
   "explore_filterEmpty": "このフィルターに一致する候補はありません",
   "explore_showAll": "すべて表示",
   "explore_queued": "待機 #{number}",
@@ -6908,7 +6875,7 @@
       "next": {}
     }
   },
-  "explore_noChildren": "まだ子がありません · モードと枚数を選んで「生成」をクリック",
+  "explore_noChildren": "まだ子がありません · モードを選んで「生成」をクリック",
   "explore_opMutation": "変異",
   "explore_opCrossover": "交叉",
   "explore_opInjection": "注入",
@@ -6962,17 +6929,12 @@
       "count": {}
     }
   },
-  "explore_onboardingTitle": "ランダムブロックで画風をまとめて試す",
+  "explore_onboardingTitle": "ランダムブロックで画風を試す",
   "explore_onboardingBody": "1 枚ごとに絵師プールから抽選。気に入った組み合わせを残して進化させます。",
   "explore_step1": "ランダムブロックを入れる",
   "explore_step1Body": "ライブラリのランダムブロック（絵師プールなど）をプロンプトに挿入します。",
-  "explore_step2": "候補をまとめて引く",
-  "explore_step2Body": "左下の「候補を {count} 枚引く」を押すと、1 枚ずつ絵師を抽選します。",
-  "@explore_step2Body": {
-    "placeholders": {
-      "count": {}
-    }
-  },
+  "explore_step2": "候補を引く",
+  "explore_step2Body": "「候補を 1 枚引く」を押すと、新しい画像が先頭に追加されます。",
   "explore_step3": "お気に入り・進化・保存",
   "explore_step3Body": "気に入ったものを保存して進化させ、満足した組み合わせをブロックにします。",
   "explore_detected": "{count} 個検出",

@@ -254,7 +254,7 @@ class ExploreGenerateBar extends StatelessWidget {
   }
 }
 
-/// “抽 N 张候选”按钮（编辑列底部、首次使用页共用）。
+/// “抽 1 张候选”按钮（编辑列底部、首次使用页共用）。
 class ExploreGenerateButton extends StatelessWidget {
   const ExploreGenerateButton({super.key, this.compact = false});
 
@@ -270,7 +270,7 @@ class ExploreGenerateButton extends StatelessWidget {
     final running = g.phase == ExploreGeneratePhase.running;
     final enabled = g.phase == ExploreGeneratePhase.ready || running;
     final label = switch (g.phase) {
-      ExploreGeneratePhase.ready => l.explore_draw(1),
+      ExploreGeneratePhase.ready => l.explore_draw,
       ExploreGeneratePhase.running => l.explore_stopGenerating,
       ExploreGeneratePhase.busy => l.explore_busy,
     };
@@ -316,11 +316,6 @@ class ExploreGenerateButton extends StatelessWidget {
                   ),
                 ),
               ),
-              if (running && g.total > 1)
-                Text(
-                  '${g.done} / ${g.total}',
-                  style: UiText.mono(12, color: c.muted),
-                ),
               if (g.phase == ExploreGeneratePhase.ready && !compact)
                 _Cost(cost: g.cost, insufficient: g.insufficient),
             ],

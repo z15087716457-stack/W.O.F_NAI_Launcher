@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 /// 画风探索（A 工作台）：界面只认这份契约。
 ///
 /// 口径约定：
-/// - 一个“探索”= 旧代码的 `ExploreRun`；“轮”= `ExploreRound`；“候选”= `ExploreCandidate`；
+/// - 一个“探索”= 旧代码的 `ExploreRun`；“候选”= `ExploreCandidate`；
 ///   “分组”= `ExploreCandidateFolder`；“进化线”= `ExploreFamily`；“第 N 代”= 该线第 N 个 `ExploreParentSet`；
 ///   “父本”= `ExploreParent`；“子代”= 深度轮候选。界面文案换了名字，类名和存储不变。
 /// - 页签、筛选、排序、勾选、当前查看的候选、当前进化线、大图开没开都是界面自己的状态，不回调；
@@ -19,9 +19,6 @@ enum ExploreCandidateState { pending, running, done, failed }
 
 /// 子代是怎么来的（`ExploreLineageOperation` 的深度轮三种）。
 enum ExploreOp { crossover, mutation, injection }
-
-/// 轮的来源：手动点“抽 N 张”/ 旧的批量基础轮 / 进化线生成的子代轮。
-enum ExploreRoundKind { basic, deep }
 
 /// 探索列表里只显示有操作意义的状态（草稿、已生成这类不显示）。
 enum ExploreRunState { idle, running, paused, failed }
@@ -149,7 +146,6 @@ class ExploreHit {
 class ExploreCandidate {
   const ExploreCandidate({
     required this.key,
-    required this.roundId,
     required this.number,
     this.state = ExploreCandidateState.done,
     this.image,
@@ -182,7 +178,6 @@ class ExploreCandidate {
 
   /// 候选 id。
   final String key;
-  final String roundId;
 
   /// 在本探索里的序号（“#27”，按生成顺序从 1 起，删了不重排）。
   final int number;
@@ -249,7 +244,6 @@ class ExploreCandidate {
     bool? inEvolution,
   }) => ExploreCandidate(
     key: key,
-    roundId: roundId,
     number: number,
     state: state ?? this.state,
     image: image ?? this.image,
@@ -279,32 +273,6 @@ class ExploreCandidate {
     opNote: opNote,
     inEvolution: inEvolution ?? this.inEvolution,
   );
-}
-
-@immutable
-class ExploreRound {
-  const ExploreRound({
-    required this.id,
-    required this.number,
-    required this.createdAt,
-    required this.keys,
-    this.kind = ExploreRoundKind.basic,
-    this.lineName,
-    this.generation,
-  });
-  final String id;
-
-  /// 轮次序号（1 起）。
-  final int number;
-  final DateTime createdAt;
-
-  /// 本轮候选，按生成顺序。
-  final List<String> keys;
-  final ExploreRoundKind kind;
-
-  /// 子代轮：属于哪条进化线的第几代。
-  final String? lineName;
-  final int? generation;
 }
 
 @immutable
@@ -392,13 +360,12 @@ class ExploreLine {
   ExploreGeneration get current => generations.last;
 }
 
-/// 正在生成（或暂停）的一批：顶栏进度。
+/// 顶栏的生成进度。
 @immutable
 class ExploreProgress {
   const ExploreProgress({
     required this.done,
     required this.total,
-    this.round,
     this.lineId,
     this.lineName,
     this.generation,
@@ -407,13 +374,12 @@ class ExploreProgress {
   final int done;
   final int total;
 
-  /// 手动抽取：第几轮；子代：哪条线第几代。
-  final int? round;
+  /// 仅子代生成显示所属进化线和代数。
   final String? lineId;
   final String? lineName;
   final int? generation;
 
-  /// 暂停中（子代批次可以暂停 / 继续；手动抽取只能停止）。
+  /// 生成子代可以暂停和继续，手动抽取只能停止。
   final bool paused;
 }
 
@@ -425,7 +391,6 @@ class ExploreRunView {
     required this.name,
     required this.createdAt,
     this.candidates = const [],
-    this.rounds = const [],
     this.groups = const [],
     this.lines = const [],
     this.progress,
@@ -434,12 +399,8 @@ class ExploreRunView {
   final String name;
   final DateTime createdAt;
 
-  /// 全部候选（顺序不重要，界面按 [rounds] 排）。
+  /// 所有候选按生成顺序追加。带有 [ExploreCandidate.op] 的子代只在进化页签展示。
   final List<ExploreCandidate> candidates;
-
-  /// 按创建先后；界面默认最新的在上面。候选页签只列 [ExploreRoundKind.basic] 的轮（海选），
-  /// 子代轮只在进化页签里按“代”显示；顶栏张数、筛选计数也只算海选候选。
-  final List<ExploreRound> rounds;
   final List<ExploreGroup> groups;
   final List<ExploreLine> lines;
   final ExploreProgress? progress;
@@ -491,10 +452,10 @@ enum ExploreGeneratePhase {
   /// 可以抽。
   ready,
 
-  /// 本页这批正在出图：按钮变成“停止生成 9 / 12”。
+  /// 本页正在抽取候选，按钮切换为“停止生成”。
   running,
 
-  /// 别处在生成（生图页 / 子代批次）：按钮灰掉写“生成中”。
+  /// 生图页或进化线正在生成，按钮禁用。
   busy,
 }
 
@@ -507,8 +468,6 @@ class ExploreGenerate {
     this.cost = 0,
     this.insufficient = false,
     this.phase = ExploreGeneratePhase.ready,
-    this.done = 0,
-    this.total = 0,
   });
   final int count;
   final int maxCount;
@@ -519,8 +478,6 @@ class ExploreGenerate {
   /// 余额不够：价格角标变红。
   final bool insufficient;
   final ExploreGeneratePhase phase;
-  final int done;
-  final int total;
 }
 
 /// 块库目录（存为块时选放哪），按树序拍平；根目录 id 为 null。
@@ -654,7 +611,7 @@ class ExploreEditorParts {
   /// “随机变量”模块（放在提示词模块下面）。
   final Widget randomVariables;
 
-  /// 底部生成条：张数 + “抽 N 张候选”（放在参数摘要下面）。
+  /// 底部生成条，放在参数摘要下面。
   final Widget generateBar;
 }
 
@@ -717,13 +674,13 @@ class ExploreActions {
   /// 删除探索（界面已经确认过）。正在跑的先取消再删。
   final ValueChanged<String> onDeleteRun;
 
-  /// 抽 N 张候选（沿用生图页的生成：消耗确认、逐张参数）。每次点击新建一轮。
+  /// 抽一张候选（沿用生图页的消耗确认与参数）。直接追加到当前探索。
   final VoidCallback onGenerate;
 
-  /// 停止当前这批（手动抽取或子代批次）。
+  /// 停止当前生成。
   final VoidCallback onStop;
 
-  /// 暂停 / 继续子代批次。
+  /// 暂停或继续生成子代。
   final VoidCallback onPause;
   final VoidCallback onResume;
   final ValueChanged<int> onCountChanged;

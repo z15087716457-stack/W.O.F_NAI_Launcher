@@ -275,7 +275,6 @@ class ReadmeData {
       for (var i = 1; i <= 32; i++)
         ExploreCandidate(
           key: 'c$i',
-          roundId: i <= 20 ? 'r1' : 'r2',
           number: i,
           image: images.image('explore/$i'),
           thumb: images.image('explore/$i'),
@@ -308,23 +307,6 @@ class ReadmeData {
       name: tr('星夜·画风示范', 'Starlight · Style study'),
       createdAt: now,
       candidates: candidates,
-      rounds: [
-        ExploreRound(
-          id: 'r1',
-          number: 1,
-          createdAt: now,
-          keys: [for (var i = 1; i <= 20; i++) 'c$i'],
-        ),
-        ExploreRound(
-          id: 'r2',
-          number: 2,
-          createdAt: now,
-          keys: [for (var i = 21; i <= 32; i++) 'c$i'],
-          kind: ExploreRoundKind.deep,
-          lineName: tr('柔光主线', 'Soft light'),
-          generation: 2,
-        ),
-      ],
       lines: [
         ExploreLine(
           id: 'l1',

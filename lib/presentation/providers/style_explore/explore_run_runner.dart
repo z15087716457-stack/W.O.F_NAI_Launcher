@@ -697,25 +697,22 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
     _PreparedExploreRun prepared,
   ) async {
     final listNotifier = ref.read(exploreRunListNotifierProvider.notifier);
-    final lineageByCandidateId = {
-      for (final candidate in prepared.run.candidates)
-        candidate.id: candidate.lineage,
-    };
-
     for (final candidateId in prepared.pendingIds) {
       if (_cancelRequested || _pauseRequested) break;
 
       final candidate = prepared.run.candidateById(candidateId);
-      final round = candidate == null
-          ? null
-          : prepared.run.roundById(candidate.roundId);
-      if (candidate == null || round == null) {
+      if (candidate == null) {
         throw StateError('Candidate $candidateId is not in prepared run');
       }
+      final lineage = candidate.lineage;
+      final round = prepared.run.roundById(candidate.roundId);
+      if (round == null &&
+          lineage.operation != ExploreLineageOperation.manual) {
+        throw StateError('Missing round for candidate $candidateId');
+      }
       String? targetMarker;
-      final lineage = lineageByCandidateId[candidateId];
-      if (round.phase == ExploreRoundPhase.deep) {
-        final mutatedText = lineage?.mutatedText;
+      if (round != null && round.phase == ExploreRoundPhase.deep) {
+        final mutatedText = lineage.mutatedText;
         if (mutatedText == null) {
           await _markFailed(
             session.runId,
@@ -727,7 +724,7 @@ class ExploreRunRunner extends Notifier<ExploreRunRunnerState> {
         }
         targetMarker = resolveExploreOverrideMarker(
           ref,
-          blockId: lineage?.targetBlockId,
+          blockId: lineage.targetBlockId,
         );
         if (targetMarker == null) {
           await _markFailed(

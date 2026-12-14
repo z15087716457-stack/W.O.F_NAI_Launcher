@@ -199,68 +199,35 @@ class ExploreRunListNotifier extends AsyncNotifier<ExploreRunListState> {
     await ref.read(exploreRunImageStoreProvider).deleteRunDir(id);
   }
 
-  /// 追加手动候选（探索页生成按钮登记）：每次调用新建一个手动轮（
-  /// 状态直接 generated 不经 runner），一次落盘追加 [count] 个 pending
-  /// 候选（lineage.operation=manual）。[rollSnapshots] 按追加候选顺序写入。
+  /// 手动候选直接追加到当前探索，按槽位保存各自的快照。
   Future<List<ExploreCandidate>> addManualCandidates(
     String runId, {
     required int count,
-    List<ExploreRollSnapshot?>? rollSnapshots,
+    List<ExploreRollSnapshot?> rollSnapshots = const [],
     ExploreParamsSnapshot? paramsSnapshot,
-  }) {
-    return _serializeMutation(
-      () => _performMutation((repository) async {
-        final run = await repository.getRun(runId);
-        if (run == null) {
-          throw StateError('Style explore run does not exist: $runId');
-        }
-
-        final manualRound = ExploreRound(
-          id: const Uuid().v4(),
-          number: run.rounds.length + 1,
-          phase: ExploreRoundPhase.manual,
-          status: ExploreRoundStatus.generated,
-          createdAt: DateTime.now(),
-          targetCount: count,
-        );
-        final rounds = [...run.rounds, manualRound];
-        final roundId = manualRound.id;
-        final snapshots = rollSnapshots;
-
-        final candidates = [
+  }) async {
+    final now = DateTime.now();
+    final saved = await _mutateRun(
+      runId,
+      (run) => run.copyWith(
+        candidates: [
+          ...run.candidates,
           for (var i = 0; i < count; i++)
             ExploreCandidate(
               id: const Uuid().v4(),
-              roundId: roundId,
+              // 沿用存档的字符串字段，空串表示不属于任何轮次。
+              roundId: '',
+              createdAt: now,
               paramsSnapshot: paramsSnapshot,
-              rollSnapshot: snapshots != null && i < snapshots.length
-                  ? snapshots[i]
-                  : null,
+              rollSnapshot: rollSnapshots.elementAtOrNull(i),
               lineage: const ExploreLineage(
                 operation: ExploreLineageOperation.manual,
               ),
             ),
-        ];
-        final roundIndex = rounds.indexWhere((round) => round.id == roundId);
-        rounds[roundIndex] = rounds[roundIndex].copyWith(
-          candidateIds: [
-            ...rounds[roundIndex].candidateIds,
-            for (final candidate in candidates) candidate.id,
-          ],
-        );
-        final saved = await repository.overwrite(
-          run.copyWith(
-            rounds: rounds,
-            candidates: [...run.candidates, ...candidates],
-          ),
-        );
-        final addedIds = {for (final c in candidates) c.id};
-        return [
-          for (final c in saved.candidates)
-            if (addedIds.contains(c.id)) c,
-        ];
-      }),
+        ],
+      ),
     );
+    return saved.candidates.sublist(saved.candidates.length - count);
   }
 
   /// 候选通用更新：读-改-写单个候选后落盘。

@@ -36,7 +36,7 @@ void main() {
     return sim;
   }
 
-  testWidgets('首次使用 → 抽首张候选 → 全部出完', (t) async {
+  testWidgets('连续抽两张候选，最新一张排在同一行左边', (t) async {
     final sim = await pumpSim(t, ExploreScene.empty);
     await tapKey(t, 'explore-onboarding-draw');
     expect(find.byKey(const Key('explore-progress')), findsOneWidget);
@@ -45,23 +45,34 @@ void main() {
     }
     await t.pumpAndSettle();
     expect(sim.data.run!.progress, isNull);
-    expect(sim.data.run!.candidates.where((c) => c.done), hasLength(1));
+    final first = sim.data.run!.candidates.single;
+    expect(first.done, isTrue);
+    await tapKey(t, 'explore-generate');
+    await t.pump(const Duration(milliseconds: 1400));
+    await t.pumpAndSettle();
+    final second = sim.data.run!.candidates.last;
+    expect(second.done, isTrue);
+    expect(second.number, first.number + 1);
+    final left = t.getTopLeft(find.byKey(Key('explore-card-${second.key}')));
+    final right = t.getTopLeft(find.byKey(Key('explore-card-${first.key}')));
+    expect(left.dy, right.dy);
+    expect(left.dx, lessThan(right.dx));
     await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('收藏、删除撤销、进化、培育一路点下来', (t) async {
     final sim = await pumpSim(t, ExploreScene.main);
     await tapKey(t, 'explore-act-favorite');
-    expect(sim.data.run!.candidate('c27')!.favorite, isFalse);
+    expect(sim.data.run!.candidate('c38')!.favorite, isTrue);
 
     await tapKey(t, 'explore-inspector-delete');
-    expect(sim.data.run!.candidate('c27'), isNull);
+    expect(sim.data.run!.candidate('c38'), isNull);
     await tapKey(t, 'explore-undo-button');
-    expect(sim.data.run!.candidate('c27'), isNotNull);
+    expect(sim.data.run!.candidate('c38'), isNotNull);
 
     await tapKey(t, 'explore-select');
-    await tapKey(t, 'explore-card-c28');
-    await tapKey(t, 'explore-card-c29');
+    await tapKey(t, 'explore-card-c37');
+    await tapKey(t, 'explore-card-c36');
     await tapKey(t, 'explore-sel-evo');
     await tapKey(t, 'explore-evo-create-generate');
     expect(sim.data.run!.lines, hasLength(3));

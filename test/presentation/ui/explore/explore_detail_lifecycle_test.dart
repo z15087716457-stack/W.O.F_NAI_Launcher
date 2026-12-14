@@ -52,15 +52,11 @@ void main() {
           'kid-1',
           'kid-2',
         ].indexed)
-          ExploreCandidate(key: key, roundId: 'r', number: i + 1),
-      ],
-      rounds: [
-        ExploreRound(
-          id: 'r',
-          number: 1,
-          createdAt: now,
-          keys: const ['basic', 'history-only'],
-        ),
+          ExploreCandidate(
+            key: key,
+            number: i + 1,
+            op: i >= 2 ? ExploreOp.mutation : null,
+          ),
       ],
       lines: const [
         ExploreLine(
@@ -164,10 +160,7 @@ void main() {
             createdAt: now,
             candidates: [
               for (final (i, key) in keys.indexed)
-                ExploreCandidate(key: key, roundId: 'r', number: i + 1),
-            ],
-            rounds: [
-              ExploreRound(id: 'r', number: 1, createdAt: now, keys: keys),
+                ExploreCandidate(key: key, number: i + 1),
             ],
           ),
   );

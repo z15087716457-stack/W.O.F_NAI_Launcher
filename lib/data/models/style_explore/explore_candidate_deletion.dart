@@ -48,7 +48,8 @@ class ExploreCandidateDeletion {
         .where((candidate) => current.candidateById(candidate.id) == null)
         .toList();
     for (final candidate in restored) {
-      if (current.roundById(candidate.roundId) == null) {
+      if (candidate.roundId.isNotEmpty &&
+          current.roundById(candidate.roundId) == null) {
         throw StateError('Explore undo round no longer exists');
       }
     }

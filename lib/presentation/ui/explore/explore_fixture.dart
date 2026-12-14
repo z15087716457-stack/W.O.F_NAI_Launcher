@@ -102,7 +102,6 @@ abstract final class ExploreFixture {
   static ExploreCandidate _candidate(
     int index, {
     required String key,
-    required String roundId,
     required int number,
     required DateTime at,
     required ExploreFixtureImages images,
@@ -155,7 +154,6 @@ abstract final class ExploreFixture {
     final done = state == ExploreCandidateState.done;
     return ExploreCandidate(
       key: key,
-      roundId: roundId,
       number: number,
       state: state,
       image: done ? images(img) : null,
@@ -191,38 +189,27 @@ abstract final class ExploreFixture {
 
   static String basicKey(int number) => 'c$number';
 
-  /// 柔光画风 · 400 池。[running] = 第 3 轮正在出图（9 / 12）；[failed] = 第 3 轮第 6 张失败。
+  /// 柔光画风 · 400 池。[running] 时最新一张正在生成，[failed] 时第 32 张失败。
   static ExploreRunView run({
     ExploreFixtureImages? images,
     bool running = false,
     bool failed = false,
   }) {
     final img = images ?? _gradient;
-    final r1 = DateTime(2026, 10, 6, 16, 5);
-    final r2 = DateTime(2026, 10, 6, 17, 20);
-    final r3 = DateTime(2026, 10, 6, 18, 54);
+    final start = DateTime(2026, 10, 6, 16, 5);
     final parentOf = {0, 2, 3, 6};
     final candidates = <ExploreCandidate>[];
     for (var i = 0; i < 38; i++) {
-      final round = i < 16 ? 'r1' : (i < 26 ? 'r2' : 'r3');
-      final at = i < 16 ? r1 : (i < 26 ? r2 : r3);
-      var state = ExploreCandidateState.done;
-      if (running && i >= 26) {
-        final j = i - 26;
-        state = j >= 9
-            ? ExploreCandidateState.pending
-            : j == 8
-            ? ExploreCandidateState.running
-            : state;
-      }
+      var state = running && i == 37
+          ? ExploreCandidateState.running
+          : ExploreCandidateState.done;
       if (failed && i == 31) state = ExploreCandidateState.failed;
       candidates.add(
         _candidate(
           i,
           key: basicKey(i + 1),
-          roundId: round,
           number: i + 1,
-          at: at.add(Duration(seconds: 15 * (i % 16))),
+          at: start.add(Duration(minutes: 4 * i)),
           images: img,
           state: state,
           error: state == ExploreCandidateState.failed
@@ -257,7 +244,6 @@ abstract final class ExploreFixture {
           _candidate(
             s,
             key: key,
-            roundId: '$lineId-g$gen',
             number: number++,
             at: at.add(Duration(seconds: 15 * j)),
             images: img,
@@ -348,48 +334,11 @@ abstract final class ExploreFixture {
     );
     final cold2 = [parent(9, 'q2-1'), parent(13, 'q2-2')];
 
-    final rounds = [
-      ExploreRound(
-        id: 'r1',
-        number: 1,
-        createdAt: r1,
-        keys: [for (var i = 1; i <= 16; i++) basicKey(i)],
-      ),
-      ExploreRound(
-        id: 'r2',
-        number: 2,
-        createdAt: r2,
-        keys: [for (var i = 17; i <= 26; i++) basicKey(i)],
-      ),
-      ExploreRound(
-        id: 'r3',
-        number: 3,
-        createdAt: r3,
-        keys: [for (var i = 27; i <= 38; i++) basicKey(i)],
-      ),
-      for (final (id, gen, keys, at) in [
-        ('l1', 1, g1Kids, DateTime(2026, 10, 6, 18, 10)),
-        ('l1', 2, g2Kids, DateTime(2026, 10, 6, 18, 30)),
-        ('l2', 1, coldKids, DateTime(2026, 10, 6, 17, 40)),
-        if (g3Kids.isNotEmpty) ('l1', 3, g3Kids, DateTime(2026, 10, 6, 18, 48)),
-      ])
-        ExploreRound(
-          id: '$id-g$gen',
-          number: 0,
-          createdAt: at,
-          keys: keys,
-          kind: ExploreRoundKind.deep,
-          lineName: id == 'l1' ? '柔光主线' : '冷色支线',
-          generation: gen,
-        ),
-    ];
-
     return ExploreRunView(
       id: 'run1',
       name: '柔光画风 · 400 池',
-      createdAt: r1,
+      createdAt: start,
       candidates: candidates,
-      rounds: rounds,
       groups: groups,
       lines: [
         ExploreLine(
@@ -445,9 +394,7 @@ abstract final class ExploreFixture {
           ],
         ),
       ],
-      progress: running
-          ? const ExploreProgress(done: 9, total: 12, round: 3)
-          : null,
+      progress: running ? const ExploreProgress(done: 0, total: 1) : null,
     );
   }
 
@@ -467,8 +414,8 @@ abstract final class ExploreFixture {
         lines: 2,
         thumbs: t([0, 3, 7]),
         state: running ? ExploreRunState.running : ExploreRunState.idle,
-        done: 9,
-        target: 12,
+        done: 0,
+        target: 1,
       ),
       ExploreRunSummary(
         id: 'run2',
@@ -518,7 +465,7 @@ abstract final class ExploreFixture {
     ExploreBlockFolder(id: 'f-scene', name: '场景', depth: 1),
   ];
 
-  /// 主界面（有 3 轮候选、2 条进化线）。
+  /// 主界面（有 38 张候选、2 条进化线）。
   static ExploreViewData view({
     ExploreFixtureImages? images,
     bool running = false,
@@ -533,12 +480,7 @@ abstract final class ExploreFixture {
     run: run(images: images, running: running, failed: failed),
     variables: vars,
     generate: running
-        ? const ExploreGenerate(
-            phase: ExploreGeneratePhase.running,
-            done: 9,
-            total: 12,
-            count: 12,
-          )
+        ? const ExploreGenerate(phase: ExploreGeneratePhase.running)
         : const ExploreGenerate(),
     cardSize: cardSize,
     inspectorOpen: inspectorOpen,

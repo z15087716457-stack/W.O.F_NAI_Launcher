@@ -488,7 +488,7 @@ void main() {
   });
 
   test(
-    'addManualCandidates creates a numbered round per call and links lineage',
+    'manual captures append numbered candidates without creating rounds',
     () async {
       final c = container();
       final notifier = c.read(exploreRunListNotifierProvider.notifier);
@@ -519,25 +519,17 @@ void main() {
       var run = (await c.read(
         exploreRunListNotifierProvider.future,
       )).runById(created.id)!;
-      expect(run.rounds, hasLength(1));
-      expect(run.rounds.single.phase, ExploreRoundPhase.manual);
-      expect(run.rounds.single.status, ExploreRoundStatus.generated);
-      expect(run.rounds.single.candidateIds, hasLength(2));
-      expect(run.candidates, hasLength(2));
-
-      // 再次点击建立独立轮，已有候选不挪动。
+      expect(run.rounds, isEmpty);
+      expect(run.candidates, first);
       final second = await notifier.addManualCandidates(created.id, count: 1);
-      run = (await c.read(
-        exploreRunListNotifierProvider.future,
-      )).runById(created.id)!;
-      expect(run.rounds, hasLength(2));
-      expect(run.rounds.map((round) => round.number), [1, 2]);
+      run = (await runStorage.getRun(created.id))!;
+      expect(run.rounds, isEmpty);
+      expect(run.candidates, [...first, second.single]);
+      expect(run.candidates.map((c) => c.number), [1, 2, 3]);
       expect(
-        run.rounds.first.candidateIds,
-        first.map((candidate) => candidate.id),
+        run.candidates.every((c) => c.createdAt != null && c.roundId.isEmpty),
+        isTrue,
       );
-      expect(run.rounds.last.candidateIds, [second.single.id]);
-      expect(second.single.roundId, run.rounds.last.id);
     },
   );
 

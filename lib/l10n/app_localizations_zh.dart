@@ -3809,8 +3809,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_studio_night_2 => '夜深了，远方机房里的显卡也打了个哈欠。抽完这一批就去睡吧，画廊我替你守着。';
 
   @override
-  String get tips_lab_guide_1 =>
-      '画风探索是一场选秀：先建一个探索任务，把提示词和参数固定下来，再批量生成候选图。你挑中的子代会成为下一代的父本，画风就这样一代代朝你想要的方向靠近。';
+  String get tips_lab_guide_1 => '每次抽到的候选图都会留在当前探索里。挑几张喜欢的作为父本，就能开始一条进化线。';
 
   @override
   String get tips_lab_guide_2 =>
@@ -3821,8 +3820,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '拿不定主意时，用「A/B 组对照」：两张父本的图并排出现，你只需要回答哪张更接近想要的画风。排在前面的父本，下一轮更容易分到子代。';
 
   @override
-  String get tips_lab_guide_4 =>
-      '想生成下一轮候选，主提示词里得有一个启用了遗传的随机块。没有可变的基因，变异引擎也无从下手。';
+  String get tips_lab_guide_4 => '生成子代时，主提示词里需要有至少一个开启了遗传的随机块。';
 
   @override
   String get tips_lab_guide_5 =>
@@ -3833,8 +3831,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '删除探索任务只会删掉任务目录里的候选副本，本地画廊里的原图不受影响。放心清理，试验场本来就该乱一点。';
 
   @override
-  String get tips_lab_trick_1 =>
-      '每个父本至少会分到一张出图名额，所以父本越多，一轮需要的张数也越多。贪心的话，Anlas 会先替你喊停。';
+  String get tips_lab_trick_1 => '想把收藏的候选一起拿去进化？先筛选“收藏”，再点“多选”和“全选”。';
 
   @override
   String get tips_lab_trick_2 => '只能从最新一代的候选堆建分支。回头路可以看，但不能从半路岔出去——进化论就是这么无情。';
@@ -3950,13 +3947,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_explore_guide_2 => '遗传开关要等块实例启用后才能打开。灰着的话，先把块启用。';
 
   @override
-  String get tips_explore_guide_3 => '「生成候选图」旁边的数字，决定这一轮出几张。';
+  String get tips_explore_guide_3 =>
+      '每次点击“抽 1 张候选”都会添加一张图。点排序按钮可以切换最新或最早的图排在前面。';
 
   @override
   String get tips_explore_guide_4 => '块实例可以「退回一幕」「前进一幕」，在抽过的组合之间来回翻。';
 
   @override
-  String get tips_explore_guide_5 => '探索任务会固化提示词和参数快照。之后再改这里，不会影响已经跑完的那几轮。';
+  String get tips_explore_guide_5 => '每张候选图都保留了当时的提示词和参数，之后修改编辑区也不会影响它。';
 
   @override
   String get tips_explore_guide_6 => '块的「随机设置」里能调抽取数量、触发概率和随机权重——基因的花样都藏在这里。';
@@ -3983,7 +3981,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_explore_wolf_1 => '狼群的血统是一代代挑出来的。你的画风也是。';
 
   @override
-  String get tips_explore_wolf_2 => '每一轮生成都是一场海选，评委只有你一个。我负责鼓掌。';
+  String get tips_explore_wolf_2 => '这场画风选秀只有你一个评委。我负责鼓掌。';
 
   @override
   String get tips_explore_wolf_3 => '好基因来自好父本，好父本来自你那一下没手滑的点击。';
@@ -11315,9 +11313,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_evolutionTarget => '遗传目标';
 
   @override
-  String explore_draw(Object count) {
-    return '抽 $count 张候选';
-  }
+  String get explore_draw => '抽 1 张候选';
 
   @override
   String get explore_stopGenerating => '停止生成';
@@ -11339,18 +11335,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String explore_roundsCount(Object count) {
-    return '$count 轮';
-  }
-
-  @override
   String explore_linesCount(Object count) {
     return '$count 条进化线';
-  }
-
-  @override
-  String explore_progressRound(Object round, Object done, Object total) {
-    return '第 $round 轮 · $done / $total';
   }
 
   @override
@@ -11447,31 +11433,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_sortNewest => '新的轮在上（点一下改为旧的在上）';
+  String get explore_sortNewest => '最新候选在前，点击改为最早在前';
 
   @override
-  String get explore_sortOldest => '旧的轮在上（点一下改为新的在上）';
-
-  @override
-  String explore_round(Object number) {
-    return '第 $number 轮';
-  }
+  String get explore_sortOldest => '最早候选在前，点击改为最新在前';
 
   @override
   String explore_generatingShort(Object done, Object total) {
     return '生成中 $done / $total';
   }
-
-  @override
-  String explore_failedRetry(Object count) {
-    return '$count 张失败 · 重试';
-  }
-
-  @override
-  String get explore_pick => '挑几张去进化';
-
-  @override
-  String get explore_pickTip => '进入多选，本轮收藏的已经勾上';
 
   @override
   String get explore_filterEmpty => '这个筛选下还没有候选';
@@ -11680,7 +11650,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_noChildren => '还没有子代 · 选好进化节奏与张数后点“生成”';
+  String get explore_noChildren => '还没有子代 · 选好进化节奏后点“生成”';
 
   @override
   String get explore_opMutation => '变异';
@@ -11745,7 +11715,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get explore_onboardingTitle => '用随机块批量试画风';
+  String get explore_onboardingTitle => '用随机块试画风';
 
   @override
   String get explore_onboardingBody => '每张图从画师池里重新抽，挑出喜欢的组合，再让它们进化。';
@@ -11757,12 +11727,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explore_step1Body => '在提示词里插入块库里的随机块，比如画师池。';
 
   @override
-  String get explore_step2 => '抽一批候选';
+  String get explore_step2 => '抽取候选图';
 
   @override
-  String explore_step2Body(Object count) {
-    return '点左下角“抽 $count 张候选”，每张都会重新抽画师。';
-  }
+  String get explore_step2Body => '点击“抽 1 张候选”，新图会排在候选列表最前面。';
 
   @override
   String get explore_step3 => '收藏、进化、存为块';
@@ -25159,8 +25127,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_studio_night_2 => '夜深了，遠方機房裡的顯示卡也打了個哈欠。抽完這一批就去睡吧，畫廊我替你守著。';
 
   @override
-  String get tips_lab_guide_1 =>
-      '畫風探索是一場選秀：先建一個探索任務，把提示詞和參數固定下來，再批次生成候選圖。你挑中的子代會成為下一代的父本，畫風就這樣一代代朝你想要的方向靠近。';
+  String get tips_lab_guide_1 => '每次抽到的候選圖都會留在當前探索裡。挑幾張喜歡的作為父本，就能開始一條進化線。';
 
   @override
   String get tips_lab_guide_2 =>
@@ -25171,8 +25138,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '拿不定主意時，用「A/B 組對照」：兩張父本的圖並排出現，你只需要回答哪張更接近想要的畫風。排在前面的父本，下一輪更容易分到子代。';
 
   @override
-  String get tips_lab_guide_4 =>
-      '想生成下一輪候選，主提示詞裡得有一個啟用了遺傳的隨機塊。沒有可變的基因，變異引擎也無從下手。';
+  String get tips_lab_guide_4 => '生成子代時，主提示詞裡需要有至少一個開啟了遺傳的隨機塊。';
 
   @override
   String get tips_lab_guide_5 =>
@@ -25183,8 +25149,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '刪除探索任務只會刪掉任務目錄裡的候選副本，本地畫廊裡的原圖不受影響。放心清理，試驗場本來就該亂一點。';
 
   @override
-  String get tips_lab_trick_1 =>
-      '每個父本至少會分到一張出圖名額，所以父本越多，一輪需要的張數也越多。貪心的話，Anlas 會先替你喊停。';
+  String get tips_lab_trick_1 => '想把收藏的候選一起拿去進化？先篩選“收藏”，再點“多選”和“全選”。';
 
   @override
   String get tips_lab_trick_2 => '只能從最新一代的候選堆建分支。回頭路可以看，但不能從半路岔出去——進化論就是這麼無情。';
@@ -25300,13 +25265,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_explore_guide_2 => '遺傳開關要等塊實例啟用後才能開啟。灰著的話，先把塊啟用。';
 
   @override
-  String get tips_explore_guide_3 => '「生成候選圖」旁邊的數字，決定這一輪出幾張。';
+  String get tips_explore_guide_3 =>
+      '每次點選“抽 1 張候選”都會新增一張圖。點排序按鈕可以切換最新或最早的圖排在前面。';
 
   @override
   String get tips_explore_guide_4 => '塊實例可以「退回一幕」「前進一幕」，在抽過的組合之間來回翻。';
 
   @override
-  String get tips_explore_guide_5 => '探索任務會固化提示詞和參數快照。之後再改這裡，不會影響已經跑完的那幾輪。';
+  String get tips_explore_guide_5 => '每張候選圖都保留了當時的提示詞和參數，之後修改編輯區也不會影響它。';
 
   @override
   String get tips_explore_guide_6 => '塊的「隨機設定」裡能調抽取數量、觸發機率和隨機權重——基因的花樣都藏在這裡。';
@@ -25333,7 +25299,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_explore_wolf_1 => '狼群的血統是一代代挑出來的。你的畫風也是。';
 
   @override
-  String get tips_explore_wolf_2 => '每一輪生成都是一場海選，評委只有你一個。我負責鼓掌。';
+  String get tips_explore_wolf_2 => '這場畫風選秀只有你一個評委。我負責鼓掌。';
 
   @override
   String get tips_explore_wolf_3 => '好基因來自好父本，好父本來自你那一下沒手滑的點選。';
@@ -32665,9 +32631,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_evolutionTarget => '遺傳目標';
 
   @override
-  String explore_draw(Object count) {
-    return '抽 $count 張候選';
-  }
+  String get explore_draw => '抽 1 張候選';
 
   @override
   String get explore_stopGenerating => '停止生成';
@@ -32689,18 +32653,8 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String explore_roundsCount(Object count) {
-    return '$count 輪';
-  }
-
-  @override
   String explore_linesCount(Object count) {
     return '$count 條進化線';
-  }
-
-  @override
-  String explore_progressRound(Object round, Object done, Object total) {
-    return '第 $round 輪 · $done / $total';
   }
 
   @override
@@ -32797,31 +32751,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_sortNewest => '新的輪在上（點一下改為舊的在上）';
+  String get explore_sortNewest => '最新候選在前，點選改為最早在前';
 
   @override
-  String get explore_sortOldest => '舊的輪在上（點一下改為新的在上）';
-
-  @override
-  String explore_round(Object number) {
-    return '第 $number 輪';
-  }
+  String get explore_sortOldest => '最早候選在前，點選改為最新在前';
 
   @override
   String explore_generatingShort(Object done, Object total) {
     return '生成中 $done / $total';
   }
-
-  @override
-  String explore_failedRetry(Object count) {
-    return '$count 張失敗 · 重試';
-  }
-
-  @override
-  String get explore_pick => '挑幾張去進化';
-
-  @override
-  String get explore_pickTip => '進入多選，本輪收藏的已經勾上';
 
   @override
   String get explore_filterEmpty => '這個篩選下還沒有候選';
@@ -33030,7 +32968,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_noChildren => '還沒有子代 · 選好進化節奏與張數後點“生成”';
+  String get explore_noChildren => '還沒有子代 · 選好進化節奏後點“生成”';
 
   @override
   String get explore_opMutation => '變異';
@@ -33095,7 +33033,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get explore_onboardingTitle => '用隨機塊批次試畫風';
+  String get explore_onboardingTitle => '用隨機塊試畫風';
 
   @override
   String get explore_onboardingBody => '每張圖從畫師池裡重新抽，挑出喜歡的組合，再讓它們進化。';
@@ -33107,12 +33045,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get explore_step1Body => '在提示詞裡插入塊庫裡的隨機塊，比如畫師池。';
 
   @override
-  String get explore_step2 => '抽一批候選';
+  String get explore_step2 => '抽取候選圖';
 
   @override
-  String explore_step2Body(Object count) {
-    return '點左下角“抽 $count 張候選”，每張都會重新抽畫師。';
-  }
+  String get explore_step2Body => '點選“抽 1 張候選”，新圖會排在候選列表最前面。';
 
   @override
   String get explore_step3 => '收藏、進化、存為塊';

@@ -27,7 +27,7 @@ int exploreColumns(double width, ExploreCardSize size) {
   return math.max(2, ((width + 12) / (min + 12)).floor());
 }
 
-/// 候选墙：按轮分组（默认新的在上），每轮一个标题行 + 卡片网格（按需构建）。
+/// 候选墙与键盘导航、大图浏览共用筛选后的顺序。
 class ExploreWall extends StatefulWidget {
   const ExploreWall({super.key});
 
@@ -50,10 +50,9 @@ class _ExploreWallState extends State<ExploreWall> {
     final l = context.l10n;
     final scope = ExploreScope.of(context);
     final ctrl = scope.controller;
-    final visible = ctrl.visibleKeys.toSet();
-    final ordered = ctrl.orderedBasicRounds;
+    final keys = ctrl.visibleKeys;
 
-    if (visible.isEmpty) {
+    if (keys.isEmpty) {
       return Center(
         key: const Key('explore-wall-empty'),
         child: Column(
@@ -78,152 +77,28 @@ class _ExploreWallState extends State<ExploreWall> {
         final cols = exploreColumns(inner, scope.data.cardSize);
         ctrl.columns = cols;
         final w = (inner - 12 * (cols - 1)) / cols;
-        final slivers = <Widget>[];
-        for (final r in ordered) {
-          final keys = [
-            for (final k in r.keys)
-              if (visible.contains(k)) k,
-          ];
-          if (keys.isEmpty) continue;
-          final first = ctrl.candidateByKey(keys.first);
-          final aspect = first?.aspect ?? 832 / 1216;
-          slivers
-            ..add(
-              SliverToBoxAdapter(
-                child: _RoundHeader(round: r, visibleKeys: keys),
-              ),
-            )
-            ..add(
-              SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 14,
-                  mainAxisExtent: w / aspect + _captionHeight,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => ExploreCard(
-                    key: ValueKey(keys[i]),
-                    candidate: ctrl.candidateByKey(keys[i])!,
-                  ),
-                  childCount: keys.length,
-                ),
-              ),
-            );
-        }
-        return KeyedSubtree(
+        final aspect = ctrl.candidateByKey(keys.first)!.aspect;
+        return Scrollbar(
           key: const Key('explore-wall'),
-          child: Scrollbar(
+          controller: _scroll,
+          child: GridView.builder(
+            key: PageStorageKey('explore-wall-${scope.data.run!.id}'),
             controller: _scroll,
-            child: CustomScrollView(
-              key: PageStorageKey('explore-wall-${scope.data.run!.id}'),
-              controller: _scroll,
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    14,
-                    4,
-                    14,
-                    ctrl.selecting ? 84 : 18,
-                  ),
-                  sliver: SliverMainAxisGroup(slivers: slivers),
-                ),
-              ],
+            padding: EdgeInsets.fromLTRB(14, 14, 14, ctrl.selecting ? 84 : 18),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 14,
+              mainAxisExtent: w / aspect + _captionHeight,
+            ),
+            itemCount: keys.length,
+            itemBuilder: (context, i) => ExploreCard(
+              key: ValueKey(keys[i]),
+              candidate: ctrl.candidateByKey(keys[i])!,
             ),
           ),
         );
       },
-    );
-  }
-}
-
-/// 轮标题（原型 `.rh`）：上 14 下 10、间距 10；“第 3 轮”13 / w700 · 时间和张数 12 次要色 · 细线 · 挑几张去进化。
-class _RoundHeader extends StatelessWidget {
-  const _RoundHeader({required this.round, required this.visibleKeys});
-  final ExploreRound round;
-  final List<String> visibleKeys;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
-    final scope = ExploreScope.of(context);
-    final run = scope.data.run!;
-    final ctrl = scope.controller;
-    final visibleCands = [
-      for (final k in visibleKeys)
-        if (ctrl.candidateByKey(k) case final x?) x,
-    ];
-    var failed = 0;
-    for (final k in round.keys) {
-      if (ctrl.candidateByKey(k)?.state == ExploreCandidateState.failed) {
-        failed++;
-      }
-    }
-    final p = run.progress;
-    final live = p != null && p.round == round.number;
-    final meta = [
-      ExploreFormat.when(context, round.createdAt, scope.data.now),
-      l.explore_count(round.keys.length),
-      if (live) l.explore_generatingShort(p.done, p.total),
-    ].join(' · ');
-    final metaText = Text(
-      meta,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: UiText.sans(12, color: live ? c.accent : c.muted),
-    );
-    return Padding(
-      key: Key('explore-round-${round.id}'),
-      padding: const EdgeInsets.fromLTRB(2, 14, 2, 10),
-      // 舞台窄（块库侧栏打开、窗口小）时时间和张数可以省略号收起；宽的时候原样排。
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          spacing: 10,
-          children: [
-            Text(
-              l.explore_round(round.number),
-              style: UiText.sans(13, weight: FontWeight.w700, color: c.ink),
-            ),
-            if (box.maxWidth < 640) Flexible(child: metaText) else metaText,
-            if (failed > 0)
-              UiPressable(
-                key: Key('explore-retry-${round.id}'),
-                onTap: scope.actions.onRetryFailed,
-                builder: (context, hover) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    UiGlyph(UiGlyphs.alert, size: 13, color: c.error),
-                    Text(
-                      l.explore_failedRetry(failed),
-                      style: UiText.sans(12, color: c.error).copyWith(
-                        decoration: hover ? TextDecoration.underline : null,
-                        decorationColor: c.error,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(child: Container(height: 1, color: c.line)),
-            if (!ctrl.selecting)
-              UiBtn(
-                key: Key('explore-pick-${round.id}'),
-                tone: UiBtnTone.ghost,
-                size: UiBtnSize.small,
-                tooltip: l.explore_pickTip,
-                onTap: () => ctrl.setSelected([
-                  for (final x in visibleCands)
-                    if (x.favorite && x.done) x.key,
-                ]),
-                children: [
-                  UiGlyph(UiGlyphs.evo, size: 13, color: c.evo),
-                  Text(l.explore_pick),
-                ],
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -380,7 +255,10 @@ class _ExploreCardState extends State<ExploreCard> with ExploreQuickOpen {
     final showHoverBar = showHover && !ctrl.selecting;
 
     final Widget image = switch (x.state) {
-      ExploreCandidateState.done => ExploreImage(x.thumb ?? x.image),
+      ExploreCandidateState.done => ExploreImage(
+        x.thumb ?? x.image,
+        fit: BoxFit.contain,
+      ),
       ExploreCandidateState.pending => _StateFace(
         glyph: UiGlyphs.dice,
         color: c.faint,

@@ -90,13 +90,8 @@ class ExplorePreviewSim extends ChangeNotifier {
       variables: _scene == ExploreScene.noVariables
           ? const []
           : ExploreFixture.variables,
-      generate: p != null && p.round != null
-          ? ExploreGenerate(
-              phase: ExploreGeneratePhase.running,
-              done: p.done,
-              total: p.total,
-              count: _count,
-            )
+      generate: p != null && p.generation == null
+          ? ExploreGenerate(phase: ExploreGeneratePhase.running, count: _count)
           : ExploreGenerate(
               count: _count,
               phase: p != null
@@ -123,7 +118,6 @@ class ExplorePreviewSim extends ChangeNotifier {
     ExploreRunView r, {
     String? name,
     List<ExploreCandidate>? candidates,
-    List<ExploreRound>? rounds,
     List<ExploreGroup>? groups,
     List<ExploreLine>? lines,
     ExploreProgress? Function()? progress,
@@ -132,7 +126,6 @@ class ExplorePreviewSim extends ChangeNotifier {
     name: name ?? r.name,
     createdAt: r.createdAt,
     candidates: candidates ?? r.candidates,
-    rounds: rounds ?? r.rounds,
     groups: groups ?? r.groups,
     lines: lines ?? r.lines,
     progress: progress != null ? progress() : r.progress,
@@ -186,7 +179,6 @@ class ExplorePreviewSim extends ChangeNotifier {
   ExploreCandidate _clone(
     ExploreCandidate t, {
     required String key,
-    required String roundId,
     required int number,
     ExploreOp? op,
     String? lineId,
@@ -194,7 +186,6 @@ class ExplorePreviewSim extends ChangeNotifier {
     List<String> parentKeys = const [],
   }) => ExploreCandidate(
     key: key,
-    roundId: roundId,
     number: number,
     state: ExploreCandidateState.pending,
     width: t.width,
@@ -278,7 +269,7 @@ class ExplorePreviewSim extends ChangeNotifier {
             : ExploreProgress(
                 done: done,
                 total: p.total,
-                round: p.round,
+                lineId: p.lineId,
                 lineName: p.lineName,
                 generation: p.generation,
               ),
@@ -286,7 +277,7 @@ class ExplorePreviewSim extends ChangeNotifier {
     );
     if (_run?.progress == null) {
       _timer?.cancel();
-      log('这批生成完了');
+      log('生成完成');
     }
     notifyListeners();
   }
@@ -308,35 +299,17 @@ class ExplorePreviewSim extends ChangeNotifier {
       ];
     }
     final r = _run!;
-    final templates = _templates;
-    final roundNo =
-        r.rounds.where((x) => x.kind == ExploreRoundKind.basic).length + 1;
-    final id = 'r${_seq++}';
-    var n = r.candidates.fold(0, (m, c) => math.max(m, c.number));
-    final fresh = [
-      for (var i = 0; i < _count; i++)
-        _clone(
-          templates[_rng.nextInt(templates.length)],
-          key: 'n${_seq++}',
-          roundId: id,
-          number: ++n,
-        ),
-    ];
+    final fresh = _clone(
+      _templates[_rng.nextInt(_templates.length)],
+      key: 'n${_seq++}',
+      number: r.candidates.fold<int>(0, (m, c) => math.max(m, c.number)) + 1,
+    );
     _run = _with(
       r,
-      candidates: [...r.candidates, ...fresh],
-      rounds: [
-        ...r.rounds,
-        ExploreRound(
-          id: id,
-          number: roundNo,
-          createdAt: ExploreFixture.now,
-          keys: [for (final c in fresh) c.key],
-        ),
-      ],
-      progress: () => ExploreProgress(done: 0, total: _count, round: roundNo),
+      candidates: [...r.candidates, fresh],
+      progress: () => const ExploreProgress(done: 0, total: 1),
     );
-    log('抽 $_count 张候选（第 $roundNo 轮）');
+    log('抽 1 张候选');
     _startTicker();
   }
 
@@ -362,7 +335,6 @@ class ExplorePreviewSim extends ChangeNotifier {
         _clone(
           pool[i % pool.length],
           key: 'k${_seq++}',
-          roundId: '$lineId-g${gen.number}',
           number: ++n,
           op: ops[_rng.nextInt(ops.length)],
           lineId: lineId,
@@ -490,7 +462,7 @@ class ExplorePreviewSim extends ChangeNotifier {
           progress: () => ExploreProgress(
             done: p.done,
             total: p.total,
-            round: p.round,
+            lineId: p.lineId,
             lineName: p.lineName,
             generation: p.generation,
             paused: true,
@@ -508,7 +480,7 @@ class ExplorePreviewSim extends ChangeNotifier {
           progress: () => ExploreProgress(
             done: p.done,
             total: p.total,
-            round: p.round,
+            lineId: p.lineId,
             lineName: p.lineName,
             generation: p.generation,
           ),

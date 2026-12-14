@@ -55,7 +55,7 @@ void main() {
           false,
           false,
           (t) async {
-            await hoverOver(t, find.byKey(const Key('explore-card-c29')));
+            await hoverOver(t, find.byKey(const Key('explore-card-c36')));
           },
         ),
         (
@@ -83,7 +83,7 @@ void main() {
           1000,
           true,
           false,
-          (t) => select(t, [27, 29, 30, 34]),
+          (t) => select(t, [38, 36, 35, 34]),
         ),
         ('evolution', ExploreFixture.view(), 1600, 1000, true, false, evo),
         (
@@ -137,7 +137,7 @@ void main() {
           true,
           false,
           (t) async {
-            await select(t, [27, 29, 30, 33]);
+            await select(t, [38, 36, 35, 33]);
             await tapKey(t, 'explore-sel-evo');
           },
         ),
@@ -149,7 +149,7 @@ void main() {
           true,
           false,
           (t) async {
-            await select(t, [27, 29, 34]);
+            await select(t, [38, 36, 34]);
             await tapKey(t, 'explore-sel-block');
           },
         ),

@@ -6959,10 +6959,10 @@ abstract class AppLocalizations {
   /// **'It\'s late, and somewhere in a server room a GPU just yawned. Finish this batch and get some sleep. I\'ll guard the gallery.'**
   String get tips_studio_night_2;
 
-  /// Explore runs snapshot prompt and parameters; branches turn picked children into parents.
+  /// ExploreWall and explore_startEvolution.
   ///
   /// In en, this message translates to:
-  /// **'Style Explore is an audition. Start an explore run to lock in the prompt and settings, then generate a batch of candidates. The children you pick become the next generation\'s parents, and the style moves toward what you want one generation at a time.'**
+  /// **'Each image stays in the current exploration. Pick a few favorites as parents to start an evolution line.'**
   String get tips_lab_guide_1;
 
   /// Heart/folder are annotations only (explore_candidate_gallery); styleExplore_branchSelect.
@@ -6980,7 +6980,7 @@ abstract class AppLocalizations {
   /// styleExplore_deepRoundNoInstance.
   ///
   /// In en, this message translates to:
-  /// **'To generate the next round, the main prompt needs at least one random block with evolution enabled. No variable genes, nothing for the mutation engine to work with.'**
+  /// **'To generate a child, enable inheritance on at least one random block in the main prompt.'**
   String get tips_lab_guide_4;
 
   /// styleExplore_adoptAsBlock / styleExplore_mergeAdopt.
@@ -6995,10 +6995,10 @@ abstract class AppLocalizations {
   /// **'Deleting an explore run only removes the candidate copies in its run folder; originals in the gallery stay untouched. Clean up freely — a lab is supposed to be a bit messy.'**
   String get tips_lab_guide_6;
 
-  /// styleExplore_deepRoundCountHint.
+  /// ExploreTabsRow favorites filter, selection and select all.
   ///
   /// In en, this message translates to:
-  /// **'Every parent is guaranteed at least one child per round, so more parents means more images per round. Get greedy and your Anlas will call time for you.'**
+  /// **'To evolve your favorites together, filter by Favorites, then choose Select and Select all.'**
   String get tips_lab_trick_1;
 
   /// styleExplore_branchNeedLatest.
@@ -7205,10 +7205,10 @@ abstract class AppLocalizations {
   /// **'Evolution can only be enabled once the block instance is enabled. If it\'s greyed out, enable the block first.'**
   String get tips_explore_guide_2;
 
-  /// styleExplore_createDeepRound count box.
+  /// explore_draw and explore_sortNewest.
   ///
   /// In en, this message translates to:
-  /// **'The number next to Generate candidates sets how many images this round makes.'**
+  /// **'Each click on “Draw 1 candidate” adds one image. Use Sort to switch between newest and oldest first.'**
   String get tips_explore_guide_3;
 
   /// pillCardStepBack / pillCardStepForward.
@@ -7217,10 +7217,10 @@ abstract class AppLocalizations {
   /// **'Block instances can step back and forward one scene at a time through the combinations they have already rolled.'**
   String get tips_explore_guide_4;
 
-  /// styleExplore_runEmptyHint.
+  /// ExploreCandidate rollSnapshot and paramsSnapshot.
   ///
   /// In en, this message translates to:
-  /// **'An explore run keeps a snapshot of the prompt and settings. Editing here afterwards won\'t change rounds that already finished.'**
+  /// **'Each candidate keeps its own prompt and settings, even after you edit them.'**
   String get tips_explore_guide_5;
 
   /// pillCardSettings / pillSettingsCount / TriggerProbability / Weight.
@@ -7268,7 +7268,7 @@ abstract class AppLocalizations {
   /// No description provided for @tips_explore_wolf_2.
   ///
   /// In en, this message translates to:
-  /// **'Every round is an open audition with exactly one judge: you. I\'m in charge of applause.'**
+  /// **'You’re the only judge at this audition. I’m in charge of applause.'**
   String get tips_explore_wolf_2;
 
   /// No description provided for @tips_explore_wolf_3.
@@ -20447,8 +20447,8 @@ abstract class AppLocalizations {
   /// No description provided for @explore_draw.
   ///
   /// In en, this message translates to:
-  /// **'Draw {count} candidates'**
-  String explore_draw(Object count);
+  /// **'Draw 1 candidate'**
+  String get explore_draw;
 
   /// No description provided for @explore_stopGenerating.
   ///
@@ -20480,23 +20480,11 @@ abstract class AppLocalizations {
   /// **'{count} favorites'**
   String explore_favoritesCount(Object count);
 
-  /// No description provided for @explore_roundsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} rounds'**
-  String explore_roundsCount(Object count);
-
   /// No description provided for @explore_linesCount.
   ///
   /// In en, this message translates to:
   /// **'{count} lines'**
   String explore_linesCount(Object count);
-
-  /// No description provided for @explore_progressRound.
-  ///
-  /// In en, this message translates to:
-  /// **'Round {round} · {done} / {total}'**
-  String explore_progressRound(Object round, Object done, Object total);
 
   /// No description provided for @explore_progressChildren.
   ///
@@ -20668,44 +20656,20 @@ abstract class AppLocalizations {
   /// No description provided for @explore_sortNewest.
   ///
   /// In en, this message translates to:
-  /// **'Newest round first (click for oldest first)'**
+  /// **'Newest first. Click for oldest first.'**
   String get explore_sortNewest;
 
   /// No description provided for @explore_sortOldest.
   ///
   /// In en, this message translates to:
-  /// **'Oldest round first (click for newest first)'**
+  /// **'Oldest first. Click for newest first.'**
   String get explore_sortOldest;
-
-  /// No description provided for @explore_round.
-  ///
-  /// In en, this message translates to:
-  /// **'Round {number}'**
-  String explore_round(Object number);
 
   /// No description provided for @explore_generatingShort.
   ///
   /// In en, this message translates to:
   /// **'Generating {done} / {total}'**
   String explore_generatingShort(Object done, Object total);
-
-  /// No description provided for @explore_failedRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} failed · Retry'**
-  String explore_failedRetry(Object count);
-
-  /// No description provided for @explore_pick.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick for evolution'**
-  String get explore_pick;
-
-  /// No description provided for @explore_pickTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter selection with this round\'s favorites ticked'**
-  String get explore_pickTip;
 
   /// No description provided for @explore_filterEmpty.
   ///
@@ -21057,7 +21021,7 @@ abstract class AppLocalizations {
   /// No description provided for @explore_noChildren.
   ///
   /// In en, this message translates to:
-  /// **'No children yet · Choose a mode and count, then click Generate'**
+  /// **'No children yet · Choose a mode and click Generate'**
   String get explore_noChildren;
 
   /// No description provided for @explore_opMutation.
@@ -21159,7 +21123,7 @@ abstract class AppLocalizations {
   /// No description provided for @explore_onboardingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Try styles in bulk with random blocks'**
+  /// **'Explore styles with random blocks'**
   String get explore_onboardingTitle;
 
   /// No description provided for @explore_onboardingBody.
@@ -21183,14 +21147,14 @@ abstract class AppLocalizations {
   /// No description provided for @explore_step2.
   ///
   /// In en, this message translates to:
-  /// **'Draw a batch'**
+  /// **'Draw a candidate'**
   String get explore_step2;
 
   /// No description provided for @explore_step2Body.
   ///
   /// In en, this message translates to:
-  /// **'Press \"Draw {count} candidates\" at the bottom left; each image draws new artists.'**
-  String explore_step2Body(Object count);
+  /// **'Click “Draw 1 candidate” to add a new image at the top.'**
+  String get explore_step2Body;
 
   /// No description provided for @explore_step3.
   ///
