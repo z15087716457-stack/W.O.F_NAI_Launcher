@@ -13,6 +13,7 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/database/database_providers.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/providers/auth_provider.dart';
+import 'package:nai_launcher/presentation/providers/tips_provider.dart';
 import 'package:nai_launcher/presentation/providers/warmup_provider.dart';
 import 'package:nai_launcher/presentation/screens/splash/app_bootstrap.dart';
 import 'package:nai_launcher/presentation/screens/splash/splash_screen.dart';
@@ -90,6 +91,9 @@ void main() {
     _Auth.starts = 0;
     container = ProviderContainer(
       overrides: [
+        // The splash screen runs on the widget test clock. Keep its tips in
+        // memory so Hive.close never waits for an I/O callback on that clock.
+        tipJournalProvider.overrideWithValue(TipJournal()),
         appStartupReadyProvider.overrideWithValue(services.future),
         localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
         authNotifierProvider.overrideWith(_Auth.new),
