@@ -126,7 +126,15 @@ void main() {
         final prompt = host.prompt('帮我整理标签');
         await asked.future.timeout(const Duration(seconds: 10));
         expect(requests, hasLength(1));
-        expect(jsonEncode(requests.first['tools']), contains('ask_user'));
+        final tools = requests.first['tools'] as List;
+        final questionTool = tools.singleWhere(
+          (tool) => tool['function']['name'] == 'ask_user',
+        );
+        expect(questionTool['type'], 'function');
+        expect(
+          questionTool['function']['parameters']['properties'],
+          contains('questions'),
+        );
         final card = broker.forChat('chat').single;
         broker.answer(card.id, {'direction': '画师标签'});
         final result = await prompt.timeout(const Duration(seconds: 10));
@@ -140,12 +148,7 @@ void main() {
           '收到回答，继续整理。',
         );
         expect(broker.forChat('chat'), isEmpty);
-        expect(
-          (await host.getSystemPrompt())['text'],
-          contains(
-            'Missing input/preferences: ask_user (direct tool, not from codemode).',
-          ),
-        );
+        expect(response['tool_call_id'], 'ask-1');
       } finally {
         await host?.close();
         broker.dispose();

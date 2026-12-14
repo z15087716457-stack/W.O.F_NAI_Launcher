@@ -266,9 +266,12 @@ void main() {
         await original.inspectWorkspace(series, world: world),
       );
       final north = await publish('北'), south = await publish('南');
+      final workspace = await original.inspectWorkspace(mount);
+      expect(workspace.source, isNull);
+      expect(workspace.worlds.single, mount.name);
       final island = await library.publishBook(
         original,
-        await original.inspectWorkspace(mount),
+        await original.inspectWorkspace(mount, world: workspace.worlds.single),
       );
       final chapter = library.openBook(north).chapters.single.id;
       library.remember(north, (chapter: chapter, offset: 1.0));
